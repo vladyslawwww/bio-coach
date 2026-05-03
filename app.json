@@ -21,7 +21,10 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "compileSdkVersion": 35,
+      "targetSdkVersion": 35,
+      "package": "com.anonymous.biocoach"
     },
     "web": {
       "favicon": "./assets/favicon.png"

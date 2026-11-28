@@ -9,6 +9,17 @@ enum AccessibilityID {
     static let quickLogButton = "biocoach.root.quickLogButton"
     static let undoLogButton = "biocoach.root.undoLogButton"
     static let retryButton = "biocoach.root.retryButton"
+
+    // Calendar flow
+    static let calendarTitle = "biocoach.calendar.title"
+    static let calendarStatusBanner = "biocoach.calendar.statusBanner"
+    static let calendarRequestAccessButton = "biocoach.calendar.requestAccessButton"
+    static let calendarSlotCard = "biocoach.calendar.slotCard"
+    static let calendarScheduleButton = "biocoach.calendar.scheduleButton"
+    static let calendarMVSFallbackButton = "biocoach.calendar.mvsFallbackButton"
+    static let calendarManualPlanButton = "biocoach.calendar.manualPlanButton"
+    static let calendarRetryButton = "biocoach.calendar.retryButton"
+    static let calendarUndoButton = "biocoach.calendar.undoButton"
 }
 
 @main
@@ -17,7 +28,11 @@ struct BioCoachIOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(initialScenario: launchScenario)
+            if launchScenario.isCalendarScenario {
+                CalendarPlanView(initialScenario: launchScenario)
+            } else {
+                ContentView(initialScenario: launchScenario)
+            }
         }
     }
 }

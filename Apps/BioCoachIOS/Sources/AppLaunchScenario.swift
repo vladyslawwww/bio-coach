@@ -11,6 +11,11 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case adhdLowEnergy
     case offline
     case error
+    case calendarEmpty
+    case calendarPopulated
+    case calendarJammed
+    case calendarOffline
+    case calendarError
 
     static func current(arguments: [String] = ProcessInfo.processInfo.arguments) -> Self {
         #if DEBUG
@@ -27,9 +32,18 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         #endif
     }
 
+    var isCalendarScenario: Bool {
+        switch self {
+        case .calendarEmpty, .calendarPopulated, .calendarJammed, .calendarOffline, .calendarError:
+            true
+        case .empty, .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .error:
+            false
+        }
+    }
+
     var bannerMessage: String? {
         switch self {
-        case .empty, .populated:
+        case .empty, .populated, .calendarPopulated:
             nil
         case .lateBedtimeAlert:
             "Bedtime after 23:00 raises next-day skip risk. Try a 22:15 wind-down."
@@ -39,14 +53,23 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
             "Offline mode active. Deterministic scores and logging work without AI."
         case .error:
             "HealthKit sync paused. Tap Retry to refresh local snapshots."
+        case .calendarEmpty:
+            "Connect your calendar to find gym and walk windows around your meetings."
+        case .calendarJammed:
+            "Jammed calendar today. 15-min Minimum Viable Session recommended."
+        case .calendarOffline:
+            "Offline mode. Plan manually without external calendar sync."
+        case .calendarError:
+            "Calendar sync paused. Tap Retry to reconnect."
         }
     }
 
     var initialSnapshots: [DailyHealthSnapshot] {
         switch self {
-        case .empty, .error:
+        case .empty, .error, .calendarEmpty, .calendarError:
             []
-        case .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline:
+        case .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .calendarPopulated, .calendarJammed,
+             .calendarOffline:
             [Self.sampleSnapshot(lowEnergy: self == .adhdLowEnergy)]
         }
     }

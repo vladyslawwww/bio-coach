@@ -1,0 +1,23 @@
+# Bio-Coach domain glossary
+
+Use these exact terms and Swift type names across code, issues, PRs, and documentation. Do not invent synonyms.
+
+| Term | Swift Type / Field | Definition |
+| --- | --- | --- |
+| **RIR** | `ExerciseSetLog.rir` | Reps in Reserve (0 to 10). `0` is muscular failure; `1 to 3` is the primary hypertrophy and strength stimulus zone. |
+| **MMC** | `ExerciseSetLog.mindMuscleConnection` | Mind-Muscle Connection rating (1 to 5) measuring target muscle focus during a set. |
+| **Mechanical Tension** | `ExerciseSetLog.perceivedTension` | Subjective perceived tension rating (1 to 5) on the target muscle during a set. |
+| **Stimulus Quality** | `ExerciseSetLog.stimulusQuality` | Deterministic 0.0 to 1.0 score combining RIR proximity, MMC, and perceived tension. |
+| **Minimum Viable Session (MVS)** | `WorkoutSession.isMinimumViableSession` | Short, low-friction gym or home session (e.g., 15 min) logged on high-friction ADHD days to protect Consistency without shame spirals. |
+| **NEAT** | `DailyHealthSnapshot.steps`, `activeEnergyKcal` | Non-Exercise Activity Thermogenesis: daily walking steps and non-workout movement. |
+| **Daily Snapshot** | `DailyHealthSnapshot` | Canonical merged record for a single local calendar day (`yyyy-MM-dd` id) across HealthKit, Watch, Fitatu, and manual inputs. |
+| **Gym ROI** | `GymMembershipROI` | Financial return on gym membership: `monthlyFee / visitsInPeriod` (`costPerVisit`). |
+| **Physique Score** | `CoachPillarScores.physique` | 0 to 100 score combining protein/macro adherence and hypertrophy stimulus quality. |
+| **Longevity Score** | `CoachPillarScores.longevity` | 0 to 100 score combining sleep duration, bedtime regularity, cardio/HRV markers, and NEAT steps. |
+| **Strength Score** | `CoachPillarScores.strength` | 0 to 100 score combining hard-set ratio (RIR <= 3), stimulus quality, and e1RM progression. |
+| **Consistency Score** | `CoachPillarScores.consistency` | 0 to 100 ADHD-friendly momentum score rewarding showing up (including MVS) without cliff-drop streak resets. |
+| **Readiness Score** | `CoachPillarScores.readiness` | 0 to 100 mind and recovery score combining mood, energy, stress, and sleep debt. |
+| **Correlation Finding** | `CorrelationFinding` | Deterministic lagged behavioral relationship (e.g., bedtime > 23:00 -> next-day gym skip rate delta) with explicit `sampleSize` and `actionableNudge`. |
+| **BYO-Sub / BYOK** | `CoachBackendKind` | Bring Your Own Subscription or API Key: on-device Apple Foundation Models, user-provided LLM API keys stored in Keychain, or `BioCoachMacBridge`. |
+| **Mac Bridge** | `Apps/BioCoachMacBridge` | Optional macOS menu bar companion exposing local CLI agent subscriptions (`claude`, `codex`) over LAN or Tailscale to the iPhone app. |
+| **Vertical Slice** | GitHub label `type:slice` | Smallest independently testable end-to-end feature increment (domain + behavioral tests + adapter/UI) completable by one agent session. |

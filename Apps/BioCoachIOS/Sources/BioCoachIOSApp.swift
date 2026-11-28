@@ -5,23 +5,34 @@ import SwiftUI
 enum AccessibilityID {
     static let rootTitle = "biocoach.root.title"
     static let overallScore = "biocoach.root.overallScore"
+    static let statusBanner = "biocoach.root.statusBanner"
     static let quickLogButton = "biocoach.root.quickLogButton"
+    static let undoLogButton = "biocoach.root.undoLogButton"
+    static let retryButton = "biocoach.root.retryButton"
 }
 
 @main
 struct BioCoachIOSApp: App {
-    private let initialScores = PillarScoringEngine().score(window: [])
+    private let launchScenario = AppLaunchScenario.current()
 
     var body: some Scene {
         WindowGroup {
-            ContentView(scores: initialScores)
+            ContentView(initialScenario: launchScenario)
         }
     }
 }
 
 private struct ContentView: View {
-    let scores: CoachPillarScores
-    @State private var quickCheckInCount = 0
+    @State private var scenario: AppLaunchScenario
+    @State private var hasCheckedInToday = false
+
+    init(initialScenario: AppLaunchScenario) {
+        _scenario = State(initialValue: initialScenario)
+    }
+
+    private var scores: CoachPillarScores {
+        PillarScoringEngine().score(window: scenario.initialSnapshots)
+    }
 
     var body: some View {
         NavigationStack {
@@ -33,13 +44,45 @@ private struct ContentView: View {
                     .font(.title3)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier(AccessibilityID.overallScore)
-                Button("Quick Check-In (\(quickCheckInCount))") {
-                    quickCheckInCount += 1
+                if let banner = scenario.bannerMessage {
+                    Text(banner)
+                        .font(.callout)
+                        .multilineTextAlignment(.center)
+                        .padding(12)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                        .accessibilityIdentifier(AccessibilityID.statusBanner)
                 }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier(AccessibilityID.quickLogButton)
+                actionControls
             }
             .padding()
+        }
+    }
+
+    @ViewBuilder
+    private var actionControls: some View {
+        if scenario == .error {
+            Button("Retry Sync") {
+                hasCheckedInToday = false
+                scenario = .populated
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier(AccessibilityID.retryButton)
+        } else if hasCheckedInToday {
+            Text("Checked in today")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            Button("Undo Check-In") {
+                hasCheckedInToday = false
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier(AccessibilityID.undoLogButton)
+        } else {
+            Button("Quick Check-In") {
+                hasCheckedInToday = true
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier(AccessibilityID.quickLogButton)
         }
     }
 }

@@ -27,10 +27,10 @@ Read local `AGENTS.md` files before editing a module. Zero circular imports (`./
 
 ## Multi-agent workflow, ADRs, and owner course corrections
 
-1. **Discovery to slices:** `grill-me` -> `to-spec` -> `to-issues` (`status:ready`, `agent:claimable`, numbered `AC-1`, `AC-2`, ...).
-2. **Spec-driven execution:** RPI (`rpi-research`, `rpi-plan`, `rpi-implement`) + vertical seam TDD (`tdd`) + runtime Simulator proof (`verify-app`).
+1. **Product-Owner interview to slices ([ADR-0006](docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md)):** Interview the owner ONLY on outcomes and behavior (`grill-me`), never implementation details. Write `type:spec` (`to-spec`), create `feat/issue-<N>-<slug>` from `develop`, and slice into child issues (`to-issues`, numbered `AC-1`, `AC-2`, ...).
+2. **Zero-human-review delivery:** Implement each slice with RPI + vertical TDD (`rpi-*`, `tdd`). A **different model family** performs zero-trust code review (`review-slice`, inspecting only code/tests/checks, never trusting claims) before merging into `feat/issue-<N>-<slug>`. After all slices merge, an independent cross-model UAT agent (`uat-feature`, `verify-app`) sweeps every state/flow/action sequence in [specs/feature-map.json](specs/feature-map.json) on the running app before merging to `develop`.
 3. **Durable decisions (ADRs):** Record costly-to-reverse architectural or owner product decisions in [docs/decisions/](docs/decisions/README.md) via `record-adr` (skip ADRs for trivial slices).
-4. **Owner course corrections & harness loop:** Whenever the owner corrects you, run `course-correct`: diagnose root cause, encode a permanent rule at the lowest possible rung of Lauren Tan's Trust Pyramid (Layer 1 compiler/lint/script -> Layer 2 test/formal -> Layer 3 ADR), and log it via `./scripts/harness-feedback.sh`.
+4. **Owner course corrections & harness loop:** Whenever the owner corrects you, run `course-correct`: diagnose root cause, encode a permanent rule at the lowest rung of Lauren Tan's Trust Pyramid, and log it via `./scripts/harness-feedback.sh`.
 
 ## Hit every surface checklist
 

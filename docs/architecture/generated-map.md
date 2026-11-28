@@ -132,19 +132,21 @@ stateDiagram-v2
 | Skill | Purpose |
 | --- | --- |
 | `course-correct` | Triggered whenever the owner corrects an agent mistake or redirects behavior. Analyzes root cause and encodes the fix at the strongest possible rung of Lauren Tan's Trust Pyramid. |
-| `grill-me` | Relentlessly interview the user about a feature idea to resolve every product, ADHD UX, data-sync, and architectural decision before writing a spec or code. |
+| `grill-me` | Business-system requirements interview with the Product Owner. Interviews strictly on user outcomes, observable behavior, ADHD experience, and outcome trade-offs; never asks implementation questions. |
 | `handoff-issue` | Post a deterministic, machine-readable `<!-- AGENT-HANDOFF -->` checkpoint on a GitHub Issue so any other agent (including smaller models) can resume work with zero lost context. |
 | `harness-feedback` | Agentic harness feedback loop. Log environment friction, promote recurring issues into deterministic Layer 1/2 checks or scripts, and verify improvements across all supported harnesses. |
 | `pick-issue` | Multi-agent coordination skill to select and claim the highest-priority ready GitHub Issue, read any prior agent handoff checkpoints, and set up the working branch cleanly. |
 | `record-adr` | Record durable architectural or owner product decisions as concise ADRs under docs/decisions/ without creating ADR spam for trivial changes. |
 | `retro-learn` | Continual-learning retrospective skill (inspired by poteto/continual-learning). Converts repeated agent mistakes or review findings into mechanical SwiftLint/arch-check rules instead of prose bloat. |
+| `review-slice` | Zero-trust adversarial cross-model reviewer for vertical-slice PRs. Must run on a different model family from the implementer, ignores PR claims/docs, and verifies only code, tests, diffs, and independent check runs. |
 | `rpi-implement` | Dex Horthy / HumanLayer Implement phase. Execute an approved `.agents/artifacts/issue-<N>/plan.md` step-by-step using TDD and deterministic checks, preferably from a fresh context window. |
 | `rpi-plan` | Dex Horthy / HumanLayer Plan phase. Turn `.agents/artifacts/issue-<N>/research.md` and the GitHub Issue into an explicit, step-by-step, TDD-ordered `.agents/artifacts/issue-<N>/plan.md`. |
 | `rpi-research` | Dex Horthy / HumanLayer Research phase. Read-only codebase and issue investigation that writes a compact `.agents/artifacts/issue-<N>/research.md` artifact without modifying source code. |
 | `show-me-your-work` | Maintain a concise TSV decision trail for long-running or multi-phase autonomous runs so humans and incoming agents can audit what was decided, why, and on what evidence. |
 | `tdd` | Strict vertical-slice Red-Green TDD and Spec-Driven Development workflow using Swift Testing (`import Testing`), property tests, and mutation checks. |
-| `to-issues` | Decompose an approved `type:spec` GitHub Issue into small, independently testable vertical-slice issues (`type:slice`, `status:ready`, `agent:claimable`) that even small models can execute safely. |
+| `to-issues` | Decompose an approved `type:spec` GitHub Issue into a feature integration branch (`feat/issue-<N>-<slug>`) and small, independently testable vertical-slice issues (`type:slice`, `status:ready`, `agent:claimable`). |
 | `to-spec` | Convert a clarified feature idea into a formal Bio-Coach specification GitHub Issue (`type:spec`) grounded in SCOPE.md, GLOSSARY.md, and existing package boundaries. |
+| `uat-feature` | Independent multi-level feature UAT reviewer. Runs after all slices merge into feat/issue-<N>-<slug>, ignores implementer claims, sweeps every state/flow/action sequence in specs/feature-map.json on the real iOS app, and approves merge into develop. |
 | `unslop` | Cut AI writing tells from commits, PR descriptions, docs, walkthroughs, and comments. Apply before every commit, handoff, or PR. |
 | `update-deps` | Safely update Homebrew dev tools (Brewfile), mise config, and SwiftPM dependencies with full verification and automatic rollback on failure. |
 | `verify-and-ship` | Poteto + T3 Code verification-first shipping workflow. Strips slop, runs deterministic checks, walks Hit Every Surface, opens a clean PR, and updates the linked GitHub Issue. |

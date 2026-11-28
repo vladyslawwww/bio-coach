@@ -72,18 +72,27 @@ for root, dirs, files in os.walk(repo_root):
         if rel.startswith(".github/workflows/") and rel.endswith((".yml", ".yaml")):
             if not re.search(r"^permissions:", content, flags=re.MULTILINE):
                 errors.append(f"{rel}: workflow must declare least-privilege top-level `permissions:`.")
-            dangerous_expr = re.search(
-                r"\$\{\{\s*github\.event\.(?:issue|pull_request|comment)\.(?:title|body)\s*\}\}",
-                content,
-            )
-            if dangerous_expr:
-                # Allowed only inside `env:` blocks, never directly inside `run:` lines.
-                for idx, line in enumerate(content.splitlines(), start=1):
-                    if re.search(r"\$\{\{\s*github\.event\.(?:issue|pull_request|comment)\.(?:title|body)\s*\}\}", line):
-                        if not re.match(r"^\s*[A-Z0-9_]+:\s*", line):
-                            errors.append(
-                                f"{rel}:{idx}: pass untrusted GitHub event text via `env:`, never directly in shell `run:`."
-                            )
+            in_run_block = False
+            run_indent = 0
+            for idx, line in enumerate(content.splitlines(), start=1):
+                stripped = line.lstrip()
+                indent = len(line) - len(stripped)
+                if re.match(r"^(?:-\s+)?run:\s*", stripped):
+                    in_run_block = True
+                    run_indent = indent
+                    inline_cmd = re.sub(r"^(?:-\s+)?run:\s*", "", stripped)
+                    if re.search(r"\$\{\{\s*github\.event\.", inline_cmd):
+                        errors.append(
+                            f"{rel}:{idx}: pass github.event.* values via `env:`, never interpolate directly in `run:`."
+                        )
+                    continue
+                if in_run_block:
+                    if stripped and indent <= run_indent:
+                        in_run_block = False
+                    elif re.search(r"\$\{\{\s*github\.event\.", line):
+                        errors.append(
+                            f"{rel}:{idx}: pass github.event.* values via `env:`, never interpolate directly in `run:`."
+                        )
 
 # 4. Confirm PrivacyRedactor remains present in BioCoachCoach.
 coach_path = os.path.join(repo_root, "Packages", "BioCoachCoach", "Sources", "BioCoachCoach", "CoachContracts.swift")

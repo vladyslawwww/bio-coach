@@ -21,17 +21,52 @@ jobs:
           ref: develop
           fetch-depth: 0
 
-      - name: Merge CI-green, mergeable PRs targeting develop
+      - name: Merge CI-green, independently cross-model reviewed PRs targeting develop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          prs="$(gh pr list --base develop --state open --json number,mergeStateStatus,isDraft --jq '.[] | select(.isDraft == false and .mergeStateStatus == "CLEAN") | .number')"
-          for pr in $prs; do
-            echo "Merging ready PR #${pr} into develop..."
-            gh pr merge "$pr" --squash --delete-branch || true
-          done
+          prs_json="$(gh pr list --base develop --state open --json number,mergeStateStatus,isDraft,headRefOid,body)"
+          python3 - "$GITHUB_REPOSITORY" "$prs_json" <<'PY'
+import json, re, subprocess, sys
+repo, raw = sys.argv[1:3]
+prs = json.loads(raw or "[]")
+for pr in prs:
+    if pr.get("isDraft") or pr.get("mergeStateStatus") != "CLEAN":
+        continue
+    num = pr["number"]
+    head_sha = pr["headRefOid"]
+    body = pr.get("body") or ""
+    m_author = re.search(r"^Agent-Model:\s+(\S+)", body, flags=re.MULTILINE)
+    author_model = m_author.group(1) if m_author else ""
+    if not author_model:
+        print(f"Skipping PR #{num}: missing Agent-Model signature.")
+        continue
+    rev_raw = subprocess.check_output(
+        ["gh", "api", f"repos/{repo}/pulls/{num}/reviews"], text=True
+    )
+    reviews = json.loads(rev_raw or "[]")
+    approved = False
+    for rev in reviews:
+        if rev.get("commit_id") != head_sha:
+            continue
+        rbody = rev.get("body") or ""
+        if "VERDICT: APPROVE" not in rbody:
+            continue
+        m_rev = re.search(r"(?:Agent-Model:|model:)\s*([A-Za-z0-9_./-]+)", rbody)
+        if m_rev and m_rev.group(1) != author_model:
+            approved = True
+            break
+    if not approved:
+        print(f"Skipping PR #{num}: awaiting cross-model VERDICT: APPROVE on head {head_sha[:7]}.")
+        continue
+    print(f"Merging verified PR #{num} (head {head_sha[:7]}) into develop...")
+    subprocess.run(
+        ["gh", "pr", "merge", str(num), "--squash", "--delete-branch", "--match-head-commit", head_sha],
+        check=False,
+    )
+PY
 
-      - name: Pull latest develop and cut experimental SemVer release if new commits exist
+      - name: Pull latest develop and cut experimental SemVer release with value-first notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -46,7 +81,6 @@ jobs:
             exit 0
           fi
 
-          # Read base MARKETING_VERSION from project.yml (starts at 0.1.0).
           base_ver="$(grep -E 'MARKETING_VERSION:' project.yml | head -n 1 | sed -E 's/.*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/')"
           base_ver="${base_ver:-0.1.0}"
           tag_name="v${base_ver}-exp.$(date -u +%Y%m%d%H%M)"
@@ -58,8 +92,20 @@ jobs:
           git push origin "$tag_name"
           git push origin --force refs/tags/experimental
 
+          notes_file="$(mktemp)"
+          python3 - "CHANGELOG.md" "$notes_file" <<'PY'
+import re, sys
+with open(sys.argv[1], "r", encoding="utf-8") as fh:
+    text = fh.read()
+m = re.search(r"## \[Unreleased\]\s*(.*?)(?:\n## \[|\Z)", text, flags=re.DOTALL)
+body = m.group(1).strip() if m else ""
+with open(sys.argv[2], "w", encoding="utf-8") as out:
+    out.write(body + "\n" if body else "Value-first release notes pending in CHANGELOG.md.\n")
+PY
+
           gh release create "$tag_name" \
             --prerelease \
             --target develop \
             --title "Bio-Coach ${tag_name} (Experimental)" \
-            --generate-notes
+            --notes-file "$notes_file"
+          rm -f "$notes_file"

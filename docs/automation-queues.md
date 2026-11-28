@@ -16,7 +16,7 @@ Bio-Coach separates incoming work into two automated queues so incomplete issues
 
 1. An **Issue Orchestrator** (`./scripts/model-router.sh --role issue_orchestrator`) claims the highest-priority `queue:implementation` issue.
 2. Delegates slices to cost-matched implementer models (`implement_xs` -> local Mac MLX / free OpenCode -> `gpt-6-luna` -> `claude-sonnet-5-5`), automatically falling back on quota limits.
-3. Spawns a **higher/equal-tier, different-lab reviewer** (`./scripts/model-router.sh --role reviewer_and_uat --implementer-model <id>`) running `review-slice`, and for multi-slice features runs independent `uat-feature` across `specs/feature-map.json`.
+3. Spawns a **higher/equal-tier, different-lab reviewer** (`./scripts/model-router.sh --role reviewer_and_uat --implementer-model <id>`) to verify code, tests, security, and app flows independently.
 4. **Continuous merge:** If an agent is babysitting a PR, it merges immediately into `feat/issue-<N>-<slug>` or `develop` once approved and CI is green.
 
 ## Nightly merge and SemVer release cycle

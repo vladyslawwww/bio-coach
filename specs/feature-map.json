@@ -3,7 +3,12 @@
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
   "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario.",
-  "requiredBaselineStates": ["empty", "populated", "offline", "error"],
+  "requiredBaselineStates": [
+    "empty",
+    "populated",
+    "offline",
+    "error"
+  ],
   "screens": [
     {
       "id": "dashboard",
@@ -15,93 +20,360 @@
         "biocoach.root.statusBanner",
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
-        "biocoach.root.retryButton"
+        "biocoach.root.retryButton",
+        "biocoach.root.calendarLink"
       ],
       "interactiveIDs": [
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
-        "biocoach.root.retryButton"
+        "biocoach.root.retryButton",
+        "biocoach.root.calendarLink"
       ],
       "states": [
         {
           "id": "empty",
           "scenario": "empty",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.quickLogButton",
+            "biocoach.root.calendarLink"
+          ],
           "expectation": "Fresh install with zero snapshots renders Overall Score 0 without crash or shame copy."
         },
         {
           "id": "emptyCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.undoLogButton"
+          ],
           "expectation": "Check-in from empty state marks today checked in and swaps Quick Check-In for Undo while preserving score 0."
         },
         {
           "id": "populated",
           "scenario": "populated",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.quickLogButton"
+          ],
           "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0."
         },
         {
           "id": "populatedCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.undoLogButton"
+          ],
           "expectation": "Check-in from populated state marks today checked in and reveals Undo reverse-state button."
         },
         {
           "id": "lateBedtimeAlert",
           "scenario": "lateBedtimeAlert",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.quickLogButton"
+          ],
           "expectation": "Late bedtime correlation banner surfaces calm nudge without guilt-inducing text."
         },
         {
           "id": "lateBedtimeCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.undoLogButton"
+          ],
           "expectation": "Check-in from late-bedtime state keeps banner visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "adhdLowEnergy",
           "scenario": "adhdLowEnergy",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.quickLogButton"
+          ],
           "expectation": "Low-readiness ADHD mode suggests a 15-minute Minimum Viable Session."
         },
         {
           "id": "adhdLowEnergyCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.undoLogButton"
+          ],
           "expectation": "Check-in from low-energy ADHD state keeps MVS nudge visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "offline",
           "scenario": "offline",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.quickLogButton"
+          ],
           "expectation": "Offline mode without AI key keeps all deterministic scores and quick capture fully interactive."
         },
         {
           "id": "offlineCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.undoLogButton"
+          ],
           "expectation": "Check-in while offline keeps offline banner visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "error",
           "scenario": "error",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.retryButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.retryButton"
+          ],
           "expectation": "Recoverable sync error renders explicit status banner and Retry recovery button."
+        },
+        {
+          "id": "calendarOpened",
+          "scenario": null,
+          "expectedVisible": [],
+          "expectation": "Plan an Activity opens the planner.",
+          "isTerminal": true
         }
       ],
       "transitions": [
-        { "id": "checkin-empty", "from": "empty", "action": "tap:biocoach.root.quickLogButton", "to": "emptyCheckedIn", "isReverseState": false },
-        { "id": "undo-empty", "from": "emptyCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "empty", "isReverseState": true },
-        { "id": "checkin-populated", "from": "populated", "action": "tap:biocoach.root.quickLogButton", "to": "populatedCheckedIn", "isReverseState": false },
-        { "id": "undo-populated", "from": "populatedCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "populated", "isReverseState": true },
-        { "id": "checkin-late-bedtime", "from": "lateBedtimeAlert", "action": "tap:biocoach.root.quickLogButton", "to": "lateBedtimeCheckedIn", "isReverseState": false },
-        { "id": "undo-late-bedtime", "from": "lateBedtimeCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "lateBedtimeAlert", "isReverseState": true },
-        { "id": "checkin-adhd-low-energy", "from": "adhdLowEnergy", "action": "tap:biocoach.root.quickLogButton", "to": "adhdLowEnergyCheckedIn", "isReverseState": false },
-        { "id": "undo-adhd-low-energy", "from": "adhdLowEnergyCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "adhdLowEnergy", "isReverseState": true },
-        { "id": "checkin-offline", "from": "offline", "action": "tap:biocoach.root.quickLogButton", "to": "offlineCheckedIn", "isReverseState": false },
-        { "id": "undo-offline", "from": "offlineCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "offline", "isReverseState": true },
-        { "id": "retry-from-error", "from": "error", "action": "tap:biocoach.root.retryButton", "to": "populated", "isReverseState": true }
+        {
+          "id": "checkin-empty",
+          "from": "empty",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "emptyCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-empty",
+          "from": "emptyCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-populated",
+          "from": "populated",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "populatedCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-populated",
+          "from": "populatedCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-late-bedtime",
+          "from": "lateBedtimeAlert",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "lateBedtimeCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-late-bedtime",
+          "from": "lateBedtimeCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "lateBedtimeAlert",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-adhd-low-energy",
+          "from": "adhdLowEnergy",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "adhdLowEnergyCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-adhd-low-energy",
+          "from": "adhdLowEnergyCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "adhdLowEnergy",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-offline",
+          "from": "offline",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "offlineCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-offline",
+          "from": "offlineCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "offline",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-from-error",
+          "from": "error",
+          "action": "tap:biocoach.root.retryButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "open-calendar",
+          "from": "empty",
+          "action": "tap:biocoach.root.calendarLink",
+          "to": "calendarOpened",
+          "isReverseState": false
+        }
+      ]
+    },
+    {
+      "id": "calendar",
+      "name": "Activity Planner",
+      "featureDoc": ".agents/skills/verify-app/references/features/calendar.md",
+      "accessibilityIDs": [
+        "biocoach.calendar.title",
+        "biocoach.calendar.connect",
+        "biocoach.calendar.find",
+        "biocoach.calendar.save",
+        "biocoach.calendar.delete",
+        "biocoach.calendar.undo",
+        "biocoach.calendar.status",
+        "biocoach.calendar.suggestion",
+        "biocoach.calendar.activity",
+        "biocoach.calendar.start",
+        "biocoach.calendar.end"
+      ],
+      "interactiveIDs": [
+        "biocoach.calendar.connect",
+        "biocoach.calendar.find",
+        "biocoach.calendar.save",
+        "biocoach.calendar.delete",
+        "biocoach.calendar.undo"
+      ],
+      "states": [
+        {
+          "id": "empty",
+          "scenario": "calendarPlan",
+          "expectedVisible": [
+            "biocoach.calendar.title",
+            "biocoach.calendar.find",
+            "biocoach.calendar.connect",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "The planner can find a time without calendar access."
+        },
+        {
+          "id": "suggested",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.suggestion",
+            "biocoach.calendar.save"
+          ],
+          "expectation": "The user can inspect the suggested slot before saving."
+        },
+        {
+          "id": "populated",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.delete"
+          ],
+          "expectation": "A saved plan is shown in the local list."
+        },
+        {
+          "id": "deleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.undo"
+          ],
+          "expectation": "An undo button restores the removed plan."
+        },
+        {
+          "id": "error",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.status",
+            "biocoach.calendar.find"
+          ],
+          "expectation": "Permission results are explained and manual planning stays available."
+        },
+        {
+          "id": "offline",
+          "scenario": "calendarOffline",
+          "expectedVisible": [
+            "biocoach.calendar.title",
+            "biocoach.calendar.find",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "Offline users can still find a local planning window."
+        }
+      ],
+      "transitions": [
+        {
+          "id": "find-window",
+          "from": "empty",
+          "action": "tap:biocoach.calendar.find",
+          "to": "suggested",
+          "isReverseState": false
+        },
+        {
+          "id": "connect-calendars",
+          "from": "empty",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "error",
+          "isReverseState": false
+        },
+        {
+          "id": "save-window",
+          "from": "suggested",
+          "action": "tap:biocoach.calendar.save",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "delete-plan",
+          "from": "populated",
+          "action": "tap:biocoach.calendar.delete",
+          "to": "deleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-delete",
+          "from": "deleted",
+          "action": "tap:biocoach.calendar.undo",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "find-from-error",
+          "from": "error",
+          "action": "tap:biocoach.calendar.find",
+          "to": "suggested",
+          "isReverseState": true
+        },
+        {
+          "id": "find-from-offline",
+          "from": "offline",
+          "action": "tap:biocoach.calendar.find",
+          "to": "suggested",
+          "isReverseState": false
+        }
       ]
     }
   ]

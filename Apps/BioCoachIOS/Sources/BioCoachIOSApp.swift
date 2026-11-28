@@ -8,6 +8,7 @@ enum AccessibilityID {
     static let statusBanner = "biocoach.root.statusBanner"
     static let quickLogButton = "biocoach.root.quickLogButton"
     static let undoLogButton = "biocoach.root.undoLogButton"
+    static let calendarLink = "biocoach.root.calendarLink"
     static let retryButton = "biocoach.root.retryButton"
 }
 
@@ -17,7 +18,13 @@ struct BioCoachIOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(initialScenario: launchScenario)
+            if launchScenario == .calendarPlan || launchScenario == .calendarOffline {
+                NavigationStack {
+                    CalendarPlanView(persists: false, startsOffline: launchScenario == .calendarOffline)
+                }
+            } else {
+                ContentView(initialScenario: launchScenario)
+            }
         }
     }
 }
@@ -53,6 +60,8 @@ private struct ContentView: View {
                         .accessibilityIdentifier(AccessibilityID.statusBanner)
                 }
                 actionControls
+                NavigationLink("Plan an Activity") { CalendarPlanView() }
+                    .accessibilityIdentifier(AccessibilityID.calendarLink)
             }
             .padding()
         }

@@ -1,0 +1,23 @@
+# Architecture Decision Records (ADRs)
+
+ADRs record durable architectural and product decisions made by the owner or agreed during design reviews so future agents do not re-litigate or accidentally reverse them.
+
+## When to write an ADR (reasonable bar)
+Write a concise ADR (under 45 lines) when a decision:
+- Adds or changes a module, layer boundary, or dependency in `monorepo.json`.
+- Changes persistence, sync, HealthKit/Fitatu integration, privacy, or BYO-Sub AI architecture.
+- Introduces a third-party SwiftPM dependency or changes the GitOps / release workflow.
+- Captures an explicit owner decision that narrows future product or technical options (a costly-to-reverse door).
+
+## When NOT to write an ADR
+Skip ADRs for routine vertical slices, UI polish, bug fixes, test additions, or formatting changes.
+
+## Index
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [ADR-0001](ADR-0001-native-swift-swiftpm-xcodegen.md) | Native Swift 6, SwiftUI, SwiftPM packages, and XcodeGen | Accepted |
+| [ADR-0002](ADR-0002-local-first-swiftdata-cloudkit.md) | Local-first persistence with SwiftData and private CloudKit | Accepted |
+| [ADR-0003](ADR-0003-healthkit-fitatu-sync.md) | HealthKit + Fitatu two-way sync and deterministic deduplication | Accepted |
+| [ADR-0004](ADR-0004-byo-sub-ai-architecture.md) | BYO-Subscription and BYOK AI coaching architecture | Accepted |
+| [ADR-0005](ADR-0005-gitops-branching-and-release-cycle.md) | Two-branch GitOps (`main` stable, `develop` experimental) and PR-gated releases | Accepted |

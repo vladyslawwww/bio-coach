@@ -1,0 +1,56 @@
+name: Release (Verify Pyramid & Publish GitHub Release)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-release:
+    name: Full Verification Pyramid & Publish Release
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Confirm tag points to a commit on main
+        run: |
+          git fetch origin main --depth=50
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "ERROR: Release tags must point to a commit merged into stable 'main'." >&2
+            exit 1
+          fi
+
+      - name: Install Brewfile tooling
+        run: brew bundle --file=Brewfile
+
+      - name: Run full verification pyramid
+        env:
+          VERBOSE: "1"
+        run: ./scripts/check.sh --all
+
+      - name: Verify iOS Simulator release build
+        run: |
+          xcodebuild \
+            -project BioCoach.xcodeproj \
+            -scheme BioCoachIOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Create GitHub Release with generated notes and verification reports
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            .build/reports/code-metrics.md
+            .build/reports/formal-verify.json
+            .build/reports/perf-report.json
+            .build/reports/symbol-index.json

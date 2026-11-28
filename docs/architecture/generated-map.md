@@ -17,7 +17,7 @@ flowchart TD
     subgraph layer_2_engine["Layer 2: engine"]
         BioCoachAnalytics["BioCoachAnalytics (2 symbols)"]
         BioCoachPersistence["BioCoachPersistence (2 symbols)"]
-        BioCoachSync["BioCoachSync (2 symbols)"]
+        BioCoachSync["BioCoachSync (26 symbols)"]
     end
     subgraph layer_3_orchestration["Layer 3: orchestration"]
         BioCoachCoach["BioCoachCoach (6 symbols)"]
@@ -57,7 +57,7 @@ flowchart LR
     end
 
     subgraph core["Implemented Swift 6 packages"]
-        BioCoachSync["BioCoachSync: HealthDataSourceProtocol, HealthSnapshotMerger"]
+        BioCoachSync["BioCoachSync: FileWatchPendingStore, HealthDataSourceProtocol, HealthSnapshotMerger, InMemoryWatchPendingStore (+22 more)"]
         BioCoachPersistence["BioCoachPersistence: HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository"]
         BioCoachDomain["BioCoachDomain: CoachPillarScores, CorrelationFinding, DailyHealthSnapshot, DailyNutrition (+7 more)"]
         BioCoachAnalytics["BioCoachAnalytics: CausalityCorrelationEngine, PillarScoringEngine"]
@@ -82,6 +82,7 @@ flowchart LR
     BioCoachPersistence -->|imports| BioCoachDomain
     BioCoachSync -->|imports| BioCoachDomain
     BioCoachWatch -->|imports| BioCoachDomain
+    BioCoachWatch -->|imports| BioCoachSync
 ```
 
 ### Target end-to-end data and logic pipeline (planned runtime wiring)
@@ -123,7 +124,7 @@ stateDiagram-v2
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
 | `BioCoachPersistence` | `engine` | BioCoachDomain | `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository` |
-| `BioCoachSync` | `engine` | BioCoachDomain | `HealthDataSourceProtocol`, `HealthSnapshotMerger` |
+| `BioCoachSync` | `engine` | BioCoachDomain | `FileWatchPendingStore`, `HealthDataSourceProtocol`, `HealthSnapshotMerger`, `InMemoryWatchPendingStore`, `InMemoryWatchSessionSink`, `WatchCaptureError`, `WatchConnectivityReceiver`, `WatchConnectivityTransport`, `WatchFlushReport`, `WatchOutboxEntry`, `WatchOutboxState`, `WatchPendingStoreProtocol`, `WatchReceiveReceipt`, `WatchReceiveStatus`, `WatchSessionDraft`, `WatchSessionEnvelope`, `WatchSessionIngestor`, `WatchSessionOutbox`, `WatchSessionReceiving`, `WatchSessionRecorder`, `WatchSessionSinkProtocol`, `WatchSessionTransportProtocol`, `WatchSetFormState`, `WatchSetInput`, `WatchTransferError`, `WatchTransferOutcome` |
 | `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `checkProperty`, `shrinkInt` |
 | `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |
 

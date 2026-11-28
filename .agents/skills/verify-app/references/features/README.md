@@ -5,6 +5,7 @@ Adapted from Lauren Tan's `poteto/verification-skill-example`. Keep each feature
 ## Sweep order (top to bottom)
 
 1. [dashboard.md](dashboard.md): Root scores, ADHD Quick Check-In, Undo reverse state, late-bedtime correlation alert, low-energy MVS prompt, offline mode, and sync error recovery.
+2. [watch-logger.md](watch-logger.md): Apple Watch set capture, local pending sessions, retry sync, and Undo finish.
 
 ## Conventions
 

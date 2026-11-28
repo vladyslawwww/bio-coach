@@ -1,41 +1,33 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-
-# dependencies
-node_modules/
-
-# Expo
-.expo/
-dist/
-web-build/
-expo-env.d.ts
-
-# Native
-.kotlin/
-*.orig.*
-*.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
-
-# Metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# macOS
+# macOS / Xcode / SwiftPM
 .DS_Store
-*.pem
+.build/
+.swiftpm/
+DerivedData/
+*.xcworkspace/
+*.xcodeproj/
+*.xcuserdata/
+xcuserdata/
+*.xcuserstate
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+ModuleCache.noindex/
+Build/
 
-# local env files
-.env*.local
+# Agent ephemeral artifacts & local overrides
+.agents/artifacts/*
+!.agents/artifacts/.gitkeep
+.claude/settings.local.json
+CLAUDE.local.md
+AGENTS.local.md
 
-# typescript
-*.tsbuildinfo
-
-# generated native folders
-/ios
-/android
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+*.p12
+*.mobileprovision
+*.cer
+Config/Secrets.xcconfig

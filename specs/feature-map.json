@@ -17,6 +17,11 @@
         "biocoach.root.undoLogButton",
         "biocoach.root.retryButton"
       ],
+      "interactiveIDs": [
+        "biocoach.root.quickLogButton",
+        "biocoach.root.undoLogButton",
+        "biocoach.root.retryButton"
+      ],
       "states": [
         {
           "id": "empty",
@@ -45,43 +50,43 @@
         {
           "id": "lateBedtimeAlert",
           "scenario": "lateBedtimeAlert",
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
           "expectation": "Late bedtime correlation banner surfaces calm nudge without guilt-inducing text."
         },
         {
           "id": "lateBedtimeCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
           "expectation": "Check-in from late-bedtime state keeps banner visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "adhdLowEnergy",
           "scenario": "adhdLowEnergy",
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
           "expectation": "Low-readiness ADHD mode suggests a 15-minute Minimum Viable Session."
         },
         {
           "id": "adhdLowEnergyCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
           "expectation": "Check-in from low-energy ADHD state keeps MVS nudge visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "offline",
           "scenario": "offline",
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
           "expectation": "Offline mode without AI key keeps all deterministic scores and quick capture fully interactive."
         },
         {
           "id": "offlineCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
           "expectation": "Check-in while offline keeps offline banner visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "error",
           "scenario": "error",
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.retryButton"],
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.retryButton"],
           "expectation": "Recoverable sync error renders explicit status banner and Retry recovery button."
         }
       ],

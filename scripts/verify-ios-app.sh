@@ -130,12 +130,14 @@ launch_and_capture() {
     fi
 
     if ! command -v agent-device >/dev/null 2>&1; then
-        # Confirm the process is still alive after initial SwiftUI layout pass before screenshot.
+        # Wait briefly for initial SwiftUI layout pass before confirming PID is still live.
         sleep 1
-        if ! xcrun simctl spawn "$udid" launchctl list | awk -v p="$pid" '$1 == p && $3 ~ /dev\.biocoach\.ios/ { found=1 } END { exit(found ? 0 : 1) }'; then
-            echo "VERIFY-IOS ERROR: Scenario '${scen}' (pid ${pid}) exited before screenshot capture." >&2
-            return 1
-        fi
+    fi
+
+    # Always confirm the exact launched PID is still alive immediately prior to screenshot capture.
+    if ! xcrun simctl spawn "$udid" launchctl list | awk -v p="$pid" '$1 == p && $3 ~ /dev\.biocoach\.ios/ { found=1 } END { exit(found ? 0 : 1) }'; then
+        echo "VERIFY-IOS ERROR: Scenario '${scen}' (pid ${pid}) exited before screenshot capture." >&2
+        return 1
     fi
 
     local shot="$out_dir/scenario-${scen}.png"

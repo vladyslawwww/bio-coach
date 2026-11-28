@@ -141,6 +141,14 @@ for screen in fmap.get("screens", []):
 
     s_ids = set(screen.get("accessibilityIDs", []))
     declared_ids.update(s_ids)
+    interactive_ids = set(screen.get("interactiveIDs", []))
+    if not interactive_ids:
+        errors.append(f"Screen '{sid}' must declare non-empty interactiveIDs.")
+    unknown_interactive = sorted(interactive_ids - s_ids)
+    if unknown_interactive:
+        errors.append(
+            f"Screen '{sid}' declares interactiveIDs not in accessibilityIDs: {', '.join(unknown_interactive)}"
+        )
 
     states: dict[str, dict] = {}
     for st in screen.get("states", []):
@@ -193,6 +201,19 @@ for screen in fmap.get("screens", []):
             continue
         valid_transitions.append(tr)
         adj[tr["from"]].append(tr)
+
+    # Enforce every visible interactive control in every state has a modeled outgoing tap transition.
+    for st_id, st in states.items():
+        outgoing_taps = {
+            e["action"].split(":", 1)[1]
+            for e in adj.get(st_id, [])
+            if e["action"].startswith("tap:")
+        }
+        for vis_id in st.get("expectedVisible", []):
+            if vis_id in interactive_ids and vis_id not in outgoing_taps:
+                errors.append(
+                    f"Screen '{sid}' state '{st_id}' renders interactive control '{vis_id}' with no modeled tap transition."
+                )
 
     # Single multi-source BFS seeded simultaneously with all launchable states for globally shortest paths.
     shortest_to: dict[str, tuple[str, list[dict]]] = {}

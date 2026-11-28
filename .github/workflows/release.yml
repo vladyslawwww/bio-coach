@@ -45,12 +45,20 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      - name: Advance moving stable and latest tags on main
+        run: |
+          git tag -f stable HEAD
+          git tag -f latest HEAD
+          git push origin --force refs/tags/stable refs/tags/latest
+
       - name: Create GitHub Release with generated notes and verification reports
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          make_latest: "true"
           files: |
             .build/reports/code-metrics.md
             .build/reports/formal-verify.json
             .build/reports/perf-report.json
+            .build/reports/security-report.json
             .build/reports/symbol-index.json

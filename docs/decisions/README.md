@@ -22,3 +22,4 @@ Skip ADRs for routine vertical slices, UI polish, bug fixes, test additions, or 
 | [ADR-0004](ADR-0004-byo-sub-ai-architecture.md) | BYO-Subscription and BYOK AI coaching architecture | Accepted |
 | [ADR-0005](ADR-0005-gitops-branching-and-release-cycle.md) | Two-branch GitOps (`main` stable, `develop` experimental) and PR-gated releases | Accepted |
 | [ADR-0006](ADR-0006-zero-human-code-review-autonomous-pipeline.md) | Zero-human-code-review autonomous delivery and adversarial cross-model verification | Accepted |
+| [ADR-0007](ADR-0007-model-hierarchy-and-quota-routing.md) | Tiered model hierarchy, quota-aware routing, and automated fallback | Accepted |

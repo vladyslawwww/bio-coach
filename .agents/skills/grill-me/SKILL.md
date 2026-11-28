@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Grill me (Product Owner requirements interview)
 
-The human is the **Product Owner** and will never review code or PRs ([ADR-0006](../../docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md)).
+The human is the **Product Owner** and will never review code or PRs ([ADR-0006](../../../docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md)).
 
 ## Hard boundary: outcomes only, zero implementation questions
 

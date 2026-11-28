@@ -81,13 +81,21 @@ while IFS= read -r sh_file; do
 done < <(find scripts .claude/hooks -name '*.sh' -type f 2>/dev/null)
 
 # 7. Validate all JSON manifests.
-for json_file in .claude/settings.json .github/labels.json monorepo.json opencode.json .agents/context-budget.json specs/feature-map.json; do
+for json_file in .claude/settings.json .github/labels.json monorepo.json opencode.json .agents/context-budget.json specs/feature-map.json specs/model-hierarchy.json; do
     if [[ -f "$json_file" ]]; then
         if ! python3 -m json.tool "$json_file" >/dev/null 2>&1; then
             fail "Invalid JSON in $json_file"
         fi
     fi
 done
+
+# 8. Validate all GitHub Actions workflow YAML files with Ruby Psych.
+while IFS= read -r yml_file; do
+    [[ -z "$yml_file" ]] && continue
+    if ! ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$yml_file" >/dev/null 2>&1; then
+        fail "Invalid workflow YAML in $yml_file"
+    fi
+done < <(find .github/workflows -maxdepth 1 \( -name '*.yml' -o -name '*.yaml' \) -type f 2>/dev/null)
 
 if [[ "$errors" -gt 0 ]]; then
     printf "Agent config validation failed with %d error(s).\n" "$errors" >&2

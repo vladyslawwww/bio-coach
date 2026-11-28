@@ -24,6 +24,8 @@ pre-commit:
       run: ./scripts/arch-check.sh
     symbol-check:
       run: ./scripts/symbol-check.sh
+    docs-drift:
+      run: ./scripts/gen-docs.sh --check
     agent-config:
       run: ./scripts/check-agent-config.sh
 

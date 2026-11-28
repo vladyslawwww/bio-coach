@@ -8,7 +8,8 @@ Bio-Coach follows a two-track GitOps model tailored for an agent-built, open-sou
 | --- | --- | --- | --- |
 | `main` | **Stable release branch.** Always releasable to TestFlight External / App Store and portfolio-ready. | Maintainer via reviewed Release PR from `develop` (or urgent `hotfix/*` PR). | Direct push blocked, force-push blocked, deletion blocked, required CI + PR Guard + Context Budget checks green. |
 | `develop` | **Experimental / integration branch.** Rolling soak branch for agent vertical-slice PRs and TestFlight Internal builds. | Reviewed PRs from `issue-<N>-<slug>` or `exp/<slug>`. | Direct push blocked, force-push blocked, deletion blocked, required CI + PR Guard + Context Budget checks green. |
-| `issue-<N>-<slug>` | Short-lived vertical-slice work branch created from `develop`. | Deleted automatically after PR merge into `develop`. | Local `lefthook` (`pre-commit`, `commit-msg`, `pre-push`). |
+| `feat/issue-<N>-<slug>` | Feature integration branch created from `develop` for multi-slice specs. | Feature Coordinator after all child slices pass cross-model review; merges to `develop` only after independent UAT (`uat-feature`). | CI green + independent UAT proof. |
+| `slice/issue-<M>-<slug>` | Short-lived vertical-slice work branch created from `feat/issue-<N>-<slug>` (or `develop` for single-slice fixes). | Cross-model zero-trust reviewer (`review-slice`) after CI + AC checks pass; deleted after merge. | Local `lefthook` + cross-model PR review. |
 | `exp/<slug>` | Optional spike/prototype branch created from `develop` for risky experiments. | Promoted via clean vertical-slice PR or discarded. | Local `lefthook`. |
 | `hotfix/<slug>` | Emergency fix branched from `main`, merged to `main` and back-merged into `develop`. | Reviewed PR. | Required CI green. |
 

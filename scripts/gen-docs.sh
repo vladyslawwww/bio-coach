@@ -50,6 +50,55 @@ IMPORT_RE = re.compile(
     r"^\s*(?:public\s+|internal\s+|package\s+)?import\s+([A-Za-z_][A-Za-z0-9_]*)\b"
 )
 
+def strip_swift_comments(source: str) -> str:
+    """Strip Swift // line comments and nested /* ... */ block comments while preserving newlines."""
+    out: list[str] = []
+    i = 0
+    n = len(source)
+    block_depth = 0
+    in_string = False
+    while i < n:
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < n else ""
+        if block_depth > 0:
+            if ch == "/" and nxt == "*":
+                block_depth += 1
+                i += 2
+            elif ch == "*" and nxt == "/":
+                block_depth -= 1
+                i += 2
+            else:
+                if ch == "\n":
+                    out.append("\n")
+                i += 1
+            continue
+        if in_string:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(nxt)
+                i += 2
+                continue
+            if ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+        elif ch == "/" and nxt == "/":
+            i += 2
+            while i < n and source[i] != "\n":
+                i += 1
+        elif ch == "/" and nxt == "*":
+            block_depth = 1
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
 module_symbols: dict[str, list[dict]] = defaultdict(list)
 module_imports: dict[str, set[str]] = defaultdict(set)
 for mod_name, cfg in sorted(modules.items()):
@@ -65,7 +114,8 @@ for mod_name, cfg in sorted(modules.items()):
             abs_file = os.path.join(root, fname)
             rel_file = os.path.relpath(abs_file, repo_root)
             with open(abs_file, "r", encoding="utf-8") as fh:
-                lines = fh.readlines()
+                cleaned = strip_swift_comments(fh.read())
+            lines = cleaned.splitlines()
             depth = 0
             for idx, line in enumerate(lines, start=1):
                 m_imp = IMPORT_RE.match(line)
@@ -139,11 +189,13 @@ if os.path.isfile(tla_path):
         sys.stderr.write("[gen-docs] ERROR: Next relation not found in BioCoachSafety.tla\n")
         sys.exit(1)
 
-    next_block = action_blocks["Next"]
+    next_block = re.sub(r"\(\*.*?\*\)", "", action_blocks["Next"], flags=re.DOTALL)
     next_actions: list[str] = []
     for raw_line in next_block.splitlines()[1:]:
-        s = raw_line.strip()
+        s = re.sub(r"\\\*.*$", "", raw_line).strip()
         if not s:
+            continue
+        if s.startswith("===="):
             break
         if s.startswith(r"\/"):
             expr = s[2:].strip()
@@ -154,6 +206,9 @@ if os.path.isfile(tla_path):
                 sys.stderr.write(f"[gen-docs] ERROR: Unsupported Next disjunct in BioCoachSafety.tla: {s}\n")
                 sys.exit(1)
             next_actions.append(m_act.group(1))
+        else:
+            sys.stderr.write(f"[gen-docs] ERROR: Unexpected expression inside Next in BioCoachSafety.tla: {s}\n")
+            sys.exit(1)
 
     if not next_actions:
         sys.stderr.write("[gen-docs] ERROR: No actions parsed from Next in BioCoachSafety.tla\n")

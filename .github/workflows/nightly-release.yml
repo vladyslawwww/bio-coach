@@ -25,46 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          prs_json="$(gh pr list --base develop --state open --json number,mergeStateStatus,isDraft,headRefOid,body)"
-          python3 - "$GITHUB_REPOSITORY" "$prs_json" <<'PY'
-import json, re, subprocess, sys
-repo, raw = sys.argv[1:3]
-prs = json.loads(raw or "[]")
-for pr in prs:
-    if pr.get("isDraft") or pr.get("mergeStateStatus") != "CLEAN":
-        continue
-    num = pr["number"]
-    head_sha = pr["headRefOid"]
-    body = pr.get("body") or ""
-    m_author = re.search(r"^Agent-Model:\s+(\S+)", body, flags=re.MULTILINE)
-    author_model = m_author.group(1) if m_author else ""
-    if not author_model:
-        print(f"Skipping PR #{num}: missing Agent-Model signature.")
-        continue
-    rev_raw = subprocess.check_output(
-        ["gh", "api", f"repos/{repo}/pulls/{num}/reviews"], text=True
-    )
-    reviews = json.loads(rev_raw or "[]")
-    approved = False
-    for rev in reviews:
-        if rev.get("commit_id") != head_sha:
-            continue
-        rbody = rev.get("body") or ""
-        if "VERDICT: APPROVE" not in rbody:
-            continue
-        m_rev = re.search(r"(?:Agent-Model:|model:)\s*([A-Za-z0-9_./-]+)", rbody)
-        if m_rev and m_rev.group(1) != author_model:
-            approved = True
-            break
-    if not approved:
-        print(f"Skipping PR #{num}: awaiting cross-model VERDICT: APPROVE on head {head_sha[:7]}.")
-        continue
-    print(f"Merging verified PR #{num} (head {head_sha[:7]}) into develop...")
-    subprocess.run(
-        ["gh", "pr", "merge", str(num), "--squash", "--delete-branch", "--match-head-commit", head_sha],
-        check=False,
-    )
-PY
+          ./scripts/ci-review-gate.sh --merge-ready-prs "$GITHUB_REPOSITORY"
 
       - name: Pull latest develop and cut experimental SemVer release with value-first notes
         env:
@@ -93,15 +54,7 @@ PY
           git push origin --force refs/tags/experimental
 
           notes_file="$(mktemp)"
-          python3 - "CHANGELOG.md" "$notes_file" <<'PY'
-import re, sys
-with open(sys.argv[1], "r", encoding="utf-8") as fh:
-    text = fh.read()
-m = re.search(r"## \[Unreleased\]\s*(.*?)(?:\n## \[|\Z)", text, flags=re.DOTALL)
-body = m.group(1).strip() if m else ""
-with open(sys.argv[2], "w", encoding="utf-8") as out:
-    out.write(body + "\n" if body else "Value-first release notes pending in CHANGELOG.md.\n")
-PY
+          ./scripts/ci-review-gate.sh --extract-unreleased CHANGELOG.md "$notes_file"
 
           gh release create "$tag_name" \
             --prerelease \

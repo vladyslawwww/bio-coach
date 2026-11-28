@@ -25,8 +25,8 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          if ! printf "%s\n" "$PR_BODY" | grep -qiE '(Closes|Fixes|Resolves)[[:space:]]+#[0-9]+'; then
-            echo "ERROR: PR body must link and close a GitHub Issue (e.g., 'Closes #12')." >&2
+          if ! printf "%s\n" "$PR_BODY" | grep -qiE '(Closes|Fixes|Resolves|Refs)[[:space:]]+#[0-9]+'; then
+            echo "ERROR: PR body must reference a GitHub Issue (e.g., 'Closes #12' or 'Refs #12')." >&2
             exit 1
           fi
           if ! printf "%s\n" "$PR_BODY" | grep -qE '^Agent-Model:[[:space:]]+\S+'; then
@@ -65,27 +65,14 @@ jobs:
             rm -f "$tmp"
           done
 
-          # Reject any self-review claiming VERDICT: APPROVE from the same model as PR Agent-Model.
+          # Fail closed if reviews cannot be queried; reject same-model approvals on current head.
           author_model="$(printf "%s\n" "$PR_BODY" | sed -nE 's/^Agent-Model:[[:space:]]+([^[:space:]]+).*/\1/p' | head -n 1)"
-          if [[ -n "$author_model" ]]; then
-            reviews_json="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" || echo '[]')"
-            python3 - "$author_model" "$HEAD_SHA" "$reviews_json" <<'PY'
-import json, re, sys
-author_model, head_sha, raw = sys.argv[1:4]
-reviews = json.loads(raw or "[]")
-for rev in reviews:
-    body = rev.get("body") or ""
-    if "VERDICT: APPROVE" not in body:
-        continue
-    m = re.search(r"(?:Agent-Model:|model:)\s*([A-Za-z0-9_./-]+)", body)
-    reviewer_model = m.group(1) if m else ""
-    if reviewer_model == author_model:
-        sys.stderr.write(
-            f"ERROR: Same-model self-review forbidden (author={author_model}, reviewer={reviewer_model}).\n"
-        )
-        sys.exit(1)
-PY
+          if [[ -z "$author_model" ]]; then
+            echo "ERROR: Unable to extract Agent-Model from PR body." >&2
+            exit 1
           fi
+          reviews_json="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews")"
+          printf "%s\n" "$reviews_json" | ./scripts/ci-review-gate.sh --check-self-review "$author_model" "$HEAD_SHA"
 
       - name: Block committed .xcodeproj files
         env:

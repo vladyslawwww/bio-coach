@@ -89,6 +89,14 @@ for json_file in .claude/settings.json .github/labels.json monorepo.json opencod
     fi
 done
 
+# 8. Validate all GitHub Actions workflow YAML files with Ruby Psych.
+while IFS= read -r yml_file; do
+    [[ -z "$yml_file" ]] && continue
+    if ! ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$yml_file" >/dev/null 2>&1; then
+        fail "Invalid workflow YAML in $yml_file"
+    fi
+done < <(find .github/workflows -maxdepth 1 \( -name '*.yml' -o -name '*.yaml' \) -type f 2>/dev/null)
+
 if [[ "$errors" -gt 0 ]]; then
     printf "Agent config validation failed with %d error(s).\n" "$errors" >&2
     exit 1

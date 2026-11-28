@@ -1,0 +1,14 @@
+--swiftversion 6.0
+--indent 4
+--maxwidth 110
+--wraparguments before-first
+--wrapcollections before-first
+--wrapparameters before-first
+--wrapconditions before-first
+--self remove
+--stripunusedargs closure-only
+--importgrouping testable-bottom
+--enable sortImports
+--trailingclosures
+--commas always
+--exclude .build,DerivedData,BioCoach.xcodeproj

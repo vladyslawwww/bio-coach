@@ -1,0 +1,129 @@
+public import Foundation
+
+/// Origin of a synchronized health or workout record for deterministic deduplication.
+public enum DataSourceKind: String, Codable, Sendable, CaseIterable {
+    case appleHealth
+    case appleWatch
+    case fitatuViaHealthKit
+    case fitatuImport
+    case manualEntry
+}
+
+/// A single strength training set capturing load, Reps in Reserve, mind-muscle connection, and tension.
+public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
+    public let id: UUID
+    public let exerciseName: String
+    public let loadKg: Double
+    public let reps: Int
+    /// Reps in Reserve (0 = failure, 5+ = warm-up / very light).
+    public let rir: Int
+    /// Subjective Mind-Muscle Connection rating (1...5).
+    public let mindMuscleConnection: Int
+    /// Subjective mechanical tension rating (1...5).
+    public let perceivedTension: Int
+
+    public init(
+        id: UUID = UUID(),
+        exerciseName: String,
+        loadKg: Double,
+        reps: Int,
+        rir: Int,
+        mindMuscleConnection: Int,
+        perceivedTension: Int
+    ) throws {
+        guard !exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw DomainValidationError.emptyExerciseName
+        }
+        guard loadKg >= 0 else {
+            throw DomainValidationError.negativeLoad(loadKg)
+        }
+        guard reps > 0 else {
+            throw DomainValidationError.nonPositiveReps(reps)
+        }
+        guard (0 ... 10).contains(rir) else {
+            throw DomainValidationError.outOfRange(field: "rir", value: rir, min: 0, max: 10)
+        }
+        guard (1 ... 5).contains(mindMuscleConnection) else {
+            throw DomainValidationError.outOfRange(
+                field: "mindMuscleConnection",
+                value: mindMuscleConnection,
+                min: 1,
+                max: 5
+            )
+        }
+        guard (1 ... 5).contains(perceivedTension) else {
+            throw DomainValidationError.outOfRange(
+                field: "perceivedTension",
+                value: perceivedTension,
+                min: 1,
+                max: 5
+            )
+        }
+        self.id = id
+        self.exerciseName = exerciseName
+        self.loadKg = loadKg
+        self.reps = reps
+        self.rir = rir
+        self.mindMuscleConnection = mindMuscleConnection
+        self.perceivedTension = perceivedTension
+    }
+
+    /// Hypertrophy stimulus quality (0.0...1.0) favoring 0...3 RIR with high MMC and tension.
+    public var stimulusQuality: Double {
+        let rirFactor = rir <= 3 ? 1.0 : max(0.2, 1.0 - Double(rir - 3) * 0.25)
+        let mmcFactor = Double(mindMuscleConnection) / 5.0
+        let tensionFactor = Double(perceivedTension) / 5.0
+        return (rirFactor * 0.45) + (mmcFactor * 0.25) + (tensionFactor * 0.30)
+    }
+
+    /// Epley estimated 1RM in kilograms.
+    public var estimatedOneRepMaxKg: Double {
+        guard reps > 1 else {
+            return loadKg
+        }
+        return loadKg * (1.0 + Double(reps) / 30.0)
+    }
+}
+
+/// A gym or home workout session, including ADHD-friendly Minimum Viable Sessions.
+public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
+    public let id: UUID
+    public let startedAt: Date
+    public let durationMinutes: Int
+    public let sets: [ExerciseSetLog]
+    /// True when the user showed up for a short low-friction session to preserve momentum.
+    public let isMinimumViableSession: Bool
+    public let source: DataSourceKind
+
+    public init(
+        id: UUID = UUID(),
+        startedAt: Date,
+        durationMinutes: Int,
+        sets: [ExerciseSetLog],
+        isMinimumViableSession: Bool = false,
+        source: DataSourceKind = .manualEntry
+    ) {
+        self.id = id
+        self.startedAt = startedAt
+        self.durationMinutes = max(1, durationMinutes)
+        self.sets = sets
+        self.isMinimumViableSession = isMinimumViableSession
+        self.source = source
+    }
+
+    public var averageStimulusQuality: Double {
+        guard !sets.isEmpty else {
+            return 0
+        }
+        let total = sets.reduce(0.0) { $0 + $1.stimulusQuality }
+        return total / Double(sets.count)
+    }
+}
+
+/// Typed validation errors for domain invariants.
+public enum DomainValidationError: Error, Equatable, Sendable {
+    case emptyExerciseName
+    case negativeLoad(Double)
+    case nonPositiveReps(Int)
+    case outOfRange(field: String, value: Int, min: Int, max: Int)
+}

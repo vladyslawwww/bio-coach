@@ -1,0 +1,114 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let strictConcurrencySettings: [SwiftSetting] = [
+    .enableUpcomingFeature("ExistentialAny"),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+    .unsafeFlags(["-warnings-as-errors"], .when(configuration: .debug)),
+]
+
+let package = Package(
+    name: "BioCoachWorkspace",
+    platforms: [
+        .iOS(.v18),
+        .watchOS(.v11),
+        .macOS(.v15),
+    ],
+    products: [
+        .library(name: "BioCoachDomain", targets: ["BioCoachDomain"]),
+        .library(name: "BioCoachAnalytics", targets: ["BioCoachAnalytics"]),
+        .library(name: "BioCoachSync", targets: ["BioCoachSync"]),
+        .library(name: "BioCoachCoach", targets: ["BioCoachCoach"]),
+        .library(name: "BioCoachPersistence", targets: ["BioCoachPersistence"]),
+    ],
+    targets: [
+        // MARK: - Pure Deterministic Test Support (Property Testing + Shrinking)
+
+        .target(
+            name: "BioCoachTestSupport",
+            path: "Packages/BioCoachTestSupport/Sources/BioCoachTestSupport",
+            swiftSettings: strictConcurrencySettings
+        ),
+
+        // MARK: - Pure Domain Layer (ZERO framework/IO/UI dependencies)
+
+        .target(
+            name: "BioCoachDomain",
+            path: "Packages/BioCoachDomain/Sources/BioCoachDomain",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachDomainTests",
+            dependencies: ["BioCoachDomain", "BioCoachTestSupport"],
+            path: "Packages/BioCoachDomain/Tests/BioCoachDomainTests",
+            swiftSettings: strictConcurrencySettings
+        ),
+
+        // MARK: - Pure Deterministic Analytics & Scoring Engine
+
+        .target(
+            name: "BioCoachAnalytics",
+            dependencies: ["BioCoachDomain"],
+            path: "Packages/BioCoachAnalytics/Sources/BioCoachAnalytics",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachAnalyticsTests",
+            dependencies: ["BioCoachAnalytics", "BioCoachDomain", "BioCoachTestSupport"],
+            path: "Packages/BioCoachAnalytics/Tests/BioCoachAnalyticsTests",
+            swiftSettings: strictConcurrencySettings
+        ),
+
+        // MARK: - Health Sync & Source Adapters (HealthKit / Fitatu / Manual)
+
+        .target(
+            name: "BioCoachSync",
+            dependencies: ["BioCoachDomain"],
+            path: "Packages/BioCoachSync/Sources/BioCoachSync",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachSyncTests",
+            dependencies: ["BioCoachSync", "BioCoachDomain", "BioCoachTestSupport"],
+            path: "Packages/BioCoachSync/Tests/BioCoachSyncTests",
+            swiftSettings: strictConcurrencySettings
+        ),
+
+        // MARK: - BYO-Sub / BYOK AI Coaching & Privacy Redaction Layer
+
+        .target(
+            name: "BioCoachCoach",
+            dependencies: ["BioCoachDomain", "BioCoachAnalytics"],
+            path: "Packages/BioCoachCoach/Sources/BioCoachCoach",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachCoachTests",
+            dependencies: [
+                "BioCoachCoach",
+                "BioCoachDomain",
+                "BioCoachAnalytics",
+                "BioCoachSync",
+                "BioCoachPersistence",
+                "BioCoachTestSupport",
+            ],
+            path: "Packages/BioCoachCoach/Tests/BioCoachCoachTests",
+            swiftSettings: strictConcurrencySettings
+        ),
+
+        // MARK: - Local-First Persistence Protocols & Adapters
+
+        .target(
+            name: "BioCoachPersistence",
+            dependencies: ["BioCoachDomain"],
+            path: "Packages/BioCoachPersistence/Sources/BioCoachPersistence",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachPersistenceTests",
+            dependencies: ["BioCoachPersistence", "BioCoachDomain", "BioCoachTestSupport"],
+            path: "Packages/BioCoachPersistence/Tests/BioCoachPersistenceTests",
+            swiftSettings: strictConcurrencySettings
+        ),
+    ]
+)

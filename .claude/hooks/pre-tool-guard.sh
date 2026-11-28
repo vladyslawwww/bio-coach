@@ -35,6 +35,7 @@ if tool_name == "Bash":
     blocked_patterns = [
         (r"\bpkill\s+-f\b", "Never kill processes by pattern (`pkill -f`). Kill only explicit child PIDs."),
         (r"git\s+push\s+.*(--force|-f)\b", "Force-pushing is blocked by repo guardrails."),
+        (r"git\s+push\s+\S+\s+(main|develop)\b", "Never push directly to protected branches (`main`/`develop`). Open a PR instead."),
         (r"git\s+commit\s+.*--no-verify\b", "Never bypass git hooks with --no-verify."),
         (r"rm\s+-rf\s+(/|~|\$HOME|\.\.)", "Destructive rm -rf outside workspace is blocked."),
     ]

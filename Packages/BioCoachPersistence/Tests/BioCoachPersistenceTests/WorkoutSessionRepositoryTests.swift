@@ -51,6 +51,24 @@ struct WorkoutSessionRepositoryTests {
         #expect(remaining.map(\.id) == [second.id])
     }
 
+    @Test("AC-2: Disk history survives a new repository and replaces the same session")
+    func persistsAcrossRepositoryInstances() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let file = directory.appending(path: "workouts.json")
+        let original = try makeSession(day: 1_760_000_000)
+        let revision = try makeSession(id: original.id, day: 1_760_000_000, loadKg: 102.5)
+        let writer = FileWorkoutSessionRepository(file: file)
+
+        try await writer.upsert(original)
+        try await writer.upsert(revision)
+        let reopened = FileWorkoutSessionRepository(file: file)
+        #expect(try await reopened.fetchAll() == [revision])
+
+        try await reopened.delete(id: revision.id)
+        #expect(try await FileWorkoutSessionRepository(file: file).fetchAll().isEmpty)
+        try FileManager.default.removeItem(at: directory)
+    }
+
     @Test("initial sessions are available without a write")
     func seedsInitialSessions() async throws {
         let seeded = try makeSession(day: 1_760_000_000)

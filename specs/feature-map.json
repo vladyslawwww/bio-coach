@@ -20,12 +20,14 @@
         "biocoach.root.statusBanner",
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
-        "biocoach.root.retryButton"
+        "biocoach.root.retryButton",
+        "biocoach.root.trainingLink"
       ],
       "interactiveIDs": [
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
-        "biocoach.root.retryButton"
+        "biocoach.root.retryButton",
+        "biocoach.root.trainingLink"
       ],
       "states": [
         {
@@ -34,7 +36,8 @@
           "expectedVisible": [
             "biocoach.root.title",
             "biocoach.root.overallScore",
-            "biocoach.root.quickLogButton"
+            "biocoach.root.quickLogButton",
+            "biocoach.root.trainingLink"
           ],
           "expectation": "Fresh install with zero snapshots renders Overall Score 0 without crash or shame copy."
         },
@@ -144,6 +147,13 @@
             "biocoach.root.retryButton"
           ],
           "expectation": "Recoverable sync error renders explicit status banner and Retry recovery button."
+        },
+        {
+          "id": "trainingOpened",
+          "scenario": null,
+          "expectedVisible": [],
+          "expectation": "Strength Training opens the training screen.",
+          "isTerminal": true
         }
       ],
       "transitions": [
@@ -223,6 +233,13 @@
           "action": "tap:biocoach.root.retryButton",
           "to": "populated",
           "isReverseState": true
+        },
+        {
+          "id": "open-training",
+          "from": "empty",
+          "action": "tap:biocoach.root.trainingLink",
+          "to": "trainingOpened",
+          "isReverseState": false
         }
       ]
     },

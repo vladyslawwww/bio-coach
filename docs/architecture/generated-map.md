@@ -16,7 +16,7 @@ flowchart TD
     end
     subgraph layer_2_engine["Layer 2: engine"]
         BioCoachAnalytics["BioCoachAnalytics (2 symbols)"]
-        BioCoachPersistence["BioCoachPersistence (4 symbols)"]
+        BioCoachPersistence["BioCoachPersistence (5 symbols)"]
         BioCoachSync["BioCoachSync (2 symbols)"]
     end
     subgraph layer_3_orchestration["Layer 3: orchestration"]
@@ -58,7 +58,7 @@ flowchart LR
 
     subgraph core["Implemented Swift 6 packages"]
         BioCoachSync["BioCoachSync: HealthDataSourceProtocol, HealthSnapshotMerger"]
-        BioCoachPersistence["BioCoachPersistence: HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository, InMemoryWorkoutSessionRepository, WorkoutSessionRepositoryProtocol"]
+        BioCoachPersistence["BioCoachPersistence: FileWorkoutSessionRepository, HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository, InMemoryWorkoutSessionRepository (+1 more)"]
         BioCoachDomain["BioCoachDomain: CoachPillarScores, CorrelationFinding, DailyHealthSnapshot, DailyNutrition (+12 more)"]
         BioCoachAnalytics["BioCoachAnalytics: CausalityCorrelationEngine, PillarScoringEngine"]
         BioCoachCoach["BioCoachCoach: CoachBackendKind, CoachProviderProtocol, CoachingBriefRequest, CoachingBriefResponse (+2 more)"]
@@ -123,7 +123,7 @@ stateDiagram-v2
 | `BioCoachDomain` | `domain` | none | `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `MoodCheckIn`, `SleepRecord`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
-| `BioCoachPersistence` | `engine` | BioCoachDomain | `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository`, `InMemoryWorkoutSessionRepository`, `WorkoutSessionRepositoryProtocol` |
+| `BioCoachPersistence` | `engine` | BioCoachDomain | `FileWorkoutSessionRepository`, `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository`, `InMemoryWorkoutSessionRepository`, `WorkoutSessionRepositoryProtocol` |
 | `BioCoachSync` | `engine` | BioCoachDomain | `HealthDataSourceProtocol`, `HealthSnapshotMerger` |
 | `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `checkProperty`, `shrinkInt` |
 | `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |

@@ -37,16 +37,28 @@ final class TrainingSessionStore: ObservableObject {
     @Published var overrideReps = 8
     @Published var monthlyFee: Double = 0
 
+    private static let localRepository = FileWorkoutSessionRepository(
+        file: URL.applicationSupportDirectory.appending(path: "BioCoach/workouts.json")
+    )
+
     private let repository: any WorkoutSessionRepositoryProtocol
     private let logger = Logger(subsystem: "dev.biocoach.ios", category: "training")
     private var startedAt = Date()
+    private var sessionID = UUID()
+    private var isSaving = false
     private var deletedSet: (set: ExerciseSetLog, index: Int)?
 
     init(
         scenario: AppLaunchScenario = .training,
-        repository: any WorkoutSessionRepositoryProtocol = InMemoryWorkoutSessionRepository()
+        repository: (any WorkoutSessionRepositoryProtocol)? = nil
     ) {
-        self.repository = repository
+        if let repository {
+            self.repository = repository
+        } else if scenario == .empty {
+            self.repository = Self.localRepository
+        } else {
+            self.repository = InMemoryWorkoutSessionRepository()
+        }
         switch scenario {
         case .trainingOffline:
             mode = .offline
@@ -101,6 +113,7 @@ final class TrainingSessionStore: ObservableObject {
     }
 
     func startWorkout(isMinimumViableSession: Bool) {
+        sessionID = UUID()
         sets = []
         editingSetID = nil
         deletedSet = nil
@@ -170,10 +183,13 @@ final class TrainingSessionStore: ObservableObject {
     }
 
     func finishWorkout() async {
-        guard isActive, !sets.isEmpty else {
+        guard isActive, !sets.isEmpty, !isSaving else {
             return
         }
+        isSaving = true
+        defer { isSaving = false }
         let session = WorkoutSession(
+            id: sessionID,
             startedAt: startedAt,
             durationMinutes: elapsedMinutes(),
             sets: sets,
@@ -215,6 +231,28 @@ final class TrainingSessionStore: ObservableObject {
         isSuggestionKept = false
     }
 
+    private func elapsedMinutes() -> Int {
+        max(1, Int(Date().timeIntervalSince(startedAt) / 60))
+    }
+
+    private func message(for error: any Error) -> String {
+        guard let validation = error as? DomainValidationError else {
+            return "Check the set values and try again."
+        }
+        switch validation {
+        case .emptyExerciseName:
+            return "Add an exercise name first."
+        case .negativeLoad:
+            return "Load cannot be negative."
+        case .nonPositiveReps:
+            return "Reps must be at least 1."
+        case .outOfRange:
+            return "Check RIR, MMC, and tension values."
+        }
+    }
+}
+
+extension TrainingSessionStore {
     func beginOverride() {
         guard let recommendation else {
             return
@@ -261,25 +299,5 @@ final class TrainingSessionStore: ObservableObject {
     private func syncOverrideDefaults() {
         overrideLoadKg = recommendation?.target.loadKg ?? loadKg
         overrideReps = recommendation?.target.reps ?? reps
-    }
-
-    private func elapsedMinutes() -> Int {
-        max(1, Int(Date().timeIntervalSince(startedAt) / 60))
-    }
-
-    private func message(for error: any Error) -> String {
-        guard let validation = error as? DomainValidationError else {
-            return "Check the set values and try again."
-        }
-        switch validation {
-        case .emptyExerciseName:
-            return "Add an exercise name first."
-        case .negativeLoad:
-            return "Load cannot be negative."
-        case .nonPositiveReps:
-            return "Reps must be at least 1."
-        case .outOfRange:
-            return "Check RIR, MMC, and tension values."
-        }
     }
 }

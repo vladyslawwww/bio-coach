@@ -1,0 +1,32 @@
+[
+  { "name": "status:triage", "color": "d4c5f9", "description": "Needs scoping against SCOPE.md before work starts" },
+  { "name": "status:ready", "color": "0e8a16", "description": "Fully specified with AC and ready to be claimed" },
+  { "name": "status:in-progress", "color": "fbca04", "description": "Currently claimed by an agent or contributor" },
+  { "name": "status:in-review", "color": "1d76db", "description": "PR open and awaiting review / CI" },
+  { "name": "status:blocked", "color": "b60205", "description": "Blocked on decision, dependency, or failing gate" },
+
+  { "name": "agent:claimable", "color": "006b75", "description": "Safe for an autonomous agent (including small models) to claim" },
+  { "name": "agent:needs-human", "color": "d93f0b", "description": "Requires human product/UX decision or Xcode signing" },
+
+  { "name": "type:spec", "color": "5319e7", "description": "High-level feature specification to be sliced into issues" },
+  { "name": "type:slice", "color": "0052cc", "description": "Independently testable vertical feature slice" },
+  { "name": "type:bug", "color": "d73a4a", "description": "Defect requiring a failing reproduction test first" },
+  { "name": "type:chore", "color": "fef2c0", "description": "Tooling, CI, lint rules, or repo maintenance" },
+
+  { "name": "area:domain", "color": "c2e0c6", "description": "Packages/BioCoachDomain" },
+  { "name": "area:analytics", "color": "c2e0c6", "description": "Packages/BioCoachAnalytics (scores, ROI, correlations)" },
+  { "name": "area:sync", "color": "c2e0c6", "description": "Packages/BioCoachSync (HealthKit, Fitatu, deduplication)" },
+  { "name": "area:coach-ai", "color": "c2e0c6", "description": "Packages/BioCoachCoach (BYO-Sub, BYOK, privacy)" },
+  { "name": "area:persistence", "color": "c2e0c6", "description": "Packages/BioCoachPersistence (SwiftData, CloudKit)" },
+  { "name": "area:ios", "color": "bfdadc", "description": "Apps/BioCoachIOS (iPhone SwiftUI, Live Activities, Widgets)" },
+  { "name": "area:watch", "color": "bfdadc", "description": "Apps/BioCoachWatch (watchOS companion)" },
+  { "name": "area:mac-bridge", "color": "bfdadc", "description": "Apps/BioCoachMacBridge (macOS CLI subscription bridge)" },
+
+  { "name": "size:xs", "color": "ededed", "description": "<= 100 LOC, ideal for small/fast models" },
+  { "name": "size:s", "color": "d4d4d4", "description": "100-300 LOC, single focused session" },
+  { "name": "size:m", "color": "a3a3a3", "description": "300-600 LOC, consider slicing further" },
+
+  { "name": "priority:p0", "color": "b60205", "description": "Critical path / blocker" },
+  { "name": "priority:p1", "color": "e99695", "description": "High priority for current milestone" },
+  { "name": "priority:p2", "color": "f9d0c4", "description": "Normal backlog priority" }
+]

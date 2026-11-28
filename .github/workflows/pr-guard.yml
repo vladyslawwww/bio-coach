@@ -1,0 +1,47 @@
+name: PR Guard (Issue Link, AC Proof, Unslop & Surface Checklist)
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  guard:
+    name: Enforce PR Metadata, Unslop & Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify PR links an issue, AC proof table, and Hit every surface checklist
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if ! echo "$PR_BODY" | grep -qiE '(Closes|Fixes|Resolves)\s+#[0-9]+'; then
+            echo "ERROR: PR body must link a GitHub Issue (e.g., 'Closes #12')." >&2
+            exit 1
+          fi
+          if ! echo "$PR_BODY" | grep -qi "Mandatory acceptance criteria proof"; then
+            echo "ERROR: PR body must include the 'Mandatory acceptance criteria proof' table." >&2
+            exit 1
+          fi
+          if ! echo "$PR_BODY" | grep -qi "Hit every surface checklist"; then
+            echo "ERROR: PR body must preserve the 'Hit every surface checklist' from the PR template." >&2
+            exit 1
+          fi
+
+      - name: Unslop check on PR body and commit messages
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf "%s\n" "$PR_BODY" > /tmp/pr_body.md
+          ./scripts/unslop-check.sh --commit-msg <(printf "chore: pr body check\n\n%s\n" "$PR_BODY")
+          ./scripts/unslop-check.sh --repo
+
+      - name: Block committed .xcodeproj files
+        run: |
+          if git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -qE '\.xcodeproj(/|$)'; then
+            echo "ERROR: Never commit .xcodeproj bundles. Edit project.yml instead." >&2
+            exit 1
+          fi

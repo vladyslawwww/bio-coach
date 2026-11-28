@@ -1,0 +1,41 @@
+# Deterministic local git hooks via Lefthook.
+# Installed automatically by `scripts/bootstrap.sh`.
+
+pre-commit:
+  parallel: false
+  commands:
+    no-xcodeproj:
+      run: |
+        if git diff --cached --name-only | grep -qE '\.xcodeproj(/|$)'; then
+          echo "ERROR: Never commit .xcodeproj files. Edit project.yml and run scripts/gen-xcode.sh."
+          exit 1
+        fi
+    unslop:
+      run: ./scripts/unslop-check.sh --repo
+    format-check:
+      glob: "*.swift"
+      run: ./scripts/format.sh --check {staged_files}
+    lint:
+      glob: "*.swift"
+      run: ./scripts/lint.sh {staged_files}
+    arch-check:
+      run: ./scripts/arch-check.sh
+    agent-config:
+      run: ./scripts/check-agent-config.sh
+
+commit-msg:
+  commands:
+    conventional-commit:
+      run: |
+        msg=$(head -n 1 {1})
+        if ! echo "$msg" | grep -qE '^(feat|fix|chore|docs|refactor|test|ci|perf|build)(\([a-z0-9_-]+\))?: .+'; then
+          echo "ERROR: Commit message must follow Conventional Commits, e.g. 'feat(analytics): add bedtime correlation'"
+          exit 1
+        fi
+    unslop-commit-msg:
+      run: ./scripts/unslop-check.sh --commit-msg {1}
+
+pre-push:
+  commands:
+    full-check:
+      run: ./scripts/check.sh --changed

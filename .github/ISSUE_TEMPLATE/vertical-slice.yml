@@ -1,0 +1,46 @@
+name: Vertical Slice (Agent-Ready Task)
+description: Small, independently testable vertical slice executable by an agent in one session.
+title: "[Slice] "
+labels: ["type:slice", "status:ready", "agent:claimable"]
+body:
+  - type: input
+    id: parent_spec
+    attributes:
+      label: Parent Spec Issue
+      placeholder: "#12"
+    validations:
+      required: false
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal and ADHD User Value
+      description: One concise paragraph describing the vertical slice and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: affected_modules
+    attributes:
+      label: Affected Packages, Public Seams, and Surfaces
+      description: List exact packages/apps per AGENTS.md dependency DAG and the public seams under test.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance Criteria (Mandatory Pass Gates)
+      description: Numbered, deterministically verifiable checkboxes mapped 1:1 to behavioral tests.
+      value: |
+        - [ ] **AC-1:** <observable behavior at public seam>
+        - [ ] **AC-2:** <invalid input / edge case behavior>
+        - [ ] **AC-3:** <reverse state: edit / undo / delete>
+        - [ ] **AC-4:** `./scripts/check.sh --changed` passes with 0 warnings and atomic unslopped commits
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: List `Blocked by #<id>` or `None`.
+      value: "None"
+    validations:
+      required: true

@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Deterministic Swift Mutation Testing harness for pure Bio-Coach packages.
+# Proves tests are behavioral (not tautological) by mutating logic operators/boundaries
+# and failing if surviving mutants drop the kill score below MIN_KILL_SCORE.
+#
+# Usage:
+#   ./scripts/mutation-test.sh [--min-score 80] [--max-mutants 24] [file1.swift ...]
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+
+cd "$REPO_ROOT"
+
+min_score=80
+max_mutants=24
+target_files=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --min-score) min_score="$2"; shift 2 ;;
+        --max-mutants) max_mutants="$2"; shift 2 ;;
+        *) target_files+=("$1"); shift ;;
+    esac
+done
+
+if [[ ${#target_files[@]} -eq 0 ]]; then
+    while IFS= read -r f; do
+        target_files+=("$f")
+    done < <(find Packages/BioCoachDomain/Sources Packages/BioCoachAnalytics/Sources Packages/BioCoachSync/Sources Packages/BioCoachCoach/Sources -name '*.swift' -type f | sort)
+fi
+
+python3 - "$REPO_ROOT" "$min_score" "$max_mutants" "${target_files[@]}" <<'PY'
+from __future__ import annotations
+import os
+import re
+import signal
+import subprocess
+import sys
+
+repo_root = sys.argv[1]
+min_score = int(sys.argv[2])
+max_mutants = int(sys.argv[3])
+target_files = sys.argv[4:]
+
+MUTATIONS = [
+    (" <= ", " < "),
+    (" >= ", " > "),
+    (" > ", " >= "),
+    (" < ", " <= "),
+    (" == ", " != "),
+    (" != ", " == "),
+    (" + ", " - "),
+    (" / Double(", " * Double("),
+    ("guard !", "guard "),
+]
+
+active_backup: tuple[str, str] | None = None
+
+def restore_backup():
+    global active_backup
+    if active_backup is not None:
+        path, original = active_backup
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(original)
+        active_backup = None
+
+def handle_signal(signum, _frame):
+    restore_backup()
+    sys.exit(128 + signum)
+
+signal.signal(signal.SIGINT, handle_signal)
+signal.signal(signal.SIGTERM, handle_signal)
+
+# Collect candidate mutation sites across target files.
+candidates: list[tuple[str, int, str, str, str]] = []
+for rel_path in target_files:
+    abs_path = os.path.join(repo_root, rel_path) if not os.path.isabs(rel_path) else rel_path
+    with open(abs_path, "r", encoding="utf-8") as fh:
+        lines = fh.readlines()
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if (
+            not stripped
+            or stripped.startswith("//")
+            or stripped.startswith("///")
+            or stripped.startswith("import ")
+            or stripped.startswith("public import ")
+            or "let emailPattern" in stripped
+            or "actionableNudge:" in stripped
+            or "outcomeSummary:" in stripped
+            or "triggerSummary:" in stripped
+        ):
+            continue
+        for old, new in MUTATIONS:
+            if old in line:
+                mutated = line.replace(old, new, 1)
+                if mutated != line:
+                    candidates.append((abs_path, idx, old.strip(), new.strip(), mutated))
+                    break
+
+if not candidates:
+    print("No mutation sites found.")
+    sys.exit(0)
+
+# Deterministically stride across all files so every module gets mutated within max_mutants.
+if len(candidates) > max_mutants:
+    step = len(candidates) / max_mutants
+    selected = [candidates[int(i * step)] for i in range(max_mutants)]
+else:
+    selected = candidates
+
+killed = 0
+survived: list[str] = []
+stillborn = 0
+
+test_script = os.path.join(repo_root, "scripts", "test.sh")
+
+try:
+    for abs_path, line_idx, old_op, new_op, mutated_line in selected:
+        with open(abs_path, "r", encoding="utf-8") as fh:
+            original_content = fh.read()
+        lines = original_content.splitlines(keepends=True)
+        lines[line_idx] = mutated_line
+
+        active_backup = (abs_path, original_content)
+        with open(abs_path, "w", encoding="utf-8") as fh:
+            fh.writelines(lines)
+
+        proc = subprocess.run(
+            [test_script],
+            cwd=repo_root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        restore_backup()
+
+        rel = os.path.relpath(abs_path, repo_root)
+        if proc.returncode == 0:
+            survived.append(f"{rel}:{line_idx + 1}: mutated `{old_op}` -> `{new_op}` SURVIVED")
+        else:
+            output = proc.stdout or ""
+            if "error: emit-module command failed" in output or "error: cannot convert" in output or "Build complete!" not in output:
+                stillborn += 1
+            else:
+                killed += 1
+finally:
+    restore_backup()
+
+evaluated = killed + len(survived)
+score = 100.0 if evaluated == 0 else (killed * 100.0 / evaluated)
+
+print(
+    f"Mutation testing: {killed}/{evaluated} killed ({score:.1f}%, min {min_score}%, {stillborn} stillborn)"
+)
+if survived:
+    for s in survived:
+        sys.stderr.write(f"MUTANT SURVIVED: {s}\n")
+
+if score < min_score:
+    sys.stderr.write(
+        f"ERROR: Mutation kill score {score:.1f}% is below threshold {min_score}%. "
+        "Strengthen behavioral tests to kill surviving mutants.\n"
+    )
+    sys.exit(1)
+PY

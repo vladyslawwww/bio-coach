@@ -1,0 +1,27 @@
+name: CI (Deterministic Quality Gate)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Swift 6, Architecture & Agent Config
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install deterministic tooling
+        run: brew install xcodegen swiftlint swiftformat
+
+      - name: Run full verification suite
+        env:
+          VERBOSE: "1"
+        run: ./scripts/check.sh --all

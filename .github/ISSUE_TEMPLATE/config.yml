@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read SCOPE.md before proposing features
+    url: https://github.com/vladyslawwww/bio-coach/blob/main/SCOPE.md
+    about: Check in-scope and out-of-scope boundaries for Bio-Coach.

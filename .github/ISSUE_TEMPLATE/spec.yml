@@ -1,0 +1,33 @@
+name: Feature Specification
+description: High-level feature spec to be sliced into claimable vertical-slice issues.
+title: "[Spec] "
+labels: ["type:spec", "status:triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem & Motivation
+      description: Why does a busy/ADHD athlete need this? How does it map to SCOPE.md?
+    validations:
+      required: true
+  - type: textarea
+    id: non_goals
+    attributes:
+      label: Explicit Non-Goals
+      description: What is intentionally excluded from this spec?
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Domain, Sync & Privacy Design
+      description: Types (per GLOSSARY.md), HealthKit/Fitatu deduplication, offline behavior, and BYO-Sub privacy boundary.
+    validations:
+      required: true
+  - type: textarea
+    id: slices
+    attributes:
+      label: Proposed Vertical Slices
+      description: Ordered list of small tracer-bullet issues to generate via `/to-issues`.
+    validations:
+      required: true

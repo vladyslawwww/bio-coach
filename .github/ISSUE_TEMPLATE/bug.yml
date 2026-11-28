@@ -1,0 +1,25 @@
+name: Bug Report (Reproduction-First)
+description: Report a defect to be fixed via a failing reproduction test first.
+title: "[Bug] "
+labels: ["type:bug", "status:ready", "agent:claimable"]
+body:
+  - type: textarea
+    id: symptom
+    attributes:
+      label: Observed vs Expected Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Deterministic Reproduction Steps / Input Fixture
+      description: Exact inputs, dates, or snapshots that reproduce the failure.
+    validations:
+      required: true
+  - type: input
+    id: surface
+    attributes:
+      label: Affected Package or Surface
+      placeholder: "Packages/BioCoachAnalytics or Apps/BioCoachIOS"
+    validations:
+      required: true

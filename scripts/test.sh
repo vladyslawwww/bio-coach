@@ -24,7 +24,7 @@ if [[ "$active_dev_dir" == *CommandLineTools* ]]; then
 fi
 
 if [[ $# -gt 0 ]]; then
-    swift test "${extra_args[@]}" --filter "$1"
+    swift test ${extra_args[@]+"${extra_args[@]}"} --filter "$1"
 else
-    swift test "${extra_args[@]}"
+    swift test ${extra_args[@]+"${extra_args[@]}"}
 fi

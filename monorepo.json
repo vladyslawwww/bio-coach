@@ -1,0 +1,102 @@
+{
+  "ecosystem": "bio-coach",
+  "schemaVersion": 1,
+  "description": "Strict monorepo dependency DAG for the Bio-Coach Apple ecosystem. No circular dependencies or undeclared imports allowed.",
+  "layers": [
+    { "rank": 0, "name": "test-support", "description": "Zero-dependency test helpers and property-testing primitives" },
+    { "rank": 1, "name": "domain", "description": "Pure Swift 6 value types and invariants, Foundation only" },
+    { "rank": 2, "name": "engine", "description": "Pure deterministic analytics, sync contracts, and persistence contracts" },
+    { "rank": 3, "name": "orchestration", "description": "BYO-Sub coaching orchestration and privacy boundaries" },
+    { "rank": 4, "name": "apps", "description": "Native Apple platform surfaces (iOS, watchOS, macOS, future ecosystem apps)" }
+  ],
+  "modules": {
+    "BioCoachTestSupport": {
+      "path": "Packages/BioCoachTestSupport",
+      "kind": "package",
+      "layer": "test-support",
+      "allowedInternalDeps": [],
+      "allowedExternalImports": ["Foundation"],
+      "requiresUnitTests": false
+    },
+    "BioCoachDomain": {
+      "path": "Packages/BioCoachDomain",
+      "kind": "package",
+      "layer": "domain",
+      "allowedInternalDeps": [],
+      "allowedExternalImports": ["Foundation"],
+      "requiresUnitTests": true
+    },
+    "BioCoachAnalytics": {
+      "path": "Packages/BioCoachAnalytics",
+      "kind": "package",
+      "layer": "engine",
+      "allowedInternalDeps": ["BioCoachDomain"],
+      "allowedExternalImports": ["Foundation"],
+      "requiresUnitTests": true,
+      "deterministicSourcesOnly": true
+    },
+    "BioCoachSync": {
+      "path": "Packages/BioCoachSync",
+      "kind": "package",
+      "layer": "engine",
+      "allowedInternalDeps": ["BioCoachDomain"],
+      "allowedExternalImports": ["Foundation", "HealthKit", "OSLog"],
+      "requiresUnitTests": true
+    },
+    "BioCoachPersistence": {
+      "path": "Packages/BioCoachPersistence",
+      "kind": "package",
+      "layer": "engine",
+      "allowedInternalDeps": ["BioCoachDomain"],
+      "allowedExternalImports": ["Foundation", "SwiftData", "CloudKit", "OSLog"],
+      "requiresUnitTests": true
+    },
+    "BioCoachCoach": {
+      "path": "Packages/BioCoachCoach",
+      "kind": "package",
+      "layer": "orchestration",
+      "allowedInternalDeps": ["BioCoachDomain", "BioCoachAnalytics"],
+      "allowedExternalImports": ["Foundation", "FoundationNetworking", "Security", "OSLog"],
+      "requiresUnitTests": true
+    },
+    "BioCoachIOS": {
+      "path": "Apps/BioCoachIOS",
+      "kind": "app",
+      "layer": "apps",
+      "allowedInternalDeps": [
+        "BioCoachDomain",
+        "BioCoachAnalytics",
+        "BioCoachSync",
+        "BioCoachCoach",
+        "BioCoachPersistence"
+      ],
+      "allowedExternalImports": [
+        "Foundation",
+        "SwiftUI",
+        "HealthKit",
+        "SwiftData",
+        "WidgetKit",
+        "ActivityKit",
+        "AppIntents",
+        "OSLog"
+      ],
+      "requiresUnitTests": false
+    },
+    "BioCoachWatch": {
+      "path": "Apps/BioCoachWatch",
+      "kind": "app",
+      "layer": "apps",
+      "allowedInternalDeps": ["BioCoachDomain", "BioCoachSync"],
+      "allowedExternalImports": ["Foundation", "SwiftUI", "WatchKit", "HealthKit", "OSLog"],
+      "requiresUnitTests": false
+    },
+    "BioCoachMacBridge": {
+      "path": "Apps/BioCoachMacBridge",
+      "kind": "app",
+      "layer": "apps",
+      "allowedInternalDeps": ["BioCoachDomain", "BioCoachAnalytics", "BioCoachCoach"],
+      "allowedExternalImports": ["Foundation", "SwiftUI", "AppKit", "Network", "OSLog"],
+      "requiresUnitTests": false
+    }
+  }
+}

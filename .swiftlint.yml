@@ -194,3 +194,21 @@ custom_rules:
     regex: "(?<!// WHITEBOX: [^\\n]{5,120}\\n)@testable\\s+import"
     message: "Test behavior through public seams. Only use @testable import with a `// WHITEBOX: <reason>` comment above."
     severity: error
+
+  no_swiftlint_disable_all:
+    name: "Ban blanket swiftlint:disable:all"
+    regex: "swiftlint:disable(:previous|:this|:next)?\\s+all\\b"
+    message: "Never disable all SwiftLint rules. Fix the underlying design or maintainability issue."
+    severity: error
+
+  no_unreasoned_swiftlint_disable:
+    name: "Require explicit reason on swiftlint:disable"
+    regex: "swiftlint:disable(?::previous|:this|:next)?\\s+[a-z0-9_ ]+(?!\\s--\\s\\S)"
+    message: "Do not silently silence lint rules. Fix the root cause, or append ` -- <concrete reason>` if unavoidable."
+    severity: error
+
+  no_bare_todo_without_issue:
+    name: "Require GitHub issue link on TODO/FIXME"
+    regex: "//\\s*(TODO|FIXME)(?!\\(#[0-9]+\\))"
+    message: "Link every TODO/FIXME to a GitHub Issue, e.g. `// TODO(#42): description`."
+    severity: error

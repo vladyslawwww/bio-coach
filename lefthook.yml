@@ -24,6 +24,14 @@ pre-commit:
       run: ./scripts/arch-check.sh
     symbol-check:
       run: ./scripts/symbol-check.sh
+    security-scan:
+      run: ./scripts/security-scan.sh
+    docs-freshness:
+      run: ./scripts/docs-freshness.sh
+    html-briefs:
+      run: ./scripts/publish-brief.sh --check
+    model-hierarchy:
+      run: ./scripts/model-router.sh --verify
     agent-config:
       run: ./scripts/check-agent-config.sh
 

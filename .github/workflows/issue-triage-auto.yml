@@ -1,0 +1,49 @@
+name: Auto-Queue Triage Router
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+
+jobs:
+  route-to-queue:
+    name: Route issue to Triage or Implementation queue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate spec completeness and assign queue label
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const body = issue.body || "";
+            const labels = (issue.labels || []).map(l => l.name);
+            const hasAC = /AC-\d+/i.test(body);
+            const hasGoal = /##\s*(Goal|Problem|Observed)/i.test(body);
+            const isReady = hasAC && hasGoal && labels.includes("status:ready");
+
+            if (isReady && !labels.includes("queue:implementation")) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: ["queue:implementation"]
+              });
+              if (labels.includes("queue:triage")) {
+                await github.rest.issues.removeLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  name: "queue:triage"
+                }).catch(() => {});
+              }
+            } else if (!isReady && !labels.includes("queue:triage") && !labels.includes("queue:implementation")) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: ["queue:triage"]
+              });
+            }

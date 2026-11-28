@@ -1,8 +1,11 @@
-name: PR Guard (Issue Link, AC Proof, Unslop & Surface Checklist)
+name: PR Guard (Issue Link, Signing, AC Proof, Unslop & Hygiene)
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
 
 jobs:
   guard:
@@ -14,12 +17,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Verify PR links an issue, AC proof table, and Hit every surface checklist
+      - name: Verify PR links an issue, agent signature, AC proof table, and surface checklist
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           if ! echo "$PR_BODY" | grep -qiE '(Closes|Fixes|Resolves)\s+#[0-9]+'; then
-            echo "ERROR: PR body must link a GitHub Issue (e.g., 'Closes #12')." >&2
+            echo "ERROR: PR body must link and close a GitHub Issue (e.g., 'Closes #12')." >&2
+            exit 1
+          fi
+          if ! echo "$PR_BODY" | grep -qE '^Agent-Model:[[:space:]]+\S+'; then
+            echo "ERROR: PR body must include 'Agent-Model: <model-id>'." >&2
+            exit 1
+          fi
+          if ! echo "$PR_BODY" | grep -qE '^Agent-Harness:[[:space:]]+\S+'; then
+            echo "ERROR: PR body must include 'Agent-Harness: <harness>'." >&2
             exit 1
           fi
           if ! echo "$PR_BODY" | grep -qi "Mandatory acceptance criteria proof"; then
@@ -27,21 +38,26 @@ jobs:
             exit 1
           fi
           if ! echo "$PR_BODY" | grep -qi "Hit every surface checklist"; then
-            echo "ERROR: PR body must preserve the 'Hit every surface checklist' from the PR template." >&2
+            echo "ERROR: PR body must preserve the 'Hit every surface checklist'." >&2
             exit 1
           fi
 
-      - name: Unslop check on PR body and commit messages
+      - name: Verify PR body unslop and every PR commit signature + issue reference
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          printf "%s\n" "$PR_BODY" > /tmp/pr_body.md
-          ./scripts/unslop-check.sh --commit-msg <(printf "chore: pr body check\n\n%s\n" "$PR_BODY")
+          printf "%s\n" "$PR_BODY" | ./scripts/unslop-check.sh --text
           ./scripts/unslop-check.sh --repo
+          for sha in $(git rev-list "origin/${{ github.base_ref }}..HEAD"); do
+            tmp="$(mktemp)"
+            git log -1 --pretty=%B "$sha" > "$tmp"
+            ./scripts/unslop-check.sh --commit-msg "$tmp"
+            rm -f "$tmp"
+          done
 
       - name: Block committed .xcodeproj files
         run: |
-          if git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -qE '\.xcodeproj(/|$)'; then
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '\.xcodeproj(/|$)'; then
             echo "ERROR: Never commit .xcodeproj bundles. Edit project.yml instead." >&2
             exit 1
           fi

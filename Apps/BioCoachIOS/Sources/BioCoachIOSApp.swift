@@ -14,6 +14,7 @@ enum AccessibilityID {
     static let consistency = "biocoach.root.consistency"
     static let readiness = "biocoach.root.readiness"
     static let inspectButton = "biocoach.root.inspectButton"
+    static let insightsSampleLabel = "biocoach.root.insightsSampleLabel"
     static let insightsTitle = "biocoach.root.insightsTitle"
     static let closeInsightsButton = "biocoach.root.closeInsightsButton"
     static let retryButton = "biocoach.root.retryButton"
@@ -115,6 +116,10 @@ private struct ContentView: View {
         NavigationStack {
             List {
                 Section("Observed Patterns") {
+                    Text("Sample data")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier(AccessibilityID.insightsSampleLabel)
                     if
                         let finding = CausalityCorrelationEngine()
                             .analyzeLateBedtimeGymSkip(snapshots: snapshots)

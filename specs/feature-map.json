@@ -19,6 +19,7 @@
         "biocoach.root.inspectButton",
         "biocoach.root.closeInsightsButton",
         "biocoach.root.insightsTitle",
+        "biocoach.root.insightsSampleLabel",
         "biocoach.root.physique",
         "biocoach.root.longevity",
         "biocoach.root.strength",
@@ -96,7 +97,7 @@
         {
           "id": "insights",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.insightsTitle", "biocoach.root.closeInsightsButton"],
+          "expectedVisible": ["biocoach.root.insightsTitle", "biocoach.root.insightsSampleLabel", "biocoach.root.closeInsightsButton"],
           "expectation": "The sheet shows observed patterns or explains that the available history has none."
         },
         {

@@ -4,63 +4,50 @@ Bio-Coach is an open-source, local-first, native Apple ecosystem (iPhone, Apple 
 
 Read [SCOPE.md](SCOPE.md) before proposing features, [GLOSSARY.md](GLOSSARY.md) before naming types, [docs/trust-pyramid.md](docs/trust-pyramid.md) for verification layers, and [docs/testing-guide.md](docs/testing-guide.md) before writing tests.
 
-## Architecture map (strict dependency DAG)
+## Strict monorepo DAG ([monorepo.json](monorepo.json))
 
 ```text
-BioCoachDomain (pure Swift 6 value types, ZERO Apple UI/IO/HealthKit/Network imports)
- ├── BioCoachAnalytics   (pure deterministic 5-pillar scoring + correlation/causality engine)
+BioCoachDomain (pure Swift 6 value types, Foundation ONLY)
+ ├── BioCoachAnalytics   (pure deterministic 5-pillar scoring + causality engine)
  ├── BioCoachSync        (HealthKit/Fitatu/Manual protocols + deduplication)
  ├── BioCoachPersistence (local-first SwiftData+CloudKit repository protocols + test doubles)
  └── BioCoachCoach       (BYOK / Apple Foundation Models / MacBridge protocol + privacy redaction)
-      └── Apps/BioCoachIOS, Apps/BioCoachWatch, Apps/BioCoachMacBridge
+      └── Apps/BioCoachIOS, Apps/BioCoachWatch, Apps/BioCoachMacBridge (+ future ecosystem apps)
 ```
 
-Read the local `AGENTS.md` inside any package or app directory before editing files there.
+Read the local `AGENTS.md` inside any package or app directory before editing files there. Zero circular dependencies or undeclared imports are allowed (`./scripts/arch-check.sh`).
 
 ## Five ways to hurt yourself (hard bans)
 
-1. **Editing `.xcodeproj` directly.** `BioCoach.xcodeproj` is generated and gitignored. Edit [project.yml](project.yml) or [Package.swift](Package.swift) and run `./scripts/gen-xcode.sh`.
-2. **Breaking layer boundaries.** `BioCoachDomain` and `BioCoachAnalytics` must NEVER import `SwiftUI`, `UIKit`, `HealthKit`, `SwiftData`, or `URLSession`. Violations fail `./scripts/arch-check.sh`.
-3. **Touching live user data or killing processes by pattern.** Never run `pkill -f`, never read/write a real Apple Health store in unit tests, and never store API keys in `UserDefaults` (use `SecretStoreProtocol`).
-4. **Silently bypassing Swift 6 safety or test hygiene.** No force unwraps (`!`), no `try!`, no silent `try?`, no `print()`, no `fatalError()`, no `@unchecked Sendable` without `// SAFETY:`, no `Task.sleep` or wall-clock `Date()` in tests, and no unreasoned `@testable import`.
-5. **Working without an issue, batching giant commits, or writing AI slop.** Every unit of work maps to a GitHub Issue, commits frequently (one logical, verified change per commit), passes `./scripts/unslop-check.sh`, and posts `./scripts/issue-handoff.sh` before ending a session.
+1. **Editing `.xcodeproj` directly.** `BioCoach.xcodeproj` is generated and gitignored. Edit [project.yml](project.yml), [Package.swift](Package.swift), or [monorepo.json](monorepo.json) and run `./scripts/gen-xcode.sh`.
+2. **Breaking layer boundaries or creating circular imports.** Every module and allowed dependency lives in [monorepo.json](monorepo.json). Violations fail `./scripts/arch-check.sh`.
+3. **Touching live user data or killing processes by pattern.** Never run `pkill -f`, never touch real Apple Health stores in tests, and never store API keys in `UserDefaults` (use `SecretStoreProtocol`).
+4. **Taking lazy shortcuts or bypassing Swift 6 safety.** No `!`, `try!`, silent `try?`, `print()`, `fatalError()`, `swiftlint:disable:all`, unreasoned `swiftlint:disable`, bare `TODO` without `(#<issue>)`, `Task.sleep` or `Date()` in tests, or unreasoned `@testable import`. Fix root causes; subtract before adding.
+5. **Skipping issues, batching giant commits, or writing AI slop.** Map every change to a GitHub Issue, commit one logical green change at a time, pass `./scripts/unslop-check.sh`, and post `./scripts/issue-handoff.sh` before ending a session.
 
-## Multi-agent workflow (GitHub Issues as shared memory)
+## Multi-agent and harness workflow
 
-1. **Discovery and scoping:** Run `.agents/skills/grill-me/SKILL.md` -> `to-spec` -> `to-issues` to turn ideas into thin vertical-slice GitHub Issues (`status:ready`, `agent:claimable`) with numbered Acceptance Criteria (`AC-1`, `AC-2`, ...).
-2. **Spec-driven execution (RPI + vertical TDD):** Follow Research -> Plan -> Implement (`.agents/skills/rpi-research`, `rpi-plan`, `rpi-implement`) and `.agents/skills/tdd/SKILL.md`. Work one AC at a time, test behavior at public seams, avoid tautological tests, and commit each green verifiable unit.
-3. **Claiming, audit trail, and handoffs:** Claim with `./scripts/issue-handoff.sh claim <issue-number>`. Read the latest `<!-- AGENT-HANDOFF -->` comment first. Use `.agents/skills/show-me-your-work/SKILL.md` for long autonomous runs, apply `.agents/skills/unslop/SKILL.md` to all text, and post a handoff before stopping or opening a PR.
+1. **Discovery to vertical slices:** `.agents/skills/grill-me` -> `to-spec` -> `to-issues` (`status:ready`, `agent:claimable`, numbered `AC-1`, `AC-2`, ...).
+2. **Spec-driven execution (RPI + TDD + Runtime Proof):** Research -> Plan -> Implement (`.agents/skills/rpi-*`) + vertical seam TDD (`tdd`). For UI changes, launch and click through the real app (`verify-app`, [docs/app-verification.md](docs/app-verification.md)).
+3. **Shared memory and harness feedback loop:** Claim via `./scripts/issue-handoff.sh claim <N>`. Log environment friction via `./scripts/harness-feedback.sh` (`harness-feedback` skill) and push fixes down into Layer 1/2 checks. Update dev tools/deps safely via `./scripts/update-tools.sh` (`update-deps`).
 
 ## Hit every surface checklist
 
-Before marking a feature or PR ready, verify every applicable surface and state which applied:
-
-- **Domain and analytics:** Typed invariants in `BioCoachDomain`, behavioral + property tests in `BioCoachAnalytics`, mutation tests green.
-- **iOS (`Apps/BioCoachIOS`):** SwiftUI view, Dynamic Type, dark mode, ADHD 2-tap quick capture.
-- **Watch (`Apps/BioCoachWatch`):** Wrist logging or explicit "not applicable on watchOS" note.
-- **Sync (`BioCoachSync`):** HealthKit / Fitatu deduplication path (no double-counted calories/workouts).
-- **BYO-Sub and privacy (`BioCoachCoach`):** Works offline without AI; redacts PII before external calls.
-- **Reverse states:** Every create/log/connect action has an edit, undo, or delete path.
-- **Docs and glossary:** Update `GLOSSARY.md` or `docs/` if domain concepts or contracts changed.
+State which surfaces applied before marking work ready: **Domain/Analytics** (types, property + mutation + formal checks), **iOS** (Dynamic Type, dark mode, <=2-tap capture, runtime Simulator check), **Watch**, **Sync** (HealthKit/Fitatu dedup), **BYO-Sub/Privacy** (offline + PII redaction), **Reverse States** (edit/undo/delete), **Docs/Glossary**.
 
 ## Commands (context-efficient silent wrappers)
 
 <important if="you edited any Swift file, doc, script, skill, or config">
-Run `./scripts/check.sh --changed` before committing or finishing your turn. Commit one logical green change at a time, and run `./scripts/unslop-check.sh --repo` on docs/walkthroughs.
+Run `./scripts/check.sh --changed` before committing or finishing your turn. Run `./scripts/check.sh --all` before opening a PR on core packages or scripts.
 </important>
 
-- `./scripts/bootstrap.sh`: Install git hooks (`lefthook`) and generate `BioCoach.xcodeproj`.
-- `./scripts/check.sh --changed`: Fast gate (agent-config, arch-check, unslop, swiftformat, swiftlint, Swift 6 typecheck, swift test). Prints `✓` on success and full output ONLY on failure.
-- `./scripts/check.sh --all`: Full CI gate, adding mutation testing (`scripts/mutation-test.sh`) and XcodeGen verification.
-- `./scripts/mutation-test.sh`: Run mutation testing on pure packages to catch weak or tautological tests.
-- `./scripts/format.sh --fix`: Deterministically auto-format Swift files.
-- `./scripts/test.sh [filter]`: Run Swift Testing suites cleanly.
+- `./scripts/check.sh --changed`: Fast gate (agent-config, context-budget, arch+cycles, unslop, format, lint, Swift 6 typecheck, tests).
+- `./scripts/check.sh --all`: Full pyramid (adds perf-gate, code-metrics, formal-verify, mutation-test, xcodegen).
+- `./scripts/verify-ios-app.sh`: Build, boot iOS Simulator, launch `BioCoachIOS`, and capture screenshot.
+- `./scripts/update-tools.sh [--check|--all]`: Update Brewfile tools and SwiftPM deps with automatic rollback.
+- `./scripts/harness-feedback.sh [log|audit]`: Record and close harness friction items.
 
 ## Deep references (read on demand)
 
-- [docs/trust-pyramid.md](docs/trust-pyramid.md): Lauren Tan's inverse trust pyramid mapped to Bio-Coach gates.
-- [docs/testing-guide.md](docs/testing-guide.md): Matt Pocock + Lauren Tan + Theo Browne testing rules (unit, property, integration, regression, mutation, anti-tautology).
-- [docs/pipeline-synthesis.md](docs/pipeline-synthesis.md): How Dex Horthy, Lauren Tan (`poteto`), Matt Pocock, and Theo Browne (`t3code`) pipelines combine here.
-- [docs/agent-principles.md](docs/agent-principles.md): Non-negotiable engineering principles.
-- [docs/architecture/00-overview.md](docs/architecture/00-overview.md): System architecture and data flow.
-- [playbooks/autonomous-slice.md](playbooks/autonomous-slice.md): End-to-end playbook for autonomous issue execution.
+- [docs/trust-pyramid.md](docs/trust-pyramid.md) | [docs/testing-guide.md](docs/testing-guide.md) | [docs/agent-principles.md](docs/agent-principles.md)
+- [docs/harness-compatibility.md](docs/harness-compatibility.md) | [docs/app-verification.md](docs/app-verification.md) | [docs/pipeline-synthesis.md](docs/pipeline-synthesis.md)

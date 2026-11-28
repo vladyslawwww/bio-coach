@@ -1,11 +1,16 @@
-# Bio-Coach Engineering Principles
+# Bio-Coach engineering principles
 
-Every agent and human contributor works by these non-negotiable principles:
+Every agent and human contributor works by these non-negotiable principles. Never take the easiest shortcut when a cleaner long-term design exists.
 
-1. **Prove It Works, Never Assume It Works.** A green build is not proof. Write a failing test first (reproduction or behavioral test), watch it fail, implement the minimal fix, and run `./scripts/check.sh --changed`.
-2. **Keep Pure Logic Pure.** All scoring, correlation, ROI, validation, and deduplication logic belongs in `BioCoachDomain`, `BioCoachAnalytics`, or pure services inside `BioCoachSync`/`BioCoachCoach` so `swift test` runs in under 2 seconds on macOS without an iOS Simulator.
-3. **Minimal, Reversible Diffs.** Solve the exact issue assigned. Do not refactor unrelated files or introduce speculative abstractions. Every user action must have a reverse state (undo, edit, or delete).
-4. **No Silent Failures.** Never swallow errors with `try?` or empty `catch {}` blocks. Propagate typed `Sendable` errors or render an explicit recoverable UI state.
-5. **ADHD-First UX Constraint.** Every primary capture flow (logging a set with RIR/MMC/tension, mood check-in, starting a Minimum Viable Session) must be completable in <= 2 taps with zero guilt-inducing UX.
-6. **Encode Repeated Mistakes Mechanically.** If an agent makes the same mistake twice, add a rule to `.swiftlint.yml` or `scripts/arch-check.sh` rather than adding another paragraph to `AGENTS.md`.
-7. **Small Context, Clean Handoffs.** Keep files under 350 lines and functions under 45 lines so even small models can reason about an entire module cleanly. Always serialize progress to the GitHub Issue via `scripts/issue-handoff.sh`.
+1. **Prove it works, never assume it works.** A green compile is not proof. Write a failing behavioral test first, watch it fail, implement the minimal fix, run `./scripts/check.sh --changed`, and for UI work click through the running app on the iOS Simulator (`docs/app-verification.md`).
+2. **Care about maintainability over time (no lazy shortcuts).**
+   - Fix root causes instead of adding bandaid wrappers or silent fallbacks.
+   - Subtract before adding: delete dead code, collapse one-caller pass-through wrappers, and migrate callers then delete legacy APIs.
+   - Never silence SwiftLint with `swiftlint:disable:all` or unreasoned disables, and never leave bare `TODO` comments without a linked GitHub Issue (`// TODO(#N): ...`).
+   - Keep cognitive complexity, coupling, Maintainability Index, and copy-paste duplication inside `./scripts/code-metrics.sh` budgets.
+3. **Keep pure logic pure and acyclic.** All scoring, correlation, ROI, validation, and deduplication logic belongs in pure SwiftPM packages declared in `monorepo.json` with zero circular imports (`./scripts/arch-check.sh`).
+4. **Minimal, reversible diffs and frequent atomic commits.** Solve the exact issue assigned. Commit one logical, green change at a time. Every user action must have a reverse state (undo, edit, or delete).
+5. **No silent failures.** Never swallow errors with `try?` or empty `catch {}` blocks. Propagate typed `Sendable` errors or render an explicit recoverable UI state.
+6. **ADHD-first UX constraint.** Every primary capture flow (logging a set with RIR/MMC/tension, mood check-in, starting a Minimum Viable Session) must finish in 2 taps or fewer with zero guilt-inducing copy.
+7. **Encode repeated mistakes mechanically (Trust Pyramid).** If an agent makes the same mistake twice or hits environment friction, log it via `./scripts/harness-feedback.sh` and push the fix down into Layer 1 (compiler, `monorepo.json`, SwiftLint, hooks) or Layer 2 (property, formal, or mutation tests) instead of adding prose to `AGENTS.md`.
+8. **Small context, clean handoffs.** Keep files under 350 lines, functions under 45 lines, and `AGENTS.md` files inside `.agents/context-budget.json`. Always serialize progress to the GitHub Issue via `./scripts/issue-handoff.sh`.

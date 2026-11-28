@@ -1,4 +1,5 @@
 import BioCoachAnalytics
+import BioCoachCoach
 import BioCoachDomain
 import SwiftUI
 
@@ -17,6 +18,11 @@ enum AccessibilityID {
     static let insightsSampleLabel = "biocoach.root.insightsSampleLabel"
     static let insightsTitle = "biocoach.root.insightsTitle"
     static let closeInsightsButton = "biocoach.root.closeInsightsButton"
+    static let coachButton = "biocoach.root.coachButton"
+    static let coachAction = "biocoach.root.coachAction"
+    static let coachExplainButton = "biocoach.root.coachExplainButton"
+    static let coachModelStatus = "biocoach.root.coachModelStatus"
+    static let closeCoachButton = "biocoach.root.closeCoachButton"
     static let retryButton = "biocoach.root.retryButton"
 }
 
@@ -34,7 +40,16 @@ struct BioCoachIOSApp: App {
 private struct ContentView: View {
     @State private var scenario: AppLaunchScenario
     @State private var hasCheckedInToday = false
-    @State private var showsInsights = false
+    @State private var activeSheet: DashboardSheet?
+
+    private enum DashboardSheet: String, Identifiable {
+        case insights
+        case coach
+
+        var id: Self {
+            self
+        }
+    }
 
     init(initialScenario: AppLaunchScenario) {
         _scenario = State(initialValue: initialScenario)
@@ -59,6 +74,8 @@ private struct ContentView: View {
                             .accessibilityIdentifier(AccessibilityID.statusBanner)
                     }
                     actionControls
+                    Button("Daily Coach") { activeSheet = .coach }
+                        .accessibilityIdentifier(AccessibilityID.coachButton)
                     if snapshots.isEmpty {
                         Text("No health and training history yet")
                             .foregroundStyle(.secondary)
@@ -74,8 +91,16 @@ private struct ContentView: View {
                 .padding()
                 .frame(maxWidth: .infinity)
             }
-            .sheet(isPresented: $showsInsights) {
-                insights
+            .sheet(item: $activeSheet) { sheet in
+                switch sheet {
+                case .insights:
+                    insights
+                case .coach:
+                    DailyCoachView(brief: OfflineDailyCoach().brief(
+                        scores: snapshots.isEmpty ? nil : PillarScoringEngine().score(window: snapshots),
+                        finding: finding
+                    ))
+                }
             }
         }
     }
@@ -95,7 +120,7 @@ private struct ContentView: View {
                 .accessibilityIdentifier(AccessibilityID.consistency)
             scoreGauge("Readiness & Mind", value: scores.readiness)
                 .accessibilityIdentifier(AccessibilityID.readiness)
-            Button("Inspect Data") { showsInsights = true }
+            Button("Inspect Data") { activeSheet = .insights }
                 .accessibilityIdentifier(AccessibilityID.inspectButton)
         }
         .padding()
@@ -112,6 +137,10 @@ private struct ContentView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var finding: CorrelationFinding? {
+        CausalityCorrelationEngine().analyzeLateBedtimeGymSkip(snapshots: snapshots)
+    }
+
     private var insights: some View {
         NavigationStack {
             List {
@@ -120,10 +149,7 @@ private struct ContentView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier(AccessibilityID.insightsSampleLabel)
-                    if
-                        let finding = CausalityCorrelationEngine()
-                            .analyzeLateBedtimeGymSkip(snapshots: snapshots)
-                    {
+                    if let finding {
                         Text(finding.triggerSummary)
                             .font(.headline)
                         Text(finding.outcomeSummary)
@@ -144,7 +170,7 @@ private struct ContentView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { showsInsights = false }
+                    Button("Done") { activeSheet = nil }
                         .accessibilityIdentifier(AccessibilityID.closeInsightsButton)
                 }
             }

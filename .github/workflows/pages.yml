@@ -1,0 +1,55 @@
+name: Publish Human Briefs (GitHub Pages)
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "docs/briefs/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Validate briefs and assemble Pages site
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate HTML briefs (mobile viewport, unslop, index)
+        run: ./scripts/publish-brief.sh --check
+
+      - name: Assemble static site
+        run: |
+          mkdir -p _site/briefs
+          cp -r docs/briefs/*.html _site/briefs/
+          cp docs/briefs/index.html _site/index.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

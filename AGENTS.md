@@ -27,9 +27,9 @@ Read local `AGENTS.md` files before editing a module. Zero circular imports (`./
 
 ## Model hierarchy, queues, and autonomous delivery
 
-1. **Model routing ([specs/model-hierarchy.json](specs/model-hierarchy.json), [ADR-0007](docs/decisions/ADR-0007-model-hierarchy-and-quota-routing.md)):** Use `./scripts/model-router.sh --role <role>` to maximize free/local/subscription quotas with automatic fallback (exclude high-burn Astra/Carbon; refresh from `artificialanalysis.ai` every 14 days). Never let the same model review itself; reviewers must be higher/equal tier, preferring a different lab. Use `council` for hard cross-lab decisions.
-2. **Two queues ([docs/automation-queues.md](docs/automation-queues.md)):** Every new issue enters `queue:triage` (`triage-issue`: ask external reporters in comments, interview owner in chat on outcomes ONLY via `grill-me`) -> promotes to `queue:implementation` (`status:ready`, `AC-1..N`). Ready reviewed PRs merge immediately to `develop`; nightly release cuts `0.1.0+` `experimental` tags, and Release PRs to `main` advance `stable`/`latest` with value-first `CHANGELOG.md`.
-3. **ADRs & course corrections:** Record costly-to-reverse owner decisions via `record-adr`. On any owner correction, run `course-correct` to encode a permanent Layer 1/2 guard and log via `./scripts/harness-feedback.sh`.
+1. **Model routing ([specs/model-hierarchy.json](specs/model-hierarchy.json), [ADR-0007](docs/decisions/ADR-0007-model-hierarchy-and-quota-routing.md)):** Use `./scripts/model-router.sh --role <role>` to maximize free/local/subscription quotas with fallback (exclude Astra/Carbon; 14-day `artificialanalysis.ai` refresh). Never let a model review itself; prefer cross-lab reviewers and `council` for hard trade-offs.
+2. **PO-to-slices & zero-human review ([ADR-0006](docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md), [docs/automation-queues.md](docs/automation-queues.md)):** Interview owner on outcomes ONLY (`grill-me`), triage `queue:triage` -> `queue:implementation` (`status:ready`, `AC-1..N`), build slices on `feat/issue-<N>-<slug>` with cross-lab `review-slice` + `uat-feature` ([specs/feature-map.json](specs/feature-map.json)) before merging to `develop` (nightly `experimental` tags; Release PRs to `main` advance `stable`/`latest`).
+3. **ADRs & course corrections:** Record costly-to-reverse decisions via `record-adr`. On any owner correction, run `course-correct` to encode a Layer 1/2 guard and log via `./scripts/harness-feedback.sh`.
 
 ## Commands (local-to-CI parity)
 

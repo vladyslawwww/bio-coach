@@ -1,0 +1,156 @@
+<!-- GENERATED FILE: DO NOT EDIT MANUALLY. Run `./scripts/gen-docs.sh` to update. -->
+
+# Technical architecture and app logic map
+
+This file is generated deterministically from `monorepo.json`, Swift `Sources/`, `specs/formal/BioCoachSafety.tla`, `specs/formal/BioCoachSafety.cfg`, and `.agents/skills/`. Pre-commit hooks and CI reject any drift.
+
+## 1. Monorepo module dependency DAG
+
+```mermaid
+flowchart TD
+    subgraph layer_0_test_support["Layer 0: test-support"]
+        BioCoachTestSupport["BioCoachTestSupport (4 symbols)"]
+    end
+    subgraph layer_1_domain["Layer 1: domain"]
+        BioCoachDomain["BioCoachDomain (11 symbols)"]
+    end
+    subgraph layer_2_engine["Layer 2: engine"]
+        BioCoachAnalytics["BioCoachAnalytics (2 symbols)"]
+        BioCoachPersistence["BioCoachPersistence (2 symbols)"]
+        BioCoachSync["BioCoachSync (2 symbols)"]
+    end
+    subgraph layer_3_orchestration["Layer 3: orchestration"]
+        BioCoachCoach["BioCoachCoach (6 symbols)"]
+    end
+    subgraph layer_4_apps["Layer 4: apps"]
+        BioCoachIOS["BioCoachIOS (1 symbol)"]
+        BioCoachMacBridge["BioCoachMacBridge (1 symbol)"]
+        BioCoachWatch["BioCoachWatch (1 symbol)"]
+    end
+    BioCoachAnalytics --> BioCoachDomain
+    BioCoachCoach --> BioCoachAnalytics
+    BioCoachCoach --> BioCoachDomain
+    BioCoachIOS --> BioCoachAnalytics
+    BioCoachIOS --> BioCoachCoach
+    BioCoachIOS --> BioCoachDomain
+    BioCoachIOS --> BioCoachPersistence
+    BioCoachIOS --> BioCoachSync
+    BioCoachMacBridge --> BioCoachAnalytics
+    BioCoachMacBridge --> BioCoachCoach
+    BioCoachMacBridge --> BioCoachDomain
+    BioCoachPersistence --> BioCoachDomain
+    BioCoachSync --> BioCoachDomain
+    BioCoachWatch --> BioCoachDomain
+    BioCoachWatch --> BioCoachSync
+```
+
+## 2. Source import edges and planned platform inputs
+
+Solid arrows (`imports`) are derived directly from Swift `import` declarations in `Sources/` (compile-time module dependencies, not runtime call chains). Dashed arrows (`planned`) mark external platform adapters not yet wired in source.
+
+```mermaid
+flowchart LR
+    subgraph planned_inputs["Planned external platform inputs"]
+        HK["Apple HealthKit + Fitatu nutrition (planned adapter)"]
+        WatchIn["Apple Watch set logging (planned)"]
+        Manual["ADHD 2-tap capture (planned)"]
+    end
+
+    subgraph core["Implemented Swift 6 packages"]
+        BioCoachSync["BioCoachSync: HealthDataSourceProtocol, HealthSnapshotMerger"]
+        BioCoachPersistence["BioCoachPersistence: HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository"]
+        BioCoachDomain["BioCoachDomain: CoachPillarScores, CorrelationFinding, DailyHealthSnapshot, DailyNutrition (+7 more)"]
+        BioCoachAnalytics["BioCoachAnalytics: CausalityCorrelationEngine, PillarScoringEngine"]
+        BioCoachCoach["BioCoachCoach: CoachBackendKind, CoachProviderProtocol, CoachingBriefRequest, CoachingBriefResponse (+2 more)"]
+    end
+
+    subgraph surfaces["Native app targets (scaffolded)"]
+        BioCoachIOS["BioCoachIOS: BioCoachIOSApp"]
+        BioCoachWatch["BioCoachWatch: BioCoachWatchApp"]
+        BioCoachMacBridge["BioCoachMacBridge: BioCoachMacBridgeApp"]
+    end
+
+    HK -.->|planned| BioCoachSync
+    WatchIn -.->|planned| BioCoachSync
+    Manual -.->|planned| BioCoachPersistence
+    BioCoachAnalytics -->|imports| BioCoachDomain
+    BioCoachCoach -->|imports| BioCoachAnalytics
+    BioCoachCoach -->|imports| BioCoachDomain
+    BioCoachIOS -->|imports| BioCoachAnalytics
+    BioCoachIOS -->|imports| BioCoachDomain
+    BioCoachMacBridge -->|imports| BioCoachCoach
+    BioCoachPersistence -->|imports| BioCoachDomain
+    BioCoachSync -->|imports| BioCoachDomain
+    BioCoachWatch -->|imports| BioCoachDomain
+```
+
+### Target end-to-end data and logic pipeline (planned runtime wiring)
+
+Dashed arrows below show the target end-to-end runtime pipeline connecting external platform sources through the implemented Swift packages (`BioCoachPersistence` currently ships an in-memory actor; SwiftData + CloudKit and live platform adapters are planned).
+
+```mermaid
+flowchart LR
+    Inputs["HealthKit, Fitatu, Watch, 2-Tap Capture (planned)"] -.->|planned| PipeSync["BioCoachSync (HealthSnapshotMerger)"]
+    PipeSync -.->|planned| PipePersist["BioCoachPersistence (in-memory actor now; SwiftData + CloudKit planned)"]
+    PipePersist -.->|planned| PipeAnalytics["BioCoachAnalytics (PillarScoringEngine + CausalityCorrelationEngine)"]
+    PipeAnalytics -.->|planned| PipeCoach["BioCoachCoach (PrivacyRedactor + BYO-Sub)"]
+    PipeAnalytics -.->|planned| PipeApps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge (scaffolded)"]
+    PipeCoach -.->|planned| PipeApps
+```
+
+## 3. Formal safety state machine (`specs/formal/BioCoachSafety.tla`)
+
+Transitions below are parsed directly from active `Next` disjuncts in `specs/formal/BioCoachSafety.tla`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> idle
+    idle --> active: StartSession
+    active --> saved: SaveSession
+    active --> idle: EditOrDeleteSession
+    saved --> idle: EditOrDeleteSession
+```
+
+**Verified formal invariants:** `TypeInvariant`, `NoDuplicateMergedWorkouts`, `PrivacyRedactionBeforeDispatch`
+
+## 4. Live module public API and app entrypoint inventory
+
+| Module | Layer | Internal deps | Public API / App Entrypoint |
+| --- | --- | --- | --- |
+| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CausalityCorrelationEngine`, `PillarScoringEngine` |
+| `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `CoachBackendKind`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `PrivacyRedactor`, `SecretStoreProtocol` |
+| `BioCoachDomain` | `domain` | none | `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `MoodCheckIn`, `SleepRecord`, `WorkoutSession` |
+| `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
+| `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
+| `BioCoachPersistence` | `engine` | BioCoachDomain | `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository` |
+| `BioCoachSync` | `engine` | BioCoachDomain | `HealthDataSourceProtocol`, `HealthSnapshotMerger` |
+| `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `checkProperty`, `shrinkInt` |
+| `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |
+
+## 5. Canonical agent skills (`.agents/skills/`)
+
+| Skill | Purpose |
+| --- | --- |
+| `council` | Cost-efficient cross-lab LLM Council for hard architectural, UX, or algorithm decisions. Independent proposals, blind anonymous ranking, and chairman synthesis into an ADR or HTML pitch brief. |
+| `course-correct` | Triggered whenever the owner corrects an agent mistake or redirects behavior. Analyzes root cause and encodes the fix at the strongest possible rung of Lauren Tan's Trust Pyramid. |
+| `grill-me` | Business-system requirements interview with the Product Owner. Interviews strictly on user outcomes, observable behavior, ADHD experience, and outcome trade-offs; never asks implementation questions. |
+| `handoff-issue` | Post a deterministic, machine-readable `<!-- AGENT-HANDOFF -->` checkpoint on a GitHub Issue so any other agent (including smaller models) can resume work with zero lost context. |
+| `harness-feedback` | Agentic harness feedback loop. Log environment friction, promote recurring issues into deterministic Layer 1/2 checks or scripts, and verify improvements across all supported harnesses. |
+| `pick-issue` | Multi-agent coordination skill to select and claim the highest-priority ready GitHub Issue, read any prior agent handoff checkpoints, and set up the working branch cleanly. |
+| `publish-brief` | Publish a single-file, mobile-friendly visual HTML brief (spec pitch, UI prototype, council comparison, or UAT summary) to GitHub Pages instead of handing the owner a wall of Markdown. |
+| `record-adr` | Record durable architectural or owner product decisions as concise ADRs under docs/decisions/ without creating ADR spam for trivial changes. |
+| `retro-learn` | Continual-learning retrospective skill (inspired by poteto/continual-learning). Converts repeated agent mistakes or review findings into mechanical SwiftLint/arch-check rules instead of prose bloat. |
+| `review-slice` | Zero-trust adversarial cross-model reviewer for vertical-slice PRs. Must run on a different model family from the implementer, ignores PR claims/docs, and verifies only code, tests, diffs, and independent check runs. |
+| `rpi-implement` | Dex Horthy / HumanLayer Implement phase. Execute an approved `.agents/artifacts/issue-<N>/plan.md` step-by-step using TDD and deterministic checks, preferably from a fresh context window. |
+| `rpi-plan` | Dex Horthy / HumanLayer Plan phase. Turn `.agents/artifacts/issue-<N>/research.md` and the GitHub Issue into an explicit, step-by-step, TDD-ordered `.agents/artifacts/issue-<N>/plan.md`. |
+| `rpi-research` | Dex Horthy / HumanLayer Research phase. Read-only codebase and issue investigation that writes a compact `.agents/artifacts/issue-<N>/research.md` artifact without modifying source code. |
+| `show-me-your-work` | Maintain a concise TSV decision trail for long-running or multi-phase autonomous runs so humans and incoming agents can audit what was decided, why, and on what evidence. |
+| `tdd` | Strict vertical-slice Red-Green TDD and Spec-Driven Development workflow using Swift Testing (`import Testing`), property tests, and mutation checks. |
+| `to-issues` | Decompose an approved `type:spec` GitHub Issue into a feature integration branch (`feat/issue-<N>-<slug>`) and small, independently testable vertical-slice issues (`type:slice`, `status:ready`, `agent:claimable`). |
+| `to-spec` | Convert a clarified feature idea into a formal Bio-Coach specification GitHub Issue (`type:spec`) grounded in SCOPE.md, GLOSSARY.md, and existing package boundaries. |
+| `triage-issue` | Drain Queue 1 (`queue:triage`). Reproduce bugs, verify SCOPE.md fit, ask clarifying questions (in GitHub comments for external users or in chat for the owner), and promote complete issues to `queue:implementation`. |
+| `uat-feature` | Independent multi-level feature UAT reviewer. Runs after all slices merge into feat/issue-<N>-<slug>, ignores implementer claims, sweeps every state/flow/action sequence in specs/feature-map.json on the real iOS app, and approves merge into develop. |
+| `unslop` | Cut AI writing tells from commits, PR descriptions, docs, walkthroughs, and comments. Apply before every commit, handoff, or PR. |
+| `update-deps` | Safely update Homebrew dev tools (Brewfile), mise config, and SwiftPM dependencies with full verification and automatic rollback on failure. |
+| `verify-and-ship` | Poteto + T3 Code verification-first shipping workflow. Strips slop, runs deterministic checks, walks Hit Every Surface, opens a clean PR, and updates the linked GitHub Issue. |
+| `verify-app` | Build, boot, and interactively click through BioCoachIOS in the iOS Simulator across T3 Code, OpenCode, Codex, Antigravity, and Claude Code to prove UI flows work at runtime. |

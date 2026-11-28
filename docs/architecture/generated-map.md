@@ -12,11 +12,11 @@ flowchart TD
         BioCoachTestSupport["BioCoachTestSupport (4 symbols)"]
     end
     subgraph layer_1_domain["Layer 1: domain"]
-        BioCoachDomain["BioCoachDomain (11 symbols)"]
+        BioCoachDomain["BioCoachDomain (16 symbols)"]
     end
     subgraph layer_2_engine["Layer 2: engine"]
         BioCoachAnalytics["BioCoachAnalytics (2 symbols)"]
-        BioCoachPersistence["BioCoachPersistence (2 symbols)"]
+        BioCoachPersistence["BioCoachPersistence (4 symbols)"]
         BioCoachSync["BioCoachSync (2 symbols)"]
     end
     subgraph layer_3_orchestration["Layer 3: orchestration"]
@@ -58,8 +58,8 @@ flowchart LR
 
     subgraph core["Implemented Swift 6 packages"]
         BioCoachSync["BioCoachSync: HealthDataSourceProtocol, HealthSnapshotMerger"]
-        BioCoachPersistence["BioCoachPersistence: HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository"]
-        BioCoachDomain["BioCoachDomain: CoachPillarScores, CorrelationFinding, DailyHealthSnapshot, DailyNutrition (+7 more)"]
+        BioCoachPersistence["BioCoachPersistence: HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository, InMemoryWorkoutSessionRepository, WorkoutSessionRepositoryProtocol"]
+        BioCoachDomain["BioCoachDomain: CoachPillarScores, CorrelationFinding, DailyHealthSnapshot, DailyNutrition (+12 more)"]
         BioCoachAnalytics["BioCoachAnalytics: CausalityCorrelationEngine, PillarScoringEngine"]
         BioCoachCoach["BioCoachCoach: CoachBackendKind, CoachProviderProtocol, CoachingBriefRequest, CoachingBriefResponse (+2 more)"]
     end
@@ -78,6 +78,7 @@ flowchart LR
     BioCoachCoach -->|imports| BioCoachDomain
     BioCoachIOS -->|imports| BioCoachAnalytics
     BioCoachIOS -->|imports| BioCoachDomain
+    BioCoachIOS -->|imports| BioCoachPersistence
     BioCoachMacBridge -->|imports| BioCoachCoach
     BioCoachPersistence -->|imports| BioCoachDomain
     BioCoachSync -->|imports| BioCoachDomain
@@ -119,10 +120,10 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `BioCoachAnalytics` | `engine` | BioCoachDomain | `CausalityCorrelationEngine`, `PillarScoringEngine` |
 | `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `CoachBackendKind`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `PrivacyRedactor`, `SecretStoreProtocol` |
-| `BioCoachDomain` | `domain` | none | `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `MoodCheckIn`, `SleepRecord`, `WorkoutSession` |
+| `BioCoachDomain` | `domain` | none | `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `MoodCheckIn`, `SleepRecord`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
-| `BioCoachPersistence` | `engine` | BioCoachDomain | `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository` |
+| `BioCoachPersistence` | `engine` | BioCoachDomain | `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository`, `InMemoryWorkoutSessionRepository`, `WorkoutSessionRepositoryProtocol` |
 | `BioCoachSync` | `engine` | BioCoachDomain | `HealthDataSourceProtocol`, `HealthSnapshotMerger` |
 | `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `checkProperty`, `shrinkInt` |
 | `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |

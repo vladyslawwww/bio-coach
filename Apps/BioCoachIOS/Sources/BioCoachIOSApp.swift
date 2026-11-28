@@ -24,7 +24,7 @@ struct BioCoachIOSApp: App {
 
 private struct ContentView: View {
     @State private var scenario: AppLaunchScenario
-    @State private var quickCheckInCount = 0
+    @State private var hasCheckedInToday = false
 
     init(initialScenario: AppLaunchScenario) {
         _scenario = State(initialValue: initialScenario)
@@ -62,24 +62,27 @@ private struct ContentView: View {
     private var actionControls: some View {
         if scenario == .error {
             Button("Retry Sync") {
+                hasCheckedInToday = false
                 scenario = .populated
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier(AccessibilityID.retryButton)
+        } else if hasCheckedInToday {
+            Text("Checked in today")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            Button("Undo Check-In") {
+                hasCheckedInToday = false
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier(AccessibilityID.undoLogButton)
         } else {
-            Button("Quick Check-In (\(quickCheckInCount))") {
-                quickCheckInCount += 1
+            Button("Quick Check-In") {
+                hasCheckedInToday = true
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier(AccessibilityID.quickLogButton)
-
-            if quickCheckInCount > 0 {
-                Button("Undo Check-In") {
-                    quickCheckInCount = max(0, quickCheckInCount - 1)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AccessibilityID.undoLogButton)
-            }
         }
     }
 }

@@ -99,19 +99,52 @@ launch_and_capture() {
     xcrun simctl terminate "$udid" dev.biocoach.ios >/dev/null 2>&1 || true
     local pid
     pid="$(xcrun simctl launch "$udid" dev.biocoach.ios --biocoach-scenario "$scen" | awk '{print $2}')"
-    # Wait for the launched process to register as active and finish initial SwiftUI layout before capture.
+    if [[ -z "$pid" ]]; then
+        echo "VERIFY-IOS ERROR: Failed to launch dev.biocoach.ios for scenario '${scen}'." >&2
+        return 1
+    fi
+
+    # Wait until the launched PID is running in foreground AND (when agent-device is available)
+    # the expected root dashboard element is visible in the accessibility hierarchy. Fail on timeout.
+    local ready=0
     local waited=0
-    while [[ "$waited" -lt 10 ]]; do
-        if [[ -n "$pid" ]] && xcrun simctl spawn "$udid" launchctl list | grep -q "dev.biocoach.ios"; then
-            break
+    while [[ "$waited" -lt 20 ]]; do
+        if xcrun simctl spawn "$udid" launchctl list | awk -v p="$pid" '$1 == p && $3 ~ /dev\.biocoach\.ios/ { found=1 } END { exit(found ? 0 : 1) }'; then
+            if command -v agent-device >/dev/null 2>&1; then
+                if agent-device --platform ios --udid "$udid" snapshot 2>/dev/null | grep -qE 'Bio-Coach|biocoach\.root\.title'; then
+                    ready=1
+                    break
+                fi
+            else
+                ready=1
+                break
+            fi
         fi
-        sleep 0.3
+        sleep 0.5
         waited=$((waited + 1))
     done
-    sleep 1
+
+    if [[ "$ready" != "1" ]]; then
+        echo "VERIFY-IOS ERROR: Timed out waiting for scenario '${scen}' (pid ${pid}) to become foreground and visible." >&2
+        return 1
+    fi
+
+    if ! command -v agent-device >/dev/null 2>&1; then
+        # Confirm the process is still alive after initial SwiftUI layout pass before screenshot.
+        sleep 1
+        if ! xcrun simctl spawn "$udid" launchctl list | awk -v p="$pid" '$1 == p && $3 ~ /dev\.biocoach\.ios/ { found=1 } END { exit(found ? 0 : 1) }'; then
+            echo "VERIFY-IOS ERROR: Scenario '${scen}' (pid ${pid}) exited before screenshot capture." >&2
+            return 1
+        fi
+    fi
+
     local shot="$out_dir/scenario-${scen}.png"
     xcrun simctl io "$udid" screenshot "$shot"
-    echo "Captured scenario '${scen}' (pid ${pid:-unknown}) on simulator ${udid}: ${shot}"
+    if [[ ! -s "$shot" ]]; then
+        echo "VERIFY-IOS ERROR: Screenshot capture produced empty file for scenario '${scen}'." >&2
+        return 1
+    fi
+    echo "Captured scenario '${scen}' (pid ${pid}) on simulator ${udid}: ${shot}"
 }
 
 if [[ "$sweep_scenarios" == "1" ]]; then

@@ -27,8 +27,8 @@
         {
           "id": "emptyCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
-          "expectation": "Check-in from empty state increments counter and reveals Undo while preserving score 0."
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.undoLogButton"],
+          "expectation": "Check-in from empty state marks today checked in and swaps Quick Check-In for Undo while preserving score 0."
         },
         {
           "id": "populated",
@@ -39,8 +39,8 @@
         {
           "id": "populatedCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
-          "expectation": "Check-in from populated state increments counter and reveals Undo reverse-state button."
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.undoLogButton"],
+          "expectation": "Check-in from populated state marks today checked in and reveals Undo reverse-state button."
         },
         {
           "id": "lateBedtimeAlert",
@@ -51,8 +51,8 @@
         {
           "id": "lateBedtimeCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
-          "expectation": "Check-in from late-bedtime state keeps banner visible and reveals Undo."
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectation": "Check-in from late-bedtime state keeps banner visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "adhdLowEnergy",
@@ -63,8 +63,8 @@
         {
           "id": "adhdLowEnergyCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
-          "expectation": "Check-in from low-energy ADHD state keeps MVS nudge visible and reveals Undo."
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectation": "Check-in from low-energy ADHD state keeps MVS nudge visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "offline",
@@ -75,8 +75,8 @@
         {
           "id": "offlineCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
-          "expectation": "Check-in while offline keeps offline banner visible and reveals Undo."
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectation": "Check-in while offline keeps offline banner visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "error",

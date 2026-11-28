@@ -41,6 +41,55 @@ CALL_CONST_RE = re.compile(r"\.accessibilityIdentifier\(\s*AccessibilityID\.([A-
 CALL_LIT_RE = re.compile(r'\.accessibilityIdentifier\(\s*"(biocoach\.[a-zA-Z0-9_.-]+)"\s*\)')
 CASE_RE = re.compile(r"^\s*case\s+([a-zA-Z0-9_]+)\b")
 
+def strip_swift_comments(source: str) -> str:
+    """Strip Swift // line comments and nested /* ... */ block comments while preserving newlines."""
+    out: list[str] = []
+    i = 0
+    n = len(source)
+    block_depth = 0
+    in_string = False
+    while i < n:
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < n else ""
+        if block_depth > 0:
+            if ch == "/" and nxt == "*":
+                block_depth += 1
+                i += 2
+            elif ch == "*" and nxt == "/":
+                block_depth -= 1
+                i += 2
+            else:
+                if ch == "\n":
+                    out.append("\n")
+                i += 1
+            continue
+        if in_string:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(nxt)
+                i += 2
+                continue
+            if ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+        elif ch == "/" and nxt == "/":
+            i += 2
+            while i < n and source[i] != "\n":
+                i += 1
+        elif ch == "/" and nxt == "*":
+            block_depth = 1
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
 swift_files: list[str] = []
 for root, dirs, files in os.walk(ios_src):
     dirs.sort()
@@ -48,9 +97,11 @@ for root, dirs, files in os.walk(ios_src):
         if fname.endswith(".swift"):
             swift_files.append(os.path.join(root, fname))
 
+cleaned_sources: dict[str, str] = {}
 for abs_path in swift_files:
     with open(abs_path, "r", encoding="utf-8") as fh:
-        content = fh.read()
+        content = strip_swift_comments(fh.read())
+    cleaned_sources[abs_path] = content
     for prop, val in CONST_RE.findall(content):
         const_map[prop] = val
     if os.path.basename(abs_path) == "AppLaunchScenario.swift":
@@ -60,8 +111,7 @@ for abs_path in swift_files:
                 code_scenarios.add(m.group(1))
 
 for abs_path in swift_files:
-    with open(abs_path, "r", encoding="utf-8") as fh:
-        content = fh.read()
+    content = cleaned_sources[abs_path]
     for prop in CALL_CONST_RE.findall(content):
         if prop in const_map:
             bound_ids.add(const_map[prop])
@@ -117,6 +167,7 @@ for screen in fmap.get("screens", []):
         errors.append(f"Screen '{sid}' must declare at least one reverse-state transition (undo/edit/delete/retry).")
 
     seen_tr_ids: set[str] = set()
+    valid_transitions: list[dict] = []
     adj: dict[str, list[dict]] = defaultdict(list)
     for tr in transitions:
         tid = tr["id"]
@@ -127,14 +178,20 @@ for screen in fmap.get("screens", []):
         if tr["from"] not in states or tr["to"] not in states:
             errors.append(f"Screen '{sid}' transition '{tid}' references unknown state.")
             continue
+        edge_valid = True
         if tr["action"].startswith("tap:"):
             target_id = tr["action"].split(":", 1)[1]
             if target_id not in s_ids:
                 errors.append(f"Screen '{sid}' transition '{tid}' taps undeclared ID '{target_id}'.")
+                edge_valid = False
             elif target_id not in states[tr["from"]].get("expectedVisible", []):
                 errors.append(
                     f"Screen '{sid}' transition '{tid}' taps '{target_id}' which is not expectedVisible in state '{tr['from']}'."
                 )
+                edge_valid = False
+        if not edge_valid:
+            continue
+        valid_transitions.append(tr)
         adj[tr["from"]].append(tr)
 
     # Single multi-source BFS seeded simultaneously with all launchable states for globally shortest paths.
@@ -162,7 +219,7 @@ for screen in fmap.get("screens", []):
 
     sequences: list[dict] = []
     covered_edges: set[str] = set()
-    for tr in transitions:
+    for tr in valid_transitions:
         tid = tr["id"]
         if tr["from"] not in shortest_to:
             errors.append(f"Screen '{sid}' transition '{tid}' is unreachable from any launchable scenario.")

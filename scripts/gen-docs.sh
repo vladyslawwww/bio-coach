@@ -47,7 +47,7 @@ APP_ENTRY_RE = re.compile(
     r"^\s*(?:public\s+|internal\s+)?(?:final\s+)?struct\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*App\b"
 )
 IMPORT_RE = re.compile(
-    r"^\s*(?:@[A-Za-z_][A-Za-z0-9_]*\s+)*"
+    r"^\s*(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?\s+)*"
     r"(?:public\s+|internal\s+|package\s+|fileprivate\s+|private\s+)?"
     r"import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?"
     r"([A-Za-z_][A-Za-z0-9_]*)\b"
@@ -95,6 +95,11 @@ def strip_swift_comments_and_strings(source: str) -> str:
             i = j + 1
             out.append(" ")
             while i < n:
+                if source[i] == "\\" and i + 1 < n:
+                    if source[i + 1] == "\n":
+                        out.append("\n")
+                    i += 2
+                    continue
                 if source.startswith(rdelim, i):
                     i += len(rdelim)
                     break

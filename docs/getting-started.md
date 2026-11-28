@@ -48,9 +48,11 @@ All harnesses share one canonical rule file (`AGENTS.md`) and one canonical skil
    ```
 2. **Claim and branch from `develop`:**
    ```bash
+   ISSUE=12
+   SLUG="workout-log"
    git fetch origin develop
-   git checkout -b issue-<N>-<slug> origin/develop
-   ./scripts/issue-handoff.sh claim <N>
+   git checkout -b "issue-${ISSUE}-${SLUG}" origin/develop
+   ./scripts/issue-handoff.sh claim "$ISSUE"
    ```
 3. **Research before coding:** Run `./scripts/symbol-check.sh --list` and read [architecture/generated-map.md](architecture/generated-map.md) so you reuse existing types and helpers instead of re-implementing them.
 4. **Build vertically with TDD:** Implement one Acceptance Criterion (`AC-N`) at a time and commit each green change.
@@ -63,4 +65,4 @@ All harnesses share one canonical rule file (`AGENTS.md`) and one canonical skil
    ./scripts/check.sh --all
    ```
    Open a PR targeting `develop` with `Closes #<N>`, the Acceptance Criteria proof table, and the Hit every surface checklist.
-7. **Pausing mid-issue:** Never leave silent WIP. Run `./scripts/issue-handoff.sh pause <N> --summary "..." --next "..."` so another agent or human can pick up immediately.
+7. **Pausing mid-issue:** Never leave silent WIP. Run `./scripts/issue-handoff.sh pause "$ISSUE" --summary "Completed domain model" --next "Add unit tests"` so another agent or human can pick up immediately.

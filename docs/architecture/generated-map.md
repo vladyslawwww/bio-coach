@@ -2,7 +2,7 @@
 
 # Technical architecture and app logic map
 
-This file is generated deterministically from `monorepo.json`, Swift `Sources/`, `specs/formal/BioCoachSafety.cfg`, and `.agents/skills/`. Pre-commit hooks and CI reject any drift.
+This file is generated deterministically from `monorepo.json`, Swift `Sources/`, `specs/formal/BioCoachSafety.tla`, `specs/formal/BioCoachSafety.cfg`, and `.agents/skills/`. Pre-commit hooks and CI reject any drift.
 
 ## 1. Monorepo module dependency DAG
 
@@ -23,7 +23,7 @@ flowchart TD
         BioCoachCoach["BioCoachCoach (6 symbols)"]
     end
     subgraph layer_4_apps["Layer 4: apps"]
-        BioCoachIOS["BioCoachIOS (2 symbols)"]
+        BioCoachIOS["BioCoachIOS (1 symbol)"]
         BioCoachMacBridge["BioCoachMacBridge (1 symbol)"]
         BioCoachWatch["BioCoachWatch (1 symbol)"]
     end
@@ -44,49 +44,49 @@ flowchart TD
     BioCoachWatch --> BioCoachSync
 ```
 
-## 2. End-to-end app logic and data flow
+## 2. Core data flow (implemented contracts and planned surfaces)
+
+Solid arrows show implemented package contracts from `monorepo.json`; dashed arrows mark planned external platform integrations.
 
 ```mermaid
 flowchart LR
-    subgraph inputs["External and user inputs"]
-        HK["Apple HealthKit (steps, sleep, HR, HRV)"]
-        Fitatu["Fitatu (calories and macros via HealthKit or import)"]
-        WatchIn["Apple Watch sets (RIR, MMC, tension)"]
-        Manual["ADHD 2-tap capture (mood, MVS, gym fee)"]
+    subgraph planned_inputs["Planned platform inputs"]
+        HK["Apple HealthKit + Fitatu nutrition (planned adapter)"]
+        WatchIn["Apple Watch set logging (planned)"]
+        Manual["ADHD 2-tap capture (planned)"]
     end
 
-    subgraph core["Pure Swift 6 local-first core"]
+    subgraph core["Implemented Swift 6 packages"]
         Sync["BioCoachSync: HealthDataSourceProtocol, HealthSnapshotMerger"]
         Persist["BioCoachPersistence: HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository"]
-        Domain["BioCoachDomain: DailyNutrition, SleepRecord, MoodCheckIn, DailyHealthSnapshot (+7 more)"]
+        Domain["BioCoachDomain: CoachPillarScores, CorrelationFinding, DailyHealthSnapshot, DailyNutrition (+7 more)"]
         Analytics["BioCoachAnalytics: CausalityCorrelationEngine, PillarScoringEngine"]
-        Coach["BioCoachCoach: CoachBackendKind, CoachingBriefRequest, CoachingBriefResponse, SecretStoreProtocol (+2 more)"]
+        Coach["BioCoachCoach: CoachBackendKind, CoachProviderProtocol, CoachingBriefRequest, CoachingBriefResponse (+2 more)"]
     end
 
-    subgraph surfaces["Apple ecosystem surfaces"]
-        IOS["BioCoachIOS (iPhone dashboard, Live Activities, widgets)"]
-        WatchApp["BioCoachWatch (wrist set logger)"]
-        MacBridge["BioCoachMacBridge (BYO CLI subscriptions over LAN or Tailscale)"]
+    subgraph surfaces["Native app targets (scaffolded)"]
+        IOS["BioCoachIOS: BioCoachIOSApp"]
+        WatchApp["BioCoachWatch: BioCoachWatchApp"]
+        MacBridge["BioCoachMacBridge: BioCoachMacBridgeApp"]
     end
 
-    HK --> Sync
-    Fitatu --> Sync
-    WatchIn --> Sync
-    Manual --> Persist
+    HK -.-> Sync
+    WatchIn -.-> Sync
+    Manual -.-> Persist
     Sync --> Domain
-    Sync --> Persist
-    Persist --> Analytics
-    Domain --> Analytics
-    Analytics --> Coach
-    Analytics --> IOS
-    Coach --> IOS
-    Coach --> MacBridge
-    Sync --> WatchApp
+    Persist --> Domain
+    Analytics --> Domain
+    Coach --> Domain
+    Coach --> Analytics
+    IOS --> Analytics
+    IOS --> Domain
+    WatchApp --> Domain
+    MacBridge --> Coach
 ```
 
 ## 3. Formal safety state machine (`specs/formal/BioCoachSafety.tla`)
 
-Every workout session supports a reverse state (edit or delete back to `idle`), and every outbound coaching payload passes through `PrivacyRedactor` before leaving the device.
+Transitions below are parsed directly from `specs/formal/BioCoachSafety.tla`.
 
 ```mermaid
 stateDiagram-v2
@@ -99,18 +99,18 @@ stateDiagram-v2
 
 **Verified formal invariants:** `TypeInvariant`, `NoDuplicateMergedWorkouts`, `PrivacyRedactionBeforeDispatch`
 
-## 4. Live module and public symbol inventory
+## 4. Live module public API and app entrypoint inventory
 
-| Module | Layer | Internal deps | Symbols |
+| Module | Layer | Internal deps | Public API / App Entrypoint |
 | --- | --- | --- | --- |
 | `BioCoachAnalytics` | `engine` | BioCoachDomain | `CausalityCorrelationEngine`, `PillarScoringEngine` |
-| `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `CoachBackendKind`, `CoachingBriefRequest`, `CoachingBriefResponse`, `SecretStoreProtocol`, `CoachProviderProtocol`, `PrivacyRedactor` |
-| `BioCoachDomain` | `domain` | none | `DailyNutrition`, `SleepRecord`, `MoodCheckIn`, `DailyHealthSnapshot`, `GymMembershipROI`, `CoachPillarScores`, `CorrelationFinding`, `DataSourceKind`, `ExerciseSetLog`, `WorkoutSession`, `DomainValidationError` |
-| `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `AccessibilityID`, `BioCoachIOSApp` |
+| `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `CoachBackendKind`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `PrivacyRedactor`, `SecretStoreProtocol` |
+| `BioCoachDomain` | `domain` | none | `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `MoodCheckIn`, `SleepRecord`, `WorkoutSession` |
+| `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
 | `BioCoachPersistence` | `engine` | BioCoachDomain | `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository` |
 | `BioCoachSync` | `engine` | BioCoachDomain | `HealthDataSourceProtocol`, `HealthSnapshotMerger` |
-| `BioCoachTestSupport` | `test-support` | none | `SeededGenerator`, `PropertyFailure`, `shrinkInt` |
+| `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `shrinkInt` |
 | `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |
 
 ## 5. Canonical agent skills (`.agents/skills/`)

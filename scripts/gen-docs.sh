@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deterministically generates docs/architecture/generated-map.md from monorepo.json,
-# Swift source files, specs/formal/BioCoachSafety.tla, and .agents/skills/.
-# Output contains zero timestamps so identical source trees produce byte-identical docs.
+# Swift source files, specs/formal/BioCoachSafety.tla/.cfg, and .agents/skills/.
+# Output contains zero timestamps and sorts all traversal inputs so identical trees
+# produce byte-identical docs across filesystems.
 #
 # Usage:
 #   ./scripts/gen-docs.sh          (regenerate docs/architecture/generated-map.md)
@@ -35,12 +36,15 @@ with open(os.path.join(repo_root, "monorepo.json"), "r", encoding="utf-8") as fh
 layers = sorted(manifest["layers"], key=lambda x: x["rank"])
 modules: dict[str, dict] = manifest["modules"]
 
-TYPE_RE = re.compile(
-    r"^\s*(?:public\s+|internal\s+|package\s+)?(?:final\s+)?(?:indirect\s+)?"
+PUBLIC_TYPE_RE = re.compile(
+    r"^\s*public\s+(?:final\s+)?(?:indirect\s+)?"
     r"(struct|enum|class|actor|protocol)\s+([A-Za-z_][A-Za-z0-9_]*)\b"
 )
 PUBLIC_FUNC_RE = re.compile(
     r"^\s*public\s+(?:static\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\("
+)
+APP_ENTRY_RE = re.compile(
+    r"^\s*(?:public\s+|internal\s+)?(?:final\s+)?struct\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*App\b"
 )
 
 module_symbols: dict[str, list[dict]] = defaultdict(list)
@@ -48,7 +52,9 @@ for mod_name, cfg in sorted(modules.items()):
     src_dir = os.path.join(repo_root, cfg["path"], "Sources")
     if not os.path.isdir(src_dir):
         continue
-    for root, _, files in os.walk(src_dir):
+    is_app = cfg.get("kind") == "app"
+    for root, dirs, files in os.walk(src_dir):
+        dirs.sort()
         for fname in sorted(files):
             if not fname.endswith(".swift"):
                 continue
@@ -58,25 +64,39 @@ for mod_name, cfg in sorted(modules.items()):
                 lines = fh.readlines()
             depth = 0
             for idx, line in enumerate(lines, start=1):
-                m_type = TYPE_RE.match(line)
-                if m_type and depth == 0:
-                    module_symbols[mod_name].append({
-                        "kind": m_type.group(1),
-                        "name": m_type.group(2),
-                        "file": rel_file,
-                        "line": idx,
-                    })
-                m_fn = PUBLIC_FUNC_RE.match(line)
-                if m_fn and depth == 0:
-                    module_symbols[mod_name].append({
-                        "kind": "func",
-                        "name": m_fn.group(1),
-                        "file": rel_file,
-                        "line": idx,
-                    })
+                if depth == 0:
+                    m_type = PUBLIC_TYPE_RE.match(line)
+                    if m_type:
+                        module_symbols[mod_name].append({
+                            "kind": m_type.group(1),
+                            "name": m_type.group(2),
+                            "file": rel_file,
+                            "line": idx,
+                        })
+                    elif is_app:
+                        m_app = APP_ENTRY_RE.match(line)
+                        if m_app:
+                            module_symbols[mod_name].append({
+                                "kind": "App",
+                                "name": m_app.group(1),
+                                "file": rel_file,
+                                "line": idx,
+                            })
+                    m_fn = PUBLIC_FUNC_RE.match(line)
+                    if m_fn:
+                        module_symbols[mod_name].append({
+                            "kind": "func",
+                            "name": m_fn.group(1),
+                            "file": rel_file,
+                            "line": idx,
+                        })
                 depth = max(0, depth + line.count("{") - line.count("}"))
 
-# Parse formal safety invariants from specs/formal/BioCoachSafety.cfg.
+for mod_name in module_symbols:
+    module_symbols[mod_name].sort(key=lambda s: (s["name"], s["kind"], s["file"], s["line"]))
+
+# Parse formal safety invariants from specs/formal/BioCoachSafety.cfg
+# AND parse state transitions directly from specs/formal/BioCoachSafety.tla so TLA+ drift fails --check.
 invariants: list[str] = []
 cfg_path = os.path.join(repo_root, "specs", "formal", "BioCoachSafety.cfg")
 if os.path.isfile(cfg_path):
@@ -91,6 +111,33 @@ if os.path.isfile(cfg_path):
                 if not s or s.isupper():
                     break
                 invariants.append(s)
+
+tla_init_state = "idle"
+tla_transitions: list[tuple[str, str, str]] = []
+tla_path = os.path.join(repo_root, "specs", "formal", "BioCoachSafety.tla")
+if os.path.isfile(tla_path):
+    with open(tla_path, "r", encoding="utf-8") as fh:
+        tla_src = fh.read()
+    m_init = re.search(r'sessionState\s*=\s*"([a-zA-Z0-9_]+)"', tla_src)
+    if m_init:
+        tla_init_state = m_init.group(1)
+    action_blocks = re.split(r"\n(?=[A-Za-z][A-Za-z0-9_]*\s*==)", tla_src)
+    for block in action_blocks:
+        m_head = re.match(r"^([A-Za-z][A-Za-z0-9_]*)\s*==", block.strip())
+        if not m_head:
+            continue
+        action_name = m_head.group(1)
+        m_next = re.search(r"sessionState'\s*=\s*\"([a-zA-Z0-9_]+)\"", block)
+        if not m_next:
+            continue
+        to_state = m_next.group(1)
+        m_from_single = re.search(r'sessionState\s*=\s*"([a-zA-Z0-9_]+)"', block)
+        m_from_set = re.search(r'sessionState\s*\\in\s*\{([^}]+)\}', block)
+        if m_from_set:
+            for src in re.findall(r'"([a-zA-Z0-9_]+)"', m_from_set.group(1)):
+                tla_transitions.append((src, to_state, action_name))
+        elif m_from_single:
+            tla_transitions.append((m_from_single.group(1), to_state, action_name))
 
 # Parse canonical skills catalog from .agents/skills/*/SKILL.md.
 skills: list[tuple[str, str]] = []
@@ -121,7 +168,7 @@ lines: list[str] = [
     "",
     "# Technical architecture and app logic map",
     "",
-    "This file is generated deterministically from `monorepo.json`, Swift `Sources/`, `specs/formal/BioCoachSafety.cfg`, and `.agents/skills/`. Pre-commit hooks and CI reject any drift.",
+    "This file is generated deterministically from `monorepo.json`, Swift `Sources/`, `specs/formal/BioCoachSafety.tla`, `specs/formal/BioCoachSafety.cfg`, and `.agents/skills/`. Pre-commit hooks and CI reject any drift.",
     "",
     "## 1. Monorepo module dependency DAG",
     "",
@@ -149,18 +196,19 @@ for mod_name, cfg in sorted(modules.items()):
 lines.extend([
     "```",
     "",
-    "## 2. End-to-end app logic and data flow",
+    "## 2. Core data flow (implemented contracts and planned surfaces)",
+    "",
+    "Solid arrows show implemented package contracts from `monorepo.json`; dashed arrows mark planned external platform integrations.",
     "",
     "```mermaid",
     "flowchart LR",
-    '    subgraph inputs["External and user inputs"]',
-    '        HK["Apple HealthKit (steps, sleep, HR, HRV)"]',
-    '        Fitatu["Fitatu (calories and macros via HealthKit or import)"]',
-    '        WatchIn["Apple Watch sets (RIR, MMC, tension)"]',
-    '        Manual["ADHD 2-tap capture (mood, MVS, gym fee)"]',
+    '    subgraph planned_inputs["Planned platform inputs"]',
+    '        HK["Apple HealthKit + Fitatu nutrition (planned adapter)"]',
+    '        WatchIn["Apple Watch set logging (planned)"]',
+    '        Manual["ADHD 2-tap capture (planned)"]',
     "    end",
     "",
-    '    subgraph core["Pure Swift 6 local-first core"]',
+    '    subgraph core["Implemented Swift 6 packages"]',
     f'        Sync["BioCoachSync: {symbol_summary("BioCoachSync")}"]',
     f'        Persist["BioCoachPersistence: {symbol_summary("BioCoachPersistence")}"]',
     f'        Domain["BioCoachDomain: {symbol_summary("BioCoachDomain")}"]',
@@ -168,45 +216,46 @@ lines.extend([
     f'        Coach["BioCoachCoach: {symbol_summary("BioCoachCoach")}"]',
     "    end",
     "",
-    '    subgraph surfaces["Apple ecosystem surfaces"]',
-    '        IOS["BioCoachIOS (iPhone dashboard, Live Activities, widgets)"]',
-    '        WatchApp["BioCoachWatch (wrist set logger)"]',
-    '        MacBridge["BioCoachMacBridge (BYO CLI subscriptions over LAN or Tailscale)"]',
+    '    subgraph surfaces["Native app targets (scaffolded)"]',
+    f'        IOS["BioCoachIOS: {symbol_summary("BioCoachIOS")}"]',
+    f'        WatchApp["BioCoachWatch: {symbol_summary("BioCoachWatch")}"]',
+    f'        MacBridge["BioCoachMacBridge: {symbol_summary("BioCoachMacBridge")}"]',
     "    end",
     "",
-    "    HK --> Sync",
-    "    Fitatu --> Sync",
-    "    WatchIn --> Sync",
-    "    Manual --> Persist",
+    "    HK -.-> Sync",
+    "    WatchIn -.-> Sync",
+    "    Manual -.-> Persist",
     "    Sync --> Domain",
-    "    Sync --> Persist",
-    "    Persist --> Analytics",
-    "    Domain --> Analytics",
-    "    Analytics --> Coach",
-    "    Analytics --> IOS",
-    "    Coach --> IOS",
-    "    Coach --> MacBridge",
-    "    Sync --> WatchApp",
+    "    Persist --> Domain",
+    "    Analytics --> Domain",
+    "    Coach --> Domain",
+    "    Coach --> Analytics",
+    "    IOS --> Analytics",
+    "    IOS --> Domain",
+    "    WatchApp --> Domain",
+    "    MacBridge --> Coach",
     "```",
     "",
     "## 3. Formal safety state machine (`specs/formal/BioCoachSafety.tla`)",
     "",
-    "Every workout session supports a reverse state (edit or delete back to `idle`), and every outbound coaching payload passes through `PrivacyRedactor` before leaving the device.",
+    "Transitions below are parsed directly from `specs/formal/BioCoachSafety.tla`.",
     "",
     "```mermaid",
     "stateDiagram-v2",
-    "    [*] --> idle",
-    "    idle --> active: StartSession",
-    "    active --> saved: SaveSession",
-    "    active --> idle: EditOrDeleteSession",
-    "    saved --> idle: EditOrDeleteSession",
+    f"    [*] --> {tla_init_state}",
+])
+
+for src, dst, action in tla_transitions:
+    lines.append(f"    {src} --> {dst}: {action}")
+
+lines.extend([
     "```",
     "",
     "**Verified formal invariants:** " + (", ".join(f"`{inv}`" for inv in invariants) if invariants else "none"),
     "",
-    "## 4. Live module and public symbol inventory",
+    "## 4. Live module public API and app entrypoint inventory",
     "",
-    "| Module | Layer | Internal deps | Symbols |",
+    "| Module | Layer | Internal deps | Public API / App Entrypoint |",
     "| --- | --- | --- | --- |",
 ])
 

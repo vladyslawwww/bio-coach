@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "app": "BioCoachIOS",
+  "launchFlag": "--biocoach-scenario",
+  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI AccessibilityIDs and AppLaunchScenario.",
+  "requiredBaselineStates": ["empty", "populated", "offline", "error"],
+  "screens": [
+    {
+      "id": "dashboard",
+      "name": "Dashboard",
+      "featureDoc": ".agents/skills/verify-app/references/features/dashboard.md",
+      "accessibilityIDs": [
+        "biocoach.root.title",
+        "biocoach.root.overallScore",
+        "biocoach.root.statusBanner",
+        "biocoach.root.quickLogButton",
+        "biocoach.root.undoLogButton",
+        "biocoach.root.retryButton"
+      ],
+      "states": [
+        {
+          "id": "empty",
+          "scenario": "empty",
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectation": "Fresh install with zero snapshots renders Overall Score 0 without crash or shame copy."
+        },
+        {
+          "id": "populated",
+          "scenario": "populated",
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0."
+        },
+        {
+          "id": "checkedIn",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
+          "expectation": "After tapping Quick Check-In, check-in counter increments and Undo reverse-state button appears."
+        },
+        {
+          "id": "lateBedtimeAlert",
+          "scenario": "lateBedtimeAlert",
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.overallScore"],
+          "expectation": "Late bedtime correlation banner surfaces calm nudge without guilt-inducing text."
+        },
+        {
+          "id": "adhdLowEnergy",
+          "scenario": "adhdLowEnergy",
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectation": "Low-readiness ADHD mode suggests a 15-minute Minimum Viable Session."
+        },
+        {
+          "id": "offline",
+          "scenario": "offline",
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectation": "Offline mode without AI key keeps all deterministic scores and quick capture fully interactive."
+        },
+        {
+          "id": "error",
+          "scenario": "error",
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.retryButton"],
+          "expectation": "Recoverable sync error renders explicit status banner and Retry recovery button."
+        }
+      ],
+      "transitions": [
+        {
+          "id": "quick-checkin-from-empty",
+          "from": "empty",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "checkedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "quick-checkin-from-populated",
+          "from": "populated",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "checkedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-checkin-reverse-state",
+          "from": "checkedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-from-error",
+          "from": "error",
+          "action": "tap:biocoach.root.retryButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "offline-quick-checkin",
+          "from": "offline",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "checkedIn",
+          "isReverseState": false
+        }
+      ]
+    }
+  ]
+}

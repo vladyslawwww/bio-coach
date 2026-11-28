@@ -207,4 +207,15 @@ struct TrainingProgressionTests {
             }
         }
     }
+
+    @Test("AC-3: sorts history chronologically so latest session takes precedence")
+    func sortsHistoryChronologically() throws {
+        let earlier = try session(day: 1_760_000_000, loadKg: 80, reps: 8, rir: 2)
+        let later = try session(day: 1_760_100_000, loadKg: 100, reps: 12, rir: 1)
+        let recommendation = TrainingProgressionEngine.recommend(history: [later, earlier])
+
+        #expect(recommendation.action == .progressLoad)
+        #expect(recommendation.target.loadKg == 102.5)
+        #expect(recommendation.basedOnSessionCount == 2)
+    }
 }

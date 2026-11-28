@@ -1,0 +1,6 @@
+# Codex workspace configuration for Bio-Coach.
+# Canonical instructions live in root AGENTS.md; canonical skills live in .agents/skills/
+# and are symlinked into .codex/skills.
+
+project_doc_fallback_filenames = ["AGENTS.md"]
+project_doc_max_bytes = 32768

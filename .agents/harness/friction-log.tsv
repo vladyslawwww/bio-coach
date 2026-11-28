@@ -1,0 +1,4 @@
+ts	harness	category	friction	root_cause	proposed_layer	status	resolution_commit
+2026-11-28T14:00:00Z	antigravity	testing	Swift Testing failed under CommandLineTools without explicit Testing.framework rpaths	Active xcode-select pointed to CLT instead of Xcode.app	layer1-script	resolved	147b5c0
+2026-11-28T14:15:00Z	antigravity	lint	Homebrew SwiftLint crashed looking for swift-6.2 sourcekitdInProc.framework	macOS 27 ships sourcekitdInProc under CLT usr/lib	layer1-script	resolved	147b5c0
+2026-11-28T15:05:00Z	antigravity	verification	Initial unit tests had 50% mutation kill score on boundary checks	Missing 0kg bodyweight, 1-rep e1RM, 3-RIR, and 23:00 bedtime boundary tests	layer2-tests	resolved	147b5c0

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deterministic validation of agent instructions, skills, hooks, and symlinks so config never drifts.
+# Deterministic validation of cross-harness agent configs (OpenCode, Codex, Antigravity, Claude Code, T3 Code).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
@@ -11,7 +11,7 @@ fail() {
     errors=$((errors + 1))
 }
 
-# 1. Root CLAUDE.md must point directly to @AGENTS.md (single source of truth).
+# 1. Single source of truth for root instructions.
 if [[ ! -f "AGENTS.md" ]]; then
     fail "Missing root AGENTS.md"
 fi
@@ -19,19 +19,26 @@ if [[ ! -f "CLAUDE.md" ]] || [[ "$(tr -d '[:space:]' < CLAUDE.md)" != "@AGENTS.m
     fail "CLAUDE.md must contain exactly '@AGENTS.md' to avoid instruction drift."
 fi
 
-# 2. Required core governance docs.
-for doc in SCOPE.md GLOSSARY.md CONTRIBUTING.md project.yml Package.swift .swiftlint.yml .swiftformat lefthook.yml; do
+# 2. Required core governance, monorepo, harness, and tooling manifests.
+for doc in \
+    SCOPE.md GLOSSARY.md CONTRIBUTING.md \
+    monorepo.json project.yml Package.swift \
+    .swiftlint.yml .swiftformat lefthook.yml \
+    opencode.json .codex/config.toml .agent/rules/biocoach.md \
+    Brewfile mise.toml .agents/context-budget.json .agents/harness/friction-log.tsv; do
     if [[ ! -f "$doc" ]]; then
-        fail "Missing required governance/config file: $doc"
+        fail "Missing required governance/harness file: $doc"
     fi
 done
 
-# 3. Canonical skills symlink check (.claude/skills -> ../.agents/skills).
-if [[ ! -L ".claude/skills" ]]; then
-    fail ".claude/skills must be a symlink to ../.agents/skills"
-elif [[ "$(readlink .claude/skills)" != "../.agents/skills" ]]; then
-    fail ".claude/skills symlink target must be '../.agents/skills'"
-fi
+# 3. Cross-harness canonical skills symlinks (.claude, .opencode, .codex, .agent -> ../.agents/skills).
+for link_path in .claude/skills .opencode/skills .codex/skills .agent/skills; do
+    if [[ ! -L "$link_path" ]]; then
+        fail "$link_path must be a symlink to ../.agents/skills"
+    elif [[ "$(readlink "$link_path")" != "../.agents/skills" ]]; then
+        fail "$link_path symlink target must be '../.agents/skills'"
+    fi
+done
 
 # 4. Validate every SKILL.md frontmatter (name matches folder + non-empty description).
 for skill_dir in .agents/skills/*; do
@@ -69,8 +76,8 @@ while IFS= read -r sh_file; do
     fi
 done < <(find scripts .claude/hooks -name '*.sh' -type f 2>/dev/null)
 
-# 7. Validate JSON configs (.claude/settings.json, .github/labels.json).
-for json_file in .claude/settings.json .github/labels.json; do
+# 7. Validate all JSON manifests.
+for json_file in .claude/settings.json .github/labels.json monorepo.json opencode.json .agents/context-budget.json; do
     if [[ -f "$json_file" ]]; then
         if ! python3 -m json.tool "$json_file" >/dev/null 2>&1; then
             fail "Invalid JSON in $json_file"
@@ -83,4 +90,4 @@ if [[ "$errors" -gt 0 ]]; then
     exit 1
 fi
 
-printf "Agent configuration verified (0 errors).\n"
+printf "Cross-harness agent configuration verified (OpenCode, Codex, Antigravity, Claude Code, T3 Code: 0 errors).\n"

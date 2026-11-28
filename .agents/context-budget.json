@@ -1,0 +1,16 @@
+{
+  "description": "Hard ceiling on always-loaded agent instruction files (adapted from pingdotgg/t3code agentContextBudget.json). Prevents context rot into the Dumb Zone.",
+  "maxBytes": {
+    "AGENTS.md": 6000,
+    "CLAUDE.md": 64,
+    "Packages/BioCoachDomain/AGENTS.md": 1200,
+    "Packages/BioCoachAnalytics/AGENTS.md": 1200,
+    "Packages/BioCoachSync/AGENTS.md": 1200,
+    "Packages/BioCoachCoach/AGENTS.md": 1200,
+    "Packages/BioCoachPersistence/AGENTS.md": 1200,
+    "Packages/BioCoachTestSupport/AGENTS.md": 1200,
+    "Apps/BioCoachIOS/AGENTS.md": 1200,
+    "Apps/BioCoachWatch/AGENTS.md": 1200,
+    "Apps/BioCoachMacBridge/AGENTS.md": 1200
+  }
+}

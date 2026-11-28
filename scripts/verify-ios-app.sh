@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Cross-harness runtime verification for BioCoachIOS on the iOS Simulator.
+# Works from T3 Code (paired with device_open / agent-device), OpenCode, Codex, Antigravity, and Claude Code.
+#
+# Usage:
+#   ./scripts/verify-ios-app.sh [--check-env] [--out-dir .agents/artifacts/verify]
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+
+cd "$REPO_ROOT"
+
+check_env_only=0
+out_dir="$REPO_ROOT/.agents/artifacts/verify-ios"
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --check-env) check_env_only=1; shift ;;
+        --out-dir) out_dir="$2"; shift 2 ;;
+        *) printf "Unknown flag: %s\n" "$1" >&2; exit 1 ;;
+    esac
+done
+
+# Preflight: ensure full Xcode.app is active and license is accepted (never hang on interactive prompt).
+if [[ ! -d "/Applications/Xcode.app/Contents/Developer" ]]; then
+    echo "VERIFY-IOS ERROR: /Applications/Xcode.app is not installed." >&2
+    exit 1
+fi
+
+export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+if ! xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; then
+    echo "VERIFY-IOS BLOCKED: Xcode license or first-launch components are not accepted yet." >&2
+    echo "Run once in a terminal: sudo xcode-select -s /Applications/Xcode.app && sudo xcodebuild -license accept && xcodebuild -runFirstLaunch" >&2
+    exit 2
+fi
+
+if [[ "$check_env_only" == "1" ]]; then
+    echo "iOS Simulator verification environment is ready."
+    xcrun simctl list devices available iPhone | head -n 10
+    exit 0
+fi
+
+mkdir -p "$out_dir"
+./scripts/gen-xcode.sh
+
+# Pick an already booted iPhone simulator or boot the first available iPhone simulator.
+udid="$(xcrun simctl list devices booted -j | python3 -c '
+import json, sys
+data = json.load(sys.stdin)
+for runtime, devs in data.get("devices", {}).items():
+    if "iOS" not in runtime:
+        continue
+    for d in devs:
+        if d.get("state") == "Booted" and "iPhone" in d.get("name", ""):
+            print(d["udid"])
+            sys.exit(0)
+')"
+
+if [[ -z "$udid" ]]; then
+    udid="$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+data = json.load(sys.stdin)
+for runtime, devs in sorted(data.get("devices", {}).items(), reverse=True):
+    if "iOS" not in runtime:
+        continue
+    for d in devs:
+        if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+            print(d["udid"])
+            sys.exit(0)
+')"
+    if [[ -z "$udid" ]]; then
+        echo "VERIFY-IOS ERROR: No available iPhone Simulator found." >&2
+        exit 1
+    fi
+    xcrun simctl boot "$udid"
+    xcrun simctl bootstatus "$udid" -b
+fi
+
+derived_dir="$REPO_ROOT/.build/ios-sim-derived"
+xcodebuild \
+    -project "$REPO_ROOT/BioCoach.xcodeproj" \
+    -scheme BioCoachIOS \
+    -destination "platform=iOS Simulator,id=$udid" \
+    -derivedDataPath "$derived_dir" \
+    CODE_SIGNING_ALLOWED=NO \
+    build
+
+app_path="$derived_dir/Build/Products/Debug-iphonesimulator/BioCoachIOS.app"
+xcrun simctl install "$udid" "$app_path"
+xcrun simctl launch "$udid" dev.biocoach.ios
+
+screenshot_path="$out_dir/launch-$(date -u +%Y%m%dT%H%M%SZ).png"
+xcrun simctl io "$udid" screenshot "$screenshot_path"
+echo "Verified BioCoachIOS launch on simulator $udid. Screenshot: $screenshot_path"

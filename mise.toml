@@ -1,0 +1,21 @@
+# Declarative task & tool runner for Bio-Coach (compatible with mise across macOS and CI).
+
+[tasks.bootstrap]
+description = "Install tools, git hooks, generate BioCoach.xcodeproj, and run all checks"
+run = "./scripts/bootstrap.sh"
+
+[tasks.check]
+description = "Fast deterministic gate (agent-config, context-budget, arch, unslop, format, lint, typecheck, tests)"
+run = "./scripts/check.sh --changed"
+
+[tasks."check:all"]
+description = "Full trust-pyramid gate (adds perf-gate, code-metrics, formal-verify, mutation-test, xcodegen)"
+run = "./scripts/check.sh --all"
+
+[tasks."tools:update"]
+description = "Safely update Homebrew tools and SwiftPM dependencies with rollback on failure"
+run = "./scripts/update-tools.sh"
+
+[tasks."verify:ios"]
+description = "Build, boot iOS Simulator, launch BioCoachIOS, and capture runtime screenshot"
+run = "./scripts/verify-ios-app.sh"

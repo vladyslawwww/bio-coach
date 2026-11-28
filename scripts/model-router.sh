@@ -95,11 +95,13 @@ for mid in candidates:
     if role == "reviewer_and_uat" and info["tier"] > impl_tier:
         continue
     if exclude_lab and info["lab"] == exclude_lab:
+        if role == "reviewer_and_uat":
+            continue
         same_lab.append(mid)
     else:
         diff_lab.append(mid)
 
-ordered = diff_lab + same_lab
+ordered = diff_lab if (role == "reviewer_and_uat" or exclude_lab) else (diff_lab + same_lab)
 if not ordered:
     sys.stderr.write(f"No eligible model found for role '{role}' (excluded={sorted(excluded_set)}).\n")
     sys.exit(1)

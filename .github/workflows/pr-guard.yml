@@ -58,7 +58,7 @@ jobs:
           ./scripts/unslop-check.sh --repo
 
           git fetch origin "$BASE_REF" --depth=50
-          for sha in $(git rev-list --no-merges "origin/${BASE_REF}..${HEAD_SHA}"); do
+          for sha in $(git rev-list --first-parent "origin/${BASE_REF}..${HEAD_SHA}"); do
             tmp="$(mktemp)"
             git log -1 --pretty=%B "$sha" > "$tmp"
             ./scripts/unslop-check.sh --commit-msg "$tmp"

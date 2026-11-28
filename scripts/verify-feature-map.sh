@@ -202,18 +202,35 @@ for screen in fmap.get("screens", []):
         valid_transitions.append(tr)
         adj[tr["from"]].append(tr)
 
-    # Enforce every visible interactive control in every state has a modeled outgoing tap transition.
+    # Enforce every non-terminal state declares at least one visible interactive control,
+    # every visible interactive control has a modeled outgoing tap transition, and
+    # every declared interactiveID is exercised by at least one valid transition.
+    exercised_interactive: set[str] = set()
     for st_id, st in states.items():
         outgoing_taps = {
             e["action"].split(":", 1)[1]
             for e in adj.get(st_id, [])
             if e["action"].startswith("tap:")
         }
-        for vis_id in st.get("expectedVisible", []):
-            if vis_id in interactive_ids and vis_id not in outgoing_taps:
+        exercised_interactive.update(outgoing_taps)
+        visible_interactive = [
+            vis_id for vis_id in st.get("expectedVisible", []) if vis_id in interactive_ids
+        ]
+        if not visible_interactive and not st.get("isTerminal", False):
+            errors.append(
+                f"Screen '{sid}' state '{st_id}' declares no visible interactive control (missing modeled actions)."
+            )
+        for vis_id in visible_interactive:
+            if vis_id not in outgoing_taps:
                 errors.append(
                     f"Screen '{sid}' state '{st_id}' renders interactive control '{vis_id}' with no modeled tap transition."
                 )
+
+    unexercised_interactive = sorted(interactive_ids - exercised_interactive)
+    if unexercised_interactive:
+        errors.append(
+            f"Screen '{sid}' interactive controls never exercised by any valid transition: {', '.join(unexercised_interactive)}"
+        )
 
     # Single multi-source BFS seeded simultaneously with all launchable states for globally shortest paths.
     shortest_to: dict[str, tuple[str, list[dict]]] = {}

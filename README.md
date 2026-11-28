@@ -19,18 +19,18 @@ Bio-Coach unifies strength training (**RIR**, **Mind-Muscle Connection**, **mech
 | **Consistency** | Training cadence including 15-min Minimum Viable Sessions + Gym ROI | Prevents shame-spiral streak resets on low-energy days |
 | **Readiness** | Daily mood, energy, stress, and sleep recovery balance | Suggests a lighter session before burnout hits |
 
-## Live architecture overview
+## Target architecture overview (planned pipeline)
 
-See the auto-generated, CI-verified technical architecture and app logic diagrams in [docs/architecture/generated-map.md](docs/architecture/generated-map.md).
+The diagram below illustrates the target end-to-end runtime pipeline. Dashed arrows mark planned platform adapters and storage wiring (currently `BioCoachPersistence` ships an in-memory actor double while SwiftData + CloudKit and live HealthKit adapters are planned). For the live, CI-verified module dependency graph, source imports, and public API inventory, see [docs/architecture/generated-map.md](docs/architecture/generated-map.md).
 
 ```mermaid
 flowchart LR
-    Sources["HealthKit, Fitatu, Watch, 2-Tap Capture"] --> Sync["BioCoachSync (Dedup)"]
-    Sync --> Persist["BioCoachPersistence (SwiftData + CloudKit)"]
-    Persist --> Analytics["BioCoachAnalytics (5 Pillars + Causality)"]
-    Analytics --> Coach["BioCoachCoach (PII Redactor + BYO-Sub)"]
-    Analytics --> Apps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge"]
-    Coach --> Apps
+    Sources["HealthKit, Fitatu, Watch, 2-Tap Capture (planned inputs)"] -.->|planned| Sync["BioCoachSync (Dedup)"]
+    Sync -.->|planned| Persist["BioCoachPersistence (in-memory actor now; SwiftData + CloudKit planned)"]
+    Persist -.->|planned| Analytics["BioCoachAnalytics (5 Pillars + Causality)"]
+    Analytics -.->|planned| Coach["BioCoachCoach (PII Redactor + BYO-Sub)"]
+    Analytics -.->|planned| Apps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge (scaffolded)"]
+    Coach -.->|planned| Apps
 ```
 
 ## Quickstart (humans)

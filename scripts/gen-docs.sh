@@ -41,13 +41,17 @@ PUBLIC_TYPE_RE = re.compile(
     r"(struct|enum|class|actor|protocol)\s+([A-Za-z_][A-Za-z0-9_]*)\b"
 )
 PUBLIC_FUNC_RE = re.compile(
-    r"^\s*public\s+(?:static\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\("
+    r"^\s*public\s+(?:static\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^>]+>)?\s*\("
 )
 APP_ENTRY_RE = re.compile(
     r"^\s*(?:public\s+|internal\s+)?(?:final\s+)?struct\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*App\b"
 )
+IMPORT_RE = re.compile(
+    r"^\s*(?:public\s+|internal\s+|package\s+)?import\s+([A-Za-z_][A-Za-z0-9_]*)\b"
+)
 
 module_symbols: dict[str, list[dict]] = defaultdict(list)
+module_imports: dict[str, set[str]] = defaultdict(set)
 for mod_name, cfg in sorted(modules.items()):
     src_dir = os.path.join(repo_root, cfg["path"], "Sources")
     if not os.path.isdir(src_dir):
@@ -64,6 +68,9 @@ for mod_name, cfg in sorted(modules.items()):
                 lines = fh.readlines()
             depth = 0
             for idx, line in enumerate(lines, start=1):
+                m_imp = IMPORT_RE.match(line)
+                if m_imp and m_imp.group(1) in modules and m_imp.group(1) != mod_name:
+                    module_imports[mod_name].add(m_imp.group(1))
                 if depth == 0:
                     m_type = PUBLIC_TYPE_RE.match(line)
                     if m_type:
@@ -121,23 +128,69 @@ if os.path.isfile(tla_path):
     m_init = re.search(r'sessionState\s*=\s*"([a-zA-Z0-9_]+)"', tla_src)
     if m_init:
         tla_init_state = m_init.group(1)
-    action_blocks = re.split(r"\n(?=[A-Za-z][A-Za-z0-9_]*\s*==)", tla_src)
-    for block in action_blocks:
-        m_head = re.match(r"^([A-Za-z][A-Za-z0-9_]*)\s*==", block.strip())
-        if not m_head:
+
+    action_blocks: dict[str, str] = {}
+    for block in re.split(r"\n(?=[A-Za-z][A-Za-z0-9_]*(?:\s*\([^)]*\))?\s*==)", tla_src):
+        m_head = re.match(r"^([A-Za-z][A-Za-z0-9_]*)(?:\s*\([^)]*\))?\s*==", block.strip())
+        if m_head:
+            action_blocks[m_head.group(1)] = block
+
+    if "Next" not in action_blocks:
+        sys.stderr.write("[gen-docs] ERROR: Next relation not found in BioCoachSafety.tla\n")
+        sys.exit(1)
+
+    next_block = action_blocks["Next"]
+    next_actions: list[str] = []
+    for raw_line in next_block.splitlines()[1:]:
+        s = raw_line.strip()
+        if not s:
+            break
+        if s.startswith(r"\/"):
+            expr = s[2:].strip()
+            if ":" in expr and expr.startswith(r"\E"):
+                expr = expr.split(":", 1)[1].strip()
+            m_act = re.match(r"^([A-Za-z][A-Za-z0-9_]*)(?:\s*\([^)]*\))?$", expr)
+            if not m_act:
+                sys.stderr.write(f"[gen-docs] ERROR: Unsupported Next disjunct in BioCoachSafety.tla: {s}\n")
+                sys.exit(1)
+            next_actions.append(m_act.group(1))
+
+    if not next_actions:
+        sys.stderr.write("[gen-docs] ERROR: No actions parsed from Next in BioCoachSafety.tla\n")
+        sys.exit(1)
+
+    for action_name in next_actions:
+        if action_name not in action_blocks:
+            sys.stderr.write(f"[gen-docs] ERROR: Next references undefined action: {action_name}\n")
+            sys.exit(1)
+        block = action_blocks[action_name]
+        if not re.search(r"\bsessionState'\s*=", block):
             continue
-        action_name = m_head.group(1)
-        m_next = re.search(r"sessionState'\s*=\s*\"([a-zA-Z0-9_]+)\"", block)
+        m_next = re.search(r"\bsessionState'\s*=\s*\"([a-zA-Z0-9_]+)\"", block)
         if not m_next:
-            continue
+            sys.stderr.write(
+                f"[gen-docs] ERROR: Unsupported sessionState' assignment in Next action: {action_name}\n"
+            )
+            sys.exit(1)
         to_state = m_next.group(1)
-        m_from_single = re.search(r'sessionState\s*=\s*"([a-zA-Z0-9_]+)"', block)
-        m_from_set = re.search(r'sessionState\s*\\in\s*\{([^}]+)\}', block)
+        m_from_single = re.search(r'\bsessionState\s*=\s*"([a-zA-Z0-9_]+)"', block)
+        m_from_set = re.search(r'\bsessionState\s*\\in\s*\{([^}]+)\}', block)
         if m_from_set:
-            for src in re.findall(r'"([a-zA-Z0-9_]+)"', m_from_set.group(1)):
+            sources = re.findall(r'"([a-zA-Z0-9_]+)"', m_from_set.group(1))
+            if not sources:
+                sys.stderr.write(
+                    f"[gen-docs] ERROR: Empty sessionState source set in Next action: {action_name}\n"
+                )
+                sys.exit(1)
+            for src in sources:
                 tla_transitions.append((src, to_state, action_name))
         elif m_from_single:
             tla_transitions.append((m_from_single.group(1), to_state, action_name))
+        else:
+            sys.stderr.write(
+                f"[gen-docs] ERROR: Missing sessionState source guard in Next action: {action_name}\n"
+            )
+            sys.exit(1)
 
 # Parse canonical skills catalog from .agents/skills/*/SKILL.md.
 skills: list[tuple[str, str]] = []
@@ -196,49 +249,58 @@ for mod_name, cfg in sorted(modules.items()):
 lines.extend([
     "```",
     "",
-    "## 2. Core data flow (implemented contracts and planned surfaces)",
+    "## 2. Source import edges and planned platform inputs",
     "",
-    "Solid arrows show implemented package contracts from `monorepo.json`; dashed arrows mark planned external platform integrations.",
+    "Solid arrows (`imports`) are derived directly from Swift `import` declarations in `Sources/` (compile-time module dependencies, not runtime call chains). Dashed arrows (`planned`) mark external platform adapters not yet wired in source.",
     "",
     "```mermaid",
     "flowchart LR",
-    '    subgraph planned_inputs["Planned platform inputs"]',
+    '    subgraph planned_inputs["Planned external platform inputs"]',
     '        HK["Apple HealthKit + Fitatu nutrition (planned adapter)"]',
     '        WatchIn["Apple Watch set logging (planned)"]',
     '        Manual["ADHD 2-tap capture (planned)"]',
     "    end",
     "",
     '    subgraph core["Implemented Swift 6 packages"]',
-    f'        Sync["BioCoachSync: {symbol_summary("BioCoachSync")}"]',
-    f'        Persist["BioCoachPersistence: {symbol_summary("BioCoachPersistence")}"]',
-    f'        Domain["BioCoachDomain: {symbol_summary("BioCoachDomain")}"]',
-    f'        Analytics["BioCoachAnalytics: {symbol_summary("BioCoachAnalytics")}"]',
-    f'        Coach["BioCoachCoach: {symbol_summary("BioCoachCoach")}"]',
+    f'        BioCoachSync["BioCoachSync: {symbol_summary("BioCoachSync")}"]',
+    f'        BioCoachPersistence["BioCoachPersistence: {symbol_summary("BioCoachPersistence")}"]',
+    f'        BioCoachDomain["BioCoachDomain: {symbol_summary("BioCoachDomain")}"]',
+    f'        BioCoachAnalytics["BioCoachAnalytics: {symbol_summary("BioCoachAnalytics")}"]',
+    f'        BioCoachCoach["BioCoachCoach: {symbol_summary("BioCoachCoach")}"]',
     "    end",
     "",
     '    subgraph surfaces["Native app targets (scaffolded)"]',
-    f'        IOS["BioCoachIOS: {symbol_summary("BioCoachIOS")}"]',
-    f'        WatchApp["BioCoachWatch: {symbol_summary("BioCoachWatch")}"]',
-    f'        MacBridge["BioCoachMacBridge: {symbol_summary("BioCoachMacBridge")}"]',
+    f'        BioCoachIOS["BioCoachIOS: {symbol_summary("BioCoachIOS")}"]',
+    f'        BioCoachWatch["BioCoachWatch: {symbol_summary("BioCoachWatch")}"]',
+    f'        BioCoachMacBridge["BioCoachMacBridge: {symbol_summary("BioCoachMacBridge")}"]',
     "    end",
     "",
-    "    HK -.-> Sync",
-    "    WatchIn -.-> Sync",
-    "    Manual -.-> Persist",
-    "    Sync --> Domain",
-    "    Persist --> Domain",
-    "    Analytics --> Domain",
-    "    Coach --> Domain",
-    "    Coach --> Analytics",
-    "    IOS --> Analytics",
-    "    IOS --> Domain",
-    "    WatchApp --> Domain",
-    "    MacBridge --> Coach",
+    "    HK -.->|planned| BioCoachSync",
+    "    WatchIn -.->|planned| BioCoachSync",
+    "    Manual -.->|planned| BioCoachPersistence",
+])
+
+diagram_nodes = {
+    "BioCoachSync",
+    "BioCoachPersistence",
+    "BioCoachDomain",
+    "BioCoachAnalytics",
+    "BioCoachCoach",
+    "BioCoachIOS",
+    "BioCoachWatch",
+    "BioCoachMacBridge",
+}
+for mod_name in sorted(diagram_nodes):
+    for dep in sorted(module_imports.get(mod_name, set())):
+        if dep in diagram_nodes:
+            lines.append(f"    {mod_name} -->|imports| {dep}")
+
+lines.extend([
     "```",
     "",
     "## 3. Formal safety state machine (`specs/formal/BioCoachSafety.tla`)",
     "",
-    "Transitions below are parsed directly from `specs/formal/BioCoachSafety.tla`.",
+    "Transitions below are parsed directly from active `Next` disjuncts in `specs/formal/BioCoachSafety.tla`.",
     "",
     "```mermaid",
     "stateDiagram-v2",

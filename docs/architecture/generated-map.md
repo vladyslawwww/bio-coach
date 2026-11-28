@@ -9,7 +9,7 @@ This file is generated deterministically from `monorepo.json`, Swift `Sources/`,
 ```mermaid
 flowchart TD
     subgraph layer_0_test_support["Layer 0: test-support"]
-        BioCoachTestSupport["BioCoachTestSupport (3 symbols)"]
+        BioCoachTestSupport["BioCoachTestSupport (4 symbols)"]
     end
     subgraph layer_1_domain["Layer 1: domain"]
         BioCoachDomain["BioCoachDomain (11 symbols)"]
@@ -44,49 +44,49 @@ flowchart TD
     BioCoachWatch --> BioCoachSync
 ```
 
-## 2. Core data flow (implemented contracts and planned surfaces)
+## 2. Source import edges and planned platform inputs
 
-Solid arrows show implemented package contracts from `monorepo.json`; dashed arrows mark planned external platform integrations.
+Solid arrows (`imports`) are derived directly from Swift `import` declarations in `Sources/` (compile-time module dependencies, not runtime call chains). Dashed arrows (`planned`) mark external platform adapters not yet wired in source.
 
 ```mermaid
 flowchart LR
-    subgraph planned_inputs["Planned platform inputs"]
+    subgraph planned_inputs["Planned external platform inputs"]
         HK["Apple HealthKit + Fitatu nutrition (planned adapter)"]
         WatchIn["Apple Watch set logging (planned)"]
         Manual["ADHD 2-tap capture (planned)"]
     end
 
     subgraph core["Implemented Swift 6 packages"]
-        Sync["BioCoachSync: HealthDataSourceProtocol, HealthSnapshotMerger"]
-        Persist["BioCoachPersistence: HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository"]
-        Domain["BioCoachDomain: CoachPillarScores, CorrelationFinding, DailyHealthSnapshot, DailyNutrition (+7 more)"]
-        Analytics["BioCoachAnalytics: CausalityCorrelationEngine, PillarScoringEngine"]
-        Coach["BioCoachCoach: CoachBackendKind, CoachProviderProtocol, CoachingBriefRequest, CoachingBriefResponse (+2 more)"]
+        BioCoachSync["BioCoachSync: HealthDataSourceProtocol, HealthSnapshotMerger"]
+        BioCoachPersistence["BioCoachPersistence: HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository"]
+        BioCoachDomain["BioCoachDomain: CoachPillarScores, CorrelationFinding, DailyHealthSnapshot, DailyNutrition (+7 more)"]
+        BioCoachAnalytics["BioCoachAnalytics: CausalityCorrelationEngine, PillarScoringEngine"]
+        BioCoachCoach["BioCoachCoach: CoachBackendKind, CoachProviderProtocol, CoachingBriefRequest, CoachingBriefResponse (+2 more)"]
     end
 
     subgraph surfaces["Native app targets (scaffolded)"]
-        IOS["BioCoachIOS: BioCoachIOSApp"]
-        WatchApp["BioCoachWatch: BioCoachWatchApp"]
-        MacBridge["BioCoachMacBridge: BioCoachMacBridgeApp"]
+        BioCoachIOS["BioCoachIOS: BioCoachIOSApp"]
+        BioCoachWatch["BioCoachWatch: BioCoachWatchApp"]
+        BioCoachMacBridge["BioCoachMacBridge: BioCoachMacBridgeApp"]
     end
 
-    HK -.-> Sync
-    WatchIn -.-> Sync
-    Manual -.-> Persist
-    Sync --> Domain
-    Persist --> Domain
-    Analytics --> Domain
-    Coach --> Domain
-    Coach --> Analytics
-    IOS --> Analytics
-    IOS --> Domain
-    WatchApp --> Domain
-    MacBridge --> Coach
+    HK -.->|planned| BioCoachSync
+    WatchIn -.->|planned| BioCoachSync
+    Manual -.->|planned| BioCoachPersistence
+    BioCoachAnalytics -->|imports| BioCoachDomain
+    BioCoachCoach -->|imports| BioCoachAnalytics
+    BioCoachCoach -->|imports| BioCoachDomain
+    BioCoachIOS -->|imports| BioCoachAnalytics
+    BioCoachIOS -->|imports| BioCoachDomain
+    BioCoachMacBridge -->|imports| BioCoachCoach
+    BioCoachPersistence -->|imports| BioCoachDomain
+    BioCoachSync -->|imports| BioCoachDomain
+    BioCoachWatch -->|imports| BioCoachDomain
 ```
 
 ## 3. Formal safety state machine (`specs/formal/BioCoachSafety.tla`)
 
-Transitions below are parsed directly from `specs/formal/BioCoachSafety.tla`.
+Transitions below are parsed directly from active `Next` disjuncts in `specs/formal/BioCoachSafety.tla`.
 
 ```mermaid
 stateDiagram-v2
@@ -110,7 +110,7 @@ stateDiagram-v2
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
 | `BioCoachPersistence` | `engine` | BioCoachDomain | `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository` |
 | `BioCoachSync` | `engine` | BioCoachDomain | `HealthDataSourceProtocol`, `HealthSnapshotMerger` |
-| `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `shrinkInt` |
+| `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `checkProperty`, `shrinkInt` |
 | `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |
 
 ## 5. Canonical agent skills (`.agents/skills/`)

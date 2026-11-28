@@ -2,9 +2,9 @@ name: CI (Full Verification Pyramid & Reports)
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: read
@@ -29,8 +29,10 @@ jobs:
           ./scripts/check-agent-config.sh
           ./scripts/context-budget.sh
 
-      - name: Monorepo DAG & cycle check
-        run: ./scripts/arch-check.sh
+      - name: Monorepo DAG, cycle check & symbol uniqueness
+        run: |
+          ./scripts/arch-check.sh
+          ./scripts/symbol-check.sh
 
       - name: Unslop check
         run: ./scripts/unslop-check.sh --repo

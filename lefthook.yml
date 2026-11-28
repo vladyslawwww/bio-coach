@@ -22,6 +22,8 @@ pre-commit:
       run: ./scripts/lint.sh {staged_files}
     arch-check:
       run: ./scripts/arch-check.sh
+    symbol-check:
+      run: ./scripts/symbol-check.sh
     agent-config:
       run: ./scripts/check-agent-config.sh
 

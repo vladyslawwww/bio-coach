@@ -7,6 +7,13 @@ on:
       - "docs/briefs/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref to deploy (e.g. develop after nightly merge)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -24,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || '' }}
 
       - name: Validate HTML briefs (mobile viewport, unslop, index)
         run: ./scripts/publish-brief.sh --check

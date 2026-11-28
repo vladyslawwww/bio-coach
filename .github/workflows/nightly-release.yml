@@ -8,12 +8,16 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  pages: write
+  id-token: write
 
 jobs:
   nightly-merge-and-release:
     name: Merge ready PRs into develop and cut experimental SemVer release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      develop_updated: ${{ steps.release.outputs.develop_updated }}
     steps:
       - name: Checkout develop
         uses: actions/checkout@v4
@@ -28,6 +32,7 @@ jobs:
           ./scripts/ci-review-gate.sh --merge-ready-prs "$GITHUB_REPOSITORY"
 
       - name: Pull latest develop and cut experimental SemVer release with value-first notes
+        id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -38,9 +43,12 @@ jobs:
           head_sha="$(git rev-parse HEAD)"
           exp_sha="$(git rev-parse refs/tags/experimental 2>/dev/null || echo '')"
           if [[ "$head_sha" == "$exp_sha" ]]; then
+            echo "develop_updated=false" >> "$GITHUB_OUTPUT"
             echo "No new commits on develop since last experimental release."
             exit 0
           fi
+
+          echo "develop_updated=true" >> "$GITHUB_OUTPUT"
 
           base_ver="$(grep -E 'MARKETING_VERSION:' project.yml | head -n 1 | sed -E 's/.*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/')"
           base_ver="${base_ver:-0.1.0}"
@@ -62,3 +70,15 @@ jobs:
             --title "Bio-Coach ${tag_name} (Experimental)" \
             --notes-file "$notes_file"
           rm -f "$notes_file"
+
+  publish-pages:
+    name: Deploy updated briefs to GitHub Pages after nightly merge
+    needs: nightly-merge-and-release
+    if: needs.nightly-merge-and-release.outputs.develop_updated == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      ref: develop

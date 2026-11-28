@@ -84,6 +84,20 @@ flowchart LR
     BioCoachWatch -->|imports| BioCoachDomain
 ```
 
+### Target end-to-end data and logic pipeline (planned runtime wiring)
+
+Dashed arrows below show the target end-to-end runtime pipeline connecting external platform sources through the implemented Swift packages (`BioCoachPersistence` currently ships an in-memory actor; SwiftData + CloudKit and live platform adapters are planned).
+
+```mermaid
+flowchart LR
+    Inputs["HealthKit, Fitatu, Watch, 2-Tap Capture (planned)"] -.->|planned| PipeSync["BioCoachSync (HealthSnapshotMerger)"]
+    PipeSync -.->|planned| PipePersist["BioCoachPersistence (in-memory actor now; SwiftData + CloudKit planned)"]
+    PipePersist -.->|planned| PipeAnalytics["BioCoachAnalytics (PillarScoringEngine + CausalityCorrelationEngine)"]
+    PipeAnalytics -.->|planned| PipeCoach["BioCoachCoach (PrivacyRedactor + BYO-Sub)"]
+    PipeAnalytics -.->|planned| PipeApps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge (scaffolded)"]
+    PipeCoach -.->|planned| PipeApps
+```
+
 ## 3. Formal safety state machine (`specs/formal/BioCoachSafety.tla`)
 
 Transitions below are parsed directly from active `Next` disjuncts in `specs/formal/BioCoachSafety.tla`.

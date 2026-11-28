@@ -50,13 +50,12 @@ IMPORT_RE = re.compile(
     r"^\s*(?:public\s+|internal\s+|package\s+)?import\s+([A-Za-z_][A-Za-z0-9_]*)\b"
 )
 
-def strip_swift_comments(source: str) -> str:
-    """Strip Swift // line comments and nested /* ... */ block comments while preserving newlines."""
+def strip_swift_comments_and_strings(source: str) -> str:
+    """Strip Swift comments and mask string literal contents (single, multiline, raw) while preserving newlines."""
     out: list[str] = []
     i = 0
     n = len(source)
     block_depth = 0
-    in_string = False
     while i < n:
         ch = source[i]
         nxt = source[i + 1] if i + 1 < n else ""
@@ -72,30 +71,43 @@ def strip_swift_comments(source: str) -> str:
                     out.append("\n")
                 i += 1
             continue
-        if in_string:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(nxt)
-                i += 2
-                continue
-            if ch == '"':
-                in_string = False
-            i += 1
-            continue
-        if ch == '"':
-            in_string = True
-            out.append(ch)
-            i += 1
-        elif ch == "/" and nxt == "/":
+        if ch == "/" and nxt == "/":
             i += 2
             while i < n and source[i] != "\n":
                 i += 1
-        elif ch == "/" and nxt == "*":
+            continue
+        if ch == "/" and nxt == "*":
             block_depth = 1
             i += 2
-        else:
-            out.append(ch)
-            i += 1
+            continue
+        # Detect raw or regular single-line / multiline Swift string literals.
+        hashes = 0
+        j = i
+        while j < n and source[j] == "#":
+            hashes += 1
+            j += 1
+        if j < n and source[j] == '"':
+            is_multiline = source[j : j + 3] == '"""'
+            delim = ('"""' if is_multiline else '"') + ("#" * hashes)
+            i = j + (3 if is_multiline else 1)
+            out.append('""')
+            while i < n:
+                if source[i] == "\\" and source[i + 1 : i + 1 + hashes] == ("#" * hashes):
+                    i += 1 + hashes
+                    if i < n:
+                        if source[i] == "\n":
+                            out.append("\n")
+                        i += 1
+                    continue
+                if source.startswith(delim, i):
+                    i += len(delim)
+                    break
+                if source[i] == "\n":
+                    out.append("\n")
+                i += 1
+            continue
+        out.append(ch)
+        i += 1
     return "".join(out)
 
 
@@ -114,7 +126,7 @@ for mod_name, cfg in sorted(modules.items()):
             abs_file = os.path.join(root, fname)
             rel_file = os.path.relpath(abs_file, repo_root)
             with open(abs_file, "r", encoding="utf-8") as fh:
-                cleaned = strip_swift_comments(fh.read())
+                cleaned = strip_swift_comments_and_strings(fh.read())
             lines = cleaned.splitlines()
             depth = 0
             for idx, line in enumerate(lines, start=1):
@@ -190,25 +202,29 @@ if os.path.isfile(tla_path):
         sys.exit(1)
 
     next_block = re.sub(r"\(\*.*?\*\)", "", action_blocks["Next"], flags=re.DOTALL)
-    next_actions: list[str] = []
-    for raw_line in next_block.splitlines()[1:]:
+    # Extract everything after `Next ==` (including any inline disjunct on the first line).
+    next_body = re.sub(r"^Next\s*==", "", next_block.strip(), count=1)
+    cleaned_next_lines: list[str] = []
+    for raw_line in next_body.splitlines():
         s = re.sub(r"\\\*.*$", "", raw_line).strip()
         if not s:
             continue
         if s.startswith("===="):
             break
-        if s.startswith(r"\/"):
-            expr = s[2:].strip()
+        cleaned_next_lines.append(s)
+
+    next_expr = "\n".join(cleaned_next_lines).strip()
+    next_actions: list[str] = []
+    if next_expr:
+        parts = [p.strip() for p in re.split(r"\\/", next_expr) if p.strip()]
+        for expr in parts:
             if ":" in expr and expr.startswith(r"\E"):
                 expr = expr.split(":", 1)[1].strip()
             m_act = re.match(r"^([A-Za-z][A-Za-z0-9_]*)(?:\s*\([^)]*\))?$", expr)
             if not m_act:
-                sys.stderr.write(f"[gen-docs] ERROR: Unsupported Next disjunct in BioCoachSafety.tla: {s}\n")
+                sys.stderr.write(f"[gen-docs] ERROR: Unsupported Next disjunct in BioCoachSafety.tla: {expr}\n")
                 sys.exit(1)
             next_actions.append(m_act.group(1))
-        else:
-            sys.stderr.write(f"[gen-docs] ERROR: Unexpected expression inside Next in BioCoachSafety.tla: {s}\n")
-            sys.exit(1)
 
     if not next_actions:
         sys.stderr.write("[gen-docs] ERROR: No actions parsed from Next in BioCoachSafety.tla\n")
@@ -351,6 +367,20 @@ for mod_name in sorted(diagram_nodes):
             lines.append(f"    {mod_name} -->|imports| {dep}")
 
 lines.extend([
+    "```",
+    "",
+    "### Target end-to-end data and logic pipeline (planned runtime wiring)",
+    "",
+    "Dashed arrows below show the target end-to-end runtime pipeline connecting external platform sources through the implemented Swift packages (`BioCoachPersistence` currently ships an in-memory actor; SwiftData + CloudKit and live platform adapters are planned).",
+    "",
+    "```mermaid",
+    "flowchart LR",
+    '    Inputs["HealthKit, Fitatu, Watch, 2-Tap Capture (planned)"] -.->|planned| PipeSync["BioCoachSync (HealthSnapshotMerger)"]',
+    '    PipeSync -.->|planned| PipePersist["BioCoachPersistence (in-memory actor now; SwiftData + CloudKit planned)"]',
+    '    PipePersist -.->|planned| PipeAnalytics["BioCoachAnalytics (PillarScoringEngine + CausalityCorrelationEngine)"]',
+    '    PipeAnalytics -.->|planned| PipeCoach["BioCoachCoach (PrivacyRedactor + BYO-Sub)"]',
+    '    PipeAnalytics -.->|planned| PipeApps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge (scaffolded)"]',
+    '    PipeCoach -.->|planned| PipeApps',
     "```",
     "",
     "## 3. Formal safety state machine (`specs/formal/BioCoachSafety.tla`)",

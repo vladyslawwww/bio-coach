@@ -24,6 +24,8 @@ pre-commit:
       run: ./scripts/arch-check.sh
     symbol-check:
       run: ./scripts/symbol-check.sh
+    feature-map:
+      run: ./scripts/verify-feature-map.sh
     agent-config:
       run: ./scripts/check-agent-config.sh
 

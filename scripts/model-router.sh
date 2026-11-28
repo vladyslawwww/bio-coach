@@ -64,6 +64,7 @@ if role not in roles:
     sys.exit(1)
 
 excluded_set = {m.strip() for m in exclude_models_raw.split(",") if m.strip()}
+excluded_labs = {l.strip() for l in exclude_lab.split(",") if l.strip()}
 impl_tier = 99
 
 if impl_model:
@@ -76,15 +77,13 @@ if impl_model:
     else:
         excluded_set.add(impl_model)
         impl_tier = models[impl_model]["tier"]
-        if not exclude_lab:
-            exclude_lab = models[impl_model]["lab"]
+        excluded_labs.add(models[impl_model]["lab"])
 elif role == "reviewer_and_uat":
     sys.stderr.write("ERROR: --implementer-model is required for reviewer_and_uat to prevent self-review.\n")
     sys.exit(1)
 
 candidates = roles[role]["preferred"] + roles[role]["fallback"]
-diff_lab: list[str] = []
-same_lab: list[str] = []
+ordered: list[str] = []
 seen: set[str] = set()
 
 for mid in candidates:
@@ -94,14 +93,9 @@ for mid in candidates:
     info = models[mid]
     if role == "reviewer_and_uat" and info["tier"] > impl_tier:
         continue
-    if exclude_lab and info["lab"] == exclude_lab:
-        if role == "reviewer_and_uat":
-            continue
-        same_lab.append(mid)
-    else:
-        diff_lab.append(mid)
-
-ordered = diff_lab if (role == "reviewer_and_uat" or exclude_lab) else (diff_lab + same_lab)
+    if info["lab"] in excluded_labs:
+        continue
+    ordered.append(mid)
 if not ordered:
     sys.stderr.write(f"No eligible model found for role '{role}' (excluded={sorted(excluded_set)}).\n")
     sys.exit(1)

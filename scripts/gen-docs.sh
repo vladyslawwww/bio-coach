@@ -47,7 +47,10 @@ APP_ENTRY_RE = re.compile(
     r"^\s*(?:public\s+|internal\s+)?(?:final\s+)?struct\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*App\b"
 )
 IMPORT_RE = re.compile(
-    r"^\s*(?:public\s+|internal\s+|package\s+)?import\s+([A-Za-z_][A-Za-z0-9_]*)\b"
+    r"^\s*(?:@[A-Za-z_][A-Za-z0-9_]*\s+)*"
+    r"(?:public\s+|internal\s+|package\s+|fileprivate\s+|private\s+)?"
+    r"import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?"
+    r"([A-Za-z_][A-Za-z0-9_]*)\b"
 )
 
 def strip_swift_comments_and_strings(source: str) -> str:
@@ -86,6 +89,19 @@ def strip_swift_comments_and_strings(source: str) -> str:
         while j < n and source[j] == "#":
             hashes += 1
             j += 1
+        # Detect Swift extended regex literals (#/ ... /#, ##/ ... /##).
+        if hashes > 0 and j < n and source[j] == "/":
+            rdelim = "/" + ("#" * hashes)
+            i = j + 1
+            out.append(" ")
+            while i < n:
+                if source.startswith(rdelim, i):
+                    i += len(rdelim)
+                    break
+                if source[i] == "\n":
+                    out.append("\n")
+                i += 1
+            continue
         if j < n and source[j] == '"':
             is_multiline = source[j : j + 3] == '"""'
             delim = ('"""' if is_multiline else '"') + ("#" * hashes)

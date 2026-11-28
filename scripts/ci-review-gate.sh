@@ -7,7 +7,7 @@ set -euo pipefail
 mode="${1:-}"
 shift || true
 
-python3 - "$mode" "$@" <<'PY'
+python3 -c '
 from __future__ import annotations
 import json
 import re
@@ -113,9 +113,10 @@ def has_valid_cross_model_approval(author_model: str, head_sha: str, reviews: li
         if is_approve:
             reviewer_model = extract_reviewer_model(body)
             if not reviewer_model or reviewer_model == author_model:
+                rev_label = reviewer_model or "missing"
                 return False, (
                     f"VERDICT: APPROVE on head {head_sha[:7]} is same-model or unsigned "
-                    f"(author={author_model}, reviewer={reviewer_model or 'missing'})"
+                    f"(author={author_model}, reviewer={rev_label})"
                 )
             latest_verdict = "APPROVE"
             has_cross_model_approve = True
@@ -222,6 +223,6 @@ elif mode == "--extract-unreleased":
         sys.exit(2)
     extract_unreleased(args[0], args[1])
 else:
-    sys.stderr.write(f"ERROR: Unknown mode '{mode}'\n")
+    sys.stderr.write(f"ERROR: Unknown mode \"{mode}\"\n")
     sys.exit(2)
-PY
+' "$mode" "$@"

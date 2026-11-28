@@ -73,6 +73,7 @@
       "allowedExternalImports": [
         "Foundation",
         "SwiftUI",
+        "EventKit",
         "HealthKit",
         "SwiftData",
         "WidgetKit",

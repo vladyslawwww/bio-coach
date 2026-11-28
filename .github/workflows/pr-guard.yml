@@ -57,8 +57,9 @@ jobs:
           printf "%s\n" "$PR_BODY" | ./scripts/unslop-check.sh --text
           ./scripts/unslop-check.sh --repo
 
-          git fetch origin "$BASE_REF" --depth=50
-          for sha in $(git rev-list "origin/${BASE_REF}..${HEAD_SHA}"); do
+          git fetch origin "$BASE_REF"
+          commits="$(git rev-list "origin/${BASE_REF}..${HEAD_SHA}")"
+          for sha in $commits; do
             tmp="$(mktemp)"
             git log -1 --pretty=%B "$sha" > "$tmp"
             ./scripts/unslop-check.sh --commit-msg "$tmp"

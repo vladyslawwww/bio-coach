@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Master deterministic verification gate for Bio-Coach (Agent Trust Pyramid Layers 1 + 2).
 # Usage:
-#   ./scripts/check.sh --changed   (fast agent gate: config, arch, unslop, format, lint, typecheck, tests)
-#   ./scripts/check.sh --all       (full CI gate: adds mutation testing and XcodeGen verification)
+#   ./scripts/check.sh --changed   (fast agent gate: config, context-budget, arch+cycles, unslop, format, lint, typecheck, tests)
+#   ./scripts/check.sh --all       (full CI gate: adds perf-gate, code-metrics, formal-verify, mutation-test, xcodegen)
 #   VERBOSE=1 ./scripts/check.sh --all
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
@@ -23,6 +23,7 @@ done
 cd "$REPO_ROOT"
 
 run_silent_check "agent-config" "$REPO_ROOT/scripts/check-agent-config.sh"
+run_silent_check "context-budget" "$REPO_ROOT/scripts/context-budget.sh"
 run_silent_check "arch-check" "$REPO_ROOT/scripts/arch-check.sh"
 run_silent_check "unslop" "$REPO_ROOT/scripts/unslop-check.sh" --repo
 run_silent_check "swiftformat" "$REPO_ROOT/scripts/format.sh" --check
@@ -31,6 +32,9 @@ run_silent_check "typecheck" "$REPO_ROOT/scripts/typecheck.sh"
 run_silent_check "swift-test" "$REPO_ROOT/scripts/test.sh"
 
 if [[ "$mode" == "all" ]]; then
+    run_silent_check "perf-gate" "$REPO_ROOT/scripts/perf-gate.sh"
+    run_silent_check "code-metrics" "$REPO_ROOT/scripts/code-metrics.sh"
+    run_silent_check "formal-verify" "$REPO_ROOT/scripts/formal-verify.sh"
     run_silent_check "mutation-test" "$REPO_ROOT/scripts/mutation-test.sh" --min-score 80 --max-mutants 24
     run_silent_check "xcodegen" "$REPO_ROOT/scripts/gen-xcode.sh"
 fi

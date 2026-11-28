@@ -1,0 +1,43 @@
+name: PR Size & Atomic Slice Guard
+
+# Adapted from pingdotgg/t3code: measures effective production LOC diff and enforces thin vertical slices.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-size:
+    name: Report PR slice size
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Measure effective diff size
+        run: |
+          base="origin/${{ github.base_ref }}"
+          stats="$(git diff --numstat "$base...HEAD" -- ':!*Tests.swift' ':!*.md' | awk '{a+=$1; d+=$2} END {print a+d+0}')"
+          {
+            echo "## PR Slice Size Report"
+            echo ""
+            echo "- Effective non-test, non-doc changed lines: **${stats}**"
+            if [ "$stats" -le 100 ]; then
+              echo "- Classification: **size:xs** (ideal atomic slice)"
+            elif [ "$stats" -le 300 ]; then
+              echo "- Classification: **size:s** (focused single-session slice)"
+            elif [ "$stats" -le 600 ]; then
+              echo "- Classification: **size:m** (consider splitting into smaller slices)"
+            else
+              echo "- Classification: **oversized** (split into smaller vertical slices unless justified)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

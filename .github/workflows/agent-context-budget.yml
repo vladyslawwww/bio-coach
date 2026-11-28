@@ -1,0 +1,21 @@
+name: Agent Context Budget
+
+# Adapted from pingdotgg/t3code: prevents always-loaded AGENTS.md files from bloating into the Dumb Zone.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  context-budget:
+    name: Check AGENTS.md context budget
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify context budgets
+        run: ./scripts/context-budget.sh

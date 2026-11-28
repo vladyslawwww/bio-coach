@@ -12,6 +12,8 @@ pre-commit:
         fi
     unslop:
       run: ./scripts/unslop-check.sh --repo
+    context-budget:
+      run: ./scripts/context-budget.sh
     format-check:
       glob: "*.swift"
       run: ./scripts/format.sh --check {staged_files}

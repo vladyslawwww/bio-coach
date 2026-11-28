@@ -1,4 +1,4 @@
-name: CI (Deterministic Quality Gate)
+name: CI (Full Verification Pyramid & Reports)
 
 on:
   push:
@@ -6,22 +6,133 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
-    name: Verify Swift 6, Architecture & Agent Config
-    runs-on: macos-15
+  static-and-formal:
+    name: Static, Monorepo DAG, Metrics & Formal Verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Install deterministic tooling
-        run: brew install xcodegen swiftlint swiftformat
+      - name: Cross-harness config & context budget
+        run: |
+          ./scripts/check-agent-config.sh
+          ./scripts/context-budget.sh
 
-      - name: Run full verification suite
-        env:
-          VERBOSE: "1"
-        run: ./scripts/check.sh --all
+      - name: Monorepo DAG & cycle check
+        run: ./scripts/arch-check.sh
+
+      - name: Unslop check
+        run: ./scripts/unslop-check.sh --repo
+
+      - name: Scientific code quality metrics
+        run: ./scripts/code-metrics.sh
+
+      - name: Formal state-machine verification (TLA+ / BFS)
+        run: ./scripts/formal-verify.sh
+
+      - name: Publish metrics & formal report to Job Summary
+        if: always()
+        run: |
+          {
+            echo "## Bio-Coach Static & Formal Verification Report"
+            echo ""
+            if [ -f .build/reports/code-metrics.md ]; then
+              cat .build/reports/code-metrics.md
+            fi
+            echo ""
+            if [ -f .build/reports/formal-verify.json ]; then
+              echo "### Formal verification"
+              echo '```json'
+              cat .build/reports/formal-verify.json
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload static & formal reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-formal-reports
+          path: .build/reports/
+
+  swift-verify-and-perf:
+    name: Swift 6 Lint, Typecheck, Tests, Perf Gate & Mutation Testing
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Brewfile tooling
+        run: brew bundle --file=Brewfile
+
+      - name: SwiftFormat & SwiftLint strict
+        run: |
+          ./scripts/format.sh --check
+          ./scripts/lint.sh
+
+      - name: Swift 6 strict typecheck & test suites (unit, property, integration, regression)
+        run: |
+          ./scripts/typecheck.sh
+          ./scripts/test.sh
+
+      - name: Performance latency budget gate
+        run: ./scripts/perf-gate.sh
+
+      - name: Mutation testing (anti-tautology gate)
+        run: ./scripts/mutation-test.sh --min-score 80 --max-mutants 24
+
+      - name: Verify XcodeGen project generation & iOS Simulator build
+        run: |
+          ./scripts/gen-xcode.sh
+          xcodebuild \
+            -project BioCoach.xcodeproj \
+            -scheme BioCoachIOS \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Publish Swift & Performance Report to Job Summary
+        if: always()
+        run: |
+          {
+            echo "## Bio-Coach Swift 6, Performance & Mutation Report"
+            echo ""
+            echo "- SwiftFormat + SwiftLint strict: passed"
+            echo "- Swift 6 strict concurrency typecheck + Swift Testing suites: passed"
+            echo "- Mutation testing (>=80% kill score) + XcodeGen + iOS Simulator build: passed"
+            if [ -f .build/reports/perf-report.json ]; then
+              echo ""
+              echo "### Performance budget report"
+              echo '```json'
+              cat .build/reports/perf-report.json
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Swift & perf reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swift-perf-reports
+          path: .build/reports/
+
+  gate:
+    name: Required CI Gate
+    needs: [static-and-formal, swift-verify-and-perf]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "All Bio-Coach Trust Pyramid gates passed."

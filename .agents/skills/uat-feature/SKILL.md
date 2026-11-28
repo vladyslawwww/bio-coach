@@ -20,8 +20,8 @@ Run after ALL child slices have merged into the feature integration branch `feat
    Run `./scripts/verify-feature-map.sh` and read `.build/reports/feature-map-checklist.md` plus every affected file under `.agents/skills/verify-app/references/features/`.
 3. **Level 4 (Live iOS Simulator UAT & action-sequence sweep):**
    - Run `./scripts/verify-ios-app.sh doctor`.
-   - Run `./scripts/verify-ios-app.sh --sweep-scenarios --out-dir .agents/artifacts/uat-<N>` to launch and screenshot EVERY declared state (`empty`, `populated`, `offline`, `error`, plus feature-specific states).
-   - Drive EVERY action sequence listed in `.build/reports/feature-map-checklist.md` on the running simulator (via T3 Code `device_open` + `agent-device` or XCUITest), explicitly proving:
+   - Run `./scripts/verify-ios-app.sh --sweep-scenarios --out-dir .agents/artifacts/uat-<N>` to launch and screenshot every directly launchable scenario (`empty`, `populated`, `offline`, `error`, plus feature-specific launch scenarios).
+   - Drive EVERY multi-step action sequence listed in `.build/reports/feature-map-checklist.md` on the running simulator (via T3 Code `device_open` + `agent-device` or XCUITest), capturing screenshots for derived post-action states (`*CheckedIn`, undo/reverse states, error retry recovery) and explicitly proving:
      - Every primary user flow and ADHD <=2-tap constraint
      - Every reverse state (undo, edit, delete, error retry)
      - Offline mode without AI key

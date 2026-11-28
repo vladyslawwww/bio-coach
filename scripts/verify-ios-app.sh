@@ -97,10 +97,21 @@ xcrun simctl install "$udid" "$app_path"
 launch_and_capture() {
     local scen="$1"
     xcrun simctl terminate "$udid" dev.biocoach.ios >/dev/null 2>&1 || true
-    xcrun simctl launch "$udid" dev.biocoach.ios --biocoach-scenario "$scen" >/dev/null
+    local pid
+    pid="$(xcrun simctl launch "$udid" dev.biocoach.ios --biocoach-scenario "$scen" | awk '{print $2}')"
+    # Wait for the launched process to register as active and finish initial SwiftUI layout before capture.
+    local waited=0
+    while [[ "$waited" -lt 10 ]]; do
+        if [[ -n "$pid" ]] && xcrun simctl spawn "$udid" launchctl list | grep -q "dev.biocoach.ios"; then
+            break
+        fi
+        sleep 0.3
+        waited=$((waited + 1))
+    done
+    sleep 1
     local shot="$out_dir/scenario-${scen}.png"
     xcrun simctl io "$udid" screenshot "$shot"
-    echo "Captured scenario '${scen}' on simulator ${udid}: ${shot}"
+    echo "Captured scenario '${scen}' (pid ${pid:-unknown}) on simulator ${udid}: ${shot}"
 }
 
 if [[ "$sweep_scenarios" == "1" ]]; then

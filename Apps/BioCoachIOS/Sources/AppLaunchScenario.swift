@@ -3,7 +3,7 @@ import BioCoachDomain
 import Foundation
 
 /// Deterministic launch scenarios enabling UAT reviewer agents to jump into any UI state via
-/// `--biocoach-scenario <id>` without brittle manual setup.
+/// `--biocoach-scenario <id>` in DEBUG builds without brittle manual setup.
 enum AppLaunchScenario: String, CaseIterable, Sendable {
     case empty
     case populated
@@ -13,14 +13,18 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case error
 
     static func current(arguments: [String] = ProcessInfo.processInfo.arguments) -> Self {
-        guard
-            let flagIdx = arguments.firstIndex(of: "--biocoach-scenario"),
-            arguments.indices.contains(flagIdx + 1),
-            let parsed = Self(rawValue: arguments[flagIdx + 1])
-        else {
+        #if DEBUG
+            guard
+                let flagIdx = arguments.firstIndex(of: "--biocoach-scenario"),
+                arguments.indices.contains(flagIdx + 1),
+                let parsed = Self(rawValue: arguments[flagIdx + 1])
+            else {
+                return .empty
+            }
+            return parsed
+        #else
             return .empty
-        }
-        return parsed
+        #endif
     }
 
     var bannerMessage: String? {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI AccessibilityIDs and AppLaunchScenario.",
+  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario.",
   "requiredBaselineStates": ["empty", "populated", "offline", "error"],
   "screens": [
     {
@@ -25,22 +25,34 @@
           "expectation": "Fresh install with zero snapshots renders Overall Score 0 without crash or shame copy."
         },
         {
+          "id": "emptyCheckedIn",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
+          "expectation": "Check-in from empty state increments counter and reveals Undo while preserving score 0."
+        },
+        {
           "id": "populated",
           "scenario": "populated",
           "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
           "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0."
         },
         {
-          "id": "checkedIn",
+          "id": "populatedCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
-          "expectation": "After tapping Quick Check-In, check-in counter increments and Undo reverse-state button appears."
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
+          "expectation": "Check-in from populated state increments counter and reveals Undo reverse-state button."
         },
         {
           "id": "lateBedtimeAlert",
           "scenario": "lateBedtimeAlert",
-          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.overallScore"],
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
           "expectation": "Late bedtime correlation banner surfaces calm nudge without guilt-inducing text."
+        },
+        {
+          "id": "lateBedtimeCheckedIn",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
+          "expectation": "Check-in from late-bedtime state keeps banner visible and reveals Undo."
         },
         {
           "id": "adhdLowEnergy",
@@ -49,10 +61,22 @@
           "expectation": "Low-readiness ADHD mode suggests a 15-minute Minimum Viable Session."
         },
         {
+          "id": "adhdLowEnergyCheckedIn",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
+          "expectation": "Check-in from low-energy ADHD state keeps MVS nudge visible and reveals Undo."
+        },
+        {
           "id": "offline",
           "scenario": "offline",
           "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
           "expectation": "Offline mode without AI key keeps all deterministic scores and quick capture fully interactive."
+        },
+        {
+          "id": "offlineCheckedIn",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.statusBanner", "biocoach.root.quickLogButton", "biocoach.root.undoLogButton"],
+          "expectation": "Check-in while offline keeps offline banner visible and reveals Undo."
         },
         {
           "id": "error",
@@ -62,41 +86,17 @@
         }
       ],
       "transitions": [
-        {
-          "id": "quick-checkin-from-empty",
-          "from": "empty",
-          "action": "tap:biocoach.root.quickLogButton",
-          "to": "checkedIn",
-          "isReverseState": false
-        },
-        {
-          "id": "quick-checkin-from-populated",
-          "from": "populated",
-          "action": "tap:biocoach.root.quickLogButton",
-          "to": "checkedIn",
-          "isReverseState": false
-        },
-        {
-          "id": "undo-checkin-reverse-state",
-          "from": "checkedIn",
-          "action": "tap:biocoach.root.undoLogButton",
-          "to": "populated",
-          "isReverseState": true
-        },
-        {
-          "id": "retry-from-error",
-          "from": "error",
-          "action": "tap:biocoach.root.retryButton",
-          "to": "populated",
-          "isReverseState": true
-        },
-        {
-          "id": "offline-quick-checkin",
-          "from": "offline",
-          "action": "tap:biocoach.root.quickLogButton",
-          "to": "checkedIn",
-          "isReverseState": false
-        }
+        { "id": "checkin-empty", "from": "empty", "action": "tap:biocoach.root.quickLogButton", "to": "emptyCheckedIn", "isReverseState": false },
+        { "id": "undo-empty", "from": "emptyCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "empty", "isReverseState": true },
+        { "id": "checkin-populated", "from": "populated", "action": "tap:biocoach.root.quickLogButton", "to": "populatedCheckedIn", "isReverseState": false },
+        { "id": "undo-populated", "from": "populatedCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "populated", "isReverseState": true },
+        { "id": "checkin-late-bedtime", "from": "lateBedtimeAlert", "action": "tap:biocoach.root.quickLogButton", "to": "lateBedtimeCheckedIn", "isReverseState": false },
+        { "id": "undo-late-bedtime", "from": "lateBedtimeCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "lateBedtimeAlert", "isReverseState": true },
+        { "id": "checkin-adhd-low-energy", "from": "adhdLowEnergy", "action": "tap:biocoach.root.quickLogButton", "to": "adhdLowEnergyCheckedIn", "isReverseState": false },
+        { "id": "undo-adhd-low-energy", "from": "adhdLowEnergyCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "adhdLowEnergy", "isReverseState": true },
+        { "id": "checkin-offline", "from": "offline", "action": "tap:biocoach.root.quickLogButton", "to": "offlineCheckedIn", "isReverseState": false },
+        { "id": "undo-offline", "from": "offlineCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "offline", "isReverseState": true },
+        { "id": "retry-from-error", "from": "error", "action": "tap:biocoach.root.retryButton", "to": "populated", "isReverseState": true }
       ]
     }
   ]

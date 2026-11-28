@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Deterministic Feature Map & State/Flow/Action-Sequence Verifier (Layer 1 + UAT Planner).
-# 1. Verifies bidirectional sync between specs/feature-map.json and SwiftUI AccessibilityIDs & AppLaunchScenario.
-# 2. Enforces baseline state coverage (empty, populated, offline, error) + reverse-state transitions on every screen.
-# 3. Computes minimal action-sequence paths covering 100% of declared states & transition edges for UAT reviewers.
+# 1. Verifies bidirectional sync between specs/feature-map.json and ACTUAL SwiftUI
+#    `.accessibilityIdentifier(...)` call sites + AppLaunchScenario cases.
+# 2. Rejects duplicate state/transition IDs, tap targets not visible in their source state,
+#    and ANY unreachable declared state via a single multi-source BFS seeded from all scenarios.
+# 3. Generates globally shortest action-sequence paths covering 100% of reachable states & edges.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
@@ -29,24 +31,44 @@ if not os.path.isfile(map_path):
 with open(map_path, "r", encoding="utf-8") as fh:
     fmap = json.load(fh)
 
-# Collect real AccessibilityIDs and AppLaunchScenario cases from Apps/BioCoachIOS/Sources.
-code_ids: set[str] = set()
+# Step 1: Parse AccessibilityID constant definitions AND actual `.accessibilityIdentifier(...)` call sites.
+const_map: dict[str, str] = {}
+bound_ids: set[str] = set()
 code_scenarios: set[str] = set()
-ID_RE = re.compile(r'"(biocoach\.[a-zA-Z0-9_.-]+)"')
+
+CONST_RE = re.compile(r'static\s+let\s+([A-Za-z0-9_]+)\s*=\s*"(biocoach\.[a-zA-Z0-9_.-]+)"')
+CALL_CONST_RE = re.compile(r"\.accessibilityIdentifier\(\s*AccessibilityID\.([A-Za-z0-9_]+)\s*\)")
+CALL_LIT_RE = re.compile(r'\.accessibilityIdentifier\(\s*"(biocoach\.[a-zA-Z0-9_.-]+)"\s*\)')
 CASE_RE = re.compile(r"^\s*case\s+([a-zA-Z0-9_]+)\b")
 
-for root, _, files in os.walk(ios_src):
+swift_files: list[str] = []
+for root, dirs, files in os.walk(ios_src):
+    dirs.sort()
     for fname in sorted(files):
-        if not fname.endswith(".swift"):
-            continue
-        with open(os.path.join(root, fname), "r", encoding="utf-8") as fh:
-            content = fh.read()
-        code_ids.update(ID_RE.findall(content))
-        if fname == "AppLaunchScenario.swift":
-            for line in content.splitlines():
-                m = CASE_RE.match(line)
-                if m:
-                    code_scenarios.add(m.group(1))
+        if fname.endswith(".swift"):
+            swift_files.append(os.path.join(root, fname))
+
+for abs_path in swift_files:
+    with open(abs_path, "r", encoding="utf-8") as fh:
+        content = fh.read()
+    for prop, val in CONST_RE.findall(content):
+        const_map[prop] = val
+    if os.path.basename(abs_path) == "AppLaunchScenario.swift":
+        for line in content.splitlines():
+            m = CASE_RE.match(line)
+            if m:
+                code_scenarios.add(m.group(1))
+
+for abs_path in swift_files:
+    with open(abs_path, "r", encoding="utf-8") as fh:
+        content = fh.read()
+    for prop in CALL_CONST_RE.findall(content):
+        if prop in const_map:
+            bound_ids.add(const_map[prop])
+        else:
+            errors.append(f"{os.path.relpath(abs_path, repo_root)}: AccessibilityID.{prop} is unbound.")
+    for lit in CALL_LIT_RE.findall(content):
+        bound_ids.add(lit)
 
 declared_ids: set[str] = set()
 declared_scenarios: set[str] = set()
@@ -55,7 +77,7 @@ required_baseline = set(fmap.get("requiredBaselineStates", ["empty", "populated"
 checklist_lines: list[str] = [
     "# Autonomous UAT state, flow, and action-sequence checklist",
     "",
-    "Generated deterministically from `specs/feature-map.json`. Reviewer agents must execute every state and action sequence below on the running iOS Simulator build and record evidence.",
+    "Generated deterministically from `specs/feature-map.json`. Reviewer agents must execute every state and globally shortest action sequence below on the running iOS Simulator build and record evidence.",
     "",
 ]
 
@@ -70,94 +92,101 @@ for screen in fmap.get("screens", []):
     s_ids = set(screen.get("accessibilityIDs", []))
     declared_ids.update(s_ids)
 
-    states = {st["id"]: st for st in screen.get("states", [])}
-    missing_baseline = sorted(required_baseline - set(states.keys()))
-    if missing_baseline:
-        errors.append(f"Screen '{sid}' is missing required baseline states: {', '.join(missing_baseline)}")
-
+    states: dict[str, dict] = {}
     for st in screen.get("states", []):
+        st_id = st["id"]
+        if st_id in states:
+            errors.append(f"Screen '{sid}' declares duplicate state ID '{st_id}'.")
+            continue
+        states[st_id] = st
         scen = st.get("scenario")
         if scen is not None:
             declared_scenarios.add(scen)
             if scen not in code_scenarios:
-                errors.append(f"Screen '{sid}' state '{st['id']}' uses undeclared AppLaunchScenario '{scen}'.")
+                errors.append(f"Screen '{sid}' state '{st_id}' uses undeclared AppLaunchScenario '{scen}'.")
         for vis in st.get("expectedVisible", []):
             if vis not in s_ids:
-                errors.append(f"Screen '{sid}' state '{st['id']}' expects undeclared accessibilityID '{vis}'.")
+                errors.append(f"Screen '{sid}' state '{st_id}' expects undeclared accessibilityID '{vis}'.")
+
+    missing_baseline = sorted(required_baseline - set(states.keys()))
+    if missing_baseline:
+        errors.append(f"Screen '{sid}' is missing required baseline states: {', '.join(missing_baseline)}")
 
     transitions = screen.get("transitions", [])
     if not any(tr.get("isReverseState") for tr in transitions):
         errors.append(f"Screen '{sid}' must declare at least one reverse-state transition (undo/edit/delete/retry).")
 
+    seen_tr_ids: set[str] = set()
     adj: dict[str, list[dict]] = defaultdict(list)
     for tr in transitions:
+        tid = tr["id"]
+        if tid in seen_tr_ids:
+            errors.append(f"Screen '{sid}' declares duplicate transition ID '{tid}'.")
+            continue
+        seen_tr_ids.add(tid)
         if tr["from"] not in states or tr["to"] not in states:
-            errors.append(f"Screen '{sid}' transition '{tr['id']}' references unknown state.")
+            errors.append(f"Screen '{sid}' transition '{tid}' references unknown state.")
             continue
         if tr["action"].startswith("tap:"):
             target_id = tr["action"].split(":", 1)[1]
             if target_id not in s_ids:
-                errors.append(f"Screen '{sid}' transition '{tr['id']}' taps undeclared ID '{target_id}'.")
+                errors.append(f"Screen '{sid}' transition '{tid}' taps undeclared ID '{target_id}'.")
+            elif target_id not in states[tr["from"]].get("expectedVisible", []):
+                errors.append(
+                    f"Screen '{sid}' transition '{tid}' taps '{target_id}' which is not expectedVisible in state '{tr['from']}'."
+                )
         adj[tr["from"]].append(tr)
 
-    # Compute deterministic shortest path to cover every transition edge from a launchable scenario state.
-    launchable = [st_id for st_id, st in states.items() if st.get("scenario") in code_scenarios]
-    covered_edges: set[str] = set()
-    sequences: list[dict] = []
+    # Single multi-source BFS seeded simultaneously with all launchable states for globally shortest paths.
+    shortest_to: dict[str, tuple[str, list[dict]]] = {}
+    q: deque[str] = deque()
+    for st_id, st in states.items():
+        scen = st.get("scenario")
+        if scen is not None and scen in code_scenarios:
+            shortest_to[st_id] = (scen, [])
+            q.append(st_id)
 
+    while q:
+        cur = q.popleft()
+        seed_scen, path = shortest_to[cur]
+        for edge in adj.get(cur, []):
+            nxt = edge["to"]
+            if nxt not in shortest_to:
+                shortest_to[nxt] = (seed_scen, path + [edge])
+                q.append(nxt)
+
+    # Enforce 100% reachability of ALL declared states.
+    unreachable_states = sorted(set(states.keys()) - set(shortest_to.keys()))
+    for ust in unreachable_states:
+        errors.append(f"Screen '{sid}' state '{ust}' is unreachable from any launchable scenario.")
+
+    sequences: list[dict] = []
+    covered_edges: set[str] = set()
     for tr in transitions:
-        start_state = tr["from"]
-        if start_state in launchable:
-            seq = {
-                "scenario": states[start_state]["scenario"],
-                "steps": [f"launch --biocoach-scenario {states[start_state]['scenario']}", tr["action"]],
-                "endState": tr["to"],
-                "transitionId": tr["id"],
-            }
-            sequences.append(seq)
-            covered_edges.add(tr["id"])
-        else:
-            # BFS from any launchable state to reach `start_state`, then execute `tr`.
-            found_path = None
-            for seed in launchable:
-                q: deque[tuple[str, list[dict]]] = deque([(seed, [])])
-                seen = {seed}
-                while q:
-                    cur, path = q.popleft()
-                    if cur == start_state:
-                        found_path = (seed, path)
-                        break
-                    for edge in adj.get(cur, []):
-                        if edge["to"] not in seen:
-                            seen.add(edge["to"])
-                            q.append((edge["to"], path + [edge]))
-                if found_path is not None:
-                    break
-            if found_path is None:
-                errors.append(f"Screen '{sid}' transition '{tr['id']}' is unreachable from any launchable scenario.")
-            else:
-                seed_state, prefix = found_path
-                steps = [f"launch --biocoach-scenario {states[seed_state]['scenario']}"]
-                steps.extend(e["action"] for e in prefix)
-                steps.append(tr["action"])
-                sequences.append({
-                    "scenario": states[seed_state]["scenario"],
-                    "steps": steps,
-                    "endState": tr["to"],
-                    "transitionId": tr["id"],
-                })
-                covered_edges.add(tr["id"])
+        tid = tr["id"]
+        if tr["from"] not in shortest_to:
+            errors.append(f"Screen '{sid}' transition '{tid}' is unreachable from any launchable scenario.")
+            continue
+        seed_scen, prefix = shortest_to[tr["from"]]
+        steps = [f"launch --biocoach-scenario {seed_scen}"]
+        steps.extend(e["action"] for e in prefix)
+        steps.append(tr["action"])
+        sequences.append({
+            "scenario": seed_scen,
+            "steps": steps,
+            "endState": tr["to"],
+            "transitionId": tid,
+        })
+        covered_edges.add(tid)
 
     checklist_lines.append(f"## Screen: `{sid}` ({screen['name']})")
     checklist_lines.append("")
     checklist_lines.append("### Reachable states (launch scenarios and derived states)")
     for st in screen.get("states", []):
         scen_tag = f"`--biocoach-scenario {st['scenario']}`" if st.get("scenario") else "derived via action"
-        checklist_lines.append(
-            f"- [ ] State `{st['id']}` ({scen_tag}): {st['expectation']}"
-        )
+        checklist_lines.append(f"- [ ] State `{st['id']}` ({scen_tag}): {st['expectation']}")
     checklist_lines.append("")
-    checklist_lines.append("### Action sequences (100% transition edge coverage)")
+    checklist_lines.append("### Action sequences (globally shortest paths, 100% edge coverage)")
     for seq in sequences:
         chain = " -> ".join(seq["steps"])
         checklist_lines.append(f"- [ ] `{seq['transitionId']}`: `{chain}` => verify state `{seq['endState']}`")
@@ -166,32 +195,27 @@ for screen in fmap.get("screens", []):
     summary_screens.append({
         "id": sid,
         "states": len(states),
+        "reachableStates": len(shortest_to),
         "transitions": len(transitions),
         "coveredTransitions": len(covered_edges),
         "sequences": sequences,
     })
 
-# Bidirectional AccessibilityID drift check.
-undocumented_ids = sorted(code_ids - declared_ids)
-stale_ids = sorted(declared_ids - code_ids)
+# Bidirectional drift check against ACTUAL `.accessibilityIdentifier(...)` bindings.
+undocumented_ids = sorted(bound_ids - declared_ids)
+stale_ids = sorted(declared_ids - bound_ids)
 if undocumented_ids:
-    errors.append(
-        "UI AccessibilityIDs missing from specs/feature-map.json: " + ", ".join(undocumented_ids)
-    )
+    errors.append("Bound UI AccessibilityIDs missing from specs/feature-map.json: " + ", ".join(undocumented_ids))
 if stale_ids:
-    errors.append(
-        "Stale AccessibilityIDs in specs/feature-map.json not found in BioCoachIOS sources: " + ", ".join(stale_ids)
-    )
+    errors.append("Stale AccessibilityIDs in specs/feature-map.json not bound in SwiftUI views: " + ", ".join(stale_ids))
 
 unused_scenarios = sorted(code_scenarios - declared_scenarios)
 if unused_scenarios:
-    errors.append(
-        "AppLaunchScenario cases missing from specs/feature-map.json: " + ", ".join(unused_scenarios)
-    )
+    errors.append("AppLaunchScenario cases missing from specs/feature-map.json: " + ", ".join(unused_scenarios))
 
 report = {
     "screens": summary_screens,
-    "accessibilityIDsVerified": len(code_ids),
+    "accessibilityIDsVerified": len(bound_ids),
     "scenariosVerified": len(code_scenarios),
     "violations": errors,
     "passed": len(errors) == 0,
@@ -209,9 +233,11 @@ if errors:
     sys.exit(1)
 
 total_states = sum(s["states"] for s in summary_screens)
+total_reachable = sum(s["reachableStates"] for s in summary_screens)
 total_edges = sum(s["transitions"] for s in summary_screens)
+total_covered = sum(s["coveredTransitions"] for s in summary_screens)
 print(
-    f"Feature map verified ({len(summary_screens)} screen(s), {total_states} states, "
-    f"{total_edges}/{total_edges} transitions covered, {len(code_ids)} AccessibilityIDs synced)."
+    f"Feature map verified ({len(summary_screens)} screen(s), {total_reachable}/{total_states} states reachable, "
+    f"{total_covered}/{total_edges} transitions covered, {len(bound_ids)} bound AccessibilityIDs synced)."
 )
 PY

@@ -74,6 +74,10 @@ while IFS= read -r sh_file; do
     if [[ ! -x "$sh_file" && "$(basename "$sh_file")" != "_lib.sh" ]]; then
         fail "Script is not executable: $sh_file (run chmod +x)"
     fi
+    # Guard against macOS Bash 3.2 `set -u` empty array expansion crashes (`"${arr[@]}"` without `+`).
+    if grep -nE '"\$\{extra_args\[@\]\}"' "$sh_file" | grep -qv 'extra_args\[@\]+"'; then
+        fail "$sh_file: use \${extra_args[@]+\"\${extra_args[@]}\"} for macOS Bash 3.2 compatibility under set -u"
+    fi
 done < <(find scripts .claude/hooks -name '*.sh' -type f 2>/dev/null)
 
 # 7. Validate all JSON manifests.

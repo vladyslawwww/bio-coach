@@ -177,6 +177,7 @@ for screen in fmap.get("screens", []):
     seen_tr_ids: set[str] = set()
     valid_transitions: list[dict] = []
     adj: dict[str, list[dict]] = defaultdict(list)
+    allowed_action_prefixes = ("tap:", "adjust:", "input:")
     for tr in transitions:
         tid = tr["id"]
         if tid in seen_tr_ids:
@@ -187,14 +188,21 @@ for screen in fmap.get("screens", []):
             errors.append(f"Screen '{sid}' transition '{tid}' references unknown state.")
             continue
         edge_valid = True
-        if tr["action"].startswith("tap:"):
-            target_id = tr["action"].split(":", 1)[1]
+        action = tr["action"]
+        if not action.startswith(allowed_action_prefixes):
+            errors.append(
+                f"Screen '{sid}' transition '{tid}' uses unsupported action '{action}' "
+                f"(expected prefix in {', '.join(allowed_action_prefixes)})."
+            )
+            edge_valid = False
+        else:
+            target_id = action.split(":", 1)[1]
             if target_id not in s_ids:
-                errors.append(f"Screen '{sid}' transition '{tid}' taps undeclared ID '{target_id}'.")
+                errors.append(f"Screen '{sid}' transition '{tid}' targets undeclared ID '{target_id}'.")
                 edge_valid = False
             elif target_id not in states[tr["from"]].get("expectedVisible", []):
                 errors.append(
-                    f"Screen '{sid}' transition '{tid}' taps '{target_id}' which is not expectedVisible in state '{tr['from']}'."
+                    f"Screen '{sid}' transition '{tid}' targets '{target_id}' which is not expectedVisible in state '{tr['from']}'."
                 )
                 edge_valid = False
         if not edge_valid:
@@ -203,16 +211,16 @@ for screen in fmap.get("screens", []):
         adj[tr["from"]].append(tr)
 
     # Enforce every non-terminal state declares at least one visible interactive control,
-    # every visible interactive control has a modeled outgoing tap transition, and
+    # every visible interactive control has a modeled outgoing action (tap/adjust/input), and
     # every declared interactiveID is exercised by at least one valid transition.
     exercised_interactive: set[str] = set()
     for st_id, st in states.items():
-        outgoing_taps = {
+        outgoing_targets = {
             e["action"].split(":", 1)[1]
             for e in adj.get(st_id, [])
-            if e["action"].startswith("tap:")
+            if e["action"].startswith(allowed_action_prefixes)
         }
-        exercised_interactive.update(outgoing_taps)
+        exercised_interactive.update(outgoing_targets)
         visible_interactive = [
             vis_id for vis_id in st.get("expectedVisible", []) if vis_id in interactive_ids
         ]
@@ -220,11 +228,12 @@ for screen in fmap.get("screens", []):
             errors.append(
                 f"Screen '{sid}' state '{st_id}' declares no visible interactive control (missing modeled actions)."
             )
-        for vis_id in visible_interactive:
-            if vis_id not in outgoing_taps:
-                errors.append(
-                    f"Screen '{sid}' state '{st_id}' renders interactive control '{vis_id}' with no modeled tap transition."
-                )
+        if not st.get("isTerminal", False):
+            for vis_id in visible_interactive:
+                if vis_id not in outgoing_targets:
+                    errors.append(
+                        f"Screen '{sid}' state '{st_id}' renders interactive control '{vis_id}' with no modeled transition."
+                    )
 
     unexercised_interactive = sorted(interactive_ids - exercised_interactive)
     if unexercised_interactive:

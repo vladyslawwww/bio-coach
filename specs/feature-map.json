@@ -3,13 +3,19 @@
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
   "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario.",
-  "requiredBaselineStates": ["empty", "populated", "offline", "error"],
+  "requiredBaselineStates": [
+    "empty",
+    "populated",
+    "offline",
+    "error"
+  ],
   "screens": [
     {
       "id": "dashboard",
       "name": "Dashboard",
       "featureDoc": ".agents/skills/verify-app/references/features/dashboard.md",
       "accessibilityIDs": [
+        "biocoach.tab.health",
         "biocoach.root.title",
         "biocoach.root.overallScore",
         "biocoach.root.statusBanner",
@@ -18,6 +24,7 @@
         "biocoach.root.retryButton"
       ],
       "interactiveIDs": [
+        "biocoach.tab.health",
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
         "biocoach.root.retryButton"
@@ -26,82 +33,1705 @@
         {
           "id": "empty",
           "scenario": "empty",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.quickLogButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Fresh install with zero snapshots renders Overall Score 0 without crash or shame copy."
         },
         {
           "id": "emptyCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.undoLogButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Check-in from empty state marks today checked in and swaps Quick Check-In for Undo while preserving score 0."
         },
         {
           "id": "populated",
           "scenario": "populated",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.quickLogButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0."
         },
         {
           "id": "populatedCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.undoLogButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Check-in from populated state marks today checked in and reveals Undo reverse-state button."
         },
         {
           "id": "lateBedtimeAlert",
           "scenario": "lateBedtimeAlert",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.quickLogButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Late bedtime correlation banner surfaces calm nudge without guilt-inducing text."
         },
         {
           "id": "lateBedtimeCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.undoLogButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Check-in from late-bedtime state keeps banner visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "adhdLowEnergy",
           "scenario": "adhdLowEnergy",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.quickLogButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Low-readiness ADHD mode suggests a 15-minute Minimum Viable Session."
         },
         {
           "id": "adhdLowEnergyCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.undoLogButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Check-in from low-energy ADHD state keeps MVS nudge visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "offline",
           "scenario": "offline",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.quickLogButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Offline mode without AI key keeps all deterministic scores and quick capture fully interactive."
         },
         {
           "id": "offlineCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.undoLogButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Check-in while offline keeps offline banner visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "error",
           "scenario": "error",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.retryButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.retryButton",
+            "biocoach.tab.health"
+          ],
           "expectation": "Recoverable sync error renders explicit status banner and Retry recovery button."
+        },
+        {
+          "id": "healthTabEntry",
+          "scenario": null,
+          "isTerminal": true,
+          "expectedVisible": [
+            "biocoach.tab.health"
+          ],
+          "expectation": "Tapping the Health tab switches from Dashboard into the Health screen."
         }
       ],
       "transitions": [
-        { "id": "checkin-empty", "from": "empty", "action": "tap:biocoach.root.quickLogButton", "to": "emptyCheckedIn", "isReverseState": false },
-        { "id": "undo-empty", "from": "emptyCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "empty", "isReverseState": true },
-        { "id": "checkin-populated", "from": "populated", "action": "tap:biocoach.root.quickLogButton", "to": "populatedCheckedIn", "isReverseState": false },
-        { "id": "undo-populated", "from": "populatedCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "populated", "isReverseState": true },
-        { "id": "checkin-late-bedtime", "from": "lateBedtimeAlert", "action": "tap:biocoach.root.quickLogButton", "to": "lateBedtimeCheckedIn", "isReverseState": false },
-        { "id": "undo-late-bedtime", "from": "lateBedtimeCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "lateBedtimeAlert", "isReverseState": true },
-        { "id": "checkin-adhd-low-energy", "from": "adhdLowEnergy", "action": "tap:biocoach.root.quickLogButton", "to": "adhdLowEnergyCheckedIn", "isReverseState": false },
-        { "id": "undo-adhd-low-energy", "from": "adhdLowEnergyCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "adhdLowEnergy", "isReverseState": true },
-        { "id": "checkin-offline", "from": "offline", "action": "tap:biocoach.root.quickLogButton", "to": "offlineCheckedIn", "isReverseState": false },
-        { "id": "undo-offline", "from": "offlineCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "offline", "isReverseState": true },
-        { "id": "retry-from-error", "from": "error", "action": "tap:biocoach.root.retryButton", "to": "populated", "isReverseState": true }
+        {
+          "id": "checkin-empty",
+          "from": "empty",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "emptyCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-empty",
+          "from": "emptyCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-populated",
+          "from": "populated",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "populatedCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-populated",
+          "from": "populatedCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-late-bedtime",
+          "from": "lateBedtimeAlert",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "lateBedtimeCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-late-bedtime",
+          "from": "lateBedtimeCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "lateBedtimeAlert",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-adhd-low-energy",
+          "from": "adhdLowEnergy",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "adhdLowEnergyCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-adhd-low-energy",
+          "from": "adhdLowEnergyCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "adhdLowEnergy",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-offline",
+          "from": "offline",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "offlineCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-offline",
+          "from": "offlineCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "offline",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-from-error",
+          "from": "error",
+          "action": "tap:biocoach.root.retryButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "open-health-tab-empty",
+          "from": "empty",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        },
+        {
+          "id": "open-health-tab-emptyCheckedIn",
+          "from": "emptyCheckedIn",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        },
+        {
+          "id": "open-health-tab-populated",
+          "from": "populated",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        },
+        {
+          "id": "open-health-tab-populatedCheckedIn",
+          "from": "populatedCheckedIn",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        },
+        {
+          "id": "open-health-tab-lateBedtimeAlert",
+          "from": "lateBedtimeAlert",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        },
+        {
+          "id": "open-health-tab-lateBedtimeCheckedIn",
+          "from": "lateBedtimeCheckedIn",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        },
+        {
+          "id": "open-health-tab-adhdLowEnergy",
+          "from": "adhdLowEnergy",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        },
+        {
+          "id": "open-health-tab-adhdLowEnergyCheckedIn",
+          "from": "adhdLowEnergyCheckedIn",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        },
+        {
+          "id": "open-health-tab-offline",
+          "from": "offline",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        },
+        {
+          "id": "open-health-tab-offlineCheckedIn",
+          "from": "offlineCheckedIn",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        },
+        {
+          "id": "open-health-tab-error",
+          "from": "error",
+          "action": "tap:biocoach.tab.health",
+          "to": "healthTabEntry",
+          "isReverseState": false
+        }
+      ]
+    },
+    {
+      "id": "health",
+      "name": "Health",
+      "entryRoutes": [
+        "tap:biocoach.tab.health"
+      ],
+      "featureDoc": ".agents/skills/verify-app/references/features/health.md",
+      "accessibilityIDs": [
+        "biocoach.health.title",
+        "biocoach.health.statusBanner",
+        "biocoach.health.permissionBanner",
+        "biocoach.health.requestAuthButton",
+        "biocoach.health.stepsMetric",
+        "biocoach.health.energyMetric",
+        "biocoach.health.sleepMetric",
+        "biocoach.health.heartMetric",
+        "biocoach.health.nutritionMetric",
+        "biocoach.health.fitatuBadge",
+        "biocoach.health.moodStepper",
+        "biocoach.health.energyStepper",
+        "biocoach.health.stressStepper",
+        "biocoach.health.caloriesField",
+        "biocoach.health.proteinField",
+        "biocoach.health.carbsField",
+        "biocoach.health.fatField",
+        "biocoach.health.saveButton",
+        "biocoach.health.editButton",
+        "biocoach.health.deleteButton",
+        "biocoach.health.cancelEditButton",
+        "biocoach.health.undoDeleteButton",
+        "biocoach.health.retryButton"
+      ],
+      "interactiveIDs": [
+        "biocoach.health.requestAuthButton",
+        "biocoach.health.moodStepper",
+        "biocoach.health.energyStepper",
+        "biocoach.health.stressStepper",
+        "biocoach.health.caloriesField",
+        "biocoach.health.proteinField",
+        "biocoach.health.carbsField",
+        "biocoach.health.fatField",
+        "biocoach.health.saveButton",
+        "biocoach.health.editButton",
+        "biocoach.health.deleteButton",
+        "biocoach.health.cancelEditButton",
+        "biocoach.health.undoDeleteButton",
+        "biocoach.health.retryButton"
+      ],
+      "states": [
+        {
+          "id": "empty",
+          "scenario": "healthEmpty",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Empty health screen shows missing-data placeholders and manual mood/nutrition inputs with Save Check-In."
+        },
+        {
+          "id": "emptyCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.editButton",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Check-in saved from empty state preserves missing HealthKit placeholders and reveals Edit and Delete controls."
+        },
+        {
+          "id": "emptyEditing",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing a check-in without imported Fitatu data reveals all rating/nutrition inputs with Save and Cancel."
+        },
+        {
+          "id": "emptyDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleting a manual check-in from empty state enters reversible Undo Delete state."
+        },
+        {
+          "id": "populated",
+          "scenario": "healthPopulated",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Populated health metrics display synced steps, energy, sleep, heart rate, Fitatu nutrition badge, and check-in form ready to save."
+        },
+        {
+          "id": "checkInSaved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.editButton",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Saved daily check-in keeps imported Fitatu metrics visible and reveals Edit and Delete controls."
+        },
+        {
+          "id": "editingCheckIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing a populated check-in reveals all mood/nutrition inputs with Save Check-In and Cancel controls."
+        },
+        {
+          "id": "checkInDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleting manual check-in removes only the manual record, preserves imported HealthKit/Fitatu metrics, and offers Undo Delete."
+        },
+        {
+          "id": "permissionNotDetermined",
+          "scenario": "healthPermissionNotDetermined",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.requestAuthButton",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Permission prompt asks for explicit Apple Health read authorization while keeping local manual check-in controls usable."
+        },
+        {
+          "id": "permissionNotDeterminedCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.requestAuthButton",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.editButton",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Manual check-in saved before connecting Apple Health reveals Edit and Delete alongside Connect Apple Health."
+        },
+        {
+          "id": "permissionNotDeterminedEditing",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.requestAuthButton",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing a manual check-in before connecting Apple Health reveals all inputs with Save and Cancel."
+        },
+        {
+          "id": "permissionNotDeterminedDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.requestAuthButton",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleting a manual check-in before connecting Apple Health enters reversible Undo Delete state."
+        },
+        {
+          "id": "permissionDenied",
+          "scenario": "healthPermissionDenied",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.permissionBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Permission denied banner calmly informs user while allowing manual mood and nutrition check-in capture."
+        },
+        {
+          "id": "permissionDeniedCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.permissionBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.editButton",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Manual check-in logged while permission denied reveals Edit and Delete controls."
+        },
+        {
+          "id": "permissionDeniedEditing",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.permissionBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing manual check-in while permission denied shows all rating/nutrition inputs with Save and Cancel."
+        },
+        {
+          "id": "permissionDeniedDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.permissionBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleting manual check-in while permission denied enters reversible Undo Delete state."
+        },
+        {
+          "id": "offline",
+          "scenario": "healthOffline",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Offline mode shows cached imported metrics, Fitatu badge, calm banner, and check-in form ready to save locally."
+        },
+        {
+          "id": "offlineCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.editButton",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Offline check-in saved locally preserves cached metrics and reveals Edit and Delete controls."
+        },
+        {
+          "id": "offlineEditing",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing offline check-in shows all rating/nutrition inputs with Save and Cancel while preserving offline banner."
+        },
+        {
+          "id": "offlineDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleting offline check-in preserves cached imported metrics and enters reversible Undo Delete state."
+        },
+        {
+          "id": "error",
+          "scenario": "healthError",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.retryButton",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Sync error banner provides Retry button while keeping local manual check-in form usable."
+        },
+        {
+          "id": "errorCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.retryButton",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.editButton",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Manual check-in saved during sync error reveals Edit and Delete controls alongside Retry recovery."
+        },
+        {
+          "id": "errorEditing",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.retryButton",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing a manual check-in during sync error shows all rating/nutrition inputs with Save and Cancel."
+        },
+        {
+          "id": "errorDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.retryButton",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleting a manual check-in during sync error enters reversible Undo Delete state alongside Retry."
+        }
+      ],
+      "transitions": [
+        {
+          "id": "empty-mood",
+          "from": "empty",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "emptyEditing-mood",
+          "from": "emptyEditing",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "emptyEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "empty-energy",
+          "from": "empty",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "emptyEditing-energy",
+          "from": "emptyEditing",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "emptyEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "empty-stress",
+          "from": "empty",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "emptyEditing-stress",
+          "from": "emptyEditing",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "emptyEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "empty-calories",
+          "from": "empty",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "emptyEditing-calories",
+          "from": "emptyEditing",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "emptyEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "empty-protein",
+          "from": "empty",
+          "action": "input:biocoach.health.proteinField",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "emptyEditing-protein",
+          "from": "emptyEditing",
+          "action": "input:biocoach.health.proteinField",
+          "to": "emptyEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "empty-carbs",
+          "from": "empty",
+          "action": "input:biocoach.health.carbsField",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "emptyEditing-carbs",
+          "from": "emptyEditing",
+          "action": "input:biocoach.health.carbsField",
+          "to": "emptyEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "empty-fat",
+          "from": "empty",
+          "action": "input:biocoach.health.fatField",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "emptyEditing-fat",
+          "from": "emptyEditing",
+          "action": "input:biocoach.health.fatField",
+          "to": "emptyEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-empty",
+          "from": "empty",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "emptyCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-empty",
+          "from": "emptyCheckedIn",
+          "action": "tap:biocoach.health.editButton",
+          "to": "emptyEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-emptyEditing",
+          "from": "emptyEditing",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "emptyCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-emptyEditing",
+          "from": "emptyEditing",
+          "action": "tap:biocoach.health.cancelEditButton",
+          "to": "emptyCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "delete-empty",
+          "from": "emptyCheckedIn",
+          "action": "tap:biocoach.health.deleteButton",
+          "to": "emptyDeleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-emptyDeleted",
+          "from": "emptyDeleted",
+          "action": "tap:biocoach.health.undoDeleteButton",
+          "to": "emptyCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "populated-mood",
+          "from": "populated",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "editingCheckIn-mood",
+          "from": "editingCheckIn",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "populated-energy",
+          "from": "populated",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "editingCheckIn-energy",
+          "from": "editingCheckIn",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "populated-stress",
+          "from": "populated",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "editingCheckIn-stress",
+          "from": "editingCheckIn",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "populated-calories",
+          "from": "populated",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "editingCheckIn-calories",
+          "from": "editingCheckIn",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "populated-protein",
+          "from": "populated",
+          "action": "input:biocoach.health.proteinField",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "editingCheckIn-protein",
+          "from": "editingCheckIn",
+          "action": "input:biocoach.health.proteinField",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "populated-carbs",
+          "from": "populated",
+          "action": "input:biocoach.health.carbsField",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "editingCheckIn-carbs",
+          "from": "editingCheckIn",
+          "action": "input:biocoach.health.carbsField",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "populated-fat",
+          "from": "populated",
+          "action": "input:biocoach.health.fatField",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "editingCheckIn-fat",
+          "from": "editingCheckIn",
+          "action": "input:biocoach.health.fatField",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "save-populated",
+          "from": "populated",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "checkInSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-populated",
+          "from": "checkInSaved",
+          "action": "tap:biocoach.health.editButton",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "save-editingCheckIn",
+          "from": "editingCheckIn",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "checkInSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-editingCheckIn",
+          "from": "editingCheckIn",
+          "action": "tap:biocoach.health.cancelEditButton",
+          "to": "checkInSaved",
+          "isReverseState": true
+        },
+        {
+          "id": "delete-populated",
+          "from": "checkInSaved",
+          "action": "tap:biocoach.health.deleteButton",
+          "to": "checkInDeleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-checkInDeleted",
+          "from": "checkInDeleted",
+          "action": "tap:biocoach.health.undoDeleteButton",
+          "to": "checkInSaved",
+          "isReverseState": true
+        },
+        {
+          "id": "permissionNotDetermined-mood",
+          "from": "permissionNotDetermined",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "permissionNotDetermined",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDeterminedEditing-mood",
+          "from": "permissionNotDeterminedEditing",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "permissionNotDeterminedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDetermined-energy",
+          "from": "permissionNotDetermined",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "permissionNotDetermined",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDeterminedEditing-energy",
+          "from": "permissionNotDeterminedEditing",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "permissionNotDeterminedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDetermined-stress",
+          "from": "permissionNotDetermined",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "permissionNotDetermined",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDeterminedEditing-stress",
+          "from": "permissionNotDeterminedEditing",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "permissionNotDeterminedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDetermined-calories",
+          "from": "permissionNotDetermined",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "permissionNotDetermined",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDeterminedEditing-calories",
+          "from": "permissionNotDeterminedEditing",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "permissionNotDeterminedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDetermined-protein",
+          "from": "permissionNotDetermined",
+          "action": "input:biocoach.health.proteinField",
+          "to": "permissionNotDetermined",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDeterminedEditing-protein",
+          "from": "permissionNotDeterminedEditing",
+          "action": "input:biocoach.health.proteinField",
+          "to": "permissionNotDeterminedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDetermined-carbs",
+          "from": "permissionNotDetermined",
+          "action": "input:biocoach.health.carbsField",
+          "to": "permissionNotDetermined",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDeterminedEditing-carbs",
+          "from": "permissionNotDeterminedEditing",
+          "action": "input:biocoach.health.carbsField",
+          "to": "permissionNotDeterminedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDetermined-fat",
+          "from": "permissionNotDetermined",
+          "action": "input:biocoach.health.fatField",
+          "to": "permissionNotDetermined",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionNotDeterminedEditing-fat",
+          "from": "permissionNotDeterminedEditing",
+          "action": "input:biocoach.health.fatField",
+          "to": "permissionNotDeterminedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-permissionNotDetermined",
+          "from": "permissionNotDetermined",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "permissionNotDeterminedCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-permissionNotDetermined",
+          "from": "permissionNotDeterminedCheckedIn",
+          "action": "tap:biocoach.health.editButton",
+          "to": "permissionNotDeterminedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-permissionNotDeterminedEditing",
+          "from": "permissionNotDeterminedEditing",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "permissionNotDeterminedCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-permissionNotDeterminedEditing",
+          "from": "permissionNotDeterminedEditing",
+          "action": "tap:biocoach.health.cancelEditButton",
+          "to": "permissionNotDeterminedCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "delete-permissionNotDetermined",
+          "from": "permissionNotDeterminedCheckedIn",
+          "action": "tap:biocoach.health.deleteButton",
+          "to": "permissionNotDeterminedDeleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-permissionNotDeterminedDeleted",
+          "from": "permissionNotDeterminedDeleted",
+          "action": "tap:biocoach.health.undoDeleteButton",
+          "to": "permissionNotDeterminedCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "request-auth-permissionNotDetermined",
+          "from": "permissionNotDetermined",
+          "action": "tap:biocoach.health.requestAuthButton",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "request-auth-permissionNotDeterminedCheckedIn",
+          "from": "permissionNotDeterminedCheckedIn",
+          "action": "tap:biocoach.health.requestAuthButton",
+          "to": "checkInSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "request-auth-permissionNotDeterminedEditing",
+          "from": "permissionNotDeterminedEditing",
+          "action": "tap:biocoach.health.requestAuthButton",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "request-auth-permissionNotDeterminedDeleted",
+          "from": "permissionNotDeterminedDeleted",
+          "action": "tap:biocoach.health.requestAuthButton",
+          "to": "checkInDeleted",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDenied-mood",
+          "from": "permissionDenied",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "permissionDenied",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDeniedEditing-mood",
+          "from": "permissionDeniedEditing",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "permissionDeniedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDenied-energy",
+          "from": "permissionDenied",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "permissionDenied",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDeniedEditing-energy",
+          "from": "permissionDeniedEditing",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "permissionDeniedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDenied-stress",
+          "from": "permissionDenied",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "permissionDenied",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDeniedEditing-stress",
+          "from": "permissionDeniedEditing",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "permissionDeniedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDenied-calories",
+          "from": "permissionDenied",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "permissionDenied",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDeniedEditing-calories",
+          "from": "permissionDeniedEditing",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "permissionDeniedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDenied-protein",
+          "from": "permissionDenied",
+          "action": "input:biocoach.health.proteinField",
+          "to": "permissionDenied",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDeniedEditing-protein",
+          "from": "permissionDeniedEditing",
+          "action": "input:biocoach.health.proteinField",
+          "to": "permissionDeniedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDenied-carbs",
+          "from": "permissionDenied",
+          "action": "input:biocoach.health.carbsField",
+          "to": "permissionDenied",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDeniedEditing-carbs",
+          "from": "permissionDeniedEditing",
+          "action": "input:biocoach.health.carbsField",
+          "to": "permissionDeniedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDenied-fat",
+          "from": "permissionDenied",
+          "action": "input:biocoach.health.fatField",
+          "to": "permissionDenied",
+          "isReverseState": false
+        },
+        {
+          "id": "permissionDeniedEditing-fat",
+          "from": "permissionDeniedEditing",
+          "action": "input:biocoach.health.fatField",
+          "to": "permissionDeniedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-permissionDenied",
+          "from": "permissionDenied",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "permissionDeniedCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-permissionDenied",
+          "from": "permissionDeniedCheckedIn",
+          "action": "tap:biocoach.health.editButton",
+          "to": "permissionDeniedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-permissionDeniedEditing",
+          "from": "permissionDeniedEditing",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "permissionDeniedCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-permissionDeniedEditing",
+          "from": "permissionDeniedEditing",
+          "action": "tap:biocoach.health.cancelEditButton",
+          "to": "permissionDeniedCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "delete-permissionDenied",
+          "from": "permissionDeniedCheckedIn",
+          "action": "tap:biocoach.health.deleteButton",
+          "to": "permissionDeniedDeleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-permissionDeniedDeleted",
+          "from": "permissionDeniedDeleted",
+          "action": "tap:biocoach.health.undoDeleteButton",
+          "to": "permissionDeniedCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "offline-mood",
+          "from": "offline",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "offline",
+          "isReverseState": false
+        },
+        {
+          "id": "offlineEditing-mood",
+          "from": "offlineEditing",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "offlineEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "offline-energy",
+          "from": "offline",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "offline",
+          "isReverseState": false
+        },
+        {
+          "id": "offlineEditing-energy",
+          "from": "offlineEditing",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "offlineEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "offline-stress",
+          "from": "offline",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "offline",
+          "isReverseState": false
+        },
+        {
+          "id": "offlineEditing-stress",
+          "from": "offlineEditing",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "offlineEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "offline-calories",
+          "from": "offline",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "offline",
+          "isReverseState": false
+        },
+        {
+          "id": "offlineEditing-calories",
+          "from": "offlineEditing",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "offlineEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "offline-protein",
+          "from": "offline",
+          "action": "input:biocoach.health.proteinField",
+          "to": "offline",
+          "isReverseState": false
+        },
+        {
+          "id": "offlineEditing-protein",
+          "from": "offlineEditing",
+          "action": "input:biocoach.health.proteinField",
+          "to": "offlineEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "offline-carbs",
+          "from": "offline",
+          "action": "input:biocoach.health.carbsField",
+          "to": "offline",
+          "isReverseState": false
+        },
+        {
+          "id": "offlineEditing-carbs",
+          "from": "offlineEditing",
+          "action": "input:biocoach.health.carbsField",
+          "to": "offlineEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "offline-fat",
+          "from": "offline",
+          "action": "input:biocoach.health.fatField",
+          "to": "offline",
+          "isReverseState": false
+        },
+        {
+          "id": "offlineEditing-fat",
+          "from": "offlineEditing",
+          "action": "input:biocoach.health.fatField",
+          "to": "offlineEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-offline",
+          "from": "offline",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "offlineCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-offline",
+          "from": "offlineCheckedIn",
+          "action": "tap:biocoach.health.editButton",
+          "to": "offlineEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-offlineEditing",
+          "from": "offlineEditing",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "offlineCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-offlineEditing",
+          "from": "offlineEditing",
+          "action": "tap:biocoach.health.cancelEditButton",
+          "to": "offlineCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "delete-offline",
+          "from": "offlineCheckedIn",
+          "action": "tap:biocoach.health.deleteButton",
+          "to": "offlineDeleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-offlineDeleted",
+          "from": "offlineDeleted",
+          "action": "tap:biocoach.health.undoDeleteButton",
+          "to": "offlineCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "error-mood",
+          "from": "error",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "error",
+          "isReverseState": false
+        },
+        {
+          "id": "errorEditing-mood",
+          "from": "errorEditing",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "errorEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "error-energy",
+          "from": "error",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "error",
+          "isReverseState": false
+        },
+        {
+          "id": "errorEditing-energy",
+          "from": "errorEditing",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "errorEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "error-stress",
+          "from": "error",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "error",
+          "isReverseState": false
+        },
+        {
+          "id": "errorEditing-stress",
+          "from": "errorEditing",
+          "action": "adjust:biocoach.health.stressStepper",
+          "to": "errorEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "error-calories",
+          "from": "error",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "error",
+          "isReverseState": false
+        },
+        {
+          "id": "errorEditing-calories",
+          "from": "errorEditing",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "errorEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "error-protein",
+          "from": "error",
+          "action": "input:biocoach.health.proteinField",
+          "to": "error",
+          "isReverseState": false
+        },
+        {
+          "id": "errorEditing-protein",
+          "from": "errorEditing",
+          "action": "input:biocoach.health.proteinField",
+          "to": "errorEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "error-carbs",
+          "from": "error",
+          "action": "input:biocoach.health.carbsField",
+          "to": "error",
+          "isReverseState": false
+        },
+        {
+          "id": "errorEditing-carbs",
+          "from": "errorEditing",
+          "action": "input:biocoach.health.carbsField",
+          "to": "errorEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "error-fat",
+          "from": "error",
+          "action": "input:biocoach.health.fatField",
+          "to": "error",
+          "isReverseState": false
+        },
+        {
+          "id": "errorEditing-fat",
+          "from": "errorEditing",
+          "action": "input:biocoach.health.fatField",
+          "to": "errorEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-error",
+          "from": "error",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "errorCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-error",
+          "from": "errorCheckedIn",
+          "action": "tap:biocoach.health.editButton",
+          "to": "errorEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-errorEditing",
+          "from": "errorEditing",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "errorCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-errorEditing",
+          "from": "errorEditing",
+          "action": "tap:biocoach.health.cancelEditButton",
+          "to": "errorCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "delete-error",
+          "from": "errorCheckedIn",
+          "action": "tap:biocoach.health.deleteButton",
+          "to": "errorDeleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-errorDeleted",
+          "from": "errorDeleted",
+          "action": "tap:biocoach.health.undoDeleteButton",
+          "to": "errorCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-sync-error",
+          "from": "error",
+          "action": "tap:biocoach.health.retryButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-sync-errorCheckedIn",
+          "from": "errorCheckedIn",
+          "action": "tap:biocoach.health.retryButton",
+          "to": "checkInSaved",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-sync-errorEditing",
+          "from": "errorEditing",
+          "action": "tap:biocoach.health.retryButton",
+          "to": "editingCheckIn",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-sync-errorDeleted",
+          "from": "errorDeleted",
+          "action": "tap:biocoach.health.retryButton",
+          "to": "checkInDeleted",
+          "isReverseState": true
+        }
       ]
     }
   ]

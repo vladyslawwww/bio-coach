@@ -96,6 +96,92 @@ struct PipelineIntegrationTests {
         #expect(brief.headline.contains("Score \(scores.overall)"))
     }
 
+    #if canImport(SwiftData)
+        @Test("AC-INT-2: Imported HealthKit + manual SwiftData check-in reload, edit, delete, and undo")
+        func healthSyncAndManualSwiftDataLifecycle() async throws {
+            let storeURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("biocoach-int-\(UUID().uuidString).store")
+            defer { try? FileManager.default.removeItem(at: storeURL) }
+
+            let day = Date(timeIntervalSince1970: 1_760_000_000)
+            let dataSource = FakeHealthKitDataSource(
+                initialStatus: .notDetermined,
+                snapshots: [makeImportedFitatuSnapshot(day: day)]
+            )
+            #expect(try await dataSource.requestAuthorization() == .requestCompleted)
+
+            let container1 = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let repo1 = SwiftDataHealthSnapshotRepository(modelContainer: container1)
+            let manual = makeManualCheckInSnapshot(day: day)
+            try await repo1.upsert(manual)
+
+            let container2 = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let repo2 = SwiftDataHealthSnapshotRepository(modelContainer: container2)
+            let fetchedImported = try await dataSource.fetchSnapshots(
+                from: day.addingTimeInterval(-3600),
+                to: day.addingTimeInterval(3600)
+            )
+            let persistedManual = try await repo2.fetchAll()
+            let merged = HealthSnapshotMerger().merge(fetchedImported + persistedManual)
+            #expect(merged.first?.steps == 8800)
+            #expect(merged.first?.mood?.moodScore == 4)
+            #expect(merged.first?.nutrition?.source == .fitatuViaHealthKit)
+
+            try await repo2.delete(id: "2025-10-09")
+            let remaining = try await repo2.fetchAll()
+            let afterDelete = HealthSnapshotMerger().merge(fetchedImported + remaining)
+            #expect(afterDelete.first?.steps == 8800)
+            #expect(afterDelete.first?.nutrition?.source == .fitatuViaHealthKit)
+            #expect(afterDelete.first?.mood == nil)
+
+            try await repo2.upsert(manual)
+            let restored = try await repo2.fetchAll()
+            let afterUndo = HealthSnapshotMerger().merge(fetchedImported + restored)
+            #expect(afterUndo.first?.mood?.moodScore == 4)
+        }
+
+        private func makeImportedFitatuSnapshot(day: Date) -> DailyHealthSnapshot {
+            DailyHealthSnapshot(
+                id: "2025-10-09",
+                day: day,
+                steps: 8800,
+                activeEnergyKcal: 540,
+                sleep: SleepRecord(durationHours: 7.6, bedtimeHour24: 22.5),
+                nutrition: DailyNutrition(
+                    caloriesKcal: 2350,
+                    proteinGrams: 170,
+                    carbsGrams: 240,
+                    fatGrams: 70,
+                    targetCaloriesKcal: 2400,
+                    targetProteinGrams: 165,
+                    source: .fitatuViaHealthKit
+                ),
+                heart: HeartMetrics(restingHeartRateBpm: 54.0, hrvMilliseconds: 64.0)
+            )
+        }
+
+        private func makeManualCheckInSnapshot(day: Date) -> DailyHealthSnapshot {
+            DailyHealthSnapshot(
+                id: "2025-10-09",
+                day: day,
+                steps: 0,
+                activeEnergyKcal: 0,
+                nutrition: DailyNutrition(
+                    caloriesKcal: 2100,
+                    proteinGrams: 150,
+                    carbsGrams: 210,
+                    fatGrams: 65,
+                    targetCaloriesKcal: 2400,
+                    targetProteinGrams: 160,
+                    source: .manualEntry
+                ),
+                mood: MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 2),
+                hasMeasuredSteps: false,
+                hasMeasuredActiveEnergy: false
+            )
+        }
+    #endif
+
     @Test("AC-COACH-1: PrivacyRedactor is idempotent and strips generated email strings")
     func privacyRedactorIdempotencyProperty() throws {
         let redactor = PrivacyRedactor()

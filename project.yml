@@ -27,6 +27,13 @@ targets:
     platform: iOS
     sources:
       - path: Apps/BioCoachIOS/Sources
+    entitlements:
+      path: Apps/BioCoachIOS/BioCoachIOS.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+    scheme:
+      testTargets:
+        - BioCoachIOSTests
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios
@@ -46,6 +53,24 @@ targets:
         product: BioCoachSync
       - package: BioCoachWorkspace
         product: BioCoachCoach
+      - package: BioCoachWorkspace
+        product: BioCoachPersistence
+
+  BioCoachIOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Apps/BioCoachIOS/Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: BioCoachIOS
+      - package: BioCoachWorkspace
+        product: BioCoachDomain
+      - package: BioCoachWorkspace
+        product: BioCoachSync
       - package: BioCoachWorkspace
         product: BioCoachPersistence
 

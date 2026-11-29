@@ -1,51 +1,8 @@
 public import Foundation
 
-public enum IntakeQuestion: String, CaseIterable, Codable, Sendable, Identifiable {
-    case goals
-    case schedule
-    case equipment
-    case constraints
-    case currentTraining
-    case eatingHabits
-    case sleep
-    case supplements
-    case recurringObstacles
-
-    public var id: String {
-        rawValue
-    }
-
-    public var title: String {
-        switch self {
-        case .goals: "Goals"
-        case .schedule: "Schedule"
-        case .equipment: "Equipment"
-        case .constraints: "Constraints"
-        case .currentTraining: "Current training"
-        case .eatingHabits: "Eating habits"
-        case .sleep: "Sleep"
-        case .supplements: "Supplements"
-        case .recurringObstacles: "Recurring obstacles"
-        }
-    }
-
-    public var prompt: String {
-        switch self {
-        case .goals: "What would you like to focus on?"
-        case .schedule: "When could training fit into your week?"
-        case .equipment: "What equipment can you use?"
-        case .constraints: "What should your plan work around?"
-        case .currentTraining: "What does your training look like now?"
-        case .eatingHabits: "What would be useful for your coach to know about eating?"
-        case .sleep: "How has sleep been for you lately?"
-        case .supplements: "Do you currently use any supplements?"
-        case .recurringObstacles: "What tends to get in the way of your routine?"
-        }
-    }
-}
-
 public struct IntakeDraft: Codable, Equatable, Sendable {
     public let profileID: String
+    fileprivate var continued: Bool?
     public private(set) var answers: [IntakeQuestion: String]
 
     public var nextUnansweredQuestion: IntakeQuestion? {
@@ -53,6 +10,10 @@ public struct IntakeDraft: Codable, Equatable, Sendable {
             guard let answer = answers[question] else { return true }
             return answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
+    }
+
+    public var hasContinued: Bool {
+        continued == true
     }
 
     public var isComplete: Bool {
@@ -79,6 +40,7 @@ public actor IntakeDraftStore {
         var drafts: [String: IntakeDraft]
     }
 
+    private static let archiveLock = NSLock()
     private let file: URL?
     private var memory: [String: IntakeDraft] = [:]
 
@@ -94,23 +56,44 @@ public actor IntakeDraftStore {
 
     public func load(profileID: String) throws -> IntakeDraft {
         guard !profileID.isEmpty else { throw IntakeDraftStoreError.emptyProfileIdentifier }
-        return try readDrafts()[profileID] ?? IntakeDraft(profileID: profileID)
+        return try Self.archiveLock.withLock {
+            try readDrafts()[profileID] ?? IntakeDraft(profileID: profileID)
+        }
     }
 
     public func save(_ answer: String, for question: IntakeQuestion, profileID: String) throws {
         guard !profileID.isEmpty else { throw IntakeDraftStoreError.emptyProfileIdentifier }
-        var drafts = try readDrafts()
-        var draft = drafts[profileID] ?? IntakeDraft(profileID: profileID)
-        draft.setAnswer(answer, for: question)
-        drafts[profileID] = draft
-        try writeDrafts(drafts)
+        try updateDrafts { drafts in
+            var draft = drafts[profileID] ?? IntakeDraft(profileID: profileID)
+            draft.setAnswer(answer, for: question)
+            drafts[profileID] = draft
+        }
+    }
+
+    public func complete(profileID: String) throws {
+        guard !profileID.isEmpty else { throw IntakeDraftStoreError.emptyProfileIdentifier }
+        try updateDrafts { drafts in
+            guard var draft = drafts[profileID], draft.isComplete else {
+                throw IntakeDraftStoreError.incompleteAnswers
+            }
+            draft.continued = true
+            drafts[profileID] = draft
+        }
     }
 
     public func delete(profileID: String) throws {
         guard !profileID.isEmpty else { throw IntakeDraftStoreError.emptyProfileIdentifier }
-        var drafts = try readDrafts()
-        drafts.removeValue(forKey: profileID)
-        try writeDrafts(drafts)
+        try updateDrafts { drafts in
+            drafts.removeValue(forKey: profileID)
+        }
+    }
+
+    private func updateDrafts(_ update: (inout [String: IntakeDraft]) throws -> Void) throws {
+        try Self.archiveLock.withLock {
+            var drafts = try readDrafts()
+            try update(&drafts)
+            try writeDrafts(drafts)
+        }
     }
 
     private func readDrafts() throws -> [String: IntakeDraft] {
@@ -135,5 +118,6 @@ public actor IntakeDraftStore {
 }
 
 public enum IntakeDraftStoreError: Error, Sendable {
+    case incompleteAnswers
     case emptyProfileIdentifier
 }

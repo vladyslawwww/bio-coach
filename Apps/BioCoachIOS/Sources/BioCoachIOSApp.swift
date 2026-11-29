@@ -92,8 +92,8 @@ struct BioCoachIOSApp: App {
                     health: makeHealthStore(),
                     loadsDeviceWorkouts: true
                 )
-                .task { watchReceiver.activate() }
             }
+            .task { watchReceiver.activate() }
         } else {
             ContentView(
                 initialScenario: launchScenario ?? .empty,

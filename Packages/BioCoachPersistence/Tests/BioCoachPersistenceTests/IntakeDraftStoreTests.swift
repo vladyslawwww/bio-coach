@@ -68,6 +68,36 @@ struct IntakeDraftStoreTests {
         #expect(retained.answer(for: .goals) == "Sleep better")
     }
 
+    @Test("AC-1: Two stores sharing an archive preserve concurrent answers")
+    func concurrentStores() async throws {
+        let file = try makeFileURL()
+        let first = IntakeDraftStore(file: file)
+        let second = IntakeDraftStore(file: file)
+        async let firstSave: Void = first.save("Strength", for: .goals, profileID: "first")
+        async let secondSave: Void = second.save("Mobility", for: .goals, profileID: "second")
+        _ = try await (firstSave, secondSave)
+
+        let reopened = IntakeDraftStore(file: file)
+        #expect(try await reopened.load(profileID: "first").answer(for: .goals) == "Strength")
+        #expect(try await reopened.load(profileID: "second").answer(for: .goals) == "Mobility")
+        try removeTemporaryDirectory(for: file)
+    }
+
+    @Test("AC-1: Continuing after completion persists for the selected profile")
+    func persistsContinuation() async throws {
+        let file = try makeFileURL()
+        let store = IntakeDraftStore(file: file)
+        for question in IntakeQuestion.allCases {
+            try await store.save("Synthetic response", for: question, profileID: "first")
+        }
+        try await store.complete(profileID: "first")
+
+        let reopened = IntakeDraftStore(file: file)
+        #expect(try await reopened.load(profileID: "first").hasContinued)
+        #expect(try await !reopened.load(profileID: "second").hasContinued)
+        try removeTemporaryDirectory(for: file)
+    }
+
     private func makeFileURL() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

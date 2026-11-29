@@ -4,8 +4,10 @@ import SwiftUI
 /// Standalone strength training surface: quick start, set capture, history, and next-session target.
 struct TrainingView: View {
     @StateObject private var store: TrainingSessionStore
+    private let onWorkoutSaved: () -> Void
 
-    init() {
+    init(onWorkoutSaved: @escaping () -> Void = {}) {
+        self.onWorkoutSaved = onWorkoutSaved
         _store =
             StateObject(wrappedValue: TrainingSessionStore(scenario: AppLaunchScenario.current() ?? .empty))
     }
@@ -18,6 +20,11 @@ struct TrainingView: View {
             }
             .navigationTitle("Training")
             .task { await store.loadHistory() }
+            .onChange(of: store.state.finishedSession?.id) { _, id in
+                if id != nil {
+                    onWorkoutSaved()
+                }
+            }
         }
     }
 

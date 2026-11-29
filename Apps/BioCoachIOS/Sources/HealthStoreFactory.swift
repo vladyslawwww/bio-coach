@@ -5,7 +5,7 @@ import Foundation
 
 extension HealthStore {
     static func makeLive(
-        calendar: Calendar = .current,
+        calendar: Calendar = .autoupdatingCurrent,
         now: @escaping @Sendable () -> Date = Date.init
     ) -> HealthStore {
         let dataSource = makeLiveDataSource(calendar: calendar)

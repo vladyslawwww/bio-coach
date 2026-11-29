@@ -54,6 +54,7 @@ targets:
       path: Apps/BioCoachIOS/BioCoachIOS.entitlements
       properties:
         com.apple.developer.healthkit: true
+        com.apple.security.application-groups: [group.dev.biocoach.ios]
     dependencies:
       - package: BioCoachWorkspace
         product: BioCoachDomain
@@ -84,6 +85,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Apps/BioCoachIOS/RestWidget/BioCoachRestWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.dev.biocoach.ios]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios.restwidget

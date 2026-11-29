@@ -12,6 +12,7 @@ private struct WatchWorkoutSink: WatchSessionSinkProtocol {
 
     func saveSession(_ session: WorkoutSession) async throws {
         try await repository.upsert(session)
+        NotificationCenter.default.post(name: .bioCoachWatchWorkoutSaved, object: nil)
     }
 }
 

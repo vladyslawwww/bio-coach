@@ -129,5 +129,16 @@ let package = Package(
             path: "Packages/BioCoachPersistence/Tests/BioCoachPersistenceTests",
             swiftSettings: strictConcurrencySettings
         ),
+        .target(
+            name: "BioCoachWidgetShared",
+            path: "Apps/BioCoachIOS/WidgetShared",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachWidgetSharedTests",
+            dependencies: ["BioCoachWidgetShared"],
+            path: "Apps/BioCoachIOS/Tests",
+            swiftSettings: strictConcurrencySettings
+        ),
     ] + macBridgeTargets
 )

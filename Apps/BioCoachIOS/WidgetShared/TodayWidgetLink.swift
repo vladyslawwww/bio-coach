@@ -1,6 +1,6 @@
 import Foundation
 
-enum TodayWidgetLink: String {
+enum TodayWidgetLink: String, Codable, Sendable {
     case today = "biocoach://today"
     case checkIn = "biocoach://check-in"
     case training = "biocoach://training"

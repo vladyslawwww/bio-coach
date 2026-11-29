@@ -40,7 +40,7 @@
       "kind": "package",
       "layer": "engine",
       "allowedInternalDeps": ["BioCoachDomain"],
-      "allowedExternalImports": ["Foundation", "HealthKit", "OSLog", "WatchConnectivity"],
+      "allowedExternalImports": ["Foundation", "EventKit", "HealthKit", "OSLog", "WatchConnectivity"],
       "requiresUnitTests": true
     },
     "BioCoachPersistence": {
@@ -79,7 +79,7 @@
         "ActivityKit",
         "Charts",
         "AppIntents",
-        "OSLog", "FoundationModels", "EventKit", "Security"],
+        "OSLog", "FoundationModels", "Security"],
       "requiresUnitTests": false
     },
     "BioCoachWatch": {

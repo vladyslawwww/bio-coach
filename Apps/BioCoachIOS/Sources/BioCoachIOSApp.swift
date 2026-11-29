@@ -33,18 +33,73 @@ struct BioCoachIOSApp: App {
                 NavigationStack {
                     CalendarPlanView(persists: false, startsOffline: launchScenario == .calendarOffline)
                 }
+            case .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete:
+                intakeScenarioContent(launchScenario)
             default:
-                ContentView(
-                    initialScenario: launchScenario ?? .empty,
-                    health: makeHealthStore(),
-                    loadsDeviceWorkouts: launchScenario == nil
-                )
-                .task {
-                    if launchScenario == nil {
-                        watchReceiver.activate()
-                    }
-                }
+                rootContent()
             }
+        }
+    }
+
+    @ViewBuilder
+    private func intakeScenarioContent(_ scenario: AppLaunchScenario?) -> some View {
+        let answers = intakeScenarioAnswers(scenario)
+        IntakeGateView(
+            profileID: "synthetic-intake-profile",
+            store: IntakeDraftStore(file: nil),
+            initialAnswers: answers,
+            isOffline: scenario == .intakeOffline,
+            startsWithLoadError: scenario == .intakeError
+        ) {
+            ContentView(
+                initialScenario: .empty,
+                health: HealthStore.makeForScenario(.empty),
+                loadsDeviceWorkouts: false
+            )
+        }
+    }
+
+    private func intakeScenarioAnswers(_ scenario: AppLaunchScenario?) -> [IntakeQuestion: String] {
+        switch scenario {
+        case .intakePopulated:
+            [.goals: "Build strength"]
+        case .intakeComplete:
+            [
+                .goals: "Improve strength",
+                .schedule: "Two flexible days",
+                .equipment: "Home equipment",
+                .constraints: "Keep sessions brief",
+                .currentTraining: "Restarting after a break",
+                .eatingHabits: "Mostly home-cooked meals",
+                .sleep: "Schedule varies",
+                .supplements: "None currently",
+                .recurringObstacles: "Getting started can be hard",
+            ]
+        case .empty, .intake, .intakeOffline, .intakeError, .populated, .lateBedtimeAlert,
+             .adhdLowEnergy, .offline, .error, .training, .trainingOffline, .trainingError,
+             .calendarPlan, .calendarOffline, .healthEmpty, .healthPopulated,
+             .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError, nil:
+            [:]
+        }
+    }
+
+    @ViewBuilder
+    private func rootContent() -> some View {
+        if launchScenario == nil {
+            IntakeGateView(profileID: "primary", store: .local) {
+                ContentView(
+                    initialScenario: .empty,
+                    health: makeHealthStore(),
+                    loadsDeviceWorkouts: true
+                )
+                .task { watchReceiver.activate() }
+            }
+        } else {
+            ContentView(
+                initialScenario: launchScenario ?? .empty,
+                health: makeHealthStore(),
+                loadsDeviceWorkouts: false
+            )
         }
     }
 

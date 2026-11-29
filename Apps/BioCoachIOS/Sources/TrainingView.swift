@@ -4,8 +4,10 @@ import SwiftUI
 /// Standalone strength training surface: quick start, set capture, history, and next-session target.
 struct TrainingView: View {
     @StateObject private var store: TrainingSessionStore
+    private let scenario: AppLaunchScenario
 
     init(scenario: AppLaunchScenario = AppLaunchScenario.current()) {
+        self.scenario = scenario
         _store = StateObject(wrappedValue: TrainingSessionStore(scenario: scenario))
     }
 
@@ -19,7 +21,7 @@ struct TrainingView: View {
             .task {
                 await store.loadHistory()
                 if
-                    AppLaunchScenario.current() == .trainingRestTimer,
+                    scenario == .trainingRestTimer,
                     !store.state.draft.isActive
                 {
                     store.startWorkout(isMinimumViableSession: false)

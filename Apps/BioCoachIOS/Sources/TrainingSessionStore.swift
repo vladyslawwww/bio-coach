@@ -104,10 +104,14 @@ final class TrainingSessionStore: ObservableObject {
 
     func finishWorkout() async {
         await coordinator.finishWorkout()
+        if !coordinator.state.draft.isActive {
+            await liveActivity.end()
+        }
     }
 
     func discardWorkout() {
         coordinator.discardWorkout()
+        Task { await liveActivity.end() }
     }
 
     func beginOverride() {
@@ -133,12 +137,7 @@ final class TrainingSessionStore: ObservableObject {
     func startRestTimer(durationSeconds: Int = 90) {
         coordinator.startRestTimer(durationSeconds: durationSeconds)
         if let deadline = coordinator.state.restTimer.deadline {
-            Task {
-                await liveActivity.start(
-                    deadline: deadline,
-                    exerciseName: coordinator.state.draft.exerciseName
-                )
-            }
+            liveActivity.start(deadline: deadline, exerciseName: coordinator.state.draft.exerciseName)
         }
     }
 

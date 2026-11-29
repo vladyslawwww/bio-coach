@@ -11,13 +11,13 @@ struct RestTimerActivityAttributes: ActivityAttributes {
 
 @MainActor
 final class RestTimerLiveActivity {
-    private var activity: Activity<RestTimerActivityAttributes>?
+    private var activityID: String?
 
     var isAvailable: Bool {
         ActivityAuthorizationInfo().areActivitiesEnabled
     }
 
-    func start(deadline: Date, exerciseName: String) async {
+    func start(deadline: Date, exerciseName: String) {
         guard isAvailable else {
             return
         }
@@ -27,36 +27,61 @@ final class RestTimerLiveActivity {
             staleDate: nil
         )
         do {
-            activity = try await Activity.request(
+            let activity = try Activity.request(
                 attributes: attributes,
                 content: content,
                 pushType: nil
             )
+            activityID = activity.id
         } catch {
-            activity = nil
+            activityID = nil
         }
     }
 
     func restart(deadline: Date) async {
-        guard let activity else {
+        guard let activityID else {
             return
         }
         let content = ActivityContent(
             state: RestTimerActivityAttributes.ContentState(deadline: deadline),
             staleDate: nil
         )
-        await activity.update(content)
+        await Self.update(activityID: activityID, content: content)
     }
 
     func end() async {
-        guard let activity else {
+        guard let activityID else {
             return
         }
+        self.activityID = nil
         let content = ActivityContent(
             state: RestTimerActivityAttributes.ContentState(deadline: nil),
             staleDate: nil
         )
+        await Self.end(activityID: activityID, content: content)
+    }
+
+    nonisolated static func update(
+        activityID: String,
+        content: ActivityContent<RestTimerActivityAttributes.ContentState>
+    ) async {
+        guard let activity = Activity<RestTimerActivityAttributes>.activities.first(where: {
+            $0.id == activityID
+        }) else {
+            return
+        }
+        await activity.update(content)
+    }
+
+    nonisolated static func end(
+        activityID: String,
+        content: ActivityContent<RestTimerActivityAttributes.ContentState>
+    ) async {
+        guard let activity = Activity<RestTimerActivityAttributes>.activities.first(where: {
+            $0.id == activityID
+        }) else {
+            return
+        }
         await activity.end(content, dismissalPolicy: .immediate)
-        self.activity = nil
     }
 }

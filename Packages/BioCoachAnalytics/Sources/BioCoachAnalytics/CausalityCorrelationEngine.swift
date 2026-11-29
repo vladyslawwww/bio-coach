@@ -71,7 +71,7 @@ public struct CausalityCorrelationEngine: Sendable {
         )
     }
 
-    private func areConsecutive(_ first: Date, _ second: Date) -> Bool {
+    func areConsecutive(_ first: Date, _ second: Date) -> Bool {
         let start = calendar.startOfDay(for: first)
         let end = calendar.startOfDay(for: second)
         return calendar.dateComponents([.day], from: start, to: end).day == 1

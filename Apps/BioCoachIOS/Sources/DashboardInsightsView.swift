@@ -4,7 +4,7 @@ import SwiftUI
 struct DashboardInsightsView: View {
     @Environment(\.dismiss) private var dismiss
     let showsSampleData: Bool
-    let finding: CorrelationFinding?
+    let findings: [CorrelationFinding]
     let snapshots: [DailyHealthSnapshot]
 
     var body: some View {
@@ -18,17 +18,20 @@ struct DashboardInsightsView: View {
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier(AccessibilityID.insightsSampleLabel)
                     }
-                    if let finding {
-                        Text(finding.triggerSummary)
-                            .font(.headline)
-                        Text(finding.outcomeSummary)
-                        Text(
-                            "Based on \(finding.sampleSize) day pairs. Other factors may explain the pattern."
-                        )
-                        .foregroundStyle(.secondary)
-                    } else {
+                    if findings.isEmpty {
                         Text("No pattern found in the available history.")
                             .foregroundStyle(.secondary)
+                    }
+                    ForEach(findings) { finding in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(finding.triggerSummary).font(.headline)
+                            Text(finding.outcomeSummary)
+                            Text(
+                                "Based on \(finding.sampleSize) day pairs. Other factors may matter."
+                            )
+                            .foregroundStyle(.secondary)
+                            Text(finding.actionableNudge)
+                        }
                     }
                 }
             }

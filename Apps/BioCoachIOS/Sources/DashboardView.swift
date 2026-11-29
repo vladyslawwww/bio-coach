@@ -50,18 +50,24 @@ struct DashboardView: View {
                 .frame(maxWidth: .infinity)
             }
             .sheet(item: $activeSheet) { sheet in
+                let findings = CausalityCorrelationEngine().analyzeHealthPatterns(snapshots: snapshots)
                 switch sheet {
                 case .insights:
                     DashboardInsightsView(
                         showsSampleData: scenario != .empty,
-                        finding: finding,
+                        findings: findings,
                         snapshots: snapshots
                     )
                 case .coach:
                     DailyCoachView(
-                        brief: OfflineDailyCoach().brief(scores: scores, finding: finding),
+                        brief: OfflineDailyCoach().brief(scores: scores, finding: findings.first),
                         request: scores.map {
-                            CoachingBriefRequest(scores: $0, findings: [], gymROI: nil, userGoalNote: "")
+                            CoachingBriefRequest(
+                                scores: $0,
+                                findings: findings,
+                                gymROI: nil,
+                                userGoalNote: ""
+                            )
                         },
                         showsSampleData: scenario != .empty
                     )
@@ -72,10 +78,6 @@ struct DashboardView: View {
 
     private var scores: CoachPillarScores? {
         snapshots.isEmpty ? nil : PillarScoringEngine().score(window: snapshots)
-    }
-
-    private var finding: CorrelationFinding? {
-        CausalityCorrelationEngine().analyzeLateBedtimeGymSkip(snapshots: snapshots)
     }
 
     @ViewBuilder

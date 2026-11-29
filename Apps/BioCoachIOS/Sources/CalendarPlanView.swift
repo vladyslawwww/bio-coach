@@ -37,7 +37,7 @@ struct CalendarPlanView: View {
                 .accessibilityIdentifier(AccessibilityID.calendarTitle)
             calendarsSection
             findWindowSection
-            plansSection
+            CalendarPlanListSection(planner: planner)
             PlanAdherenceSection(plans: planner.plans, workouts: workouts)
         }
         .onChange(of: start) { planner.clearSuggestion() }
@@ -52,17 +52,7 @@ struct CalendarPlanView: View {
             Button("Connect calendars") { Task { await planner.connect() } }
                 .accessibilityIdentifier(AccessibilityID.calendarConnect)
             ForEach(planner.calendars) { calendar in
-                Toggle(calendar.title, isOn: Binding(
-                    get: { planner.selected.contains(calendar.id) },
-                    set: { selected in
-                        if selected {
-                            planner.selected.insert(calendar.id)
-                        } else {
-                            planner.selected.remove(calendar.id)
-                        }
-                        planner.clearSuggestion()
-                    }
-                ))
+                Toggle(calendar.title, isOn: selectionBinding(for: calendar.id))
             }
             if !planner.writableCalendars.isEmpty {
                 Picker("Target calendar for Bio-Coach events", selection: $planner.targetCalendarId) {
@@ -90,59 +80,43 @@ struct CalendarPlanView: View {
             DatePicker("Until", selection: $end)
                 .accessibilityIdentifier(AccessibilityID.calendarEnd)
             Button("Find a window") {
-                Task {
-                    await planner.find(start: start, end: end, duration: activity == .gym ? 3600 : 1800)
-                }
+                let duration: TimeInterval = activity == .gym ? 3600 : 1800
+                Task { await planner.find(start: start, end: end, duration: duration) }
             }
             .accessibilityIdentifier(AccessibilityID.calendarFind)
             if let slot = planner.suggestion {
-                Text(suggestionLabel(slot))
-                    .accessibilityIdentifier(AccessibilityID.calendarSuggestion)
-                Text(slot.start, format: .dateTime)
-                Text(slot.end, format: .dateTime)
-                Button("Save plan") { Task { await planner.save(activity: activity) } }
-                    .accessibilityIdentifier(AccessibilityID.calendarSave)
-                if planner.targetCalendarId != nil {
-                    Button("Save and add to calendar") {
-                        Task { await planner.save(activity: activity, exportToCalendar: true) }
-                    }
-                }
+                suggestionControls(slot)
             }
         }
     }
 
-    private var plansSection: some View {
-        Section("Planned blocks") {
-            if planner.plans.isEmpty {
-                Text("No plans yet.").foregroundStyle(.secondary)
-            }
-            ForEach(planner.plans) { plan in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(plan.activityKind.displayName).font(.headline)
-                    Text(plan.startDate, format: .dateTime)
-                    Text(planSubtitle(plan)).foregroundStyle(.secondary)
-                }
-                if plan.activityKind == .gym {
-                    Button("Convert to 15-min MVS") {
-                        Task { await planner.convertToMVS(plan) }
-                    }
-                }
-                Button("Move +30 min") {
-                    Task { await planner.reschedule(plan, by: 1800) }
-                }
-                Button("Delete plan", role: .destructive) { Task { await planner.delete(plan) } }
-                    .accessibilityIdentifier(AccessibilityID.calendarDelete)
-            }
-            if !planner.deletedPlans.isEmpty {
-                Button("Undo delete") { Task { await planner.undoDelete() } }
-                    .accessibilityIdentifier(AccessibilityID.calendarUndo)
+    @ViewBuilder
+    private func suggestionControls(_ slot: DateInterval) -> some View {
+        Text(suggestionLabel(slot))
+            .accessibilityIdentifier(AccessibilityID.calendarSuggestion)
+        Text(slot.start, format: .dateTime)
+        Text(slot.end, format: .dateTime)
+        Button("Save plan") { Task { await planner.save(activity: activity) } }
+            .accessibilityIdentifier(AccessibilityID.calendarSave)
+        if planner.targetCalendarId != nil {
+            Button("Save and add to calendar") {
+                Task { await planner.save(activity: activity, exportToCalendar: true) }
             }
         }
     }
 
-    private func planSubtitle(_ plan: PlannedActivityBlock) -> String {
-        let base = "\(plan.durationMinutes) min"
-        return plan.calendarEventId == nil ? "\(base) · Local" : "\(base) · Calendar event"
+    private func selectionBinding(for calendarId: String) -> Binding<Bool> {
+        Binding(
+            get: { planner.selected.contains(calendarId) },
+            set: { isSelected in
+                if isSelected {
+                    planner.selected.insert(calendarId)
+                } else {
+                    planner.selected.remove(calendarId)
+                }
+                planner.clearSuggestion()
+            }
+        )
     }
 
     private func suggestionLabel(_ slot: DateInterval) -> String {
@@ -150,15 +124,5 @@ struct CalendarPlanView: View {
             return "Suggested window"
         }
         return activity == .gym ? "15-minute Minimum Viable Session" : "15-minute walk"
-    }
-}
-
-private extension PlannedActivityKind {
-    var displayName: String {
-        switch self {
-        case .gym: "Gym"
-        case .walk: "Walk"
-        case .minimumViableSession: "Minimum Viable Session"
-        }
     }
 }

@@ -1,8 +1,7 @@
-public import BioCoachDomain
-public import Foundation
-
-#if canImport(EventKit)
+#if canImport(EventKit) && !os(watchOS)
+    public import BioCoachDomain
     import EventKit
+    public import Foundation
 
     /// Production EventKit adapter. Reads busy windows and writes strictly Bio-Coach-owned events.
     public actor EventKitCalendarDataSource: CalendarDataSourceProtocol, CalendarEventWriterProtocol {

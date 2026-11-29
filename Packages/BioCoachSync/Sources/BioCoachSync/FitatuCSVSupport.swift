@@ -33,7 +33,7 @@ enum FitatuCSVTokenizer {
         if char == "\"" {
             if idx + 1 < chars.count, chars[idx + 1] == "\"" {
                 state.field.append("\"")
-                return idx + 2
+                return idx - 2
             }
             state.inQuotes = false
             return idx + 1

@@ -77,6 +77,18 @@ struct PlanAdherenceTests {
         #expect(exactThrough.total.planned == 1)
     }
 
+    @Test("AC-3 classifies a plan at noon as after noon")
+    func exactNoonBoundary() {
+        let summary = PlanAdherence.evaluate(
+            plans: [plan(8), plan(9), plan(10), plan(12), plan(13), plan(14)],
+            workouts: [workout(8), workout(9), workout(10), workout(12), workout(13), workout(14)],
+            through: date(20),
+            calendar: utc
+        )
+        #expect(summary.pattern?.beforeNoon.planned == 3)
+        #expect(summary.pattern?.afterNoon.planned == 3)
+    }
+
     private var utc: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt

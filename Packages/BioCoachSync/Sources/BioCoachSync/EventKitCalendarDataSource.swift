@@ -41,14 +41,14 @@ public import Foundation
         }
 
         public func createExport(_ plan: PlannedActivityBlock, calendarID: String) throws -> String {
-            guard permissionStatus() == .authorized else { throw CalendarSyncError.permissionDenied }
+            guard case .authorized = permissionStatus() else { throw CalendarSyncError.permissionDenied }
             return try CalendarEventExporter(store: EventKitExportStore(store: eventStore))
                 .create(plan, calendarID: calendarID)
         }
 
         public func fetchCalendars() async throws -> [CalendarSourceInfo] {
             let status = permissionStatus()
-            guard status == .authorized else {
+            guard case .authorized = status else {
                 throw CalendarSyncError.permissionDenied
             }
 
@@ -70,7 +70,7 @@ public import Foundation
             endDate: Date
         ) async throws -> [CalendarBusyWindow] {
             let status = permissionStatus()
-            guard status == .authorized else {
+            guard case .authorized = status else {
                 throw CalendarSyncError.permissionDenied
             }
 
@@ -88,7 +88,18 @@ public import Foundation
             let events = eventStore.events(matching: predicate)
 
             return events.filter {
-                $0.availability != .free && $0.status != .canceled && $0.endDate > $0.startDate
+                guard
+                    $0.availability != .free,
+                    $0.status != .canceled
+                else {
+                    return false
+                }
+                switch $0.endDate.compare($0.startDate) {
+                case .orderedDescending:
+                    return true
+                case .orderedAscending, .orderedSame:
+                    return false
+                }
             }.map { ekEvent in
                 CalendarBusyWindow(
                     id: ekEvent.eventIdentifier ?? UUID().uuidString,
@@ -139,7 +150,10 @@ public import Foundation
         }
 
         package var allowsExportModification: Bool {
-            calendar?.allowsContentModifications == true && !hasRecurrenceRules && !isDetached
+            if let calendar {
+                return calendar.allowsContentModifications && !hasRecurrenceRules && !isDetached
+            }
+            return false
         }
 
         package func change(title: String?, start: Date, end: Date) {

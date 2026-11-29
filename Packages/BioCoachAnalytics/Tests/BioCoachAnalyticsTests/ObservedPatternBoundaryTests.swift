@@ -82,3 +82,19 @@ import Testing
     }
     #expect(CausalityCorrelationEngine().analyzeLateBedtimeGymSkip(snapshots: snapshots) == nil)
 }
+
+@Test func causalityEngineClampsMinimumPairsAndPreservesCustomThreshold() {
+    let engine = CausalityCorrelationEngine(
+        lateBedtimeThresholdHour24: 24.0,
+        minimumSamplePairs: 1
+    )
+    #expect(engine.minimumSamplePairs == 2)
+    #expect(engine.lateBedtimeThresholdHour24 == 24.0)
+
+    let custom = CausalityCorrelationEngine(
+        lateBedtimeThresholdHour24: 22.5,
+        minimumSamplePairs: 6
+    )
+    #expect(custom.minimumSamplePairs == 6)
+    #expect(custom.lateBedtimeThresholdHour24 == 22.5)
+}

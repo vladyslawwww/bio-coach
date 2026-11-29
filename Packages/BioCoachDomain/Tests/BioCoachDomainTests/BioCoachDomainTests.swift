@@ -36,6 +36,24 @@ struct BioCoachDomainTests {
             perceivedTension: 3
         )
         #expect(lightWarmup.stimulusQuality < bodyweightOneRep.stimulusQuality)
+
+        let rirThree = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 3,
+            mindMuscleConnection: 5,
+            perceivedTension: 5
+        )
+        let rirFour = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 4,
+            mindMuscleConnection: 5,
+            perceivedTension: 5
+        )
+        #expect(rirThree.stimulusQuality > rirFour.stimulusQuality)
     }
 
     @Test("AC-DOM-1B: ExerciseSetLog rejects empty names and out-of-range RIR")

@@ -20,7 +20,10 @@ public struct CalendarSlotFinder: Sendable {
                     return DateInterval(start: cursor, duration: length)
                 }
                 cursor = max(cursor, end)
-                if cursor >= window.end {
+                switch cursor.compare(window.end) {
+                case .orderedAscending:
+                    break
+                case .orderedSame, .orderedDescending:
                     return nil
                 }
             }

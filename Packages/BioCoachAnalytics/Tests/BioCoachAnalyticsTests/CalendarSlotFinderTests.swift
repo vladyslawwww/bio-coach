@@ -40,3 +40,10 @@ import Testing
     let busy = [DateInterval(start: start, duration: 3600)]
     #expect(CalendarSlotFinder().find(in: window, busy: busy, duration: 900, buffer: 0) == nil)
 }
+
+@Test func calendarSlotExactlyFillsWindowIsAccepted() {
+    let start = Date(timeIntervalSince1970: 0)
+    let window = DateInterval(start: start, duration: 3600)
+    let exact = CalendarSlotFinder().find(in: window, busy: [], duration: 3600, buffer: 0)
+    #expect(exact == window)
+}

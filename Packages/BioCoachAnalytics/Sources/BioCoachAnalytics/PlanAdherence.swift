@@ -45,13 +45,16 @@ public struct PlanAdherence: Equatable, Sendable {
                 nextWorkout += 1
             }
             total.record(matched: matched)
-            if calendar.component(.hour, from: plan.startDate) < 12 {
+            switch calendar.component(.hour, from: plan.startDate) {
+            case 0 ... 11:
                 beforeNoon.record(matched: matched)
-            } else {
+            default:
                 afterNoon.record(matched: matched)
             }
         }
-        let pattern = beforeNoon.planned >= 3 && afterNoon.planned >= 3
+        let enoughBeforeEvidence = beforeNoon.planned / 3 > 0
+        let enoughAfterEvidence = afterNoon.planned / 3 > 0
+        let pattern = enoughBeforeEvidence && enoughAfterEvidence
             ? Pattern(beforeNoon: beforeNoon, afterNoon: afterNoon)
             : nil
         return Self(total: total, pattern: pattern)

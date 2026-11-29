@@ -8,7 +8,13 @@ public struct CausalityCorrelationEngine: Sendable {
 
     public init(lateBedtimeThresholdHour24: Double = 23.0, minimumSamplePairs: Int = 6) {
         self.lateBedtimeThresholdHour24 = lateBedtimeThresholdHour24
-        self.minimumSamplePairs = max(2, minimumSamplePairs)
+        let safeMinimumSamplePairs: Int = switch minimumSamplePairs {
+        case Int.min ... 2:
+            2
+        default:
+            minimumSamplePairs
+        }
+        self.minimumSamplePairs = safeMinimumSamplePairs
     }
 
     /// Evaluates whether sleeping after `lateBedtimeThresholdHour24` correlates with next-day gym skips.

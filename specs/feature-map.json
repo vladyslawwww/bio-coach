@@ -2050,6 +2050,9 @@
         "biocoach.health.statusBanner",
         "biocoach.health.permissionBanner",
         "biocoach.health.openSetup",
+        "biocoach.health.dataDiagnosticsLink",
+        "biocoach.health.shareDiagnostics",
+        "biocoach.health.closeDiagnostics",
         "biocoach.health.setupNext",
         "biocoach.health.setupSkip",
         "biocoach.health.setupBack",
@@ -2081,6 +2084,9 @@
       ],
       "interactiveIDs": [
         "biocoach.health.openSetup",
+        "biocoach.health.dataDiagnosticsLink",
+        "biocoach.health.shareDiagnostics",
+        "biocoach.health.closeDiagnostics",
         "biocoach.health.setupNext",
         "biocoach.health.setupSkip",
         "biocoach.health.setupBack",
@@ -2114,7 +2120,8 @@
             "biocoach.health.carbsField",
             "biocoach.health.fatField",
             "biocoach.health.saveButton",
-            "biocoach.health.fitatuImportLink"
+            "biocoach.health.fitatuImportLink",
+            "biocoach.health.dataDiagnosticsLink"
           ],
           "expectation": "Empty health screen shows missing-data placeholders and manual mood/nutrition inputs with Save Check-In."
         },
@@ -2267,6 +2274,15 @@
             "biocoach.health.setupSkip"
           ],
           "expectation": "Step 1 explains Apple Health reads and offers a system permission prompt or skipping."
+        },
+        {
+          "id": "dataDiagnostics",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.shareDiagnostics",
+            "biocoach.health.closeDiagnostics"
+          ],
+          "expectation": "The user can refresh and inspect local Apple Health, Fitatu, and workout diagnostics before explicitly sharing JSON."
         },
         {
           "id": "setupFitatu",
@@ -2740,6 +2756,27 @@
           "action": "tap:biocoach.health.fitatuImportLink",
           "to": "fitatuImport",
           "isReverseState": false
+        },
+        {
+          "id": "open-data-diagnostics",
+          "from": "empty",
+          "action": "tap:biocoach.health.dataDiagnosticsLink",
+          "to": "dataDiagnostics",
+          "isReverseState": false
+        },
+        {
+          "id": "share-data-diagnostics",
+          "from": "dataDiagnostics",
+          "action": "tap:biocoach.health.shareDiagnostics",
+          "to": "dataDiagnostics",
+          "isReverseState": false
+        },
+        {
+          "id": "close-data-diagnostics",
+          "from": "dataDiagnostics",
+          "action": "tap:biocoach.health.closeDiagnostics",
+          "to": "empty",
+          "isReverseState": true
         },
         {
           "id": "close-fitatu-import",

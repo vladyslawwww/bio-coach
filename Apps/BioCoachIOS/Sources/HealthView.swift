@@ -5,13 +5,16 @@ import SwiftUI
 
 extension AccessibilityID {
     static let fitatuImportLink = "biocoach.health.fitatuImportLink"
+    static let dataDiagnosticsLink = "biocoach.health.dataDiagnosticsLink"
 }
 
 struct HealthView: View {
     let store: HealthStore
+    let workouts: [WorkoutSession]
     @Binding var showsCheckIn: Bool
     @State private var showsFitatuImport = false
     @State private var showsSetup = false
+    @State private var showsDiagnostics = false
 
     var body: some View {
         NavigationStack {
@@ -28,6 +31,9 @@ struct HealthView: View {
                     Button("Apple Health and Fitatu Setup") { showsSetup = true }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("biocoach.health.openSetup")
+                    Button("View My Data Diagnostics") { showsDiagnostics = true }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier(AccessibilityID.dataDiagnosticsLink)
 
                     if let banner = store.bannerMessage {
                         statusBannerView(banner: banner)
@@ -61,6 +67,9 @@ struct HealthView: View {
             }
             .sheet(isPresented: $showsSetup) {
                 HealthSetupView(store: store)
+            }
+            .sheet(isPresented: $showsDiagnostics) {
+                DataDiagnosticsView(store: store, workouts: workouts)
             }
         }
     }

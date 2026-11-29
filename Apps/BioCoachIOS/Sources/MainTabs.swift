@@ -57,7 +57,7 @@ struct ContentView: View {
             DashboardView(scenario: $scenario, selectedTab: $selectedTab, snapshots: snapshots)
                 .tabItem { Label("Today", systemImage: "gauge") }
                 .tag(0)
-            HealthView(store: health, showsCheckIn: $showsCheckIn)
+            HealthView(store: health, workouts: workouts, showsCheckIn: $showsCheckIn)
                 .tabItem { Label("Health", systemImage: "heart") }
                 .tag(1)
             TrainingView(onWorkoutSaved: {

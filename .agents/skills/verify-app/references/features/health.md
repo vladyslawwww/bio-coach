@@ -3,7 +3,7 @@
 ## What exists
 - Health screen title (`biocoach.health.title`) and summary metrics: steps (`biocoach.health.stepsMetric`), active energy (`biocoach.health.energyMetric`), sleep (`biocoach.health.sleepMetric`), heart rate / HRV (`biocoach.health.heartMetric`), and nutrition (`biocoach.health.nutritionMetric`).
 - Fitatu provenance badge (`biocoach.health.fitatuBadge`) highlighting nutrition synced from Fitatu via Apple HealthKit.
-- Explicit Apple HealthKit permission request prompt (`biocoach.health.requestAuthButton`) and graceful permission denied banner (`biocoach.health.permissionBanner`).
+- Three-step setup (`biocoach.health.openSetup`) for Apple Health access, Fitatu linking, and missing metrics, with a limited-access banner (`biocoach.health.permissionBanner`).
 - Contextual status banner (`biocoach.health.statusBanner`) for offline mode or sync paused alert, with retry recovery button (`biocoach.health.retryButton`).
 - Local-first daily check-in (mood, energy, stress, nutrition) with save (`biocoach.health.saveButton`), edit (`biocoach.health.editButton`), cancel edit (`biocoach.health.cancelEditButton`), delete (`biocoach.health.deleteButton`), and undo delete (`biocoach.health.undoDeleteButton`).
 
@@ -12,7 +12,7 @@
 
 ## How to drive it
 1. Run `./scripts/verify-ios-app.sh doctor` to confirm Simulator readiness.
-2. Launch with `--biocoach-scenario healthPermissionNotDetermined` -> tap `biocoach.health.requestAuthButton` -> verify transition to authorized populated state.
+2. Launch with `--biocoach-scenario healthPermissionNotDetermined`. Open Health Setup and tap Choose Apple Health Access. Verify the Fitatu linking step appears, continue to the missing-data guidance, then tap Done and check the imported metrics. Relaunch and repeat with Skip for Now. Verify the metrics stay blank and that manual check-ins and CSV import remain available.
 3. Launch with `--biocoach-scenario healthPopulated`:
    - Tap `biocoach.health.saveButton` -> verify check-in saved and `biocoach.health.editButton` and `biocoach.health.deleteButton` appear.
    - Tap `biocoach.health.editButton` -> verify editing mode with `biocoach.health.cancelEditButton`.

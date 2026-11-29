@@ -2049,6 +2049,11 @@
         "biocoach.health.title",
         "biocoach.health.statusBanner",
         "biocoach.health.permissionBanner",
+        "biocoach.health.openSetup",
+        "biocoach.health.setupNext",
+        "biocoach.health.setupSkip",
+        "biocoach.health.setupBack",
+        "biocoach.health.setupDone",
         "biocoach.health.requestAuthButton",
         "biocoach.health.stepsMetric",
         "biocoach.health.energyMetric",
@@ -2075,6 +2080,11 @@
         "biocoach.health.fitatuChoose"
       ],
       "interactiveIDs": [
+        "biocoach.health.openSetup",
+        "biocoach.health.setupNext",
+        "biocoach.health.setupSkip",
+        "biocoach.health.setupBack",
+        "biocoach.health.setupDone",
         "biocoach.health.requestAuthButton",
         "biocoach.health.saveButton",
         "biocoach.health.editButton",
@@ -2240,7 +2250,7 @@
           "scenario": "healthPermissionNotDetermined",
           "expectedVisible": [
             "biocoach.health.title",
-            "biocoach.health.requestAuthButton",
+            "biocoach.health.openSetup",
             "biocoach.health.stepsMetric",
             "biocoach.health.energyMetric",
             "biocoach.health.sleepMetric",
@@ -2248,6 +2258,33 @@
             "biocoach.health.nutritionMetric"
           ],
           "expectation": "Prompt asking for explicit Apple Health read authorization before querying data."
+        },
+        {
+          "id": "setupHealth",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.requestAuthButton",
+            "biocoach.health.setupSkip"
+          ],
+          "expectation": "Step 1 explains Apple Health reads and offers a system permission prompt or skipping."
+        },
+        {
+          "id": "setupFitatu",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.setupBack",
+            "biocoach.health.setupNext"
+          ],
+          "expectation": "Step 2 explains how to link Fitatu to Apple Health."
+        },
+        {
+          "id": "setupMissingData",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.setupBack",
+            "biocoach.health.setupDone"
+          ],
+          "expectation": "Step 3 explains blank metrics, reviewing Apple Health access, manual check-ins, and Fitatu CSV."
         },
         {
           "id": "permissionDenied",
@@ -2558,11 +2595,53 @@
           "isReverseState": true
         },
         {
-          "id": "request-auth",
+          "id": "open-setup",
           "from": "permissionNotDetermined",
-          "action": "tap:biocoach.health.requestAuthButton",
-          "to": "populated",
+          "action": "tap:biocoach.health.openSetup",
+          "to": "setupHealth",
           "isReverseState": false
+        },
+        {
+          "id": "skip-auth",
+          "from": "setupHealth",
+          "action": "tap:biocoach.health.setupSkip",
+          "to": "setupFitatu",
+          "isReverseState": false
+        },
+        {
+          "id": "request-auth",
+          "from": "setupHealth",
+          "action": "tap:biocoach.health.requestAuthButton",
+          "to": "setupFitatu",
+          "isReverseState": false
+        },
+        {
+          "id": "next-setup",
+          "from": "setupFitatu",
+          "action": "tap:biocoach.health.setupNext",
+          "to": "setupMissingData",
+          "isReverseState": false
+        },
+        {
+          "id": "back-to-fitatu",
+          "from": "setupMissingData",
+          "action": "tap:biocoach.health.setupBack",
+          "to": "setupFitatu",
+          "isReverseState": true
+        },
+        {
+          "id": "back-to-access",
+          "from": "setupFitatu",
+          "action": "tap:biocoach.health.setupBack",
+          "to": "setupHealth",
+          "isReverseState": true
+        },
+        {
+          "id": "finish-setup",
+          "from": "setupMissingData",
+          "action": "tap:biocoach.health.setupDone",
+          "to": "permissionNotDetermined",
+          "isReverseState": true
         },
         {
           "id": "save-permission-denied",

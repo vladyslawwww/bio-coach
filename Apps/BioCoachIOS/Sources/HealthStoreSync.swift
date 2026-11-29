@@ -12,14 +12,10 @@ extension HealthStore {
         await reload()
     }
 
-    func requestAuthorization() async {
-        do {
-            authStatus = try await dataSource.requestAuthorization()
-            if authStatus.canQueryHealthData {
-                await reload()
-            }
-        } catch {
-            bannerMessage = "Authorization failed. Please try again."
+    func requestAuthorization() async throws {
+        authStatus = try await dataSource.requestAuthorization()
+        if authStatus.canQueryHealthData {
+            await reload()
         }
     }
 

@@ -11,6 +11,7 @@ struct HealthView: View {
     let store: HealthStore
     @Binding var showsCheckIn: Bool
     @State private var showsFitatuImport = false
+    @State private var showsSetup = false
 
     var body: some View {
         NavigationStack {
@@ -20,11 +21,13 @@ struct HealthView: View {
                         .font(.largeTitle.bold())
                         .accessibilityIdentifier(AccessibilityID.healthTitle)
 
-                    if store.authStatus == .notDetermined {
-                        permissionAskCard
-                    } else if store.authStatus == .sharingDenied || store.authStatus == .notAvailable {
+                    if store.authStatus == .sharingDenied || store.authStatus == .notAvailable {
                         deniedBanner
                     }
+
+                    Button("Apple Health and Fitatu Setup") { showsSetup = true }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("biocoach.health.openSetup")
 
                     if let banner = store.bannerMessage {
                         statusBannerView(banner: banner)
@@ -56,6 +59,9 @@ struct HealthView: View {
                     })
                 }
             }
+            .sheet(isPresented: $showsSetup) {
+                HealthSetupView(store: store)
+            }
         }
     }
 
@@ -66,25 +72,6 @@ struct HealthView: View {
             .padding(12)
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier(AccessibilityID.healthPermissionBanner)
-    }
-
-    private var permissionAskCard: some View {
-        VStack(spacing: 8) {
-            Text("Connect Apple Health")
-                .font(.headline)
-            Text("Read workouts, steps, sleep, heart metrics, and Fitatu nutrition.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button("Connect Apple Health") {
-                Task { await store.requestAuthorization() }
-            }
-            .buttonStyle(.borderedProminent)
-            .accessibilityIdentifier(AccessibilityID.healthRequestAuthButton)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func statusBannerView(banner: String) -> some View {

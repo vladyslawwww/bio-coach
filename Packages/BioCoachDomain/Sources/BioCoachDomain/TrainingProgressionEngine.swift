@@ -3,8 +3,11 @@ import Foundation
 /// Deterministic progression rules based on past performance and recovery feedback.
 public enum TrainingProgressionEngine {
     public static let loadIncrementKg: Double = 2.5
+    public static let minimumLoadForIncrementKg: Double = 25.0
     public static let topOfRepRange = 12
     public static let bottomOfRepRange = 8
+    public static let maxTargetReps = 50
+    public static let repStep = 2
     public static let workingSetCount = 3
     public static let minimumViableSetCount = 2
     public static let severeDeloadFactor = 0.9
@@ -16,88 +19,127 @@ public enum TrainingProgressionEngine {
         feedback: TrainingRecoveryFeedback = .neutral,
         isMinimumViableSession: Bool = false
     ) -> TrainingRecommendation {
-        let sessions = history.sorted { $0.startedAt < $1.startedAt }
+        let sessions = history.sorted(by: WorkoutSession.chronologicalOrder)
         let name = resolvedExerciseName(sessions: sessions, preferred: exerciseName)
         let matching = sessions.filter { session in
             session.sets.contains { $0.exerciseName == name }
         }
-        let baseSets = isMinimumViableSession ? Self.minimumViableSetCount : Self.workingSetCount
+        let baseSets = isMinimumViableSession ? minimumViableSetCount : workingSetCount
         guard let lastSet = matching.last?.sets.last(where: { $0.exerciseName == name }) else {
             return calibrationRecommendation(exerciseName: name, sets: baseSets)
         }
-        if let recovery = recoveryRecommendation(
-            lastSet: lastSet,
-            exerciseName: name,
-            feedback: feedback,
-            baseSets: baseSets,
-            sessionCount: matching.count
-        ) {
-            return recovery
-        }
-        return progressionRecommendation(
+        let context = Context(
             lastSet: lastSet,
             exerciseName: name,
             sets: baseSets,
             sessionCount: matching.count
         )
+        return recoveryRecommendation(context: context, feedback: feedback)
+            ?? progressionRecommendation(context: context)
     }
 
-    static func resolvedExerciseName(sessions: [WorkoutSession], preferred: String?) -> String {
+    struct Context {
+        let lastSet: ExerciseSetLog
+        let exerciseName: String
+        let sets: Int
+        let sessionCount: Int
+
+        var summary: String {
+            "Last session: \(TrainingProgressionEngine.loadText(lastSet.loadKg)) kg x "
+                + "\(lastSet.reps) reps at \(lastSet.rir) RIR."
+        }
+
+        var safeReps: Int {
+            min(lastSet.reps, TrainingProgressionEngine.maxTargetReps)
+        }
+    }
+
+    private static func resolvedExerciseName(sessions: [WorkoutSession], preferred: String?) -> String {
         if let preferred, !preferred.isEmpty {
             return preferred
         }
         return sessions.last?.sets.last?.exerciseName ?? "First exercise"
     }
 
-    static func calibrationRecommendation(
+    private static func calibrationRecommendation(
         exerciseName: String,
         sets: Int
     ) -> TrainingRecommendation {
         let explanation = "No logged sets for this exercise yet. Pick a load that allows 8 to 12 reps "
             + "with 2 to 3 reps in reserve."
-        return make(
+        return TrainingRecommendation(
             exerciseName: exerciseName,
             action: .calibrate,
             target: TrainingSetTarget(loadKg: nil, reps: 10, sets: sets),
             explanation: explanation,
-            sessionCount: 0
+            basedOnSessionCount: 0
         )
     }
 
-    static func recoveryRecommendation(
-        lastSet: ExerciseSetLog,
-        exerciseName: String,
-        feedback: TrainingRecoveryFeedback,
-        baseSets: Int,
-        sessionCount: Int
+    private static func recoveryRecommendation(
+        context: Context,
+        feedback: TrainingRecoveryFeedback
     ) -> TrainingRecommendation? {
         guard feedback.isLowRecovery else {
             return nil
         }
-        let sets = max(1, baseSets - 1)
+        let reducedSets = max(1, context.sets - 1)
         if feedback.isSevereRecoveryDeficit {
             let explanation = "Recovery is clearly low. Use about 90 percent of the last load for "
-                + "\(sets) set(s), then rebuild from there."
+                + "\(reducedSets) set(s), then rebuild from there."
             return make(
-                exerciseName: exerciseName,
+                context: context,
                 action: .deload,
                 target: TrainingSetTarget(
-                    loadKg: deloadedLoad(lastSet.loadKg),
-                    reps: lastSet.reps,
-                    sets: sets
+                    loadKg: deloadedLoad(context.lastSet.loadKg),
+                    reps: context.safeReps,
+                    sets: reducedSets
                 ),
-                explanation: explanation,
-                sessionCount: sessionCount
+                explanation: explanation
             )
         }
         let explanation = "Soreness or low energy is elevated. Keep the load and drop to "
-            + "\(sets) set(s) to protect recovery."
+            + "\(reducedSets) set(s) to protect recovery."
         return make(
-            exerciseName: exerciseName,
+            context: context,
             action: .reduceVolume,
-            target: TrainingSetTarget(loadKg: lastSet.loadKg, reps: lastSet.reps, sets: sets),
+            target: TrainingSetTarget(
+                loadKg: context.lastSet.loadKg,
+                reps: context.safeReps,
+                sets: reducedSets
+            ),
+            explanation: explanation
+        )
+    }
+
+    static func holdRecommendation(
+        context: Context,
+        explanation: String
+    ) -> TrainingRecommendation {
+        make(
+            context: context,
+            action: .holdLoad,
+            target: TrainingSetTarget(
+                loadKg: context.lastSet.loadKg,
+                reps: context.safeReps,
+                sets: context.sets
+            ),
+            explanation: explanation
+        )
+    }
+
+    static func make(
+        context: Context,
+        action: TrainingProgressionAction,
+        target: TrainingSetTarget,
+        explanation: String
+    ) -> TrainingRecommendation {
+        TrainingRecommendation(
+            exerciseName: context.exerciseName,
+            action: action,
+            target: target,
             explanation: explanation,
-            sessionCount: sessionCount
+            basedOnSessionCount: context.sessionCount
         )
     }
 }

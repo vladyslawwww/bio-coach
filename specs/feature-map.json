@@ -356,6 +356,8 @@
         "biocoach.training.title",
         "biocoach.training.startButton",
         "biocoach.training.startMVSButton",
+        "biocoach.training.activeTarget",
+        "biocoach.training.editingBanner",
         "biocoach.training.exerciseField",
         "biocoach.training.loadStepper",
         "biocoach.training.repsStepper",
@@ -372,10 +374,13 @@
         "biocoach.training.sorenessStepper",
         "biocoach.training.energyStepper",
         "biocoach.training.recommendationCard",
+        "biocoach.training.keptBadge",
+        "biocoach.training.overrideBadge",
         "biocoach.training.keepSuggestionButton",
         "biocoach.training.overrideButton",
         "biocoach.training.overrideLoadStepper",
         "biocoach.training.overrideRepsStepper",
+        "biocoach.training.overrideSetsStepper",
         "biocoach.training.applyOverrideButton",
         "biocoach.training.cancelOverrideButton",
         "biocoach.training.historyCount",
@@ -438,6 +443,20 @@
           "expectation": "Full workout editor accepts load, reps, RIR, MMC, and tension with no logged set yet."
         },
         {
+          "id": "activeWithTarget",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.activeTarget",
+            "biocoach.training.exerciseField",
+            "biocoach.training.loadStepper",
+            "biocoach.training.repsStepper",
+            "biocoach.training.logSetButton",
+            "biocoach.training.discardButton"
+          ],
+          "expectation": "Starting a workout after a kept or overridden recommendation preloads exercise, load, reps, and set target."
+        },
+        {
           "id": "activeMVS",
           "scenario": null,
           "expectedVisible": [
@@ -461,6 +480,24 @@
             "biocoach.training.discardButton"
           ],
           "expectation": "A logged set is visible and can be revised, removed, or followed by finishing the workout."
+        },
+        {
+          "id": "editingSet",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.editingBanner",
+            "biocoach.training.exerciseField",
+            "biocoach.training.loadStepper",
+            "biocoach.training.repsStepper",
+            "biocoach.training.logSetButton",
+            "biocoach.training.setRow",
+            "biocoach.training.editSetButton",
+            "biocoach.training.deleteSetButton",
+            "biocoach.training.finishButton",
+            "biocoach.training.discardButton"
+          ],
+          "expectation": "Tapping Edit preloads the logged set into the editor while keeping the logged row visible until Update Set commits the changed value."
         },
         {
           "id": "setRemoved",
@@ -488,17 +525,47 @@
           "expectation": "Finished workout persists to history and shows an explainable next-session target with keep and override actions."
         },
         {
+          "id": "suggestionKept",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.recommendationCard",
+            "biocoach.training.keptBadge",
+            "biocoach.training.historyCount",
+            "biocoach.training.keepSuggestionButton",
+            "biocoach.training.overrideButton",
+            "biocoach.training.startButton",
+            "biocoach.training.startMVSButton"
+          ],
+          "expectation": "Keeping a suggestion marks it active so the next workout start carries forward its exercise, load, reps, and set target."
+        },
+        {
+          "id": "overrideEditing",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.overrideLoadStepper",
+            "biocoach.training.overrideRepsStepper",
+            "biocoach.training.overrideSetsStepper",
+            "biocoach.training.applyOverrideButton",
+            "biocoach.training.cancelOverrideButton"
+          ],
+          "expectation": "Override editor replaces the card with load, reps, and set-count controls plus Apply and Cancel actions."
+        },
+        {
           "id": "overrideApplied",
           "scenario": null,
           "expectedVisible": [
             "biocoach.training.title",
             "biocoach.training.recommendationCard",
-            "biocoach.training.overrideLoadStepper",
-            "biocoach.training.overrideRepsStepper",
-            "biocoach.training.applyOverrideButton",
-            "biocoach.training.cancelOverrideButton"
+            "biocoach.training.overrideBadge",
+            "biocoach.training.historyCount",
+            "biocoach.training.keepSuggestionButton",
+            "biocoach.training.overrideButton",
+            "biocoach.training.startButton",
+            "biocoach.training.startMVSButton"
           ],
-          "expectation": "Override editor lets the user set their own load and reps while the deterministic reasoning stays visible."
+          "expectation": "Applying an override returns to the recommendation card with the custom target badge while keeping the original reasoning visible."
         },
         {
           "id": "offline",
@@ -562,6 +629,20 @@
           "isReverseState": true
         },
         {
+          "id": "log-targeted-set",
+          "from": "activeWithTarget",
+          "action": "tap:biocoach.training.logSetButton",
+          "to": "setLogged",
+          "isReverseState": false
+        },
+        {
+          "id": "discard-targeted",
+          "from": "activeWithTarget",
+          "action": "tap:biocoach.training.discardButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
           "id": "log-mvs-set",
           "from": "activeMVS",
           "action": "tap:biocoach.training.logSetButton",
@@ -586,7 +667,7 @@
           "id": "edit-set",
           "from": "setLogged",
           "action": "tap:biocoach.training.editSetButton",
-          "to": "active",
+          "to": "editingSet",
           "isReverseState": false
         },
         {
@@ -611,6 +692,41 @@
           "isReverseState": true
         },
         {
+          "id": "update-set",
+          "from": "editingSet",
+          "action": "tap:biocoach.training.logSetButton",
+          "to": "setLogged",
+          "isReverseState": true
+        },
+        {
+          "id": "reselect-edit-set",
+          "from": "editingSet",
+          "action": "tap:biocoach.training.editSetButton",
+          "to": "editingSet",
+          "isReverseState": false
+        },
+        {
+          "id": "delete-editing-set",
+          "from": "editingSet",
+          "action": "tap:biocoach.training.deleteSetButton",
+          "to": "setRemoved",
+          "isReverseState": false
+        },
+        {
+          "id": "finish-from-editing",
+          "from": "editingSet",
+          "action": "tap:biocoach.training.finishButton",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "discard-editing",
+          "from": "editingSet",
+          "action": "tap:biocoach.training.discardButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
           "id": "undo-delete",
           "from": "setRemoved",
           "action": "tap:biocoach.training.undoDeleteButton",
@@ -628,43 +744,99 @@
           "id": "keep-suggestion",
           "from": "populated",
           "action": "tap:biocoach.training.keepSuggestionButton",
-          "to": "populated",
+          "to": "suggestionKept",
           "isReverseState": false
         },
         {
           "id": "open-override",
           "from": "populated",
           "action": "tap:biocoach.training.overrideButton",
-          "to": "overrideApplied",
+          "to": "overrideEditing",
           "isReverseState": false
         },
         {
           "id": "start-another",
           "from": "populated",
           "action": "tap:biocoach.training.startButton",
-          "to": "active",
+          "to": "activeWithTarget",
           "isReverseState": false
         },
         {
           "id": "start-another-mvs",
           "from": "populated",
           "action": "tap:biocoach.training.startMVSButton",
-          "to": "activeMVS",
+          "to": "activeWithTarget",
+          "isReverseState": false
+        },
+        {
+          "id": "keep-suggestion-again",
+          "from": "suggestionKept",
+          "action": "tap:biocoach.training.keepSuggestionButton",
+          "to": "suggestionKept",
+          "isReverseState": false
+        },
+        {
+          "id": "override-after-keep",
+          "from": "suggestionKept",
+          "action": "tap:biocoach.training.overrideButton",
+          "to": "overrideEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "start-from-kept",
+          "from": "suggestionKept",
+          "action": "tap:biocoach.training.startButton",
+          "to": "activeWithTarget",
+          "isReverseState": false
+        },
+        {
+          "id": "start-mvs-from-kept",
+          "from": "suggestionKept",
+          "action": "tap:biocoach.training.startMVSButton",
+          "to": "activeWithTarget",
           "isReverseState": false
         },
         {
           "id": "apply-override",
-          "from": "overrideApplied",
+          "from": "overrideEditing",
           "action": "tap:biocoach.training.applyOverrideButton",
-          "to": "populated",
+          "to": "overrideApplied",
           "isReverseState": false
         },
         {
           "id": "cancel-override",
-          "from": "overrideApplied",
+          "from": "overrideEditing",
           "action": "tap:biocoach.training.cancelOverrideButton",
           "to": "populated",
           "isReverseState": true
+        },
+        {
+          "id": "keep-overridden",
+          "from": "overrideApplied",
+          "action": "tap:biocoach.training.keepSuggestionButton",
+          "to": "suggestionKept",
+          "isReverseState": false
+        },
+        {
+          "id": "reopen-override",
+          "from": "overrideApplied",
+          "action": "tap:biocoach.training.overrideButton",
+          "to": "overrideEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "start-from-override",
+          "from": "overrideApplied",
+          "action": "tap:biocoach.training.startButton",
+          "to": "activeWithTarget",
+          "isReverseState": false
+        },
+        {
+          "id": "start-mvs-from-override",
+          "from": "overrideApplied",
+          "action": "tap:biocoach.training.startMVSButton",
+          "to": "activeWithTarget",
+          "isReverseState": false
         },
         {
           "id": "offline-start",

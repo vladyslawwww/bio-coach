@@ -51,22 +51,70 @@ struct WorkoutSessionRepositoryTests {
         #expect(remaining.map(\.id) == [second.id])
     }
 
-    @Test("AC-2: Disk history survives a new repository and replaces the same session")
+    @Test("AC-2: Disk history survives reopen, sorts reverse-inserted sessions, and cleans up")
     func persistsAcrossRepositoryInstances() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            if FileManager.default.fileExists(atPath: directory.path) {
+                try? FileManager.default.removeItem(at: directory)
+            }
+        }
         let file = directory.appending(path: "workouts.json")
-        let original = try makeSession(day: 1_760_000_000)
-        let revision = try makeSession(id: original.id, day: 1_760_000_000, loadKg: 102.5)
+        let lowID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        let highID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
+        let earliest = try makeSession(day: 1_760_000_000, loadKg: 95)
+        let tieLow = try makeSession(id: lowID, day: 1_760_100_000, loadKg: 100)
+        let tieHigh = try makeSession(id: highID, day: 1_760_100_000, loadKg: 105)
+        let latestOriginal = try makeSession(day: 1_760_200_000, loadKg: 110)
+        let latestRevision = try makeSession(id: latestOriginal.id, day: 1_760_200_000, loadKg: 112.5)
         let writer = FileWorkoutSessionRepository(file: file)
 
-        try await writer.upsert(original)
-        try await writer.upsert(revision)
-        let reopened = FileWorkoutSessionRepository(file: file)
-        #expect(try await reopened.fetchAll() == [revision])
+        try await writer.upsert(latestOriginal)
+        try await writer.upsert(tieHigh)
+        try await writer.upsert(tieLow)
+        try await writer.upsert(earliest)
+        try await writer.upsert(latestRevision)
 
-        try await reopened.delete(id: revision.id)
-        #expect(try await FileWorkoutSessionRepository(file: file).fetchAll().isEmpty)
-        try FileManager.default.removeItem(at: directory)
+        let reopened = FileWorkoutSessionRepository(file: file)
+        #expect(try await reopened.fetchAll() == [earliest, tieLow, tieHigh, latestRevision])
+
+        try await reopened.delete(id: latestRevision.id)
+        #expect(
+            try await FileWorkoutSessionRepository(file: file).fetchAll()
+                == [earliest, tieLow, tieHigh]
+        )
+    }
+
+    @Test("AC-3: Disk training plan repository persists and clears saved snapshots")
+    func persistsTrainingPlanAcrossInstances() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            if FileManager.default.fileExists(atPath: directory.path) {
+                try? FileManager.default.removeItem(at: directory)
+            }
+        }
+        let file = directory.appending(path: "training-plan.json")
+        let sessionID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000099"))
+        let snapshot = TrainingPlanSnapshot(
+            lastSessionID: sessionID,
+            feedback: TrainingRecoveryFeedback(soreness: 5, energy: 1),
+            recommendation: TrainingRecommendation(
+                exerciseName: "Back Squat",
+                action: .deload,
+                target: TrainingSetTarget(loadKg: 90, reps: 8, sets: 2),
+                explanation: "Deload for recovery.",
+                basedOnSessionCount: 1
+            ),
+            isSuggestionKept: true
+        )
+
+        let writer = FileTrainingPlanRepository(file: file)
+        try await writer.save(snapshot)
+        let reopened = FileTrainingPlanRepository(file: file)
+        #expect(try await reopened.load() == snapshot)
+
+        try await reopened.save(nil)
+        #expect(try await FileTrainingPlanRepository(file: file).load() == nil)
     }
 
     @Test("initial sessions are available without a write")

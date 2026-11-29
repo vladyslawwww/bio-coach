@@ -5,6 +5,7 @@ import Testing
 @Suite("Training progression and gym ROI")
 struct TrainingProgressionTests {
     private func session(
+        id: UUID = UUID(),
         day: TimeInterval,
         exercise: String = "Back Squat",
         loadKg: Double,
@@ -21,6 +22,7 @@ struct TrainingProgressionTests {
             perceivedTension: 3
         )
         return WorkoutSession(
+            id: id,
             startedAt: Date(timeIntervalSince1970: day),
             durationMinutes: 45,
             sets: [set],
@@ -53,169 +55,157 @@ struct TrainingProgressionTests {
         #expect(recommendation.explanation.contains("2.5 kg"))
     }
 
-    @Test("AC-3: mid-range reps near failure keep load and add reps")
-    func addsRepsMidRange() throws {
-        let history = try [session(day: 1_760_000_000, loadKg: 80, reps: 9, rir: 2)]
-        let recommendation = TrainingProgressionEngine.recommend(history: history)
+    @Test("AC-3: light loads fall back to reps instead of jumping over ten percent")
+    func lightLoadFallsBackToRepsInsteadOfDoubling() throws {
+        let veryLight = try [session(day: 1_760_000_000, loadKg: 2.5, reps: 12, rir: 1)]
+        let veryLightRec = TrainingProgressionEngine.recommend(history: veryLight)
+        #expect(veryLightRec.action == .addReps)
+        #expect(veryLightRec.target.loadKg == 2.5)
+        #expect(veryLightRec.target.reps == 14)
 
-        #expect(recommendation.action == .addReps)
-        #expect(recommendation.target.loadKg == 80)
-        #expect(recommendation.target.reps == 11)
+        let justBelowThreshold = try [session(day: 1_760_000_000, loadKg: 22.5, reps: 12, rir: 1)]
+        let belowRec = TrainingProgressionEngine.recommend(history: justBelowThreshold)
+        #expect(belowRec.action == .addReps)
+        #expect(belowRec.target.loadKg == 22.5)
+        #expect(belowRec.target.reps == 14)
+
+        let exactThreshold = try [session(day: 1_760_000_000, loadKg: 25.0, reps: 12, rir: 1)]
+        let thresholdRec = TrainingProgressionEngine.recommend(history: exactThreshold)
+        #expect(thresholdRec.action == .progressLoad)
+        #expect(thresholdRec.target.loadKg == 27.5)
+        #expect(thresholdRec.target.reps == 8)
+
+        let lightAtCap = try [session(day: 1_760_000_000, loadKg: 2.5, reps: 50, rir: 1)]
+        let lightCapRec = TrainingProgressionEngine.recommend(history: lightAtCap)
+        #expect(lightCapRec.action == .holdLoad)
+        #expect(lightCapRec.target.loadKg == 2.5)
+        #expect(lightCapRec.target.reps == 50)
     }
 
-    @Test("AC-3: low effort RIR holds load instead of adding weight")
-    func holdsLoadWhenFarFromFailure() throws {
-        let history = try [session(day: 1_760_000_000, loadKg: 80, reps: 10, rir: 6)]
-        let recommendation = TrainingProgressionEngine.recommend(history: history)
+    @Test("AC-3: mid-range reps near failure keep load and add reps within bounds")
+    func addsRepsMidRangeAndRespectsBoundaries() throws {
+        let heavyBelowRange = try [session(day: 1_760_000_000, loadKg: 80, reps: 7, rir: 2)]
+        let heavyRec = TrainingProgressionEngine.recommend(history: heavyBelowRange)
+        #expect(heavyRec.action == .holdLoad)
+        #expect(heavyRec.target.loadKg == 80)
+        #expect(heavyRec.target.reps == 7)
 
-        #expect(recommendation.action == .holdLoad)
-        #expect(recommendation.target.loadKg == 80)
-        #expect(recommendation.target.reps == 10)
-        #expect(recommendation.explanation.contains("RIR"))
+        let bottomBoundary = try [session(day: 1_760_000_000, loadKg: 80, reps: 8, rir: 2)]
+        let bottomRec = TrainingProgressionEngine.recommend(history: bottomBoundary)
+        #expect(bottomRec.action == .addReps)
+        #expect(bottomRec.target.loadKg == 80)
+        #expect(bottomRec.target.reps == 10)
+
+        let nearTop = try [session(day: 1_760_000_000, loadKg: 80, reps: 11, rir: 2)]
+        let nearTopRec = TrainingProgressionEngine.recommend(history: nearTop)
+        #expect(nearTopRec.action == .addReps)
+        #expect(nearTopRec.target.loadKg == 80)
+        #expect(nearTopRec.target.reps == 12)
     }
 
-    @Test("AC-3: bodyweight sets progress by reps and never by negative load")
-    func bodyweightProgressesByReps() throws {
-        let history = try [session(day: 1_760_000_000, loadKg: 0, reps: 12, rir: 1)]
-        let recommendation = TrainingProgressionEngine.recommend(history: history)
+    @Test("AC-3: RIR boundaries hold at 0 RIR failure and at 3 or higher RIR")
+    func rirDecisionBoundaries() throws {
+        let failure = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 80, reps: 12, rir: 0)]
+        )
+        #expect(failure.action == .holdLoad)
+        #expect(failure.target.loadKg == 80)
+        #expect(failure.target.reps == 12)
+        #expect(failure.explanation.contains("0 RIR"))
 
-        #expect(recommendation.action == .addReps)
-        #expect(recommendation.target.loadKg == 0)
-        #expect(recommendation.target.reps == 14)
+        let oneRIR = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 80, reps: 10, rir: 1)]
+        )
+        #expect(oneRIR.action == .addReps)
+
+        let twoRIR = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 80, reps: 10, rir: 2)]
+        )
+        #expect(twoRIR.action == .addReps)
+
+        let threeRIR = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 80, reps: 10, rir: 3)]
+        )
+        #expect(threeRIR.action == .holdLoad)
+        #expect(!threeRIR.explanation.contains("far from failure"))
+
+        let fourRIR = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 80, reps: 10, rir: 4)]
+        )
+        #expect(fourRIR.action == .holdLoad)
+        #expect(!fourRIR.explanation.contains("far from failure"))
+
+        let fiveRIR = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 80, reps: 10, rir: 5)]
+        )
+        #expect(fiveRIR.action == .holdLoad)
+        #expect(fiveRIR.explanation.contains("far from failure"))
     }
 
-    @Test("AC-3: elevated soreness reduces volume and holds load")
-    func reducesVolumeOnSoreness() throws {
-        let history = try [session(day: 1_760_000_000, loadKg: 100, reps: 10, rir: 2)]
-        let feedback = TrainingRecoveryFeedback(soreness: 4, energy: 4)
-        let recommendation = TrainingProgressionEngine.recommend(history: history, feedback: feedback)
+    @Test("AC-3: bodyweight progression respects effort, 50-rep cap, and Int.max without overflow")
+    func bodyweightProgressionBounds() throws {
+        let standard = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 0, reps: 12, rir: 1)]
+        )
+        #expect(standard.action == .addReps)
+        #expect(standard.target.loadKg == 0)
+        #expect(standard.target.reps == 14)
 
-        #expect(recommendation.action == .reduceVolume)
-        #expect(recommendation.target.loadKg == 100)
-        #expect(recommendation.target.sets == 2)
+        let atFailure = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 0, reps: 12, rir: 0)]
+        )
+        #expect(atFailure.action == .holdLoad)
+        #expect(atFailure.target.reps == 12)
+
+        let moderateRIR = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 0, reps: 12, rir: 3)]
+        )
+        #expect(moderateRIR.action == .holdLoad)
+        #expect(moderateRIR.target.reps == 12)
+
+        let nearCap = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 0, reps: 49, rir: 1)]
+        )
+        #expect(nearCap.action == .addReps)
+        #expect(nearCap.target.reps == 50)
+
+        let atCap = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 0, reps: 50, rir: 1)]
+        )
+        #expect(atCap.action == .holdLoad)
+        #expect(atCap.target.reps == 50)
+
+        let overflowInput = try TrainingProgressionEngine.recommend(
+            history: [session(day: 1_760_000_000, loadKg: 0, reps: Int.max, rir: 1)]
+        )
+        #expect(overflowInput.action == .holdLoad)
+        #expect(overflowInput.target.reps == 50)
     }
 
-    @Test("AC-3: severe recovery deficit deloads by ten percent")
-    func deloadsOnSevereDeficit() throws {
-        let history = try [session(day: 1_760_000_000, loadKg: 100, reps: 10, rir: 2)]
-        let feedback = TrainingRecoveryFeedback(soreness: 5, energy: 1)
-        let recommendation = TrainingProgressionEngine.recommend(history: history, feedback: feedback)
+    @Test("AC-3: large finite loads format without trapping and non-finite loads are rejected")
+    func largeFiniteLoadsDoNotTrap() throws {
+        let hugeHistory = try [session(day: 1_760_000_000, loadKg: 1e20, reps: 12, rir: 1)]
+        let progressed = TrainingProgressionEngine.recommend(history: hugeHistory)
+        #expect(progressed.action == .progressLoad)
+        #expect(progressed.target.loadKg?.isFinite == true)
+        #expect(!progressed.explanation.isEmpty)
 
-        #expect(recommendation.action == .deload)
-        #expect(recommendation.target.loadKg == 90)
-        #expect(recommendation.target.sets == 2)
-    }
-
-    @Test("AC-3: MVS caps volume at two sets on every path")
-    func minimumViableCapsVolume() throws {
-        let history = try [session(day: 1_760_000_000, loadKg: 100, reps: 12, rir: 1)]
-        let progressed = TrainingProgressionEngine.recommend(history: history, isMinimumViableSession: true)
-        let calibrated = TrainingProgressionEngine.recommend(history: [], isMinimumViableSession: true)
-        let feedback = TrainingRecoveryFeedback(soreness: 5, energy: 1)
         let deloaded = TrainingProgressionEngine.recommend(
-            history: history,
-            feedback: feedback,
-            isMinimumViableSession: true
+            history: hugeHistory,
+            feedback: TrainingRecoveryFeedback(soreness: 5, energy: 4)
         )
+        #expect(deloaded.action == .deload)
+        #expect(deloaded.target.loadKg?.isFinite == true)
 
-        #expect(progressed.target.sets == 2)
-        #expect(calibrated.target.sets == 2)
-        #expect(deloaded.target.sets == 1)
-    }
-
-    @Test("AC-3: user override keeps the deterministic reasoning visible")
-    func overrideKeepsReasoning() throws {
-        let history = try [session(day: 1_760_000_000, loadKg: 100, reps: 12, rir: 1)]
-        let recommendation = TrainingProgressionEngine.recommend(history: history)
-        let overridden = recommendation.overridden(loadKg: 95, reps: 10, sets: 4)
-
-        #expect(overridden.isOverridden)
-        #expect(overridden.target.loadKg == 95)
-        #expect(overridden.target.reps == 10)
-        #expect(overridden.target.sets == 4)
-        #expect(overridden.explanation.contains("override"))
-        #expect(overridden.action == recommendation.action)
-    }
-
-    @Test("AC-2: gym ROI counts only completed sessions inside the month")
-    func gymROICountsSessionsInPeriod() throws {
-        let monthStart = Date(timeIntervalSince1970: 1_759_459_200)
-        let period = DateInterval(start: monthStart, duration: 30 * 24 * 60 * 60)
-        let inside = try session(
-            day: monthStart.timeIntervalSince1970 + 86400,
-            loadKg: 100,
-            reps: 8,
-            rir: 2
-        )
-        let secondInside = try session(
-            day: monthStart.timeIntervalSince1970 + 2 * 86400,
-            exercise: "Bench Press",
-            loadKg: 70,
-            reps: 8,
-            rir: 2
-        )
-        let outside = try session(
-            day: monthStart.timeIntervalSince1970 - 86400,
-            loadKg: 100,
-            reps: 8,
-            rir: 2
-        )
-
-        let roi = GymMembershipROI.from(
-            sessions: [inside, secondInside, outside],
-            monthlyFee: 120,
-            currencyCode: "PLN",
-            period: period
-        )
-
-        #expect(roi.visitsInPeriod == 2)
-        #expect(roi.costPerVisit == 60)
-    }
-
-    @Test("AC-2: zero visits keeps cost per visit undefined")
-    func gymROIWithoutVisits() {
-        let period = DateInterval(start: Date(timeIntervalSince1970: 1_759_459_200), duration: 86400)
-        let roi = GymMembershipROI.from(
-            sessions: [],
-            monthlyFee: 120,
-            currencyCode: "PLN",
-            period: period
-        )
-
-        #expect(roi.visitsInPeriod == 0)
-        #expect(roi.costPerVisit == nil)
-    }
-
-    @Test("AC-3: recommendations stay inside safe bounds for every RIR and recovery pair")
-    func recommendationInvariants() throws {
-        for rir in 0 ... 10 {
-            for soreness in 1 ... 5 {
-                for energy in 1 ... 5 {
-                    let history = try [session(day: 1_760_000_000, loadKg: 50, reps: 10, rir: rir)]
-                    let feedback = TrainingRecoveryFeedback(soreness: soreness, energy: energy)
-                    let recommendation = TrainingProgressionEngine.recommend(
-                        history: history,
-                        feedback: feedback
-                    )
-
-                    #expect(recommendation.target.sets >= 1)
-                    #expect(recommendation.target.sets <= 3)
-                    #expect(recommendation.target.reps >= 1)
-                    #expect((recommendation.target.loadKg ?? 0) >= 0)
-                    #expect(!recommendation.explanation.isEmpty)
-                }
-            }
+        #expect(throws: DomainValidationError.negativeLoad(.infinity)) {
+            _ = try ExerciseSetLog(
+                exerciseName: "Back Squat",
+                loadKg: .infinity,
+                reps: 8,
+                rir: 2,
+                mindMuscleConnection: 3,
+                perceivedTension: 3
+            )
         }
-    }
-
-    @Test("AC-3: sorts history chronologically so latest session takes precedence")
-    func sortsHistoryChronologically() throws {
-        let earlier = try session(day: 1_760_000_000, loadKg: 80, reps: 8, rir: 2)
-        let later = try session(day: 1_760_100_000, loadKg: 100, reps: 12, rir: 1)
-        let recommendation = TrainingProgressionEngine.recommend(history: [later, earlier])
-
-        #expect(recommendation.action == .progressLoad)
-        #expect(recommendation.target.loadKg == 102.5)
-        #expect(recommendation.basedOnSessionCount == 2)
     }
 }

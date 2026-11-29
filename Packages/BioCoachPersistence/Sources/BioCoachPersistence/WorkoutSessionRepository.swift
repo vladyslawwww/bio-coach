@@ -28,7 +28,7 @@ public actor InMemoryWorkoutSessionRepository: WorkoutSessionRepositoryProtocol 
     }
 
     public func fetchAll() async throws -> [WorkoutSession] {
-        storage.values.sorted { $0.startedAt < $1.startedAt }
+        storage.values.sorted(by: WorkoutSession.chronologicalOrder)
     }
 
     public func delete(id: UUID) async throws {

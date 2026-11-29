@@ -1,3 +1,5 @@
+public import Foundation
+
 /// Subjective recovery feedback captured before a strength session.
 public struct TrainingRecoveryFeedback: Codable, Equatable, Sendable {
     /// Soreness rating from 1 (fresh) to 5 (very sore).
@@ -42,7 +44,7 @@ public struct TrainingSetTarget: Codable, Equatable, Sendable {
     public let sets: Int
 
     public init(loadKg: Double?, reps: Int, sets: Int) {
-        self.loadKg = loadKg.map { max(0, $0) }
+        self.loadKg = loadKg.map { $0.isFinite ? max(0, $0) : 0 }
         self.reps = max(1, reps)
         self.sets = max(1, sets)
     }
@@ -76,13 +78,54 @@ public struct TrainingRecommendation: Codable, Equatable, Sendable {
     /// Applies the user's own target while keeping the original deterministic reasoning visible.
     public func overridden(loadKg: Double?, reps: Int, sets: Int) -> Self {
         let note = "You set your own target for this session, so this override is kept as chosen."
+        let combinedExplanation = explanation.contains(note) ? explanation : "\(explanation) \(note)"
         return Self(
             exerciseName: exerciseName,
             action: action,
             target: TrainingSetTarget(loadKg: loadKg, reps: reps, sets: sets),
-            explanation: "\(explanation) \(note)",
+            explanation: combinedExplanation,
             basedOnSessionCount: basedOnSessionCount,
             isOverridden: true
+        )
+    }
+}
+
+/// Persisted next-session plan retained across screen re-entry until a new workout replaces it.
+public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
+    public let lastSessionID: UUID?
+    public let feedback: TrainingRecoveryFeedback
+    public let recommendation: TrainingRecommendation
+    public let isSuggestionKept: Bool
+
+    public init(
+        lastSessionID: UUID?,
+        feedback: TrainingRecoveryFeedback,
+        recommendation: TrainingRecommendation,
+        isSuggestionKept: Bool = false
+    ) {
+        self.lastSessionID = lastSessionID
+        self.feedback = feedback
+        self.recommendation = recommendation
+        self.isSuggestionKept = isSuggestionKept
+    }
+}
+
+public extension GymMembershipROI {
+    /// Counts completed sessions inside the half-open interval `[period.start, period.end)`
+    /// and derives cost per visit.
+    static func from(
+        sessions: [WorkoutSession],
+        monthlyFee: Double,
+        currencyCode: String,
+        period: DateInterval
+    ) -> GymMembershipROI {
+        let visits = sessions.count(where: { session in
+            session.startedAt >= period.start && session.startedAt < period.end
+        })
+        return GymMembershipROI(
+            monthlyFee: monthlyFee,
+            currencyCode: currencyCode,
+            visitsInPeriod: visits
         )
     }
 }

@@ -21,7 +21,7 @@ public actor FileWorkoutSessionRepository: WorkoutSessionRepositoryProtocol {
     }
 
     public func fetchAll() throws -> [WorkoutSession] {
-        try read().sorted { $0.startedAt < $1.startedAt }
+        try read().sorted(by: WorkoutSession.chronologicalOrder)
     }
 
     public func delete(id: UUID) throws {

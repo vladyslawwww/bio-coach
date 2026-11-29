@@ -1,80 +1,60 @@
 import BioCoachDomain
 import BioCoachPersistence
 import Foundation
-import OSLog
 import SwiftUI
 
-/// View model for logging strength sessions and explaining the next-session target.
+/// Thin SwiftUI ObservableObject adapter over `TrainingSessionCoordinator`.
 @MainActor
 final class TrainingSessionStore: ObservableObject {
-    enum Mode: Equatable {
-        case live
-        case offline
-        case error
-    }
-
-    @Published private(set) var mode: Mode
-    @Published var isActive = false
-    @Published private(set) var isMinimumViableSession = false
-    @Published var sets: [ExerciseSetLog] = []
-    @Published var editingSetID: UUID?
-    @Published private(set) var history: [WorkoutSession] = []
-    @Published private(set) var finishedSession: WorkoutSession?
-    @Published var recommendation: TrainingRecommendation?
-    @Published var isOverriding = false
-    @Published var isSuggestionKept = false
-    @Published var validationMessage: String?
-
-    @Published var exerciseName = "Back Squat"
-    @Published var loadKg: Double = 60
-    @Published var reps = 8
-    @Published var rir = 2
-    @Published var mindMuscleConnection = 3
-    @Published var perceivedTension = 3
-    @Published var soreness = 2
-    @Published var energy = 4
-    @Published var overrideLoadKg: Double = 0
-    @Published var overrideReps = 8
-    @Published var monthlyFee: Double = 0
-
     static let localRepository = FileWorkoutSessionRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/workouts.json")
     )
+    private static let localPlanRepository = FileTrainingPlanRepository(
+        file: URL.applicationSupportDirectory.appending(path: "BioCoach/training-plan.json")
+    )
 
-    private let repository: any WorkoutSessionRepositoryProtocol
-    private let logger = Logger(subsystem: "dev.biocoach.ios", category: "training")
-    private var startedAt = Date()
-    private var sessionID = UUID()
-    private var isSaving = false
-    var deletedSet: (set: ExerciseSetLog, index: Int)?
+    private let coordinator: TrainingSessionCoordinator
 
     init(
         scenario: AppLaunchScenario = .training,
-        repository: (any WorkoutSessionRepositoryProtocol)? = nil
+        repository: (any WorkoutSessionRepositoryProtocol)? = nil,
+        planRepository: (any TrainingPlanRepositoryProtocol)? = nil
     ) {
-        if let repository {
-            self.repository = repository
+        let resolvedRepo: any WorkoutSessionRepositoryProtocol = if let repository {
+            repository
         } else if scenario == .empty {
-            self.repository = Self.localRepository
+            Self.localRepository
         } else {
-            self.repository = InMemoryWorkoutSessionRepository()
+            InMemoryWorkoutSessionRepository()
         }
-        switch scenario {
+        let resolvedPlanRepo: any TrainingPlanRepositoryProtocol = if let planRepository {
+            planRepository
+        } else if scenario == .empty {
+            Self.localPlanRepository
+        } else {
+            InMemoryTrainingPlanRepository()
+        }
+        let initialMode: TrainingScreenMode = switch scenario {
         case .trainingOffline:
-            mode = .offline
+            .offline
         case .trainingError:
-            mode = .error
+            .error
         default:
-            mode = .live
+            .live
+        }
+        coordinator = TrainingSessionCoordinator(
+            mode: initialMode,
+            repository: resolvedRepo,
+            planRepository: resolvedPlanRepo
+        )
+        coordinator.onStateWillChange = { [weak self] in
+            self?.objectWillChange.send()
         }
     }
 
-    var feedback: TrainingRecoveryFeedback {
-        TrainingRecoveryFeedback(soreness: soreness, energy: energy)
-    }
-
-    var canUndoDelete: Bool {
-        deletedSet != nil
+    var state: TrainingSessionState {
+        get { coordinator.state }
+        set { coordinator.state = newValue }
     }
 
     var currencyCode: String {
@@ -82,101 +62,58 @@ final class TrainingSessionStore: ObservableObject {
     }
 
     var gymROI: GymMembershipROI {
-        let now = Date()
-        let period = Calendar.current.dateInterval(of: .month, for: now)
-            ?? DateInterval(start: now, duration: 86400)
-        return GymMembershipROI.from(
-            sessions: history,
-            monthlyFee: monthlyFee,
-            currencyCode: currencyCode,
-            period: period
-        )
+        state.gymROI(now: Date(), currencyCode: currencyCode)
     }
 
     func loadHistory() async {
-        guard mode != .error else {
-            return
-        }
-        do {
-            history = try await repository.fetchAll()
-            refreshRecommendationFromHistory()
-        } catch {
-            logger.error("Training history load failed: \(error.localizedDescription, privacy: .public)")
-            mode = .error
-        }
+        await coordinator.loadHistory()
     }
 
     func retry() async {
-        mode = .live
-        recommendation = nil
-        await loadHistory()
+        await coordinator.retry()
     }
 
     func startWorkout(isMinimumViableSession: Bool) {
-        sessionID = UUID()
-        sets = []
-        editingSetID = nil
-        deletedSet = nil
-        finishedSession = nil
-        recommendation = nil
-        isSuggestionKept = false
-        isOverriding = false
-        validationMessage = nil
-        startedAt = Date()
-        self.isMinimumViableSession = isMinimumViableSession
-        isActive = true
+        coordinator.startWorkout(isMinimumViableSession: isMinimumViableSession)
+    }
+
+    func logSet() {
+        coordinator.logSet()
+    }
+
+    func editSet(_ set: ExerciseSetLog) {
+        coordinator.editSet(set)
+    }
+
+    func deleteSet(_ set: ExerciseSetLog) {
+        coordinator.deleteSet(set)
+    }
+
+    func undoDelete() {
+        coordinator.undoDelete()
     }
 
     func finishWorkout() async {
-        guard isActive, !sets.isEmpty, !isSaving else {
-            return
-        }
-        isSaving = true
-        defer { isSaving = false }
-        let session = WorkoutSession(
-            id: sessionID,
-            startedAt: startedAt,
-            durationMinutes: elapsedMinutes(),
-            sets: sets,
-            isMinimumViableSession: isMinimumViableSession,
-            source: .manualEntry
-        )
-        do {
-            try await repository.upsert(session)
-            history = try await repository.fetchAll()
-            let exercise = sets.first?.exerciseName
-            recommendation = TrainingProgressionEngine.recommend(
-                history: history,
-                exerciseName: exercise,
-                feedback: feedback,
-                isMinimumViableSession: isMinimumViableSession
-            )
-            syncOverrideDefaults()
-            finishedSession = session
-            isActive = false
-            sets = []
-            editingSetID = nil
-            deletedSet = nil
-            isOverriding = false
-            validationMessage = nil
-        } catch {
-            logger.error("Training session save failed: \(error.localizedDescription, privacy: .public)")
-            validationMessage = "Could not save the session. Your sets are still here."
-        }
+        await coordinator.finishWorkout()
     }
 
     func discardWorkout() {
-        isActive = false
-        sets = []
-        editingSetID = nil
-        deletedSet = nil
-        finishedSession = nil
-        validationMessage = nil
-        isOverriding = false
-        isSuggestionKept = false
+        coordinator.discardWorkout()
     }
 
-    private func elapsedMinutes() -> Int {
-        max(1, Int(Date().timeIntervalSince(startedAt) / 60))
+    func beginOverride() {
+        coordinator.beginOverride()
+    }
+
+    func applyOverride() async {
+        await coordinator.applyOverride()
+    }
+
+    func cancelOverride() {
+        coordinator.cancelOverride()
+    }
+
+    func keepSuggestion() async {
+        await coordinator.keepSuggestion()
     }
 }

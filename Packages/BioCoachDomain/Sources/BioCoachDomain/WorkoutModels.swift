@@ -34,7 +34,7 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
         guard !exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw DomainValidationError.emptyExerciseName
         }
-        guard loadKg >= 0 else {
+        guard loadKg.isFinite, loadKg >= 0 else {
             throw DomainValidationError.negativeLoad(loadKg)
         }
         guard reps > 0 else {
@@ -117,6 +117,11 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         }
         let total = sets.reduce(0.0) { $0 + $1.stimulusQuality }
         return total / Double(sets.count)
+    }
+
+    /// Strict chronological ordering with deterministic UUID tie-break for equal start times.
+    public static func chronologicalOrder(_ lhs: Self, _ rhs: Self) -> Bool {
+        (lhs.startedAt, lhs.id.uuidString) < (rhs.startedAt, rhs.id.uuidString)
     }
 }
 

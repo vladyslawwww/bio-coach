@@ -29,12 +29,16 @@ jobs:
           ./scripts/check-agent-config.sh
           ./scripts/context-budget.sh
 
-      - name: Monorepo DAG, cycle check, symbol uniqueness, feature map & generated docs drift
+      - name: Monorepo DAG, cycle check, symbol uniqueness, feature map, docs drift, security & briefs
         run: |
           ./scripts/arch-check.sh
           ./scripts/symbol-check.sh
           ./scripts/verify-feature-map.sh
           ./scripts/gen-docs.sh --check
+          ./scripts/model-router.sh --verify
+          ./scripts/security-scan.sh
+          ./scripts/docs-freshness.sh
+          ./scripts/publish-brief.sh --check
 
       - name: Unslop check
         run: ./scripts/unslop-check.sh --repo

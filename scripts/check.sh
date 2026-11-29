@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Master deterministic verification gate for Bio-Coach (Agent Trust Pyramid Layers 1 + 2).
+# Master deterministic verification gate for Bio-Coach (100% local-to-CI parity).
 # Usage:
-#   ./scripts/check.sh --changed   (fast agent gate: config, context-budget, arch+cycles, symbol-check, unslop, format, lint, typecheck, tests)
-#   ./scripts/check.sh --all       (full CI gate: adds perf-gate, code-metrics, formal-verify, mutation-test, xcodegen)
+#   ./scripts/check.sh --changed   (fast local gate: config, budget, arch, symbols, security, freshness, briefs, hierarchy, unslop, format, lint, typecheck, tests)
+#   ./scripts/check.sh --all       (full CI pyramid: adds perf-gate, code-metrics, formal-verify, mutation-test, xcodegen)
 #   VERBOSE=1 ./scripts/check.sh --all
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
@@ -28,6 +28,10 @@ run_silent_check "arch-check" "$REPO_ROOT/scripts/arch-check.sh"
 run_silent_check "symbol-check" "$REPO_ROOT/scripts/symbol-check.sh"
 run_silent_check "feature-map" "$REPO_ROOT/scripts/verify-feature-map.sh"
 run_silent_check "docs-drift" "$REPO_ROOT/scripts/gen-docs.sh" --check
+run_silent_check "model-hierarchy" "$REPO_ROOT/scripts/model-router.sh" --verify
+run_silent_check "security-scan" "$REPO_ROOT/scripts/security-scan.sh"
+run_silent_check "docs-freshness" "$REPO_ROOT/scripts/docs-freshness.sh"
+run_silent_check "html-briefs" "$REPO_ROOT/scripts/publish-brief.sh" --check
 run_silent_check "unslop" "$REPO_ROOT/scripts/unslop-check.sh" --repo
 run_silent_check "swiftformat" "$REPO_ROOT/scripts/format.sh" --check
 run_silent_check "swiftlint" "$REPO_ROOT/scripts/lint.sh"

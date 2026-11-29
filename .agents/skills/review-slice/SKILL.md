@@ -5,7 +5,7 @@ description: Zero-trust adversarial cross-model reviewer for vertical-slice PRs.
 
 # Review slice (zero-trust adversarial cross-model code review)
 
-Human developers never inspect code or PRs ([ADR-0006](../../docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md)). You are the last line of defense before a slice merges into the feature branch (`feat/issue-<N>-<slug>`).
+Human developers never inspect code or PRs ([ADR-0006](../../../docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md)). You are the last line of defense before a slice merges into the feature branch (`feat/issue-<N>-<slug>`).
 
 ## Non-negotiable rules
 

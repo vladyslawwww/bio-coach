@@ -1,0 +1,59 @@
+name: Auto-Queue Triage Router
+
+on:
+  issues:
+    types: [opened, edited, labeled, unlabeled]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: triage-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  route-to-queue:
+    name: Route issue to Triage or Implementation queue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Reconcile queue labels from live issue state
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: issue } = await github.rest.issues.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number
+            });
+            const body = issue.body || "";
+            const labels = (issue.labels || []).map(l => typeof l === "string" ? l : l.name);
+            const hasAC = /AC-\d+/i.test(body);
+            const hasGoal = /##\s*(Goal|Problem|Observed)/i.test(body);
+            const isReady = hasAC && hasGoal && labels.includes("status:ready") && !labels.includes("status:needs-info");
+
+            const desired = isReady ? "queue:implementation" : "queue:triage";
+            const undesired = isReady ? "queue:triage" : "queue:implementation";
+
+            if (!labels.includes(desired)) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: [desired]
+              });
+            }
+            if (labels.includes(undesired)) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  name: undesired
+                });
+              } catch (err) {
+                if (!err || err.status !== 404) {
+                  throw err;
+                }
+              }
+            }

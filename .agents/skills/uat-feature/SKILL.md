@@ -5,7 +5,7 @@ description: Independent multi-level feature UAT reviewer. Runs after all slices
 
 # UAT feature (independent multi-level verification and real-app sweep)
 
-Run after ALL child slices have merged into the feature integration branch `feat/issue-<N>-<slug>` and before merging into `develop` ([ADR-0006](../../docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md)).
+Run after ALL child slices have merged into the feature integration branch `feat/issue-<N>-<slug>` and before merging into `develop` ([ADR-0006](../../../docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md)).
 
 ## Non-negotiable rules
 

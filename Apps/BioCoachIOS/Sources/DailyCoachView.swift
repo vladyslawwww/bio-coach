@@ -73,15 +73,35 @@ struct DailyCoachView: View {
         defer { isGenerating = false }
         modelStatus = nil
         #if canImport(FoundationModels)
-            if #available(iOS 26, *), SystemLanguageModel.default.isAvailable {
-                await explainOnDevice()
-                return
+            if #available(iOS 26, *) {
+                switch SystemLanguageModel.default.availability {
+                case .available:
+                    await explainOnDevice()
+                    return
+                case let .unavailable(reason):
+                    modelStatus = foundationModelsStatus(for: reason)
+                    return
+                }
             }
         #endif
         modelStatus = "On-device explanations need Apple Intelligence. Your next action is above."
     }
 
     #if canImport(FoundationModels)
+        @available(iOS 26, *)
+        private func foundationModelsStatus(
+            for reason: SystemLanguageModel.Availability.UnavailableReason
+        ) -> String {
+            switch reason {
+            case .deviceNotEligible:
+                "This device cannot run Apple Intelligence. Your next action is above."
+            case .appleIntelligenceNotEnabled:
+                "Turn on Apple Intelligence and download it in Settings → Apple Intelligence & Siri."
+            case .modelNotReady:
+                "The Apple Intelligence model is still downloading or preparing. Try again later."
+            }
+        }
+
         @available(iOS 26, *)
         private func explainOnDevice() async {
             do {

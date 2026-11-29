@@ -50,7 +50,13 @@ struct TrainingView: View {
         }
         if store.state.draft.isActive {
             TrainingWorkoutEditorView(store: store)
-            Section { RestTimerView() }
+            Section {
+                RestTimerView(
+                    timer: store.state.restTimer,
+                    start: { store.startRestTimer(duration: 90) },
+                    skip: { store.skipRestTimer() }
+                )
+            }
         } else {
             if !store.state.isOverriding {
                 startSection

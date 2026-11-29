@@ -7,6 +7,7 @@ import OSLog
 public final class TrainingSessionCoordinator {
     public var state: TrainingSessionState {
         willSet { onStateWillChange?() }
+        didSet { persistActiveDraft() }
     }
 
     public var onStateWillChange: (() -> Void)?
@@ -15,6 +16,7 @@ public final class TrainingSessionCoordinator {
 
     let repository: any WorkoutSessionRepositoryProtocol
     let planRepository: any TrainingPlanRepositoryProtocol
+    private let draftRepository: any TrainingDraftRepositoryProtocol
     let logger = Logger(subsystem: "dev.biocoach.persistence", category: "training")
     private let now: @Sendable () -> Date
     private let makeID: @Sendable () -> UUID
@@ -27,12 +29,14 @@ public final class TrainingSessionCoordinator {
         mode: TrainingScreenMode = .live,
         repository: any WorkoutSessionRepositoryProtocol = InMemoryWorkoutSessionRepository(),
         planRepository: any TrainingPlanRepositoryProtocol = InMemoryTrainingPlanRepository(),
+        draftRepository: any TrainingDraftRepositoryProtocol = InMemoryTrainingDraftRepository(),
         now: @escaping @Sendable () -> Date = Date.init,
         makeID: @escaping @Sendable () -> UUID = UUID.init
     ) {
         state = TrainingSessionState(mode: mode)
         self.repository = repository
         self.planRepository = planRepository
+        self.draftRepository = draftRepository
         self.now = now
         self.makeID = makeID
         startedAt = now()
@@ -69,6 +73,44 @@ public final class TrainingSessionCoordinator {
         state.isOverriding = false
         state.validationMessage = nil
         state.refreshNotice = nil
+    }
+
+    public func startRestTimer(duration: TimeInterval) {
+        state.restTimer = .started(duration: duration, at: now())
+    }
+
+    public func skipRestTimer() {
+        state.restTimer = nil
+    }
+
+    func restoreActiveDraft() {
+        do {
+            guard let snapshot = try draftRepository.load() else { return }
+            sessionID = snapshot.sessionID
+            startedAt = snapshot.startedAt
+            state.draft = snapshot.draft
+            state.restTimer = snapshot.restTimer
+        } catch {
+            logger.error("Training draft restore failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func persistActiveDraft() {
+        do {
+            guard state.draft.isActive else {
+                guard hasLoadedHistory else { return }
+                try draftRepository.clear()
+                return
+            }
+            try draftRepository.save(TrainingDraftSnapshot(
+                draft: state.draft,
+                restTimer: state.restTimer,
+                sessionID: sessionID,
+                startedAt: startedAt
+            ))
+        } catch {
+            logger.error("Training draft persistence failed: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     public func logSet() {

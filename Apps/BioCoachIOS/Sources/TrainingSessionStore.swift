@@ -12,13 +12,17 @@ final class TrainingSessionStore: ObservableObject {
     private static let localPlanRepository = FileTrainingPlanRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/training-plan.json")
     )
+    private static let localDraftRepository = FileTrainingDraftRepository(
+        file: URL.applicationSupportDirectory.appending(path: "BioCoach/active-training-draft.json")
+    )
 
     private let coordinator: TrainingSessionCoordinator
 
     init(
         scenario: AppLaunchScenario = .training,
         repository: (any WorkoutSessionRepositoryProtocol)? = nil,
-        planRepository: (any TrainingPlanRepositoryProtocol)? = nil
+        planRepository: (any TrainingPlanRepositoryProtocol)? = nil,
+        draftRepository: (any TrainingDraftRepositoryProtocol)? = nil
     ) {
         let resolvedRepo: any WorkoutSessionRepositoryProtocol = if let repository {
             repository
@@ -34,6 +38,13 @@ final class TrainingSessionStore: ObservableObject {
         } else {
             InMemoryTrainingPlanRepository()
         }
+        let resolvedDraftRepo: any TrainingDraftRepositoryProtocol = if let draftRepository {
+            draftRepository
+        } else if scenario == .empty {
+            Self.localDraftRepository
+        } else {
+            InMemoryTrainingDraftRepository()
+        }
         let initialMode: TrainingScreenMode = switch scenario {
         case .trainingOffline:
             .offline
@@ -45,7 +56,8 @@ final class TrainingSessionStore: ObservableObject {
         coordinator = TrainingSessionCoordinator(
             mode: initialMode,
             repository: resolvedRepo,
-            planRepository: resolvedPlanRepo
+            planRepository: resolvedPlanRepo,
+            draftRepository: resolvedDraftRepo
         )
         coordinator.onStateWillChange = { [weak self] in
             self?.objectWillChange.send()
@@ -76,6 +88,14 @@ final class TrainingSessionStore: ObservableObject {
 
     func retry() async {
         await coordinator.retry()
+    }
+
+    func startRestTimer(duration: TimeInterval) {
+        coordinator.startRestTimer(duration: duration)
+    }
+
+    func skipRestTimer() {
+        coordinator.skipRestTimer()
     }
 
     func startWorkout(isMinimumViableSession: Bool) {

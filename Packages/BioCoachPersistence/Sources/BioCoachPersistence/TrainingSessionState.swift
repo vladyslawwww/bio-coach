@@ -12,6 +12,7 @@ public enum TrainingScreenMode: Equatable, Sendable {
 public struct TrainingSessionState: Equatable, Sendable {
     public var mode: TrainingScreenMode
     public var draft: TrainingDraftState
+    public var restTimer: RestTimer?
     public var history: [WorkoutSession]
     public var finishedSession: WorkoutSession?
     public var recommendation: TrainingRecommendation?
@@ -29,6 +30,7 @@ public struct TrainingSessionState: Equatable, Sendable {
     public init(
         mode: TrainingScreenMode = .live,
         draft: TrainingDraftState = TrainingDraftState(),
+        restTimer: RestTimer? = nil,
         history: [WorkoutSession] = [],
         finishedSession: WorkoutSession? = nil,
         recommendation: TrainingRecommendation? = nil,
@@ -45,6 +47,7 @@ public struct TrainingSessionState: Equatable, Sendable {
     ) {
         self.mode = mode
         self.draft = draft
+        self.restTimer = restTimer
         self.history = history
         self.finishedSession = finishedSession
         self.recommendation = recommendation

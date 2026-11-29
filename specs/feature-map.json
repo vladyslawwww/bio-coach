@@ -462,7 +462,7 @@
             "biocoach.training.restRemaining",
             "biocoach.training.restStart"
           ],
-          "expectation": "Full workout editor accepts gym-visit flag, load, reps, RIR, MMC, and tension with no logged set yet."
+          "expectation": "Full workout editor accepts gym-visit flag, load, reps, RIR, MMC, and tension; after dismissal and full relaunch, those values and the rest countdown resume from persisted state and deadline."
         },
         {
           "id": "activeMVS",

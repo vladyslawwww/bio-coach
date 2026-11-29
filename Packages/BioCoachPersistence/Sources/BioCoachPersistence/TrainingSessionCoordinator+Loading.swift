@@ -19,6 +19,7 @@ public extension TrainingSessionCoordinator {
             }
             do {
                 let fetched = try await repository.fetchAll()
+                restoreActiveDraft()
                 guard !state.isSaving else {
                     return
                 }

@@ -3,7 +3,7 @@ import Foundation
 
 extension HealthStore {
     func loadFitatuHistory() async {
-        guard sourceConnections.shouldSyncFitatu, let nutritionRepository else { return }
+        guard let nutritionRepository else { return }
         do {
             csvSnapshots = try await nutritionRepository.fetchAll()
         } catch {

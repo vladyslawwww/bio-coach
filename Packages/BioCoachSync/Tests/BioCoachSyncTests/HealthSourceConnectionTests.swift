@@ -178,6 +178,41 @@ struct HealthSourceConnectionTests {
         #expect(try await reopened.loadState().isConnected(.appleHealth))
     }
 
+    @Test("A disconnect invalidates an in-flight fetch and retry gets a fresh generation")
+    func fetchGenerationInvalidatesStaleResults() {
+        var generation = HealthSyncGeneration()
+        let inFlight = generation.beginRequest()
+        #expect(generation.accepts(inFlight))
+
+        generation.invalidate()
+        #expect(!generation.accepts(inFlight))
+
+        let retry = generation.beginRequest()
+        #expect(generation.accepts(retry))
+        #expect(retry != inFlight)
+    }
+
+    @Test("A transient synthetic sync error recovers on retry")
+    func syntheticSyncRecoversAfterFailure() async throws {
+        let sample = appleHealthSnapshot(id: "2026-11-29", source: .appleHealth)
+        let source = FakeHealthKitDataSource(
+            initialStatus: .requestCompleted,
+            snapshots: [sample],
+            simulatedError: .queryFailed("temporary"),
+            clearErrorAfterFailure: true
+        )
+        let start = day.addingTimeInterval(-1)
+        let end = day.addingTimeInterval(1)
+
+        do {
+            _ = try await source.fetchSnapshots(from: start, to: end)
+            Issue.record("The first sync should surface its synthetic transient failure.")
+        } catch let error as HealthSyncError {
+            #expect(error == .queryFailed("temporary"))
+        }
+        #expect(try await source.fetchSnapshots(from: start, to: end) == [sample])
+    }
+
     // MARK: - Synthetic builders
 
     private func appleHealthSnapshot(id: String, source: DataSourceKind) -> DailyHealthSnapshot {

@@ -20,6 +20,9 @@ extension HealthStore {
             nutritionRepository: ImportedNutritionRepository(
                 file: URL.applicationSupportDirectory.appending(path: "BioCoach/imported-nutrition.json")
             ),
+            importedHealthRepository: ImportedHealthSnapshotRepository(
+                file: URL.applicationSupportDirectory.appending(path: "BioCoach/imported-health.json")
+            ),
             sourceConnectionStore: FileHealthSourceConnectionStore(
                 file: URL.applicationSupportDirectory.appending(path: "BioCoach/source-connections.json")
             )

@@ -21,11 +21,15 @@ final class HealthStore {
     let now: @Sendable () -> Date
 
     var importedByDayId: [String: DailyHealthSnapshot]
+    var fitatuHealthKitByDayId: [String: DailyHealthSnapshot] = [:]
     var manualByDayId: [String: DailyHealthSnapshot]
     let nutritionRepository: ImportedNutritionRepository?
+    let importedHealthRepository: ImportedHealthSnapshotRepository?
     var csvSnapshots: [DailyHealthSnapshot] = []
     var hasLoadedInitialData = false
     private var deletedManualBackup: DailyHealthSnapshot?
+    var healthFetchGeneration = HealthSyncGeneration()
+    var removingHealthSources: Set<HealthSource> = []
 
     /// App-level source connection state. Disconnecting stops new sync; retained records are preserved.
     var sourceConnections: HealthSourceConnectionState
@@ -41,6 +45,7 @@ final class HealthStore {
         initialManualSnapshots: [DailyHealthSnapshot] = [],
         initialBannerMessage: String? = nil,
         nutritionRepository: ImportedNutritionRepository? = nil,
+        importedHealthRepository: ImportedHealthSnapshotRepository? = nil,
         sourceConnectionStore: any HealthSourceConnectionStoreProtocol =
             InMemoryHealthSourceConnectionStore(),
         initialSourceConnections: HealthSourceConnectionState = .connected
@@ -50,6 +55,7 @@ final class HealthStore {
         self.calendar = calendar
         self.now = now
         self.nutritionRepository = nutritionRepository
+        self.importedHealthRepository = importedHealthRepository
         authStatus = initialAuthStatus
         bannerMessage = initialBannerMessage
         importedByDayId = Dictionary(uniqueKeysWithValues: initialImportedSnapshots.map { ($0.id, $0) })
@@ -95,9 +101,7 @@ final class HealthStore {
         case .appleHealth:
             importedByDayId.count
         case .fitatu:
-            csvSnapshots.count + importedByDayId.values.filter { snapshot in
-                snapshot.nutrition.map { HealthSourceSyncPolicy.isFitatu($0.source) } == true
-            }.count
+            csvSnapshots.count + fitatuHealthKitByDayId.count
         }
     }
 
@@ -157,7 +161,9 @@ final class HealthStore {
 
     func rebuildSnapshots() {
         let combined = Array(importedByDayId.values) + Array(manualByDayId.values)
-        snapshots = HealthSnapshotMerger().merge(combined + csvSnapshots)
+        snapshots = HealthSnapshotMerger().merge(
+            combined + Array(fitatuHealthKitByDayId.values) + csvSnapshots
+        )
         todaySnapshot = snapshots.first { $0.id == currentDayId }
     }
 

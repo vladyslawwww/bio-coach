@@ -36,6 +36,31 @@ public enum HealthSource: String, Codable, Sendable, CaseIterable, Identifiable 
     }
 }
 
+/// Invalidates snapshots from fetch requests that were in flight when source state changed.
+public struct HealthSyncGeneration: Sendable {
+    private var value: UInt64 = 0
+
+    public init() {}
+
+    public var current: UInt64 {
+        value
+    }
+
+    @discardableResult
+    public mutating func beginRequest() -> UInt64 {
+        value &+= 1
+        return value
+    }
+
+    public mutating func invalidate() {
+        value &+= 1
+    }
+
+    public func accepts(_ request: UInt64) -> Bool {
+        value == request
+    }
+}
+
 /// App-level source connection state. `manualEntry` is never a sync source and is unaffected.
 public struct HealthSourceConnectionState: Codable, Equatable, Sendable {
     /// Sources the user has disconnected. Records already imported are retained separately.

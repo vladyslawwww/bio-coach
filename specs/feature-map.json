@@ -288,7 +288,13 @@
         "biocoach.training.offlineBanner",
         "biocoach.training.errorBanner",
         "biocoach.training.retryButton",
-        "biocoach.training.sessionSaved"
+        "biocoach.training.sessionSaved",
+        "biocoach.training.restTimer.start",
+        "biocoach.training.restTimer.skip",
+        "biocoach.training.restTimer.restart",
+        "biocoach.training.restTimer.deadline",
+        "biocoach.training.restTimer.unavailable",
+        "biocoach.restTimer.liveActivity.deadline"
       ],
       "interactiveIDs": [
         "biocoach.training.startButton",
@@ -305,7 +311,10 @@
         "biocoach.training.overrideButton",
         "biocoach.training.applyOverrideButton",
         "biocoach.training.cancelOverrideButton",
-        "biocoach.training.retryButton"
+        "biocoach.training.retryButton",
+        "biocoach.training.restTimer.start",
+        "biocoach.training.restTimer.skip",
+        "biocoach.training.restTimer.restart"
       ],
       "states": [
         {
@@ -334,6 +343,26 @@
             "biocoach.training.discardButton"
           ],
           "expectation": "Full workout editor defaults Gym visit on and accepts load, reps, RIR, MMC, and tension."
+        },
+        {
+          "id": "restTimerIdle",
+          "scenario": "trainingRestTimer",
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.restTimer.start"
+          ],
+          "expectation": "An active workout exposes a one-tap rest timer start while Live Activity availability may vary."
+        },
+        {
+          "id": "restTimerRunning",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.restTimer.deadline",
+            "biocoach.training.restTimer.restart",
+            "biocoach.training.restTimer.skip"
+          ],
+          "expectation": "Starting a rest timer shows a live countdown and provides restart and skip actions."
         },
         {
           "id": "activeMVS",
@@ -2993,6 +3022,27 @@
           "action": "tap:biocoach.training.startMVSButton",
           "to": "activeMVS",
           "isReverseState": false
+        },
+        {
+          "id": "start-rest-timer",
+          "from": "restTimerIdle",
+          "action": "tap:biocoach.training.restTimer.start",
+          "to": "restTimerRunning",
+          "isReverseState": false
+        },
+        {
+          "id": "restart-rest-timer",
+          "from": "restTimerRunning",
+          "action": "tap:biocoach.training.restTimer.restart",
+          "to": "restTimerRunning",
+          "isReverseState": false
+        },
+        {
+          "id": "skip-rest-timer",
+          "from": "restTimerRunning",
+          "action": "tap:biocoach.training.restTimer.skip",
+          "to": "restTimerIdle",
+          "isReverseState": true
         },
         {
           "id": "toggle-home-from-active",

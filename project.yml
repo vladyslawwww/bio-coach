@@ -34,6 +34,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: BioCoach
         INFOPLIST_KEY_NSHealthShareUsageDescription: "BioCoach reads your workouts, sleep, steps, heart metrics, and Fitatu-synced nutrition from Apple Health to calculate your scores and surface health correlations."
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "BioCoach saves completed gym workouts and body metrics you log back to Apple Health."
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
@@ -48,6 +49,21 @@ targets:
         product: BioCoachCoach
       - package: BioCoachWorkspace
         product: BioCoachPersistence
+      - target: BioCoachRestTimerWidget
+        embed: true
+  BioCoachRestTimerWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Apps/BioCoachIOS/Sources/RestTimerLiveActivity.swift
+      - path: Apps/BioCoachIOS/Sources/RestTimerLiveActivityWidget.swift
+      - path: Apps/BioCoachIOS/WidgetExtension/RestTimerLiveActivityBundle.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios.RestTimerWidget
+        INFOPLIST_FILE: Apps/BioCoachIOS/WidgetExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
 
   BioCoachWatch:
     type: application

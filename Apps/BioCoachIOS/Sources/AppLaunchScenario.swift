@@ -14,6 +14,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case training
     case trainingOffline
     case trainingError
+    case trainingRestTimer
 
     static func current(arguments: [String] = ProcessInfo.processInfo.arguments) -> Self {
         #if DEBUG
@@ -32,7 +33,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var bannerMessage: String? {
         switch self {
-        case .empty, .populated, .training, .trainingOffline, .trainingError:
+        case .empty, .populated, .training, .trainingOffline, .trainingError, .trainingRestTimer:
             nil
         case .lateBedtimeAlert:
             "Bedtime after 23:00 raises next-day skip risk. Try a 22:15 wind-down."
@@ -47,7 +48,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var initialSnapshots: [DailyHealthSnapshot] {
         switch self {
-        case .empty, .error, .training, .trainingOffline, .trainingError:
+        case .empty, .error, .training, .trainingOffline, .trainingError, .trainingRestTimer:
             []
         case .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline:
             [Self.sampleSnapshot(lowEnergy: self == .adhdLowEnergy)]

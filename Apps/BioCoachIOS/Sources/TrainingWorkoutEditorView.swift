@@ -14,6 +14,7 @@ struct TrainingWorkoutEditorView: View {
     private var editorSection: some View {
         Section {
             editorStatusHeader
+            restTimerSection
             Toggle("Gym visit", isOn: $store.state.draft.isGymVisit)
                 .disabled(store.state.isSaving)
                 .accessibilityIdentifier(AccessibilityID.trainingGymVisitToggle)
@@ -23,6 +24,39 @@ struct TrainingWorkoutEditorView: View {
                 .accessibilityIdentifier(AccessibilityID.trainingExerciseField)
             setMetricSteppers
             editorActionButtons
+        }
+    }
+
+    @ViewBuilder
+    private var restTimerSection: some View {
+        if !store.restTimerLiveActivityAvailable {
+            Text("Live Activity unavailable. The in-app timer still works.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier(AccessibilityID.trainingRestTimerUnavailable)
+        }
+        if let deadline = store.state.restTimer.deadline {
+            LabeledContent("Rest timer") {
+                Text(deadline, style: .timer)
+                    .monospacedDigit()
+            }
+            .accessibilityIdentifier(AccessibilityID.trainingRestTimerDeadline)
+            HStack {
+                Button("Restart") {
+                    store.restartRestTimer()
+                }
+                .accessibilityIdentifier(AccessibilityID.trainingRestTimerRestart)
+                Button("Skip", role: .destructive) {
+                    store.skipRestTimer()
+                }
+                .accessibilityIdentifier(AccessibilityID.trainingRestTimerSkip)
+            }
+        } else {
+            Button("Start Rest Timer") {
+                store.startRestTimer()
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier(AccessibilityID.trainingRestTimerStart)
         }
     }
 

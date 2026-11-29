@@ -1,108 +1,311 @@
+import BioCoachAnalytics
 import BioCoachDomain
 import BioCoachSync
 import Foundation
 import Testing
 
-@Suite("BioCoachSync Calendar Tests")
+private actor StubEventKitStoreAdapter: EventKitStoreAdapterProtocol {
+    private var status: CalendarPermissionStatus
+    private let grantOnRequest: Bool
+    private let calendars: [CalendarSourceInfo]
+    private let events: [CalendarBusyWindow]
+    private(set) var fetchEventsCallCount = 0
+
+    init(
+        status: CalendarPermissionStatus,
+        grantOnRequest: Bool = true,
+        calendars: [CalendarSourceInfo] = [],
+        events: [CalendarBusyWindow] = []
+    ) {
+        self.status = status
+        self.grantOnRequest = grantOnRequest
+        self.calendars = calendars
+        self.events = events
+    }
+
+    func authorizationStatus() async -> CalendarPermissionStatus {
+        status
+    }
+
+    func requestFullAccess() async throws -> Bool {
+        if status == .notDetermined {
+            status = grantOnRequest ? .authorized : .denied
+        }
+        return status == .authorized
+    }
+
+    func fetchCalendars() async -> [CalendarSourceInfo] {
+        calendars
+    }
+
+    func fetchEvents(
+        calendarIds: Set<String>,
+        startDate _: Date,
+        endDate _: Date
+    ) async -> [CalendarBusyWindow] {
+        fetchEventsCallCount += 1
+        return events.filter { calendarIds.contains($0.calendarId) }
+    }
+}
+
+@Suite("BioCoachSync Calendar Coordinator & EventKit Seam Tests")
 struct CalendarSyncTests {
-    private let day = Date(timeIntervalSince1970: 1_760_000_000)
+    private let baseDay = Date(timeIntervalSince1970: 1_760_000_000)
+    private let planner = CalendarSlotPlanner()
 
-    @Test("AC-1: InMemoryCalendarDataSource handles permission flow from notDetermined to authorized")
-    func handlesPermissionFlow() async throws {
-        let source = InMemoryCalendarDataSource(status: .notDetermined)
-        let initialStatus = await source.permissionStatus()
-        #expect(initialStatus == .notDetermined)
-
-        let granted = try await source.requestAccess()
-        #expect(granted)
-
-        let finalStatus = await source.permissionStatus()
-        #expect(finalStatus == .authorized)
+    private func utcTime(hour: Int, minute: Int = 0) -> Date {
+        planner.resolveLocalTime(hour: hour, minute: minute, on: baseDay, timeZoneIdentifier: "UTC")
     }
 
-    @Test("AC-1: Calendar fetch throws permissionDenied when unauthorized")
-    func rejectsFetchWhenDenied() async {
-        let source = InMemoryCalendarDataSource(status: .denied)
-
-        await #expect(throws: CalendarSyncError.permissionDenied) {
-            _ = try await source.fetchCalendars()
-        }
-
-        await #expect(throws: CalendarSyncError.permissionDenied) {
-            _ = try await source.fetchBusyWindows(
-                calendarIds: ["cal-1"],
-                startDate: day,
-                endDate: day.addingTimeInterval(3600)
-            )
-        }
+    private func makeBoundaryEvents() throws -> [CalendarBusyWindow] {
+        try [
+            CalendarBusyWindow(
+                id: "touch-before",
+                calendarId: "work",
+                startDate: utcTime(hour: 6, minute: 0),
+                endDate: utcTime(hour: 6, minute: 45)
+            ),
+            CalendarBusyWindow(
+                id: "buffer-cross-start",
+                calendarId: "work",
+                startDate: utcTime(hour: 6, minute: 0),
+                endDate: utcTime(hour: 6, minute: 55)
+            ),
+            CalendarBusyWindow(
+                id: "buffer-cross-end",
+                calendarId: "work",
+                startDate: utcTime(hour: 21, minute: 10),
+                endDate: utcTime(hour: 22, minute: 0)
+            ),
+            CalendarBusyWindow(
+                id: "touch-after",
+                calendarId: "work",
+                startDate: utcTime(hour: 21, minute: 15),
+                endDate: utcTime(hour: 22, minute: 0)
+            ),
+        ]
     }
 
-    @Test("AC-1: Multi-calendar selection filters busy windows accurately")
-    func filtersBusyWindowsBySelectedCalendars() async throws {
-        let window1 = CalendarBusyWindow(
-            id: "w1",
-            calendarId: "work",
-            title: "Work Meeting",
-            startDate: day,
-            endDate: day.addingTimeInterval(1800)
-        )
-        let window2 = CalendarBusyWindow(
-            id: "w2",
-            calendarId: "personal",
-            title: "Dentist",
-            startDate: day.addingTimeInterval(3600),
-            endDate: day.addingTimeInterval(5400)
-        )
-        let window3 = CalendarBusyWindow(
-            id: "w3",
-            calendarId: "sports",
-            title: "Soccer",
-            startDate: day.addingTimeInterval(7200),
-            endDate: day.addingTimeInterval(9000)
-        )
-
-        let source = InMemoryCalendarDataSource(
-            status: .authorized,
+    private func makeTwoCalendarSource() throws -> InMemoryCalendarDataSource {
+        let windows = try [
+            CalendarBusyWindow(
+                id: "work-1",
+                calendarId: "work",
+                title: "Morning Block",
+                startDate: utcTime(hour: 8),
+                endDate: utcTime(hour: 10)
+            ),
+            CalendarBusyWindow(
+                id: "personal-1",
+                calendarId: "personal",
+                title: "Dentist",
+                startDate: utcTime(hour: 14),
+                endDate: utcTime(hour: 15)
+            ),
+        ]
+        return InMemoryCalendarDataSource(
+            status: .notDetermined,
             calendars: [
                 CalendarSourceInfo(id: "work", title: "Work"),
                 CalendarSourceInfo(id: "personal", title: "Personal"),
-                CalendarSourceInfo(id: "sports", title: "Sports"),
             ],
-            busyWindows: [window1, window2, window3]
+            busyWindows: windows
         )
-
-        // Select only work and personal
-        let fetched = try await source.fetchBusyWindows(
-            calendarIds: ["work", "personal"],
-            startDate: day.addingTimeInterval(-100),
-            endDate: day.addingTimeInterval(10000)
-        )
-
-        #expect(fetched.count == 2)
-        let fetchedIds = Set(fetched.map(\.id))
-        #expect(fetchedIds.contains("w1"))
-        #expect(fetchedIds.contains("w2"))
-        #expect(!fetchedIds.contains("w3"))
     }
 
-    @Test("AC-1: Error propagation throws expected CalendarSyncError")
-    func propagatesErrorsProperly() async {
-        let source = InMemoryCalendarDataSource(status: .authorized, shouldThrowError: true)
+    @Test("AC-1: Coordinator drives permission grant, picker toggles, and real planner slots")
+    func coordinatorDrivesPickerAndRealPlannerOutput() async throws {
+        let request = try CalendarPlanRequest(targetDate: baseDay, dayStartHour24: 8.0, dayEndHour24: 18.0)
+        let range = planner.fetchRange(for: request)
+        let coordinator = try CalendarSyncCoordinator(dataSource: makeTwoCalendarSource())
 
-        await #expect(throws: CalendarSyncError.calendarFetchFailed("Simulated calendar fetch failure")) {
-            _ = try await source.fetchCalendars()
-        }
+        let initial = await coordinator.refresh(startDate: range.startDate, endDate: range.endDate)
+        #expect(initial.phase == .needsPermission)
 
-        await #expect(throws: CalendarSyncError.eventFetchFailed("Simulated event fetch failure")) {
-            _ = try await source.fetchBusyWindows(
-                calendarIds: ["cal-1"],
-                startDate: day,
-                endDate: day.addingTimeInterval(3600)
+        let connected = await coordinator.requestAccessAndLoad(
+            startDate: range.startDate,
+            endDate: range.endDate
+        )
+        #expect(connected.phase == .ready)
+        #expect(connected.selectedCalendarIds == ["work", "personal"])
+        let planBoth = planner.planDay(request: request, busyWindows: connected.busyWindows)
+        #expect(planBoth.gymRecommendation.block?.startDate == utcTime(hour: 10, minute: 15))
+        #expect(planBoth.walkRecommendation.block?.startDate == utcTime(hour: 11, minute: 15))
+
+        let onlyPersonal = await coordinator.toggleCalendar(
+            id: "work",
+            startDate: range.startDate,
+            endDate: range.endDate
+        )
+        #expect(onlyPersonal.selectedCalendarIds == ["personal"])
+        let planPersonal = planner.planDay(request: request, busyWindows: onlyPersonal.busyWindows)
+        #expect(planPersonal.gymRecommendation.block?.startDate == utcTime(hour: 8))
+        #expect(planPersonal.walkRecommendation.block?.startDate == utcTime(hour: 9))
+    }
+
+    @Test("AC-1: Coordinator handles denied, restricted, empty calendars, error, and retry outcomes")
+    func coordinatorHandlesDeniedRestrictedEmptyAndRetry() async {
+        let start = utcTime(hour: 7)
+        let end = utcTime(hour: 21)
+
+        let deniedCoord = CalendarSyncCoordinator(
+            dataSource: InMemoryCalendarDataSource(status: .notDetermined, grantAccessOnRequest: false)
+        )
+        #expect(await deniedCoord.requestAccessAndLoad(startDate: start, endDate: end).phase == .denied)
+
+        let restrictedCoord = CalendarSyncCoordinator(
+            dataSource: InMemoryCalendarDataSource(status: .restricted)
+        )
+        #expect(await restrictedCoord.refresh(startDate: start, endDate: end).phase == .restricted)
+
+        let emptyCoord = CalendarSyncCoordinator(
+            dataSource: InMemoryCalendarDataSource(status: .authorized, calendars: [])
+        )
+        #expect(await emptyCoord.refresh(startDate: start, endDate: end).phase == .emptyCalendars)
+
+        let flakyCoord = CalendarSyncCoordinator(
+            dataSource: InMemoryCalendarDataSource(
+                status: .authorized,
+                calendars: [CalendarSourceInfo(id: "work", title: "Work")],
+                remainingFailures: 1
             )
+        )
+        let failed = await flakyCoord.refresh(startDate: start, endDate: end)
+        guard case .error = failed.phase else {
+            Issue.record("Expected .error phase on first fetch but got \(failed.phase)")
+            return
+        }
+        let recovered = await flakyCoord.retry(startDate: start, endDate: end)
+        #expect(recovered.phase == .ready)
+        #expect(recovered.availableCalendars.map(\.id) == ["work"])
+
+        // Retry while permission is notDetermined triggers requestAccessAndLoad.
+        let undeterminedCoord = CalendarSyncCoordinator(
+            dataSource: InMemoryCalendarDataSource(
+                status: .notDetermined,
+                calendars: [CalendarSourceInfo(id: "work", title: "Work")]
+            )
+        )
+        let retriedAccess = await undeterminedCoord.retry(startDate: start, endDate: end)
+        #expect(retriedAccess.phase == .ready)
+    }
+
+    @Test("AC-1/AC-3: EventKit seam enforces permission and empty vs non-empty selections")
+    func eventKitAdapterHandlesEmptyAndNonEmptySelection() async throws {
+        let deniedAdapter = EventKitCalendarDataSource(
+            store: StubEventKitStoreAdapter(status: .denied)
+        )
+        await #expect(throws: CalendarSyncError.permissionDenied) {
+            _ = try await deniedAdapter.fetchCalendars()
         }
 
-        await #expect(throws: CalendarSyncError.accessRequestFailed("Simulated access failure")) {
-            _ = try await source.requestAccess()
-        }
+        let meeting = try CalendarBusyWindow(
+            id: "ek-1",
+            calendarId: "work",
+            title: "Sync",
+            startDate: utcTime(hour: 10),
+            endDate: utcTime(hour: 11)
+        )
+        let store = StubEventKitStoreAdapter(
+            status: .authorized,
+            calendars: [CalendarSourceInfo(id: "work", title: "Work")],
+            events: [meeting]
+        )
+        let adapter = EventKitCalendarDataSource(store: store)
+        #expect(try await adapter.fetchCalendars().map(\.id) == ["work"])
+
+        let empty = try await adapter.fetchBusyWindows(
+            calendarIds: [],
+            startDate: utcTime(hour: 7),
+            endDate: utcTime(hour: 21)
+        )
+        #expect(empty.isEmpty)
+        #expect(await store.fetchEventsCallCount == 0)
+
+        let unknown = try await adapter.fetchBusyWindows(
+            calendarIds: ["nonexistent"],
+            startDate: utcTime(hour: 7),
+            endDate: utcTime(hour: 21)
+        )
+        #expect(unknown.isEmpty)
+        #expect(await store.fetchEventsCallCount == 0)
+
+        let matched = try await adapter.fetchBusyWindows(
+            calendarIds: ["work"],
+            startDate: utcTime(hour: 7),
+            endDate: utcTime(hour: 21)
+        )
+        #expect(matched == [meeting])
+        #expect(await store.fetchEventsCallCount == 1)
+    }
+
+    @Test("AC-1/AC-3: EventKit adapter and InMemory fake agree on boundary and cross-buffer semantics")
+    func eventKitAdapterAndInMemoryFakeAgreeOnBoundarySemantics() async throws {
+        let request = try CalendarPlanRequest(
+            targetDate: baseDay,
+            timeZoneIdentifier: "UTC",
+            dayStartHour24: 7.0,
+            dayEndHour24: 21.0,
+            preferredGymDurationMinutes: 60,
+            bufferMinutes: 15
+        )
+        let fetchRange = planner.fetchRange(for: request)
+        let events = try makeBoundaryEvents()
+        let calendars = [CalendarSourceInfo(id: "work", title: "Work")]
+
+        let fake = InMemoryCalendarDataSource(status: .authorized, calendars: calendars, busyWindows: events)
+        let adapter = EventKitCalendarDataSource(
+            store: StubEventKitStoreAdapter(status: .authorized, calendars: calendars, events: events)
+        )
+
+        let fakeWindows = try await fake.fetchBusyWindows(
+            calendarIds: ["work"],
+            startDate: fetchRange.startDate,
+            endDate: fetchRange.endDate
+        )
+        let adapterWindows = try await adapter.fetchBusyWindows(
+            calendarIds: ["work"],
+            startDate: fetchRange.startDate,
+            endDate: fetchRange.endDate
+        )
+
+        #expect(fakeWindows == adapterWindows)
+        #expect(Set(adapterWindows.map(\.id)) == ["buffer-cross-start", "buffer-cross-end"])
+
+        let gym = planner.recommendGymSlot(request: request, busyWindows: adapterWindows)
+        #expect(gym.block?.startDate == utcTime(hour: 7, minute: 10))
+        #expect(gym.block?.endDate == utcTime(hour: 8, minute: 10))
+    }
+
+    @Test("AC-1/AC-3: Point events match at startDate and empty query ranges return empty")
+    func pointEventsAndEmptyQueryRangeSemantics() async throws {
+        let start = utcTime(hour: 7)
+        let end = utcTime(hour: 21)
+        let calendars = [CalendarSourceInfo(id: "work", title: "Work")]
+        let pointEvent = try CalendarBusyWindow(
+            id: "pt-start",
+            calendarId: "work",
+            startDate: start,
+            endDate: start
+        )
+        let fake = InMemoryCalendarDataSource(
+            status: .authorized,
+            calendars: calendars,
+            busyWindows: [pointEvent]
+        )
+        #expect(
+            try await fake.fetchBusyWindows(
+                calendarIds: ["work"],
+                startDate: start,
+                endDate: start
+            ).isEmpty
+        )
+        #expect(
+            try await fake.fetchBusyWindows(
+                calendarIds: ["work"],
+                startDate: start,
+                endDate: end
+            ) == [pointEvent]
+        )
     }
 }

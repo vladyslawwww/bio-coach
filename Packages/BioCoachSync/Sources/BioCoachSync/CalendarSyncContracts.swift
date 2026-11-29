@@ -30,6 +30,25 @@ public enum CalendarSyncError: Error, LocalizedError, Equatable, Sendable {
     }
 }
 
+/// Canonical half-open `[startDate, endDate)` busy-window matching rule shared by
+/// `EventKitCalendarDataSource` and `InMemoryCalendarDataSource`.
+public enum CalendarEventQueryMatcher {
+    public static func matches(
+        window: CalendarBusyWindow,
+        calendarIds: Set<String>,
+        startDate: Date,
+        endDate: Date
+    ) -> Bool {
+        guard calendarIds.contains(window.calendarId), endDate > startDate else {
+            return false
+        }
+        if window.endDate == window.startDate {
+            return window.startDate >= startDate && window.startDate < endDate
+        }
+        return window.endDate > startDate && window.startDate < endDate
+    }
+}
+
 /// Protocol boundary for calendar data providers allowing pure in-memory testing without EventKit.
 public protocol CalendarDataSourceProtocol: Sendable {
     func permissionStatus() async -> CalendarPermissionStatus
@@ -45,24 +64,39 @@ public protocol CalendarDataSourceProtocol: Sendable {
 /// Deterministic in-memory calendar fake for tests, offline mode, and DEBUG scenarios.
 public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol {
     private var status: CalendarPermissionStatus
+    private var grantAccessOnRequest: Bool
     private var calendars: [CalendarSourceInfo]
     private var busyWindows: [CalendarBusyWindow]
-    private var shouldThrowError: Bool
+    private var alwaysFail: Bool
+    private var remainingFailures: Int
 
     public init(
         status: CalendarPermissionStatus = .authorized,
+        grantAccessOnRequest: Bool = true,
         calendars: [CalendarSourceInfo] = [],
         busyWindows: [CalendarBusyWindow] = [],
-        shouldThrowError: Bool = false
+        shouldThrowError: Bool = false,
+        remainingFailures: Int? = nil
     ) {
         self.status = status
+        self.grantAccessOnRequest = grantAccessOnRequest
         self.calendars = calendars
         self.busyWindows = busyWindows
-        self.shouldThrowError = shouldThrowError
+        if let remainingFailures {
+            alwaysFail = false
+            self.remainingFailures = max(0, remainingFailures)
+        } else {
+            alwaysFail = shouldThrowError
+            self.remainingFailures = 0
+        }
     }
 
     public func setStatus(_ newStatus: CalendarPermissionStatus) {
         status = newStatus
+    }
+
+    public func setGrantAccessOnRequest(_ grant: Bool) {
+        grantAccessOnRequest = grant
     }
 
     public func setCalendars(_ newCalendars: [CalendarSourceInfo]) {
@@ -74,7 +108,13 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol {
     }
 
     public func setShouldThrowError(_ flag: Bool) {
-        shouldThrowError = flag
+        alwaysFail = flag
+        remainingFailures = 0
+    }
+
+    public func setRemainingFailures(_ count: Int) {
+        alwaysFail = false
+        remainingFailures = max(0, count)
     }
 
     public func permissionStatus() async -> CalendarPermissionStatus {
@@ -82,19 +122,18 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol {
     }
 
     public func requestAccess() async throws -> Bool {
-        if shouldThrowError {
-            throw CalendarSyncError.accessRequestFailed("Simulated access failure")
+        if consumeFailure() {
+            throw CalendarSyncError.accessRequestFailed("Calendar access request failed")
         }
         if status == .notDetermined {
-            status = .authorized
-            return true
+            status = grantAccessOnRequest ? .authorized : .denied
         }
         return status == .authorized
     }
 
     public func fetchCalendars() async throws -> [CalendarSourceInfo] {
-        if shouldThrowError {
-            throw CalendarSyncError.calendarFetchFailed("Simulated calendar fetch failure")
+        if consumeFailure() {
+            throw CalendarSyncError.calendarFetchFailed("Calendar list unavailable")
         }
         guard status == .authorized else {
             throw CalendarSyncError.permissionDenied
@@ -107,16 +146,33 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol {
         startDate: Date,
         endDate: Date
     ) async throws -> [CalendarBusyWindow] {
-        if shouldThrowError {
-            throw CalendarSyncError.eventFetchFailed("Simulated event fetch failure")
+        if consumeFailure() {
+            throw CalendarSyncError.eventFetchFailed("Calendar events unavailable")
         }
         guard status == .authorized else {
             throw CalendarSyncError.permissionDenied
         }
-        return busyWindows.filter { window in
-            calendarIds.contains(window.calendarId) &&
-                window.endDate >= startDate &&
-                window.startDate <= endDate
+        guard !calendarIds.isEmpty else {
+            return []
         }
+        return busyWindows.filter { window in
+            CalendarEventQueryMatcher.matches(
+                window: window,
+                calendarIds: calendarIds,
+                startDate: startDate,
+                endDate: endDate
+            )
+        }
+    }
+
+    private func consumeFailure() -> Bool {
+        if alwaysFail {
+            return true
+        }
+        guard remainingFailures > 0 else {
+            return false
+        }
+        remainingFailures -= 1
+        return true
     }
 }

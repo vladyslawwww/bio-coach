@@ -69,7 +69,7 @@ let package = Package(
         ),
         .testTarget(
             name: "BioCoachSyncTests",
-            dependencies: ["BioCoachSync", "BioCoachDomain", "BioCoachTestSupport"],
+            dependencies: ["BioCoachSync", "BioCoachAnalytics", "BioCoachDomain", "BioCoachTestSupport"],
             path: "Packages/BioCoachSync/Tests/BioCoachSyncTests",
             swiftSettings: strictConcurrencySettings
         ),

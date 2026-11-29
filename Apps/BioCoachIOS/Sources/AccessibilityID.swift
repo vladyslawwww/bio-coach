@@ -1,0 +1,26 @@
+enum AccessibilityID {
+    static let rootTitle = "biocoach.root.title"
+    static let overallScore = "biocoach.root.overallScore"
+    static let statusBanner = "biocoach.root.statusBanner"
+    static let quickLogButton = "biocoach.root.quickLogButton"
+    static let undoLogButton = "biocoach.root.undoLogButton"
+    static let retryButton = "biocoach.root.retryButton"
+    static let openCalendarButton = "biocoach.root.openCalendarButton"
+
+    // Calendar planning flow
+    static let calendarTitle = "biocoach.calendar.title"
+    static let calendarStatusBanner = "biocoach.calendar.statusBanner"
+    static let calendarRequestAccessButton = "biocoach.calendar.requestAccessButton"
+    static let calendarPickerSection = "biocoach.calendar.pickerSection"
+    static let calendarToggleButton = "biocoach.calendar.toggleCalendarButton"
+    static let calendarSlotCard = "biocoach.calendar.slotCard"
+    static let calendarWalkSlotCard = "biocoach.calendar.walkSlotCard"
+    static let calendarScheduleButton = "biocoach.calendar.scheduleButton"
+    static let calendarScheduleWalkButton = "biocoach.calendar.scheduleWalkButton"
+    static let calendarMVSFallbackButton = "biocoach.calendar.mvsFallbackButton"
+    static let calendarManualPlanButton = "biocoach.calendar.manualPlanButton"
+    static let calendarSavedPlansList = "biocoach.calendar.savedPlansList"
+    static let calendarDeleteBlockButton = "biocoach.calendar.deleteBlockButton"
+    static let calendarRetryButton = "biocoach.calendar.retryButton"
+    static let calendarUndoButton = "biocoach.calendar.undoButton"
+}

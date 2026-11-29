@@ -1,5 +1,29 @@
 public import Foundation
 
+/// Typed validation errors for calendar planning domain invariants.
+public enum CalendarValidationError: Error, LocalizedError, Equatable, Sendable {
+    case invalidTimeRange(field: String)
+    case invalidPlanningHours(dayStartHour24: Double, dayEndHour24: Double)
+    case invalidWindDownHour(Double)
+    case invalidTimeZone(String)
+    case outOfBoundsDuration(field: String, value: Int, min: Int, max: Int)
+
+    public var errorDescription: String? {
+        switch self {
+        case let .invalidTimeRange(field):
+            "Invalid time range for \(field): end time must not precede start time."
+        case let .invalidPlanningHours(start, end):
+            "Invalid planning hours (\(start) to \(end)): hours must be within 0...24 with start before end."
+        case let .invalidWindDownHour(hour):
+            "Invalid sleep wind-down hour (\(hour)): must be finite and within 0...24."
+        case let .invalidTimeZone(identifier):
+            "Unknown time zone identifier: \(identifier)."
+        case let .outOfBoundsDuration(field, value, min, max):
+            "\(field) value \(value) is outside allowed range \(min)...\(max)."
+        }
+    }
+}
+
 /// Metadata identifying an external calendar source.
 public struct CalendarSourceInfo: Identifiable, Codable, Equatable, Sendable {
     public let id: String
@@ -39,145 +63,31 @@ public struct CalendarBusyWindow: Identifiable, Codable, Equatable, Sendable {
         startDate: Date,
         endDate: Date,
         isAllDay: Bool = false
-    ) {
+    ) throws {
+        guard endDate >= startDate else {
+            throw CalendarValidationError.invalidTimeRange(field: "busyWindow")
+        }
         self.id = id
         self.calendarId = calendarId
         self.title = title
         self.startDate = startDate
-        self.endDate = max(startDate, endDate)
+        self.endDate = endDate
         self.isAllDay = isAllDay
     }
 
-    public var durationMinutes: Int {
-        Int(max(0, endDate.timeIntervalSince(startDate) / 60.0))
-    }
-}
-
-/// Category of planned activity for calendar scheduling.
-public enum PlannedActivityKind: String, Codable, Equatable, Sendable, CaseIterable {
-    case gym
-    case walk
-    case minimumViableSession
-}
-
-/// A scheduled block of activity placed into a calendar day.
-public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
-    public let id: UUID
-    public let activityKind: PlannedActivityKind
-    public let startDate: Date
-    public let endDate: Date
-    public let calendarEventId: String?
-    public let createdAt: Date
-
-    public init(
-        id: UUID = UUID(),
-        activityKind: PlannedActivityKind,
-        startDate: Date,
-        endDate: Date,
-        calendarEventId: String? = nil,
-        createdAt: Date = Date(timeIntervalSince1970: 0)
-    ) {
-        self.id = id
-        self.activityKind = activityKind
-        self.startDate = startDate
-        self.endDate = max(startDate, endDate)
-        self.calendarEventId = calendarEventId
-        self.createdAt = createdAt
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            id: container.decode(String.self, forKey: .id),
+            calendarId: container.decode(String.self, forKey: .calendarId),
+            title: container.decode(String.self, forKey: .title),
+            startDate: container.decode(Date.self, forKey: .startDate),
+            endDate: container.decode(Date.self, forKey: .endDate),
+            isAllDay: container.decode(Bool.self, forKey: .isAllDay)
+        )
     }
 
     public var durationMinutes: Int {
-        Int(max(0, endDate.timeIntervalSince(startDate) / 60.0))
-    }
-}
-
-/// Free interval between busy windows.
-public struct CalendarTimeInterval: Codable, Equatable, Sendable {
-    public let startDate: Date
-    public let endDate: Date
-
-    public init(startDate: Date, endDate: Date) {
-        self.startDate = startDate
-        self.endDate = max(startDate, endDate)
-    }
-
-    public var durationMinutes: Int {
-        Int(max(0, endDate.timeIntervalSince(startDate) / 60.0))
-    }
-}
-
-/// Planning constraints and preferences for finding activity windows.
-public struct CalendarPlanRequest: Codable, Equatable, Sendable {
-    public let targetDate: Date
-    public let timeZoneIdentifier: String
-    public let dayStartHour24: Double
-    public let dayEndHour24: Double
-    public let sleepWindDownHour24: Double
-    public let preferredGymDurationMinutes: Int
-    public let preferredWalkDurationMinutes: Int
-    public let bufferMinutes: Int
-    public let allowMVSFallback: Bool
-
-    public init(
-        targetDate: Date,
-        timeZoneIdentifier: String = "UTC",
-        dayStartHour24: Double = 7.0,
-        dayEndHour24: Double = 21.0,
-        sleepWindDownHour24: Double = 22.0,
-        preferredGymDurationMinutes: Int = 60,
-        preferredWalkDurationMinutes: Int = 30,
-        bufferMinutes: Int = 15,
-        allowMVSFallback: Bool = true
-    ) {
-        self.targetDate = targetDate
-        self.timeZoneIdentifier = timeZoneIdentifier
-        self.dayStartHour24 = dayStartHour24
-        self.dayEndHour24 = dayEndHour24
-        self.sleepWindDownHour24 = sleepWindDownHour24
-        self.preferredGymDurationMinutes = max(15, preferredGymDurationMinutes)
-        self.preferredWalkDurationMinutes = max(10, preferredWalkDurationMinutes)
-        self.bufferMinutes = max(0, bufferMinutes)
-        self.allowMVSFallback = allowMVSFallback
-    }
-}
-
-/// Recommendation outcome for an activity slot.
-public enum CalendarSlotRecommendation: Codable, Equatable, Sendable {
-    case slot(PlannedActivityBlock)
-    case mvsFallback(block: PlannedActivityBlock, explanation: String)
-    case noFit(reason: String)
-
-    public var block: PlannedActivityBlock? {
-        switch self {
-        case let .slot(block), let .mvsFallback(block, _):
-            block
-        case .noFit:
-            nil
-        }
-    }
-
-    public var isRecommended: Bool {
-        switch self {
-        case .slot, .mvsFallback:
-            true
-        case .noFit:
-            false
-        }
-    }
-}
-
-/// Combined day planning result containing recommendations and free intervals.
-public struct CalendarDayPlanResult: Codable, Equatable, Sendable {
-    public let gymRecommendation: CalendarSlotRecommendation
-    public let walkRecommendation: CalendarSlotRecommendation
-    public let freeIntervals: [CalendarTimeInterval]
-
-    public init(
-        gymRecommendation: CalendarSlotRecommendation,
-        walkRecommendation: CalendarSlotRecommendation,
-        freeIntervals: [CalendarTimeInterval]
-    ) {
-        self.gymRecommendation = gymRecommendation
-        self.walkRecommendation = walkRecommendation
-        self.freeIntervals = freeIntervals
+        CalendarTimeInterval.safeMinutes(from: startDate, to: endDate)
     }
 }

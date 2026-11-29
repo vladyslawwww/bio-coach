@@ -2,8 +2,8 @@ import BioCoachAnalytics
 import BioCoachDomain
 import Foundation
 
-/// Deterministic launch scenarios enabling UAT reviewer agents to jump into any UI state via
-/// `--biocoach-scenario <id>` in DEBUG builds without brittle manual setup.
+/// Deterministic launch scenarios enabling UAT reviewer agents to inject fixtures at the
+/// production entry point via `--biocoach-scenario <id>` in DEBUG builds.
 enum AppLaunchScenario: String, CaseIterable, Sendable {
     case empty
     case populated
@@ -12,29 +12,42 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case offline
     case error
     case calendarEmpty
+    case calendarDenied
     case calendarPopulated
     case calendarJammed
+    case calendarNoFit
     case calendarOffline
     case calendarError
 
-    static func current(arguments: [String] = ProcessInfo.processInfo.arguments) -> Self {
+    /// Returns the explicitly requested DEBUG launch scenario, or `nil` on normal launches and Release
+    /// builds.
+    static func explicitScenario(arguments: [String] = ProcessInfo.processInfo.arguments) -> Self? {
         #if DEBUG
             guard
                 let flagIdx = arguments.firstIndex(of: "--biocoach-scenario"),
-                arguments.indices.contains(flagIdx + 1),
-                let parsed = Self(rawValue: arguments[flagIdx + 1])
+                arguments.indices.contains(flagIdx + 1)
             else {
-                return .empty
+                return nil
             }
-            return parsed
+            return Self(rawValue: arguments[flagIdx + 1])
         #else
-            return .empty
+            return nil
         #endif
+    }
+
+    static func current(arguments: [String] = ProcessInfo.processInfo.arguments) -> Self {
+        explicitScenario(arguments: arguments) ?? .empty
     }
 
     var isCalendarScenario: Bool {
         switch self {
-        case .calendarEmpty, .calendarPopulated, .calendarJammed, .calendarOffline, .calendarError:
+        case .calendarEmpty,
+             .calendarDenied,
+             .calendarPopulated,
+             .calendarJammed,
+             .calendarNoFit,
+             .calendarOffline,
+             .calendarError:
             true
         case .empty, .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .error:
             false
@@ -55,20 +68,30 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
             "HealthKit sync paused. Tap Retry to refresh local snapshots."
         case .calendarEmpty:
             "Connect your calendar to find gym and walk windows around your meetings."
+        case .calendarDenied:
+            "Calendar access is turned off. You can still plan blocks manually offline."
         case .calendarJammed:
-            "Jammed calendar today. 15-min Minimum Viable Session recommended."
+            "Packed schedule today. A 15-min Minimum Viable Session still fits."
+        case .calendarNoFit:
+            "No open window before wind-down today. Plan manually if your day opens up."
         case .calendarOffline:
-            "Offline mode. Plan manually without external calendar sync."
+            "Offline mode. Plan timed blocks locally without external calendar sync."
         case .calendarError:
-            "Calendar sync paused. Tap Retry to reconnect."
+            "Calendar sync paused. Tap Retry or add a manual plan below."
         }
     }
 
     var initialSnapshots: [DailyHealthSnapshot] {
         switch self {
-        case .empty, .error, .calendarEmpty, .calendarError:
+        case .empty, .error, .calendarEmpty, .calendarDenied, .calendarError:
             []
-        case .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .calendarPopulated, .calendarJammed,
+        case .populated,
+             .lateBedtimeAlert,
+             .adhdLowEnergy,
+             .offline,
+             .calendarPopulated,
+             .calendarJammed,
+             .calendarNoFit,
              .calendarOffline:
             [Self.sampleSnapshot(lowEnergy: self == .adhdLowEnergy)]
         }

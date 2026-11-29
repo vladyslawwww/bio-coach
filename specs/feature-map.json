@@ -15,19 +15,22 @@
         "biocoach.root.statusBanner",
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
-        "biocoach.root.retryButton"
+        "biocoach.root.retryButton",
+        "biocoach.root.openCalendarButton",
+        "biocoach.calendar.title"
       ],
       "interactiveIDs": [
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
-        "biocoach.root.retryButton"
+        "biocoach.root.retryButton",
+        "biocoach.root.openCalendarButton"
       ],
       "states": [
         {
           "id": "empty",
           "scenario": "empty",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
-          "expectation": "Fresh install with zero snapshots renders Overall Score 0 without crash or shame copy."
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton", "biocoach.root.openCalendarButton"],
+          "expectation": "Fresh install with zero snapshots renders Overall Score 0 and exposes production navigation to Calendar Planning."
         },
         {
           "id": "emptyCheckedIn",
@@ -38,8 +41,8 @@
         {
           "id": "populated",
           "scenario": "populated",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
-          "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0."
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton", "biocoach.root.openCalendarButton"],
+          "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0 with production navigation to Calendar Planning."
         },
         {
           "id": "populatedCheckedIn",
@@ -88,12 +91,21 @@
           "scenario": "error",
           "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.retryButton"],
           "expectation": "Recoverable sync error renders explicit status banner and Retry recovery button."
+        },
+        {
+          "id": "calendarRoute",
+          "scenario": null,
+          "isTerminal": true,
+          "expectedVisible": ["biocoach.calendar.title"],
+          "expectation": "Production navigation button opens the Calendar Planning tab directly from Dashboard."
         }
       ],
       "transitions": [
         { "id": "checkin-empty", "from": "empty", "action": "tap:biocoach.root.quickLogButton", "to": "emptyCheckedIn", "isReverseState": false },
+        { "id": "open-calendar-from-empty", "from": "empty", "action": "tap:biocoach.root.openCalendarButton", "to": "calendarRoute", "isReverseState": false },
         { "id": "undo-empty", "from": "emptyCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "empty", "isReverseState": true },
         { "id": "checkin-populated", "from": "populated", "action": "tap:biocoach.root.quickLogButton", "to": "populatedCheckedIn", "isReverseState": false },
+        { "id": "open-calendar-from-populated", "from": "populated", "action": "tap:biocoach.root.openCalendarButton", "to": "calendarRoute", "isReverseState": false },
         { "id": "undo-populated", "from": "populatedCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "populated", "isReverseState": true },
         { "id": "checkin-late-bedtime", "from": "lateBedtimeAlert", "action": "tap:biocoach.root.quickLogButton", "to": "lateBedtimeCheckedIn", "isReverseState": false },
         { "id": "undo-late-bedtime", "from": "lateBedtimeCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "lateBedtimeAlert", "isReverseState": true },
@@ -112,18 +124,27 @@
         "biocoach.calendar.title",
         "biocoach.calendar.statusBanner",
         "biocoach.calendar.requestAccessButton",
+        "biocoach.calendar.pickerSection",
+        "biocoach.calendar.toggleCalendarButton",
         "biocoach.calendar.slotCard",
+        "biocoach.calendar.walkSlotCard",
         "biocoach.calendar.scheduleButton",
+        "biocoach.calendar.scheduleWalkButton",
         "biocoach.calendar.mvsFallbackButton",
         "biocoach.calendar.manualPlanButton",
+        "biocoach.calendar.savedPlansList",
+        "biocoach.calendar.deleteBlockButton",
         "biocoach.calendar.retryButton",
         "biocoach.calendar.undoButton"
       ],
       "interactiveIDs": [
         "biocoach.calendar.requestAccessButton",
+        "biocoach.calendar.toggleCalendarButton",
         "biocoach.calendar.scheduleButton",
+        "biocoach.calendar.scheduleWalkButton",
         "biocoach.calendar.mvsFallbackButton",
         "biocoach.calendar.manualPlanButton",
+        "biocoach.calendar.deleteBlockButton",
         "biocoach.calendar.retryButton",
         "biocoach.calendar.undoButton"
       ],
@@ -131,61 +152,138 @@
         {
           "id": "empty",
           "scenario": "calendarEmpty",
-          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.requestAccessButton"],
-          "expectation": "Fresh calendar launch prompts for explicit calendar access without guilt copy."
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.requestAccessButton", "biocoach.calendar.manualPlanButton"],
+          "expectation": "Undetermined permission prompts explicitly via CalendarSyncCoordinator while keeping manual planning reachable."
+        },
+        {
+          "id": "emptyManualSaved",
+          "scenario": null,
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.savedPlansList", "biocoach.calendar.undoButton"],
+          "expectation": "Saving a timed manual block before connecting calendars persists locally with reversible Undo."
+        },
+        {
+          "id": "denied",
+          "scenario": "calendarDenied",
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.manualPlanButton"],
+          "expectation": "Denied calendar permission shows calm notice and keeps local manual planning available."
+        },
+        {
+          "id": "deniedManualSaved",
+          "scenario": null,
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.savedPlansList", "biocoach.calendar.undoButton"],
+          "expectation": "Saving a manual block while calendar permission is denied persists locally and offers Undo."
         },
         {
           "id": "populated",
           "scenario": "calendarPopulated",
-          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.slotCard", "biocoach.calendar.scheduleButton"],
-          "expectation": "Populated calendar renders recommended workout slot card and schedule button."
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.pickerSection", "biocoach.calendar.toggleCalendarButton", "biocoach.calendar.slotCard", "biocoach.calendar.walkSlotCard", "biocoach.calendar.scheduleButton", "biocoach.calendar.scheduleWalkButton", "biocoach.calendar.manualPlanButton"],
+          "expectation": "Authorized calendars populate the picker and compute non-overlapping gym and walk recommendations via CalendarSlotPlanner."
         },
         {
-          "id": "populatedScheduled",
+          "id": "populatedCalendarToggled",
           "scenario": null,
-          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.slotCard", "biocoach.calendar.undoButton"],
-          "expectation": "Scheduling workout reveals reversible Undo action button."
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.pickerSection", "biocoach.calendar.toggleCalendarButton", "biocoach.calendar.slotCard", "biocoach.calendar.walkSlotCard"],
+          "expectation": "Toggling a calendar selection refetches busy windows and recomputes gym and walk slots."
+        },
+        {
+          "id": "populatedGymScheduled",
+          "scenario": null,
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.slotCard", "biocoach.calendar.savedPlansList", "biocoach.calendar.deleteBlockButton", "biocoach.calendar.undoButton"],
+          "expectation": "Scheduling a gym block persists it locally, updates remaining recommendations, and exposes Delete and Undo."
+        },
+        {
+          "id": "populatedWalkScheduled",
+          "scenario": null,
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.walkSlotCard", "biocoach.calendar.savedPlansList", "biocoach.calendar.undoButton"],
+          "expectation": "Scheduling a walk block persists it locally and exposes reversible Undo."
+        },
+        {
+          "id": "populatedDeleted",
+          "scenario": null,
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.undoButton"],
+          "expectation": "Deleting a persisted block removes it from storage and exposes Restore Deleted Plan undo."
         },
         {
           "id": "jammed",
           "scenario": "calendarJammed",
-          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.mvsFallbackButton"],
-          "expectation": "Jammed schedule offers 15-minute Minimum Viable Session fallback."
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.pickerSection", "biocoach.calendar.slotCard", "biocoach.calendar.mvsFallbackButton"],
+          "expectation": "Jammed calendar derives a 15-minute Minimum Viable Session fallback directly from CalendarSlotPlanner."
         },
         {
           "id": "jammedScheduled",
           "scenario": null,
-          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.undoButton"],
-          "expectation": "Scheduling MVS session reveals reversible Undo action button."
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.savedPlansList", "biocoach.calendar.undoButton"],
+          "expectation": "Scheduling the 15-minute MVS persists it locally and reveals reversible Undo."
+        },
+        {
+          "id": "noFit",
+          "scenario": "calendarNoFit",
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.slotCard", "biocoach.calendar.walkSlotCard", "biocoach.calendar.manualPlanButton"],
+          "expectation": "Fully booked calendar reports calm no-fit guidance while keeping manual local planning reachable."
+        },
+        {
+          "id": "noFitManualSaved",
+          "scenario": null,
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.savedPlansList", "biocoach.calendar.undoButton"],
+          "expectation": "Manual block saved from no-fit state persists locally with reversible Undo."
         },
         {
           "id": "offline",
           "scenario": "calendarOffline",
           "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.manualPlanButton"],
-          "expectation": "Offline mode enables local manual workout planning without external calendar sync."
+          "expectation": "Offline mode enables timed manual workout planning locally without external calendar sync."
         },
         {
           "id": "offlineScheduled",
           "scenario": null,
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.savedPlansList", "biocoach.calendar.deleteBlockButton", "biocoach.calendar.undoButton"],
+          "expectation": "Manual offline plan saves to local persistence with Delete and Undo reverse actions."
+        },
+        {
+          "id": "offlineDeleted",
+          "scenario": null,
           "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.undoButton"],
-          "expectation": "Manual offline plan reveals reversible Undo action button."
+          "expectation": "Deleting an offline saved block removes it from local storage and offers Restore."
         },
         {
           "id": "error",
           "scenario": "calendarError",
-          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.retryButton"],
-          "expectation": "Recoverable calendar error provides status banner and Retry button."
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.retryButton", "biocoach.calendar.manualPlanButton"],
+          "expectation": "Sync failure surfaces calm error banner, Retry through CalendarSyncCoordinator, and uninterrupted manual planning."
+        },
+        {
+          "id": "errorManualSaved",
+          "scenario": null,
+          "expectedVisible": ["biocoach.calendar.title", "biocoach.calendar.statusBanner", "biocoach.calendar.savedPlansList", "biocoach.calendar.undoButton"],
+          "expectation": "Manual block saved during calendar sync error persists locally with reversible Undo."
         }
       ],
       "transitions": [
-        { "id": "connect-calendars", "from": "empty", "action": "tap:biocoach.calendar.requestAccessButton", "to": "populated", "isReverseState": false },
-        { "id": "schedule-workout", "from": "populated", "action": "tap:biocoach.calendar.scheduleButton", "to": "populatedScheduled", "isReverseState": false },
-        { "id": "undo-workout", "from": "populatedScheduled", "action": "tap:biocoach.calendar.undoButton", "to": "populated", "isReverseState": true },
+        { "id": "connect-calendars-granted", "from": "empty", "action": "tap:biocoach.calendar.requestAccessButton", "to": "populated", "isReverseState": false },
+        { "id": "manual-before-connect", "from": "empty", "action": "tap:biocoach.calendar.manualPlanButton", "to": "emptyManualSaved", "isReverseState": false },
+        { "id": "undo-manual-before-connect", "from": "emptyManualSaved", "action": "tap:biocoach.calendar.undoButton", "to": "empty", "isReverseState": true },
+        { "id": "manual-when-denied", "from": "denied", "action": "tap:biocoach.calendar.manualPlanButton", "to": "deniedManualSaved", "isReverseState": false },
+        { "id": "undo-manual-when-denied", "from": "deniedManualSaved", "action": "tap:biocoach.calendar.undoButton", "to": "denied", "isReverseState": true },
+        { "id": "toggle-calendar-selection", "from": "populated", "action": "tap:biocoach.calendar.toggleCalendarButton", "to": "populatedCalendarToggled", "isReverseState": false },
+        { "id": "restore-calendar-selection", "from": "populatedCalendarToggled", "action": "tap:biocoach.calendar.toggleCalendarButton", "to": "populated", "isReverseState": true },
+        { "id": "schedule-gym", "from": "populated", "action": "tap:biocoach.calendar.scheduleButton", "to": "populatedGymScheduled", "isReverseState": false },
+        { "id": "schedule-walk", "from": "populated", "action": "tap:biocoach.calendar.scheduleWalkButton", "to": "populatedWalkScheduled", "isReverseState": false },
+        { "id": "schedule-manual-populated", "from": "populated", "action": "tap:biocoach.calendar.manualPlanButton", "to": "populatedGymScheduled", "isReverseState": false },
+        { "id": "undo-gym", "from": "populatedGymScheduled", "action": "tap:biocoach.calendar.undoButton", "to": "populated", "isReverseState": true },
+        { "id": "delete-persisted-gym", "from": "populatedGymScheduled", "action": "tap:biocoach.calendar.deleteBlockButton", "to": "populatedDeleted", "isReverseState": true },
+        { "id": "restore-deleted-gym", "from": "populatedDeleted", "action": "tap:biocoach.calendar.undoButton", "to": "populatedGymScheduled", "isReverseState": true },
+        { "id": "undo-walk", "from": "populatedWalkScheduled", "action": "tap:biocoach.calendar.undoButton", "to": "populated", "isReverseState": true },
         { "id": "schedule-mvs", "from": "jammed", "action": "tap:biocoach.calendar.mvsFallbackButton", "to": "jammedScheduled", "isReverseState": false },
         { "id": "undo-mvs", "from": "jammedScheduled", "action": "tap:biocoach.calendar.undoButton", "to": "jammed", "isReverseState": true },
+        { "id": "manual-when-no-fit", "from": "noFit", "action": "tap:biocoach.calendar.manualPlanButton", "to": "noFitManualSaved", "isReverseState": false },
+        { "id": "undo-manual-no-fit", "from": "noFitManualSaved", "action": "tap:biocoach.calendar.undoButton", "to": "noFit", "isReverseState": true },
         { "id": "schedule-offline", "from": "offline", "action": "tap:biocoach.calendar.manualPlanButton", "to": "offlineScheduled", "isReverseState": false },
         { "id": "undo-offline", "from": "offlineScheduled", "action": "tap:biocoach.calendar.undoButton", "to": "offline", "isReverseState": true },
-        { "id": "retry-calendar", "from": "error", "action": "tap:biocoach.calendar.retryButton", "to": "populated", "isReverseState": true }
+        { "id": "delete-offline-plan", "from": "offlineScheduled", "action": "tap:biocoach.calendar.deleteBlockButton", "to": "offlineDeleted", "isReverseState": true },
+        { "id": "restore-offline-plan", "from": "offlineDeleted", "action": "tap:biocoach.calendar.undoButton", "to": "offlineScheduled", "isReverseState": true },
+        { "id": "retry-calendar-recovered", "from": "error", "action": "tap:biocoach.calendar.retryButton", "to": "populated", "isReverseState": true },
+        { "id": "manual-during-error", "from": "error", "action": "tap:biocoach.calendar.manualPlanButton", "to": "errorManualSaved", "isReverseState": false },
+        { "id": "undo-manual-error", "from": "errorManualSaved", "action": "tap:biocoach.calendar.undoButton", "to": "error", "isReverseState": true }
       ]
     }
   ]

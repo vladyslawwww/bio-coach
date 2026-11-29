@@ -114,6 +114,10 @@ final class TrainingSessionStore: ObservableObject {
         coordinator.editSet(set)
     }
 
+    func editHistoricalSet(sessionID: UUID, set: ExerciseSetLog) async -> Bool {
+        await coordinator.editHistoricalSet(sessionID: sessionID, set: set)
+    }
+
     func deleteSet(_ set: ExerciseSetLog) {
         coordinator.deleteSet(set)
     }

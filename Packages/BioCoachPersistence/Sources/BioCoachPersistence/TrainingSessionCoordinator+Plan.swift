@@ -98,28 +98,50 @@ extension TrainingSessionCoordinator {
         if
             let saved,
             let recommendation = saved.recommendation,
-            saved.lastSessionID == state.history.last?.id
+            saved.lastSessionID == state.history.last?.id,
+            saved.historyRevision == nil
+            || saved.historyRevision == TrainingHistoryRevision.make(for: state.history)
         {
             applySavedPlan(saved, recommendation: recommendation)
             return
         }
-        guard let lastSet = state.history.last?.sets.last else {
+        guard
+            let exerciseName = saved?.recommendation?.exerciseName
+            ?? state.history.last?.sets.last?.exerciseName
+        else {
             return
         }
         state.recommendation = TrainingProgressionEngine.recommend(
             history: state.history,
-            exerciseName: lastSet.exerciseName,
+            exerciseName: exerciseName,
             feedback: state.feedback
         )
         syncOverrideDefaults()
     }
 
     func restoreSuspendedPlanIfPresent() {
-        guard let suspendedPlan, let recommendation = suspendedPlan.recommendation else {
+        guard let suspendedPlan else {
             state.isSuggestionKept = false
             return
         }
-        applySavedPlan(suspendedPlan, recommendation: recommendation)
+        if
+            suspendedPlan.historyRevision == nil
+            || suspendedPlan.historyRevision == TrainingHistoryRevision.make(for: state.history),
+            let recommendation = suspendedPlan.recommendation
+        {
+            applySavedPlan(suspendedPlan, recommendation: recommendation)
+        } else if
+            let exerciseName = suspendedPlan.recommendation?.exerciseName
+            ?? state.history.last?.sets.last?.exerciseName
+        {
+            state.recommendation = TrainingProgressionEngine.recommend(
+                history: state.history,
+                exerciseName: exerciseName,
+                feedback: state.feedback
+            )
+            state.isSuggestionKept = false
+            syncOverrideDefaults()
+        }
         self.suspendedPlan = nil
     }
 
@@ -148,9 +170,10 @@ extension TrainingSessionCoordinator {
         }
     }
 
-    private func persistCurrentPlan(lastSessionID: UUID?) async {
+    func persistCurrentPlan(lastSessionID: UUID?) async {
         let snapshot = TrainingPlanSnapshot(
             lastSessionID: lastSessionID,
+            historyRevision: TrainingHistoryRevision.make(for: state.history),
             feedback: state.feedback,
             recommendation: state.recommendation,
             isSuggestionKept: state.isSuggestionKept,
@@ -174,7 +197,7 @@ extension TrainingSessionCoordinator {
         syncOverrideDefaults()
     }
 
-    private func syncOverrideDefaults() {
+    func syncOverrideDefaults() {
         state.overrideDraft = TrainingOverrideDraft(
             loadKg: state.recommendation?.target.loadKg ?? state.draft.loadKg,
             reps: state.recommendation?.target.reps ?? state.draft.reps,

@@ -54,6 +54,7 @@ public final class TrainingSessionCoordinator {
         if let chosen {
             suspendedPlan = TrainingPlanSnapshot(
                 lastSessionID: state.history.last?.id,
+                historyRevision: TrainingHistoryRevision.make(for: state.history),
                 feedback: state.feedback,
                 recommendation: chosen,
                 isSuggestionKept: state.isSuggestionKept,

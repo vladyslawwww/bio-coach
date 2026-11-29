@@ -423,7 +423,11 @@
         "biocoach.training.restRemaining",
         "biocoach.training.restStart",
         "biocoach.training.restSkip",
-        "biocoach.training.restRestart"
+        "biocoach.training.restRestart",
+        "biocoach.training.history.editSetButton",
+        "biocoach.training.history.exerciseField",
+        "biocoach.training.history.saveSetButton",
+        "biocoach.training.history.cancelEditButton"
       ],
       "interactiveIDs": [
         "biocoach.training.startButton",
@@ -443,7 +447,10 @@
         "biocoach.training.retryButton",
         "biocoach.training.restStart",
         "biocoach.training.restSkip",
-        "biocoach.training.restRestart"
+        "biocoach.training.restRestart",
+        "biocoach.training.history.editSetButton",
+        "biocoach.training.history.saveSetButton",
+        "biocoach.training.history.cancelEditButton"
       ],
       "states": [
         {
@@ -573,7 +580,8 @@
             "biocoach.training.keepSuggestionButton",
             "biocoach.training.overrideButton",
             "biocoach.training.startButton",
-            "biocoach.training.startMVSButton"
+            "biocoach.training.startMVSButton",
+            "biocoach.training.history.editSetButton"
           ],
           "expectation": "Finished gym workout persists to history, shows the monthly fee control and cost per visit, and presents an explainable next-session target."
         },
@@ -1107,6 +1115,26 @@
             "biocoach.training.restRestart"
           ],
           "expectation": "A rest countdown is running."
+        },
+        {
+          "id": "editingHistoricalSet",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.history.exerciseField",
+            "biocoach.training.history.saveSetButton",
+            "biocoach.training.history.cancelEditButton",
+            "biocoach.training.history.saveSetButton"
+          ],
+          "expectation": "Selecting one set in History opens an editor for that completed session record."
+        },
+        {
+          "id": "historicalSetCorrected",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.historyCount",
+            "biocoach.training.history.editSetButton"
+          ],
+          "expectation": "Saving a corrected set updates only its session, refreshes affected future progress, and keeps an active session and other history intact."
         }
       ],
       "transitions": [
@@ -2032,6 +2060,34 @@
           "from": "restRunning",
           "action": "tap:biocoach.training.restRestart",
           "to": "restRunning",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-completed-history-set",
+          "from": "populated",
+          "action": "tap:biocoach.training.history.editSetButton",
+          "to": "editingHistoricalSet",
+          "isReverseState": false
+        },
+        {
+          "id": "save-completed-history-set",
+          "from": "editingHistoricalSet",
+          "action": "tap:biocoach.training.history.saveSetButton",
+          "to": "historicalSetCorrected",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-completed-history-set-edit",
+          "from": "editingHistoricalSet",
+          "action": "tap:biocoach.training.history.cancelEditButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "edit-another-corrected-history-set",
+          "from": "historicalSetCorrected",
+          "action": "tap:biocoach.training.history.editSetButton",
+          "to": "editingHistoricalSet",
           "isReverseState": false
         }
       ]

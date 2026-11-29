@@ -93,6 +93,7 @@ public struct TrainingRecommendation: Codable, Equatable, Sendable {
 /// Persisted next-session plan and gym fee settings retained across screen re-entry.
 public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
     public let lastSessionID: UUID?
+    public let historyRevision: String?
     public let feedback: TrainingRecoveryFeedback
     public let recommendation: TrainingRecommendation?
     public let isSuggestionKept: Bool
@@ -100,6 +101,7 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case lastSessionID
+        case historyRevision
         case feedback
         case recommendation
         case isSuggestionKept
@@ -108,12 +110,14 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
 
     public init(
         lastSessionID: UUID?,
+        historyRevision: String? = nil,
         feedback: TrainingRecoveryFeedback,
         recommendation: TrainingRecommendation?,
         isSuggestionKept: Bool = false,
         monthlyFee: Double = 0
     ) {
         self.lastSessionID = lastSessionID
+        self.historyRevision = historyRevision
         self.feedback = feedback
         self.recommendation = recommendation
         self.isSuggestionKept = isSuggestionKept
@@ -123,6 +127,7 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         lastSessionID = try container.decodeIfPresent(UUID.self, forKey: .lastSessionID)
+        historyRevision = try container.decodeIfPresent(String.self, forKey: .historyRevision)
         feedback = try container.decode(TrainingRecoveryFeedback.self, forKey: .feedback)
         recommendation = try container.decodeIfPresent(TrainingRecommendation.self, forKey: .recommendation)
         isSuggestionKept = try container.decodeIfPresent(Bool.self, forKey: .isSuggestionKept) ?? false

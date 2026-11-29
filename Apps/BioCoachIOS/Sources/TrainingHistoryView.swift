@@ -4,6 +4,7 @@ import SwiftUI
 /// Workout history and monthly gym cost-per-visit summary for the training screen.
 struct TrainingHistoryView: View {
     @ObservedObject var store: TrainingSessionStore
+    @State private var editingSet: HistoricalSetSelection?
 
     var body: some View {
         if !store.state.history.isEmpty {
@@ -21,6 +22,13 @@ struct TrainingHistoryView: View {
                 ForEach(store.state.history.reversed()) { session in
                     historyRow(session)
                 }
+            }
+            .sheet(item: $editingSet) { selection in
+                TrainingHistoricalSetEditorView(
+                    sessionID: selection.sessionID,
+                    set: selection.set,
+                    store: store
+                )
             }
         }
     }
@@ -64,12 +72,32 @@ struct TrainingHistoryView: View {
     private func historyRow(_ session: WorkoutSession) -> some View {
         let sessionKind = session.isMinimumViableSession ? "MVS" : "full session"
         let location = session.isGymVisit ? "gym" : "home"
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 6) {
             Text(session.startedAt.formatted(date: .abbreviated, time: .omitted))
             let shortened = session.isShortened ? ", shortened" : ""
             Text("\(session.sets.count) sets, \(sessionKind), \(location)\(shortened)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            ForEach(session.sets) { set in
+                Button("Edit \(set.exerciseName) · \(set.loadKg.formatted()) kg × \(set.reps)") {
+                    editingSet = HistoricalSetSelection(sessionID: session.id, set: set)
+                }
+                .font(.caption)
+                .disabled(store.state.isSaving || store.state.isLoading)
+                .accessibilityIdentifier(AccessibilityID.trainingHistoryEditSetButton)
+            }
         }
+    }
+}
+
+private struct HistoricalSetSelection: Identifiable {
+    let id: UUID
+    let sessionID: UUID
+    let set: ExerciseSetLog
+
+    init(sessionID: UUID, set: ExerciseSetLog) {
+        id = set.id
+        self.sessionID = sessionID
+        self.set = set
     }
 }

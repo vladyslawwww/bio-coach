@@ -87,14 +87,14 @@ struct TrainingView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(store.state.isSaving)
+            .disabled(store.state.isSaving || store.state.isLoading)
             .accessibilityIdentifier(AccessibilityID.trainingStartButton)
             Button("Start 15-min MVS") {
                 store.startWorkout(isMinimumViableSession: true)
             }
             .buttonStyle(.bordered)
             .controlSize(.large)
-            .disabled(store.state.isSaving)
+            .disabled(store.state.isSaving || store.state.isLoading)
             .accessibilityIdentifier(AccessibilityID.trainingStartMVSButton)
         }
     }

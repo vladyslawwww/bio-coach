@@ -14,6 +14,9 @@ struct TrainingWorkoutEditorView: View {
     private var editorSection: some View {
         Section {
             editorStatusHeader
+            Toggle("Gym visit", isOn: $store.state.draft.isGymVisit)
+                .disabled(store.state.isSaving)
+                .accessibilityIdentifier(AccessibilityID.trainingGymVisitToggle)
             TextField("Exercise", text: $store.state.draft.exerciseName)
                 .textInputAutocapitalization(.words)
                 .disabled(store.state.isSaving)

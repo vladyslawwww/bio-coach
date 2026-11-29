@@ -28,6 +28,7 @@ public struct DeletedExerciseSet: Codable, Equatable, Sendable {
 public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var isActive: Bool
     public var isMinimumViableSession: Bool
+    public var isGymVisit: Bool
     public var sets: [ExerciseSetLog]
     public var editingSetID: UUID?
     public var deletedSet: DeletedExerciseSet?
@@ -42,6 +43,7 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public init(
         isActive: Bool = false,
         isMinimumViableSession: Bool = false,
+        isGymVisit: Bool = true,
         sets: [ExerciseSetLog] = [],
         editingSetID: UUID? = nil,
         deletedSet: DeletedExerciseSet? = nil,
@@ -55,6 +57,7 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     ) {
         self.isActive = isActive
         self.isMinimumViableSession = isMinimumViableSession
+        self.isGymVisit = isGymVisit
         self.sets = sets
         self.editingSetID = editingSetID
         self.deletedSet = deletedSet
@@ -74,12 +77,14 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     /// Starts a workout and applies a chosen recommendation's exercise, load, reps, and set target.
     public mutating func start(
         isMinimumViableSession: Bool,
+        isGymVisit: Bool = true,
         applying chosenRecommendation: TrainingRecommendation?
     ) {
         sets = []
         editingSetID = nil
         deletedSet = nil
         self.isMinimumViableSession = isMinimumViableSession
+        self.isGymVisit = isGymVisit
         isActive = true
         guard let chosenRecommendation else {
             activeTarget = nil
@@ -149,6 +154,7 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     /// Clears the active workout draft without altering saved history.
     public mutating func discard() {
         isActive = false
+        isGymVisit = true
         sets = []
         editingSetID = nil
         deletedSet = nil

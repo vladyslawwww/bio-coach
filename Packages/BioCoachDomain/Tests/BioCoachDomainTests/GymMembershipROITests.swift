@@ -7,7 +7,9 @@ struct GymMembershipROITests {
     private func session(
         day: TimeInterval,
         exercise: String = "Back Squat",
-        loadKg: Double = 100
+        loadKg: Double = 100,
+        isMVS: Bool = false,
+        isGymVisit: Bool = true
     ) throws -> WorkoutSession {
         let set = try ExerciseSetLog(
             exerciseName: exercise,
@@ -20,7 +22,9 @@ struct GymMembershipROITests {
         return WorkoutSession(
             startedAt: Date(timeIntervalSince1970: day),
             durationMinutes: 45,
-            sets: [set]
+            sets: [set],
+            isMinimumViableSession: isMVS,
+            isGymVisit: isGymVisit
         )
     }
 
@@ -69,5 +73,53 @@ struct GymMembershipROITests {
 
         #expect(roi.visitsInPeriod == 0)
         #expect(roi.costPerVisit == nil)
+    }
+
+    @Test("AC-2: home MVS contributes zero gym visits while gym MVS contributes one")
+    func gymROICountsOnlyGymVisitsAndExcludesHomeMVS() throws {
+        let start = Date(timeIntervalSince1970: 1_759_276_800)
+        let period = DateInterval(start: start, duration: 30 * 86400)
+        let homeMVS = try session(day: start.timeIntervalSince1970 + 3600, isMVS: true, isGymVisit: false)
+        let gymMVS = try session(day: start.timeIntervalSince1970 + 7200, isMVS: true, isGymVisit: true)
+        let homeFull = try session(day: start.timeIntervalSince1970 + 10800, isMVS: false, isGymVisit: false)
+        let gymFull = try session(day: start.timeIntervalSince1970 + 14400, isMVS: false, isGymVisit: true)
+
+        let homeOnlyROI = GymMembershipROI.from(
+            sessions: [homeMVS], monthlyFee: 120, currencyCode: "PLN", period: period
+        )
+        #expect(homeOnlyROI.visitsInPeriod == 0)
+        #expect(homeOnlyROI.costPerVisit == nil)
+
+        let mvsMixROI = GymMembershipROI.from(
+            sessions: [homeMVS, gymMVS], monthlyFee: 120, currencyCode: "PLN", period: period
+        )
+        #expect(mvsMixROI.visitsInPeriod == 1)
+        #expect(mvsMixROI.costPerVisit == 120)
+
+        let mixedROI = GymMembershipROI.from(
+            sessions: [homeMVS, gymMVS, homeFull, gymFull],
+            monthlyFee: 120,
+            currencyCode: "PLN",
+            period: period
+        )
+        #expect(mixedROI.visitsInPeriod == 2)
+        #expect(mixedROI.costPerVisit == 60)
+    }
+
+    @Test("AC-2: legacy WorkoutSession JSON without isGymVisit decodes as a gym visit")
+    func legacyWorkoutSessionJSONDefaultsGymVisitToTrue() throws {
+        let json = """
+        {
+          "id": "00000000-0000-0000-0000-000000000042",
+          "startedAt": 1760000000,
+          "durationMinutes": 30,
+          "sets": [],
+          "isMinimumViableSession": true,
+          "source": "manualEntry"
+        }
+        """
+        let decoded = try JSONDecoder().decode(WorkoutSession.self, from: Data(json.utf8))
+        #expect(decoded.isGymVisit)
+        #expect(decoded.isMinimumViableSession)
     }
 }

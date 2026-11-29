@@ -74,7 +74,11 @@ final class TrainingSessionStore: ObservableObject {
     }
 
     func startWorkout(isMinimumViableSession: Bool) {
-        coordinator.startWorkout(isMinimumViableSession: isMinimumViableSession)
+        if coordinator.hasLoadedHistory, !coordinator.state.isLoading {
+            coordinator.startWorkout(isMinimumViableSession: isMinimumViableSession)
+        } else {
+            Task { await coordinator.startWorkoutWhenReady(isMinimumViableSession: isMinimumViableSession) }
+        }
     }
 
     func logSet() {
@@ -115,5 +119,9 @@ final class TrainingSessionStore: ObservableObject {
 
     func keepSuggestion() async {
         await coordinator.keepSuggestion()
+    }
+
+    func updateMonthlyFee(_ fee: Double) async {
+        await coordinator.updateMonthlyFee(fee)
     }
 }

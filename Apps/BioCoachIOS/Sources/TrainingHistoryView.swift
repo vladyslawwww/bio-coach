@@ -40,19 +40,31 @@ struct TrainingHistoryView: View {
         }
     }
 
+    private var monthlyFeeBinding: Binding<Double> {
+        Binding(
+            get: { store.state.monthlyFee },
+            set: { newFee in
+                Task { await store.updateMonthlyFee(newFee) }
+            }
+        )
+    }
+
     private var monthlyFeeControl: some View {
-        Stepper(value: $store.state.monthlyFee, in: 0 ... 500, step: 10) {
+        Stepper(value: monthlyFeeBinding, in: 0 ... 500, step: 10) {
             LabeledContent("Gym monthly fee") {
                 Text(store.state.monthlyFee.formatted(.currency(code: store.currencyCode)))
             }
         }
+        .disabled(store.state.isSaving || store.state.isLoading)
         .accessibilityIdentifier(AccessibilityID.trainingMonthlyFeeStepper)
     }
 
     private func historyRow(_ session: WorkoutSession) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let sessionKind = session.isMinimumViableSession ? "MVS" : "full session"
+        let location = session.isGymVisit ? "gym" : "home"
+        return VStack(alignment: .leading, spacing: 4) {
             Text(session.startedAt.formatted(date: .abbreviated, time: .omitted))
-            Text("\(session.sets.count) sets, \(session.isMinimumViableSession ? "MVS" : "full session")")
+            Text("\(session.sets.count) sets, \(sessionKind), \(location)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

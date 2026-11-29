@@ -4,7 +4,7 @@ import OSLog
 
 public extension TrainingSessionCoordinator {
     func beginOverride() {
-        guard !state.isSaving, let recommendation = state.recommendation else {
+        guard !state.isSaving, !state.isLoading, let recommendation = state.recommendation else {
             return
         }
         state.overrideDraft = TrainingOverrideDraft(
@@ -16,7 +16,7 @@ public extension TrainingSessionCoordinator {
     }
 
     func applyOverride() async {
-        guard !state.isSaving, let recommendation = state.recommendation else {
+        guard !state.isSaving, !state.isLoading, let recommendation = state.recommendation else {
             return
         }
         state.recommendation = recommendation.overridden(
@@ -30,7 +30,7 @@ public extension TrainingSessionCoordinator {
     }
 
     func cancelOverride() {
-        guard !state.isSaving else {
+        guard !state.isSaving, !state.isLoading else {
             return
         }
         state.isOverriding = false
@@ -38,11 +38,19 @@ public extension TrainingSessionCoordinator {
     }
 
     func keepSuggestion() async {
-        guard !state.isSaving, state.recommendation != nil else {
+        guard !state.isSaving, !state.isLoading, state.recommendation != nil else {
             return
         }
         state.isOverriding = false
         state.isSuggestionKept = true
+        await persistCurrentPlan(lastSessionID: state.history.last?.id)
+    }
+
+    func updateMonthlyFee(_ fee: Double) async {
+        guard !state.isSaving, !state.isLoading else {
+            return
+        }
+        state.monthlyFee = fee.isFinite ? max(0, fee) : 0
         await persistCurrentPlan(lastSessionID: state.history.last?.id)
     }
 }
@@ -69,11 +77,19 @@ extension TrainingSessionCoordinator {
     }
 
     func restoreOrRefreshPlan() async {
-        guard state.finishedSession == nil, state.recommendation == nil else {
+        let saved = await loadSavedPlan()
+        if let saved {
+            state.monthlyFee = saved.monthlyFee
+        }
+        guard !state.draft.isActive, state.finishedSession == nil, state.recommendation == nil else {
             return
         }
-        if let saved = await loadSavedPlan(), saved.lastSessionID == state.history.last?.id {
-            applySavedPlan(saved)
+        if
+            let saved,
+            let recommendation = saved.recommendation,
+            saved.lastSessionID == state.history.last?.id
+        {
+            applySavedPlan(saved, recommendation: recommendation)
             return
         }
         guard let lastSet = state.history.last?.sets.last else {
@@ -88,11 +104,11 @@ extension TrainingSessionCoordinator {
     }
 
     func restoreSuspendedPlanIfPresent() {
-        guard let suspendedPlan else {
+        guard let suspendedPlan, let recommendation = suspendedPlan.recommendation else {
             state.isSuggestionKept = false
             return
         }
-        applySavedPlan(suspendedPlan)
+        applySavedPlan(suspendedPlan, recommendation: recommendation)
         self.suspendedPlan = nil
     }
 
@@ -122,14 +138,12 @@ extension TrainingSessionCoordinator {
     }
 
     private func persistCurrentPlan(lastSessionID: UUID?) async {
-        guard let recommendation = state.recommendation else {
-            return
-        }
         let snapshot = TrainingPlanSnapshot(
             lastSessionID: lastSessionID,
             feedback: state.feedback,
-            recommendation: recommendation,
-            isSuggestionKept: state.isSuggestionKept
+            recommendation: state.recommendation,
+            isSuggestionKept: state.isSuggestionKept,
+            monthlyFee: state.monthlyFee
         )
         do {
             try await planRepository.save(snapshot)
@@ -138,10 +152,13 @@ extension TrainingSessionCoordinator {
         }
     }
 
-    private func applySavedPlan(_ plan: TrainingPlanSnapshot) {
+    private func applySavedPlan(
+        _ plan: TrainingPlanSnapshot,
+        recommendation: TrainingRecommendation
+    ) {
         state.soreness = plan.feedback.soreness
         state.energy = plan.feedback.energy
-        state.recommendation = plan.recommendation
+        state.recommendation = recommendation
         state.isSuggestionKept = plan.isSuggestionKept
         syncOverrideDefaults()
     }

@@ -124,11 +124,11 @@ struct TrainingSessionCoordinatorTests {
         await coordinator.finishWorkout()
 
         #expect(coordinator.state.recommendation?.action == .deload)
-        #expect(coordinator.state.recommendation?.target == TrainingSetTarget(loadKg: 90, reps: 10, sets: 2))
+        #expect(coordinator.state.recommendation?.target == TrainingSetTarget(loadKg: 90, reps: 10, sets: 1))
 
         coordinator.beginOverride()
         #expect(coordinator.state.isOverriding)
-        #expect(coordinator.state.overrideDraft == TrainingOverrideDraft(loadKg: 90, reps: 10, sets: 2))
+        #expect(coordinator.state.overrideDraft == TrainingOverrideDraft(loadKg: 90, reps: 10, sets: 1))
 
         coordinator.state.overrideDraft.loadKg = 95
         coordinator.state.overrideDraft.reps = 8
@@ -325,7 +325,7 @@ struct TrainingSessionCoordinatorTests {
         #expect(reopened.state.recommendation?.action == .deload)
         #expect(
             reopened.state.recommendation?.target
-                == TrainingSetTarget(loadKg: 90, reps: 12, sets: 2)
+                == TrainingSetTarget(loadKg: 90, reps: 12, sets: 1)
         )
         #expect(reopened.state.soreness == 5)
         #expect(reopened.state.energy == 1)

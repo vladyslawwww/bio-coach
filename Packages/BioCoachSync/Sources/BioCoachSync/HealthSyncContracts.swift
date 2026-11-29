@@ -147,6 +147,14 @@ public struct HealthSnapshotMerger: Sendable {
 
     private func deduplicateWorkouts(_ workouts: [WorkoutSession]) -> [WorkoutSession] {
         var seenIds: Set<UUID> = []
-        return workouts.filter { seenIds.insert($0.id).inserted }
+        let unique = workouts.filter { seenIds.insert($0.id).inserted }
+        let logged = unique.filter { !$0.sets.isEmpty && $0.source != .appleHealth }
+        return unique.filter { workout in
+            guard workout.source == .appleHealth, workout.sets.isEmpty else { return true }
+            return !logged.contains {
+                abs($0.startedAt.timeIntervalSince(workout.startedAt)) <= 120
+                    && abs(Double($0.durationMinutes) - Double(workout.durationMinutes)) <= 5
+            }
+        }
     }
 }

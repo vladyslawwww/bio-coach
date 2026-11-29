@@ -33,6 +33,7 @@ struct HealthView: View {
                 }
                 .padding()
             }
+            .refreshable { await store.reload() }
         }
     }
 
@@ -49,7 +50,7 @@ struct HealthView: View {
         VStack(spacing: 8) {
             Text("Connect Apple Health")
                 .font(.headline)
-            Text("Read steps, energy, sleep, heart metrics, and Fitatu nutrition.")
+            Text("Read workouts, steps, sleep, heart metrics, and Fitatu nutrition.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

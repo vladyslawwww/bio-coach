@@ -44,6 +44,7 @@
             }
 
             let readTypes: Set<HKObjectType> = [
+                HKObjectType.workoutType(),
                 HKQuantityType(.stepCount),
                 HKQuantityType(.activeEnergyBurned),
                 HKCategoryType(.sleepAnalysis),
@@ -132,6 +133,7 @@
                 }
             )
 
+            let strength = await strengthSessions(start: dayStart, end: dayEnd, store: healthStore)
             return DailyHealthSnapshot(
                 id: dayId,
                 day: dayStart,
@@ -140,9 +142,22 @@
                 sleep: sleep,
                 nutrition: nutrition,
                 mood: nil,
-                workouts: [],
+                workouts: strength,
                 heart: heart
             )
+        }
+
+        private func strengthSessions(
+            start: Date,
+            end: Date,
+            store: HKHealthStore
+        ) async -> [WorkoutSession] {
+            do {
+                return try await HealthKitWorkoutQuery.strengthSessions(start: start, end: end, store: store)
+            } catch {
+                logger.debug("Apple Health strength workouts could not be read.")
+                return []
+            }
         }
 
         private func safeQuerySum(

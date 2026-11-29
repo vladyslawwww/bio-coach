@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Bio-Coach control plane overview: 5 motivating pillars, AuDHD UX, model hierarchy, and autonomous release pipeline.">
+  <title>Bio-Coach: System Pitch and Agent Pipeline</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #111827;
+      --muted: #4b5563;
+      --card: #f5f7fa;
+      --border: #e5e7eb;
+      --accent: #0a84ff;
+      --green: #16a34a;
+      --amber: #d97706;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0d10;
+        --fg: #f3f4f6;
+        --muted: #9ca3af;
+        --card: #151921;
+        --border: #252b36;
+        --accent: #409cff;
+        --green: #30d158;
+        --amber: #ff9f0a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.5;
+      padding: 20px 16px 48px;
+    }
+    main { max-width: 780px; margin: 0 auto; }
+    header { margin-bottom: 24px; }
+    .tag {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 1.8rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+    h2 { font-size: 1.2rem; margin: 28px 0 12px; letter-spacing: -0.01em; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .score { font-size: 1.5rem; font-weight: 700; color: var(--green); }
+    .label { font-weight: 600; font-size: 0.95rem; margin-top: 4px; }
+    .sub { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 8px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      background: var(--card);
+      padding: 2px 5px;
+      border-radius: 6px;
+    }
+    .flow { display: grid; gap: 10px; }
+    .step {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .num {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .step strong { display: block; font-size: 0.95rem; }
+    .step span { font-size: 0.86rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="tag">Bio-Coach v0.1 Foundation</span>
+      <h1>Health and gym control plane for busy and AuDHD brains</h1>
+      <p>Native Swift 6 across iPhone, Apple Watch, and macOS. Local-first data, deterministic scoring and lagged causality, BYO-Subscription AI coaching, and a zero-human-code-review agent factory.</p>
+    </header>
+
+    <h2>1. Five motivating pillars</h2>
+    <div class="pillars">
+      <div class="card">
+        <div class="score">Physique</div>
+        <div class="sub">Fitatu macros via HealthKit + hypertrophy RIR/MMC/tension stimulus.</div>
+      </div>
+      <div class="card">
+        <div class="score">Strength</div>
+        <div class="sub">Hard-set ratio (RIR &lt;= 3), tension quality, and e1RM progression.</div>
+      </div>
+      <div class="card">
+        <div class="score">Longevity</div>
+        <div class="sub">Sleep duration, bedtime &lt;= 23:00, HRV/RHR, and daily NEAT steps.</div>
+      </div>
+      <div class="card">
+        <div class="score">Consistency</div>
+        <div class="sub">Forgiving momentum with 15-min Minimum Viable Sessions + Gym ROI.</div>
+      </div>
+      <div class="card">
+        <div class="score">Readiness</div>
+        <div class="sub">Mood, energy, stress, and sleep recovery balance for calm daily nudges.</div>
+      </div>
+    </div>
+
+    <h2>2. Quota-smart model hierarchy</h2>
+    <table>
+      <thead>
+        <tr><th>Role</th><th>Primary models</th><th>Fallback chain</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Spec, Slicing, Vision</strong></td>
+          <td><code>gemini-4-neon</code>, <code>gpt-6.2-sol</code>, <code>claude-opus-5-5</code></td>
+          <td><code>claude-sonnet-5-5</code>, <code>gpt-6.1-terra</code></td>
+        </tr>
+        <tr>
+          <td><strong>Cross-Lab Reviewer &amp; UAT</strong></td>
+          <td>Higher or equal tier, never same model, different lab preferred</td>
+          <td><code>claude-opus-5-5</code> / <code>gpt-6.2-sol</code> / <code>gemini-4-neon</code></td>
+        </tr>
+        <tr>
+          <td><strong>Tiny Slice (size:xs)</strong></td>
+          <td>Local Mac MLX <code>Inkling-2-Mini</code>, free <code>deepseek-v4.1-flash-free</code></td>
+          <td><code>flint-40b-free</code>, <code>gpt-6-luna</code>, <code>gemini-3.8-flash</code></td>
+        </tr>
+        <tr>
+          <td><strong>Small / Med Slice</strong></td>
+          <td><code>gpt-6-luna</code>, <code>gemini-3.8-flash</code>, <code>claude-sonnet-5-5</code></td>
+          <td><code>gpt-6.2-sol</code>, <code>gemini-4-neon</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Two-queue autonomous delivery</h2>
+    <div class="flow">
+      <div class="step"><div class="num">1</div><div><strong>Queue 1: Triage (queue:triage)</strong><span>Every new issue is reproduced or interviewed (in chat for owner, in issue comments for external users) until AC-1..N are crisp.</span></div></div>
+      <div class="step"><div class="num">2</div><div><strong>Queue 2: Implementation (queue:implementation)</strong><span>Orchestrator delegates vertical slices to cost-matched models; every commit and PR is signed with Agent-Model, Agent-Harness, and issue link.</span></div></div>
+      <div class="step"><div class="num">3</div><div><strong>Zero-trust review and real-app UAT</strong><span>Different-lab reviewer verifies code, tests, security, mutation, formal checks, and clicks through every state on the iOS Simulator.</span></div></div>
+      <div class="step"><div class="num">4</div><div><strong>Continuous merge and nightly SemVer release</strong><span>Ready PRs merge to develop; nightly automation updates value-first CHANGELOG and cuts 0.1.0+ experimental and stable tags.</span></div></div>
+    </div>
+  </main>
+</body>
+</html>

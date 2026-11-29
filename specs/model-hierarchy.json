@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "lastReviewedDate": "2026-11-28",
+  "benchmarkSource": "https://artificialanalysis.ai/",
+  "refreshCadenceDays": 14,
+  "policy": {
+    "neverSelfReviewSameModel": true,
+    "preferDifferentLabForReview": true,
+    "reviewerMustBeHigherOrEqualTier": true,
+    "autoFallbackOnQuotaOrRateLimit": true,
+    "excludedHighBurnModels": ["gpt-6.2-astra", "carbon"]
+  },
+  "models": {
+    "gemini-4-neon": {
+      "provider": "antigravity",
+      "lab": "google",
+      "tier": 1,
+      "quotaClass": "subscription-sota",
+      "vision": true,
+      "computerUse": true,
+      "orchestrator": true
+    },
+    "gpt-6.2-sol": {
+      "provider": "codex",
+      "lab": "openai",
+      "tier": 1,
+      "quotaClass": "subscription-sota",
+      "vision": true,
+      "computerUse": true,
+      "orchestrator": true
+    },
+    "claude-opus-5-5": {
+      "provider": "antigravity",
+      "lab": "anthropic",
+      "tier": 1,
+      "quotaClass": "subscription-sota",
+      "vision": true,
+      "computerUse": true,
+      "orchestrator": true
+    },
+    "claude-sonnet-5-5": {
+      "provider": "antigravity",
+      "lab": "anthropic",
+      "tier": 2,
+      "quotaClass": "subscription-mid",
+      "vision": true,
+      "computerUse": false,
+      "orchestrator": true
+    },
+    "gpt-6.1-terra": {
+      "provider": "codex",
+      "lab": "openai",
+      "tier": 2,
+      "quotaClass": "subscription-mid",
+      "vision": false,
+      "computerUse": false,
+      "orchestrator": true
+    },
+    "gpt-6-luna": {
+      "provider": "codex",
+      "lab": "openai",
+      "tier": 3,
+      "quotaClass": "subscription-fast",
+      "vision": false,
+      "computerUse": false,
+      "orchestrator": false
+    },
+    "gemini-3.8-flash": {
+      "provider": "antigravity",
+      "lab": "google",
+      "tier": 3,
+      "quotaClass": "subscription-fast",
+      "vision": true,
+      "computerUse": false,
+      "orchestrator": false
+    },
+    "opencode/deepseek-v4.1-flash-free": {
+      "provider": "opencode",
+      "lab": "deepseek",
+      "tier": 4,
+      "quotaClass": "free-cloud",
+      "vision": false,
+      "computerUse": false,
+      "orchestrator": false
+    },
+    "opencode/flint-40b-free": {
+      "provider": "opencode",
+      "lab": "recursive",
+      "tier": 4,
+      "quotaClass": "free-cloud",
+      "vision": false,
+      "computerUse": false,
+      "orchestrator": false
+    },
+    "groq/openai/gpt-oss-120b": {
+      "provider": "opencode",
+      "lab": "openai-oss",
+      "tier": 4,
+      "quotaClass": "free-cloud",
+      "vision": false,
+      "computerUse": false,
+      "orchestrator": false
+    },
+    "omlx/Inkling-2-Mini-oQ4e-mtp": {
+      "provider": "opencode",
+      "lab": "local-mlx",
+      "tier": 4,
+      "quotaClass": "local-free",
+      "vision": false,
+      "computerUse": false,
+      "orchestrator": false
+    }
+  },
+  "roles": {
+    "analysis_spec_slicing": {
+      "description": "Initial PO interview, spec generation, slicing, computer-use, and vision tasks",
+      "preferred": ["gemini-4-neon", "gpt-6.2-sol", "claude-opus-5-5"],
+      "fallback": ["claude-sonnet-5-5", "gpt-6.1-terra"]
+    },
+    "issue_orchestrator": {
+      "description": "Splits slices to subagents, tracks quota cost, coordinates reviews and merges",
+      "preferred": ["gemini-4-neon", "gpt-6.2-sol", "claude-opus-5-5"],
+      "fallback": ["claude-sonnet-5-5", "gpt-6.1-terra"]
+    },
+    "reviewer_and_uat": {
+      "description": "Higher or equal capability tier than implementer, never same model, prefer different lab",
+      "preferred": ["claude-opus-5-5", "gpt-6.2-sol", "gemini-4-neon"],
+      "fallback": ["claude-sonnet-5-5", "gpt-6.1-terra"]
+    },
+    "implement_xs": {
+      "description": "Tiny well-specified slice (<=100 LOC): maximize local Mac MLX and free OpenCode quotas first",
+      "preferred": [
+        "omlx/Inkling-2-Mini-oQ4e-mtp",
+        "opencode/deepseek-v4.1-flash-free",
+        "opencode/flint-40b-free",
+        "groq/openai/gpt-oss-120b"
+      ],
+      "fallback": ["gpt-6-luna", "gemini-3.8-flash", "claude-sonnet-5-5"]
+    },
+    "implement_s": {
+      "description": "Small vertical slice (100-300 LOC): cost-efficient subscription or strong free cloud models",
+      "preferred": ["gpt-6-luna", "gemini-3.8-flash", "opencode/deepseek-v4.1-flash-free"],
+      "fallback": ["claude-sonnet-5-5", "gpt-6.1-terra", "gemini-4-neon", "gpt-6.2-sol"]
+    },
+    "implement_m": {
+      "description": "Complex domain, concurrency, or UI slice (300-600 LOC): mid-to-SOTA subscription models",
+      "preferred": ["claude-sonnet-5-5", "gpt-6.2-sol", "gemini-4-neon"],
+      "fallback": ["claude-opus-5-5", "gpt-6.1-terra", "gpt-6-luna"]
+    },
+    "council": {
+      "description": "Cross-lab architecture/UX decision council (2-3 distinct labs with blind ranking)",
+      "preferred": ["gemini-4-neon", "gpt-6.2-sol", "claude-opus-5-5"],
+      "fallback": ["claude-sonnet-5-5", "gpt-6.1-terra", "gemini-3.8-flash"]
+    }
+  }
+}

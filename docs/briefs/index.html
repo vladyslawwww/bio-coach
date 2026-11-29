@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Mobile-friendly visual specs, prototypes, and briefs for Bio-Coach.">
+  <title>Bio-Coach Briefs</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #111827;
+      --muted: #4b5563;
+      --card: #f9fafb;
+      --border: #e5e7eb;
+      --accent: #0a84ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0d10;
+        --fg: #f3f4f6;
+        --muted: #9ca3af;
+        --card: #151921;
+        --border: #252b36;
+        --accent: #409cff;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.5;
+      padding: 24px 16px 48px;
+    }
+    main { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.75rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+    .lead { color: var(--muted); margin: 0 0 24px; }
+    .grid { display: grid; gap: 14px; }
+    .card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card h2 { font-size: 1.05rem; margin: 0 0 6px; }
+    .card p { margin: 0 0 10px; color: var(--muted); font-size: 0.95rem; }
+    .url { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; color: var(--accent); word-break: break-all; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Bio-Coach Briefs</h1>
+    <p class="lead">Single-file visual specs, prototypes, and decision pitches designed for phone and desktop reading.</p>
+    <div class="grid">
+      <a class="card" href="https://vladyslawwww.github.io/bio-coach/briefs/architecture-pitch.html"><h2>Bio-Coach: System Pitch and Agent Pipeline</h2><p>Bio-Coach control plane overview: 5 motivating pillars, AuDHD UX, model hierarchy, and autonomous release pipeline.</p><span class="url">https://vladyslawwww.github.io/bio-coach/briefs/architecture-pitch.html</span></a>
+    </div>
+  </main>
+</body>
+</html>

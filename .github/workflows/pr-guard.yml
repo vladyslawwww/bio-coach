@@ -1,47 +1,86 @@
-name: PR Guard (Issue Link, AC Proof, Unslop & Surface Checklist)
+name: PR Guard (Issue Link, Signing, AC Proof, Unslop & Hygiene)
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   guard:
     name: Enforce PR Metadata, Unslop & Hygiene
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout PR head
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-      - name: Verify PR links an issue, AC proof table, and Hit every surface checklist
+      - name: Verify PR links an issue, agent signature, AC proof table, and surface checklist
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          if ! echo "$PR_BODY" | grep -qiE '(Closes|Fixes|Resolves)\s+#[0-9]+'; then
-            echo "ERROR: PR body must link a GitHub Issue (e.g., 'Closes #12')." >&2
+          if ! printf "%s\n" "$PR_BODY" | grep -qiE '(Closes|Fixes|Resolves|Refs)[[:space:]]+#[0-9]+'; then
+            echo "ERROR: PR body must reference a GitHub Issue (e.g., 'Closes #12' or 'Refs #12')." >&2
             exit 1
           fi
-          if ! echo "$PR_BODY" | grep -qi "Mandatory acceptance criteria proof"; then
+          if ! printf "%s\n" "$PR_BODY" | grep -qE '^Agent-Model:[[:space:]]+\S+'; then
+            echo "ERROR: PR body must include 'Agent-Model: <model-id>'." >&2
+            exit 1
+          fi
+          if ! printf "%s\n" "$PR_BODY" | grep -qE '^Agent-Harness:[[:space:]]+\S+'; then
+            echo "ERROR: PR body must include 'Agent-Harness: <harness>'." >&2
+            exit 1
+          fi
+          if ! printf "%s\n" "$PR_BODY" | grep -qi "Mandatory acceptance criteria proof"; then
             echo "ERROR: PR body must include the 'Mandatory acceptance criteria proof' table." >&2
             exit 1
           fi
-          if ! echo "$PR_BODY" | grep -qi "Hit every surface checklist"; then
-            echo "ERROR: PR body must preserve the 'Hit every surface checklist' from the PR template." >&2
+          if ! printf "%s\n" "$PR_BODY" | grep -qi "Hit every surface checklist"; then
+            echo "ERROR: PR body must preserve the 'Hit every surface checklist'." >&2
             exit 1
           fi
 
-      - name: Unslop check on PR body and commit messages
+      - name: Verify PR body unslop, authored commits, and cross-model review integrity
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          printf "%s\n" "$PR_BODY" > /tmp/pr_body.md
-          ./scripts/unslop-check.sh --commit-msg <(printf "chore: pr body check\n\n%s\n" "$PR_BODY")
+          printf "%s\n" "$PR_BODY" | ./scripts/unslop-check.sh --text
           ./scripts/unslop-check.sh --repo
 
+          git fetch origin "$BASE_REF"
+          commits="$(git rev-list "origin/${BASE_REF}..${HEAD_SHA}")"
+          for sha in $commits; do
+            tmp="$(mktemp)"
+            git log -1 --pretty=%B "$sha" > "$tmp"
+            ./scripts/unslop-check.sh --commit-msg "$tmp"
+            rm -f "$tmp"
+          done
+
+          # Fail closed if reviews cannot be queried; reject same-model approvals on current head.
+          author_model="$(printf "%s\n" "$PR_BODY" | sed -nE 's/^Agent-Model:[[:space:]]+([^[:space:]]+).*/\1/p' | head -n 1)"
+          if [[ -z "$author_model" ]]; then
+            echo "ERROR: Unable to extract Agent-Model from PR body." >&2
+            exit 1
+          fi
+          reviews_json="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews")"
+          printf "%s\n" "$reviews_json" | ./scripts/ci-review-gate.sh --check-self-review "$author_model" "$HEAD_SHA"
+
       - name: Block committed .xcodeproj files
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -qE '\.xcodeproj(/|$)'; then
+          if git diff --name-only "origin/${BASE_REF}...${HEAD_SHA}" | grep -qE '\.xcodeproj(/|$)'; then
             echo "ERROR: Never commit .xcodeproj bundles. Edit project.yml instead." >&2
             exit 1
           fi

@@ -1,8 +1,8 @@
 # Bio-Coach
 
-Bio-Coach is an open-source, local-first, native Apple ecosystem (iPhone, Apple Watch, macOS) agentic health and gym control plane for busy and ADHD brains. It connects strength training (RIR, Mind-Muscle Connection, mechanical tension, Minimum Viable Sessions), NEAT/steps, calories and macros (Fitatu via HealthKit + import), sleep, gym membership ROI, and mood with deterministic scoring, lagged causality detection, and BYO-Subscription AI coaching.
+Bio-Coach is an open-source, local-first, native Apple ecosystem (iPhone, Apple Watch, macOS) health and gym control plane for busy, ADHD, and AuDHD brains. It connects strength training (RIR, MMC, tension, Minimum Viable Sessions), NEAT/steps, Fitatu calories/macros via HealthKit, sleep, gym ROI, and mood with deterministic 5-pillar scoring, lagged causality detection, and BYO-Sub AI coaching.
 
-Read [SCOPE.md](SCOPE.md), [GLOSSARY.md](GLOSSARY.md), [docs/trust-pyramid.md](docs/trust-pyramid.md), [docs/testing-guide.md](docs/testing-guide.md), and [docs/gitops-workflow.md](docs/gitops-workflow.md).
+Read [SCOPE.md](SCOPE.md), [GLOSSARY.md](GLOSSARY.md), [docs/trust-pyramid.md](docs/trust-pyramid.md), [docs/testing-guide.md](docs/testing-guide.md), and [docs/design/audhd-ux-and-apple-hig.md](docs/design/audhd-ux-and-apple-hig.md).
 
 ## Strict monorepo DAG ([monorepo.json](monorepo.json))
 
@@ -11,43 +11,33 @@ BioCoachDomain (pure Swift 6 value types, Foundation ONLY)
  ├── BioCoachAnalytics   (pure deterministic 5-pillar scoring + causality engine)
  ├── BioCoachSync        (HealthKit/Fitatu/Manual protocols + deduplication)
  ├── BioCoachPersistence (local-first SwiftData+CloudKit repository protocols + test doubles)
- └── BioCoachCoach       (BYOK / Apple Foundation Models / MacBridge protocol + privacy redaction)
-      └── Apps/BioCoachIOS, Apps/BioCoachWatch, Apps/BioCoachMacBridge (+ future ecosystem apps)
+ └── BioCoachCoach       (BYOK / Apple Foundation Models / MacBridge + privacy redaction)
+      └── Apps/BioCoachIOS, Apps/BioCoachWatch, Apps/BioCoachMacBridge (+ future apps)
 ```
 
-Read local `AGENTS.md` files before editing a module. Zero circular imports (`./scripts/arch-check.sh`) and zero re-implemented helpers/types (`./scripts/symbol-check.sh --list` before creating new code).
+Read local `AGENTS.md` files before editing a module. Zero circular imports (`./scripts/arch-check.sh`) and zero duplicate helpers/types (`./scripts/symbol-check.sh --list` before writing new code).
 
 ## Five ways to hurt yourself (hard bans)
 
 1. **Editing `.xcodeproj` directly.** Edit [project.yml](project.yml), [Package.swift](Package.swift), or [monorepo.json](monorepo.json) and run `./scripts/gen-xcode.sh`.
-2. **Breaking layer boundaries, creating circular imports, or re-implementing existing helpers.** Check `monorepo.json` and `./scripts/symbol-check.sh --list` first.
-3. **Touching live user data or killing processes by pattern.** Never run `pkill -f`, never touch live HealthKit in tests, and never store secrets in `UserDefaults` (use `SecretStoreProtocol`).
-4. **Taking lazy shortcuts or bypassing Swift 6 safety.** No `!`, `try!`, silent `try?`, `print()`, `fatalError()`, `swiftlint:disable:all`, unreasoned `swiftlint:disable`, bare `TODO` without `(#<issue>)`, `Task.sleep` or `Date()` in tests, or unreasoned `@testable import`. Fix root causes; subtract before adding.
-5. **Pushing directly to protected branches, skipping issues, or writing AI slop.** Branch `issue-<N>-<slug>` from `develop`, open reviewed CI-gated PRs (`develop` experimental -> Release PR to `main` stable), commit one logical green change at a time, pass `./scripts/unslop-check.sh`, and post `./scripts/issue-handoff.sh` before ending a session.
+2. **Breaking layer boundaries, circular imports, or duplicating helpers.** Check `monorepo.json` and `./scripts/symbol-check.sh --list` first.
+3. **Touching live user data, insecure transport, or pattern kills.** Never `pkill -f`, never touch live HealthKit in tests, never store secrets in `UserDefaults`, never bypass ATS or security scans (`./scripts/security-scan.sh`).
+4. **Lazy shortcuts or non-Apple UI hacks.** No `!`, `try!`, silent `try?`, `print()`, `fatalError()`, `swiftlint:disable:all`, unreasoned disables, bare `TODO` without `(#<issue>)`, `Task.sleep`/`Date()` in tests, or raw `Color(red:)` in `Apps/`. Follow Apple HIG and AuDHD UX rules.
+5. **Unsigned commits/PRs, missing issues, stale docs, or Markdown walls.** Every commit and PR must be concise, unslopped, reference its issue (`Refs #N` / `Closes #N`), and sign `Agent-Model:` + `Agent-Harness:`. Publish human-facing specs/prototypes via `publish-brief` (GitHub Pages HTML), never walls of Markdown. Delete or update stale docs (`./scripts/docs-freshness.sh`).
 
-## Multi-agent workflow, ADRs, and owner course corrections
+## Model hierarchy, queues, and autonomous delivery
 
-1. **Product-Owner interview to slices ([ADR-0006](docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md)):** Interview the owner ONLY on outcomes and behavior (`grill-me`), never implementation details. Write `type:spec` (`to-spec`), create `feat/issue-<N>-<slug>` from `develop`, and slice into child issues (`to-issues`, numbered `AC-1`, `AC-2`, ...).
-2. **Zero-human-review delivery:** Implement each slice with RPI + vertical TDD (`rpi-*`, `tdd`). A **different model family** performs zero-trust code review (`review-slice`, inspecting only code/tests/checks, never trusting claims) before merging into `feat/issue-<N>-<slug>`. After all slices merge, an independent cross-model UAT agent (`uat-feature`, `verify-app`) sweeps every state/flow/action sequence in [specs/feature-map.json](specs/feature-map.json) on the running app before merging to `develop`.
-3. **Durable decisions (ADRs):** Record costly-to-reverse architectural or owner product decisions in [docs/decisions/](docs/decisions/README.md) via `record-adr` (skip ADRs for trivial slices).
-4. **Owner course corrections & harness loop:** Whenever the owner corrects you, run `course-correct`: diagnose root cause, encode a permanent rule at the lowest rung of Lauren Tan's Trust Pyramid, and log it via `./scripts/harness-feedback.sh`.
+1. **Model routing ([specs/model-hierarchy.json](specs/model-hierarchy.json), [ADR-0007](docs/decisions/ADR-0007-model-hierarchy-and-quota-routing.md)):** Use `./scripts/model-router.sh --role <role>` to maximize free/local/subscription quotas with fallback (exclude Astra/Carbon; 14-day `artificialanalysis.ai` refresh). Never let a model review itself; prefer cross-lab reviewers and `council` for hard trade-offs.
+2. **PO-to-slices & zero-human review ([ADR-0006](docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md), [docs/automation-queues.md](docs/automation-queues.md)):** Interview owner on outcomes ONLY (`grill-me`), triage `queue:triage` -> `queue:implementation` (`status:ready`, `AC-1..N`), build slices on `feat/issue-<N>-<slug>` with cross-lab `review-slice` + `uat-feature` ([specs/feature-map.json](specs/feature-map.json)) before merging to `develop` (nightly `experimental` tags; Release PRs to `main` advance `stable`/`latest`).
+3. **ADRs & course corrections:** Record costly-to-reverse decisions via `record-adr`. On any owner correction, run `course-correct` to encode a Layer 1/2 guard and log via `./scripts/harness-feedback.sh`.
+4. **Owner delegation.** A state-of-the-art agent may take in-scope actions on the owner's behalf without asking again when they incur no cost to the owner and carry no risk of irreversible loss of important private data. Follow applicable safety and access requirements. If an action needs owner input, continue independent work while waiting. For iOS, run tests and unsigned builds while signing or pairing is pending.
 
-## Hit every surface checklist
+## Commands (local-to-CI parity)
 
-State which applied before opening a PR: **Domain/Analytics** (types, property + mutation + formal), **iOS** (Dynamic Type, dark mode, <=2-tap, Simulator proof), **Watch**, **Sync** (HealthKit/Fitatu dedup), **BYO-Sub/Privacy** (offline + PII redaction), **Reverse States** (edit/undo/delete), **Docs/ADRs/Glossary**.
-
-## Commands (context-efficient silent wrappers)
-
-<important if="you edited any Swift file, doc, script, skill, or config">
-Run `./scripts/check.sh --changed` before committing or finishing your turn. Run `./scripts/check.sh --all` before opening a PR on core packages or scripts.
+<important if="you edited any Swift file, doc, HTML brief, script, skill, or config">
+Run `./scripts/check.sh --changed` before committing (mirrors CI checks locally). Run `./scripts/check.sh --all` before opening a PR on core packages or scripts.
 </important>
 
-- `./scripts/check.sh --changed`: Fast gate (agent-config, context-budget, arch+cycles, symbol-check, unslop, format, lint, typecheck, tests).
-- `./scripts/check.sh --all`: Full pyramid (adds perf-gate, code-metrics, formal-verify, mutation-test, xcodegen).
-- `./scripts/symbol-check.sh --list`: List every existing type, protocol, and helper before writing new code.
+- `./scripts/check.sh --changed` | `./scripts/check.sh --all` (full pyramid: security, freshness, briefs, arch, symbols, unslop, format, lint, typecheck, tests, perf, metrics, formal, mutation, xcodegen).
+- `./scripts/model-router.sh --role <role>` | `./scripts/publish-brief.sh <file.html>` | `./scripts/symbol-check.sh --list`.
 - `./scripts/verify-ios-app.sh` | `./scripts/update-tools.sh [--check|--all]` | `./scripts/harness-feedback.sh [log|audit]`.
-
-## Deep references (read on demand)
-
-- [docs/trust-pyramid.md](docs/trust-pyramid.md) | [docs/testing-guide.md](docs/testing-guide.md) | [docs/gitops-workflow.md](docs/gitops-workflow.md)
-- [docs/agent-principles.md](docs/agent-principles.md) | [docs/harness-compatibility.md](docs/harness-compatibility.md) | [docs/app-verification.md](docs/app-verification.md)

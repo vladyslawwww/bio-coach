@@ -212,3 +212,10 @@ custom_rules:
     regex: "//\\s*(TODO|FIXME)(?!\\(#[0-9]+\\))"
     message: "Link every TODO/FIXME to a GitHub Issue, e.g. `// TODO(#42): description`."
     severity: error
+
+  prefer_apple_semantic_colors:
+    name: "Use Apple HIG semantic colors instead of raw RGB literals in Apps/"
+    included: "Apps/.*/Sources/.*\\.swift$"
+    regex: "Color\\(\\s*red:"
+    message: "Follow Apple HIG: use semantic SwiftUI colors (.primary, .secondary, .tint, system colors) so Dark Mode and High Contrast work automatically."
+    severity: error

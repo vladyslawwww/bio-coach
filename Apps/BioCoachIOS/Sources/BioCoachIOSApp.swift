@@ -8,6 +8,7 @@ enum AccessibilityID {
     static let statusBanner = "biocoach.root.statusBanner"
     static let quickLogButton = "biocoach.root.quickLogButton"
     static let undoLogButton = "biocoach.root.undoLogButton"
+    static let trainingLink = "biocoach.root.trainingLink"
     static let retryButton = "biocoach.root.retryButton"
 }
 
@@ -17,7 +18,12 @@ struct BioCoachIOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(initialScenario: launchScenario)
+            switch launchScenario {
+            case .training, .trainingOffline, .trainingError:
+                TrainingView()
+            default:
+                ContentView(initialScenario: launchScenario)
+            }
         }
     }
 }
@@ -53,6 +59,8 @@ private struct ContentView: View {
                         .accessibilityIdentifier(AccessibilityID.statusBanner)
                 }
                 actionControls
+                NavigationLink("Strength Training") { TrainingView() }
+                    .accessibilityIdentifier(AccessibilityID.trainingLink)
             }
             .padding()
         }

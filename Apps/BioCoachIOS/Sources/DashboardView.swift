@@ -9,6 +9,9 @@ struct DashboardView: View {
     @Binding var selectedTab: Int
     let snapshots: [DailyHealthSnapshot]
     let starterWeek: StarterWeek?
+    let planChanges: [ActivityPlanChange]
+    let canUndoPlanChange: Bool
+    let onUndoPlanChange: (ActivityPlanChange) -> Void
 
     @State private var hasCheckedInToday = false
     @State private var activeSheet: DashboardSheet?
@@ -37,6 +40,15 @@ struct DashboardView: View {
                             .accessibilityIdentifier(AccessibilityID.statusBanner)
                     }
                     actionControls
+                    if !planChanges.isEmpty {
+                        ActivityPlanChangeSummary(
+                            changes: planChanges,
+                            canUndoLatest: canUndoPlanChange,
+                            onUndo: onUndoPlanChange
+                        )
+                        .padding()
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                    }
                     if let starterWeek {
                         StarterWeekSection(week: starterWeek) { selectedTab = 2 }
                     }

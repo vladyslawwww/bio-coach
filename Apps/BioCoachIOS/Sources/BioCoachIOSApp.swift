@@ -18,6 +18,46 @@ private struct WatchWorkoutSink: WatchSessionSinkProtocol {
 
 @main
 struct BioCoachIOSApp: App {
+    private static let missedSessionRecoveryRepository = ActivityPlanRepository(file: nil)
+    private static let planChangeSummaryRepository: ActivityPlanRepository = {
+        let day = AppLaunchScenario.fixtureDayStart
+        let idBytes: uuid_t = (52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)
+        let firstChangeBytes: uuid_t = (52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3)
+        let secondChangeBytes: uuid_t = (52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4)
+        let id = UUID(uuid: idBytes)
+        let before = PlannedActivityBlock(
+            id: id,
+            activityKind: .gym,
+            startDate: day,
+            endDate: day + 3600,
+            createdAt: day
+        )
+        let firstAfter = before.rescheduled(by: 86400)
+        let latest = before.rescheduled(by: 172_800)
+        return ActivityPlanRepository(
+            file: nil,
+            initialPlans: [latest],
+            initialChanges: [
+                ActivityPlanChange(
+                    id: UUID(uuid: firstChangeBytes),
+                    planID: id,
+                    before: before,
+                    after: firstAfter,
+                    reason: "The first time did not fit your selected availability.",
+                    changedAt: day + 86400
+                ),
+                ActivityPlanChange(
+                    id: UUID(uuid: secondChangeBytes),
+                    planID: id,
+                    before: firstAfter,
+                    after: latest,
+                    reason: "A later opening fit the saved session.",
+                    changedAt: day + 172_800
+                ),
+            ]
+        )
+    }()
+
     private let launchScenario = AppLaunchScenario.current()
     private let watchReceiver = WatchConnectivityReceiver(
         receiver: WatchSessionIngestor(sink: WatchWorkoutSink(repository: TrainingSessionStore
@@ -86,7 +126,8 @@ struct BioCoachIOSApp: App {
              .adhdLowEnergy, .offline, .error, .training, .trainingOffline, .trainingError,
              .calendarPlan, .calendarOffline, .healthEmpty, .healthPopulated,
              .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError,
-             .intakeSourcesMissing, .intakeSourcesDenied, .starterWeek, .starterWeekPlan, nil:
+             .intakeSourcesMissing, .intakeSourcesDenied, .starterWeek, .starterWeekPlan,
+             .missedSessionRecovery, .planChanged, nil:
             [:]
         }
     }
@@ -110,11 +151,18 @@ struct BioCoachIOSApp: App {
             }
             .task { watchReceiver.activate() }
         } else {
+            let planRepository: (any ActivityPlanStoring)? = switch launchScenario {
+            case .some(.missedSessionRecovery): Self.missedSessionRecoveryRepository
+            case .some(.planChanged): Self.planChangeSummaryRepository
+            default: nil
+            }
             ContentView(
                 initialScenario: launchScenario ?? .empty,
                 health: makeHealthStore(),
                 loadsDeviceWorkouts: false,
-                starterWeek: syntheticStarterWeek
+                starterWeek: syntheticStarterWeek,
+                planRepository: planRepository,
+                initialActivityPlans: syntheticRecoveryPlans
             )
         }
     }
@@ -137,6 +185,19 @@ struct BioCoachIOSApp: App {
                 target: TrainingSetTarget(loadKg: nil, reps: 8, sets: 2)
             ),
         ])
+    }
+
+    private var syntheticRecoveryPlans: [PlannedActivityBlock] {
+        guard launchScenario == .missedSessionRecovery else { return [] }
+        let start = AppLaunchScenario.fixtureDayStart
+        let bytes: uuid_t = (52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+        return [PlannedActivityBlock(
+            id: UUID(uuid: bytes),
+            activityKind: .gym,
+            startDate: start,
+            endDate: start.addingTimeInterval(3600),
+            createdAt: start
+        )]
     }
 
     private func makeHealthStore() -> HealthStore {

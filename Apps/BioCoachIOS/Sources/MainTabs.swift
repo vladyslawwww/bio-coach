@@ -12,24 +12,33 @@ struct ContentView: View {
     @State private var scenario: AppLaunchScenario
     @State private var health: HealthStore
     @State private var workouts: [WorkoutSession] = []
+    @State private var planChanges: [ActivityPlanChange] = []
+    @State private var savedPlans: [PlannedActivityBlock] = []
     private let starterWeek: StarterWeek?
     @State private var selectedTab: Int
     @State private var showsCheckIn = false
     @State private var hasLoadedWidgetInputs = false
     @State private var workoutRefreshGeneration = 0
     private let loadsDeviceWorkouts: Bool
+    private let planRepository: any ActivityPlanStoring
+    private let initialActivityPlans: [PlannedActivityBlock]
     init(
         initialScenario: AppLaunchScenario,
         health: HealthStore,
         loadsDeviceWorkouts: Bool,
-        starterWeek: StarterWeek? = nil
+        starterWeek: StarterWeek? = nil,
+        planRepository: (any ActivityPlanStoring)? = nil,
+        initialActivityPlans: [PlannedActivityBlock] = []
     ) {
         self.loadsDeviceWorkouts = loadsDeviceWorkouts
         self.starterWeek = starterWeek
+        self.planRepository = planRepository ?? ActivityPlanRepository.local
+        self.initialActivityPlans = initialActivityPlans
         _scenario = State(initialValue: initialScenario)
         _health = State(initialValue: health)
         _selectedTab = State(initialValue: initialScenario
-            .isHealthTab ? 1 : (initialScenario == .starterWeekPlan ? 3 : 0))
+            .isHealthTab ? 1 :
+            ((initialScenario == .starterWeekPlan || initialScenario == .missedSessionRecovery) ? 3 : 0))
     }
 
     private var snapshots: [DailyHealthSnapshot] {
@@ -67,7 +76,10 @@ struct ContentView: View {
                 scenario: $scenario,
                 selectedTab: $selectedTab,
                 snapshots: snapshots,
-                starterWeek: starterWeek
+                starterWeek: starterWeek,
+                planChanges: planChanges,
+                canUndoPlanChange: canUndoPlanChange,
+                onUndoPlanChange: undoPlanChange
             )
             .tabItem { Label("Today", systemImage: "gauge") }
             .tag(0)
@@ -82,8 +94,12 @@ struct ContentView: View {
             .tag(2)
             NavigationStack {
                 CalendarPlanView(
+                    persists: scenario != .missedSessionRecovery,
+                    startsOffline: scenario == .missedSessionRecovery,
                     workouts: snapshots.flatMap(\.workouts),
                     starterWeek: starterWeek,
+                    repository: planRepository,
+                    initialPlans: initialActivityPlans,
                     onOpenTraining: { selectedTab = 2 }
                 )
             }
@@ -94,6 +110,7 @@ struct ContentView: View {
         .task {
             await health.loadOnAppear()
             await refreshWorkouts()
+            await refreshPlanChanges()
             hasLoadedWidgetInputs = true
         }
         .onChange(of: widgetSnapshot) { _, snapshot in
@@ -113,11 +130,13 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task { await refreshWorkouts() }
+                Task { await refreshPlanChanges() }
             }
         }
         .onChange(of: selectedTab) {
             if selectedTab == 0 || selectedTab == 3 {
                 Task { await refreshWorkouts() }
+                Task { await refreshPlanChanges() }
             }
         }
     }
@@ -147,6 +166,32 @@ struct ContentView: View {
         } catch {
             guard generation == workoutRefreshGeneration else { return }
             health.bannerMessage = "Could not load saved workouts."
+        }
+    }
+
+    private func refreshPlanChanges() async {
+        do {
+            planChanges = try await planRepository.fetchChanges()
+            savedPlans = try await planRepository.fetchAll()
+        } catch {
+            health.bannerMessage = "Could not load saved plan changes."
+        }
+    }
+
+    private var canUndoPlanChange: Bool {
+        guard let change = planChanges.last, change.canUndo else { return false }
+        return savedPlans.first(where: { $0.id == change.planID }) == change.after
+    }
+
+    private func undoPlanChange(_ change: ActivityPlanChange) {
+        Task {
+            do {
+                _ = try await planRepository.undo(changeID: change.id, changedAt: Date(), undoID: UUID())
+                await refreshPlanChanges()
+            } catch {
+                health.bannerMessage = "This plan changed again, so the undo is no longer current."
+                await refreshPlanChanges()
+            }
         }
     }
 }

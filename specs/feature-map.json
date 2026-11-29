@@ -43,7 +43,10 @@
         "biocoach.root.trainingLink",
         "biocoach.root.calendarLink",
         "biocoach.starterWeek.label",
-        "biocoach.starterWeek.start"
+        "biocoach.starterWeek.start",
+        "biocoach.planChange.reason",
+        "biocoach.planChange.undo",
+        "biocoach.planChange.earlier"
       ],
       "interactiveIDs": [
         "biocoach.root.coachButton",
@@ -56,7 +59,9 @@
         "biocoach.root.closeInsightsButton",
         "biocoach.root.trainingLink",
         "biocoach.root.calendarLink",
-        "biocoach.starterWeek.start"
+        "biocoach.starterWeek.start",
+        "biocoach.planChange.undo",
+        "biocoach.planChange.earlier"
       ],
       "states": [
         {
@@ -230,6 +235,38 @@
           "expectation": "Today shows the synthetic saved starter week and opens its next workout in Training."
         },
         {
+          "id": "planChangeVisible",
+          "scenario": "planChanged",
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.planChange.reason",
+            "biocoach.planChange.undo",
+            "biocoach.planChange.earlier"
+          ],
+          "expectation": "Today shows the durable latest plan change, its reason, and undo while the change is still current."
+        },
+        {
+          "id": "earlierPlanChanges",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.planChange.reason",
+            "biocoach.planChange.undo",
+            "biocoach.planChange.earlier"
+          ],
+          "expectation": "The earlier changes disclosure opens the saved plan change history."
+        },
+        {
+          "id": "planChangeUndone",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.planChange.reason"
+          ],
+          "expectation": "Undo restores the prior plan and records the reversal without offering another stale undo.",
+          "isTerminal": true
+        },
+        {
           "id": "healthOpened",
           "scenario": null,
           "expectedVisible": [],
@@ -278,6 +315,34 @@
           "from": "lateBedtimeCheckedIn",
           "action": "tap:biocoach.root.undoLogButton",
           "to": "lateBedtimeAlert",
+          "isReverseState": true
+        },
+        {
+          "id": "open-earlier-plan-changes",
+          "from": "planChangeVisible",
+          "action": "tap:biocoach.planChange.earlier",
+          "to": "earlierPlanChanges",
+          "isReverseState": false
+        },
+        {
+          "id": "close-earlier-plan-changes",
+          "from": "earlierPlanChanges",
+          "action": "tap:biocoach.planChange.earlier",
+          "to": "planChangeVisible",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-plan-change-from-history",
+          "from": "earlierPlanChanges",
+          "action": "tap:biocoach.planChange.undo",
+          "to": "planChangeUndone",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-latest-plan-change",
+          "from": "planChangeVisible",
+          "action": "tap:biocoach.planChange.undo",
+          "to": "planChangeUndone",
           "isReverseState": true
         },
         {
@@ -2173,7 +2238,14 @@
         "biocoach.calendar.suggestion",
         "biocoach.calendar.activity",
         "biocoach.calendar.start",
-        "biocoach.calendar.end"
+        "biocoach.calendar.end",
+        "biocoach.calendar.recovery",
+        "biocoach.calendar.recovery.shorter",
+        "biocoach.calendar.recovery.later",
+        "biocoach.calendar.recovery.rest",
+        "biocoach.planChange.reason",
+        "biocoach.planChange.undo",
+        "biocoach.planChange.earlier"
       ],
       "interactiveIDs": [
         "biocoach.starterWeek.start",
@@ -2181,7 +2253,12 @@
         "biocoach.calendar.find",
         "biocoach.calendar.save",
         "biocoach.calendar.delete",
-        "biocoach.calendar.undo"
+        "biocoach.calendar.undo",
+        "biocoach.calendar.recovery",
+        "biocoach.calendar.recovery.shorter",
+        "biocoach.calendar.recovery.later",
+        "biocoach.calendar.recovery.rest",
+        "biocoach.planChange.undo"
       ],
       "states": [
         {
@@ -2256,6 +2333,45 @@
           "expectedVisible": [],
           "expectation": "Opening the next starter workout selects the existing Training workflow.",
           "isTerminal": true
+        },
+        {
+          "id": "missedSessionRecovery",
+          "scenario": "missedSessionRecovery",
+          "expectedVisible": [
+            "biocoach.calendar.title",
+            "biocoach.calendar.recovery",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "Offline Plan shows a synthetic missed session and offers recovery choices from saved plans in the selected availability window."
+        },
+        {
+          "id": "recoveryChoices",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.recovery.shorter",
+            "biocoach.calendar.recovery.later",
+            "biocoach.calendar.recovery.rest"
+          ],
+          "expectation": "Only feasible saved shorter or later choices are shown alongside rest."
+        },
+        {
+          "id": "recoveryPlanChanged",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.planChange.reason",
+            "biocoach.planChange.undo"
+          ],
+          "expectation": "Plan shows the persisted reason and applicable undo after recovery."
+        },
+        {
+          "id": "recoveryUndone",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.recovery",
+            "biocoach.planChange.reason"
+          ],
+          "expectation": "Undo restores the missed plan without altering recorded workout history.",
+          "isTerminal": true
         }
       ],
       "transitions": [
@@ -2264,6 +2380,48 @@
           "from": "starterWeek",
           "action": "tap:biocoach.starterWeek.start",
           "to": "starterWeekTrainingOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "open-missed-session-recovery",
+          "from": "missedSessionRecovery",
+          "action": "tap:biocoach.calendar.recovery",
+          "to": "recoveryChoices",
+          "isReverseState": false
+        },
+        {
+          "id": "move-missed-session-shorter",
+          "from": "recoveryChoices",
+          "action": "tap:biocoach.calendar.recovery.shorter",
+          "to": "recoveryPlanChanged",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-missed-session-recovery",
+          "from": "recoveryPlanChanged",
+          "action": "tap:biocoach.planChange.undo",
+          "to": "recoveryUndone",
+          "isReverseState": true
+        },
+        {
+          "id": "move-missed-session-later",
+          "from": "recoveryChoices",
+          "action": "tap:biocoach.calendar.recovery.later",
+          "to": "recoveryPlanChanged",
+          "isReverseState": false
+        },
+        {
+          "id": "rest-after-missed-session",
+          "from": "recoveryChoices",
+          "action": "tap:biocoach.calendar.recovery.rest",
+          "to": "recoveryPlanChanged",
+          "isReverseState": false
+        },
+        {
+          "id": "reopen-recovery-after-undo",
+          "from": "recoveryUndone",
+          "action": "tap:biocoach.calendar.recovery",
+          "to": "recoveryChoices",
           "isReverseState": false
         },
         {

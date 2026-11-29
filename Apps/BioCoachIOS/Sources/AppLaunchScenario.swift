@@ -26,6 +26,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case trainingError
     case calendarPlan
     case calendarOffline
+    case missedSessionRecovery
+    case planChanged
     case healthEmpty
     case healthPopulated
     case healthPermissionNotDetermined
@@ -72,7 +74,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan,
              .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .error,
-             .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline:
+             .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
+             .missedSessionRecovery, .planChanged:
             false
         case .healthEmpty, .healthPopulated, .healthPermissionNotDetermined, .healthPermissionDenied,
              .healthOffline, .healthError:
@@ -103,6 +106,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan,
              .populated, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
+             .planChanged,
              .healthEmpty, .healthPopulated, .healthPermissionNotDetermined,
              .healthPermissionDenied:
             nil
@@ -112,6 +116,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
             "Low energy day. Protect momentum with a 15-min Minimum Viable Session."
         case .offline, .healthOffline:
             "Offline mode active. Deterministic scores and logging work without AI."
+        case .missedSessionRecovery:
+            "Offline. Recovery choices use saved plans and your selected availability."
         case .error, .healthError:
             "HealthKit sync paused. Tap Retry to refresh local snapshots."
         }
@@ -123,6 +129,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .error, .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan,
              .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
+             .missedSessionRecovery,
+             .planChanged,
              .healthEmpty, .healthPermissionNotDetermined, .healthPermissionDenied,
              .healthError:
             []

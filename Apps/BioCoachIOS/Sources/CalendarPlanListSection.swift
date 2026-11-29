@@ -1,8 +1,11 @@
+import BioCoachAnalytics
 import BioCoachDomain
 import SwiftUI
 
 struct CalendarPlanListSection: View {
     @ObservedObject var planner: CalendarPlanner
+    let availability: DateInterval
+    let workouts: [WorkoutSession]
 
     var body: some View {
         Section("Planned blocks") {
@@ -19,6 +22,19 @@ struct CalendarPlanListSection: View {
                     Button("Convert to 15-min MVS") {
                         Task { await planner.convertToMVS(plan) }
                     }
+                }
+                let alternatives = planner.recoveryAlternatives(
+                    for: plan,
+                    availability: availability,
+                    workouts: workouts
+                )
+                if !alternatives.isEmpty {
+                    Menu("Recover missed session") {
+                        ForEach(alternatives) { alternative in
+                            recoveryChoiceButton(alternative, for: plan)
+                        }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.calendarRecovery)
                 }
                 Button("Move +30 min") {
                     Task { await planner.reschedule(plan, by: 1800) }
@@ -39,6 +55,37 @@ struct CalendarPlanListSection: View {
     private func planSubtitle(_ plan: PlannedActivityBlock) -> String {
         let base = "\(plan.durationMinutes) min"
         return plan.calendarEventId == nil ? "\(base) · Local" : "\(base) · Calendar event"
+    }
+
+    private func recoveryTitle(_ alternative: MissedSessionAlternative) -> String {
+        let time = alternative.startDate?.formatted(date: .abbreviated, time: .shortened) ?? ""
+        return switch alternative.kind {
+        case .shorter:
+            "Move as 15-min MVS · \(time)"
+        case .later:
+            "Move later · \(time)"
+        case .rest:
+            "Rest today"
+        }
+    }
+
+    @ViewBuilder
+    private func recoveryChoiceButton(
+        _ alternative: MissedSessionAlternative,
+        for plan: PlannedActivityBlock
+    ) -> some View {
+        let action: () -> Void = { Task { await planner.applyRecovery(plan, alternative: alternative) } }
+        switch alternative.kind {
+        case .shorter:
+            Button(recoveryTitle(alternative), action: action)
+                .accessibilityIdentifier(AccessibilityID.calendarRecoveryShorter)
+        case .later:
+            Button(recoveryTitle(alternative), action: action)
+                .accessibilityIdentifier(AccessibilityID.calendarRecoveryLater)
+        case .rest:
+            Button(recoveryTitle(alternative), action: action)
+                .accessibilityIdentifier(AccessibilityID.calendarRecoveryRest)
+        }
     }
 }
 

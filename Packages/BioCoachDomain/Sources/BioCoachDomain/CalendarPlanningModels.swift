@@ -142,3 +142,36 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         )
     }
 }
+
+/// A durable, explainable plan revision that leaves any recorded workout outcome untouched.
+public struct ActivityPlanChange: Codable, Equatable, Sendable, Identifiable {
+    public let id: UUID
+    public let planID: UUID
+    public let before: PlannedActivityBlock
+    public let after: PlannedActivityBlock?
+    public let reason: String
+    public let changedAt: Date
+    public let undoesChangeID: UUID?
+
+    public init(
+        id: UUID = UUID(),
+        planID: UUID,
+        before: PlannedActivityBlock,
+        after: PlannedActivityBlock?,
+        reason: String,
+        changedAt: Date,
+        undoesChangeID: UUID? = nil
+    ) {
+        self.id = id
+        self.planID = planID
+        self.before = before
+        self.after = after
+        self.reason = reason
+        self.changedAt = changedAt
+        self.undoesChangeID = undoesChangeID
+    }
+
+    public var canUndo: Bool {
+        undoesChangeID == nil
+    }
+}

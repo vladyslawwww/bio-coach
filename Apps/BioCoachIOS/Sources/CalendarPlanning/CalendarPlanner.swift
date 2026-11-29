@@ -7,8 +7,11 @@ import SwiftUI
 
 protocol ActivityPlanStoring: Sendable {
     func fetchAll() async throws -> [PlannedActivityBlock]
+    func fetchChanges() async throws -> [ActivityPlanChange]
     func insert(_ plan: PlannedActivityBlock) async throws
     func delete(id: UUID) async throws
+    func apply(_ change: ActivityPlanChange) async throws -> ActivityPlanChange
+    func undo(changeID: UUID, changedAt: Date, undoID: UUID) async throws -> ActivityPlanChange
 }
 
 extension ActivityPlanRepository: ActivityPlanStoring {}
@@ -21,6 +24,7 @@ final class CalendarPlanner: ObservableObject {
     @Published var message = "Choose calendars or plan manually."
     @Published private(set) var suggestion: DateInterval?
     @Published private(set) var plans: [PlannedActivityBlock] = []
+    @Published private(set) var changes: [ActivityPlanChange] = []
     @Published var undoHistory: [UndoAction] = []
     @Published private(set) var isWriting = false
 
@@ -43,33 +47,45 @@ final class CalendarPlanner: ObservableObject {
         calendars.filter(\.allowsContentModifications)
     }
 
-    private static let localRepository = ActivityPlanRepository(
-        file: URL.applicationSupportDirectory.appending(path: "BioCoach/activity-plans.json")
-    )
+    var canUndoLatestChange: Bool {
+        guard let change = changes.last, change.canUndo else { return false }
+        return plans.first(where: { $0.id == change.planID }) == change.after
+    }
+
     private static let localWrites = WriteSession()
     let writes: WriteSession
     let repository: any ActivityPlanStoring
     let source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
+    private let initialPlans: [PlannedActivityBlock]
     private var searchID: UUID?
 
-    convenience init(persists: Bool, startsOffline: Bool) {
+    convenience init(
+        persists: Bool,
+        startsOffline: Bool,
+        repository: (any ActivityPlanStoring)? = nil,
+        initialPlans: [PlannedActivityBlock] = []
+    ) {
         self.init(
-            repository: persists ? Self.localRepository : ActivityPlanRepository(file: nil),
+            repository: repository ??
+                (persists ? ActivityPlanRepository.local : ActivityPlanRepository(file: nil)),
             source: persists ? EventKitCalendarDataSource() : InMemoryCalendarDataSource(status: .denied),
             startsOffline: startsOffline,
-            writes: persists ? Self.localWrites : WriteSession()
+            writes: persists ? Self.localWrites : WriteSession(),
+            initialPlans: initialPlans
         )
     }
 
     init(
-        repository: any ActivityPlanStoring,
+        repository: (any ActivityPlanStoring)? = nil,
         source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol,
         startsOffline: Bool = false,
-        writes: WriteSession = WriteSession()
+        writes: WriteSession = WriteSession(),
+        initialPlans: [PlannedActivityBlock] = []
     ) {
-        self.repository = repository
+        self.repository = repository ?? ActivityPlanRepository.local
         self.source = source
         self.writes = writes
+        self.initialPlans = initialPlans
         if startsOffline {
             message = "Offline. You can still plan manually."
         }
@@ -79,6 +95,13 @@ final class CalendarPlanner: ObservableObject {
         guard !writes.inProgress else { return }
         do {
             try await reloadPlans()
+            if plans.isEmpty, !initialPlans.isEmpty {
+                for plan in initialPlans {
+                    try await repository.insert(plan)
+                }
+                try await reloadPlans()
+            }
+            changes = try await repository.fetchChanges()
         } catch {
             message = "Saved plans could not be loaded."
         }
@@ -86,6 +109,67 @@ final class CalendarPlanner: ObservableObject {
 
     func reloadPlans() async throws {
         plans = try await repository.fetchAll()
+        changes = try await repository.fetchChanges()
+    }
+
+    func recoveryAlternatives(
+        for plan: PlannedActivityBlock,
+        availability: DateInterval,
+        workouts: [WorkoutSession]
+    ) -> [MissedSessionAlternative] {
+        let busy = plans.filter { $0.id != plan.id }
+            .map { DateInterval(start: $0.startDate, end: $0.endDate) }
+        return MissedSessionAlternativePlanner().alternatives(
+            for: plan,
+            in: availability,
+            busy: busy,
+            now: Date(),
+            recordedWorkouts: workouts
+        )
+    }
+
+    func applyRecovery(_ plan: PlannedActivityBlock, alternative: MissedSessionAlternative) async {
+        await write(failureMessage: "Could not save this recovery choice.") {
+            guard try await repository.fetchAll().first(where: { $0.id == plan.id }) == plan else {
+                throw WriteError.stalePlan
+            }
+            let updatedPlan: PlannedActivityBlock?
+            switch alternative.kind {
+            case .shorter, .later:
+                guard let startDate = alternative.startDate, let endDate = alternative.endDate else {
+                    throw ActivityPlanConflict.invalidDuration
+                }
+                updatedPlan = PlannedActivityBlock(
+                    id: plan.id,
+                    activityKind: alternative.kind == .shorter ? .minimumViableSession : plan.activityKind,
+                    startDate: startDate,
+                    endDate: endDate,
+                    calendarEventId: plan.calendarEventId,
+                    targetCalendarId: plan.targetCalendarId,
+                    createdAt: plan.createdAt
+                )
+            case .rest:
+                updatedPlan = nil
+            }
+            let change = ActivityPlanChange(
+                planID: plan.id,
+                before: plan,
+                after: updatedPlan,
+                reason: alternative.reason,
+                changedAt: Date()
+            )
+            _ = try await repository.apply(change)
+            try await reloadPlans()
+            return alternative.kind == .rest ? "Plan closed for rest." : "Saved recovery plan."
+        }
+    }
+
+    func undoRecovery(_ change: ActivityPlanChange) async {
+        await write(failureMessage: "This plan changed again, so the undo is no longer current.") {
+            _ = try await repository.undo(changeID: change.id, changedAt: Date(), undoID: UUID())
+            try await reloadPlans()
+            return "Undid the latest plan change."
+        }
     }
 
     func startWrite() {

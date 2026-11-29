@@ -280,6 +280,10 @@ private actor FailingPlanStore: ActivityPlanStoring {
         try await repository.fetchAll()
     }
 
+    func fetchChanges() async throws -> [ActivityPlanChange] {
+        try await repository.fetchChanges()
+    }
+
     func insert(_ plan: PlannedActivityBlock) async throws {
         try checkWrite()
         try await repository.insert(plan)
@@ -288,6 +292,16 @@ private actor FailingPlanStore: ActivityPlanStoring {
     func delete(id: UUID) async throws {
         try checkWrite()
         try await repository.delete(id: id)
+    }
+
+    func apply(_ change: ActivityPlanChange) async throws -> ActivityPlanChange {
+        try checkWrite()
+        return try await repository.apply(change)
+    }
+
+    func undo(changeID: UUID, changedAt: Date, undoID: UUID) async throws -> ActivityPlanChange {
+        try checkWrite()
+        return try await repository.undo(changeID: changeID, changedAt: changedAt, undoID: undoID)
     }
 
     private func checkWrite() throws {

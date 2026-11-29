@@ -14,6 +14,13 @@ extension AccessibilityID {
     static let calendarActivity = "biocoach.calendar.activity"
     static let calendarStart = "biocoach.calendar.start"
     static let calendarEnd = "biocoach.calendar.end"
+    static let calendarRecovery = "biocoach.calendar.recovery"
+    static let calendarRecoveryShorter = "biocoach.calendar.recovery.shorter"
+    static let calendarRecoveryLater = "biocoach.calendar.recovery.later"
+    static let calendarRecoveryRest = "biocoach.calendar.recovery.rest"
+    static let planChangeReason = "biocoach.planChange.reason"
+    static let planChangeUndo = "biocoach.planChange.undo"
+    static let planChangeEarlier = "biocoach.planChange.earlier"
 }
 
 struct CalendarPlanView: View {
@@ -30,6 +37,8 @@ struct CalendarPlanView: View {
         startsOffline: Bool = false,
         workouts: [WorkoutSession] = [],
         starterWeek: StarterWeek? = nil,
+        repository: (any ActivityPlanStoring)? = nil,
+        initialPlans: [PlannedActivityBlock] = [],
         onOpenTraining: @escaping () -> Void = {}
     ) {
         self.workouts = workouts
@@ -37,7 +46,9 @@ struct CalendarPlanView: View {
         self.onOpenTraining = onOpenTraining
         _planner = StateObject(wrappedValue: CalendarPlanner(
             persists: persists,
-            startsOffline: startsOffline
+            startsOffline: startsOffline,
+            repository: repository,
+            initialPlans: initialPlans
         ))
     }
 
@@ -51,7 +62,21 @@ struct CalendarPlanView: View {
             }
             calendarsSection
             findWindowSection
-            CalendarPlanListSection(planner: planner)
+            CalendarPlanListSection(
+                planner: planner,
+                availability: DateInterval(start: start, end: end),
+                workouts: workouts
+            )
+            if !planner.changes.isEmpty {
+                Section("Latest plan change") {
+                    ActivityPlanChangeSummary(
+                        changes: planner.changes,
+                        canUndoLatest: planner.canUndoLatestChange
+                    ) { change in
+                        Task { await planner.undoRecovery(change) }
+                    }
+                }
+            }
             PlanAdherenceSection(plans: planner.plans, workouts: workouts)
         }
         .onChange(of: start) { planner.clearSuggestion() }

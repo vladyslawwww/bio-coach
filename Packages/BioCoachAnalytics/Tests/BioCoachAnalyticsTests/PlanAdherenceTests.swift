@@ -69,6 +69,51 @@ struct PlanAdherenceTests {
         #expect(summary.total.completed == 1)
     }
 
+    @Test("AC-1 offers only rest when neither a full nor shorter session fits")
+    func missedSessionHasRestWhenNoSlotFits() {
+        let missed = plan(8)
+        let options = MissedSessionAlternativePlanner().alternatives(
+            for: missed,
+            in: DateInterval(start: date(20), end: date(20) + 600),
+            busy: [],
+            now: date(20)
+        )
+
+        #expect(options.map(\.kind) == [.rest])
+        #expect(options.first?.reason.contains("fit") == true)
+    }
+
+    @Test("AC-1 offers saved shorter and later options inside the supplied window")
+    func missedSessionOptionsRespectAvailability() {
+        let missed = plan(8)
+        let options = MissedSessionAlternativePlanner().alternatives(
+            for: missed,
+            in: DateInterval(start: date(20), end: date(23)),
+            busy: [DateInterval(start: date(20), end: date(20) + 1800)],
+            now: date(20)
+        )
+
+        #expect(options.map(\.kind) == [.shorter, .later, .rest])
+        #expect(options[0].startDate == date(20) + 2400)
+        #expect(options[0].durationMinutes == 15)
+        #expect(options[1].startDate == date(20) + 2400)
+        #expect(options[1].durationMinutes == 60)
+    }
+
+    @Test("AC-1 does not offer recovery for a plan with a recorded workout outcome")
+    func recordedOutcomeIsNotReplanned() {
+        let missed = plan(8)
+        let options = MissedSessionAlternativePlanner().alternatives(
+            for: missed,
+            in: DateInterval(start: date(20), end: date(23)),
+            busy: [],
+            now: date(20),
+            recordedWorkouts: [workout(8)]
+        )
+
+        #expect(options.isEmpty)
+    }
+
     private var utc: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt

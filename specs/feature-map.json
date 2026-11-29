@@ -10,16 +10,16 @@
       "name": "Dashboard",
       "featureDoc": ".agents/skills/verify-app/references/features/dashboard.md",
       "accessibilityIDs": [
-        "biocoach.root.coachButton",
-        "biocoach.root.coachAction",
-        "biocoach.root.coachModelStatus",
-        "biocoach.root.coachExplainButton",
-        "biocoach.root.closeCoachButton",
         "biocoach.root.title",
         "biocoach.root.overallScore",
         "biocoach.root.statusBanner",
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
+        "biocoach.root.coachButton",
+        "biocoach.root.coachAction",
+        "biocoach.root.coachModelStatus",
+        "biocoach.root.coachExplainButton",
+        "biocoach.root.closeCoachButton",
         "biocoach.root.retryButton",
         "biocoach.root.inspectButton",
         "biocoach.root.closeInsightsButton",
@@ -32,11 +32,11 @@
         "biocoach.root.readiness"
       ],
       "interactiveIDs": [
+        "biocoach.root.quickLogButton",
+        "biocoach.root.undoLogButton",
         "biocoach.root.coachButton",
         "biocoach.root.coachExplainButton",
         "biocoach.root.closeCoachButton",
-        "biocoach.root.quickLogButton",
-        "biocoach.root.undoLogButton",
         "biocoach.root.retryButton",
         "biocoach.root.inspectButton",
         "biocoach.root.closeInsightsButton"
@@ -103,6 +103,12 @@
           "expectation": "Check-in while offline keeps offline banner visible and swaps Quick Check-In for Undo."
         },
         {
+          "id": "insights",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.insightsTitle", "biocoach.root.insightsSampleLabel", "biocoach.root.closeInsightsButton"],
+          "expectation": "The sheet shows observed patterns or explains that the available history has none."
+        },
+        {
           "id": "dailyCoach",
           "scenario": null,
           "expectedVisible": ["biocoach.root.coachAction", "biocoach.root.coachExplainButton", "biocoach.root.closeCoachButton"],
@@ -113,12 +119,6 @@
           "scenario": null,
           "expectedVisible": ["biocoach.root.coachAction", "biocoach.root.coachModelStatus", "biocoach.root.closeCoachButton"],
           "expectation": "When the on-device model is unavailable or fails, the local brief stays visible."
-        },
-        {
-          "id": "insights",
-          "scenario": null,
-          "expectedVisible": ["biocoach.root.insightsTitle", "biocoach.root.insightsSampleLabel", "biocoach.root.closeInsightsButton"],
-          "expectation": "The sheet shows observed patterns or explains that the available history has none."
         },
         {
           "id": "error",

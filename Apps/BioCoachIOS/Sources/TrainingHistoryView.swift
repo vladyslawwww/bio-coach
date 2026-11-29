@@ -28,7 +28,9 @@ struct TrainingHistoryView: View {
     @ViewBuilder
     private var sessionStatusRows: some View {
         if let finished = store.state.finishedSession {
-            Text("Session saved: \(finished.sets.count) sets")
+            Text(finished.isShortened
+                ? "Session saved: \(finished.sets.count) sets · shortened"
+                : "Session saved: \(finished.sets.count) sets")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier(AccessibilityID.trainingSessionSaved)
@@ -64,7 +66,8 @@ struct TrainingHistoryView: View {
         let location = session.isGymVisit ? "gym" : "home"
         return VStack(alignment: .leading, spacing: 4) {
             Text(session.startedAt.formatted(date: .abbreviated, time: .omitted))
-            Text("\(session.sets.count) sets, \(sessionKind), \(location)")
+            let shortened = session.isShortened ? ", shortened" : ""
+            Text("\(session.sets.count) sets, \(sessionKind), \(location)\(shortened)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

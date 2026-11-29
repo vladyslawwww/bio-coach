@@ -411,6 +411,10 @@
         "biocoach.training.errorBanner",
         "biocoach.training.retryButton",
         "biocoach.training.sessionSaved",
+        "biocoach.training.remainingMinutesStepper",
+        "biocoach.training.remainingExercisesField",
+        "biocoach.training.shortenButton",
+        "biocoach.training.revisedRemainder",
         "biocoach.training.restRemaining",
         "biocoach.training.restStart",
         "biocoach.training.restSkip",
@@ -425,6 +429,7 @@
         "biocoach.training.deleteSetButton",
         "biocoach.training.undoDeleteButton",
         "biocoach.training.finishButton",
+        "biocoach.training.shortenButton",
         "biocoach.training.keepSuggestionButton",
         "biocoach.training.overrideButton",
         "biocoach.training.applyOverrideButton",
@@ -489,9 +494,23 @@
             "biocoach.training.sorenessStepper",
             "biocoach.training.energyStepper",
             "biocoach.training.finishButton",
-            "biocoach.training.discardButton"
+            "biocoach.training.discardButton",
+            "biocoach.training.remainingMinutesStepper",
+            "biocoach.training.remainingExercisesField",
+            "biocoach.training.shortenButton"
           ],
           "expectation": "A logged set from an untargeted workout can be revised, removed, finished, or discarded back to empty."
+        },
+        {
+          "id": "shortened",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.setRow",
+            "biocoach.training.remainingMinutesStepper",
+            "biocoach.training.revisedRemainder",
+            "biocoach.training.finishButton"
+          ],
+          "expectation": "With three unfinished exercises and ten minutes remaining, adaptation keeps completed sets and shows only prioritized work that fits. Finishing and reopening history records the session as shortened."
         },
         {
           "id": "editingSet",
@@ -1119,6 +1138,20 @@
           "from": "setLogged",
           "action": "tap:biocoach.training.deleteSetButton",
           "to": "setRemoved",
+          "isReverseState": false
+        },
+        {
+          "id": "shorten-workout",
+          "from": "setLogged",
+          "action": "tap:biocoach.training.shortenButton",
+          "to": "shortened",
+          "isReverseState": false
+        },
+        {
+          "id": "finish-shortened-workout",
+          "from": "shortened",
+          "action": "tap:biocoach.training.finishButton",
+          "to": "populated",
           "isReverseState": false
         },
         {

@@ -95,6 +95,8 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
     public let isMinimumViableSession: Bool
     /// True when the workout took place at the gym and counts toward monthly gym ROI.
     public let isGymVisit: Bool
+    /// True when the user deliberately shortened the active session to fit available time.
+    public let isShortened: Bool
     public let source: DataSourceKind
 
     private enum CodingKeys: String, CodingKey {
@@ -104,6 +106,7 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         case sets
         case isMinimumViableSession
         case isGymVisit
+        case isShortened
         case source
     }
 
@@ -114,6 +117,7 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         sets: [ExerciseSetLog],
         isMinimumViableSession: Bool = false,
         isGymVisit: Bool = true,
+        isShortened: Bool = false,
         source: DataSourceKind = .manualEntry
     ) {
         self.id = id
@@ -122,6 +126,7 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         self.sets = sets
         self.isMinimumViableSession = isMinimumViableSession
         self.isGymVisit = isGymVisit
+        self.isShortened = isShortened
         self.source = source
     }
 
@@ -133,6 +138,7 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         sets = try container.decode([ExerciseSetLog].self, forKey: .sets)
         isMinimumViableSession = try container.decode(Bool.self, forKey: .isMinimumViableSession)
         isGymVisit = try container.decodeIfPresent(Bool.self, forKey: .isGymVisit) ?? true
+        isShortened = try container.decodeIfPresent(Bool.self, forKey: .isShortened) ?? false
         source = try container.decode(DataSourceKind.self, forKey: .source)
     }
 

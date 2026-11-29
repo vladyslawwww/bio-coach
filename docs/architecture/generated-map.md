@@ -12,7 +12,7 @@ flowchart TD
         BioCoachTestSupport["BioCoachTestSupport (4 symbols)"]
     end
     subgraph layer_1_domain["Layer 1: domain"]
-        BioCoachDomain["BioCoachDomain (26 symbols)"]
+        BioCoachDomain["BioCoachDomain (28 symbols)"]
     end
     subgraph layer_2_engine["Layer 2: engine"]
         BioCoachAnalytics["BioCoachAnalytics (4 symbols)"]
@@ -59,7 +59,7 @@ flowchart LR
     subgraph core["Implemented Swift 6 packages"]
         BioCoachSync["BioCoachSync: AppleHealthKitDataSource, CalendarDataSourceProtocol, CalendarEventWriterProtocol, CalendarPermissionStatus (+46 more)"]
         BioCoachPersistence["BioCoachPersistence: ActivityPlanConflict, ActivityPlanRepository, FileStarterWeekRepository, FileTrainingDraftRepository (+27 more)"]
-        BioCoachDomain["BioCoachDomain: CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores, CorrelationFinding (+22 more)"]
+        BioCoachDomain["BioCoachDomain: CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores, CorrelationFinding (+24 more)"]
         BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, PillarScoringEngine, PlanAdherence"]
         BioCoachCoach["BioCoachCoach: BYOKCoachError, BYOKCoachProvider, BYOKPlatform, CoachBackendKind (+18 more)"]
     end
@@ -123,7 +123,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `PillarScoringEngine`, `PlanAdherence` |
 | `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `BYOKCoachError`, `BYOKCoachProvider`, `BYOKPlatform`, `CoachBackendKind`, `CoachHTTPRequest`, `CoachHTTPResponse`, `CoachHTTPTransport`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `KeychainSecretStore`, `MacBridgeCoach`, `MacBridgeError`, `MacBridgeResult`, `MacBridgeRunner`, `MacBridgeScoreBands`, `MacBridgeService`, `MacBridgeTransport`, `OfflineDailyCoach`, `OpenAICoachProvider`, `PrivacyRedactor`, `SecretStoreProtocol` |
-| `BioCoachDomain` | `domain` | none | `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DeletedExerciseSet`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `HeartMetrics`, `MoodCheckIn`, `PlannedActivityBlock`, `PlannedActivityKind`, `RestTimer`, `SleepRecord`, `TrainingDraftState`, `TrainingOverrideDraft`, `TrainingPlanSnapshot`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
+| `BioCoachDomain` | `domain` | none | `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DeletedExerciseSet`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `HeartMetrics`, `MoodCheckIn`, `PlannedActivityBlock`, `PlannedActivityKind`, `RestTimer`, `SleepRecord`, `TrainingDraftState`, `TrainingExercisePlan`, `TrainingExerciseRemainder`, `TrainingOverrideDraft`, `TrainingPlanSnapshot`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
 | `BioCoachPersistence` | `engine` | BioCoachDomain | `ActivityPlanConflict`, `ActivityPlanRepository`, `FileStarterWeekRepository`, `FileTrainingDraftRepository`, `FileTrainingPlanRepository`, `FileWorkoutSessionRepository`, `HealthSnapshotEntity`, `HealthSnapshotRepositoryProtocol`, `ImportedHealthSnapshotRepository`, `ImportedNutritionRepository`, `InMemoryHealthSnapshotRepository`, `InMemoryStarterWeekRepository`, `InMemoryTrainingDraftRepository`, `InMemoryTrainingPlanRepository`, `InMemoryWorkoutSessionRepository`, `IntakeDraft`, `IntakeDraftStore`, `IntakeDraftStoreError`, `IntakeQuestion`, `StarterWeek`, `StarterWeekGenerator`, `StarterWeekRepositoryProtocol`, `StarterWeekSession`, `SwiftDataHealthSnapshotRepository`, `TrainingDraftRepositoryProtocol`, `TrainingDraftSnapshot`, `TrainingPlanRepositoryProtocol`, `TrainingScreenMode`, `TrainingSessionCoordinator`, `TrainingSessionState`, `WorkoutSessionRepositoryProtocol` |

@@ -37,4 +37,8 @@ extension AccessibilityID {
     static let trainingErrorBanner = "biocoach.training.errorBanner"
     static let trainingRetryButton = "biocoach.training.retryButton"
     static let trainingSessionSaved = "biocoach.training.sessionSaved"
+    static let trainingRemainingMinutesStepper = "biocoach.training.remainingMinutesStepper"
+    static let trainingRemainingExercisesField = "biocoach.training.remainingExercisesField"
+    static let trainingShortenButton = "biocoach.training.shortenButton"
+    static let trainingRevisedRemainder = "biocoach.training.revisedRemainder"
 }

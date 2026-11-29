@@ -126,6 +126,10 @@ final class TrainingSessionStore: ObservableObject {
         await coordinator.finishWorkout()
     }
 
+    func shortenWorkout(remainingMinutes: Int, plannedExercises: [TrainingExercisePlan]) {
+        coordinator.shortenWorkout(remainingMinutes: remainingMinutes, plannedExercises: plannedExercises)
+    }
+
     func discardWorkout() {
         coordinator.discardWorkout()
     }

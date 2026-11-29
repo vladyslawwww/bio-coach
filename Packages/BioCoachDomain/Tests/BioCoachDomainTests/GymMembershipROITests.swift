@@ -121,5 +121,6 @@ struct GymMembershipROITests {
         let decoded = try JSONDecoder().decode(WorkoutSession.self, from: Data(json.utf8))
         #expect(decoded.isGymVisit)
         #expect(decoded.isMinimumViableSession)
+        #expect(!decoded.isShortened)
     }
 }

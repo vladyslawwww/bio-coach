@@ -125,6 +125,16 @@ public final class TrainingSessionCoordinator {
         }
     }
 
+    /// Keeps captured sets and proposes the highest-priority unfinished work that fits.
+    public func shortenWorkout(
+        remainingMinutes: Int,
+        plannedExercises: [TrainingExercisePlan]
+    ) {
+        guard state.draft.isActive, !state.isSaving else { return }
+        state.draft.shorten(remainingMinutes: remainingMinutes, plannedExercises: plannedExercises)
+        state.validationMessage = nil
+    }
+
     public func editSet(_ set: ExerciseSetLog) {
         guard !state.isSaving else {
             return
@@ -172,6 +182,7 @@ public final class TrainingSessionCoordinator {
             sets: state.draft.sets,
             isMinimumViableSession: state.draft.isMinimumViableSession,
             isGymVisit: state.draft.isGymVisit,
+            isShortened: state.draft.isShortened,
             source: .manualEntry
         )
         do {

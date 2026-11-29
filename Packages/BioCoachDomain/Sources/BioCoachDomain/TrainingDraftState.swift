@@ -24,6 +24,30 @@ public struct DeletedExerciseSet: Codable, Equatable, Sendable {
     }
 }
 
+/// One unfinished exercise in the active session plan.
+public struct TrainingExercisePlan: Codable, Equatable, Sendable {
+    public let exerciseName: String
+    public let target: TrainingSetTarget
+    public let minutesPerSet: Int
+
+    public init(exerciseName: String, target: TrainingSetTarget, minutesPerSet: Int = 3) {
+        self.exerciseName = exerciseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.target = target
+        self.minutesPerSet = max(1, minutesPerSet)
+    }
+}
+
+/// A planned exercise portion that fits the remaining time.
+public struct TrainingExerciseRemainder: Codable, Equatable, Sendable {
+    public let exerciseName: String
+    public let sets: Int
+
+    public init(exerciseName: String, sets: Int) {
+        self.exerciseName = exerciseName
+        self.sets = max(0, sets)
+    }
+}
+
 /// Pure, deterministic state machine for an in-progress strength training workout draft.
 public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var isActive: Bool
@@ -39,6 +63,15 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var mindMuscleConnection: Int
     public var perceivedTension: Int
     public var activeTarget: TrainingSetTarget?
+    public var isShortened: Bool
+    public var remainingTimeMinutes: Int?
+    public var revisedRemainder: [TrainingExerciseRemainder]
+
+    private enum CodingKeys: String, CodingKey {
+        case isActive, isMinimumViableSession, isGymVisit, sets, editingSetID, deletedSet
+        case exerciseName, loadKg, reps, rir, mindMuscleConnection, perceivedTension, activeTarget
+        case isShortened, remainingTimeMinutes, revisedRemainder
+    }
 
     public init(
         isActive: Bool = false,
@@ -53,7 +86,10 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         rir: Int = 2,
         mindMuscleConnection: Int = 3,
         perceivedTension: Int = 3,
-        activeTarget: TrainingSetTarget? = nil
+        activeTarget: TrainingSetTarget? = nil,
+        isShortened: Bool = false,
+        remainingTimeMinutes: Int? = nil,
+        revisedRemainder: [TrainingExerciseRemainder] = []
     ) {
         self.isActive = isActive
         self.isMinimumViableSession = isMinimumViableSession
@@ -68,6 +104,33 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         self.mindMuscleConnection = mindMuscleConnection
         self.perceivedTension = perceivedTension
         self.activeTarget = activeTarget
+        self.isShortened = isShortened
+        self.remainingTimeMinutes = remainingTimeMinutes.map { max(0, $0) }
+        self.revisedRemainder = revisedRemainder
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        isActive = try container.decodeIfPresent(Bool.self, forKey: .isActive) ?? false
+        isMinimumViableSession = try container
+            .decodeIfPresent(Bool.self, forKey: .isMinimumViableSession) ?? false
+        isGymVisit = try container.decodeIfPresent(Bool.self, forKey: .isGymVisit) ?? true
+        sets = try container.decodeIfPresent([ExerciseSetLog].self, forKey: .sets) ?? []
+        editingSetID = try container.decodeIfPresent(UUID.self, forKey: .editingSetID)
+        deletedSet = try container.decodeIfPresent(DeletedExerciseSet.self, forKey: .deletedSet)
+        exerciseName = try container.decodeIfPresent(String.self, forKey: .exerciseName) ?? "Back Squat"
+        loadKg = try container.decodeIfPresent(Double.self, forKey: .loadKg) ?? 60
+        reps = try container.decodeIfPresent(Int.self, forKey: .reps) ?? 8
+        rir = try container.decodeIfPresent(Int.self, forKey: .rir) ?? 2
+        mindMuscleConnection = try container.decodeIfPresent(Int.self, forKey: .mindMuscleConnection) ?? 3
+        perceivedTension = try container.decodeIfPresent(Int.self, forKey: .perceivedTension) ?? 3
+        activeTarget = try container.decodeIfPresent(TrainingSetTarget.self, forKey: .activeTarget)
+        isShortened = try container.decodeIfPresent(Bool.self, forKey: .isShortened) ?? false
+        remainingTimeMinutes = try container.decodeIfPresent(Int.self, forKey: .remainingTimeMinutes)
+        revisedRemainder = try container.decodeIfPresent(
+            [TrainingExerciseRemainder].self,
+            forKey: .revisedRemainder
+        ) ?? []
     }
 
     public var canUndoDelete: Bool {
@@ -81,6 +144,9 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         applying chosenRecommendation: TrainingRecommendation?
     ) {
         sets = []
+        isShortened = false
+        remainingTimeMinutes = nil
+        revisedRemainder = []
         editingSetID = nil
         deletedSet = nil
         self.isMinimumViableSession = isMinimumViableSession
@@ -159,5 +225,25 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         editingSetID = nil
         deletedSet = nil
         activeTarget = nil
+        isShortened = false
+        remainingTimeMinutes = nil
+        revisedRemainder = []
+    }
+
+    /// Adapts only unfinished planned work, in plan order, to the available minutes.
+    public mutating func shorten(remainingMinutes: Int, plannedExercises: [TrainingExercisePlan]) {
+        let availableMinutes = max(0, remainingMinutes)
+        var timeLeft = availableMinutes
+        revisedRemainder = plannedExercises.compactMap { exercise in
+            guard !exercise.exerciseName.isEmpty else { return nil }
+            let completedSets = sets.count(where: { $0.exerciseName == exercise.exerciseName })
+            let unfinishedSets = max(0, exercise.target.sets - completedSets)
+            let setsThatFit = min(unfinishedSets, timeLeft / exercise.minutesPerSet)
+            timeLeft -= setsThatFit * exercise.minutesPerSet
+            guard setsThatFit > 0 else { return nil }
+            return TrainingExerciseRemainder(exerciseName: exercise.exerciseName, sets: setsThatFit)
+        }
+        remainingTimeMinutes = availableMinutes
+        isShortened = true
     }
 }

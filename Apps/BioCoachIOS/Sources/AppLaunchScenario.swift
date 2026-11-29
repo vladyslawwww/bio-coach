@@ -34,7 +34,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         case .empty, .populated, .calendarPlan, .calendarOffline:
             nil
         case .lateBedtimeAlert:
-            "Bedtime after 23:00 raises next-day skip risk. Try a 22:15 wind-down."
+            "A 22:15 wind-down may make tomorrow's workout easier to get to."
         case .adhdLowEnergy:
             "Low energy day. Protect momentum with a 15-min Minimum Viable Session."
         case .offline:
@@ -48,15 +48,28 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         switch self {
         case .empty, .error, .calendarPlan, .calendarOffline:
             []
-        case .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline:
+        case .lateBedtimeAlert:
+            (0 ..< 7).map { dayOffset in
+                Self.sampleSnapshot(
+                    lowEnergy: dayOffset.isMultiple(of: 2),
+                    dayOffset: dayOffset,
+                    didTrain: dayOffset.isMultiple(of: 2)
+                )
+            }
+        case .populated, .adhdLowEnergy, .offline:
             [Self.sampleSnapshot(lowEnergy: self == .adhdLowEnergy)]
         }
     }
 
-    private static func sampleSnapshot(lowEnergy: Bool) -> DailyHealthSnapshot {
-        let day = Date(timeIntervalSince1970: 1_760_000_000)
+    private static func sampleSnapshot(
+        lowEnergy: Bool,
+        dayOffset: Int = 0,
+        didTrain: Bool = false
+    ) -> DailyHealthSnapshot {
+        let day = Date(timeIntervalSince1970: 1_760_000_000 + Double(dayOffset) * 86400)
+        let workouts = didTrain ? [WorkoutSession(startedAt: day, durationMinutes: 30, sets: [])] : []
         return DailyHealthSnapshot(
-            id: "2026-11-28",
+            id: "sample-\(dayOffset)",
             day: day,
             steps: lowEnergy ? 4200 : 9200,
             activeEnergyKcal: lowEnergy ? 280 : 590,
@@ -73,7 +86,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
                 moodScore: lowEnergy ? 2 : 4,
                 energyScore: lowEnergy ? 2 : 4,
                 stressScore: lowEnergy ? 4 : 2
-            )
+            ),
+            workouts: workouts
         )
     }
 }

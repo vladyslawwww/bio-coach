@@ -28,6 +28,14 @@ enum AccessibilityID {
     static let removeOpenAIKey = "biocoach.coach.removeOpenAIKey"
     static let sendOpenAIRequest = "biocoach.coach.sendOpenAIRequest"
     static let openAIStatus = "biocoach.coach.openAIStatus"
+    static let macBridgeSettings = "biocoach.coach.macBridgeSettings"
+    static let macBridgeEndpoint = "biocoach.coach.macBridgeEndpoint"
+    static let macBridgeToken = "biocoach.coach.macBridgeToken"
+    static let saveMacBridgePairing = "biocoach.coach.saveMacBridgePairing"
+    static let removeMacBridgePairing = "biocoach.coach.removeMacBridgePairing"
+    static let sendMacBridgeRequest = "biocoach.coach.sendMacBridgeRequest"
+    static let macBridgeStatus = "biocoach.coach.macBridgeStatus"
+    static let macBridgeSuggestion = "biocoach.coach.macBridgeSuggestion"
     static let retryButton = "biocoach.root.retryButton"
 }
 

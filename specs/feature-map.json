@@ -10,6 +10,14 @@
       "name": "Dashboard",
       "featureDoc": ".agents/skills/verify-app/references/features/dashboard.md",
       "accessibilityIDs": [
+        "biocoach.coach.macBridgeSettings",
+        "biocoach.coach.macBridgeEndpoint",
+        "biocoach.coach.macBridgeToken",
+        "biocoach.coach.saveMacBridgePairing",
+        "biocoach.coach.removeMacBridgePairing",
+        "biocoach.coach.sendMacBridgeRequest",
+        "biocoach.coach.macBridgeStatus",
+        "biocoach.coach.macBridgeSuggestion",
         "biocoach.coach.openAISettings",
         "biocoach.coach.openAIKey",
         "biocoach.coach.saveOpenAIKey",
@@ -38,6 +46,12 @@
         "biocoach.root.readiness"
       ],
       "interactiveIDs": [
+        "biocoach.coach.macBridgeSettings",
+        "biocoach.coach.macBridgeEndpoint",
+        "biocoach.coach.macBridgeToken",
+        "biocoach.coach.saveMacBridgePairing",
+        "biocoach.coach.removeMacBridgePairing",
+        "biocoach.coach.sendMacBridgeRequest",
         "biocoach.coach.openAISettings",
         "biocoach.coach.openAIKey",
         "biocoach.coach.saveOpenAIKey",
@@ -128,7 +142,7 @@
         {
           "id": "coachOfflineBrief",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.coachAction", "biocoach.root.coachExplainButton", "biocoach.coach.openAISettings", "biocoach.root.closeCoachButton"],
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.root.coachExplainButton", "biocoach.coach.openAISettings", "biocoach.coach.macBridgeSettings", "biocoach.root.closeCoachButton"],
           "expectation": "Daily Coach shows a deterministic action while OpenAI settings stay collapsed."
         },
         {
@@ -166,6 +180,72 @@
           "scenario": null,
           "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.openAIStatus", "biocoach.coach.sendOpenAIRequest", "biocoach.root.closeCoachButton"],
           "expectation": "The provider confirms removal and hides Remove Key. Sending again prompts for credentials."
+        },
+        {
+          "id": "macBridgeSettings",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeSettings", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken", "biocoach.root.closeCoachButton"],
+          "expectation": "The Mac HTTPS address and secure token field are empty. Pair Mac is disabled."
+        },
+        {
+          "id": "macBridgeEndpointDraft",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeSettings", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken", "biocoach.root.closeCoachButton"],
+          "expectation": "The sample HTTPS address is entered. Pair Mac still requires a token."
+        },
+        {
+          "id": "macBridgePairingDraft",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeSettings", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken", "biocoach.coach.saveMacBridgePairing", "biocoach.root.closeCoachButton"],
+          "expectation": "A Mac address and dummy token enable Pair Mac."
+        },
+        {
+          "id": "macBridgePairingRejected",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeSettings", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken", "biocoach.coach.macBridgeStatus", "biocoach.coach.saveMacBridgePairing", "biocoach.root.closeCoachButton"],
+          "expectation": "The Mac rejects a wrong token. The local action stays visible."
+        },
+        {
+          "id": "macBridgePaired",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeSettings", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken", "biocoach.coach.macBridgeStatus", "biocoach.coach.removeMacBridgePairing", "biocoach.coach.sendMacBridgeRequest", "biocoach.root.closeCoachButton"],
+          "expectation": "Pairing is confirmed. The token field clears and sending takes a separate tap."
+        },
+        {
+          "id": "macBridgeSuggested",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeSettings", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken", "biocoach.coach.macBridgeSuggestion", "biocoach.coach.removeMacBridgePairing", "biocoach.coach.sendMacBridgeRequest", "biocoach.root.closeCoachButton"],
+          "expectation": "The Mac suggestion appears below the unchanged local action."
+        },
+        {
+          "id": "macBridgeReplacementEndpoint",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken"],
+          "expectation": "The offline fixture HTTPS address is entered. Update Pairing still requires a token."
+        },
+        {
+          "id": "macBridgeReplacementDraft",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeSettings", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken", "biocoach.coach.saveMacBridgePairing", "biocoach.coach.removeMacBridgePairing", "biocoach.coach.sendMacBridgeRequest", "biocoach.root.closeCoachButton"],
+          "expectation": "The offline fixture HTTPS address and token enable Update Pairing."
+        },
+        {
+          "id": "macBridgeUpdated",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeSettings", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken", "biocoach.coach.macBridgeStatus", "biocoach.coach.removeMacBridgePairing", "biocoach.coach.sendMacBridgeRequest", "biocoach.root.closeCoachButton"],
+          "expectation": "The replacement pairing is saved and the previous suggestion clears."
+        },
+        {
+          "id": "macBridgeUnavailable",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeSettings", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken", "biocoach.coach.macBridgeStatus", "biocoach.coach.removeMacBridgePairing", "biocoach.coach.sendMacBridgeRequest", "biocoach.root.closeCoachButton"],
+          "expectation": "The Mac request fails. The local action and pairing remain available."
+        },
+        {
+          "id": "macBridgeUnpaired",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.macBridgeSettings", "biocoach.coach.macBridgeEndpoint", "biocoach.coach.macBridgeToken", "biocoach.coach.macBridgeStatus", "biocoach.root.closeCoachButton"],
+          "expectation": "Unpair clears the address, token draft and any suggestion. Sending requires a new pairing."
         },
         {
           "id": "coachModelUnavailable",
@@ -215,6 +295,63 @@
         { "id": "remove-key-after-failure", "from": "openAIUnavailable", "action": "tap:biocoach.coach.removeOpenAIKey", "to": "openAIKeyRemoved", "isReverseState": true },
         { "id": "ask-after-key-removal", "from": "openAIKeyRemoved", "action": "tap:biocoach.coach.sendOpenAIRequest", "to": "openAIKeyRequired", "isReverseState": false },
         { "id": "close-after-key-removal", "from": "openAIKeyRemoved", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "show-mac-bridge", "from": "coachOfflineBrief", "action": "tap:biocoach.coach.macBridgeSettings", "to": "macBridgeSettings", "isReverseState": false },
+        { "id": "enter-mac-endpoint", "from": "macBridgeSettings", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgeEndpointDraft", "isReverseState": false },
+        { "id": "enter-mac-token", "from": "macBridgeEndpointDraft", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgePairingDraft", "isReverseState": false },
+        { "id": "pair-mac", "from": "macBridgePairingDraft", "action": "tap:biocoach.coach.saveMacBridgePairing", "to": "macBridgePaired", "isReverseState": false },
+        { "id": "reject-wrong-mac-token", "from": "macBridgePairingDraft", "action": "tap:biocoach.coach.saveMacBridgePairing", "to": "macBridgePairingRejected", "isReverseState": false },
+        { "id": "request-mac-suggestion", "from": "macBridgePaired", "action": "tap:biocoach.coach.sendMacBridgeRequest", "to": "macBridgeSuggested", "isReverseState": false },
+        { "id": "edit-offline-mac-endpoint", "from": "macBridgeSuggested", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgeReplacementEndpoint", "isReverseState": false },
+        { "id": "edit-offline-mac-endpoint-draft", "from": "macBridgeReplacementEndpoint", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgeReplacementEndpoint", "isReverseState": false },
+        { "id": "enter-replacement-mac-token", "from": "macBridgeReplacementEndpoint", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgeReplacementDraft", "isReverseState": false },
+        { "id": "update-mac-pairing", "from": "macBridgeReplacementDraft", "action": "tap:biocoach.coach.saveMacBridgePairing", "to": "macBridgeUpdated", "isReverseState": true },
+        { "id": "request-offline-mac-suggestion", "from": "macBridgeUpdated", "action": "tap:biocoach.coach.sendMacBridgeRequest", "to": "macBridgeUnavailable", "isReverseState": false },
+        { "id": "settings-macBridgeSettings", "from": "macBridgeSettings", "action": "tap:biocoach.coach.macBridgeSettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "settings-macBridgeToken", "from": "macBridgeSettings", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgeSettings", "isReverseState": false },
+        { "id": "settings-closeCoachButton", "from": "macBridgeSettings", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "endpointdraft-macBridgeSettings", "from": "macBridgeEndpointDraft", "action": "tap:biocoach.coach.macBridgeSettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "endpointdraft-macBridgeEndpoint", "from": "macBridgeEndpointDraft", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgeEndpointDraft", "isReverseState": false },
+        { "id": "endpointdraft-closeCoachButton", "from": "macBridgeEndpointDraft", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "pairingdraft-macBridgeSettings", "from": "macBridgePairingDraft", "action": "tap:biocoach.coach.macBridgeSettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "pairingdraft-macBridgeEndpoint", "from": "macBridgePairingDraft", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgePairingDraft", "isReverseState": false },
+        { "id": "pairingdraft-macBridgeToken", "from": "macBridgePairingDraft", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgePairingDraft", "isReverseState": false },
+        { "id": "pairingdraft-closeCoachButton", "from": "macBridgePairingDraft", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "pairingrejected-macBridgeSettings", "from": "macBridgePairingRejected", "action": "tap:biocoach.coach.macBridgeSettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "pairingrejected-macBridgeEndpoint", "from": "macBridgePairingRejected", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgePairingRejected", "isReverseState": false },
+        { "id": "pairingrejected-macBridgeToken", "from": "macBridgePairingRejected", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgePairingDraft", "isReverseState": false },
+        { "id": "pairingrejected-saveMacBridgePairing", "from": "macBridgePairingRejected", "action": "tap:biocoach.coach.saveMacBridgePairing", "to": "macBridgePaired", "isReverseState": false },
+        { "id": "pairingrejected-closeCoachButton", "from": "macBridgePairingRejected", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "paired-macBridgeSettings", "from": "macBridgePaired", "action": "tap:biocoach.coach.macBridgeSettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "paired-macBridgeEndpoint", "from": "macBridgePaired", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgePaired", "isReverseState": false },
+        { "id": "paired-macBridgeToken", "from": "macBridgePaired", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgePaired", "isReverseState": false },
+        { "id": "paired-removeMacBridgePairing", "from": "macBridgePaired", "action": "tap:biocoach.coach.removeMacBridgePairing", "to": "macBridgeUnpaired", "isReverseState": true },
+        { "id": "paired-closeCoachButton", "from": "macBridgePaired", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "suggested-macBridgeSettings", "from": "macBridgeSuggested", "action": "tap:biocoach.coach.macBridgeSettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "suggested-macBridgeToken", "from": "macBridgeSuggested", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgeSuggested", "isReverseState": false },
+        { "id": "suggested-removeMacBridgePairing", "from": "macBridgeSuggested", "action": "tap:biocoach.coach.removeMacBridgePairing", "to": "macBridgeUnpaired", "isReverseState": true },
+        { "id": "suggested-sendMacBridgeRequest", "from": "macBridgeSuggested", "action": "tap:biocoach.coach.sendMacBridgeRequest", "to": "macBridgeSuggested", "isReverseState": false },
+        { "id": "suggested-closeCoachButton", "from": "macBridgeSuggested", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "replacementdraft-macBridgeSettings", "from": "macBridgeReplacementDraft", "action": "tap:biocoach.coach.macBridgeSettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "replacementdraft-macBridgeEndpoint", "from": "macBridgeReplacementDraft", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgeReplacementDraft", "isReverseState": false },
+        { "id": "replacementdraft-macBridgeToken", "from": "macBridgeReplacementDraft", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgeReplacementDraft", "isReverseState": false },
+        { "id": "replacementdraft-removeMacBridgePairing", "from": "macBridgeReplacementDraft", "action": "tap:biocoach.coach.removeMacBridgePairing", "to": "macBridgeUnpaired", "isReverseState": true },
+        { "id": "replacementdraft-sendMacBridgeRequest", "from": "macBridgeReplacementDraft", "action": "tap:biocoach.coach.sendMacBridgeRequest", "to": "macBridgeReplacementDraft", "isReverseState": false },
+        { "id": "replacementdraft-closeCoachButton", "from": "macBridgeReplacementDraft", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "updated-macBridgeSettings", "from": "macBridgeUpdated", "action": "tap:biocoach.coach.macBridgeSettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "updated-macBridgeEndpoint", "from": "macBridgeUpdated", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgeUpdated", "isReverseState": false },
+        { "id": "updated-macBridgeToken", "from": "macBridgeUpdated", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgeUpdated", "isReverseState": false },
+        { "id": "updated-removeMacBridgePairing", "from": "macBridgeUpdated", "action": "tap:biocoach.coach.removeMacBridgePairing", "to": "macBridgeUnpaired", "isReverseState": true },
+        { "id": "updated-closeCoachButton", "from": "macBridgeUpdated", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "unavailable-macBridgeSettings", "from": "macBridgeUnavailable", "action": "tap:biocoach.coach.macBridgeSettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "unavailable-macBridgeEndpoint", "from": "macBridgeUnavailable", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgeUnavailable", "isReverseState": false },
+        { "id": "unavailable-macBridgeToken", "from": "macBridgeUnavailable", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgeUnavailable", "isReverseState": false },
+        { "id": "unavailable-removeMacBridgePairing", "from": "macBridgeUnavailable", "action": "tap:biocoach.coach.removeMacBridgePairing", "to": "macBridgeUnpaired", "isReverseState": true },
+        { "id": "unavailable-sendMacBridgeRequest", "from": "macBridgeUnavailable", "action": "tap:biocoach.coach.sendMacBridgeRequest", "to": "macBridgeUnavailable", "isReverseState": false },
+        { "id": "unavailable-closeCoachButton", "from": "macBridgeUnavailable", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "unpaired-macBridgeSettings", "from": "macBridgeUnpaired", "action": "tap:biocoach.coach.macBridgeSettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "unpaired-macBridgeEndpoint", "from": "macBridgeUnpaired", "action": "tap:biocoach.coach.macBridgeEndpoint", "to": "macBridgeEndpointDraft", "isReverseState": false },
+        { "id": "unpaired-macBridgeToken", "from": "macBridgeUnpaired", "action": "tap:biocoach.coach.macBridgeToken", "to": "macBridgeUnpaired", "isReverseState": false },
+        { "id": "unpaired-closeCoachButton", "from": "macBridgeUnpaired", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
         { "id": "explain-with-model-error", "from": "coachOfflineBrief", "action": "tap:biocoach.root.coachExplainButton", "to": "coachModelUnavailable", "isReverseState": false },
         { "id": "close-after-model-error", "from": "coachModelUnavailable", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
         { "id": "inspect-data", "from": "populated", "action": "tap:biocoach.root.inspectButton", "to": "insights", "isReverseState": false },

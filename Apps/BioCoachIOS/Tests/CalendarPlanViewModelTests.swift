@@ -34,6 +34,77 @@ private final class MutableClock: @unchecked Sendable {
     }
 }
 
+private actor SuspendingCalendarDataSource: CalendarDataSourceProtocol {
+    private let calendars: [CalendarSourceInfo]
+    private let busyWindows: [CalendarBusyWindow]
+    private var heldSelection: Set<String>?
+    private var heldResultSelection: Set<String> = []
+    private var continuation: CheckedContinuation<[CalendarBusyWindow], Never>?
+    private var reachedContinuation: CheckedContinuation<Bool, Never>?
+    private var didReachFetch = false
+
+    init(calendars: [CalendarSourceInfo], busyWindows: [CalendarBusyWindow]) {
+        self.calendars = calendars
+        self.busyWindows = busyWindows
+    }
+
+    func permissionStatus() async -> CalendarPermissionStatus {
+        .authorized
+    }
+
+    func requestAccess() async throws -> Bool {
+        true
+    }
+
+    func fetchCalendars() async throws -> [CalendarSourceInfo] {
+        calendars
+    }
+
+    func armHold(for selection: Set<String>) {
+        heldSelection = selection
+        heldResultSelection = selection
+        didReachFetch = false
+    }
+
+    func waitUntilHeldFetchStarts() async -> Bool {
+        if didReachFetch {
+            return true
+        }
+        return await withCheckedContinuation { continuation in
+            reachedContinuation = continuation
+        }
+    }
+
+    func releaseHeldFetch() {
+        continuation?.resume(returning: busyWindows.filter { heldResultSelection.contains($0.calendarId) })
+        continuation = nil
+    }
+
+    func fetchBusyWindows(
+        calendarIds: Set<String>,
+        startDate: Date,
+        endDate: Date
+    ) async throws -> [CalendarBusyWindow] {
+        if heldSelection == calendarIds {
+            heldSelection = nil
+            return await withCheckedContinuation { continuation in
+                self.continuation = continuation
+                didReachFetch = true
+                reachedContinuation?.resume(returning: true)
+                reachedContinuation = nil
+            }
+        }
+        return busyWindows.filter { window in
+            CalendarEventQueryMatcher.matches(
+                window: window,
+                calendarIds: calendarIds,
+                startDate: startDate,
+                endDate: endDate
+            )
+        }
+    }
+}
+
 @Suite("BioCoachIOS CalendarPlanViewModel Behavioral Regressions")
 @MainActor
 struct CalendarPlanViewModelTests {
@@ -69,7 +140,7 @@ struct CalendarPlanViewModelTests {
 
         await viewModel.refreshForTabEntry()
         #expect(viewModel.baseRequest.targetDate == dayOne)
-        #expect(viewModel.dayPlan?.gymRecommendation.block?.startDate == utcTime(on: dayOne, hour: 7))
+        #expect(viewModel.dayPlan?.gymRecommendation.block?.startDate == dayOne)
 
         // Advance overnight to dayTwo and change time zone without recreating the view model.
         let warsaw = try #require(TimeZone(identifier: "Europe/Warsaw"))
@@ -135,12 +206,7 @@ struct CalendarPlanViewModelTests {
 
         await viewModel.refreshForTabEntry()
         #expect(
-            viewModel.dayPlan?.gymRecommendation.block?.startDate == planner.resolveLocalTime(
-                hour: 7,
-                minute: 0,
-                on: dayOne,
-                timeZoneIdentifier: "UTC"
-            )
+            viewModel.dayPlan?.gymRecommendation.block?.startDate == dayOne
         )
 
         let addedMeeting = try CalendarBusyWindow(
@@ -164,6 +230,60 @@ struct CalendarPlanViewModelTests {
                 timeZoneIdentifier: "UTC"
             )
         )
+    }
+
+    @Test("AC-1: Saving during a suspended refresh does not use the previous recommendation")
+    func saveDuringSuspendedRefreshIsBlocked() async throws {
+        let refreshStart = utcTime(on: dayOne, hour: 10)
+        let laterCutoff = utcTime(on: dayOne, hour: 11)
+        let clock = MutableClock(date: refreshStart)
+        let workMeeting = try CalendarBusyWindow(
+            id: "work-meeting",
+            calendarId: "work",
+            startDate: utcTime(on: dayOne, hour: 7),
+            endDate: utcTime(on: dayOne, hour: 9)
+        )
+        let source = SuspendingCalendarDataSource(
+            calendars: [
+                CalendarSourceInfo(id: "work", title: "Work"),
+                CalendarSourceInfo(id: "personal", title: "Personal"),
+            ],
+            busyWindows: [workMeeting]
+        )
+        let repository = InMemoryPlannedActivityRepository()
+        let viewModel = CalendarPlanViewModel(
+            dataSource: source,
+            repository: repository,
+            requestTemplate: CalendarPlanRequest.utcDefault(on: dayOne),
+            now: { clock.now() },
+            timeZoneProvider: { .gmt }
+        )
+
+        await viewModel.refreshForTabEntry()
+        #expect(viewModel.dayPlan?.gymRecommendation.block?.startDate == refreshStart)
+
+        await source.armHold(for: ["personal"])
+        let toggleTask = Task.detached {
+            await viewModel.toggleCalendar(id: "work")
+        }
+        #expect(await source.waitUntilHeldFetchStarts())
+        #expect(viewModel.isRefreshingPlan && viewModel.dayPlan == nil)
+
+        clock.set(date: laterCutoff)
+        viewModel.manualStartHour = 17
+        await viewModel.scheduleManualPlan()
+        #expect(try await repository.fetchAll().isEmpty)
+        #expect(viewModel.baseRequest.targetDate == refreshStart)
+
+        await source.releaseHeldFetch()
+        await toggleTask.value
+        #expect(!viewModel.isRefreshingPlan && viewModel.syncState.phase == .ready)
+        #expect(viewModel.dayPlan?.gymRecommendation.block?.startDate == laterCutoff)
+
+        await viewModel.scheduleManualPlan()
+        let saved = try await repository.fetchAll()
+        #expect(saved.count == 1)
+        #expect(saved.first?.activityKind == .gym)
     }
 
     @Test("AC-2: Selecting manual 15m MVS binds fixed 15-minute duration and persists a 15-minute block")

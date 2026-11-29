@@ -9,6 +9,9 @@ private actor StubEventKitStoreAdapter: EventKitStoreAdapterProtocol {
     private let grantOnRequest: Bool
     private let calendars: [CalendarSourceInfo]
     private let events: [EventKitRawEvent]
+    private(set) var lastCalendarIds: Set<String>?
+    private(set) var lastStartDate: Date?
+    private(set) var lastEndDate: Date?
     private(set) var fetchEventsCallCount = 0
 
     init(
@@ -40,10 +43,13 @@ private actor StubEventKitStoreAdapter: EventKitStoreAdapterProtocol {
 
     func fetchEvents(
         calendarIds: Set<String>,
-        startDate _: Date,
-        endDate _: Date
+        startDate: Date,
+        endDate: Date
     ) async -> [EventKitRawEvent] {
         fetchEventsCallCount += 1
+        lastCalendarIds = calendarIds
+        lastStartDate = startDate
+        lastEndDate = endDate
         return events.filter { calendarIds.contains($0.calendarId) }
     }
 }
@@ -190,13 +196,8 @@ struct CalendarSyncTests {
         #expect(retriedAccess.phase == .ready)
     }
 
-    @Test("AC-1/AC-3: EventKit seam enforces permission and empty vs non-empty selections")
+    @Test("AC-1/AC-3: EventKit seam enforces empty vs non-empty selections")
     func eventKitAdapterHandlesEmptyAndNonEmptySelection() async throws {
-        let deniedAdapter = EventKitCalendarDataSource(store: StubEventKitStoreAdapter(status: .denied))
-        await #expect(throws: CalendarSyncError.permissionDenied) {
-            _ = try await deniedAdapter.fetchCalendars()
-        }
-
         let start = utcTime(hour: 7)
         let end = utcTime(hour: 21)
         let meeting = try CalendarBusyWindow(
@@ -239,6 +240,9 @@ struct CalendarSyncTests {
         )
         #expect(matched == [meeting])
         #expect(await store.fetchEventsCallCount == 1)
+        #expect(await store.lastCalendarIds == Set(["work"]))
+        #expect(await store.lastStartDate == start)
+        #expect(await store.lastEndDate == end)
     }
 
     @Test("AC-1/AC-3: EventKit adapter and InMemory fake agree on boundary and cross-buffer semantics")

@@ -105,7 +105,7 @@ extension CalendarSlotPlanner {
     }
 
     private func deterministicBlockId(on date: Date, kindCode: DeterministicKindCode) -> UUID {
-        let seconds = date.timeIntervalSince1970
+        let seconds = date.timeIntervalSinceReferenceDate
         let canonical = seconds == 0 ? 0.0 : seconds
         let bits = canonical.bitPattern
         return UUID(uuid: (

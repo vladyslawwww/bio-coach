@@ -138,6 +138,10 @@ final class TrainingSessionStore: ObservableObject {
         coordinator.beginOverride()
     }
 
+    func selectRecommendation(_ recommendation: TrainingRecommendation) {
+        Task { await coordinator.selectRecommendation(recommendation) }
+    }
+
     func applyOverride() async {
         await coordinator.applyOverride()
     }

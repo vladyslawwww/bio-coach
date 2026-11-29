@@ -395,6 +395,11 @@
         "biocoach.training.sorenessStepper",
         "biocoach.training.energyStepper",
         "biocoach.training.recommendationCard",
+        "biocoach.training.coverageSection",
+        "biocoach.training.equipmentPicker",
+        "biocoach.training.durationPicker",
+        "biocoach.training.coverageExercise",
+        "biocoach.training.usePrescriptionButton",
         "biocoach.training.keptBadge",
         "biocoach.training.overrideBadge",
         "biocoach.training.keepSuggestionButton",
@@ -429,6 +434,7 @@
         "biocoach.training.deleteSetButton",
         "biocoach.training.undoDeleteButton",
         "biocoach.training.finishButton",
+        "biocoach.training.usePrescriptionButton",
         "biocoach.training.shortenButton",
         "biocoach.training.keepSuggestionButton",
         "biocoach.training.overrideButton",
@@ -445,6 +451,11 @@
           "scenario": "training",
           "expectedVisible": [
             "biocoach.training.title",
+            "biocoach.training.coverageSection",
+            "biocoach.training.equipmentPicker",
+            "biocoach.training.durationPicker",
+            "biocoach.training.coverageExercise",
+            "biocoach.training.usePrescriptionButton",
             "biocoach.training.startButton",
             "biocoach.training.startMVSButton"
           ],
@@ -549,6 +560,11 @@
           "scenario": null,
           "expectedVisible": [
             "biocoach.training.title",
+            "biocoach.training.coverageSection",
+            "biocoach.training.equipmentPicker",
+            "biocoach.training.durationPicker",
+            "biocoach.training.coverageExercise",
+            "biocoach.training.usePrescriptionButton",
             "biocoach.training.recommendationCard",
             "biocoach.training.historyCount",
             "biocoach.training.sessionSaved",
@@ -560,6 +576,23 @@
             "biocoach.training.startMVSButton"
           ],
           "expectation": "Finished gym workout persists to history, shows the monthly fee control and cost per visit, and presents an explainable next-session target."
+        },
+        {
+          "id": "coveragePrescriptionSelected",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.coverageSection",
+            "biocoach.training.equipmentPicker",
+            "biocoach.training.durationPicker",
+            "biocoach.training.coverageExercise",
+            "biocoach.training.recommendationCard",
+            "biocoach.training.keepSuggestionButton",
+            "biocoach.training.overrideButton",
+            "biocoach.training.startButton",
+            "biocoach.training.startMVSButton"
+          ],
+          "expectation": "Selecting an equipment-matched exercise makes its evidence-based target the next session suggestion."
         },
         {
           "id": "planRestored",
@@ -1092,6 +1125,13 @@
           "isReverseState": false
         },
         {
+          "id": "select-first-balanced-prescription",
+          "from": "empty",
+          "action": "tap:biocoach.training.usePrescriptionButton",
+          "to": "coveragePrescriptionSelected",
+          "isReverseState": false
+        },
+        {
           "id": "log-first-set",
           "from": "active",
           "action": "tap:biocoach.training.logSetButton",
@@ -1222,6 +1262,41 @@
           "from": "populated",
           "action": "tap:biocoach.training.keepSuggestionButton",
           "to": "suggestionKept",
+          "isReverseState": false
+        },
+        {
+          "id": "select-balanced-prescription",
+          "from": "populated",
+          "action": "tap:biocoach.training.usePrescriptionButton",
+          "to": "coveragePrescriptionSelected",
+          "isReverseState": false
+        },
+        {
+          "id": "keep-selected-coverage-prescription",
+          "from": "coveragePrescriptionSelected",
+          "action": "tap:biocoach.training.keepSuggestionButton",
+          "to": "suggestionKept",
+          "isReverseState": false
+        },
+        {
+          "id": "override-selected-coverage-prescription",
+          "from": "coveragePrescriptionSelected",
+          "action": "tap:biocoach.training.overrideButton",
+          "to": "overrideEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "start-selected-coverage-prescription",
+          "from": "coveragePrescriptionSelected",
+          "action": "tap:biocoach.training.startButton",
+          "to": "activeFromPlan",
+          "isReverseState": false
+        },
+        {
+          "id": "start-selected-coverage-prescription-mvs",
+          "from": "coveragePrescriptionSelected",
+          "action": "tap:biocoach.training.startMVSButton",
+          "to": "activeFromPlan",
           "isReverseState": false
         },
         {

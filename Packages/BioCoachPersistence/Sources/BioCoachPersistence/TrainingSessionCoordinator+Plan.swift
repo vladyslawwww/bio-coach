@@ -1,8 +1,19 @@
-import BioCoachDomain
+public import BioCoachDomain
 import Foundation
 import OSLog
 
 public extension TrainingSessionCoordinator {
+    func selectRecommendation(_ recommendation: TrainingRecommendation) async {
+        guard !state.isSaving, !state.isLoading else {
+            return
+        }
+        state.recommendation = recommendation
+        state.isOverriding = false
+        state.isSuggestionKept = false
+        syncOverrideDefaults()
+        await persistCurrentPlan(lastSessionID: state.history.last?.id)
+    }
+
     func beginOverride() {
         guard !state.isSaving, !state.isLoading, let recommendation = state.recommendation else {
             return

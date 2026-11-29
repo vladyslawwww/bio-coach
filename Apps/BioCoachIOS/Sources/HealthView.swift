@@ -6,16 +6,9 @@ import SwiftUI
 struct HealthView: View {
     @State private var store: HealthStore
 
-    init(
-        scenario: AppLaunchScenario,
-        dataSource: (any HealthDataSourceProtocol)? = nil,
-        repository: (any HealthSnapshotRepositoryProtocol)? = nil
-    ) {
-        _store = State(initialValue: HealthStore(
-            scenario: scenario,
-            dataSource: dataSource,
-            repository: repository
-        ))
+    init(scenario: AppLaunchScenario) {
+        let store = HealthStore(scenario: scenario)
+        _store = State(initialValue: store)
     }
 
     var body: some View {
@@ -40,6 +33,7 @@ struct HealthView: View {
                     HealthCheckInView(store: store)
                 }
                 .padding()
+                .task { await store.loadLocal() }
             }
         }
     }

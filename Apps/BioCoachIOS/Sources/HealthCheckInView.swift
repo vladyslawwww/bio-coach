@@ -8,6 +8,17 @@ struct HealthCheckInView: View {
             Text("Daily Check-In")
                 .font(.headline)
             steppersSection
+            Toggle("Log nutrition manually", isOn: $store.savesNutrition)
+            if store.savesNutrition {
+                TextField("Calories (kcal)", value: $store.manualCalories, format: .number)
+                    .keyboardType(.numberPad)
+                TextField("Protein (g)", value: $store.manualProtein, format: .number)
+                    .keyboardType(.decimalPad)
+                TextField("Carbs (g)", value: $store.manualCarbs, format: .number)
+                    .keyboardType(.decimalPad)
+                TextField("Fat (g)", value: $store.manualFat, format: .number)
+                    .keyboardType(.decimalPad)
+            }
             actionButtons
         }
         .padding(12)
@@ -26,9 +37,7 @@ struct HealthCheckInView: View {
 
     @ViewBuilder
     private var actionButtons: some View {
-        if store.authStatus == .notDetermined {
-            EmptyView()
-        } else if store.isDeleted {
+        if store.isDeleted {
             Button("Undo Delete") {
                 Task { await store.undoDelete() }
             }

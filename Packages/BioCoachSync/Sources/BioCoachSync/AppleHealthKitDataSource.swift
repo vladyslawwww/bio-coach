@@ -56,7 +56,8 @@
             ]
 
             try await healthStore.requestAuthorization(toShare: [], read: readTypes)
-            return await authorizationStatus()
+            // HealthKit intentionally withholds read authorization details.
+            return .sharingAuthorized
         }
 
         public func fetchSnapshots(
@@ -73,6 +74,7 @@
             var snapshots: [DailyHealthSnapshot] = []
 
             let formatter = ISO8601DateFormatter()
+            formatter.timeZone = calendar.timeZone
             formatter.formatOptions = [.withFullDate]
 
             while currentDayStart <= dayEnd {

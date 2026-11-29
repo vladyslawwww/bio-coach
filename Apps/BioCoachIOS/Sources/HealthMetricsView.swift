@@ -20,7 +20,7 @@ struct HealthMetricsView: View {
         HStack {
             Text("Steps").foregroundStyle(.secondary)
             Spacer()
-            Text("\(snapshot?.steps ?? 0) steps")
+            Text(nonZeroMetric(snapshot?.steps, suffix: "steps"))
                 .bold()
                 .accessibilityIdentifier(AccessibilityID.healthStepsMetric)
         }
@@ -31,7 +31,7 @@ struct HealthMetricsView: View {
         HStack {
             Text("Active Energy").foregroundStyle(.secondary)
             Spacer()
-            Text("\(snapshot?.activeEnergyKcal ?? 0) kcal")
+            Text(nonZeroMetric(snapshot?.activeEnergyKcal, suffix: "kcal"))
                 .bold()
                 .accessibilityIdentifier(AccessibilityID.healthEnergyMetric)
         }
@@ -42,7 +42,7 @@ struct HealthMetricsView: View {
         HStack {
             Text("Sleep").foregroundStyle(.secondary)
             Spacer()
-            Text(String(format: "%.1fh sleep", snapshot?.sleep?.durationHours ?? 0.0))
+            Text(snapshot?.sleep.map { String(format: "%.1f h", $0.durationHours) } ?? "No data")
                 .bold()
                 .accessibilityIdentifier(AccessibilityID.healthSleepMetric)
         }
@@ -53,13 +53,9 @@ struct HealthMetricsView: View {
         HStack {
             Text("Heart").foregroundStyle(.secondary)
             Spacer()
-            Text(String(
-                format: "%.0f bpm RHR • %.0f ms HRV",
-                snapshot?.restingHeartRateBpm ?? 0.0,
-                snapshot?.hrvMilliseconds ?? 0.0
-            ))
-            .bold()
-            .accessibilityIdentifier(AccessibilityID.healthHeartMetric)
+            Text(heartSummary)
+                .bold()
+                .accessibilityIdentifier(AccessibilityID.healthHeartMetric)
         }
         .font(.subheadline)
     }
@@ -76,12 +72,33 @@ struct HealthMetricsView: View {
                     .background(.tint.opacity(0.2), in: Capsule())
                     .accessibilityIdentifier(AccessibilityID.healthFitatuBadge)
             }
-            let kcal = snapshot?.nutrition?.caloriesKcal ?? 0
-            let protein = Int(snapshot?.nutrition?.proteinGrams ?? 0)
-            Text("\(kcal) kcal • \(protein)g P")
+            Text(nutritionSummary)
                 .bold()
                 .accessibilityIdentifier(AccessibilityID.healthNutritionMetric)
         }
         .font(.subheadline)
+    }
+
+    private var heartSummary: String {
+        let parts = [
+            snapshot?.restingHeartRateBpm.map { String(format: "%.0f bpm RHR", $0) },
+            snapshot?.hrvMilliseconds.map { String(format: "%.0f ms HRV", $0) },
+        ].compactMap(\.self)
+        return parts.isEmpty ? "No data" : parts.joined(separator: " · ")
+    }
+
+    private var nutritionSummary: String {
+        guard let nutrition = snapshot?.nutrition else { return "No data" }
+        return "\(nutrition.caloriesKcal) kcal · " + String(
+            format: "%.0f g P · %.0f g C · %.0f g F",
+            nutrition.proteinGrams,
+            nutrition.carbsGrams,
+            nutrition.fatGrams
+        )
+    }
+
+    private func nonZeroMetric(_ amount: Int?, suffix: String) -> String {
+        guard let amount, amount > 0 else { return "No data" }
+        return "\(amount) \(suffix)"
     }
 }

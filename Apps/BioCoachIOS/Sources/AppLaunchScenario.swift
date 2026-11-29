@@ -46,7 +46,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var initialAuthStatus: HealthAuthorizationStatus {
         switch self {
-        case .healthPermissionNotDetermined:
+        case .empty, .healthPermissionNotDetermined:
             .notDetermined
         case .healthPermissionDenied:
             .sharingDenied

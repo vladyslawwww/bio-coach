@@ -50,6 +50,28 @@ public struct SleepRecord: Codable, Equatable, Sendable {
     }
 }
 
+/// Daily resting heart rate and heart rate variability metrics from Apple HealthKit or connected monitors.
+public struct HeartMetrics: Codable, Equatable, Sendable {
+    public let restingHeartRateBpm: Double?
+    public let hrvMilliseconds: Double?
+
+    public init(
+        restingHeartRateBpm: Double? = nil,
+        hrvMilliseconds: Double? = nil
+    ) {
+        self.restingHeartRateBpm = restingHeartRateBpm.map { max(0, $0) }
+        self.hrvMilliseconds = hrvMilliseconds.map { max(0, $0) }
+    }
+
+    public var restingHeartRateBPM: Double? {
+        restingHeartRateBpm
+    }
+
+    public var hrvSDNNMs: Double? {
+        hrvMilliseconds
+    }
+}
+
 /// Daily subjective mood and ADHD friction check-in (1...5 scale).
 public struct MoodCheckIn: Codable, Equatable, Sendable {
     public let moodScore: Int
@@ -73,6 +95,7 @@ public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
     public let nutrition: DailyNutrition?
     public let mood: MoodCheckIn?
     public let workouts: [WorkoutSession]
+    public let heart: HeartMetrics?
 
     public init(
         id: String,
@@ -82,7 +105,8 @@ public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
         sleep: SleepRecord? = nil,
         nutrition: DailyNutrition? = nil,
         mood: MoodCheckIn? = nil,
-        workouts: [WorkoutSession] = []
+        workouts: [WorkoutSession] = [],
+        heart: HeartMetrics? = nil
     ) {
         self.id = id
         self.day = day
@@ -92,10 +116,19 @@ public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
         self.nutrition = nutrition
         self.mood = mood
         self.workouts = workouts
+        self.heart = heart
     }
 
     public var didTrain: Bool {
         !workouts.isEmpty
+    }
+
+    public var restingHeartRateBpm: Double? {
+        heart?.restingHeartRateBpm ?? sleep?.restingHeartRateBpm
+    }
+
+    public var hrvMilliseconds: Double? {
+        heart?.hrvMilliseconds ?? sleep?.hrvMilliseconds
     }
 }
 

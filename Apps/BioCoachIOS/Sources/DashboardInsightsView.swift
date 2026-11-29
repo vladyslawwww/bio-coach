@@ -1,0 +1,46 @@
+import BioCoachDomain
+import SwiftUI
+
+struct DashboardInsightsView: View {
+    @Environment(\.dismiss) private var dismiss
+    let showsSampleData: Bool
+    let finding: CorrelationFinding?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Observed Patterns") {
+                    if showsSampleData {
+                        Text("Sample data")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier(AccessibilityID.insightsSampleLabel)
+                    }
+                    if let finding {
+                        Text(finding.triggerSummary)
+                            .font(.headline)
+                        Text(finding.outcomeSummary)
+                        Text(
+                            "Based on \(finding.sampleSize) day pairs. Other factors may explain the pattern."
+                        )
+                        .foregroundStyle(.secondary)
+                    } else {
+                        Text("No pattern found in the available history.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                Text("Insights")
+                    .font(.headline)
+                    .accessibilityIdentifier(AccessibilityID.insightsTitle)
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier(AccessibilityID.closeInsightsButton)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,65 @@
+import BioCoachDomain
+import BioCoachSync
+import SwiftUI
+
+struct ContentView: View {
+    @State private var scenario: AppLaunchScenario
+    @State private var health: HealthStore
+    @State private var workouts: [WorkoutSession] = []
+    @State private var selectedTab: Int
+    init(initialScenario: AppLaunchScenario) {
+        _scenario = State(initialValue: initialScenario)
+        _health = State(initialValue: HealthStore(scenario: initialScenario))
+        _selectedTab = State(initialValue: initialScenario.isHealthTab ? 1 : 0)
+    }
+
+    private var snapshots: [DailyHealthSnapshot] {
+        guard scenario == .empty else { return scenario.initialSnapshots }
+        let trainingDays = workouts.map { session in
+            let day = Calendar.current.startOfDay(for: session.startedAt)
+            return DailyHealthSnapshot(
+                id: HealthStore.dayID(for: day),
+                day: day,
+                steps: 0,
+                activeEnergyKcal: 0,
+                workouts: [session]
+            )
+        }
+        return HealthSnapshotMerger().merge(health.snapshots + trainingDays)
+    }
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            DashboardView(scenario: $scenario, selectedTab: $selectedTab, snapshots: snapshots)
+                .tabItem { Label("Today", systemImage: "gauge") }
+                .tag(0)
+            HealthView(store: health)
+                .tabItem { Label("Health", systemImage: "heart") }
+                .tag(1)
+            TrainingView()
+                .tabItem { Label("Training", systemImage: "dumbbell") }
+                .tag(2)
+            NavigationStack { CalendarPlanView() }
+                .tabItem { Label("Plan", systemImage: "calendar") }
+                .tag(3)
+        }
+        .task {
+            await health.loadLocal()
+            await refreshWorkouts()
+        }
+        .onChange(of: selectedTab) {
+            if selectedTab == 0 {
+                Task { await refreshWorkouts() }
+            }
+        }
+    }
+
+    private func refreshWorkouts() async {
+        guard scenario == .empty else { return }
+        do {
+            workouts = try await TrainingSessionStore.localRepository.fetchAll()
+        } catch {
+            health.bannerMessage = "Could not load saved workouts."
+        }
+    }
+}

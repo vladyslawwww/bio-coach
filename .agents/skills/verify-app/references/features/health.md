@@ -1,0 +1,28 @@
+# Feature: Health (`health`)
+
+## What exists
+- Health screen title (`biocoach.health.title`) and summary metrics: steps (`biocoach.health.stepsMetric`), active energy (`biocoach.health.energyMetric`), sleep (`biocoach.health.sleepMetric`), heart rate / HRV (`biocoach.health.heartMetric`), and nutrition (`biocoach.health.nutritionMetric`).
+- Fitatu provenance badge (`biocoach.health.fitatuBadge`) highlighting nutrition synced from Fitatu via Apple HealthKit.
+- Explicit Apple HealthKit permission request prompt (`biocoach.health.requestAuthButton`) and graceful permission denied banner (`biocoach.health.permissionBanner`).
+- Contextual status banner (`biocoach.health.statusBanner`) for offline mode or sync paused alert, with retry recovery button (`biocoach.health.retryButton`).
+- Local-first daily check-in (mood, energy, stress, nutrition) with save (`biocoach.health.saveButton`), edit (`biocoach.health.editButton`), cancel edit (`biocoach.health.cancelEditButton`), delete (`biocoach.health.deleteButton`), and undo delete (`biocoach.health.undoDeleteButton`).
+
+## How a user reaches it
+- Tap the "Health" tab in the bottom tab bar, or launch deterministically via `--biocoach-scenario <healthEmpty|healthPopulated|healthPermissionNotDetermined|healthPermissionDenied|healthOffline|healthError>`.
+
+## How to drive it
+1. Run `./scripts/verify-ios-app.sh doctor` to confirm Simulator readiness.
+2. Launch with `--biocoach-scenario healthPermissionNotDetermined` -> tap `biocoach.health.requestAuthButton` -> verify transition to authorized populated state.
+3. Launch with `--biocoach-scenario healthPopulated`:
+   - Tap `biocoach.health.saveButton` -> verify check-in saved and `biocoach.health.editButton` and `biocoach.health.deleteButton` appear.
+   - Tap `biocoach.health.editButton` -> verify editing mode with `biocoach.health.cancelEditButton`.
+   - Tap `biocoach.health.cancelEditButton` -> verify reverse state returns to saved check-in.
+   - Tap `biocoach.health.deleteButton` -> verify check-in deleted and `biocoach.health.undoDeleteButton` appears.
+   - Tap `biocoach.health.undoDeleteButton` -> verify reverse state restores saved check-in.
+4. Launch with `--biocoach-scenario healthError` -> tap `biocoach.health.retryButton` -> verify error banner clears and metrics refresh.
+
+## What usually lies
+- Querying HealthKit without explicit read authorization prompt.
+- Losing heart metrics (RHR/HRV) or dropping Fitatu nutrition provenance during deduplication.
+- Delete operations that fail to provide a reversible undo state.
+- Crashing when health data is partially missing or permission is denied.

@@ -3,105 +3,1126 @@
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
   "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario.",
-  "requiredBaselineStates": ["empty", "populated", "offline", "error"],
+  "requiredBaselineStates": [
+    "empty",
+    "populated",
+    "offline",
+    "error"
+  ],
   "screens": [
     {
       "id": "dashboard",
       "name": "Dashboard",
       "featureDoc": ".agents/skills/verify-app/references/features/dashboard.md",
       "accessibilityIDs": [
+        "biocoach.root.coachButton",
+        "biocoach.root.coachAction",
+        "biocoach.root.coachModelStatus",
+        "biocoach.root.coachExplainButton",
+        "biocoach.root.closeCoachButton",
         "biocoach.root.title",
         "biocoach.root.overallScore",
         "biocoach.root.statusBanner",
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
-        "biocoach.root.retryButton"
+        "biocoach.root.retryButton",
+        "biocoach.root.inspectButton",
+        "biocoach.root.closeInsightsButton",
+        "biocoach.root.insightsTitle",
+        "biocoach.root.insightsSampleLabel",
+        "biocoach.root.physique",
+        "biocoach.root.longevity",
+        "biocoach.root.strength",
+        "biocoach.root.consistency",
+        "biocoach.root.readiness",
+        "biocoach.root.trainingLink",
+        "biocoach.root.calendarLink"
       ],
       "interactiveIDs": [
+        "biocoach.root.coachButton",
+        "biocoach.root.coachExplainButton",
+        "biocoach.root.closeCoachButton",
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
-        "biocoach.root.retryButton"
+        "biocoach.root.retryButton",
+        "biocoach.root.inspectButton",
+        "biocoach.root.closeInsightsButton",
+        "biocoach.root.trainingLink",
+        "biocoach.root.calendarLink"
       ],
       "states": [
         {
           "id": "empty",
           "scenario": "empty",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
-          "expectation": "Fresh install with zero snapshots renders Overall Score 0 without crash or shame copy."
-        },
-        {
-          "id": "emptyCheckedIn",
-          "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.undoLogButton"],
-          "expectation": "Check-in from empty state marks today checked in and swaps Quick Check-In for Undo while preserving score 0."
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.quickLogButton",
+            "biocoach.root.coachButton",
+            "biocoach.root.trainingLink",
+            "biocoach.root.calendarLink"
+          ],
+          "expectation": "Fresh install with zero snapshots explains that health and training history is empty."
         },
         {
           "id": "populated",
           "scenario": "populated",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.quickLogButton",
+            "biocoach.root.inspectButton",
+            "biocoach.root.physique",
+            "biocoach.root.longevity",
+            "biocoach.root.strength",
+            "biocoach.root.consistency",
+            "biocoach.root.readiness"
+          ],
           "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0."
         },
         {
           "id": "populatedCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.undoLogButton"
+          ],
           "expectation": "Check-in from populated state marks today checked in and reveals Undo reverse-state button."
         },
         {
           "id": "lateBedtimeAlert",
           "scenario": "lateBedtimeAlert",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.quickLogButton"
+          ],
           "expectation": "Late bedtime correlation banner surfaces calm nudge without guilt-inducing text."
         },
         {
           "id": "lateBedtimeCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.undoLogButton"
+          ],
           "expectation": "Check-in from late-bedtime state keeps banner visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "adhdLowEnergy",
           "scenario": "adhdLowEnergy",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.quickLogButton"
+          ],
           "expectation": "Low-readiness ADHD mode suggests a 15-minute Minimum Viable Session."
         },
         {
           "id": "adhdLowEnergyCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.undoLogButton"
+          ],
           "expectation": "Check-in from low-energy ADHD state keeps MVS nudge visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "offline",
           "scenario": "offline",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.quickLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.quickLogButton"
+          ],
           "expectation": "Offline mode without AI key keeps all deterministic scores and quick capture fully interactive."
         },
         {
           "id": "offlineCheckedIn",
           "scenario": null,
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.undoLogButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.undoLogButton"
+          ],
           "expectation": "Check-in while offline keeps offline banner visible and swaps Quick Check-In for Undo."
+        },
+        {
+          "id": "dailyCoach",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.coachAction",
+            "biocoach.root.coachExplainButton",
+            "biocoach.root.closeCoachButton"
+          ],
+          "expectation": "The local coach offers one action from the available history."
+        },
+        {
+          "id": "coachModelUnavailable",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.coachAction",
+            "biocoach.root.coachModelStatus",
+            "biocoach.root.closeCoachButton"
+          ],
+          "expectation": "When the on-device model is unavailable or fails, the local brief stays visible."
+        },
+        {
+          "id": "insights",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.insightsTitle",
+            "biocoach.root.insightsSampleLabel",
+            "biocoach.root.closeInsightsButton"
+          ],
+          "expectation": "The sheet shows observed patterns or explains that the available history has none."
         },
         {
           "id": "error",
           "scenario": "error",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.retryButton"],
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.overallScore",
+            "biocoach.root.statusBanner",
+            "biocoach.root.retryButton"
+          ],
           "expectation": "Recoverable sync error renders explicit status banner and Retry recovery button."
+        },
+        {
+          "id": "trainingOpened",
+          "scenario": null,
+          "expectedVisible": [],
+          "expectation": "Strength Training opens the training screen.",
+          "isTerminal": true
+        },
+        {
+          "id": "calendarOpened",
+          "scenario": null,
+          "expectedVisible": [],
+          "expectation": "Plan an Activity opens the planner.",
+          "isTerminal": true
+        },
+        {
+          "id": "healthOpened",
+          "scenario": null,
+          "expectedVisible": [],
+          "isTerminal": true,
+          "expectation": "Quick Check-In opens the Health screen."
         }
       ],
       "transitions": [
-        { "id": "checkin-empty", "from": "empty", "action": "tap:biocoach.root.quickLogButton", "to": "emptyCheckedIn", "isReverseState": false },
-        { "id": "undo-empty", "from": "emptyCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "empty", "isReverseState": true },
-        { "id": "checkin-populated", "from": "populated", "action": "tap:biocoach.root.quickLogButton", "to": "populatedCheckedIn", "isReverseState": false },
-        { "id": "undo-populated", "from": "populatedCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "populated", "isReverseState": true },
-        { "id": "checkin-late-bedtime", "from": "lateBedtimeAlert", "action": "tap:biocoach.root.quickLogButton", "to": "lateBedtimeCheckedIn", "isReverseState": false },
-        { "id": "undo-late-bedtime", "from": "lateBedtimeCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "lateBedtimeAlert", "isReverseState": true },
-        { "id": "checkin-adhd-low-energy", "from": "adhdLowEnergy", "action": "tap:biocoach.root.quickLogButton", "to": "adhdLowEnergyCheckedIn", "isReverseState": false },
-        { "id": "undo-adhd-low-energy", "from": "adhdLowEnergyCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "adhdLowEnergy", "isReverseState": true },
-        { "id": "checkin-offline", "from": "offline", "action": "tap:biocoach.root.quickLogButton", "to": "offlineCheckedIn", "isReverseState": false },
-        { "id": "undo-offline", "from": "offlineCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "offline", "isReverseState": true },
-        { "id": "retry-from-error", "from": "error", "action": "tap:biocoach.root.retryButton", "to": "populated", "isReverseState": true }
+        {
+          "id": "checkin-empty",
+          "from": "empty",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "healthOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "checkin-populated",
+          "from": "populated",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "populatedCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-populated",
+          "from": "populatedCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-late-bedtime",
+          "from": "lateBedtimeAlert",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "lateBedtimeCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-late-bedtime",
+          "from": "lateBedtimeCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "lateBedtimeAlert",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-adhd-low-energy",
+          "from": "adhdLowEnergy",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "adhdLowEnergyCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-adhd-low-energy",
+          "from": "adhdLowEnergyCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "adhdLowEnergy",
+          "isReverseState": true
+        },
+        {
+          "id": "checkin-offline",
+          "from": "offline",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "offlineCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-offline",
+          "from": "offlineCheckedIn",
+          "action": "tap:biocoach.root.undoLogButton",
+          "to": "offline",
+          "isReverseState": true
+        },
+        {
+          "id": "show-daily-coach",
+          "from": "empty",
+          "action": "tap:biocoach.root.coachButton",
+          "to": "dailyCoach",
+          "isReverseState": false
+        },
+        {
+          "id": "close-daily-coach",
+          "from": "dailyCoach",
+          "action": "tap:biocoach.root.closeCoachButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "explain-with-model-error",
+          "from": "dailyCoach",
+          "action": "tap:biocoach.root.coachExplainButton",
+          "to": "coachModelUnavailable",
+          "isReverseState": false
+        },
+        {
+          "id": "close-after-model-error",
+          "from": "coachModelUnavailable",
+          "action": "tap:biocoach.root.closeCoachButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "inspect-data",
+          "from": "populated",
+          "action": "tap:biocoach.root.inspectButton",
+          "to": "insights",
+          "isReverseState": false
+        },
+        {
+          "id": "close-insights",
+          "from": "insights",
+          "action": "tap:biocoach.root.closeInsightsButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-from-error",
+          "from": "error",
+          "action": "tap:biocoach.root.retryButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "open-training",
+          "from": "empty",
+          "action": "tap:biocoach.root.trainingLink",
+          "to": "trainingOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "open-calendar",
+          "from": "empty",
+          "action": "tap:biocoach.root.calendarLink",
+          "to": "calendarOpened",
+          "isReverseState": false
+        }
+      ]
+    },
+    {
+      "id": "training",
+      "name": "Training",
+      "featureDoc": ".agents/skills/verify-app/references/features/training.md",
+      "accessibilityIDs": [
+        "biocoach.training.title",
+        "biocoach.training.startButton",
+        "biocoach.training.startMVSButton",
+        "biocoach.training.exerciseField",
+        "biocoach.training.loadStepper",
+        "biocoach.training.repsStepper",
+        "biocoach.training.rirStepper",
+        "biocoach.training.mmcStepper",
+        "biocoach.training.tensionStepper",
+        "biocoach.training.logSetButton",
+        "biocoach.training.discardButton",
+        "biocoach.training.setRow",
+        "biocoach.training.editSetButton",
+        "biocoach.training.deleteSetButton",
+        "biocoach.training.undoDeleteButton",
+        "biocoach.training.finishButton",
+        "biocoach.training.sorenessStepper",
+        "biocoach.training.energyStepper",
+        "biocoach.training.recommendationCard",
+        "biocoach.training.keepSuggestionButton",
+        "biocoach.training.overrideButton",
+        "biocoach.training.overrideLoadStepper",
+        "biocoach.training.overrideRepsStepper",
+        "biocoach.training.applyOverrideButton",
+        "biocoach.training.cancelOverrideButton",
+        "biocoach.training.historyCount",
+        "biocoach.training.costPerVisit",
+        "biocoach.training.monthlyFeeStepper",
+        "biocoach.training.offlineBanner",
+        "biocoach.training.errorBanner",
+        "biocoach.training.retryButton",
+        "biocoach.training.sessionSaved"
+      ],
+      "interactiveIDs": [
+        "biocoach.training.startButton",
+        "biocoach.training.startMVSButton",
+        "biocoach.training.logSetButton",
+        "biocoach.training.discardButton",
+        "biocoach.training.editSetButton",
+        "biocoach.training.deleteSetButton",
+        "biocoach.training.undoDeleteButton",
+        "biocoach.training.finishButton",
+        "biocoach.training.keepSuggestionButton",
+        "biocoach.training.overrideButton",
+        "biocoach.training.applyOverrideButton",
+        "biocoach.training.cancelOverrideButton",
+        "biocoach.training.retryButton"
+      ],
+      "states": [
+        {
+          "id": "empty",
+          "scenario": "training",
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.startButton",
+            "biocoach.training.startMVSButton"
+          ],
+          "expectation": "No workout in progress and no history. Full workout and MVS quick starts are one tap away."
+        },
+        {
+          "id": "active",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.exerciseField",
+            "biocoach.training.loadStepper",
+            "biocoach.training.repsStepper",
+            "biocoach.training.rirStepper",
+            "biocoach.training.mmcStepper",
+            "biocoach.training.tensionStepper",
+            "biocoach.training.logSetButton",
+            "biocoach.training.discardButton"
+          ],
+          "expectation": "Full workout editor accepts load, reps, RIR, MMC, and tension with no logged set yet."
+        },
+        {
+          "id": "activeMVS",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.exerciseField",
+            "biocoach.training.logSetButton",
+            "biocoach.training.discardButton"
+          ],
+          "expectation": "Minimum Viable Session editor keeps the same 2-tap set capture on a low-friction day."
+        },
+        {
+          "id": "setLogged",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.setRow",
+            "biocoach.training.editSetButton",
+            "biocoach.training.deleteSetButton",
+            "biocoach.training.logSetButton",
+            "biocoach.training.finishButton",
+            "biocoach.training.discardButton"
+          ],
+          "expectation": "A logged set is visible and can be revised, removed, or followed by finishing the workout."
+        },
+        {
+          "id": "setRemoved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.undoDeleteButton",
+            "biocoach.training.discardButton"
+          ],
+          "expectation": "Removing the only set exposes a reversible Undo Remove action before finishing."
+        },
+        {
+          "id": "populated",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.recommendationCard",
+            "biocoach.training.historyCount",
+            "biocoach.training.sessionSaved",
+            "biocoach.training.keepSuggestionButton",
+            "biocoach.training.overrideButton",
+            "biocoach.training.startButton",
+            "biocoach.training.startMVSButton"
+          ],
+          "expectation": "Finished workout persists to history and shows an explainable next-session target with keep and override actions."
+        },
+        {
+          "id": "overrideApplied",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.recommendationCard",
+            "biocoach.training.overrideLoadStepper",
+            "biocoach.training.overrideRepsStepper",
+            "biocoach.training.applyOverrideButton",
+            "biocoach.training.cancelOverrideButton"
+          ],
+          "expectation": "Override editor lets the user set their own load and reps while the deterministic reasoning stays visible."
+        },
+        {
+          "id": "offline",
+          "scenario": "trainingOffline",
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.offlineBanner",
+            "biocoach.training.startButton",
+            "biocoach.training.startMVSButton"
+          ],
+          "expectation": "Offline mode keeps logging and deterministic progression fully interactive without an AI key."
+        },
+        {
+          "id": "error",
+          "scenario": "trainingError",
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.errorBanner",
+            "biocoach.training.retryButton"
+          ],
+          "expectation": "History load failure renders an explicit banner and a Retry recovery action."
+        }
+      ],
+      "transitions": [
+        {
+          "id": "start-full",
+          "from": "empty",
+          "action": "tap:biocoach.training.startButton",
+          "to": "active",
+          "isReverseState": false
+        },
+        {
+          "id": "start-mvs",
+          "from": "empty",
+          "action": "tap:biocoach.training.startMVSButton",
+          "to": "activeMVS",
+          "isReverseState": false
+        },
+        {
+          "id": "log-first-set",
+          "from": "active",
+          "action": "tap:biocoach.training.logSetButton",
+          "to": "setLogged",
+          "isReverseState": false
+        },
+        {
+          "id": "discard-active",
+          "from": "active",
+          "action": "tap:biocoach.training.discardButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "log-mvs-set",
+          "from": "activeMVS",
+          "action": "tap:biocoach.training.logSetButton",
+          "to": "setLogged",
+          "isReverseState": false
+        },
+        {
+          "id": "discard-mvs",
+          "from": "activeMVS",
+          "action": "tap:biocoach.training.discardButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "log-another-set",
+          "from": "setLogged",
+          "action": "tap:biocoach.training.logSetButton",
+          "to": "setLogged",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-set",
+          "from": "setLogged",
+          "action": "tap:biocoach.training.editSetButton",
+          "to": "active",
+          "isReverseState": false
+        },
+        {
+          "id": "delete-set",
+          "from": "setLogged",
+          "action": "tap:biocoach.training.deleteSetButton",
+          "to": "setRemoved",
+          "isReverseState": false
+        },
+        {
+          "id": "finish-workout",
+          "from": "setLogged",
+          "action": "tap:biocoach.training.finishButton",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "discard-logged",
+          "from": "setLogged",
+          "action": "tap:biocoach.training.discardButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-delete",
+          "from": "setRemoved",
+          "action": "tap:biocoach.training.undoDeleteButton",
+          "to": "setLogged",
+          "isReverseState": true
+        },
+        {
+          "id": "discard-removed",
+          "from": "setRemoved",
+          "action": "tap:biocoach.training.discardButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "keep-suggestion",
+          "from": "populated",
+          "action": "tap:biocoach.training.keepSuggestionButton",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "open-override",
+          "from": "populated",
+          "action": "tap:biocoach.training.overrideButton",
+          "to": "overrideApplied",
+          "isReverseState": false
+        },
+        {
+          "id": "start-another",
+          "from": "populated",
+          "action": "tap:biocoach.training.startButton",
+          "to": "active",
+          "isReverseState": false
+        },
+        {
+          "id": "start-another-mvs",
+          "from": "populated",
+          "action": "tap:biocoach.training.startMVSButton",
+          "to": "activeMVS",
+          "isReverseState": false
+        },
+        {
+          "id": "apply-override",
+          "from": "overrideApplied",
+          "action": "tap:biocoach.training.applyOverrideButton",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-override",
+          "from": "overrideApplied",
+          "action": "tap:biocoach.training.cancelOverrideButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "offline-start",
+          "from": "offline",
+          "action": "tap:biocoach.training.startButton",
+          "to": "active",
+          "isReverseState": false
+        },
+        {
+          "id": "offline-start-mvs",
+          "from": "offline",
+          "action": "tap:biocoach.training.startMVSButton",
+          "to": "activeMVS",
+          "isReverseState": false
+        },
+        {
+          "id": "retry-history",
+          "from": "error",
+          "action": "tap:biocoach.training.retryButton",
+          "to": "empty",
+          "isReverseState": true
+        }
+      ]
+    },
+    {
+      "id": "calendar",
+      "name": "Activity Planner",
+      "featureDoc": ".agents/skills/verify-app/references/features/calendar.md",
+      "accessibilityIDs": [
+        "biocoach.calendar.title",
+        "biocoach.calendar.connect",
+        "biocoach.calendar.find",
+        "biocoach.calendar.save",
+        "biocoach.calendar.delete",
+        "biocoach.calendar.undo",
+        "biocoach.calendar.status",
+        "biocoach.calendar.suggestion",
+        "biocoach.calendar.activity",
+        "biocoach.calendar.start",
+        "biocoach.calendar.end"
+      ],
+      "interactiveIDs": [
+        "biocoach.calendar.connect",
+        "biocoach.calendar.find",
+        "biocoach.calendar.save",
+        "biocoach.calendar.delete",
+        "biocoach.calendar.undo"
+      ],
+      "states": [
+        {
+          "id": "empty",
+          "scenario": "calendarPlan",
+          "expectedVisible": [
+            "biocoach.calendar.title",
+            "biocoach.calendar.find",
+            "biocoach.calendar.connect",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "The planner can find a time without calendar access."
+        },
+        {
+          "id": "suggested",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.suggestion",
+            "biocoach.calendar.save"
+          ],
+          "expectation": "The user can inspect the suggested slot before saving."
+        },
+        {
+          "id": "populated",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.delete"
+          ],
+          "expectation": "A saved plan is shown in the local list."
+        },
+        {
+          "id": "deleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.undo"
+          ],
+          "expectation": "An undo button restores the removed plan."
+        },
+        {
+          "id": "error",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.status",
+            "biocoach.calendar.find"
+          ],
+          "expectation": "Permission results are explained and manual planning stays available."
+        },
+        {
+          "id": "offline",
+          "scenario": "calendarOffline",
+          "expectedVisible": [
+            "biocoach.calendar.title",
+            "biocoach.calendar.find",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "Offline users can still find a local planning window."
+        }
+      ],
+      "transitions": [
+        {
+          "id": "find-window",
+          "from": "empty",
+          "action": "tap:biocoach.calendar.find",
+          "to": "suggested",
+          "isReverseState": false
+        },
+        {
+          "id": "connect-calendars",
+          "from": "empty",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "error",
+          "isReverseState": false
+        },
+        {
+          "id": "save-window",
+          "from": "suggested",
+          "action": "tap:biocoach.calendar.save",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "delete-plan",
+          "from": "populated",
+          "action": "tap:biocoach.calendar.delete",
+          "to": "deleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-delete",
+          "from": "deleted",
+          "action": "tap:biocoach.calendar.undo",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "find-from-error",
+          "from": "error",
+          "action": "tap:biocoach.calendar.find",
+          "to": "suggested",
+          "isReverseState": true
+        },
+        {
+          "id": "find-from-offline",
+          "from": "offline",
+          "action": "tap:biocoach.calendar.find",
+          "to": "suggested",
+          "isReverseState": false
+        }
+      ]
+    },
+    {
+      "id": "health",
+      "name": "Health",
+      "featureDoc": ".agents/skills/verify-app/references/features/health.md",
+      "accessibilityIDs": [
+        "biocoach.health.title",
+        "biocoach.health.statusBanner",
+        "biocoach.health.permissionBanner",
+        "biocoach.health.requestAuthButton",
+        "biocoach.health.stepsMetric",
+        "biocoach.health.energyMetric",
+        "biocoach.health.sleepMetric",
+        "biocoach.health.heartMetric",
+        "biocoach.health.nutritionMetric",
+        "biocoach.health.fitatuBadge",
+        "biocoach.health.saveButton",
+        "biocoach.health.editButton",
+        "biocoach.health.deleteButton",
+        "biocoach.health.cancelEditButton",
+        "biocoach.health.undoDeleteButton",
+        "biocoach.health.retryButton"
+      ],
+      "interactiveIDs": [
+        "biocoach.health.requestAuthButton",
+        "biocoach.health.saveButton",
+        "biocoach.health.editButton",
+        "biocoach.health.deleteButton",
+        "biocoach.health.cancelEditButton",
+        "biocoach.health.undoDeleteButton",
+        "biocoach.health.retryButton"
+      ],
+      "states": [
+        {
+          "id": "empty",
+          "scenario": "healthEmpty",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Empty health screen shows zero/placeholder metrics and manual check-in save button."
+        },
+        {
+          "id": "emptyCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.editButton",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Check-in saved from empty state reveals edit and delete controls."
+        },
+        {
+          "id": "populated",
+          "scenario": "healthPopulated",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Populated health metrics display synced steps, energy, sleep, heart rate, and Fitatu nutrition."
+        },
+        {
+          "id": "checkInSaved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.editButton",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Saved daily check-in reveals edit and delete buttons for the recorded log."
+        },
+        {
+          "id": "editingCheckIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing check-in reveals Save Check-In and Cancel controls."
+        },
+        {
+          "id": "checkInDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleted check-in reveals reversible Undo Delete button."
+        },
+        {
+          "id": "permissionNotDetermined",
+          "scenario": "healthPermissionNotDetermined",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.requestAuthButton",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric"
+          ],
+          "expectation": "Prompt asking for explicit Apple Health read authorization before querying data."
+        },
+        {
+          "id": "permissionDenied",
+          "scenario": "healthPermissionDenied",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.permissionBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Permission denied banner calmly informs user while allowing manual check-in capture."
+        },
+        {
+          "id": "permissionDeniedCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.permissionBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Manual check-in logged while permission denied provides delete button."
+        },
+        {
+          "id": "offline",
+          "scenario": "healthOffline",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Offline mode shows cached metrics, calm banner, and allows local logging."
+        },
+        {
+          "id": "offlineCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Offline check-in saved locally provides delete button."
+        },
+        {
+          "id": "error",
+          "scenario": "healthError",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.retryButton"
+          ],
+          "expectation": "Sync error banner provides Retry button to resume HealthKit syncing."
+        }
+      ],
+      "transitions": [
+        {
+          "id": "save-empty",
+          "from": "empty",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "emptyCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-empty",
+          "from": "emptyCheckedIn",
+          "action": "tap:biocoach.health.editButton",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "delete-empty",
+          "from": "emptyCheckedIn",
+          "action": "tap:biocoach.health.deleteButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "save-checkin",
+          "from": "populated",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "checkInSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-checkin",
+          "from": "checkInSaved",
+          "action": "tap:biocoach.health.editButton",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "save-edit",
+          "from": "editingCheckIn",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "checkInSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-edit",
+          "from": "editingCheckIn",
+          "action": "tap:biocoach.health.cancelEditButton",
+          "to": "checkInSaved",
+          "isReverseState": true
+        },
+        {
+          "id": "delete-checkin",
+          "from": "checkInSaved",
+          "action": "tap:biocoach.health.deleteButton",
+          "to": "checkInDeleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-delete",
+          "from": "checkInDeleted",
+          "action": "tap:biocoach.health.undoDeleteButton",
+          "to": "checkInSaved",
+          "isReverseState": true
+        },
+        {
+          "id": "request-auth",
+          "from": "permissionNotDetermined",
+          "action": "tap:biocoach.health.requestAuthButton",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "save-permission-denied",
+          "from": "permissionDenied",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "permissionDeniedCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "delete-permission-denied",
+          "from": "permissionDeniedCheckedIn",
+          "action": "tap:biocoach.health.deleteButton",
+          "to": "permissionDenied",
+          "isReverseState": true
+        },
+        {
+          "id": "save-offline",
+          "from": "offline",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "offlineCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "delete-offline",
+          "from": "offlineCheckedIn",
+          "action": "tap:biocoach.health.deleteButton",
+          "to": "offline",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-sync",
+          "from": "error",
+          "action": "tap:biocoach.health.retryButton",
+          "to": "populated",
+          "isReverseState": true
+        }
       ]
     }
   ]

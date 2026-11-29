@@ -114,4 +114,42 @@ struct BioCoachAnalyticsTests {
         #expect(scores.readiness == 45)
         #expect(scores.physique == 86)
     }
+
+    @Test("AC-ANA-3: CausalityCorrelationEngine accepts exact 0.20 delta boundary")
+    func detectsExactDeltaThresholdBoundary() throws {
+        let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
+        let workout = try makeSampleWorkout(day: baseDate)
+
+        // 10 pairs: 5 early (1 next-day skip = 20%), 5 late (2 next-day skips = 40%) -> delta exactly 0.20.
+        let pattern: [(bedtime: Double, trainedToday: Bool)] = [
+            (22.0, true),
+            (22.0, false),
+            (22.0, true),
+            (22.0, true),
+            (22.0, true),
+            (24.0, true),
+            (24.0, false),
+            (24.0, true),
+            (24.0, false),
+            (24.0, true),
+            (22.0, true),
+        ]
+
+        let snapshots = pattern.enumerated().map { idx, item in
+            let day = baseDate.addingTimeInterval(Double(idx) * 86400)
+            return DailyHealthSnapshot(
+                id: "2026-11-\(10 + idx)",
+                day: day,
+                steps: 8000,
+                activeEnergyKcal: 500,
+                sleep: SleepRecord(durationHours: 7.5, bedtimeHour24: item.bedtime),
+                workouts: item.trainedToday ? [workout] : []
+            )
+        }
+
+        let engine = CausalityCorrelationEngine()
+        let finding = engine.analyzeLateBedtimeGymSkip(snapshots: snapshots)
+        #expect(finding != nil)
+        #expect(finding?.effectDelta == 0.20)
+    }
 }

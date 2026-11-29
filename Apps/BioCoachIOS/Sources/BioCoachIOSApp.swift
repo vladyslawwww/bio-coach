@@ -1,88 +1,45 @@
-import BioCoachAnalytics
 import BioCoachDomain
+import BioCoachPersistence
+import BioCoachSync
 import SwiftUI
 
-enum AccessibilityID {
-    static let rootTitle = "biocoach.root.title"
-    static let overallScore = "biocoach.root.overallScore"
-    static let statusBanner = "biocoach.root.statusBanner"
-    static let quickLogButton = "biocoach.root.quickLogButton"
-    static let undoLogButton = "biocoach.root.undoLogButton"
-    static let retryButton = "biocoach.root.retryButton"
+private struct WatchWorkoutSink: WatchSessionSinkProtocol {
+    let repository: any WorkoutSessionRepositoryProtocol
+
+    func containsSession(id: UUID) async throws -> Bool {
+        try await repository.fetch(id: id) != nil
+    }
+
+    func saveSession(_ session: WorkoutSession) async throws {
+        try await repository.upsert(session)
+    }
 }
 
 @main
 struct BioCoachIOSApp: App {
     private let launchScenario = AppLaunchScenario.current()
+    private let watchReceiver = WatchConnectivityReceiver(
+        receiver: WatchSessionIngestor(sink: WatchWorkoutSink(repository: TrainingSessionStore
+                .localRepository))
+    )
 
     var body: some Scene {
         WindowGroup {
-            ContentView(initialScenario: launchScenario)
-        }
-    }
-}
-
-private struct ContentView: View {
-    @State private var scenario: AppLaunchScenario
-    @State private var hasCheckedInToday = false
-
-    init(initialScenario: AppLaunchScenario) {
-        _scenario = State(initialValue: initialScenario)
-    }
-
-    private var scores: CoachPillarScores {
-        PillarScoringEngine().score(window: scenario.initialSnapshots)
-    }
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 16) {
-                Text("Bio-Coach")
-                    .font(.largeTitle.bold())
-                    .accessibilityIdentifier(AccessibilityID.rootTitle)
-                Text("Overall Score: \(scores.overall)")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier(AccessibilityID.overallScore)
-                if let banner = scenario.bannerMessage {
-                    Text(banner)
-                        .font(.callout)
-                        .multilineTextAlignment(.center)
-                        .padding(12)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-                        .accessibilityIdentifier(AccessibilityID.statusBanner)
+            switch launchScenario {
+            case .training, .trainingOffline, .trainingError:
+                TrainingView()
+            case .calendarPlan, .calendarOffline:
+                NavigationStack {
+                    CalendarPlanView(persists: false, startsOffline: launchScenario == .calendarOffline)
                 }
-                actionControls
+            default:
+                ContentView(initialScenario: launchScenario)
+                    .task {
+                        if launchScenario == .empty {
+                            watchReceiver.activate()
+                        }
+                    }
             }
-            .padding()
-        }
-    }
-
-    @ViewBuilder
-    private var actionControls: some View {
-        if scenario == .error {
-            Button("Retry Sync") {
-                hasCheckedInToday = false
-                scenario = .populated
-            }
-            .buttonStyle(.borderedProminent)
-            .accessibilityIdentifier(AccessibilityID.retryButton)
-        } else if hasCheckedInToday {
-            Text("Checked in today")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            Button("Undo Check-In") {
-                hasCheckedInToday = false
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier(AccessibilityID.undoLogButton)
-        } else {
-            Button("Quick Check-In") {
-                hasCheckedInToday = true
-            }
-            .buttonStyle(.borderedProminent)
-            .accessibilityIdentifier(AccessibilityID.quickLogButton)
         }
     }
 }

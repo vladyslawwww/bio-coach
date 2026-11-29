@@ -109,28 +109,89 @@ struct BioCoachDomainTests {
         #expect((0 ... 100).contains(scores.overall))
     }
 
-    @Test("AC-DOM-5: HeartMetrics validates non-negative values and surfaces getters on snapshot")
-    func heartMetricsValidationAndGetters() {
+    @Test("AC-DOM-5: HeartMetrics validates non-negative values and falls back to sleep heart metrics")
+    func heartMetricsValidationAndCompatibility() {
         let heart = HeartMetrics(restingHeartRateBpm: 54.0, hrvMilliseconds: 68.0)
         #expect(heart.restingHeartRateBpm == 54.0)
         #expect(heart.hrvMilliseconds == 68.0)
-        #expect(heart.restingHeartRateBPM == 54.0)
-        #expect(heart.hrvSDNNMs == 68.0)
 
         let clamped = HeartMetrics(restingHeartRateBpm: -10.0, hrvMilliseconds: -5.0)
         #expect(clamped.restingHeartRateBpm == 0.0)
         #expect(clamped.hrvMilliseconds == 0.0)
 
-        let snapshot = DailyHealthSnapshot(
-            id: "2026-11-28",
-            day: Date(timeIntervalSince1970: 1_760_000_000),
+        let day = Date(timeIntervalSince1970: 1_760_000_000)
+        let sleepOnly = DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: day,
             steps: 8000,
             activeEnergyKcal: 450,
-            heart: heart
+            sleep: SleepRecord(
+                durationHours: 7.5,
+                bedtimeHour24: 22.5,
+                restingHeartRateBpm: 58.0,
+                hrvMilliseconds: 61.0
+            )
         )
-        #expect(snapshot.heart == heart)
-        #expect(snapshot.restingHeartRateBpm == 54.0)
-        #expect(snapshot.hrvMilliseconds == 68.0)
+        #expect(sleepOnly.restingHeartRateBpm == 58.0)
+        #expect(sleepOnly.hrvMilliseconds == 61.0)
+
+        let partialHeart = DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: day,
+            steps: 8000,
+            activeEnergyKcal: 450,
+            sleep: sleepOnly.sleep,
+            heart: HeartMetrics(restingHeartRateBpm: 54.0, hrvMilliseconds: nil)
+        )
+        #expect(partialHeart.restingHeartRateBpm == 54.0)
+        #expect(partialHeart.hrvMilliseconds == 61.0)
+    }
+
+    @Test("AC-DOM-5B: DailyHealthSnapshot preserves missing vs measured zero and formats timezone day IDs")
+    func missingVsMeasuredZeroAndLocalDayIdentifier() throws {
+        let instant = Date(timeIntervalSince1970: 1_760_068_800) // 2025-10-10 04:00:00 UTC
+
+        var laCalendar = Calendar(identifier: .gregorian)
+        laCalendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        var tokyoCalendar = Calendar(identifier: .gregorian)
+        tokyoCalendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+
+        #expect(DailyHealthSnapshot.dayIdentifier(for: instant, calendar: laCalendar) == "2025-10-09")
+        #expect(DailyHealthSnapshot.dayIdentifier(for: instant, calendar: tokyoCalendar) == "2025-10-10")
+
+        let defaultZeroSnapshot = DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: instant,
+            steps: 0,
+            activeEnergyKcal: 0
+        )
+        #expect(defaultZeroSnapshot.measuredSteps == nil)
+        #expect(defaultZeroSnapshot.measuredActiveEnergyKcal == nil)
+
+        let measuredZero = DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: instant,
+            steps: 0,
+            activeEnergyKcal: 0,
+            hasMeasuredSteps: true,
+            hasMeasuredActiveEnergy: true
+        )
+        #expect(measuredZero.measuredSteps == 0)
+        #expect(measuredZero.measuredActiveEnergyKcal == 0)
+
+        let encoded = try JSONEncoder().encode(measuredZero)
+        let decoded = try JSONDecoder().decode(DailyHealthSnapshot.self, from: encoded)
+        #expect(decoded.measuredSteps == 0)
+        #expect(decoded.measuredActiveEnergyKcal == 0)
+
+        let legacyJSON = Data(
+            """
+            {"id":"2025-10-09","day":1760068800,"steps":0,"activeEnergyKcal":0,"workouts":[]}
+            """.utf8
+        )
+        let legacyDecoded = try JSONDecoder().decode(DailyHealthSnapshot.self, from: legacyJSON)
+        #expect(legacyDecoded.measuredSteps == nil)
+        #expect(legacyDecoded.measuredActiveEnergyKcal == nil)
     }
 
     @Test("AC-DOM-6: ExerciseSetLog stimulusQuality treats RIR 0...3 as maximal 1.0 factor")

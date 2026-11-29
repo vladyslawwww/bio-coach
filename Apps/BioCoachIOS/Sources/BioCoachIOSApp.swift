@@ -24,6 +24,13 @@ enum AccessibilityID {
     static let healthHeartMetric = "biocoach.health.heartMetric"
     static let healthNutritionMetric = "biocoach.health.nutritionMetric"
     static let healthFitatuBadge = "biocoach.health.fitatuBadge"
+    static let healthMoodStepper = "biocoach.health.moodStepper"
+    static let healthEnergyStepper = "biocoach.health.energyStepper"
+    static let healthStressStepper = "biocoach.health.stressStepper"
+    static let healthCaloriesField = "biocoach.health.caloriesField"
+    static let healthProteinField = "biocoach.health.proteinField"
+    static let healthCarbsField = "biocoach.health.carbsField"
+    static let healthFatField = "biocoach.health.fatField"
     static let healthSaveButton = "biocoach.health.saveButton"
     static let healthEditButton = "biocoach.health.editButton"
     static let healthDeleteButton = "biocoach.health.deleteButton"
@@ -44,12 +51,22 @@ struct BioCoachIOSApp: App {
 }
 
 private struct ContentView: View {
-    @State private var scenario: AppLaunchScenario
+    @State private var scenario: AppLaunchScenario?
     @State private var selectedTab: Int
+    @State private var healthStore: HealthStore
 
-    init(initialScenario: AppLaunchScenario) {
+    init(initialScenario: AppLaunchScenario?) {
         _scenario = State(initialValue: initialScenario)
-        _selectedTab = State(initialValue: initialScenario.isHealthTab ? 1 : 0)
+        _selectedTab = State(initialValue: initialScenario?.isHealthTab == true ? 1 : 0)
+        #if DEBUG
+            if let initialScenario {
+                _healthStore = State(initialValue: HealthStore.makeForScenario(initialScenario))
+            } else {
+                _healthStore = State(initialValue: HealthStore.makeLive())
+            }
+        #else
+            _healthStore = State(initialValue: HealthStore.makeLive())
+        #endif
     }
 
     var body: some View {
@@ -60,7 +77,7 @@ private struct ContentView: View {
                 }
                 .tag(0)
 
-            HealthView(scenario: scenario)
+            HealthView(store: healthStore)
                 .tabItem {
                     Label("Health", systemImage: "heart.fill")
                 }
@@ -70,11 +87,15 @@ private struct ContentView: View {
 }
 
 private struct DashboardView: View {
-    @Binding var scenario: AppLaunchScenario
+    @Binding var scenario: AppLaunchScenario?
     @State private var hasCheckedInToday = false
 
+    private var activeScenario: AppLaunchScenario {
+        scenario ?? .empty
+    }
+
     private var scores: CoachPillarScores {
-        PillarScoringEngine().score(window: scenario.initialSnapshots)
+        PillarScoringEngine().score(window: activeScenario.initialSnapshots)
     }
 
     var body: some View {
@@ -87,7 +108,7 @@ private struct DashboardView: View {
                     .font(.title3)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier(AccessibilityID.overallScore)
-                if let banner = scenario.bannerMessage {
+                if let banner = activeScenario.bannerMessage {
                     Text(banner)
                         .font(.callout)
                         .multilineTextAlignment(.center)
@@ -103,7 +124,7 @@ private struct DashboardView: View {
 
     @ViewBuilder
     private var actionControls: some View {
-        if scenario == .error {
+        if activeScenario == .error {
             Button("Retry Sync") {
                 hasCheckedInToday = false
                 scenario = .populated

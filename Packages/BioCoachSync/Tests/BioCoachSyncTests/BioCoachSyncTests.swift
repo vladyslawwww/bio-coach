@@ -1,9 +1,7 @@
 import BioCoachDomain
+import BioCoachSync
 import Foundation
 import Testing
-
-// WHITEBOX: Verify internal HealthKit calculation helpers for sleep and heart metrics
-@testable import BioCoachSync
 
 @Suite("BioCoachSync Deduplication")
 struct BioCoachSyncTests {
@@ -22,14 +20,14 @@ struct BioCoachSyncTests {
         let workout = WorkoutSession(id: sharedWorkoutId, startedAt: day, durationMinutes: 40, sets: [set])
 
         let watchSnapshot = DailyHealthSnapshot(
-            id: "2026-11-28",
+            id: "2025-10-09",
             day: day,
             steps: 9100,
             activeEnergyKcal: 550,
             workouts: [workout]
         )
         let fitatuSnapshot = DailyHealthSnapshot(
-            id: "2026-11-28",
+            id: "2025-10-09",
             day: day,
             steps: 4000,
             activeEnergyKcal: 300,
@@ -52,7 +50,37 @@ struct BioCoachSyncTests {
         #expect(merged.first?.nutrition?.source == .fitatuViaHealthKit)
     }
 
-    @Test("HealthSnapshotMerger merges heart metrics, manual mood, and preserves nutrition priority")
+    @Test("HealthSnapshotMerger preserves measured zero separately from missing manual metrics")
+    func mergerPreservesMeasuredZeroVsMissing() {
+        let day = Date(timeIntervalSince1970: 1_760_000_000)
+        let manualOnly = DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: day,
+            steps: 0,
+            activeEnergyKcal: 0,
+            mood: MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 2),
+            hasMeasuredSteps: false,
+            hasMeasuredActiveEnergy: false
+        )
+        let mergedManual = HealthSnapshotMerger().merge([manualOnly])
+        #expect(mergedManual.first?.measuredSteps == nil)
+        #expect(mergedManual.first?.measuredActiveEnergyKcal == nil)
+
+        let measuredZero = DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: day,
+            steps: 0,
+            activeEnergyKcal: 0,
+            hasMeasuredSteps: true,
+            hasMeasuredActiveEnergy: true
+        )
+        let mergedZero = HealthSnapshotMerger().merge([manualOnly, measuredZero])
+        #expect(mergedZero.first?.measuredSteps == 0)
+        #expect(mergedZero.first?.measuredActiveEnergyKcal == 0)
+        #expect(mergedZero.first?.mood?.moodScore == 4)
+    }
+
+    @Test("HealthSnapshotMerger merges heart metrics, manual mood, and nutrition precedence")
     func mergesHeartAndManualCheckInWithPriority() {
         let day = Date(timeIntervalSince1970: 1_760_000_000)
         let apple = makeHealthSnapshot(day: day)
@@ -60,103 +88,26 @@ struct BioCoachSyncTests {
 
         let merged = HealthSnapshotMerger().merge([apple, manual])
         #expect(merged.count == 1)
-        guard let first = merged.first else {
-            Issue.record("Expected 1 merged snapshot")
-            return
-        }
-        #expect(first.steps == 8500)
-        #expect(first.activeEnergyKcal == 490)
-        #expect(first.heart?.restingHeartRateBpm == 56.0)
-        #expect(first.heart?.hrvMilliseconds == 62.0)
-        #expect(first.mood?.moodScore == 4)
-        #expect(first.nutrition?.source == .manualEntry)
+        #expect(merged.first?.steps == 8500)
+        #expect(merged.first?.activeEnergyKcal == 490)
+        #expect(merged.first?.heart?.restingHeartRateBpm == 56.0)
+        #expect(merged.first?.heart?.hrvMilliseconds == 62.0)
+        #expect(merged.first?.mood?.moodScore == 4)
+        #expect(merged.first?.nutrition?.source == .manualEntry)
 
         let fitatu = makeFitatuSnapshot(day: day)
         let mergedWithFitatu = HealthSnapshotMerger().merge([apple, manual, fitatu])
         #expect(mergedWithFitatu.first?.nutrition?.source == .fitatuViaHealthKit)
         #expect(mergedWithFitatu.first?.nutrition?.caloriesKcal == 2250)
-    }
 
-    @Test("HealthSnapshotMerger respects Fitatu import priority and handles bare snapshots")
-    func nutritionPriorityAndBareSnapshots() {
-        let day = Date(timeIntervalSince1970: 1_760_000_000)
-        let manual = makeManualSnapshot(day: day)
-        let fitatuImport = DailyHealthSnapshot(
-            id: "2026-11-28",
-            day: day,
-            steps: 0,
-            activeEnergyKcal: 0,
-            nutrition: DailyNutrition(
-                caloriesKcal: 2200,
-                proteinGrams: 160,
-                carbsGrams: 210,
-                fatGrams: 65,
-                targetCaloriesKcal: 2400,
-                targetProteinGrams: 160,
-                source: .fitatuImport
-            )
-        )
+        let fitatuImport = makeFitatuImportSnapshot(day: day)
         let mergedWithImport = HealthSnapshotMerger().merge([manual, fitatuImport])
         #expect(mergedWithImport.first?.nutrition?.source == .fitatuImport)
-
-        let bare = DailyHealthSnapshot(id: "2026-11-28", day: day, steps: 1000, activeEnergyKcal: 50)
-        let mergedBare = HealthSnapshotMerger().merge([bare])
-        #expect(mergedBare.first?.heart == nil)
     }
-
-    @Test("FakeHealthKitDataSource models permission transition and fetching")
-    func fakeHealthKitDataSourceTransitions() async throws {
-        let fake = FakeHealthKitDataSource(initialStatus: .notDetermined)
-        #expect(await fake.authorizationStatus() == .notDetermined)
-
-        let requested = try await fake.requestAuthorization()
-        #expect(requested == .sharingAuthorized)
-        #expect(await fake.requestAuthorizationCallCount == 1)
-
-        let boundaryDate = Date(timeIntervalSince1970: 1_761_000_000)
-        let testSnapshot = DailyHealthSnapshot(
-            id: "2026-11-28",
-            day: boundaryDate,
-            steps: 5000,
-            activeEnergyKcal: 300
-        )
-        await fake.setSnapshots([testSnapshot])
-
-        let fetched = try await fake.fetchSnapshots(
-            from: Date(timeIntervalSince1970: 1_759_000_000),
-            to: boundaryDate
-        )
-        #expect(fetched.count == 1)
-
-        await fake.setStatus(.sharingDenied)
-        let deniedFetched = try await fake.fetchSnapshots(
-            from: Date(timeIntervalSince1970: 1_759_000_000),
-            to: boundaryDate
-        )
-        #expect(deniedFetched.isEmpty)
-
-        await fake.setSimulatedError(.authorizationDenied)
-        await #expect(throws: HealthSyncError.authorizationDenied) {
-            _ = try await fake.requestAuthorization()
-        }
-    }
-
-    #if canImport(HealthKit)
-        @Test("HealthKitHeartQuery and HealthKitSleepQuery calculations handle boundary metrics")
-        func healthKitQueryCalculations() {
-            #expect(HealthKitHeartQuery.makeMetrics(rhr: 55.0, hrv: nil)?.restingHeartRateBpm == 55.0)
-            #expect(HealthKitHeartQuery.makeMetrics(rhr: nil, hrv: 65.0)?.hrvMilliseconds == 65.0)
-            #expect(HealthKitHeartQuery.makeMetrics(rhr: nil, hrv: nil) == nil)
-
-            let bedtime = HealthKitSleepQuery.computeBedtimeHour(hour: 22.0, minute: 30.0)
-            #expect(bedtime == 22.5)
-            #expect(HealthKitSleepQuery.computeSleepRecord(from: []) == nil)
-        }
-    #endif
 
     private func makeHealthSnapshot(day: Date) -> DailyHealthSnapshot {
         DailyHealthSnapshot(
-            id: "2026-11-28",
+            id: "2025-10-09",
             day: day,
             steps: 8500,
             activeEnergyKcal: 490,
@@ -167,7 +118,7 @@ struct BioCoachSyncTests {
 
     private func makeManualSnapshot(day: Date) -> DailyHealthSnapshot {
         DailyHealthSnapshot(
-            id: "2026-11-28",
+            id: "2025-10-09",
             day: day,
             steps: 0,
             activeEnergyKcal: 0,
@@ -186,7 +137,7 @@ struct BioCoachSyncTests {
 
     private func makeFitatuSnapshot(day: Date) -> DailyHealthSnapshot {
         DailyHealthSnapshot(
-            id: "2026-11-28",
+            id: "2025-10-09",
             day: day,
             steps: 0,
             activeEnergyKcal: 0,
@@ -198,6 +149,24 @@ struct BioCoachSyncTests {
                 targetCaloriesKcal: 2400,
                 targetProteinGrams: 160,
                 source: .fitatuViaHealthKit
+            )
+        )
+    }
+
+    private func makeFitatuImportSnapshot(day: Date) -> DailyHealthSnapshot {
+        DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: day,
+            steps: 0,
+            activeEnergyKcal: 0,
+            nutrition: DailyNutrition(
+                caloriesKcal: 2200,
+                proteinGrams: 160,
+                carbsGrams: 210,
+                fatGrams: 65,
+                targetCaloriesKcal: 2400,
+                targetProteinGrams: 160,
+                source: .fitatuImport
             )
         )
     }

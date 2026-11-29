@@ -17,47 +17,27 @@ struct HealthMetricsView: View {
     }
 
     private var stepsRow: some View {
-        HStack {
-            Text("Steps").foregroundStyle(.secondary)
-            Spacer()
-            Text(nonZeroMetric(snapshot?.steps, suffix: "steps"))
-                .bold()
-                .accessibilityIdentifier(AccessibilityID.healthStepsMetric)
-        }
-        .font(.subheadline)
+        metricRow(label: "Steps", value: snapshot?.measuredSteps.map { "\($0) steps" } ?? "—")
+            .accessibilityIdentifier(AccessibilityID.healthStepsMetric)
     }
 
     private var energyRow: some View {
-        HStack {
-            Text("Active Energy").foregroundStyle(.secondary)
-            Spacer()
-            Text(nonZeroMetric(snapshot?.activeEnergyKcal, suffix: "kcal"))
-                .bold()
-                .accessibilityIdentifier(AccessibilityID.healthEnergyMetric)
-        }
-        .font(.subheadline)
+        metricRow(
+            label: "Active Energy",
+            value: snapshot?.measuredActiveEnergyKcal.map { "\($0) kcal" } ?? "—"
+        )
+        .accessibilityIdentifier(AccessibilityID.healthEnergyMetric)
     }
 
     private var sleepRow: some View {
-        HStack {
-            Text("Sleep").foregroundStyle(.secondary)
-            Spacer()
-            Text(snapshot?.sleep.map { String(format: "%.1f h", $0.durationHours) } ?? "No data")
-                .bold()
-                .accessibilityIdentifier(AccessibilityID.healthSleepMetric)
-        }
-        .font(.subheadline)
+        let text = snapshot?.sleep.map { String(format: "%.1fh sleep", $0.durationHours) } ?? "—"
+        return metricRow(label: "Sleep", value: text)
+            .accessibilityIdentifier(AccessibilityID.healthSleepMetric)
     }
 
     private var heartRow: some View {
-        HStack {
-            Text("Heart").foregroundStyle(.secondary)
-            Spacer()
-            Text(heartSummary)
-                .bold()
-                .accessibilityIdentifier(AccessibilityID.healthHeartMetric)
-        }
-        .font(.subheadline)
+        metricRow(label: "Heart", value: formattedHeartText)
+            .accessibilityIdentifier(AccessibilityID.healthHeartMetric)
     }
 
     private var nutritionRow: some View {
@@ -72,33 +52,42 @@ struct HealthMetricsView: View {
                     .background(.tint.opacity(0.2), in: Capsule())
                     .accessibilityIdentifier(AccessibilityID.healthFitatuBadge)
             }
-            Text(nutritionSummary)
+            Text(formattedNutritionText)
                 .bold()
                 .accessibilityIdentifier(AccessibilityID.healthNutritionMetric)
         }
         .font(.subheadline)
     }
 
-    private var heartSummary: String {
-        let parts = [
-            snapshot?.restingHeartRateBpm.map { String(format: "%.0f bpm RHR", $0) },
-            snapshot?.hrvMilliseconds.map { String(format: "%.0f ms HRV", $0) },
-        ].compactMap(\.self)
-        return parts.isEmpty ? "No data" : parts.joined(separator: " · ")
+    private var formattedHeartText: String {
+        let rhr = snapshot?.restingHeartRateBpm
+        let hrv = snapshot?.hrvMilliseconds
+        guard rhr != nil || hrv != nil else {
+            return "—"
+        }
+        let rhrText = rhr.map { String(format: "%.0f bpm RHR", $0) } ?? "— RHR"
+        let hrvText = hrv.map { String(format: "%.0f ms HRV", $0) } ?? "— HRV"
+        return "\(rhrText) • \(hrvText)"
     }
 
-    private var nutritionSummary: String {
-        guard let nutrition = snapshot?.nutrition else { return "No data" }
-        return "\(nutrition.caloriesKcal) kcal · " + String(
-            format: "%.0f g P · %.0f g C · %.0f g F",
-            nutrition.proteinGrams,
-            nutrition.carbsGrams,
-            nutrition.fatGrams
-        )
+    private var formattedNutritionText: String {
+        guard let nutrition = snapshot?.nutrition else {
+            return "—"
+        }
+        let kcal = nutrition.caloriesKcal
+        let protein = Int(nutrition.proteinGrams.rounded())
+        let carbs = Int(nutrition.carbsGrams.rounded())
+        let fat = Int(nutrition.fatGrams.rounded())
+        return "\(kcal) kcal • \(protein)g P • \(carbs)g C • \(fat)g F"
     }
 
-    private func nonZeroMetric(_ amount: Int?, suffix: String) -> String {
-        guard let amount, amount > 0 else { return "No data" }
-        return "\(amount) \(suffix)"
+    private func metricRow(label: String, value: String) -> some View {
+        HStack {
+            Text(label).foregroundStyle(.secondary)
+            Spacer()
+            Text(value)
+                .bold()
+        }
+        .font(.subheadline)
     }
 }

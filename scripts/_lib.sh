@@ -5,10 +5,20 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export REPO_ROOT
 
-# Respect active DEVELOPER_DIR (prefer Xcode.app when available for SwiftData macros and simulator support).
-if [[ -z "${DEVELOPER_DIR:-}" && -d "/Applications/Xcode.app/Contents/Developer" ]]; then
-    export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
-fi
+# Respect active DEVELOPER_DIR (CommandLineTools or Xcode.app).
+# Avoid forcing Xcode.app globally; checks that require SwiftData macros can opt in via use_xcode_if_clt_lacks_macros.
+use_xcode_if_clt_lacks_macros() {
+    if [[ -n "${DEVELOPER_DIR:-}" ]]; then
+        return 0
+    fi
+    local active_dir
+    active_dir="$(xcode-select -p 2>/dev/null || true)"
+    if [[ "$active_dir" == *CommandLineTools* && -d "/Applications/Xcode.app/Contents/Developer" ]]; then
+        if DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer" xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; then
+            export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+        fi
+    fi
+}
 
 # Context-efficient silent wrapper (HumanLayer / Dex Horthy pattern):
 # Prints a single compact checkmark line on success; dumps full output ONLY on failure or VERBOSE=1.

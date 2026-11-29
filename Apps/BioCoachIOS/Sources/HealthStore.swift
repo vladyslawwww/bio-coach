@@ -8,118 +8,127 @@ import SwiftUI
 @MainActor
 final class HealthStore {
     var authStatus: HealthAuthorizationStatus
-    private(set) var snapshots: [DailyHealthSnapshot]
+    var snapshots: [DailyHealthSnapshot] = []
+    var todaySnapshot: DailyHealthSnapshot?
     var bannerMessage: String?
-    var isEditingCheckIn = false
-    var isDeleted = false
-    var manualMood = 3
-    var manualEnergy = 3
-    var manualStress = 3
-    var manualCalories = 0
-    var manualProtein = 0.0
-    var manualCarbs = 0.0
-    var manualFat = 0.0
-    var savesNutrition = false
+    var isEditingCheckIn: Bool = false
+    var isDeleted: Bool = false
+    var draft: HealthCheckInDraft
 
-    private let dataSource: any HealthDataSourceProtocol
-    let repository: (any HealthSnapshotRepositoryProtocol)?
-    private let fixtureDay: Date?
-    private let fixtureID: String?
-    private var imported: [DailyHealthSnapshot] = []
-    var local: [DailyHealthSnapshot] = []
-    var deletedSnapshotBackup: DailyHealthSnapshot?
+    let dataSource: any HealthDataSourceProtocol
+    let repository: any HealthSnapshotRepositoryProtocol
+    let calendar: Calendar
+    let now: @Sendable () -> Date
 
-    var todaySnapshot: DailyHealthSnapshot? {
-        snapshots.first { $0.id == dayId }
+    var importedByDayId: [String: DailyHealthSnapshot]
+    var manualByDayId: [String: DailyHealthSnapshot]
+    var hasLoadedInitialData = false
+    private var deletedManualBackup: DailyHealthSnapshot?
+
+    init(
+        dataSource: any HealthDataSourceProtocol,
+        repository: any HealthSnapshotRepositoryProtocol,
+        calendar: Calendar = .current,
+        now: @escaping @Sendable () -> Date = Date.init,
+        initialAuthStatus: HealthAuthorizationStatus = .notDetermined,
+        initialImportedSnapshots: [DailyHealthSnapshot] = [],
+        initialManualSnapshots: [DailyHealthSnapshot] = [],
+        initialBannerMessage: String? = nil
+    ) {
+        self.dataSource = dataSource
+        self.repository = repository
+        self.calendar = calendar
+        self.now = now
+        authStatus = initialAuthStatus
+        bannerMessage = initialBannerMessage
+        importedByDayId = Dictionary(uniqueKeysWithValues: initialImportedSnapshots.map { ($0.id, $0) })
+        manualByDayId = Dictionary(uniqueKeysWithValues: initialManualSnapshots.map { ($0.id, $0) })
+        draft = HealthCheckInDraft()
+        rebuildSnapshots()
+        syncDraftFromPersistedManual()
     }
 
-    var day: Date {
-        fixtureDay ?? Calendar.current.startOfDay(for: Date())
+    var currentDayStart: Date {
+        calendar.startOfDay(for: now())
     }
 
-    var dayId: String {
-        fixtureID ?? Self.dayID(for: day)
+    var currentDayId: String {
+        DailyHealthSnapshot.dayIdentifier(for: currentDayStart, calendar: calendar)
     }
 
-    init(scenario: AppLaunchScenario) {
-        authStatus = scenario.initialAuthStatus
-        snapshots = scenario.initialSnapshots
-        bannerMessage = scenario.bannerMessage
-        if scenario == .empty {
-            fixtureDay = nil
-            fixtureID = nil
-            dataSource = AppleHealthKitDataSource()
-            do {
-                let container = try SwiftDataHealthSnapshotRepository.makeDefaultContainer()
-                repository = SwiftDataHealthSnapshotRepository(modelContainer: container)
-            } catch {
-                repository = nil
-                bannerMessage = "Local health history could not open."
-            }
-        } else {
-            fixtureDay = scenario.initialSnapshots.first?.day ?? Date(timeIntervalSince1970: 1_760_000_000)
-            fixtureID = scenario.initialSnapshots.first?.id ?? "2026-11-21"
-            local = scenario.initialSnapshots
-            repository = InMemoryHealthSnapshotRepository(initial: scenario.initialSnapshots)
-            dataSource = FakeHealthKitDataSource(
-                initialStatus: scenario.initialAuthStatus,
-                snapshots: scenario.initialSnapshots
-            )
-            fillEditor(from: todaySnapshot)
-        }
+    var todayManualRecord: DailyHealthSnapshot? {
+        manualByDayId[currentDayId]
     }
 
-    static func dayID(for date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.timeZone = .current
-        formatter.formatOptions = [.withFullDate]
-        return formatter.string(from: date)
+    var hasSavedManualCheckIn: Bool {
+        todayManualRecord != nil
     }
 
-    func loadLocal() async {
-        guard let repository else { return }
+    var isShowingRetryBanner: Bool {
+        bannerMessage?.contains("Retry") == true
+    }
+
+    func saveCheckIn() async {
+        let manualRecord = draft.makeManualSnapshot(id: currentDayId, day: currentDayStart)
         do {
-            local = try await repository.fetchAll()
-            updateSnapshots()
-            fillEditor(from: local.first { $0.id == dayId })
+            try await repository.upsert(manualRecord)
+            manualByDayId[currentDayId] = manualRecord
+            deletedManualBackup = nil
+            isEditingCheckIn = false
+            isDeleted = false
+            rebuildSnapshots()
+            syncDraftFromPersistedManual()
         } catch {
-            bannerMessage = "Could not load saved health history."
+            bannerMessage = "Failed to save check-in."
         }
     }
 
-    func requestAuthorization() async {
+    func startEditing() {
+        syncDraftFromPersistedManual()
+        isEditingCheckIn = true
+    }
+
+    func cancelEditing() {
+        syncDraftFromPersistedManual()
+        isEditingCheckIn = false
+    }
+
+    func deleteCheckIn() async {
+        guard let existingManual = manualByDayId[currentDayId] else { return }
         do {
-            authStatus = try await dataSource.requestAuthorization()
-            if authStatus == .sharingAuthorized {
-                await reload()
-            }
+            try await repository.delete(id: currentDayId)
+            deletedManualBackup = existingManual
+            manualByDayId.removeValue(forKey: currentDayId)
+            isDeleted = true
+            isEditingCheckIn = false
+            rebuildSnapshots()
+            draft = HealthCheckInDraft()
         } catch {
-            bannerMessage = "Could not connect Apple Health. Manual check-in is available."
+            bannerMessage = "Failed to delete check-in."
         }
     }
 
-    func reload() async {
-        guard authStatus == .sharingAuthorized else { return }
-        let start = Calendar.current.date(byAdding: .day, value: -29, to: day) ?? day
+    func undoDelete() async {
+        guard let backup = deletedManualBackup else { return }
         do {
-            let fetched = try await dataSource.fetchSnapshots(from: start, to: day)
-            imported = fetched.filter {
-                $0.steps > 0 || $0.activeEnergyKcal > 0 || $0.sleep != nil || $0.nutrition != nil || $0
-                    .heart != nil
-                    || $0.didTrain
-            }
-            bannerMessage = imported.isEmpty ? "Apple Health returned no readable data." : nil
-            updateSnapshots()
+            try await repository.upsert(backup)
+            manualByDayId[backup.id] = backup
+            deletedManualBackup = nil
+            isDeleted = false
+            rebuildSnapshots()
+            syncDraftFromPersistedManual()
         } catch {
-            bannerMessage = "Could not read Apple Health. Tap Retry to refresh."
+            bannerMessage = "Failed to restore check-in."
         }
     }
 
-    func retrySync() async {
-        await reload()
+    func rebuildSnapshots() {
+        let combined = Array(importedByDayId.values) + Array(manualByDayId.values)
+        snapshots = HealthSnapshotMerger().merge(combined)
+        todaySnapshot = snapshots.first { $0.id == currentDayId }
     }
 
-    func updateSnapshots() {
-        snapshots = HealthSnapshotMerger().merge(imported + local)
+    func syncDraftFromPersistedManual() {
+        draft = HealthCheckInDraft(from: todayManualRecord)
     }
 }

@@ -120,9 +120,9 @@ struct BioCoachAnalyticsTests {
         let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
         let workout = try makeSampleWorkout(day: baseDate)
 
-        // 10 pairs: 5 early (1 next-day skip = 20%), 5 late (2 next-day skips = 40%) -> delta exactly 0.20.
+        // 10 pairs: 5 early (including exact 23.0 boundary; 1 next-day skip = 20%), 5 late (2 skips = 40%).
         let pattern: [(bedtime: Double, trainedToday: Bool)] = [
-            (22.0, true),
+            (23.0, true),
             (22.0, false),
             (22.0, true),
             (22.0, true),

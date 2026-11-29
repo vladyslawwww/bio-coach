@@ -4,12 +4,7 @@ import BioCoachSync
 import SwiftUI
 
 struct HealthView: View {
-    @State private var store: HealthStore
-
-    init(scenario: AppLaunchScenario) {
-        let store = HealthStore(scenario: scenario)
-        _store = State(initialValue: store)
-    }
+    let store: HealthStore
 
     var body: some View {
         NavigationStack {
@@ -21,8 +16,8 @@ struct HealthView: View {
 
                     if store.authStatus == .notDetermined {
                         permissionAskCard
-                    } else if store.authStatus == .sharingDenied {
-                        deniedBanner
+                    } else if store.authStatus == .sharingDenied || store.authStatus == .notAvailable {
+                        limitedAccessBanner
                     }
 
                     if let banner = store.bannerMessage {
@@ -33,13 +28,18 @@ struct HealthView: View {
                     HealthCheckInView(store: store)
                 }
                 .padding()
-                .task { await store.loadLocal() }
+            }
+            .task {
+                await store.loadOnAppear()
             }
         }
     }
 
-    private var deniedBanner: some View {
-        Text("Health access is limited. You can record daily check-ins manually below.")
+    private var limitedAccessBanner: some View {
+        let message = store.authStatus == .notAvailable
+            ? "Apple Health is unavailable on this device. You can record daily check-ins manually below."
+            : "Health access is limited. You can record daily check-ins manually below."
+        return Text(message)
             .font(.callout)
             .foregroundStyle(.secondary)
             .padding(12)

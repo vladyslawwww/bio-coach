@@ -1,12 +1,19 @@
 public import BioCoachDomain
 public import Foundation
 
-/// Explicit Apple Health authorization status modeled across all platforms.
+/// Explicit Apple Health read-authorization state modeled across all platforms.
+/// Because HealthKit keeps individual read grants private, prompt completion is modeled separately
+/// from explicit write-share authorization.
 public enum HealthAuthorizationStatus: String, Codable, Sendable, CaseIterable {
     case notDetermined
-    case sharingAuthorized
+    case requestCompleted
     case sharingDenied
     case notAvailable
+
+    /// Whether the app may query HealthKit for available metrics.
+    public var canQueryHealthData: Bool {
+        self == .requestCompleted
+    }
 }
 
 /// Errors raised during Apple Health query or permission flows.
@@ -17,44 +24,43 @@ public enum HealthSyncError: Error, Equatable, Sendable {
 }
 
 /// Protocol boundary for Apple HealthKit / Fitatu / manual adapters so tests never hit live HealthKit.
-public protocol HealthSyncDataSourceProtocol: Sendable {
+public protocol HealthDataSourceProtocol: Sendable {
     var sourceKind: DataSourceKind { get }
     func authorizationStatus() async -> HealthAuthorizationStatus
     func requestAuthorization() async throws -> HealthAuthorizationStatus
     func fetchSnapshots(from startDate: Date, to endDate: Date) async throws -> [DailyHealthSnapshot]
 }
 
-public extension HealthSyncDataSourceProtocol {
+public extension HealthDataSourceProtocol {
     func authorizationStatus() async -> HealthAuthorizationStatus {
-        .sharingAuthorized
+        .requestCompleted
     }
 
     func requestAuthorization() async throws -> HealthAuthorizationStatus {
-        .sharingAuthorized
+        .requestCompleted
     }
 }
 
-/// Canonical data source contract extending HealthSyncDataSourceProtocol.
-public protocol HealthDataSourceProtocol: HealthSyncDataSourceProtocol {}
-
-/// Deterministic in-memory or fake HealthKit data source for tests and previews.
+/// Deterministic in-memory fake HealthKit data source for tests and explicit DEBUG launch scenarios.
 public actor FakeHealthKitDataSource: HealthDataSourceProtocol {
     public let sourceKind: DataSourceKind
     private var currentStatus: HealthAuthorizationStatus
     private var stagedSnapshots: [DailyHealthSnapshot]
     private var simulatedError: HealthSyncError?
-    public private(set) var requestAuthorizationCallCount: Int = 0
+    private let clearErrorAfterFailure: Bool
 
     public init(
         sourceKind: DataSourceKind = .appleHealth,
         initialStatus: HealthAuthorizationStatus = .notDetermined,
         snapshots: [DailyHealthSnapshot] = [],
-        simulatedError: HealthSyncError? = nil
+        simulatedError: HealthSyncError? = nil,
+        clearErrorAfterFailure: Bool = false
     ) {
         self.sourceKind = sourceKind
         currentStatus = initialStatus
         stagedSnapshots = snapshots
         self.simulatedError = simulatedError
+        self.clearErrorAfterFailure = clearErrorAfterFailure
     }
 
     public func setStatus(_ status: HealthAuthorizationStatus) {
@@ -74,24 +80,33 @@ public actor FakeHealthKitDataSource: HealthDataSourceProtocol {
     }
 
     public func requestAuthorization() async throws -> HealthAuthorizationStatus {
-        requestAuthorizationCallCount += 1
-        if let error = simulatedError {
+        if let error = consumeErrorIfNeeded() {
             throw error
         }
         if currentStatus == .notDetermined {
-            currentStatus = .sharingAuthorized
+            currentStatus = .requestCompleted
         }
         return currentStatus
     }
 
     public func fetchSnapshots(from startDate: Date, to endDate: Date) async throws -> [DailyHealthSnapshot] {
-        if let error = simulatedError {
+        if let error = consumeErrorIfNeeded() {
             throw error
         }
-        guard currentStatus == .sharingAuthorized else {
+        guard currentStatus.canQueryHealthData else {
             return []
         }
         return stagedSnapshots.filter { $0.day >= startDate && $0.day <= endDate }
+    }
+
+    private func consumeErrorIfNeeded() -> HealthSyncError? {
+        guard let error = simulatedError else {
+            return nil
+        }
+        if clearErrorAfterFailure {
+            simulatedError = nil
+        }
+        return error
     }
 }
 
@@ -106,8 +121,8 @@ public struct HealthSnapshotMerger: Sendable {
             guard let candidates = grouped[dayId], let primary = candidates.first else {
                 return nil
             }
-            let maxSteps = candidates.map(\.steps).max() ?? primary.steps
-            let maxEnergy = candidates.map(\.activeEnergyKcal).max() ?? primary.activeEnergyKcal
+            let measuredSteps = candidates.compactMap(\.measuredSteps)
+            let measuredEnergy = candidates.compactMap(\.measuredActiveEnergyKcal)
             let sleep = candidates.compactMap(\.sleep).first
             let nutrition = preferredNutrition(from: candidates.compactMap(\.nutrition))
             let mood = candidates.compactMap(\.mood).last
@@ -117,13 +132,15 @@ public struct HealthSnapshotMerger: Sendable {
             return DailyHealthSnapshot(
                 id: dayId,
                 day: primary.day,
-                steps: maxSteps,
-                activeEnergyKcal: maxEnergy,
+                steps: measuredSteps.max() ?? 0,
+                activeEnergyKcal: measuredEnergy.max() ?? 0,
                 sleep: sleep,
                 nutrition: nutrition,
                 mood: mood,
                 workouts: workouts,
-                heart: heart
+                heart: heart,
+                hasMeasuredSteps: !measuredSteps.isEmpty,
+                hasMeasuredActiveEnergy: !measuredEnergy.isEmpty
             )
         }
     }

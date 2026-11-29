@@ -5,6 +5,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 cd "$REPO_ROOT"
+use_xcode_if_clt_lacks_macros
 
 extra_args=()
 active_dev_dir="$(xcode-select -p 2>/dev/null || true)"

@@ -247,6 +247,29 @@ struct WatchTransferTests {
         }
     }
 
+    @Test("AC-2: a failed draft write preserves the pending session")
+    func failedReopenPreservesPendingSession() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("watch-reopen-\(UUID().uuidString)")
+        defer {
+            do { try FileManager.default.removeItem(at: dir) } catch { Issue.record(error) }
+        }
+        let store = FileWatchPendingStore(directory: dir)
+        let rig = makeRecorder(store: store, transport: ScriptedTransport([]))
+        try await rig.recorder.startSession()
+        try await rig.recorder.addSet(sampleInput())
+        let envelope = try await rig.recorder.finishSession()
+
+        try FileManager.default.createDirectory(
+            at: dir.appendingPathComponent("watch-draft.json"),
+            withIntermediateDirectories: false
+        )
+        await #expect(throws: (any Error).self) {
+            try await rig.recorder.reopenSession(sessionID: envelope.id)
+        }
+        #expect(try await rig.outbox.entries().map(\.id) == [envelope.id])
+    }
+
     @Test("file store persists draft and outbox atomically across instances")
     func fileStore() async throws {
         let dir = FileManager.default.temporaryDirectory

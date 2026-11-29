@@ -39,6 +39,7 @@ public actor WatchSessionOutbox {
     private let store: any WatchPendingStoreProtocol
     private let transport: any WatchSessionTransportProtocol
     private var isFlushing = false
+    private var isReopening = false
 
     public init(store: any WatchPendingStoreProtocol, transport: any WatchSessionTransportProtocol) {
         self.store = store
@@ -64,12 +65,14 @@ public actor WatchSessionOutbox {
     /// Tries every `.pending` entry once. Failures stay pending for the next reconnect.
     @discardableResult
     public func flush(now: Date) async throws -> WatchFlushReport {
-        guard !isFlushing else { return WatchFlushReport() }
+        guard !isFlushing, !isReopening else { return WatchFlushReport() }
         isFlushing = true
         defer { isFlushing = false }
 
         var report = WatchFlushReport()
-        let pendingIDs = try await store.loadOutbox().filter { $0.state == .pending }.map(\.id)
+        let draftID = try await store.loadDraft()?.id
+        let pendingIDs = try await store.loadOutbox().filter { $0.state == .pending && $0.id != draftID }
+            .map(\.id)
         for id in pendingIDs {
             var entries = try await store.loadOutbox()
             guard
@@ -124,18 +127,31 @@ public actor WatchSessionOutbox {
         try await store.saveOutbox(entries)
     }
 
-    /// Reverse state: pull a not-yet-queued session back for editing.
-    public func takeForReopening(sessionID: UUID) async throws -> WatchSessionEnvelope {
-        var entries = try await store.loadOutbox()
+    /// Save the draft before removing its outbox entry so a failed write preserves the session.
+    func reopen(sessionID: UUID) async throws -> WatchSessionDraft {
+        guard !isFlushing, !isReopening else {
+            throw WatchCaptureError.entryNotReopenable(sessionID)
+        }
+        isReopening = true
+        defer { isReopening = false }
+
+        let entries = try await store.loadOutbox()
         guard
-            let index = entries.firstIndex(where: { $0.id == sessionID }),
-            entries[index].state == .pending
+            let entry = entries.first(where: { $0.id == sessionID && $0.state == .pending }),
+            try await store.loadDraft() == nil
         else {
             throw WatchCaptureError.entryNotReopenable(sessionID)
         }
-        let envelope = entries.remove(at: index).envelope
-        try await store.saveOutbox(entries)
-        return envelope
+        let session = entry.envelope.session
+        let draft = WatchSessionDraft(
+            id: session.id,
+            startedAt: session.startedAt,
+            isMinimumViableSession: session.isMinimumViableSession,
+            sets: session.sets
+        )
+        try await store.saveDraft(draft)
+        try await markDelivered(sessionID: sessionID)
+        return draft
     }
 
     /// Keeps the freshly updated entry while preserving changes written concurrently (e.g. receipts).

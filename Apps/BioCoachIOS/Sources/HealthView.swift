@@ -22,7 +22,7 @@ struct HealthView: View {
 
                     if store.authStatus == .notDetermined {
                         permissionAskCard
-                    } else if store.authStatus == .sharingDenied {
+                    } else if store.authStatus == .sharingDenied || store.authStatus == .notAvailable {
                         deniedBanner
                     }
 

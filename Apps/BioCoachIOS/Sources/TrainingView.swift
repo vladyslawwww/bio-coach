@@ -6,7 +6,8 @@ struct TrainingView: View {
     @StateObject private var store: TrainingSessionStore
 
     init() {
-        _store = StateObject(wrappedValue: TrainingSessionStore(scenario: AppLaunchScenario.current()))
+        _store =
+            StateObject(wrappedValue: TrainingSessionStore(scenario: AppLaunchScenario.current() ?? .empty))
     }
 
     var body: some View {

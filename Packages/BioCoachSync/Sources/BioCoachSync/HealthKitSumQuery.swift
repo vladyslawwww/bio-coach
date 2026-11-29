@@ -9,7 +9,7 @@
             start: Date,
             end: Date,
             healthStore: HKHealthStore
-        ) async throws -> Double {
+        ) async throws -> Double? {
             let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
             return try await withCheckedThrowingContinuation { continuation in
                 let query = HKStatisticsQuery(
@@ -21,8 +21,7 @@
                         continuation.resume(throwing: error)
                         return
                     }
-                    let value = stats?.sumQuantity()?.doubleValue(for: unit) ?? 0.0
-                    continuation.resume(returning: value)
+                    continuation.resume(returning: stats?.sumQuantity()?.doubleValue(for: unit))
                 }
                 healthStore.execute(query)
             }

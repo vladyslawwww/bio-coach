@@ -1,7 +1,13 @@
 import BioCoachDomain
-import BioCoachPersistence
 import Foundation
 import Testing
+
+// WHITEBOX: Inject simulated save failure to verify SwiftDataHealthSnapshotRepository rollback behavior
+@testable import BioCoachPersistence
+
+private enum SimulatedPersistenceError: Error {
+    case diskFull
+}
 
 @Suite("BioCoachPersistence Repository")
 struct BioCoachPersistenceTests {
@@ -9,18 +15,18 @@ struct BioCoachPersistenceTests {
     func roundTripUpsertAndDelete() async throws {
         let repo = InMemoryHealthSnapshotRepository()
         let snapshot = DailyHealthSnapshot(
-            id: "2026-11-28",
+            id: "2025-10-09",
             day: Date(timeIntervalSince1970: 1_760_000_000),
             steps: 7500,
             activeEnergyKcal: 420
         )
 
         try await repo.upsert(snapshot)
-        let fetched = try await repo.fetch(id: "2026-11-28")
+        let fetched = try await repo.fetch(id: "2025-10-09")
         #expect(fetched == snapshot)
 
-        try await repo.delete(id: "2026-11-28")
-        let deleted = try await repo.fetch(id: "2026-11-28")
+        try await repo.delete(id: "2025-10-09")
+        let deleted = try await repo.fetch(id: "2025-10-09")
         #expect(deleted == nil)
     }
 
@@ -36,13 +42,13 @@ struct BioCoachPersistenceTests {
             let container1 = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
             let repo1 = SwiftDataHealthSnapshotRepository(modelContainer: container1)
             try await repo1.upsert(sample)
-            let fetched1 = try await repo1.fetch(id: "2026-11-28")
+            let fetched1 = try await repo1.fetch(id: "2025-10-09")
             #expect(fetched1 == sample)
 
             // Session 2: reload via a fresh container to verify disk persistence
             let container2 = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
             let repo2 = SwiftDataHealthSnapshotRepository(modelContainer: container2)
-            let reloaded = try await repo2.fetch(id: "2026-11-28")
+            let reloaded = try await repo2.fetch(id: "2025-10-09")
             #expect(reloaded == sample)
         }
 
@@ -58,7 +64,7 @@ struct BioCoachPersistenceTests {
             // Edit and verify update
             let updated = makeUpdatedSnapshot()
             try await repo.upsert(updated)
-            let fetched = try await repo.fetch(id: "2026-11-28")
+            let fetched = try await repo.fetch(id: "2025-10-09")
             #expect(fetched?.steps == 9500)
             #expect(fetched?.mood?.moodScore == 5)
 
@@ -66,10 +72,64 @@ struct BioCoachPersistenceTests {
             #expect(all.count == 1)
 
             // Delete (reverse state)
-            try await repo.delete(id: "2026-11-28")
-            let deleted = try await repo.fetch(id: "2026-11-28")
+            try await repo.delete(id: "2025-10-09")
+            let deleted = try await repo.fetch(id: "2025-10-09")
             #expect(deleted == nil)
             #expect(try await repo.fetchAll().isEmpty)
+        }
+
+        @Test("AC-2: SwiftDataHealthSnapshotRepository rolls back failed upsert and delete writes")
+        func swiftDataRollsBackFailedWrites() async throws {
+            let storeURL = makeTempStoreURL()
+            defer { try? FileManager.default.removeItem(at: storeURL) }
+
+            let container = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let repo = SwiftDataHealthSnapshotRepository(modelContainer: container)
+
+            let initial = makeSampleSnapshot()
+            try await repo.upsert(initial)
+
+            // 1. Failing upsert must roll back pending edits and inserts
+            await repo.setSaveOperation { _ in throw SimulatedPersistenceError.diskFull }
+            let failedEdit = makeUpdatedSnapshot()
+            await #expect(throws: SimulatedPersistenceError.diskFull) {
+                try await repo.upsert(failedEdit)
+            }
+            let failedInsert = DailyHealthSnapshot(
+                id: "2025-10-10",
+                day: Date(timeIntervalSince1970: 1_760_086_400),
+                steps: 1200,
+                activeEnergyKcal: 100
+            )
+            await #expect(throws: SimulatedPersistenceError.diskFull) {
+                try await repo.upsert(failedInsert)
+            }
+
+            // 2. Subsequent successful save of an unrelated record must NOT commit rolled-back writes
+            await repo.setSaveOperation { try $0.save() }
+            let unrelated = DailyHealthSnapshot(
+                id: "2025-10-11",
+                day: Date(timeIntervalSince1970: 1_760_172_800),
+                steps: 5000,
+                activeEnergyKcal: 300
+            )
+            try await repo.upsert(unrelated)
+
+            let stillInitial = try await repo.fetch(id: "2025-10-09")
+            #expect(stillInitial == initial)
+            #expect(try await repo.fetch(id: "2025-10-10") == nil)
+            #expect(try await repo.fetch(id: "2025-10-11") == unrelated)
+
+            // 3. Failing delete must roll back so a subsequent save keeps the record intact
+            await repo.setSaveOperation { _ in throw SimulatedPersistenceError.diskFull }
+            await #expect(throws: SimulatedPersistenceError.diskFull) {
+                try await repo.delete(id: "2025-10-09")
+            }
+
+            await repo.setSaveOperation { try $0.save() }
+            try await repo.upsert(unrelated)
+            let preserved = try await repo.fetch(id: "2025-10-09")
+            #expect(preserved == initial)
         }
 
         private func makeTempStoreURL() -> URL {
@@ -79,7 +139,7 @@ struct BioCoachPersistenceTests {
 
         private func makeSampleSnapshot() -> DailyHealthSnapshot {
             DailyHealthSnapshot(
-                id: "2026-11-28",
+                id: "2025-10-09",
                 day: Date(timeIntervalSince1970: 1_760_000_000),
                 steps: 8200,
                 activeEnergyKcal: 520,
@@ -100,7 +160,7 @@ struct BioCoachPersistenceTests {
 
         private func makeUpdatedSnapshot() -> DailyHealthSnapshot {
             DailyHealthSnapshot(
-                id: "2026-11-28",
+                id: "2025-10-09",
                 day: Date(timeIntervalSince1970: 1_760_000_000),
                 steps: 9500,
                 activeEnergyKcal: 610,

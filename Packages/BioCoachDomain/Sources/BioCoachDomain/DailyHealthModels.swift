@@ -1,96 +1,13 @@
 public import Foundation
 
-/// Daily nutrition totals typically synchronized from Fitatu via Apple HealthKit.
-public struct DailyNutrition: Codable, Equatable, Sendable {
-    public let caloriesKcal: Int
-    public let proteinGrams: Double
-    public let carbsGrams: Double
-    public let fatGrams: Double
-    public let targetCaloriesKcal: Int
-    public let targetProteinGrams: Double
-    public let source: DataSourceKind
-
-    public init(
-        caloriesKcal: Int,
-        proteinGrams: Double,
-        carbsGrams: Double,
-        fatGrams: Double,
-        targetCaloriesKcal: Int,
-        targetProteinGrams: Double,
-        source: DataSourceKind = .fitatuViaHealthKit
-    ) {
-        self.caloriesKcal = max(0, caloriesKcal)
-        self.proteinGrams = max(0, proteinGrams)
-        self.carbsGrams = max(0, carbsGrams)
-        self.fatGrams = max(0, fatGrams)
-        self.targetCaloriesKcal = max(1, targetCaloriesKcal)
-        self.targetProteinGrams = max(1, targetProteinGrams)
-        self.source = source
-    }
-}
-
-/// Nightly sleep record with local bedtime hour (24h scale, e.g., 23.5 = 23:30, 24.5 = 00:30).
-public struct SleepRecord: Codable, Equatable, Sendable {
-    public let durationHours: Double
-    /// Bedtime expressed in continuous evening hours (e.g., 22.5 = 22:30, 24.5 = 00:30 next day).
-    public let bedtimeHour24: Double
-    public let restingHeartRateBpm: Double?
-    public let hrvMilliseconds: Double?
-
-    public init(
-        durationHours: Double,
-        bedtimeHour24: Double,
-        restingHeartRateBpm: Double? = nil,
-        hrvMilliseconds: Double? = nil
-    ) {
-        self.durationHours = max(0, durationHours)
-        self.bedtimeHour24 = bedtimeHour24
-        self.restingHeartRateBpm = restingHeartRateBpm
-        self.hrvMilliseconds = hrvMilliseconds
-    }
-}
-
-/// Daily resting heart rate and heart rate variability metrics from Apple HealthKit or connected monitors.
-public struct HeartMetrics: Codable, Equatable, Sendable {
-    public let restingHeartRateBpm: Double?
-    public let hrvMilliseconds: Double?
-
-    public init(
-        restingHeartRateBpm: Double? = nil,
-        hrvMilliseconds: Double? = nil
-    ) {
-        self.restingHeartRateBpm = restingHeartRateBpm.map { max(0, $0) }
-        self.hrvMilliseconds = hrvMilliseconds.map { max(0, $0) }
-    }
-
-    public var restingHeartRateBPM: Double? {
-        restingHeartRateBpm
-    }
-
-    public var hrvSDNNMs: Double? {
-        hrvMilliseconds
-    }
-}
-
-/// Daily subjective mood and ADHD friction check-in (1...5 scale).
-public struct MoodCheckIn: Codable, Equatable, Sendable {
-    public let moodScore: Int
-    public let energyScore: Int
-    public let stressScore: Int
-
-    public init(moodScore: Int, energyScore: Int, stressScore: Int) {
-        self.moodScore = min(max(moodScore, 1), 5)
-        self.energyScore = min(max(energyScore, 1), 5)
-        self.stressScore = min(max(stressScore, 1), 5)
-    }
-}
-
 /// Unified daily health snapshot combining trackers, Fitatu/HealthKit nutrition, workouts, and mood.
 public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
     public let id: String
     public let day: Date
     public let steps: Int
     public let activeEnergyKcal: Int
+    public let hasMeasuredSteps: Bool
+    public let hasMeasuredActiveEnergy: Bool
     public let sleep: SleepRecord?
     public let nutrition: DailyNutrition?
     public let mood: MoodCheckIn?
@@ -106,17 +23,50 @@ public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
         nutrition: DailyNutrition? = nil,
         mood: MoodCheckIn? = nil,
         workouts: [WorkoutSession] = [],
-        heart: HeartMetrics? = nil
+        heart: HeartMetrics? = nil,
+        hasMeasuredSteps: Bool? = nil,
+        hasMeasuredActiveEnergy: Bool? = nil
     ) {
+        let clampedSteps = max(0, steps)
+        let clampedEnergy = max(0, activeEnergyKcal)
         self.id = id
         self.day = day
-        self.steps = max(0, steps)
-        self.activeEnergyKcal = max(0, activeEnergyKcal)
+        self.steps = clampedSteps
+        self.activeEnergyKcal = clampedEnergy
+        self.hasMeasuredSteps = hasMeasuredSteps ?? (clampedSteps > 0)
+        self.hasMeasuredActiveEnergy = hasMeasuredActiveEnergy ?? (clampedEnergy > 0)
         self.sleep = sleep
         self.nutrition = nutrition
         self.mood = mood
         self.workouts = workouts
         self.heart = heart
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedSteps = try max(0, container.decode(Int.self, forKey: .steps))
+        let decodedEnergy = try max(0, container.decode(Int.self, forKey: .activeEnergyKcal))
+        id = try container.decode(String.self, forKey: .id)
+        day = try container.decode(Date.self, forKey: .day)
+        steps = decodedSteps
+        activeEnergyKcal = decodedEnergy
+        hasMeasuredSteps = try container.decodeIfPresent(Bool.self, forKey: .hasMeasuredSteps)
+            ?? (decodedSteps > 0)
+        hasMeasuredActiveEnergy = try container.decodeIfPresent(Bool.self, forKey: .hasMeasuredActiveEnergy)
+            ?? (decodedEnergy > 0)
+        sleep = try container.decodeIfPresent(SleepRecord.self, forKey: .sleep)
+        nutrition = try container.decodeIfPresent(DailyNutrition.self, forKey: .nutrition)
+        mood = try container.decodeIfPresent(MoodCheckIn.self, forKey: .mood)
+        workouts = try container.decodeIfPresent([WorkoutSession].self, forKey: .workouts) ?? []
+        heart = try container.decodeIfPresent(HeartMetrics.self, forKey: .heart)
+    }
+
+    public var measuredSteps: Int? {
+        hasMeasuredSteps ? steps : nil
+    }
+
+    public var measuredActiveEnergyKcal: Int? {
+        hasMeasuredActiveEnergy ? activeEnergyKcal : nil
     }
 
     public var didTrain: Bool {
@@ -129,6 +79,15 @@ public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
 
     public var hrvMilliseconds: Double? {
         heart?.hrvMilliseconds ?? sleep?.hrvMilliseconds
+    }
+
+    /// Formats a local calendar day key (`YYYY-MM-DD`) in the given calendar's timezone.
+    public static func dayIdentifier(for date: Date, calendar: Calendar) -> String {
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        let year = components.year ?? 0
+        let month = components.month ?? 0
+        let day = components.day ?? 0
+        return String(format: "%04d-%02d-%02d", year, month, day)
     }
 }
 

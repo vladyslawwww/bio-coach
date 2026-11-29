@@ -8,111 +8,131 @@ import SwiftUI
 @MainActor
 final class HealthStore {
     var authStatus: HealthAuthorizationStatus
-    private(set) var snapshots: [DailyHealthSnapshot]
+    var snapshots: [DailyHealthSnapshot] = []
+    var todaySnapshot: DailyHealthSnapshot?
     var bannerMessage: String?
-    var isEditingCheckIn = false
-    var isDeleted = false
-    var manualMood = 3
-    var manualEnergy = 3
-    var manualStress = 3
-    var manualCalories = 0
-    var manualProtein = 0.0
-    var manualCarbs = 0.0
-    var manualFat = 0.0
-    var savesNutrition = false
+    var isEditingCheckIn: Bool = false
+    var isDeleted: Bool = false
+    var draft: HealthCheckInDraft
 
-    private static let nutritionRepository = ImportedNutritionRepository(
-        file: URL.applicationSupportDirectory.appending(path: "BioCoach/imported-nutrition.json")
-    )
     let dataSource: any HealthDataSourceProtocol
-    let repository: (any HealthSnapshotRepositoryProtocol)?
-    private let fixtureDay: Date?
-    private let fixtureID: String?
-    private var csvSnapshots: [DailyHealthSnapshot] = []
-    var imported: [DailyHealthSnapshot] = []
-    var local: [DailyHealthSnapshot] = []
-    var deletedSnapshotBackup: DailyHealthSnapshot?
+    let repository: any HealthSnapshotRepositoryProtocol
+    let calendar: Calendar
+    let now: @Sendable () -> Date
 
-    var todaySnapshot: DailyHealthSnapshot? {
-        snapshots.first { $0.id == dayId }
+    var importedByDayId: [String: DailyHealthSnapshot]
+    var manualByDayId: [String: DailyHealthSnapshot]
+    let nutritionRepository: ImportedNutritionRepository?
+    var csvSnapshots: [DailyHealthSnapshot] = []
+    var hasLoadedInitialData = false
+    private var deletedManualBackup: DailyHealthSnapshot?
+
+    init(
+        dataSource: any HealthDataSourceProtocol,
+        repository: any HealthSnapshotRepositoryProtocol,
+        calendar: Calendar = .current,
+        now: @escaping @Sendable () -> Date = Date.init,
+        initialAuthStatus: HealthAuthorizationStatus = .notDetermined,
+        initialImportedSnapshots: [DailyHealthSnapshot] = [],
+        initialManualSnapshots: [DailyHealthSnapshot] = [],
+        initialBannerMessage: String? = nil,
+        nutritionRepository: ImportedNutritionRepository? = nil
+    ) {
+        self.dataSource = dataSource
+        self.repository = repository
+        self.calendar = calendar
+        self.now = now
+        self.nutritionRepository = nutritionRepository
+        authStatus = initialAuthStatus
+        bannerMessage = initialBannerMessage
+        importedByDayId = Dictionary(uniqueKeysWithValues: initialImportedSnapshots.map { ($0.id, $0) })
+        manualByDayId = Dictionary(uniqueKeysWithValues: initialManualSnapshots.map { ($0.id, $0) })
+        draft = HealthCheckInDraft()
+        rebuildSnapshots()
+        syncDraftFromPersistedManual()
     }
 
-    var day: Date {
-        fixtureDay ?? Calendar.current.startOfDay(for: Date())
+    var currentDayStart: Date {
+        calendar.startOfDay(for: now())
     }
 
-    var dayId: String {
-        fixtureID ?? Self.dayID(for: day)
+    var currentDayId: String {
+        DailyHealthSnapshot.dayIdentifier(for: currentDayStart, calendar: calendar)
     }
 
-    init(scenario: AppLaunchScenario) {
-        authStatus = scenario.initialAuthStatus
-        snapshots = scenario.initialSnapshots
-        bannerMessage = scenario.bannerMessage
-        if scenario == .empty {
-            fixtureDay = nil
-            fixtureID = nil
-            dataSource = AppleHealthKitDataSource()
-            do {
-                let container = try SwiftDataHealthSnapshotRepository.makeDefaultContainer()
-                repository = SwiftDataHealthSnapshotRepository(modelContainer: container)
-            } catch {
-                repository = nil
-                bannerMessage = "Local health history could not open."
-            }
-        } else {
-            fixtureDay = scenario.initialSnapshots.first?.day ?? Date(timeIntervalSince1970: 1_760_000_000)
-            fixtureID = scenario.initialSnapshots.first?.id ?? "2026-11-21"
-            local = scenario.initialSnapshots
-            repository = InMemoryHealthSnapshotRepository(initial: scenario.initialSnapshots)
-            dataSource = FakeHealthKitDataSource(
-                initialStatus: scenario.initialAuthStatus,
-                snapshots: scenario.initialSnapshots
-            )
-            fillEditor(from: todaySnapshot)
-        }
+    var todayManualRecord: DailyHealthSnapshot? {
+        manualByDayId[currentDayId]
     }
 
-    static func dayID(for date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.timeZone = .current
-        formatter.formatOptions = [.withFullDate]
-        return formatter.string(from: date)
+    var hasSavedManualCheckIn: Bool {
+        todayManualRecord != nil
     }
 
-    func loadLocal() async {
+    var isShowingRetryBanner: Bool {
+        bannerMessage?.contains("Retry") == true
+    }
+
+    func saveCheckIn() async {
+        let manualRecord = draft.makeManualSnapshot(id: currentDayId, day: currentDayStart)
         do {
-            if fixtureDay == nil {
-                csvSnapshots = try await Self.nutritionRepository.fetchAll()
-            }
+            try await repository.upsert(manualRecord)
+            manualByDayId[manualRecord.id] = manualRecord
+            deletedManualBackup = nil
+            isEditingCheckIn = false
+            isDeleted = false
+            rebuildSnapshots()
+            syncDraftFromPersistedManual()
         } catch {
-            bannerMessage = "Could not load Fitatu imports."
+            bannerMessage = "Failed to save check-in."
         }
-        guard let repository else {
-            updateSnapshots()
-            return
-        }
+    }
+
+    func startEditing() {
+        syncDraftFromPersistedManual()
+        isEditingCheckIn = true
+    }
+
+    func cancelEditing() {
+        syncDraftFromPersistedManual()
+        isEditingCheckIn = false
+    }
+
+    func deleteCheckIn() async {
+        guard let existingManual = manualByDayId[currentDayId] else { return }
         do {
-            local = try await repository.fetchAll()
-            updateSnapshots()
-            fillEditor(from: local.first { $0.id == dayId })
+            try await repository.delete(id: existingManual.id)
+            deletedManualBackup = existingManual
+            manualByDayId.removeValue(forKey: existingManual.id)
+            isDeleted = true
+            isEditingCheckIn = false
+            rebuildSnapshots()
+            draft = HealthCheckInDraft()
         } catch {
-            bannerMessage = "Could not load saved health history."
+            bannerMessage = "Failed to delete check-in."
         }
     }
 
-    func importFitatu(_ days: [FitatuDailyNutrition]) async throws {
-        let snapshots = days.map { $0.asDailyHealthSnapshot(timeZone: .current) }
-        csvSnapshots = try await Self.nutritionRepository.replace(with: snapshots)
-        updateSnapshots()
+    func undoDelete() async {
+        guard let backup = deletedManualBackup else { return }
+        do {
+            try await repository.upsert(backup)
+            manualByDayId[backup.id] = backup
+            deletedManualBackup = nil
+            isDeleted = false
+            rebuildSnapshots()
+            syncDraftFromPersistedManual()
+        } catch {
+            bannerMessage = "Failed to restore check-in."
+        }
     }
 
-    func undoFitatuImport() async throws {
-        csvSnapshots = try await Self.nutritionRepository.undo()
-        updateSnapshots()
+    func rebuildSnapshots() {
+        let combined = Array(importedByDayId.values) + Array(manualByDayId.values)
+        snapshots = HealthSnapshotMerger().merge(combined + csvSnapshots)
+        todaySnapshot = snapshots.first { $0.id == currentDayId }
     }
 
-    func updateSnapshots() {
-        snapshots = HealthSnapshotMerger().merge(imported + local + csvSnapshots)
+    func syncDraftFromPersistedManual() {
+        draft = HealthCheckInDraft(from: todayManualRecord)
     }
 }

@@ -33,13 +33,26 @@ struct BioCoachIOSApp: App {
                     CalendarPlanView(persists: false, startsOffline: launchScenario == .calendarOffline)
                 }
             default:
-                ContentView(initialScenario: launchScenario)
-                    .task {
-                        if launchScenario == .empty {
-                            watchReceiver.activate()
-                        }
+                ContentView(
+                    initialScenario: launchScenario ?? .empty,
+                    health: makeHealthStore(),
+                    loadsDeviceWorkouts: launchScenario == nil
+                )
+                .task {
+                    if launchScenario == nil {
+                        watchReceiver.activate()
                     }
+                }
             }
         }
+    }
+
+    private func makeHealthStore() -> HealthStore {
+        #if DEBUG
+            if let launchScenario {
+                return HealthStore.makeForScenario(launchScenario)
+            }
+        #endif
+        return HealthStore.makeLive()
     }
 }

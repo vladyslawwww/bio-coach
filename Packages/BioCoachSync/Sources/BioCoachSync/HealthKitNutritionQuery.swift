@@ -1,71 +1,169 @@
+import BioCoachDomain
+import Foundation
+
 #if canImport(HealthKit)
-    import BioCoachDomain
-    import Foundation
     import HealthKit
+#endif
 
-    enum HealthKitNutritionQuery {
-        static func queryNutrition(
-            start: Date,
-            end: Date,
-            healthStore: HKHealthStore,
-            querySum: (HKQuantityType, HKUnit, Date, Date) async -> Double
-        ) async -> DailyNutrition? {
-            let calories = await querySum(HKQuantityType(.dietaryEnergyConsumed), .kilocalorie(), start, end)
-            let protein = await querySum(HKQuantityType(.dietaryProtein), .gram(), start, end)
-            let carbs = await querySum(HKQuantityType(.dietaryCarbohydrates), .gram(), start, end)
-            let fat = await querySum(HKQuantityType(.dietaryFatTotal), .gram(), start, end)
+/// Platform-agnostic dietary sample used to aggregate and attribute nutrition totals strictly by source.
+struct NutritionSampleRecord: Equatable, Sendable {
+    enum NutrientKind: String, CaseIterable, Sendable {
+        case caloriesKcal
+        case proteinGrams
+        case carbsGrams
+        case fatGrams
+    }
 
-            guard calories > 0 || protein > 0 || carbs > 0 || fat > 0 else {
-                return nil
+    let kind: NutrientKind
+    let value: Double
+    let sourceBundleIdentifier: String
+    let sourceName: String
+
+    var isFitatu: Bool {
+        sourceBundleIdentifier.localizedCaseInsensitiveContains("fitatu")
+            || sourceName.localizedCaseInsensitiveContains("fitatu")
+    }
+}
+
+enum HealthKitNutritionQuery {
+    private static let defaultTargetCalories = 2400
+    private static let defaultTargetProtein = 160.0
+
+    /// Aggregates samples strictly within their provenance group (Fitatu vs Apple Health/other)
+    /// so mixed-source totals are never misattributed as Fitatu and Fitatu macros are preserved
+    /// even when dietary calories are missing.
+    static func aggregateBySource(from samples: [NutritionSampleRecord]) -> [DailyNutrition] {
+        guard !samples.isEmpty else {
+            return []
+        }
+        let fitatuSamples = samples.filter(\.isFitatu)
+        let otherSamples = samples.filter { !$0.isFitatu }
+
+        var results: [DailyNutrition] = []
+        if let fitatu = summarize(samples: fitatuSamples, source: .fitatuViaHealthKit) {
+            results.append(fitatu)
+        }
+        if let other = summarize(samples: otherSamples, source: .appleHealth) {
+            results.append(other)
+        }
+        return results
+    }
+
+    /// Selects the highest-fidelity single nutrition summary from aggregated source records.
+    static func selectPreferredNutrition(from samples: [NutritionSampleRecord]) -> DailyNutrition? {
+        let grouped = aggregateBySource(from: samples)
+        return grouped.first { $0.source == .fitatuViaHealthKit } ?? grouped.first
+    }
+
+    private static func summarize(
+        samples: [NutritionSampleRecord],
+        source: DataSourceKind
+    ) -> DailyNutrition? {
+        guard !samples.isEmpty else {
+            return nil
+        }
+        var calories = 0.0
+        var protein = 0.0
+        var carbs = 0.0
+        var fat = 0.0
+
+        for sample in samples {
+            let clamped = max(0.0, sample.value)
+            switch sample.kind {
+            case .caloriesKcal:
+                calories += clamped
+            case .proteinGrams:
+                protein += clamped
+            case .carbsGrams:
+                carbs += clamped
+            case .fatGrams:
+                fat += clamped
             }
-
-            let isFitatu = await detectFitatuSource(
-                for: HKQuantityType(.dietaryEnergyConsumed),
-                start: start,
-                end: end,
-                healthStore: healthStore
-            )
-            return DailyNutrition(
-                caloriesKcal: Int(calories),
-                proteinGrams: protein,
-                carbsGrams: carbs,
-                fatGrams: fat,
-                targetCaloriesKcal: 2400,
-                targetProteinGrams: 160,
-                source: isFitatu ? .fitatuViaHealthKit : .appleHealth
-            )
         }
 
-        private static func detectFitatuSource(
-            for type: HKQuantityType,
+        return DailyNutrition(
+            caloriesKcal: Int(calories.rounded()),
+            proteinGrams: protein,
+            carbsGrams: carbs,
+            fatGrams: fat,
+            targetCaloriesKcal: defaultTargetCalories,
+            targetProteinGrams: defaultTargetProtein,
+            source: source
+        )
+    }
+
+    #if canImport(HealthKit)
+        private struct NutrientQueryDescriptor {
+            let identifier: HKQuantityTypeIdentifier
+            let unit: HKUnit
+            let kind: NutritionSampleRecord.NutrientKind
+        }
+
+        static func queryNutritionSamples(
             start: Date,
             end: Date,
             healthStore: HKHealthStore
-        ) async -> Bool {
+        ) async -> [NutritionSampleRecord] {
+            let descriptors: [NutrientQueryDescriptor] = [
+                NutrientQueryDescriptor(
+                    identifier: .dietaryEnergyConsumed,
+                    unit: .kilocalorie(),
+                    kind: .caloriesKcal
+                ),
+                NutrientQueryDescriptor(identifier: .dietaryProtein, unit: .gram(), kind: .proteinGrams),
+                NutrientQueryDescriptor(identifier: .dietaryCarbohydrates, unit: .gram(), kind: .carbsGrams),
+                NutrientQueryDescriptor(identifier: .dietaryFatTotal, unit: .gram(), kind: .fatGrams),
+            ]
+            var collected: [NutritionSampleRecord] = []
+            for descriptor in descriptors {
+                let records = await fetchSamples(
+                    descriptor: descriptor,
+                    start: start,
+                    end: end,
+                    healthStore: healthStore
+                )
+                collected.append(contentsOf: records)
+            }
+            return collected
+        }
+
+        private static func fetchSamples(
+            descriptor: NutrientQueryDescriptor,
+            start: Date,
+            end: Date,
+            healthStore: HKHealthStore
+        ) async -> [NutritionSampleRecord] {
             let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
             do {
-                return try await withCheckedThrowingContinuation { continuation in
+                let samples: [HKSample] = try await withCheckedThrowingContinuation { continuation in
                     let query = HKSampleQuery(
-                        sampleType: type,
+                        sampleType: HKQuantityType(descriptor.identifier),
                         predicate: predicate,
-                        limit: 10,
+                        limit: HKObjectQueryNoLimit,
                         sortDescriptors: nil
-                    ) { _, samples, error in
+                    ) { _, results, error in
                         if let error {
                             continuation.resume(throwing: error)
                             return
                         }
-                        let found = (samples ?? []).contains { sample in
-                            sample.sourceRevision.source.bundleIdentifier
-                                .localizedCaseInsensitiveContains("fitatu")
-                        }
-                        continuation.resume(returning: found)
+                        continuation.resume(returning: results ?? [])
                     }
                     healthStore.execute(query)
                 }
+                return samples.compactMap { sample in
+                    guard let quantity = sample as? HKQuantitySample else {
+                        return nil
+                    }
+                    return NutritionSampleRecord(
+                        kind: descriptor.kind,
+                        value: quantity.quantity.doubleValue(for: descriptor.unit),
+                        sourceBundleIdentifier: quantity.sourceRevision.source.bundleIdentifier,
+                        sourceName: quantity.sourceRevision.source.name
+                    )
+                }
             } catch {
-                return false
+                return []
             }
         }
-    }
-#endif
+    #endif
+}

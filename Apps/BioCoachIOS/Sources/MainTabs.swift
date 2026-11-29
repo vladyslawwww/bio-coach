@@ -8,9 +8,11 @@ struct ContentView: View {
     @State private var workouts: [WorkoutSession] = []
     @State private var selectedTab: Int
     @State private var showsCheckIn = false
-    init(initialScenario: AppLaunchScenario) {
+    private let loadsDeviceWorkouts: Bool
+    init(initialScenario: AppLaunchScenario, health: HealthStore, loadsDeviceWorkouts: Bool) {
+        self.loadsDeviceWorkouts = loadsDeviceWorkouts
         _scenario = State(initialValue: initialScenario)
-        _health = State(initialValue: HealthStore(scenario: initialScenario))
+        _health = State(initialValue: health)
         _selectedTab = State(initialValue: initialScenario.isHealthTab ? 1 : 0)
     }
 
@@ -19,7 +21,7 @@ struct ContentView: View {
         let trainingDays = workouts.map { session in
             let day = Calendar.current.startOfDay(for: session.startedAt)
             return DailyHealthSnapshot(
-                id: HealthStore.dayID(for: day),
+                id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: .current),
                 day: day,
                 steps: 0,
                 activeEnergyKcal: 0,
@@ -46,7 +48,7 @@ struct ContentView: View {
         }
         .onOpenURL(perform: openTodayWidgetLink)
         .task {
-            await health.loadLocal()
+            await health.loadOnAppear()
             await refreshWorkouts()
         }
         .onChange(of: selectedTab) {
@@ -71,7 +73,7 @@ struct ContentView: View {
     }
 
     private func refreshWorkouts() async {
-        guard scenario == .empty else { return }
+        guard loadsDeviceWorkouts else { return }
         do {
             workouts = try await TrainingSessionStore.localRepository.fetchAll()
         } catch {

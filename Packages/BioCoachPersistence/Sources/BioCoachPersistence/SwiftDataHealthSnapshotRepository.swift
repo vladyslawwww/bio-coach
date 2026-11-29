@@ -1,7 +1,6 @@
 #if canImport(SwiftData)
     public import BioCoachDomain
     public import Foundation
-    import OSLog
     public import SwiftData
 
     @Model
@@ -34,6 +33,7 @@
     public actor SwiftDataHealthSnapshotRepository: HealthSnapshotRepositoryProtocol {
         private let encoder = JSONEncoder()
         private let decoder = JSONDecoder()
+        private var saveOperation: @Sendable (ModelContext) throws -> Void = { try $0.save() }
 
         public static func makeDefaultContainer(inMemoryOnly: Bool = false) throws -> ModelContainer {
             let schema = Schema([HealthSnapshotEntity.self])
@@ -45,6 +45,10 @@
             let schema = Schema([HealthSnapshotEntity.self])
             let configuration = ModelConfiguration(schema: schema, url: url)
             return try ModelContainer(for: schema, configurations: [configuration])
+        }
+
+        func setSaveOperation(_ operation: @escaping @Sendable (ModelContext) throws -> Void) {
+            saveOperation = operation
         }
 
         public func upsert(_ snapshot: DailyHealthSnapshot) async throws {
@@ -72,7 +76,7 @@
                 )
                 modelContext.insert(entity)
             }
-            try modelContext.save()
+            try commitOrRollback()
         }
 
         public func fetch(id: String) async throws -> DailyHealthSnapshot? {
@@ -107,7 +111,16 @@
             for entity in entities {
                 modelContext.delete(entity)
             }
-            try modelContext.save()
+            try commitOrRollback()
+        }
+
+        private func commitOrRollback() throws {
+            do {
+                try saveOperation(modelContext)
+            } catch {
+                modelContext.rollback()
+                throw error
+            }
         }
     }
 #endif

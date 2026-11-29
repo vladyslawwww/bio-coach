@@ -1030,12 +1030,20 @@
         "biocoach.health.heartMetric",
         "biocoach.health.nutritionMetric",
         "biocoach.health.fitatuBadge",
+        "biocoach.health.moodStepper",
+        "biocoach.health.energyStepper",
+        "biocoach.health.stressStepper",
+        "biocoach.health.caloriesField",
+        "biocoach.health.proteinField",
+        "biocoach.health.carbsField",
+        "biocoach.health.fatField",
         "biocoach.health.saveButton",
         "biocoach.health.editButton",
         "biocoach.health.deleteButton",
         "biocoach.health.cancelEditButton",
         "biocoach.health.undoDeleteButton",
         "biocoach.health.retryButton",
+        "biocoach.health.fitatuBadge",
         "biocoach.health.fitatuImportLink",
         "biocoach.health.fitatuDone",
         "biocoach.health.fitatuChoose"
@@ -1062,10 +1070,17 @@
             "biocoach.health.sleepMetric",
             "biocoach.health.heartMetric",
             "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
             "biocoach.health.saveButton",
             "biocoach.health.fitatuImportLink"
           ],
-          "expectation": "Empty health screen shows zero/placeholder metrics and manual check-in save button."
+          "expectation": "Empty health screen shows missing-data placeholders and manual mood/nutrition inputs with Save Check-In."
         },
         {
           "id": "emptyCheckedIn",
@@ -1080,7 +1095,43 @@
             "biocoach.health.editButton",
             "biocoach.health.deleteButton"
           ],
-          "expectation": "Check-in saved from empty state reveals edit and delete controls."
+          "expectation": "Check-in saved from empty state preserves missing HealthKit placeholders and reveals Edit and Delete controls."
+        },
+        {
+          "id": "emptyEditing",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing a check-in without imported Fitatu data reveals rating/nutrition inputs with Save and Cancel and no Fitatu badge."
+        },
+        {
+          "id": "emptyDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleting a manual check-in from empty state enters reversible Undo Delete state."
         },
         {
           "id": "populated",
@@ -1093,9 +1144,16 @@
             "biocoach.health.heartMetric",
             "biocoach.health.nutritionMetric",
             "biocoach.health.fitatuBadge",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
             "biocoach.health.saveButton"
           ],
-          "expectation": "Populated health metrics display synced steps, energy, sleep, heart rate, and Fitatu nutrition."
+          "expectation": "Populated health metrics display synced steps, energy, sleep, heart rate, Fitatu nutrition badge, and check-in form ready to save."
         },
         {
           "id": "checkInSaved",
@@ -1111,7 +1169,7 @@
             "biocoach.health.editButton",
             "biocoach.health.deleteButton"
           ],
-          "expectation": "Saved daily check-in reveals edit and delete buttons for the recorded log."
+          "expectation": "Saved daily check-in keeps imported Fitatu metrics visible and reveals Edit and Delete controls."
         },
         {
           "id": "editingCheckIn",
@@ -1124,10 +1182,17 @@
             "biocoach.health.heartMetric",
             "biocoach.health.nutritionMetric",
             "biocoach.health.fitatuBadge",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
             "biocoach.health.saveButton",
             "biocoach.health.cancelEditButton"
           ],
-          "expectation": "Editing check-in reveals Save Check-In and Cancel controls."
+          "expectation": "Editing a populated check-in reveals mood/nutrition form with Save Check-In and Cancel controls."
         },
         {
           "id": "checkInDeleted",
@@ -1139,9 +1204,10 @@
             "biocoach.health.sleepMetric",
             "biocoach.health.heartMetric",
             "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
             "biocoach.health.undoDeleteButton"
           ],
-          "expectation": "Deleted check-in reveals reversible Undo Delete button."
+          "expectation": "Deleting manual check-in removes only the manual record, preserves imported HealthKit/Fitatu metrics, and offers Undo Delete."
         },
         {
           "id": "permissionNotDetermined",
@@ -1168,9 +1234,16 @@
             "biocoach.health.sleepMetric",
             "biocoach.health.heartMetric",
             "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
             "biocoach.health.saveButton"
           ],
-          "expectation": "Permission denied banner calmly informs user while allowing manual check-in capture."
+          "expectation": "Permission denied banner calmly informs user while allowing manual mood and nutrition check-in capture."
         },
         {
           "id": "permissionDeniedCheckedIn",
@@ -1183,9 +1256,48 @@
             "biocoach.health.sleepMetric",
             "biocoach.health.heartMetric",
             "biocoach.health.nutritionMetric",
+            "biocoach.health.editButton",
             "biocoach.health.deleteButton"
           ],
-          "expectation": "Manual check-in logged while permission denied provides delete button."
+          "expectation": "Manual check-in logged while permission denied reveals Edit and Delete controls."
+        },
+        {
+          "id": "permissionDeniedEditing",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.permissionBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing manual check-in while permission denied shows rating/nutrition form with Save and Cancel."
+        },
+        {
+          "id": "permissionDeniedDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.permissionBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleting manual check-in while permission denied enters reversible Undo Delete state."
         },
         {
           "id": "offline",
@@ -1199,9 +1311,16 @@
             "biocoach.health.heartMetric",
             "biocoach.health.nutritionMetric",
             "biocoach.health.fitatuBadge",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
             "biocoach.health.saveButton"
           ],
-          "expectation": "Offline mode shows cached metrics, calm banner, and allows local logging."
+          "expectation": "Offline mode shows cached imported metrics, Fitatu badge, calm banner, and check-in form ready to save locally."
         },
         {
           "id": "offlineCheckedIn",
@@ -1215,9 +1334,50 @@
             "biocoach.health.heartMetric",
             "biocoach.health.nutritionMetric",
             "biocoach.health.fitatuBadge",
+            "biocoach.health.editButton",
             "biocoach.health.deleteButton"
           ],
-          "expectation": "Offline check-in saved locally provides delete button."
+          "expectation": "Offline check-in saved locally preserves cached metrics and reveals Edit and Delete controls."
+        },
+        {
+          "id": "offlineEditing",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.moodStepper",
+            "biocoach.health.energyStepper",
+            "biocoach.health.stressStepper",
+            "biocoach.health.caloriesField",
+            "biocoach.health.proteinField",
+            "biocoach.health.carbsField",
+            "biocoach.health.fatField",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing offline check-in shows rating/nutrition form with Save and Cancel while preserving offline banner."
+        },
+        {
+          "id": "offlineDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleting offline check-in preserves cached imported metrics and enters reversible Undo Delete state."
         },
         {
           "id": "error",
@@ -1232,7 +1392,7 @@
             "biocoach.health.nutritionMetric",
             "biocoach.health.retryButton"
           ],
-          "expectation": "Sync error banner provides Retry button to resume HealthKit syncing."
+          "expectation": "Sync error banner provides Retry button to resume HealthKit syncing and load available metrics."
         },
         {
           "id": "fitatuImport",
@@ -1246,6 +1406,20 @@
       ],
       "transitions": [
         {
+          "id": "adjust-empty-ratings",
+          "from": "empty",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "input-empty-nutrition",
+          "from": "empty",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
           "id": "save-empty",
           "from": "empty",
           "action": "tap:biocoach.health.saveButton",
@@ -1256,15 +1430,50 @@
           "id": "edit-empty",
           "from": "emptyCheckedIn",
           "action": "tap:biocoach.health.editButton",
-          "to": "editingCheckIn",
+          "to": "emptyEditing",
           "isReverseState": false
+        },
+        {
+          "id": "save-empty-edit",
+          "from": "emptyEditing",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "emptyCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-empty-edit",
+          "from": "emptyEditing",
+          "action": "tap:biocoach.health.cancelEditButton",
+          "to": "emptyCheckedIn",
+          "isReverseState": true
         },
         {
           "id": "delete-empty",
           "from": "emptyCheckedIn",
           "action": "tap:biocoach.health.deleteButton",
-          "to": "empty",
+          "to": "emptyDeleted",
           "isReverseState": true
+        },
+        {
+          "id": "undo-empty-delete",
+          "from": "emptyDeleted",
+          "action": "tap:biocoach.health.undoDeleteButton",
+          "to": "emptyCheckedIn",
+          "isReverseState": true
+        },
+        {
+          "id": "adjust-populated-ratings",
+          "from": "populated",
+          "action": "adjust:biocoach.health.moodStepper",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "input-populated-nutrition",
+          "from": "populated",
+          "action": "input:biocoach.health.caloriesField",
+          "to": "populated",
+          "isReverseState": false
         },
         {
           "id": "save-checkin",
@@ -1277,6 +1486,20 @@
           "id": "edit-checkin",
           "from": "checkInSaved",
           "action": "tap:biocoach.health.editButton",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-checkin-ratings",
+          "from": "editingCheckIn",
+          "action": "adjust:biocoach.health.energyStepper",
+          "to": "editingCheckIn",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-checkin-nutrition",
+          "from": "editingCheckIn",
+          "action": "input:biocoach.health.proteinField",
           "to": "editingCheckIn",
           "isReverseState": false
         },
@@ -1323,10 +1546,38 @@
           "isReverseState": false
         },
         {
+          "id": "edit-permission-denied",
+          "from": "permissionDeniedCheckedIn",
+          "action": "tap:biocoach.health.editButton",
+          "to": "permissionDeniedEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-permission-denied-edit",
+          "from": "permissionDeniedEditing",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "permissionDeniedCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-permission-denied-edit",
+          "from": "permissionDeniedEditing",
+          "action": "tap:biocoach.health.cancelEditButton",
+          "to": "permissionDeniedCheckedIn",
+          "isReverseState": true
+        },
+        {
           "id": "delete-permission-denied",
           "from": "permissionDeniedCheckedIn",
           "action": "tap:biocoach.health.deleteButton",
-          "to": "permissionDenied",
+          "to": "permissionDeniedDeleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-permission-denied-delete",
+          "from": "permissionDeniedDeleted",
+          "action": "tap:biocoach.health.undoDeleteButton",
+          "to": "permissionDeniedCheckedIn",
           "isReverseState": true
         },
         {
@@ -1337,10 +1588,38 @@
           "isReverseState": false
         },
         {
+          "id": "edit-offline",
+          "from": "offlineCheckedIn",
+          "action": "tap:biocoach.health.editButton",
+          "to": "offlineEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "save-offline-edit",
+          "from": "offlineEditing",
+          "action": "tap:biocoach.health.saveButton",
+          "to": "offlineCheckedIn",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-offline-edit",
+          "from": "offlineEditing",
+          "action": "tap:biocoach.health.cancelEditButton",
+          "to": "offlineCheckedIn",
+          "isReverseState": true
+        },
+        {
           "id": "delete-offline",
           "from": "offlineCheckedIn",
           "action": "tap:biocoach.health.deleteButton",
-          "to": "offline",
+          "to": "offlineDeleted",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-offline-delete",
+          "from": "offlineDeleted",
+          "action": "tap:biocoach.health.undoDeleteButton",
+          "to": "offlineCheckedIn",
           "isReverseState": true
         },
         {

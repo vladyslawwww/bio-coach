@@ -33,7 +33,8 @@ public struct CausalityCorrelationEngine: Sendable {
             guard areConsecutive(current.day, next.day), let sleep = current.sleep else {
                 continue
             }
-            let nextDaySkippedGym = !next.didTrain
+            let outcomeDay = sleep.attributedToWakeDay == true ? current : next
+            let nextDaySkippedGym = !outcomeDay.didTrain
             if sleep.bedtimeHour24 > lateBedtimeThresholdHour24 {
                 lateTotal += 1
                 if nextDaySkippedGym {

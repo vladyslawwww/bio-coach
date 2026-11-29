@@ -108,4 +108,59 @@ struct BioCoachDomainTests {
         #expect(scores.longevity == 0)
         #expect((0 ... 100).contains(scores.overall))
     }
+
+    @Test("AC-DOM-5: HeartMetrics validates non-negative values and surfaces getters on snapshot")
+    func heartMetricsValidationAndGetters() {
+        let heart = HeartMetrics(restingHeartRateBpm: 54.0, hrvMilliseconds: 68.0)
+        #expect(heart.restingHeartRateBpm == 54.0)
+        #expect(heart.hrvMilliseconds == 68.0)
+        #expect(heart.restingHeartRateBPM == 54.0)
+        #expect(heart.hrvSDNNMs == 68.0)
+
+        let clamped = HeartMetrics(restingHeartRateBpm: -10.0, hrvMilliseconds: -5.0)
+        #expect(clamped.restingHeartRateBpm == 0.0)
+        #expect(clamped.hrvMilliseconds == 0.0)
+
+        let snapshot = DailyHealthSnapshot(
+            id: "2026-11-28",
+            day: Date(timeIntervalSince1970: 1_760_000_000),
+            steps: 8000,
+            activeEnergyKcal: 450,
+            heart: heart
+        )
+        #expect(snapshot.heart == heart)
+        #expect(snapshot.restingHeartRateBpm == 54.0)
+        #expect(snapshot.hrvMilliseconds == 68.0)
+    }
+
+    @Test("AC-DOM-6: ExerciseSetLog stimulusQuality treats RIR 0...3 as maximal 1.0 factor")
+    func stimulusQualityRIRBoundary() throws {
+        let setRIR2 = try ExerciseSetLog(
+            exerciseName: "Squat",
+            loadKg: 100,
+            reps: 5,
+            rir: 2,
+            mindMuscleConnection: 5,
+            perceivedTension: 5
+        )
+        let setRIR3 = try ExerciseSetLog(
+            exerciseName: "Squat",
+            loadKg: 100,
+            reps: 5,
+            rir: 3,
+            mindMuscleConnection: 5,
+            perceivedTension: 5
+        )
+        let setRIR4 = try ExerciseSetLog(
+            exerciseName: "Squat",
+            loadKg: 100,
+            reps: 5,
+            rir: 4,
+            mindMuscleConnection: 5,
+            perceivedTension: 5
+        )
+        #expect(setRIR2.stimulusQuality == 1.0)
+        #expect(setRIR3.stimulusQuality == 1.0)
+        #expect(setRIR4.stimulusQuality < 1.0)
+    }
 }

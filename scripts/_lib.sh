@@ -5,8 +5,10 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export REPO_ROOT
 
-# Respect active DEVELOPER_DIR (CommandLineTools or Xcode.app).
-# Avoid forcing Xcode.app if its license has not been accepted yet on the host machine.
+# Respect active DEVELOPER_DIR (prefer Xcode.app when available for SwiftData macros and simulator support).
+if [[ -z "${DEVELOPER_DIR:-}" && -d "/Applications/Xcode.app/Contents/Developer" ]]; then
+    export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+fi
 
 # Context-efficient silent wrapper (HumanLayer / Dex Horthy pattern):
 # Prints a single compact checkmark line on success; dumps full output ONLY on failure or VERBOSE=1.

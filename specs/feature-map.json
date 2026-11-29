@@ -103,6 +103,238 @@
         { "id": "undo-offline", "from": "offlineCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "offline", "isReverseState": true },
         { "id": "retry-from-error", "from": "error", "action": "tap:biocoach.root.retryButton", "to": "populated", "isReverseState": true }
       ]
+    },
+    {
+      "id": "health",
+      "name": "Health",
+      "featureDoc": ".agents/skills/verify-app/references/features/health.md",
+      "accessibilityIDs": [
+        "biocoach.health.title",
+        "biocoach.health.statusBanner",
+        "biocoach.health.permissionBanner",
+        "biocoach.health.requestAuthButton",
+        "biocoach.health.stepsMetric",
+        "biocoach.health.energyMetric",
+        "biocoach.health.sleepMetric",
+        "biocoach.health.heartMetric",
+        "biocoach.health.nutritionMetric",
+        "biocoach.health.fitatuBadge",
+        "biocoach.health.saveButton",
+        "biocoach.health.editButton",
+        "biocoach.health.deleteButton",
+        "biocoach.health.cancelEditButton",
+        "biocoach.health.undoDeleteButton",
+        "biocoach.health.retryButton"
+      ],
+      "interactiveIDs": [
+        "biocoach.health.requestAuthButton",
+        "biocoach.health.saveButton",
+        "biocoach.health.editButton",
+        "biocoach.health.deleteButton",
+        "biocoach.health.cancelEditButton",
+        "biocoach.health.undoDeleteButton",
+        "biocoach.health.retryButton"
+      ],
+      "states": [
+        {
+          "id": "empty",
+          "scenario": "healthEmpty",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Empty health screen shows zero/placeholder metrics and manual check-in save button."
+        },
+        {
+          "id": "emptyCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.editButton",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Check-in saved from empty state reveals edit and delete controls."
+        },
+        {
+          "id": "populated",
+          "scenario": "healthPopulated",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Populated health metrics display synced steps, energy, sleep, heart rate, and Fitatu nutrition."
+        },
+        {
+          "id": "checkInSaved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.editButton",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Saved daily check-in reveals edit and delete buttons for the recorded log."
+        },
+        {
+          "id": "editingCheckIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.saveButton",
+            "biocoach.health.cancelEditButton"
+          ],
+          "expectation": "Editing check-in reveals Save Check-In and Cancel controls."
+        },
+        {
+          "id": "checkInDeleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.undoDeleteButton"
+          ],
+          "expectation": "Deleted check-in reveals reversible Undo Delete button."
+        },
+        {
+          "id": "permissionNotDetermined",
+          "scenario": "healthPermissionNotDetermined",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.requestAuthButton",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric"
+          ],
+          "expectation": "Prompt asking for explicit Apple Health read authorization before querying data."
+        },
+        {
+          "id": "permissionDenied",
+          "scenario": "healthPermissionDenied",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.permissionBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Permission denied banner calmly informs user while allowing manual check-in capture."
+        },
+        {
+          "id": "permissionDeniedCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.permissionBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Manual check-in logged while permission denied provides delete button."
+        },
+        {
+          "id": "offline",
+          "scenario": "healthOffline",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.saveButton"
+          ],
+          "expectation": "Offline mode shows cached metrics, calm banner, and allows local logging."
+        },
+        {
+          "id": "offlineCheckedIn",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.fitatuBadge",
+            "biocoach.health.deleteButton"
+          ],
+          "expectation": "Offline check-in saved locally provides delete button."
+        },
+        {
+          "id": "error",
+          "scenario": "healthError",
+          "expectedVisible": [
+            "biocoach.health.title",
+            "biocoach.health.statusBanner",
+            "biocoach.health.stepsMetric",
+            "biocoach.health.energyMetric",
+            "biocoach.health.sleepMetric",
+            "biocoach.health.heartMetric",
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.retryButton"
+          ],
+          "expectation": "Sync error banner provides Retry button to resume HealthKit syncing."
+        }
+      ],
+      "transitions": [
+        { "id": "save-empty", "from": "empty", "action": "tap:biocoach.health.saveButton", "to": "emptyCheckedIn", "isReverseState": false },
+        { "id": "edit-empty", "from": "emptyCheckedIn", "action": "tap:biocoach.health.editButton", "to": "editingCheckIn", "isReverseState": false },
+        { "id": "delete-empty", "from": "emptyCheckedIn", "action": "tap:biocoach.health.deleteButton", "to": "empty", "isReverseState": true },
+        { "id": "save-checkin", "from": "populated", "action": "tap:biocoach.health.saveButton", "to": "checkInSaved", "isReverseState": false },
+        { "id": "edit-checkin", "from": "checkInSaved", "action": "tap:biocoach.health.editButton", "to": "editingCheckIn", "isReverseState": false },
+        { "id": "save-edit", "from": "editingCheckIn", "action": "tap:biocoach.health.saveButton", "to": "checkInSaved", "isReverseState": false },
+        { "id": "cancel-edit", "from": "editingCheckIn", "action": "tap:biocoach.health.cancelEditButton", "to": "checkInSaved", "isReverseState": true },
+        { "id": "delete-checkin", "from": "checkInSaved", "action": "tap:biocoach.health.deleteButton", "to": "checkInDeleted", "isReverseState": true },
+        { "id": "undo-delete", "from": "checkInDeleted", "action": "tap:biocoach.health.undoDeleteButton", "to": "checkInSaved", "isReverseState": true },
+        { "id": "request-auth", "from": "permissionNotDetermined", "action": "tap:biocoach.health.requestAuthButton", "to": "populated", "isReverseState": false },
+        { "id": "save-permission-denied", "from": "permissionDenied", "action": "tap:biocoach.health.saveButton", "to": "permissionDeniedCheckedIn", "isReverseState": false },
+        { "id": "delete-permission-denied", "from": "permissionDeniedCheckedIn", "action": "tap:biocoach.health.deleteButton", "to": "permissionDenied", "isReverseState": true },
+        { "id": "save-offline", "from": "offline", "action": "tap:biocoach.health.saveButton", "to": "offlineCheckedIn", "isReverseState": false },
+        { "id": "delete-offline", "from": "offlineCheckedIn", "action": "tap:biocoach.health.deleteButton", "to": "offline", "isReverseState": true },
+        { "id": "retry-sync", "from": "error", "action": "tap:biocoach.health.retryButton", "to": "populated", "isReverseState": true }
+      ]
     }
   ]
 }

@@ -1,5 +1,6 @@
 import BioCoachAnalytics
 import BioCoachDomain
+import BioCoachSync
 import Foundation
 
 /// Deterministic launch scenarios enabling UAT reviewer agents to jump into any UI state via
@@ -11,6 +12,12 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case adhdLowEnergy
     case offline
     case error
+    case healthEmpty
+    case healthPopulated
+    case healthPermissionNotDetermined
+    case healthPermissionDenied
+    case healthOffline
+    case healthError
 
     static func current(arguments: [String] = ProcessInfo.processInfo.arguments) -> Self {
         #if DEBUG
@@ -27,27 +34,52 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         #endif
     }
 
+    var isHealthTab: Bool {
+        switch self {
+        case .empty, .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .error:
+            false
+        case .healthEmpty, .healthPopulated, .healthPermissionNotDetermined, .healthPermissionDenied,
+             .healthOffline, .healthError:
+            true
+        }
+    }
+
+    var initialAuthStatus: HealthAuthorizationStatus {
+        switch self {
+        case .healthPermissionNotDetermined:
+            .notDetermined
+        case .healthPermissionDenied:
+            .sharingDenied
+        default:
+            .sharingAuthorized
+        }
+    }
+
     var bannerMessage: String? {
         switch self {
-        case .empty, .populated:
+        case .empty, .populated, .healthEmpty, .healthPopulated, .healthPermissionNotDetermined,
+             .healthPermissionDenied:
             nil
         case .lateBedtimeAlert:
             "Bedtime after 23:00 raises next-day skip risk. Try a 22:15 wind-down."
         case .adhdLowEnergy:
             "Low energy day. Protect momentum with a 15-min Minimum Viable Session."
-        case .offline:
+        case .offline, .healthOffline:
             "Offline mode active. Deterministic scores and logging work without AI."
-        case .error:
+        case .error, .healthError:
             "HealthKit sync paused. Tap Retry to refresh local snapshots."
         }
     }
 
     var initialSnapshots: [DailyHealthSnapshot] {
         switch self {
-        case .empty, .error:
+        case .empty, .error, .healthEmpty, .healthPermissionNotDetermined, .healthPermissionDenied,
+             .healthError:
             []
         case .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline:
             [Self.sampleSnapshot(lowEnergy: self == .adhdLowEnergy)]
+        case .healthPopulated, .healthOffline:
+            [Self.sampleSnapshot(lowEnergy: false)]
         }
     }
 
@@ -65,13 +97,15 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
                 carbsGrams: 245,
                 fatGrams: 72,
                 targetCaloriesKcal: 2400,
-                targetProteinGrams: 170
+                targetProteinGrams: 170,
+                source: .fitatuViaHealthKit
             ),
             mood: MoodCheckIn(
                 moodScore: lowEnergy ? 2 : 4,
                 energyScore: lowEnergy ? 2 : 4,
                 stressScore: lowEnergy ? 4 : 2
-            )
+            ),
+            heart: HeartMetrics(restingHeartRateBpm: 54.0, hrvMilliseconds: 65.0)
         )
     }
 }

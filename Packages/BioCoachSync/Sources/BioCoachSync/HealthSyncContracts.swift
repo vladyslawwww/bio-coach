@@ -23,6 +23,11 @@ public enum HealthSyncError: Error, Equatable, Sendable {
     case queryFailed(String)
 }
 
+/// Deletes an exact Apple Health workout only when it was created by Bio-Coach.
+public protocol HealthWorkoutDeletionSourceProtocol: Sendable {
+    func deleteBioCoachWorkout(id: UUID) async throws -> Bool
+}
+
 /// Protocol boundary for Apple HealthKit / Fitatu / manual adapters so tests never hit live HealthKit.
 public protocol HealthDataSourceProtocol: Sendable {
     var sourceKind: DataSourceKind { get }
@@ -115,7 +120,11 @@ public struct HealthSnapshotMerger: Sendable {
     public init() {}
 
     /// Merges multiple source snapshots for the same calendar day (`id`), preferring higher-fidelity sources.
-    public func merge(_ snapshots: [DailyHealthSnapshot]) -> [DailyHealthSnapshot] {
+    public func merge(
+        _ snapshots: [DailyHealthSnapshot],
+        excludingWorkoutIDs: Set<UUID> = [],
+        excludingAppleHealthWorkouts: Bool = false
+    ) -> [DailyHealthSnapshot] {
         let grouped = Dictionary(grouping: snapshots, by: \.id)
         return grouped.keys.sorted().compactMap { dayId in
             guard let candidates = grouped[dayId], let primary = candidates.first else {
@@ -127,6 +136,10 @@ public struct HealthSnapshotMerger: Sendable {
             let nutrition = preferredNutrition(from: candidates.compactMap(\.nutrition))
             let mood = candidates.compactMap(\.mood).last
             let workouts = deduplicateWorkouts(candidates.flatMap(\.workouts))
+                .filter {
+                    !excludingWorkoutIDs.contains($0.id)
+                        && !(excludingAppleHealthWorkouts && $0.source == .appleHealth)
+                }
             let heart = preferredHeart(from: candidates)
 
             return DailyHealthSnapshot(

@@ -5,7 +5,7 @@
 
     /// Production Apple HealthKit data source querying steps, energy, sleep, heart metrics, and Fitatu
     /// nutrition.
-    public actor AppleHealthKitDataSource: HealthDataSourceProtocol {
+    public actor AppleHealthKitDataSource: HealthDataSourceProtocol, HealthWorkoutDeletionSourceProtocol {
         public let sourceKind: DataSourceKind = .appleHealth
         private let backend: any HealthKitBackendProtocol
         private let calendar: Calendar
@@ -90,6 +90,16 @@
             }
 
             return snapshots
+        }
+
+        public func deleteBioCoachWorkout(id: UUID) async throws -> Bool {
+            guard let sourceBundleIdentifier = Bundle.main.bundleIdentifier else {
+                throw HealthSyncError.queryFailed("Could not identify the Bio-Coach HealthKit source.")
+            }
+            return try await backend.deleteBioCoachWorkout(
+                id: id,
+                sourceBundleIdentifier: sourceBundleIdentifier
+            )
         }
 
         private func queryDay(

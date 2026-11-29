@@ -1,5 +1,6 @@
 import BioCoachDomain
 import BioCoachPersistence
+import BioCoachSync
 import Foundation
 import SwiftUI
 
@@ -15,36 +16,31 @@ final class TrainingSessionStore: ObservableObject {
     private static let localDraftRepository = FileTrainingDraftRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/active-training-draft.json")
     )
+    private static let localDeletionTombstones = FileWorkoutDeletionTombstoneRepository(
+        file: URL.applicationSupportDirectory.appending(path: "BioCoach/deleted-workouts.json")
+    )
 
     private let coordinator: TrainingSessionCoordinator
+    private let deletionCoordinator: WorkoutHistoryDeletionCoordinator
+    private let healthWorkoutDeleter: any HealthWorkoutDeletionSourceProtocol
+    @Published private(set) var pendingWorkoutDeletionIDs: Set<UUID> = []
 
     init(
         scenario: AppLaunchScenario = .training,
         repository: (any WorkoutSessionRepositoryProtocol)? = nil,
         planRepository: (any TrainingPlanRepositoryProtocol)? = nil,
-        draftRepository: (any TrainingDraftRepositoryProtocol)? = nil
+        draftRepository: (any TrainingDraftRepositoryProtocol)? = nil,
+        deletionTombstones: (any WorkoutDeletionTombstoneStoreProtocol)? = nil,
+        healthWorkoutDeleter: (any HealthWorkoutDeletionSourceProtocol)? = nil
     ) {
-        let resolvedRepo: any WorkoutSessionRepositoryProtocol = if let repository {
-            repository
-        } else if scenario == .empty {
-            Self.localRepository
-        } else {
-            InMemoryWorkoutSessionRepository()
-        }
-        let resolvedPlanRepo: any TrainingPlanRepositoryProtocol = if let planRepository {
-            planRepository
-        } else if scenario == .empty {
-            Self.localPlanRepository
-        } else {
-            InMemoryTrainingPlanRepository()
-        }
-        let resolvedDraftRepo: any TrainingDraftRepositoryProtocol = if let draftRepository {
-            draftRepository
-        } else if scenario == .empty {
-            Self.localDraftRepository
-        } else {
-            InMemoryTrainingDraftRepository()
-        }
+        let resolvedRepo = Self.resolveWorkoutRepository(scenario: scenario, override: repository)
+        let resolvedPlanRepo = Self.resolvePlanRepository(scenario: scenario, override: planRepository)
+        let resolvedDraftRepo = Self.resolveDraftRepository(scenario: scenario, override: draftRepository)
+        let resolvedTombstones = Self.resolveTombstoneStore(scenario: scenario, override: deletionTombstones)
+        let resolvedHealthDeleter = Self.resolveHealthWorkoutDeleter(
+            scenario: scenario,
+            override: healthWorkoutDeleter
+        )
         let initialMode: TrainingScreenMode = switch scenario {
         case .trainingOffline:
             .offline
@@ -59,9 +55,69 @@ final class TrainingSessionStore: ObservableObject {
             planRepository: resolvedPlanRepo,
             draftRepository: resolvedDraftRepo
         )
+        self.healthWorkoutDeleter = resolvedHealthDeleter
+        deletionCoordinator = WorkoutHistoryDeletionCoordinator(
+            sessions: resolvedRepo,
+            tombstones: resolvedTombstones
+        )
         coordinator.onStateWillChange = { [weak self] in
             self?.objectWillChange.send()
         }
+    }
+
+    private static func resolveWorkoutRepository(
+        scenario: AppLaunchScenario,
+        override: (any WorkoutSessionRepositoryProtocol)?
+    ) -> any WorkoutSessionRepositoryProtocol {
+        if let override {
+            return override
+        }
+        return scenario == .empty ? localRepository : InMemoryWorkoutSessionRepository()
+    }
+
+    private static func resolvePlanRepository(
+        scenario: AppLaunchScenario,
+        override: (any TrainingPlanRepositoryProtocol)?
+    ) -> any TrainingPlanRepositoryProtocol {
+        if let override {
+            return override
+        }
+        return scenario == .empty ? localPlanRepository : InMemoryTrainingPlanRepository()
+    }
+
+    private static func resolveDraftRepository(
+        scenario: AppLaunchScenario,
+        override: (any TrainingDraftRepositoryProtocol)?
+    ) -> any TrainingDraftRepositoryProtocol {
+        if let override {
+            return override
+        }
+        return scenario == .empty ? localDraftRepository : InMemoryTrainingDraftRepository()
+    }
+
+    private static func resolveTombstoneStore(
+        scenario: AppLaunchScenario,
+        override: (any WorkoutDeletionTombstoneStoreProtocol)?
+    ) -> any WorkoutDeletionTombstoneStoreProtocol {
+        if let override {
+            return override
+        }
+        return scenario == .empty ? localDeletionTombstones : InMemoryWorkoutDeletionTombstoneStore()
+    }
+
+    private static func resolveHealthWorkoutDeleter(
+        scenario: AppLaunchScenario,
+        override: (any HealthWorkoutDeletionSourceProtocol)?
+    ) -> any HealthWorkoutDeletionSourceProtocol {
+        if let override {
+            return override
+        }
+        guard scenario == .empty else { return FakeHealthWorkoutDeletionSource() }
+        #if canImport(HealthKit)
+            return AppleHealthKitDataSource()
+        #else
+            return FakeHealthWorkoutDeletionSource()
+        #endif
     }
 
     var state: TrainingSessionState {
@@ -79,11 +135,57 @@ final class TrainingSessionStore: ObservableObject {
 
     func loadHistory(starterRecommendation: TrainingRecommendation? = nil) async {
         await coordinator.loadHistory()
+        await retryPendingWorkoutDeletions()
         guard !coordinator.state.draft.isActive, let starterRecommendation else { return }
         var updated = coordinator.state
         updated.recommendation = starterRecommendation
         updated.isSuggestionKept = false
         coordinator.state = updated
+    }
+
+    func deleteHistoricalWorkout(id: UUID) async {
+        guard !state.isSaving, state.history.contains(where: { $0.id == id }) else { return }
+        state.isSaving = true
+        defer { state.isSaving = false }
+        let deleter = healthWorkoutDeleter
+        do {
+            let progress = try await deletionCoordinator.delete(id: id) { workoutID in
+                try await deleter.deleteBioCoachWorkout(id: workoutID)
+            }
+            if !progress.localDeletionPending {
+                state.history.removeAll { $0.id == id }
+            }
+            if progress.isPending {
+                pendingWorkoutDeletionIDs.insert(id)
+                state.refreshNotice = "Workout deletion is pending. Bio-Coach will retry the remaining copy."
+            } else {
+                pendingWorkoutDeletionIDs.remove(id)
+                state.refreshNotice = "Workout deleted from Bio-Coach. "
+                    + "Any Bio-Coach-created Apple Health copy was removed."
+            }
+        } catch {
+            state.refreshNotice = "Workout deletion could not be recorded. Your history is unchanged."
+        }
+    }
+
+    func retryPendingWorkoutDeletions() async {
+        let deleter = healthWorkoutDeleter
+        do {
+            let progress = try await deletionCoordinator.retryPending { workoutID in
+                try await deleter.deleteBioCoachWorkout(id: workoutID)
+            }
+            for item in progress where !item.localDeletionPending {
+                state.history.removeAll { $0.id == item.id }
+            }
+            pendingWorkoutDeletionIDs = Set(progress.filter(\.isPending).map(\.id))
+            if !pendingWorkoutDeletionIDs.isEmpty {
+                state.refreshNotice = "Workout deletion is pending. Bio-Coach will retry the remaining copy."
+            } else if !progress.isEmpty {
+                state.refreshNotice = "Pending workout deletions are complete."
+            }
+        } catch {
+            state.refreshNotice = "Pending workout deletions could not be checked."
+        }
     }
 
     func retry() async {

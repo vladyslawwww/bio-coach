@@ -5,12 +5,28 @@ import SwiftUI
 struct TrainingHistoryView: View {
     @ObservedObject var store: TrainingSessionStore
     @State private var editingSet: HistoricalSetSelection?
+    @State private var deletingSession: WorkoutSession?
 
     var body: some View {
-        if !store.state.history.isEmpty {
+        if !store.state.history.isEmpty || !store.pendingWorkoutDeletionIDs.isEmpty {
             Section("History") {
-                Text("\(store.state.history.count) sessions logged")
-                    .accessibilityIdentifier(AccessibilityID.trainingHistoryCount)
+                if !store.state.history.isEmpty {
+                    Text("\(store.state.history.count) sessions logged")
+                        .accessibilityIdentifier(AccessibilityID.trainingHistoryCount)
+                }
+                if !store.pendingWorkoutDeletionIDs.isEmpty {
+                    Text(
+                        "Deletion is pending. A remaining Apple Health copy "
+                            + "will stay out of training history."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    Button("Retry deletion") {
+                        Task { await store.retryPendingWorkoutDeletions() }
+                    }
+                    .disabled(store.state.isSaving || store.state.isLoading)
+                    .accessibilityIdentifier(AccessibilityID.trainingHistoryRetryDeletionButton)
+                }
                 sessionStatusRows
                 monthlyFeeControl
                 if let cost = store.gymROI.costPerVisit {
@@ -28,6 +44,31 @@ struct TrainingHistoryView: View {
                     sessionID: selection.sessionID,
                     set: selection.set,
                     store: store
+                )
+            }
+            .confirmationDialog(
+                "Delete this workout?",
+                isPresented: Binding(
+                    get: { deletingSession != nil },
+                    set: {
+                        if !$0 {
+                            deletingSession = nil
+                        }
+                    }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Delete from Bio-Coach and Apple Health", role: .destructive) {
+                    guard let session = deletingSession else { return }
+                    Task { await store.deleteHistoricalWorkout(id: session.id) }
+                    deletingSession = nil
+                }
+                .accessibilityIdentifier(AccessibilityID.trainingHistoryConfirmDeleteButton)
+                Button("Cancel", role: .cancel) { deletingSession = nil }
+            } message: {
+                Text(
+                    "This removes the workout from Bio-Coach training history and its Bio-Coach-created "
+                        + "Apple Health record. Other Apple Health workouts stay saved."
                 )
             }
         }
@@ -86,6 +127,12 @@ struct TrainingHistoryView: View {
                 .disabled(store.state.isSaving || store.state.isLoading)
                 .accessibilityIdentifier(AccessibilityID.trainingHistoryEditSetButton)
             }
+            Button("Delete workout", role: .destructive) {
+                deletingSession = session
+            }
+            .font(.caption)
+            .disabled(store.state.isSaving || store.state.isLoading)
+            .accessibilityIdentifier(AccessibilityID.trainingHistoryDeleteWorkoutButton)
         }
     }
 }

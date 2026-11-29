@@ -25,6 +25,9 @@ extension HealthStore {
             ),
             sourceConnectionStore: FileHealthSourceConnectionStore(
                 file: URL.applicationSupportDirectory.appending(path: "BioCoach/source-connections.json")
+            ),
+            workoutDeletionTombstones: FileWorkoutDeletionTombstoneRepository(
+                file: URL.applicationSupportDirectory.appending(path: "BioCoach/deleted-workouts.json")
             )
         )
     }

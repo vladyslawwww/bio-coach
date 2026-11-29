@@ -14,6 +14,7 @@
         func queryActiveEnergy(start: Date, end: Date) async throws -> Double?
         func querySleepSamples(wakeDayStart: Date, calendar: Calendar) async throws -> [SleepSampleInterval]
         func strengthSessions(start: Date, end: Date) async throws -> [WorkoutSession]
+        func deleteBioCoachWorkout(id: UUID, sourceBundleIdentifier: String) async throws -> Bool
         func queryHeartMetrics(start: Date, end: Date) async -> HeartMetrics?
         func queryNutritionSamples(start: Date, end: Date) async -> [NutritionSampleRecord]
     }
@@ -89,6 +90,23 @@
                 end: end,
                 store: healthStore
             )
+        }
+
+        func deleteBioCoachWorkout(id: UUID, sourceBundleIdentifier: String) async throws -> Bool {
+            guard let healthStore else {
+                throw HealthSyncError.healthDataUnavailable
+            }
+            let descriptor = HKSampleQueryDescriptor(
+                predicates: [.workout(HKQuery.predicateForObject(with: id))],
+                sortDescriptors: []
+            )
+            let matches = try await descriptor.result(for: healthStore)
+            guard let workout = matches.first else { return true }
+            guard workout.sourceRevision.source.bundleIdentifier == sourceBundleIdentifier else {
+                return false
+            }
+            try await healthStore.delete([workout])
+            return true
         }
 
         func queryHeartMetrics(start: Date, end: Date) async -> HeartMetrics? {

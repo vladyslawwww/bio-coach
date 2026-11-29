@@ -34,6 +34,9 @@ final class HealthStore {
     /// App-level source connection state. Disconnecting stops new sync; retained records are preserved.
     var sourceConnections: HealthSourceConnectionState
     let sourceConnectionStore: any HealthSourceConnectionStoreProtocol
+    let workoutDeletionTombstones: (any WorkoutDeletionTombstoneStoreProtocol)?
+    var deletedWorkoutIDs: Set<UUID> = []
+    var hasLoadedWorkoutDeletionTombstones: Bool
 
     init(
         dataSource: any HealthDataSourceProtocol,
@@ -48,7 +51,8 @@ final class HealthStore {
         importedHealthRepository: ImportedHealthSnapshotRepository? = nil,
         sourceConnectionStore: any HealthSourceConnectionStoreProtocol =
             InMemoryHealthSourceConnectionStore(),
-        initialSourceConnections: HealthSourceConnectionState = .connected
+        initialSourceConnections: HealthSourceConnectionState = .connected,
+        workoutDeletionTombstones: (any WorkoutDeletionTombstoneStoreProtocol)? = nil
     ) {
         self.dataSource = dataSource
         self.repository = repository
@@ -62,6 +66,8 @@ final class HealthStore {
         manualByDayId = Dictionary(uniqueKeysWithValues: initialManualSnapshots.map { ($0.id, $0) })
         self.sourceConnectionStore = sourceConnectionStore
         sourceConnections = initialSourceConnections
+        self.workoutDeletionTombstones = workoutDeletionTombstones
+        hasLoadedWorkoutDeletionTombstones = workoutDeletionTombstones == nil
         draft = HealthCheckInDraft()
         rebuildSnapshots()
         syncDraftFromPersistedManual()
@@ -162,7 +168,9 @@ final class HealthStore {
     func rebuildSnapshots() {
         let combined = Array(importedByDayId.values) + Array(manualByDayId.values)
         snapshots = HealthSnapshotMerger().merge(
-            combined + Array(fitatuHealthKitByDayId.values) + csvSnapshots
+            combined + Array(fitatuHealthKitByDayId.values) + csvSnapshots,
+            excludingWorkoutIDs: deletedWorkoutIDs,
+            excludingAppleHealthWorkouts: !hasLoadedWorkoutDeletionTombstones
         )
         todaySnapshot = snapshots.first { $0.id == currentDayId }
     }

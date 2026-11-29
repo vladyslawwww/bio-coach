@@ -427,7 +427,10 @@
         "biocoach.training.history.editSetButton",
         "biocoach.training.history.exerciseField",
         "biocoach.training.history.saveSetButton",
-        "biocoach.training.history.cancelEditButton"
+        "biocoach.training.history.cancelEditButton",
+        "biocoach.training.history.deleteWorkoutButton",
+        "biocoach.training.history.confirmDeleteWorkoutButton",
+        "biocoach.training.history.retryWorkoutDeletionButton"
       ],
       "interactiveIDs": [
         "biocoach.training.startButton",
@@ -450,7 +453,10 @@
         "biocoach.training.restRestart",
         "biocoach.training.history.editSetButton",
         "biocoach.training.history.saveSetButton",
-        "biocoach.training.history.cancelEditButton"
+        "biocoach.training.history.cancelEditButton",
+        "biocoach.training.history.deleteWorkoutButton",
+        "biocoach.training.history.confirmDeleteWorkoutButton",
+        "biocoach.training.history.retryWorkoutDeletionButton"
       ],
       "states": [
         {
@@ -581,7 +587,8 @@
             "biocoach.training.overrideButton",
             "biocoach.training.startButton",
             "biocoach.training.startMVSButton",
-            "biocoach.training.history.editSetButton"
+            "biocoach.training.history.editSetButton",
+            "biocoach.training.history.deleteWorkoutButton"
           ],
           "expectation": "Finished gym workout persists to history, shows the monthly fee control and cost per visit, and presents an explainable next-session target."
         },
@@ -1135,6 +1142,22 @@
             "biocoach.training.history.editSetButton"
           ],
           "expectation": "Saving a corrected set updates only its session, refreshes affected future progress, and keeps an active session and other history intact."
+        },
+        {
+          "id": "confirmingWorkoutDeletion",
+          "scenario": "training",
+          "expectedVisible": [
+            "biocoach.training.history.confirmDeleteWorkoutButton"
+          ],
+          "expectation": "The confirmation names Bio-Coach training history and the Bio-Coach-created Apple Health copy; cancel leaves both intact."
+        },
+        {
+          "id": "workoutDeletionPending",
+          "scenario": "training",
+          "expectedVisible": [
+            "biocoach.training.history.retryWorkoutDeletionButton"
+          ],
+          "expectation": "The local workout stays deleted, failed Apple Health deletion is marked pending, and the tombstone keeps the remaining copy out of history."
         }
       ],
       "transitions": [
@@ -2088,6 +2111,41 @@
           "from": "historicalSetCorrected",
           "action": "tap:biocoach.training.history.editSetButton",
           "to": "editingHistoricalSet",
+          "isReverseState": false
+        },
+        {
+          "id": "confirm-workout-delete",
+          "from": "populated",
+          "action": "tap:biocoach.training.history.deleteWorkoutButton",
+          "to": "confirmingWorkoutDeletion",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-workout-delete",
+          "from": "confirmingWorkoutDeletion",
+          "action": "cancel:deleteWorkout",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "finish-workout-delete-pending",
+          "from": "confirmingWorkoutDeletion",
+          "action": "tap:biocoach.training.history.confirmDeleteWorkoutButton",
+          "to": "workoutDeletionPending",
+          "isReverseState": false
+        },
+        {
+          "id": "retry-workout-delete",
+          "from": "workoutDeletionPending",
+          "action": "tap:biocoach.training.history.retryWorkoutDeletionButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-workout-delete-pending",
+          "from": "workoutDeletionPending",
+          "action": "tap:biocoach.training.history.retryWorkoutDeletionButton",
+          "to": "workoutDeletionPending",
           "isReverseState": false
         }
       ]

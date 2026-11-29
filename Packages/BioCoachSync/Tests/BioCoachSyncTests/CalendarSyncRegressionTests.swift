@@ -238,6 +238,27 @@ struct CalendarSyncRegressionTests {
         #expect(recovered.selectedCalendarIds == Set(["work"]))
     }
 
+    @Test("AC-1: Refresh recovery retains intentionally-empty selection")
+    func refreshPreservesEmptySelectionWhenDenied() async throws {
+        let (source, coordinator) = try await makeCoordinatorWithCustomSelection()
+        let start = utcTime(hour: 7)
+        let end = utcTime(hour: 21)
+        _ = await coordinator.setSelectedCalendars([], startDate: start, endDate: end)
+
+        await source.setStatus(.denied)
+        let denied = await coordinator.refresh(startDate: start, endDate: end)
+        #expect(denied.phase == .denied)
+        #expect(denied.availableCalendars.map(\.id) == ["work", "personal"])
+        #expect(denied.selectedCalendarIds.isEmpty)
+        #expect(denied.busyWindows.isEmpty)
+
+        await source.setStatus(.authorized)
+        let recovered = await coordinator.refresh(startDate: start, endDate: end)
+        #expect(recovered.phase == .ready)
+        #expect(recovered.selectedCalendarIds.isEmpty)
+        #expect(recovered.busyWindows.isEmpty)
+    }
+
     @Test("AC-1: Permission recovery retains intentional-empty selection")
     func permissionRecoveryPreservesEmptySelection() async throws {
         let (source, coordinator) = try await makeCoordinatorWithCustomSelection()

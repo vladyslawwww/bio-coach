@@ -21,11 +21,11 @@ extension CalendarPlanViewModel {
     }
 
     func scheduleManualPlan() async {
-        refreshActiveRequest()
         guard !isRefreshingPlan else {
             feedbackMessage = "Refresh calendars before saving a plan."
             return
         }
+        refreshActiveRequest()
         let start = planner.resolveLocalTime(
             hour: manualStartHour,
             minute: 0,

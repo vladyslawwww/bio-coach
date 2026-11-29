@@ -234,6 +234,9 @@ struct CalendarPlanViewModelTests {
 
     @Test("AC-1: Saving during a suspended refresh does not use the previous recommendation")
     func saveDuringSuspendedRefreshIsBlocked() async throws {
+        let refreshStart = utcTime(on: dayOne, hour: 10)
+        let laterCutoff = utcTime(on: dayOne, hour: 11)
+        let clock = MutableClock(date: refreshStart)
         let workMeeting = try CalendarBusyWindow(
             id: "work-meeting",
             calendarId: "work",
@@ -252,33 +255,30 @@ struct CalendarPlanViewModelTests {
             dataSource: source,
             repository: repository,
             requestTemplate: CalendarPlanRequest.utcDefault(on: dayOne),
-            now: { dayOne },
+            now: { clock.now() },
             timeZoneProvider: { .gmt }
         )
 
         await viewModel.refreshForTabEntry()
-        #expect(
-            viewModel.dayPlan?.gymRecommendation.block?.startDate
-                == utcTime(on: dayOne, hour: 9, minute: 15)
-        )
+        #expect(viewModel.dayPlan?.gymRecommendation.block?.startDate == refreshStart)
 
         await source.armHold(for: ["personal"])
         let toggleTask = Task.detached {
             await viewModel.toggleCalendar(id: "work")
         }
         #expect(await source.waitUntilHeldFetchStarts())
-        #expect(viewModel.isRefreshingPlan)
-        #expect(viewModel.dayPlan == nil)
+        #expect(viewModel.isRefreshingPlan && viewModel.dayPlan == nil)
 
+        clock.set(date: laterCutoff)
         viewModel.manualStartHour = 17
         await viewModel.scheduleManualPlan()
-        await viewModel.scheduleGymRecommendation()
         #expect(try await repository.fetchAll().isEmpty)
+        #expect(viewModel.baseRequest.targetDate == refreshStart)
 
         await source.releaseHeldFetch()
         await toggleTask.value
         #expect(!viewModel.isRefreshingPlan && viewModel.syncState.phase == .ready)
-        #expect(viewModel.dayPlan?.gymRecommendation.block?.startDate == dayOne)
+        #expect(viewModel.dayPlan?.gymRecommendation.block?.startDate == laterCutoff)
 
         await viewModel.scheduleManualPlan()
         let saved = try await repository.fetchAll()

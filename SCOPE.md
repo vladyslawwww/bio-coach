@@ -22,7 +22,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
    - Transparent, deterministic lagged correlation and causal-hypothesis detection (e.g., bedtime after 23:00 -> next-day gym skip rate & RIR degradation).
 
 4. **Local-First Privacy & BYO-Subscription AI Coaching**
-   - Local-first persistence (`SwiftData` + private iCloud `CloudKit` sync).
+   - Local-first persistence with on-device `SwiftData` and direct Watch-to-iPhone workout transfer.
    - Bring Your Own Subscription / Key: on-device Apple Foundation Models, BYOK API keys (Anthropic, OpenAI, Gemini) in Keychain, or `BioCoachMacBridge`.
    - Every core screen, score, and chart works **100% offline without an AI key**.
 

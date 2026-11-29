@@ -31,6 +31,14 @@ struct BioCoachPersistenceTests {
     }
 
     #if canImport(SwiftData)
+        @Test("FAC-3 health snapshots use a per-app on-device store")
+        func healthStoreIsDeviceLocal() throws {
+            let container = try SwiftDataHealthSnapshotRepository.makeDefaultContainer(inMemoryOnly: true)
+            let configuration = try #require(container.configurations.first)
+            #expect(configuration.groupAppContainerIdentifier == nil)
+            #expect(configuration.cloudKitContainerIdentifier == nil)
+        }
+
         @Test("SwiftDataHealthSnapshotRepository reloads records across fresh container")
         func swiftDataUpsertAndReloadAcrossFreshContainer() async throws {
             let storeURL = makeTempStoreURL()
@@ -76,6 +84,11 @@ struct BioCoachPersistenceTests {
             let deleted = try await repo.fetch(id: "2025-10-09")
             #expect(deleted == nil)
             #expect(try await repo.fetchAll().isEmpty)
+
+            try await repo.upsert(updated)
+            let reopened = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let restored = SwiftDataHealthSnapshotRepository(modelContainer: reopened)
+            #expect(try await restored.fetch(id: updated.id) == updated)
         }
 
         @Test("AC-2: SwiftDataHealthSnapshotRepository rolls back failed upsert and delete writes")

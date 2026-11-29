@@ -48,7 +48,15 @@ extension HealthStore {
                 initialImportedSnapshots: scenario.initialSnapshots,
                 initialManualSnapshots: [],
                 initialBannerMessage: scenario.bannerMessage,
-                sourceConnectionStore: InMemoryHealthSourceConnectionStore()
+                sourceConnectionStore: InMemoryHealthSourceConnectionStore(
+                    initialState: scenario == .intakeSourcesMissing || scenario == .intakeSourcesDenied
+                        ? HealthSourceConnectionState(disconnectedSources: [.fitatu])
+                        : .connected
+                ),
+                initialSourceConnections: scenario == .intakeSourcesMissing || scenario ==
+                    .intakeSourcesDenied
+                    ? HealthSourceConnectionState(disconnectedSources: [.fitatu])
+                    : .connected
             )
         }
     #endif

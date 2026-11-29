@@ -33,7 +33,8 @@ struct BioCoachIOSApp: App {
                 NavigationStack {
                     CalendarPlanView(persists: false, startsOffline: launchScenario == .calendarOffline)
                 }
-            case .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete:
+            case .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
+                 .intakeSourcesMissing, .intakeSourcesDenied:
                 intakeScenarioContent(launchScenario)
             default:
                 rootContent()
@@ -47,6 +48,10 @@ struct BioCoachIOSApp: App {
         IntakeGateView(
             profileID: "synthetic-intake-profile",
             store: IntakeDraftStore(file: nil),
+            healthStore: scenario == .intakeSourcesMissing || scenario == .intakeSourcesDenied
+                ? HealthStore.makeForScenario(scenario ?? .intake)
+                : nil,
+            requiresSourceSetup: scenario == .intakeSourcesMissing || scenario == .intakeSourcesDenied,
             initialAnswers: answers,
             isOffline: scenario == .intakeOffline,
             startsWithLoadError: scenario == .intakeError
@@ -78,7 +83,8 @@ struct BioCoachIOSApp: App {
         case .empty, .intake, .intakeOffline, .intakeError, .populated, .lateBedtimeAlert,
              .adhdLowEnergy, .offline, .error, .training, .trainingOffline, .trainingError,
              .calendarPlan, .calendarOffline, .healthEmpty, .healthPopulated,
-             .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError, nil:
+             .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError,
+             .intakeSourcesMissing, .intakeSourcesDenied, nil:
             [:]
         }
     }
@@ -86,10 +92,16 @@ struct BioCoachIOSApp: App {
     @ViewBuilder
     private func rootContent() -> some View {
         if launchScenario == nil {
-            IntakeGateView(profileID: "primary", store: .local) {
+            let healthStore = makeHealthStore()
+            IntakeGateView(
+                profileID: "primary",
+                store: .local,
+                healthStore: healthStore,
+                requiresSourceSetup: true
+            ) {
                 ContentView(
                     initialScenario: .empty,
-                    health: makeHealthStore(),
+                    health: healthStore,
                     loadsDeviceWorkouts: true
                 )
             }

@@ -2947,7 +2947,14 @@
         "biocoach.intake.offlineStatus",
         "biocoach.intake.completedTitle",
         "biocoach.intake.continueButton",
-        "biocoach.intake.retryButton"
+        "biocoach.intake.retryButton",
+        "biocoach.intake.sourcesTitle",
+        "biocoach.intake.sourcesStatus",
+        "biocoach.intake.appleHealthConnect",
+        "biocoach.intake.reviewSettings",
+        "biocoach.intake.fitatuConnect",
+        "biocoach.intake.continueManually",
+        "biocoach.intake.unavailableInsights"
       ],
       "interactiveIDs": [
         "biocoach.intake.answerField",
@@ -2955,9 +2962,82 @@
         "biocoach.intake.editAnswer",
         "biocoach.intake.saveAnswer",
         "biocoach.intake.continueButton",
-        "biocoach.intake.retryButton"
+        "biocoach.intake.retryButton",
+        "biocoach.intake.appleHealthConnect",
+        "biocoach.intake.reviewSettings",
+        "biocoach.intake.fitatuConnect",
+        "biocoach.intake.continueManually"
       ],
       "states": [
+        {
+          "id": "sourceSetupMissing",
+          "scenario": "intakeSourcesMissing",
+          "expectedVisible": [
+            "biocoach.intake.sourcesTitle",
+            "biocoach.intake.appleHealthConnect",
+            "biocoach.intake.fitatuConnect",
+            "biocoach.intake.continueManually"
+          ],
+          "expectation": "Missing source access is identified before intake; the user can connect sources or explicitly continue manually."
+        },
+        {
+          "id": "sourceSetupDenied",
+          "scenario": "intakeSourcesDenied",
+          "expectedVisible": [
+            "biocoach.intake.sourcesTitle",
+            "biocoach.intake.sourcesStatus",
+            "biocoach.intake.appleHealthConnect",
+            "biocoach.intake.reviewSettings",
+            "biocoach.intake.fitatuConnect",
+            "biocoach.intake.continueManually"
+          ],
+          "expectation": "A denied Apple Health permission leaves retry and manual intake available."
+        },
+        {
+          "id": "sourceSetupAppleOnly",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.intake.sourcesTitle",
+            "biocoach.intake.appleHealthConnect",
+            "biocoach.intake.continueManually"
+          ],
+          "expectation": "After Fitatu setup is confirmed, the user can finish Apple Health or continue manually."
+        },
+        {
+          "id": "sourceSetupFitatuOnly",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.intake.sourcesTitle",
+            "biocoach.intake.fitatuConnect",
+            "biocoach.intake.continueManually"
+          ],
+          "expectation": "After Apple Health access is completed, the user can finish Fitatu or continue manually."
+        },
+        {
+          "id": "sourceSetupDeniedAppleOnly",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.intake.sourcesTitle",
+            "biocoach.intake.sourcesStatus",
+            "biocoach.intake.appleHealthConnect",
+            "biocoach.intake.reviewSettings",
+            "biocoach.intake.continueManually"
+          ],
+          "expectation": "Fitatu setup can finish after denial while Apple Health recovery and manual continuation remain available."
+        },
+        {
+          "id": "manualIntake",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.intake.title",
+            "biocoach.intake.unavailableInsights",
+            "biocoach.intake.progress",
+            "biocoach.intake.question",
+            "biocoach.intake.answerField",
+            "biocoach.intake.saveAnswer"
+          ],
+          "expectation": "Choosing manual continuation opens the editable essentials and explains which insights need connected sources."
+        },
         {
           "id": "empty",
           "scenario": "intake",
@@ -3048,6 +3128,118 @@
         }
       ],
       "transitions": [
+        {
+          "id": "continue-manually-with-missing-sources",
+          "from": "sourceSetupMissing",
+          "action": "tap:biocoach.intake.continueManually",
+          "to": "manualIntake",
+          "isReverseState": false
+        },
+        {
+          "id": "continue-manually-after-denial",
+          "from": "sourceSetupDenied",
+          "action": "tap:biocoach.intake.continueManually",
+          "to": "manualIntake",
+          "isReverseState": false
+        },
+        {
+          "id": "retry-apple-health-from-denied",
+          "from": "sourceSetupDenied",
+          "action": "tap:biocoach.intake.appleHealthConnect",
+          "to": "sourceSetupDenied",
+          "isReverseState": false
+        },
+        {
+          "id": "review-apple-health-settings",
+          "from": "sourceSetupDenied",
+          "action": "tap:biocoach.intake.reviewSettings",
+          "to": "sourceSetupDenied",
+          "isReverseState": false
+        },
+        {
+          "id": "mark-fitatu-connected",
+          "from": "sourceSetupMissing",
+          "action": "tap:biocoach.intake.fitatuConnect",
+          "to": "sourceSetupAppleOnly",
+          "isReverseState": false
+        },
+        {
+          "id": "request-apple-health-from-missing",
+          "from": "sourceSetupMissing",
+          "action": "tap:biocoach.intake.appleHealthConnect",
+          "to": "sourceSetupFitatuOnly",
+          "isReverseState": false
+        },
+        {
+          "id": "mark-fitatu-connected-after-denial",
+          "from": "sourceSetupDenied",
+          "action": "tap:biocoach.intake.fitatuConnect",
+          "to": "sourceSetupDeniedAppleOnly",
+          "isReverseState": false
+        },
+        {
+          "id": "connect-final-apple-health-source",
+          "from": "sourceSetupAppleOnly",
+          "action": "tap:biocoach.intake.appleHealthConnect",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "connect-final-fitatu-source",
+          "from": "sourceSetupFitatuOnly",
+          "action": "tap:biocoach.intake.fitatuConnect",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "continue-manually-with-apple-only-missing",
+          "from": "sourceSetupAppleOnly",
+          "action": "tap:biocoach.intake.continueManually",
+          "to": "manualIntake",
+          "isReverseState": false
+        },
+        {
+          "id": "continue-manually-with-fitatu-only-missing",
+          "from": "sourceSetupFitatuOnly",
+          "action": "tap:biocoach.intake.continueManually",
+          "to": "manualIntake",
+          "isReverseState": false
+        },
+        {
+          "id": "retry-apple-health-after-fitatu-setup",
+          "from": "sourceSetupDeniedAppleOnly",
+          "action": "tap:biocoach.intake.appleHealthConnect",
+          "to": "sourceSetupDeniedAppleOnly",
+          "isReverseState": false
+        },
+        {
+          "id": "review-settings-after-fitatu-setup",
+          "from": "sourceSetupDeniedAppleOnly",
+          "action": "tap:biocoach.intake.reviewSettings",
+          "to": "sourceSetupDeniedAppleOnly",
+          "isReverseState": false
+        },
+        {
+          "id": "continue-manually-after-fitatu-denied",
+          "from": "sourceSetupDeniedAppleOnly",
+          "action": "tap:biocoach.intake.continueManually",
+          "to": "manualIntake",
+          "isReverseState": false
+        },
+        {
+          "id": "type-manual-essential",
+          "from": "manualIntake",
+          "action": "tap:biocoach.intake.answerField",
+          "to": "manualIntake",
+          "isReverseState": false
+        },
+        {
+          "id": "save-manual-essential",
+          "from": "manualIntake",
+          "action": "tap:biocoach.intake.saveAnswer",
+          "to": "manualIntake",
+          "isReverseState": false
+        },
         {
           "id": "type-first-answer",
           "from": "empty",

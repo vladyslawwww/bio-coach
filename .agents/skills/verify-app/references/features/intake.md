@@ -18,6 +18,9 @@ Collect the first coach profile through short questions and retain partial answe
 
 ## State proof
 
+- Launch `--biocoach-scenario intakeSourcesMissing` to verify source setup appears before intake and manual continuation remains available.
+- Launch `--biocoach-scenario intakeSourcesDenied` to verify denial keeps manual continuation and Settings recovery available.
+- In a normal first launch, connect Apple Health and Fitatu or choose Continue manually. Manual intake identifies insights that remain unavailable until sources are connected.
 - Launch `--biocoach-scenario intake` for a fresh synthetic draft.
 - Launch `--biocoach-scenario intakePopulated` to verify an earlier synthetic answer and the next unanswered question.
 - Launch `--biocoach-scenario intakeOffline` to verify local capture remains available offline.

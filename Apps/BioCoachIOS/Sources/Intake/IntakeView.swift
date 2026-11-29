@@ -9,6 +9,7 @@ struct IntakeView: View {
     private let profileID: String
     private let store: IntakeDraftStore
     private let isOffline: Bool
+    private let unavailableInsightsMessage: String?
     private let onContinue: () -> Void
 
     init(
@@ -16,12 +17,14 @@ struct IntakeView: View {
         profileID: String,
         store: IntakeDraftStore,
         isOffline: Bool,
+        unavailableInsightsMessage: String? = nil,
         onContinue: @escaping () -> Void
     ) {
         _draft = State(initialValue: draft)
         self.profileID = profileID
         self.store = store
         self.isOffline = isOffline
+        self.unavailableInsightsMessage = unavailableInsightsMessage
         self.onContinue = onContinue
     }
 
@@ -42,6 +45,15 @@ struct IntakeView: View {
                         Label("Saved locally while offline", systemImage: "iphone.and.arrow.right.outward")
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier(AccessibilityID.intakeOfflineStatus)
+                    }
+                }
+                if let unavailableInsightsMessage {
+                    Section {
+                        Label("Some insights are unavailable", systemImage: "info.circle")
+                            .font(.headline)
+                            .accessibilityIdentifier(AccessibilityID.intakeUnavailableInsights)
+                        Text(unavailableInsightsMessage)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 currentStep

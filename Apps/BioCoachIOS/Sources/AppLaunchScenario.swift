@@ -12,6 +12,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case intakeOffline
     case intakeError
     case intakeComplete
+    case intakeSourcesMissing
+    case intakeSourcesDenied
     case populated
     case lateBedtimeAlert
     case adhdLowEnergy
@@ -65,6 +67,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     var isHealthTab: Bool {
         switch self {
         case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
+             .intakeSourcesMissing, .intakeSourcesDenied,
              .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .error,
              .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline:
             false
@@ -80,6 +83,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
             .notDetermined
         case .healthPermissionDenied:
             .sharingDenied
+        case .intakeSourcesDenied:
+            .sharingDenied
         default:
             .requestCompleted
         }
@@ -92,6 +97,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     var bannerMessage: String? {
         switch self {
         case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
+             .intakeSourcesMissing, .intakeSourcesDenied,
              .populated, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
              .healthEmpty, .healthPopulated, .healthPermissionNotDetermined,
              .healthPermissionDenied:
@@ -110,7 +116,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     var initialSnapshots: [DailyHealthSnapshot] {
         switch self {
         case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
-             .error, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
+             .error, .intakeSourcesMissing, .intakeSourcesDenied,
+             .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
              .healthEmpty, .healthPermissionNotDetermined, .healthPermissionDenied,
              .healthError:
             []

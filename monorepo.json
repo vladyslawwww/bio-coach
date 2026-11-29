@@ -77,6 +77,7 @@
         "SwiftData",
         "WidgetKit",
         "ActivityKit",
+        "Charts",
         "AppIntents",
         "OSLog", "FoundationModels", "EventKit", "Security"],
       "requiresUnitTests": false

@@ -52,7 +52,11 @@ struct DashboardView: View {
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
                 case .insights:
-                    DashboardInsightsView(showsSampleData: scenario != .empty, finding: finding)
+                    DashboardInsightsView(
+                        showsSampleData: scenario != .empty,
+                        finding: finding,
+                        snapshots: snapshots
+                    )
                 case .coach:
                     DailyCoachView(
                         brief: OfflineDailyCoach().brief(scores: scores, finding: finding),

@@ -5,10 +5,12 @@ struct DashboardInsightsView: View {
     @Environment(\.dismiss) private var dismiss
     let showsSampleData: Bool
     let finding: CorrelationFinding?
+    let snapshots: [DailyHealthSnapshot]
 
     var body: some View {
         NavigationStack {
             List {
+                ScoreTrendView(snapshots: snapshots)
                 Section("Observed Patterns") {
                     if showsSampleData {
                         Text("Sample data")

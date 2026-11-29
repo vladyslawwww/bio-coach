@@ -6,7 +6,8 @@ struct IntakeGateView<Content: View>: View {
     private let store: IntakeDraftStore
     private let healthStore: HealthStore?
     private let requiresSourceSetup: Bool
-    private let content: Content
+    private let content: (StarterWeek?) -> Content
+    private let starterWeekRepository: any StarterWeekRepositoryProtocol
     private let initialAnswers: [IntakeQuestion: String]
     private let isOffline: Bool
     private let startsWithLoadError: Bool
@@ -15,31 +16,35 @@ struct IntakeGateView<Content: View>: View {
     @State private var loadFailed = false
     @State private var sourceStateLoaded = false
     @State private var unavailableInsightsMessage: String?
+    @State private var starterWeek: StarterWeek?
+    @State private var starterWeekSaveFailed = false
 
     init(
         profileID: String,
         store: IntakeDraftStore,
         healthStore: HealthStore? = nil,
         requiresSourceSetup: Bool = false,
+        starterWeekRepository: any StarterWeekRepositoryProtocol = FileStarterWeekRepository.local,
         initialAnswers: [IntakeQuestion: String] = [:],
         isOffline: Bool = false,
         startsWithLoadError: Bool = false,
-        @ViewBuilder content: () -> Content
+        @ViewBuilder content: @escaping (StarterWeek?) -> Content
     ) {
         self.profileID = profileID
         self.store = store
         self.healthStore = healthStore
         self.requiresSourceSetup = requiresSourceSetup
+        self.starterWeekRepository = starterWeekRepository
         self.initialAnswers = initialAnswers
         self.isOffline = isOffline
         self.startsWithLoadError = startsWithLoadError
-        self.content = content()
+        self.content = content
     }
 
     var body: some View {
         Group {
             if didContinue || draft?.hasContinued == true {
-                content
+                content(starterWeek)
             } else if requiresSourceSetup, !sourceStateLoaded {
                 ProgressView("Checking connected sources")
             } else if requiresSourceSetup, unavailableInsightsMessage == nil, hasMissingSources {
@@ -59,9 +64,10 @@ struct IntakeGateView<Content: View>: View {
                     profileID: profileID,
                     store: store,
                     isOffline: isOffline,
-                    unavailableInsightsMessage: unavailableInsightsMessage
-                ) {
-                    didContinue = true
+                    unavailableInsightsMessage: unavailableInsightsMessage,
+                    continuationFailed: $starterWeekSaveFailed
+                ) { completedDraft in
+                    saveStarterWeek(from: completedDraft)
                 }
             } else if loadFailed {
                 ContentUnavailableView {
@@ -119,9 +125,33 @@ struct IntakeGateView<Content: View>: View {
                     try await store.save(answer, for: question, profileID: profileID)
                 }
                 draft = try await store.load(profileID: profileID)
+                if draft?.hasContinued == true {
+                    starterWeek = try await starterWeekRepository.load(profileID: profileID)
+                    if starterWeek == nil, let draft, draft.isComplete {
+                        let generated = try StarterWeekGenerator().generate(answers: draft.answers)
+                        try await starterWeekRepository.save(generated, profileID: profileID)
+                        starterWeek = generated
+                    }
+                }
                 loadFailed = false
             } catch {
                 loadFailed = true
+            }
+        }
+    }
+
+    private func saveStarterWeek(from completedDraft: IntakeDraft) {
+        Task {
+            do {
+                starterWeekSaveFailed = false
+                let generated = try StarterWeekGenerator().generate(answers: completedDraft.answers)
+                try await starterWeekRepository.save(generated, profileID: profileID)
+                try await store.complete(profileID: profileID)
+                starterWeek = generated
+                starterWeekSaveFailed = false
+                didContinue = true
+            } catch {
+                starterWeekSaveFailed = true
             }
         }
     }

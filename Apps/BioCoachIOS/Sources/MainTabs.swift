@@ -1,4 +1,5 @@
 import BioCoachDomain
+import BioCoachPersistence
 import BioCoachSync
 import SwiftUI
 
@@ -11,16 +12,24 @@ struct ContentView: View {
     @State private var scenario: AppLaunchScenario
     @State private var health: HealthStore
     @State private var workouts: [WorkoutSession] = []
+    private let starterWeek: StarterWeek?
     @State private var selectedTab: Int
     @State private var showsCheckIn = false
     @State private var hasLoadedWidgetInputs = false
     @State private var workoutRefreshGeneration = 0
     private let loadsDeviceWorkouts: Bool
-    init(initialScenario: AppLaunchScenario, health: HealthStore, loadsDeviceWorkouts: Bool) {
+    init(
+        initialScenario: AppLaunchScenario,
+        health: HealthStore,
+        loadsDeviceWorkouts: Bool,
+        starterWeek: StarterWeek? = nil
+    ) {
         self.loadsDeviceWorkouts = loadsDeviceWorkouts
+        self.starterWeek = starterWeek
         _scenario = State(initialValue: initialScenario)
         _health = State(initialValue: health)
-        _selectedTab = State(initialValue: initialScenario.isHealthTab ? 1 : 0)
+        _selectedTab = State(initialValue: initialScenario
+            .isHealthTab ? 1 : (initialScenario == .starterWeekPlan ? 3 : 0))
     }
 
     private var snapshots: [DailyHealthSnapshot] {
@@ -54,20 +63,32 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            DashboardView(scenario: $scenario, selectedTab: $selectedTab, snapshots: snapshots)
-                .tabItem { Label("Today", systemImage: "gauge") }
-                .tag(0)
+            DashboardView(
+                scenario: $scenario,
+                selectedTab: $selectedTab,
+                snapshots: snapshots,
+                starterWeek: starterWeek
+            )
+            .tabItem { Label("Today", systemImage: "gauge") }
+            .tag(0)
             HealthView(store: health, workouts: workouts, showsCheckIn: $showsCheckIn)
                 .tabItem { Label("Health", systemImage: "heart") }
                 .tag(1)
-            TrainingView(onWorkoutSaved: {
-                Task { await refreshWorkouts() }
-            })
+            TrainingView(
+                starterRecommendation: starterWeek?.nextSession?.recommendation,
+                onWorkoutSaved: { Task { await refreshWorkouts() } }
+            )
             .tabItem { Label("Training", systemImage: "dumbbell") }
             .tag(2)
-            NavigationStack { CalendarPlanView(workouts: snapshots.flatMap(\.workouts)) }
-                .tabItem { Label("Plan", systemImage: "calendar") }
-                .tag(3)
+            NavigationStack {
+                CalendarPlanView(
+                    workouts: snapshots.flatMap(\.workouts),
+                    starterWeek: starterWeek,
+                    onOpenTraining: { selectedTab = 2 }
+                )
+            }
+            .tabItem { Label("Plan", systemImage: "calendar") }
+            .tag(3)
         }
         .onOpenURL(perform: openTodayWidgetLink)
         .task {

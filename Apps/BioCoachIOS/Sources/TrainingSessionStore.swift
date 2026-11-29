@@ -65,8 +65,13 @@ final class TrainingSessionStore: ObservableObject {
         state.gymROI(now: Date(), currencyCode: currencyCode)
     }
 
-    func loadHistory() async {
+    func loadHistory(starterRecommendation: TrainingRecommendation? = nil) async {
         await coordinator.loadHistory()
+        guard !coordinator.state.draft.isActive, let starterRecommendation else { return }
+        var updated = coordinator.state
+        updated.recommendation = starterRecommendation
+        updated.isSuggestionKept = false
+        coordinator.state = updated
     }
 
     func retry() async {

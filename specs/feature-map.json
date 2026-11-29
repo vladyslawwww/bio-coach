@@ -36,7 +36,9 @@
         "biocoach.root.consistency",
         "biocoach.root.readiness",
         "biocoach.root.trainingLink",
-        "biocoach.root.calendarLink"
+        "biocoach.root.calendarLink",
+        "biocoach.starterWeek.label",
+        "biocoach.starterWeek.start"
       ],
       "interactiveIDs": [
         "biocoach.root.coachButton",
@@ -48,7 +50,8 @@
         "biocoach.root.inspectButton",
         "biocoach.root.closeInsightsButton",
         "biocoach.root.trainingLink",
-        "biocoach.root.calendarLink"
+        "biocoach.root.calendarLink",
+        "biocoach.starterWeek.start"
       ],
       "states": [
         {
@@ -212,6 +215,16 @@
           "isTerminal": true
         },
         {
+          "id": "starterWeek",
+          "scenario": "starterWeek",
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.starterWeek.label",
+            "biocoach.starterWeek.start"
+          ],
+          "expectation": "Today shows the synthetic saved starter week and opens its next workout in Training."
+        },
+        {
           "id": "healthOpened",
           "scenario": null,
           "expectedVisible": [],
@@ -220,6 +233,13 @@
         }
       ],
       "transitions": [
+        {
+          "id": "open-starter-week-workout",
+          "from": "starterWeek",
+          "action": "tap:biocoach.starterWeek.start",
+          "to": "trainingOpened",
+          "isReverseState": false
+        },
         {
           "id": "checkin-empty",
           "from": "empty",
@@ -1914,6 +1934,9 @@
       "featureDoc": ".agents/skills/verify-app/references/features/calendar.md",
       "accessibilityIDs": [
         "biocoach.calendar.title",
+        "biocoach.starterWeek.label",
+        "biocoach.starterWeek.session",
+        "biocoach.starterWeek.start",
         "biocoach.calendar.connect",
         "biocoach.calendar.find",
         "biocoach.calendar.save",
@@ -1926,6 +1949,7 @@
         "biocoach.calendar.end"
       ],
       "interactiveIDs": [
+        "biocoach.starterWeek.start",
         "biocoach.calendar.connect",
         "biocoach.calendar.find",
         "biocoach.calendar.save",
@@ -1987,9 +2011,34 @@
             "biocoach.calendar.status"
           ],
           "expectation": "Offline users can still find a local planning window."
+        },
+        {
+          "id": "starterWeek",
+          "scenario": "starterWeekPlan",
+          "expectedVisible": [
+            "biocoach.calendar.title",
+            "biocoach.starterWeek.label",
+            "biocoach.starterWeek.session",
+            "biocoach.starterWeek.start"
+          ],
+          "expectation": "Plan shows the saved intake-based starter week offline and opens its next workout in Training."
+        },
+        {
+          "id": "starterWeekTrainingOpened",
+          "scenario": null,
+          "expectedVisible": [],
+          "expectation": "Opening the next starter workout selects the existing Training workflow.",
+          "isTerminal": true
         }
       ],
       "transitions": [
+        {
+          "id": "open-starter-week-workout",
+          "from": "starterWeek",
+          "action": "tap:biocoach.starterWeek.start",
+          "to": "starterWeekTrainingOpened",
+          "isReverseState": false
+        },
         {
           "id": "find-window",
           "from": "empty",

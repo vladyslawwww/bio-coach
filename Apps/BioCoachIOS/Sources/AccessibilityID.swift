@@ -1,4 +1,7 @@
 enum AccessibilityID {
+    static let starterWeekLabel = "biocoach.starterWeek.label"
+    static let starterWeekSession = "biocoach.starterWeek.session"
+    static let starterWeekStart = "biocoach.starterWeek.start"
     static let intakeTitle = "biocoach.intake.title"
     static let intakeProgress = "biocoach.intake.progress"
     static let intakeQuestion = "biocoach.intake.question"

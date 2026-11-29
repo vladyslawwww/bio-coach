@@ -1,13 +1,19 @@
+import BioCoachDomain
 import BioCoachPersistence
 import SwiftUI
 
 /// Standalone strength training surface: quick start, set capture, history, and next-session target.
 struct TrainingView: View {
     @StateObject private var store: TrainingSessionStore
+    private let starterRecommendation: TrainingRecommendation?
     private let onWorkoutSaved: () -> Void
 
-    init(onWorkoutSaved: @escaping () -> Void = {}) {
+    init(
+        starterRecommendation: TrainingRecommendation? = nil,
+        onWorkoutSaved: @escaping () -> Void = {}
+    ) {
         self.onWorkoutSaved = onWorkoutSaved
+        self.starterRecommendation = starterRecommendation
         _store =
             StateObject(wrappedValue: TrainingSessionStore(scenario: AppLaunchScenario.current() ?? .empty))
     }
@@ -19,7 +25,7 @@ struct TrainingView: View {
                 contentSections
             }
             .navigationTitle("Training")
-            .task { await store.loadHistory() }
+            .task { await store.loadHistory(starterRecommendation: starterRecommendation) }
             .onChange(of: store.state.finishedSession?.id) { _, id in
                 if id != nil {
                     onWorkoutSaved()

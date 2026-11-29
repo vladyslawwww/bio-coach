@@ -6,11 +6,12 @@ struct IntakeView: View {
     @State private var selectedQuestion: IntakeQuestion?
     @State private var answerText = ""
     @State private var saveFailed = false
+    @Binding private var continuationFailed: Bool
     private let profileID: String
     private let store: IntakeDraftStore
     private let isOffline: Bool
     private let unavailableInsightsMessage: String?
-    private let onContinue: () -> Void
+    private let onContinue: (IntakeDraft) -> Void
 
     init(
         draft: IntakeDraft,
@@ -18,13 +19,15 @@ struct IntakeView: View {
         store: IntakeDraftStore,
         isOffline: Bool,
         unavailableInsightsMessage: String? = nil,
-        onContinue: @escaping () -> Void
+        continuationFailed: Binding<Bool> = .constant(false),
+        onContinue: @escaping (IntakeDraft) -> Void
     ) {
         _draft = State(initialValue: draft)
         self.profileID = profileID
         self.store = store
         self.isOffline = isOffline
         self.unavailableInsightsMessage = unavailableInsightsMessage
+        _continuationFailed = continuationFailed
         self.onContinue = onContinue
     }
 
@@ -89,7 +92,8 @@ struct IntakeView: View {
                 .foregroundStyle(.secondary)
             Button("Continue to Today", action: complete)
                 .accessibilityIdentifier(AccessibilityID.intakeContinueButton)
-            Text(saveFailed ? "Could not continue. Please try again." : "")
+            Text(saveFailed || continuationFailed ? "Could not save your starter week. Please try again." :
+                "")
         }
     }
 
@@ -100,14 +104,7 @@ struct IntakeView: View {
     }
 
     private func complete() {
-        Task {
-            do {
-                try await store.complete(profileID: profileID)
-                onContinue()
-            } catch {
-                saveFailed = true
-            }
-        }
+        onContinue(draft)
     }
 
     private func prepareAnswer() {

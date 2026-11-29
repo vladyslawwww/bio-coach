@@ -1,4 +1,5 @@
 import BioCoachDomain
+import BioCoachPersistence
 import SwiftUI
 
 extension AccessibilityID {
@@ -18,12 +19,22 @@ extension AccessibilityID {
 struct CalendarPlanView: View {
     @StateObject private var planner: CalendarPlanner
     private let workouts: [WorkoutSession]
+    private let starterWeek: StarterWeek?
+    private let onOpenTraining: () -> Void
     @State private var start = Date()
     @State private var end = Date().addingTimeInterval(4 * 3600)
     @State private var activity: PlannedActivityKind = .gym
 
-    init(persists: Bool = true, startsOffline: Bool = false, workouts: [WorkoutSession] = []) {
+    init(
+        persists: Bool = true,
+        startsOffline: Bool = false,
+        workouts: [WorkoutSession] = [],
+        starterWeek: StarterWeek? = nil,
+        onOpenTraining: @escaping () -> Void = {}
+    ) {
         self.workouts = workouts
+        self.starterWeek = starterWeek
+        self.onOpenTraining = onOpenTraining
         _planner = StateObject(wrappedValue: CalendarPlanner(
             persists: persists,
             startsOffline: startsOffline
@@ -35,6 +46,9 @@ struct CalendarPlanView: View {
             Text("Activity Planner")
                 .font(.title2.bold())
                 .accessibilityIdentifier(AccessibilityID.calendarTitle)
+            if let starterWeek {
+                StarterWeekSection(week: starterWeek, showsAllSessions: true, onOpenWorkout: onOpenTraining)
+            }
             calendarsSection
             findWindowSection
             CalendarPlanListSection(planner: planner)

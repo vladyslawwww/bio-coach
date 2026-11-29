@@ -1,12 +1,14 @@
 import BioCoachAnalytics
 import BioCoachCoach
 import BioCoachDomain
+import BioCoachPersistence
 import SwiftUI
 
 struct DashboardView: View {
     @Binding var scenario: AppLaunchScenario
     @Binding var selectedTab: Int
     let snapshots: [DailyHealthSnapshot]
+    let starterWeek: StarterWeek?
 
     @State private var hasCheckedInToday = false
     @State private var activeSheet: DashboardSheet?
@@ -35,6 +37,9 @@ struct DashboardView: View {
                             .accessibilityIdentifier(AccessibilityID.statusBanner)
                     }
                     actionControls
+                    if let starterWeek {
+                        StarterWeekSection(week: starterWeek) { selectedTab = 2 }
+                    }
                     Button("Strength Training") { selectedTab = 2 }
                         .accessibilityIdentifier(AccessibilityID.trainingLink)
                     Button("Plan an Activity") { selectedTab = 3 }

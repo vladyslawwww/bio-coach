@@ -52,14 +52,16 @@ struct BioCoachIOSApp: App {
                 ? HealthStore.makeForScenario(scenario ?? .intake)
                 : nil,
             requiresSourceSetup: scenario == .intakeSourcesMissing || scenario == .intakeSourcesDenied,
+            starterWeekRepository: InMemoryStarterWeekRepository(),
             initialAnswers: answers,
             isOffline: scenario == .intakeOffline,
             startsWithLoadError: scenario == .intakeError
-        ) {
+        ) { starterWeek in
             ContentView(
                 initialScenario: .empty,
                 health: HealthStore.makeForScenario(.empty),
-                loadsDeviceWorkouts: false
+                loadsDeviceWorkouts: false,
+                starterWeek: starterWeek
             )
         }
     }
@@ -84,7 +86,7 @@ struct BioCoachIOSApp: App {
              .adhdLowEnergy, .offline, .error, .training, .trainingOffline, .trainingError,
              .calendarPlan, .calendarOffline, .healthEmpty, .healthPopulated,
              .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError,
-             .intakeSourcesMissing, .intakeSourcesDenied, nil:
+             .intakeSourcesMissing, .intakeSourcesDenied, .starterWeek, .starterWeekPlan, nil:
             [:]
         }
     }
@@ -98,11 +100,12 @@ struct BioCoachIOSApp: App {
                 store: .local,
                 healthStore: healthStore,
                 requiresSourceSetup: true
-            ) {
+            ) { starterWeek in
                 ContentView(
                     initialScenario: .empty,
                     health: healthStore,
-                    loadsDeviceWorkouts: true
+                    loadsDeviceWorkouts: true,
+                    starterWeek: starterWeek
                 )
             }
             .task { watchReceiver.activate() }
@@ -110,9 +113,30 @@ struct BioCoachIOSApp: App {
             ContentView(
                 initialScenario: launchScenario ?? .empty,
                 health: makeHealthStore(),
-                loadsDeviceWorkouts: false
+                loadsDeviceWorkouts: false,
+                starterWeek: syntheticStarterWeek
             )
         }
+    }
+
+    private var syntheticStarterWeek: StarterWeek? {
+        guard launchScenario == .starterWeek || launchScenario == .starterWeekPlan else { return nil }
+        return StarterWeek(sessions: [
+            StarterWeekSession(
+                id: 0,
+                dayLabel: "Monday",
+                focus: "Full body · strength",
+                exerciseName: "Goblet Squat",
+                target: TrainingSetTarget(loadKg: nil, reps: 8, sets: 2)
+            ),
+            StarterWeekSession(
+                id: 1,
+                dayLabel: "Thursday",
+                focus: "Full body · practice",
+                exerciseName: "Dumbbell Row",
+                target: TrainingSetTarget(loadKg: nil, reps: 8, sets: 2)
+            ),
+        ])
     }
 
     private func makeHealthStore() -> HealthStore {

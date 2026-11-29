@@ -7,6 +7,25 @@ let strictConcurrencySettings: [SwiftSetting] = [
     .unsafeFlags(["-warnings-as-errors"], .when(configuration: .debug)),
 ]
 
+#if os(macOS)
+    let macBridgeTargets: [Target] = [
+        .executableTarget(
+            name: "BioCoachMacBridge",
+            dependencies: ["BioCoachCoach"],
+            path: "Apps/BioCoachMacBridge/Sources",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachMacBridgeTests",
+            dependencies: ["BioCoachMacBridge", "BioCoachCoach"],
+            path: "Apps/BioCoachMacBridge/Tests",
+            swiftSettings: strictConcurrencySettings
+        ),
+    ]
+#else
+    let macBridgeTargets: [Target] = []
+#endif
+
 let package = Package(
     name: "BioCoachWorkspace",
     platforms: [
@@ -110,5 +129,5 @@ let package = Package(
             path: "Packages/BioCoachPersistence/Tests/BioCoachPersistenceTests",
             swiftSettings: strictConcurrencySettings
         ),
-    ]
+    ] + macBridgeTargets
 )

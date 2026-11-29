@@ -48,7 +48,14 @@ struct DailyCoachView: View {
                         BYOKView(request: request, offlineBrief: brief)
                     }
                     NavigationLink("Mac Subscription Bridge") {
-                        MacBridgeSettingsView(request: request, offlineBrief: brief)
+                        MacBridgeSettingsView(store: MacBridgeStore(
+                            context: request,
+                            localBrief: brief,
+                            coach: MacBridgeCoach(
+                                secrets: KeychainSecretStore.shared,
+                                transport: MacBridgeURLSessionTransport()
+                            )
+                        ))
                     }
                 }
             }

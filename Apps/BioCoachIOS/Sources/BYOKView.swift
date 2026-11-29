@@ -31,7 +31,7 @@ struct BYOKView: View {
     @State private var status: String?
     @State private var brief: CoachingBriefResponse?
     @State private var busy = false
-    private let store = KeychainSecretStore()
+    private let store = KeychainSecretStore.shared
     private let keyID = "openai"
 
     var body: some View {

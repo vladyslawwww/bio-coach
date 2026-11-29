@@ -48,6 +48,16 @@ targets:
         product: BioCoachCoach
       - package: BioCoachWorkspace
         product: BioCoachPersistence
+  BioCoachRestTimerWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Apps/BioCoachIOS/Sources/RestTimerLiveActivity.swift
+      - path: Apps/BioCoachIOS/Sources/RestTimerLiveActivityWidget.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios.RestTimerWidget
+        SKIP_INSTALL: YES
 
   BioCoachWatch:
     type: application

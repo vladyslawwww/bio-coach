@@ -5,8 +5,8 @@ import SwiftUI
 struct TrainingView: View {
     @StateObject private var store: TrainingSessionStore
 
-    init() {
-        _store = StateObject(wrappedValue: TrainingSessionStore(scenario: AppLaunchScenario.current()))
+    init(scenario: AppLaunchScenario = AppLaunchScenario.current()) {
+        _store = StateObject(wrappedValue: TrainingSessionStore(scenario: scenario))
     }
 
     var body: some View {
@@ -16,7 +16,15 @@ struct TrainingView: View {
                 contentSections
             }
             .navigationTitle("Training")
-            .task { await store.loadHistory() }
+            .task {
+                await store.loadHistory()
+                if
+                    AppLaunchScenario.current() == .trainingRestTimer,
+                    !store.state.draft.isActive
+                {
+                    store.startWorkout(isMinimumViableSession: false)
+                }
+            }
         }
     }
 

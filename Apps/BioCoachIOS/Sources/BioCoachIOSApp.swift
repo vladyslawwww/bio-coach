@@ -19,8 +19,8 @@ struct BioCoachIOSApp: App {
     var body: some Scene {
         WindowGroup {
             switch launchScenario {
-            case .training, .trainingOffline, .trainingError:
-                TrainingView()
+            case .training, .trainingOffline, .trainingError, .trainingRestTimer:
+                TrainingView(scenario: launchScenario)
             default:
                 ContentView(initialScenario: launchScenario)
             }

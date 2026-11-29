@@ -14,6 +14,7 @@ final class TrainingSessionStore: ObservableObject {
     )
 
     private let coordinator: TrainingSessionCoordinator
+    private let liveActivity = RestTimerLiveActivity()
 
     init(
         scenario: AppLaunchScenario = .training,
@@ -59,6 +60,10 @@ final class TrainingSessionStore: ObservableObject {
 
     var currencyCode: String {
         Locale.current.currency?.identifier ?? "USD"
+    }
+
+    var restTimerLiveActivityAvailable: Bool {
+        liveActivity.isAvailable
     }
 
     var gymROI: GymMembershipROI {
@@ -123,5 +128,29 @@ final class TrainingSessionStore: ObservableObject {
 
     func updateMonthlyFee(_ fee: Double) async {
         await coordinator.updateMonthlyFee(fee)
+    }
+
+    func startRestTimer(durationSeconds: Int = 90) {
+        coordinator.startRestTimer(durationSeconds: durationSeconds)
+        if let deadline = coordinator.state.restTimer.deadline {
+            Task {
+                await liveActivity.start(
+                    deadline: deadline,
+                    exerciseName: coordinator.state.draft.exerciseName
+                )
+            }
+        }
+    }
+
+    func skipRestTimer() {
+        coordinator.skipRestTimer()
+        Task { await liveActivity.end() }
+    }
+
+    func restartRestTimer() {
+        coordinator.restartRestTimer()
+        if let deadline = coordinator.state.restTimer.deadline {
+            Task { await liveActivity.restart(deadline: deadline) }
+        }
     }
 }

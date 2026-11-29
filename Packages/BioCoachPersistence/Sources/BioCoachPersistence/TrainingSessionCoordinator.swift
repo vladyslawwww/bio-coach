@@ -80,6 +80,24 @@ public final class TrainingSessionCoordinator {
         state.refreshNotice = nil
     }
 
+    public func startRestTimer(durationSeconds: Int = 90) {
+        guard state.draft.isActive else {
+            return
+        }
+        state.restTimer.start(now: now(), durationSeconds: durationSeconds)
+    }
+
+    public func skipRestTimer() {
+        state.restTimer.skip()
+    }
+
+    public func restartRestTimer() {
+        guard state.draft.isActive else {
+            return
+        }
+        state.restTimer.restart(now: now())
+    }
+
     public func logSet() {
         guard !state.isSaving else {
             return
@@ -119,6 +137,7 @@ public final class TrainingSessionCoordinator {
             return
         }
         state.draft.discard()
+        state.restTimer.skip()
         state.finishedSession = nil
         state.validationMessage = nil
         state.refreshNotice = nil
@@ -148,6 +167,7 @@ public final class TrainingSessionCoordinator {
             state.validationMessage = "Could not save the session. Your sets are still here."
             return
         }
+        state.restTimer.skip()
         await completeCommittedSession(session)
     }
 

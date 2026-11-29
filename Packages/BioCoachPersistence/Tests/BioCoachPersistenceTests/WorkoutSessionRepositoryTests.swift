@@ -101,11 +101,12 @@ struct WorkoutSessionRepositoryTests {
             recommendation: TrainingRecommendation(
                 exerciseName: "Back Squat",
                 action: .deload,
-                target: TrainingSetTarget(loadKg: 90, reps: 8, sets: 2),
+                target: TrainingSetTarget(loadKg: 90, reps: 8, sets: 1),
                 explanation: "Deload for recovery.",
                 basedOnSessionCount: 1
             ),
-            isSuggestionKept: true
+            isSuggestionKept: true,
+            monthlyFee: 140
         )
 
         let writer = FileTrainingPlanRepository(file: file)

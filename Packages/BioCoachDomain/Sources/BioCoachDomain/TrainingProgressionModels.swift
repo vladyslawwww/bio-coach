@@ -90,28 +90,49 @@ public struct TrainingRecommendation: Codable, Equatable, Sendable {
     }
 }
 
-/// Persisted next-session plan retained across screen re-entry until a new workout replaces it.
+/// Persisted next-session plan and gym fee settings retained across screen re-entry.
 public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
     public let lastSessionID: UUID?
     public let feedback: TrainingRecoveryFeedback
-    public let recommendation: TrainingRecommendation
+    public let recommendation: TrainingRecommendation?
     public let isSuggestionKept: Bool
+    public let monthlyFee: Double
+
+    private enum CodingKeys: String, CodingKey {
+        case lastSessionID
+        case feedback
+        case recommendation
+        case isSuggestionKept
+        case monthlyFee
+    }
 
     public init(
         lastSessionID: UUID?,
         feedback: TrainingRecoveryFeedback,
-        recommendation: TrainingRecommendation,
-        isSuggestionKept: Bool = false
+        recommendation: TrainingRecommendation?,
+        isSuggestionKept: Bool = false,
+        monthlyFee: Double = 0
     ) {
         self.lastSessionID = lastSessionID
         self.feedback = feedback
         self.recommendation = recommendation
         self.isSuggestionKept = isSuggestionKept
+        self.monthlyFee = monthlyFee.isFinite ? max(0, monthlyFee) : 0
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        lastSessionID = try container.decodeIfPresent(UUID.self, forKey: .lastSessionID)
+        feedback = try container.decode(TrainingRecoveryFeedback.self, forKey: .feedback)
+        recommendation = try container.decodeIfPresent(TrainingRecommendation.self, forKey: .recommendation)
+        isSuggestionKept = try container.decodeIfPresent(Bool.self, forKey: .isSuggestionKept) ?? false
+        let decodedFee = try container.decodeIfPresent(Double.self, forKey: .monthlyFee) ?? 0
+        monthlyFee = decodedFee.isFinite ? max(0, decodedFee) : 0
     }
 }
 
 public extension GymMembershipROI {
-    /// Counts completed sessions inside the half-open interval `[period.start, period.end)`
+    /// Counts completed gym visits inside the half-open interval `[period.start, period.end)`
     /// and derives cost per visit.
     static func from(
         sessions: [WorkoutSession],
@@ -120,7 +141,7 @@ public extension GymMembershipROI {
         period: DateInterval
     ) -> GymMembershipROI {
         let visits = sessions.count(where: { session in
-            session.startedAt >= period.start && session.startedAt < period.end
+            session.isGymVisit && session.startedAt >= period.start && session.startedAt < period.end
         })
         return GymMembershipROI(
             monthlyFee: monthlyFee,

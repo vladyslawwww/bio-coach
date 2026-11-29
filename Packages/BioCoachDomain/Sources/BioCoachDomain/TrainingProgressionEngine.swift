@@ -25,13 +25,18 @@ public enum TrainingProgressionEngine {
             session.sets.contains { $0.exerciseName == name }
         }
         let baseSets = isMinimumViableSession ? minimumViableSetCount : workingSetCount
-        guard let lastSet = matching.last?.sets.last(where: { $0.exerciseName == name }) else {
+        guard let latestSession = matching.last else {
+            return calibrationRecommendation(exerciseName: name, sets: baseSets)
+        }
+        let matchingSets = latestSession.sets.filter { $0.exerciseName == name }
+        guard let lastSet = matchingSets.last else {
             return calibrationRecommendation(exerciseName: name, sets: baseSets)
         }
         let context = Context(
             lastSet: lastSet,
             exerciseName: name,
             sets: baseSets,
+            loggedSetCount: matchingSets.count,
             sessionCount: matching.count
         )
         return recoveryRecommendation(context: context, feedback: feedback)
@@ -42,6 +47,7 @@ public enum TrainingProgressionEngine {
         let lastSet: ExerciseSetLog
         let exerciseName: String
         let sets: Int
+        let loggedSetCount: Int
         let sessionCount: Int
 
         var summary: String {
@@ -83,7 +89,7 @@ public enum TrainingProgressionEngine {
         guard feedback.isLowRecovery else {
             return nil
         }
-        let reducedSets = max(1, context.sets - 1)
+        let reducedSets = max(1, min(context.sets, context.loggedSetCount) - 1)
         if feedback.isSevereRecoveryDeficit {
             let explanation = "Recovery is clearly low. Use about 90 percent of the last load for "
                 + "\(reducedSets) set(s), then rebuild from there."
@@ -98,8 +104,11 @@ public enum TrainingProgressionEngine {
                 explanation: explanation
             )
         }
-        let explanation = "Soreness or low energy is elevated. Keep the load and drop to "
-            + "\(reducedSets) set(s) to protect recovery."
+        let volumeGuidance = reducedSets < context.loggedSetCount
+            ? "drop to \(reducedSets) set(s)"
+            : "hold at \(reducedSets) set"
+        let explanation = "Soreness or low energy is elevated. Keep the load and \(volumeGuidance) "
+            + "to protect recovery."
         return make(
             context: context,
             action: .reduceVolume,

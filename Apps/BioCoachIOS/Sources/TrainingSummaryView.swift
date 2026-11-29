@@ -38,13 +38,13 @@ struct TrainingSummaryView: View {
                     Task { await store.keepSuggestion() }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(store.state.isSaving)
+                .disabled(store.state.isSaving || store.state.isLoading)
                 .accessibilityIdentifier(AccessibilityID.trainingKeepSuggestionButton)
                 Button("Override") {
                     store.beginOverride()
                 }
                 .buttonStyle(.bordered)
-                .disabled(store.state.isSaving)
+                .disabled(store.state.isSaving || store.state.isLoading)
                 .accessibilityIdentifier(AccessibilityID.trainingOverrideButton)
             }
         }

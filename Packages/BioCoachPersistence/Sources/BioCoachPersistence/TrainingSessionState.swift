@@ -18,6 +18,7 @@ public struct TrainingSessionState: Equatable, Sendable {
     public var overrideDraft: TrainingOverrideDraft
     public var isOverriding: Bool
     public var isSuggestionKept: Bool
+    public var isLoading: Bool
     public var isSaving: Bool
     public var validationMessage: String?
     public var refreshNotice: String?
@@ -34,6 +35,7 @@ public struct TrainingSessionState: Equatable, Sendable {
         overrideDraft: TrainingOverrideDraft = TrainingOverrideDraft(),
         isOverriding: Bool = false,
         isSuggestionKept: Bool = false,
+        isLoading: Bool = false,
         isSaving: Bool = false,
         validationMessage: String? = nil,
         refreshNotice: String? = nil,
@@ -49,6 +51,7 @@ public struct TrainingSessionState: Equatable, Sendable {
         self.overrideDraft = overrideDraft
         self.isOverriding = isOverriding
         self.isSuggestionKept = isSuggestionKept
+        self.isLoading = isLoading
         self.isSaving = isSaving
         self.validationMessage = validationMessage
         self.refreshNotice = refreshNotice

@@ -11,6 +11,8 @@ public final class TrainingSessionCoordinator {
 
     public var onStateWillChange: (() -> Void)?
 
+    public internal(set) var hasLoadedHistory = false
+
     let repository: any WorkoutSessionRepositoryProtocol
     let planRepository: any TrainingPlanRepositoryProtocol
     let logger = Logger(subsystem: "dev.biocoach.persistence", category: "training")
@@ -18,6 +20,7 @@ public final class TrainingSessionCoordinator {
     private let makeID: @Sendable () -> UUID
     private var startedAt: Date
     private var sessionID: UUID
+    var loadTask: Task<Void, Never>?
     var suspendedPlan: TrainingPlanSnapshot?
 
     public init(
@@ -36,32 +39,11 @@ public final class TrainingSessionCoordinator {
         sessionID = makeID()
     }
 
-    public func loadHistory() async {
-        guard state.mode != .error, !state.isSaving else {
-            return
-        }
-        do {
-            state.history = try await repository.fetchAll()
-            state.refreshNotice = nil
-            await restoreOrRefreshPlan()
-        } catch {
-            logger.error("Training history load failed: \(error.localizedDescription, privacy: .public)")
-            state.mode = .error
-        }
-    }
-
-    public func retry() async {
-        guard !state.isSaving else {
-            return
-        }
-        state.mode = .live
-        state.recommendation = nil
-        state.refreshNotice = nil
-        await loadHistory()
-    }
-
-    public func startWorkout(isMinimumViableSession: Bool) {
-        guard !state.isSaving else {
+    public func startWorkout(
+        isMinimumViableSession: Bool,
+        isGymVisit: Bool = true
+    ) {
+        guard state.mode != .error, !state.isSaving, !state.isLoading, !state.draft.isActive else {
             return
         }
         let chosen = state.recommendation
@@ -70,12 +52,17 @@ public final class TrainingSessionCoordinator {
                 lastSessionID: state.history.last?.id,
                 feedback: state.feedback,
                 recommendation: chosen,
-                isSuggestionKept: state.isSuggestionKept
+                isSuggestionKept: state.isSuggestionKept,
+                monthlyFee: state.monthlyFee
             )
         }
         sessionID = makeID()
         startedAt = now()
-        state.draft.start(isMinimumViableSession: isMinimumViableSession, applying: chosen)
+        state.draft.start(
+            isMinimumViableSession: isMinimumViableSession,
+            isGymVisit: isGymVisit,
+            applying: chosen
+        )
         state.finishedSession = nil
         state.recommendation = nil
         state.isSuggestionKept = false
@@ -142,6 +129,7 @@ public final class TrainingSessionCoordinator {
             durationMinutes: max(1, Int(now().timeIntervalSince(startedAt) / 60)),
             sets: state.draft.sets,
             isMinimumViableSession: state.draft.isMinimumViableSession,
+            isGymVisit: state.draft.isGymVisit,
             source: .manualEntry
         )
         do {

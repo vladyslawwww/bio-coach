@@ -3,6 +3,7 @@ extension AccessibilityID {
     static let trainingStartButton = "biocoach.training.startButton"
     static let trainingStartMVSButton = "biocoach.training.startMVSButton"
     static let trainingActiveTarget = "biocoach.training.activeTarget"
+    static let trainingGymVisitToggle = "biocoach.training.gymVisitToggle"
     static let trainingEditingBanner = "biocoach.training.editingBanner"
     static let trainingExerciseField = "biocoach.training.exerciseField"
     static let trainingLoadStepper = "biocoach.training.loadStepper"

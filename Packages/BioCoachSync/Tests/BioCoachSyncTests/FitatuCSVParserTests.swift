@@ -124,6 +124,18 @@ struct FitatuCSVParserTests {
         #expect(tsvDay.nutrition.carbsGrams == 0.0)
     }
 
+    @Test("AC-1 accepts the minimum positive nutrition target")
+    func minimumPositiveTarget() throws {
+        let csv = """
+        date,kcal,protein,carbs,fat,target_protein
+        2026-11-28,2000,100,150,60,1
+        """
+        let result = try FitatuCSVParser().parse(csv)
+        #expect(result.rejectedRows.isEmpty)
+        let day = try #require(result.days.first)
+        #expect(day.nutrition.targetProteinGrams == 1)
+    }
+
     @Test("AC-1 & AC-3: Rejects empty files, invalid UTF-8, and missing required columns")
     func rejectsMalformedFilesAtHeaderLevel() {
         let parser = FitatuCSVParser()

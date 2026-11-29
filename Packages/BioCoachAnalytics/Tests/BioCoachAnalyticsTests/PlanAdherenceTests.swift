@@ -21,6 +21,18 @@ struct PlanAdherenceTests {
         #expect(summary.pattern == nil)
     }
 
+    @Test("AC-3 counts a plan completed exactly at the reporting cutoff")
+    func elapsedPlanAtCutoff() {
+        let summary = PlanAdherence.evaluate(
+            plans: [plan(8), plan(9)],
+            workouts: [workout(8)],
+            through: date(9),
+            calendar: utc
+        )
+        #expect(summary.total.planned == 1)
+        #expect(summary.total.completed == 1)
+    }
+
     @Test("AC-3 reports the sample sizes only when both times have enough plans")
     func evidence() {
         let plans = [plan(8), plan(9), plan(10), plan(14), plan(15), plan(16)]

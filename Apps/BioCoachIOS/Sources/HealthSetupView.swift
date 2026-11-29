@@ -6,25 +6,26 @@ struct HealthSetupView: View {
         case fitatu
         case missingData
 
-        var title: String {
-            switch self {
-            case .appleHealth: "Connect Apple Health"
-            case .fitatu: "Link Fitatu"
-            case .missingData: "When metrics are blank"
-            }
-        }
-
-        var instructions: String {
+        var content: (title: String, instructions: String) {
             switch self {
             case .appleHealth:
-                "Choose which workouts, steps, sleep, heart metrics, and nutrition BioCoach can read."
+                (
+                    "Connect Apple Health",
+                    "Choose which workouts, steps, sleep, heart metrics, and nutrition BioCoach can read."
+                )
             case .fitatu:
-                "In Fitatu, open Settings → Linked apps → Apple Health and allow Fitatu to write nutrition. "
-                    + "Pull to refresh in BioCoach after returning."
+                (
+                    "Link Fitatu",
+                    "In Fitatu, open Settings → Linked apps → Apple Health and allow nutrition writes. "
+                        + "Pull to refresh in BioCoach after returning."
+                )
             case .missingData:
-                "A blank metric can mean Apple Health has no record yet or access is limited. "
-                    + "Review BioCoach access in Apple Health. You can enter a check-in or "
-                    + "import a Fitatu CSV anytime from the Health tab."
+                (
+                    "When metrics are blank",
+                    "A blank metric can mean Apple Health has no record yet or access is limited. "
+                        + "Review BioCoach access in Apple Health. You can enter a check-in or "
+                        + "import a Fitatu CSV anytime from the Health tab."
+                )
             }
         }
     }
@@ -42,10 +43,10 @@ struct HealthSetupView: View {
                     Text("Step \(step.rawValue) of 3")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    Text(step.title)
+                    Text(step.content.title)
                         .font(.title.bold())
                         .accessibilityAddTraits(.isHeader)
-                    Text(step.instructions)
+                    Text(step.content.instructions)
                     stepActions
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,16 +75,7 @@ struct HealthSetupView: View {
             if store.authStatus == .notDetermined {
                 Button("Choose Apple Health Access") {
                     requestingAccess = true
-                    authorizationFailed = false
-                    Task {
-                        defer { requestingAccess = false }
-                        do {
-                            try await store.requestAuthorization()
-                            step = .fitatu
-                        } catch {
-                            authorizationFailed = true
-                        }
-                    }
+                    Task { await requestAccess() }
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier(AccessibilityID.healthRequestAuthButton)
@@ -106,6 +98,17 @@ struct HealthSetupView: View {
             Button("Done") { dismiss() }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("biocoach.health.setupDone")
+        }
+    }
+
+    private func requestAccess() async {
+        authorizationFailed = false
+        defer { requestingAccess = false }
+        do {
+            try await store.requestAuthorization()
+            step = .fitatu
+        } catch {
+            authorizationFailed = true
         }
     }
 }

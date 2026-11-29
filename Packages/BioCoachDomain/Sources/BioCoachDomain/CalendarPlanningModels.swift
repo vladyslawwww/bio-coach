@@ -62,11 +62,14 @@ public enum PlannedActivityKind: String, Codable, Equatable, Sendable, CaseItera
 
 /// A scheduled block of activity placed into a calendar day.
 public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
+    public static let bioCoachOwnershipPrefix = "Bio-Coach-Plan:"
+
     public let id: UUID
     public let activityKind: PlannedActivityKind
     public let startDate: Date
     public let endDate: Date
     public let calendarEventId: String?
+    public let targetCalendarId: String?
     public let createdAt: Date
 
     public init(
@@ -75,6 +78,7 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         startDate: Date,
         endDate: Date,
         calendarEventId: String? = nil,
+        targetCalendarId: String? = nil,
         createdAt: Date = Date(timeIntervalSince1970: 0)
     ) {
         self.id = id
@@ -82,10 +86,59 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         self.startDate = startDate
         self.endDate = max(startDate, endDate)
         self.calendarEventId = calendarEventId
+        self.targetCalendarId = targetCalendarId
         self.createdAt = createdAt
     }
 
     public var durationMinutes: Int {
         Int(max(0, endDate.timeIntervalSince(startDate) / 60.0))
+    }
+
+    public var ownershipTag: String {
+        "\(Self.bioCoachOwnershipPrefix)\(id.uuidString)"
+    }
+
+    public var calendarEventTitle: String {
+        switch activityKind {
+        case .gym: "Bio-Coach: Gym Session"
+        case .walk: "Bio-Coach: NEAT Walk"
+        case .minimumViableSession: "Bio-Coach: 15-min MVS"
+        }
+    }
+
+    public func convertedToMVS() -> Self {
+        Self(
+            id: id,
+            activityKind: .minimumViableSession,
+            startDate: startDate,
+            endDate: startDate.addingTimeInterval(900),
+            calendarEventId: calendarEventId,
+            targetCalendarId: targetCalendarId,
+            createdAt: createdAt
+        )
+    }
+
+    public func rescheduled(by offset: TimeInterval) -> Self {
+        Self(
+            id: id,
+            activityKind: activityKind,
+            startDate: startDate.addingTimeInterval(offset),
+            endDate: endDate.addingTimeInterval(offset),
+            calendarEventId: calendarEventId,
+            targetCalendarId: targetCalendarId,
+            createdAt: createdAt
+        )
+    }
+
+    public func withCalendarLink(eventId: String?, calendarId: String?) -> Self {
+        Self(
+            id: id,
+            activityKind: activityKind,
+            startDate: startDate,
+            endDate: endDate,
+            calendarEventId: eventId,
+            targetCalendarId: calendarId,
+            createdAt: createdAt
+        )
     }
 }

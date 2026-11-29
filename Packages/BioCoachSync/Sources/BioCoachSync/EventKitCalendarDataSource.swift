@@ -4,8 +4,8 @@ public import Foundation
 #if canImport(EventKit)
     import EventKit
 
-    /// Production EventKit adapter strictly performing read-only calendar queries.
-    public actor EventKitCalendarDataSource: CalendarDataSourceProtocol {
+    /// Production EventKit adapter. Reads busy windows and writes strictly Bio-Coach-owned events.
+    public actor EventKitCalendarDataSource: CalendarDataSourceProtocol, CalendarEventWriterProtocol {
         private let eventStore: EKEventStore
 
         public init() {
@@ -100,6 +100,70 @@ public import Foundation
                     endDate: ekEvent.endDate,
                     isAllDay: ekEvent.isAllDay
                 )
+            }
+        }
+
+        public func saveOwnedEvent(
+            for plan: PlannedActivityBlock,
+            inCalendarId calendarId: String
+        ) async throws -> String {
+            let status = await permissionStatus()
+            guard status == .authorized else { throw CalendarSyncError.permissionDenied }
+            guard let target = eventStore.calendar(withIdentifier: calendarId) else {
+                throw CalendarSyncError.calendarNotFound
+            }
+            guard target.allowsContentModifications else { throw CalendarSyncError.calendarReadOnly }
+            let event = EKEvent(eventStore: eventStore)
+            event.calendar = target
+            event.title = plan.calendarEventTitle
+            event.startDate = plan.startDate
+            event.endDate = plan.endDate
+            event.notes = plan.ownershipTag
+            do {
+                try eventStore.save(event, span: .thisEvent)
+            } catch {
+                throw CalendarSyncError.eventWriteFailed(error.localizedDescription)
+            }
+            guard let identifier = event.eventIdentifier else {
+                throw CalendarSyncError.eventWriteFailed("Missing EventKit identifier after save.")
+            }
+            return identifier
+        }
+
+        public func updateOwnedEvent(for plan: PlannedActivityBlock) async throws {
+            let status = await permissionStatus()
+            guard status == .authorized else { throw CalendarSyncError.permissionDenied }
+            guard
+                let eventId = plan.calendarEventId,
+                let event = eventStore.event(withIdentifier: eventId),
+                (event.notes ?? "").contains(plan.ownershipTag)
+            else {
+                throw CalendarSyncError.unownedEvent
+            }
+            event.title = plan.calendarEventTitle
+            event.startDate = plan.startDate
+            event.endDate = plan.endDate
+            do {
+                try eventStore.save(event, span: .thisEvent)
+            } catch {
+                throw CalendarSyncError.eventWriteFailed(error.localizedDescription)
+            }
+        }
+
+        public func deleteOwnedEvent(eventId: String, planId: UUID) async throws {
+            let status = await permissionStatus()
+            guard status == .authorized else { throw CalendarSyncError.permissionDenied }
+            let expectedTag = "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planId.uuidString)"
+            guard
+                let event = eventStore.event(withIdentifier: eventId),
+                (event.notes ?? "").contains(expectedTag)
+            else {
+                throw CalendarSyncError.unownedEvent
+            }
+            do {
+                try eventStore.remove(event, span: .thisEvent)
+            } catch {
+                throw CalendarSyncError.eventWriteFailed(error.localizedDescription)
             }
         }
     }

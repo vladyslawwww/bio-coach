@@ -33,3 +33,10 @@ import Testing
     let buffered = finder.find(in: window, busy: busy, duration: 900, buffer: 300)
     #expect(buffered == DateInterval(start: start, duration: 900))
 }
+
+@Test func calendarSlotAtWindowEndIsRejected() {
+    let start = Date(timeIntervalSince1970: 0)
+    let window = DateInterval(start: start, duration: 3600)
+    let busy = [DateInterval(start: start, duration: 3600)]
+    #expect(CalendarSlotFinder().find(in: window, busy: busy, duration: 900, buffer: 0) == nil)
+}

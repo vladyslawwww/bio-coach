@@ -105,6 +105,30 @@ struct CalendarSyncTests {
             _ = try await source.requestAccess()
         }
     }
+
+    @Test("AC-1: Busy window boundaries include overlap only at exact query edges")
+    func busyWindowBoundaries() async throws {
+        let window = CalendarBusyWindow(
+            id: "edge",
+            calendarId: "work",
+            title: "Edge",
+            startDate: day,
+            endDate: day.addingTimeInterval(3600)
+        )
+        let source = InMemoryCalendarDataSource(status: .authorized, busyWindows: [window])
+        let atEnd = try await source.fetchBusyWindows(
+            calendarIds: ["work"],
+            startDate: day.addingTimeInterval(3600),
+            endDate: day.addingTimeInterval(7200)
+        )
+        #expect(atEnd.count == 1)
+        let beforeStart = try await source.fetchBusyWindows(
+            calendarIds: ["work"],
+            startDate: day.addingTimeInterval(-3600),
+            endDate: day
+        )
+        #expect(beforeStart.count == 1)
+    }
 }
 
 @Test func calendarPermissionRequestDoesNotOverrideDenial() async throws {

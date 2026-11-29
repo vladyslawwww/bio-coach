@@ -15,9 +15,9 @@ flowchart TD
         BioCoachDomain["BioCoachDomain (15 symbols)"]
     end
     subgraph layer_2_engine["Layer 2: engine"]
-        BioCoachAnalytics["BioCoachAnalytics (3 symbols)"]
+        BioCoachAnalytics["BioCoachAnalytics (4 symbols)"]
         BioCoachPersistence["BioCoachPersistence (4 symbols)"]
-        BioCoachSync["BioCoachSync (7 symbols)"]
+        BioCoachSync["BioCoachSync (8 symbols)"]
     end
     subgraph layer_3_orchestration["Layer 3: orchestration"]
         BioCoachCoach["BioCoachCoach (6 symbols)"]
@@ -57,10 +57,10 @@ flowchart LR
     end
 
     subgraph core["Implemented Swift 6 packages"]
-        BioCoachSync["BioCoachSync: CalendarDataSourceProtocol, CalendarPermissionStatus, CalendarSyncError, EventKitCalendarDataSource (+3 more)"]
+        BioCoachSync["BioCoachSync: CalendarDataSourceProtocol, CalendarEventExporting, CalendarPermissionStatus, CalendarSyncError (+4 more)"]
         BioCoachPersistence["BioCoachPersistence: ActivityPlanConflict, ActivityPlanRepository, HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository"]
         BioCoachDomain["BioCoachDomain: CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores, CorrelationFinding (+11 more)"]
-        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, PillarScoringEngine"]
+        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, PillarScoringEngine, PlanAdherence"]
         BioCoachCoach["BioCoachCoach: CoachBackendKind, CoachProviderProtocol, CoachingBriefRequest, CoachingBriefResponse (+2 more)"]
     end
 
@@ -119,13 +119,13 @@ stateDiagram-v2
 
 | Module | Layer | Internal deps | Public API / App Entrypoint |
 | --- | --- | --- | --- |
-| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `PillarScoringEngine` |
+| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `PillarScoringEngine`, `PlanAdherence` |
 | `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `CoachBackendKind`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `PrivacyRedactor`, `SecretStoreProtocol` |
 | `BioCoachDomain` | `domain` | none | `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `MoodCheckIn`, `PlannedActivityBlock`, `PlannedActivityKind`, `SleepRecord`, `WorkoutSession` |
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
 | `BioCoachPersistence` | `engine` | BioCoachDomain | `ActivityPlanConflict`, `ActivityPlanRepository`, `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository` |
-| `BioCoachSync` | `engine` | BioCoachDomain | `CalendarDataSourceProtocol`, `CalendarPermissionStatus`, `CalendarSyncError`, `EventKitCalendarDataSource`, `HealthDataSourceProtocol`, `HealthSnapshotMerger`, `InMemoryCalendarDataSource` |
+| `BioCoachSync` | `engine` | BioCoachDomain | `CalendarDataSourceProtocol`, `CalendarEventExporting`, `CalendarPermissionStatus`, `CalendarSyncError`, `EventKitCalendarDataSource`, `HealthDataSourceProtocol`, `HealthSnapshotMerger`, `InMemoryCalendarDataSource` |
 | `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `checkProperty`, `shrinkInt` |
 | `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |
 

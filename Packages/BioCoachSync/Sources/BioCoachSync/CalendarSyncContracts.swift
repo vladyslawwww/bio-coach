@@ -15,6 +15,10 @@ public enum CalendarSyncError: Error, LocalizedError, Equatable, Sendable {
     case accessRequestFailed(String)
     case calendarFetchFailed(String)
     case eventFetchFailed(String)
+    case calendarNotWritable
+    case eventIdentifierMissing
+    case alreadyExported
+    case invalidEventDuration
 
     public var errorDescription: String? {
         switch self {
@@ -26,6 +30,14 @@ public enum CalendarSyncError: Error, LocalizedError, Equatable, Sendable {
             "Failed to fetch calendars: \(msg)"
         case let .eventFetchFailed(msg):
             "Failed to fetch calendar events: \(msg)"
+        case .calendarNotWritable:
+            "Choose a writable calendar."
+        case .eventIdentifierMissing:
+            "Calendar could not identify the saved event."
+        case .alreadyExported:
+            "This plan is already on the calendar."
+        case .invalidEventDuration:
+            "Choose an end time after the start time."
         }
     }
 }
@@ -40,6 +52,11 @@ public protocol CalendarDataSourceProtocol: Sendable {
         startDate: Date,
         endDate: Date
     ) async throws -> [CalendarBusyWindow]
+}
+
+/// The calendar write surface accepts only Bio-Coach activity blocks.
+public protocol CalendarEventExporting: Sendable {
+    func createExport(_ plan: PlannedActivityBlock, calendarID: String) async throws -> String
 }
 
 /// Deterministic in-memory calendar fake for tests, offline mode, and DEBUG scenarios.

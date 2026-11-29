@@ -4,19 +4,15 @@ public import Foundation
 #if canImport(EventKit)
     import EventKit
 
-    /// Production EventKit adapter strictly performing read-only calendar queries.
-    public actor EventKitCalendarDataSource: CalendarDataSourceProtocol {
+    /// Production EventKit adapter for busy windows and user-requested exports.
+    public actor EventKitCalendarDataSource: CalendarDataSourceProtocol, CalendarEventExporting {
         private let eventStore: EKEventStore
 
         public init() {
             eventStore = EKEventStore()
         }
 
-        init(eventStore: EKEventStore) {
-            self.eventStore = eventStore
-        }
-
-        public func permissionStatus() async -> CalendarPermissionStatus {
+        public func permissionStatus() -> CalendarPermissionStatus {
             let ekStatus = EKEventStore.authorizationStatus(for: .event)
             switch ekStatus {
             case .authorized, .fullAccess:
@@ -48,8 +44,14 @@ public import Foundation
             }
         }
 
+        public func createExport(_ plan: PlannedActivityBlock, calendarID: String) throws -> String {
+            guard permissionStatus() == .authorized else { throw CalendarSyncError.permissionDenied }
+            return try CalendarEventExporter(store: EventKitExportStore(store: eventStore))
+                .create(plan, calendarID: calendarID)
+        }
+
         public func fetchCalendars() async throws -> [CalendarSourceInfo] {
-            let status = await permissionStatus()
+            let status = permissionStatus()
             guard status == .authorized else {
                 throw CalendarSyncError.permissionDenied
             }
@@ -71,7 +73,7 @@ public import Foundation
             startDate: Date,
             endDate: Date
         ) async throws -> [CalendarBusyWindow] {
-            let status = await permissionStatus()
+            let status = permissionStatus()
             guard status == .authorized else {
                 throw CalendarSyncError.permissionDenied
             }
@@ -101,6 +103,55 @@ public import Foundation
                     isAllDay: ekEvent.isAllDay
                 )
             }
+        }
+    }
+
+    private struct EventKitExportStore: CalendarExportStore {
+        let store: EKEventStore
+
+        func makeEvent(inWritableCalendar calendarID: String) -> EKEvent? {
+            guard
+                let calendar = store.calendar(withIdentifier: calendarID),
+                calendar.allowsContentModifications,
+                calendar.allowedEntityTypes.contains(.event) else { return nil }
+            let event = EKEvent(eventStore: store)
+            event.calendar = calendar
+            event.availability = .busy
+            return event
+        }
+
+        func event(withID id: String) -> EKEvent? {
+            store.event(withIdentifier: id)
+        }
+
+        func save(_ event: EKEvent) throws {
+            try store.save(event, span: .thisEvent, commit: true)
+        }
+
+        func remove(_ event: EKEvent) throws {
+            try store.remove(event, span: .thisEvent, commit: true)
+        }
+    }
+
+    extension EKEvent: CalendarExportEvent {
+        package var exportID: String? {
+            eventIdentifier
+        }
+
+        package var exportCalendarID: String? {
+            calendar?.calendarIdentifier
+        }
+
+        package var allowsExportModification: Bool {
+            calendar?.allowsContentModifications == true && !hasRecurrenceRules && !isDetached
+        }
+
+        package func change(title: String?, start: Date, end: Date) {
+            if let title {
+                self.title = title
+            }
+            startDate = start
+            endDate = end
         }
     }
 #endif

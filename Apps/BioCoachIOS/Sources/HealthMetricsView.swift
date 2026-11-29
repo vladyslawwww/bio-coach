@@ -44,15 +44,15 @@ struct HealthMetricsView: View {
         HStack {
             Text("Nutrition").foregroundStyle(.secondary)
             Spacer()
-            if snapshot?.nutrition?.source == .fitatuViaHealthKit {
-                Text("Fitatu via HealthKit")
+            if let badge = NutritionDisplayFormatter.badgeText(for: snapshot?.nutrition) {
+                Text(badge)
                     .font(.caption2.bold())
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(.tint.opacity(0.2), in: Capsule())
                     .accessibilityIdentifier(AccessibilityID.healthFitatuBadge)
             }
-            Text(formattedNutritionText)
+            Text(NutritionDisplayFormatter.metricsSummary(for: snapshot?.nutrition))
                 .bold()
                 .accessibilityIdentifier(AccessibilityID.healthNutritionMetric)
         }
@@ -68,17 +68,6 @@ struct HealthMetricsView: View {
         let rhrText = rhr.map { String(format: "%.0f bpm RHR", $0) } ?? "— RHR"
         let hrvText = hrv.map { String(format: "%.0f ms HRV", $0) } ?? "— HRV"
         return "\(rhrText) • \(hrvText)"
-    }
-
-    private var formattedNutritionText: String {
-        guard let nutrition = snapshot?.nutrition else {
-            return "—"
-        }
-        let kcal = nutrition.caloriesKcal
-        let protein = Int(nutrition.proteinGrams.rounded())
-        let carbs = Int(nutrition.carbsGrams.rounded())
-        let fat = Int(nutrition.fatGrams.rounded())
-        return "\(kcal) kcal • \(protein)g P • \(carbs)g C • \(fat)g F"
     }
 
     private func metricRow(label: String, value: String) -> some View {

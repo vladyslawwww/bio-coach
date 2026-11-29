@@ -11,11 +11,7 @@ struct HealthCheckInSummaryView: View {
                     .font(.subheadline)
             }
             if let nutrition = record.nutrition, nutrition.source == .manualEntry {
-                let protein = Int(nutrition.proteinGrams.rounded())
-                let carbs = Int(nutrition.carbsGrams.rounded())
-                let fat = Int(nutrition.fatGrams.rounded())
-                let macros = "\(protein)g P • \(carbs)g C • \(fat)g F"
-                Text("Manual: \(nutrition.caloriesKcal) kcal • \(macros)")
+                Text(NutritionDisplayFormatter.manualSummary(for: nutrition))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

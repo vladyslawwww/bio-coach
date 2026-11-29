@@ -5,7 +5,8 @@ import BioCoachSync
 import SwiftUI
 
 enum AccessibilityID {
-    // Root Dashboard
+    // Root Navigation & Dashboard
+    static let healthTab = "biocoach.tab.health"
     static let rootTitle = "biocoach.root.title"
     static let overallScore = "biocoach.root.overallScore"
     static let statusBanner = "biocoach.root.statusBanner"
@@ -50,23 +51,20 @@ struct BioCoachIOSApp: App {
     }
 }
 
-private struct ContentView: View {
+struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var scenario: AppLaunchScenario?
     @State private var selectedTab: Int
     @State private var healthStore: HealthStore
 
-    init(initialScenario: AppLaunchScenario?) {
+    init(
+        initialScenario: AppLaunchScenario?,
+        healthStore: HealthStore? = nil
+    ) {
         _scenario = State(initialValue: initialScenario)
         _selectedTab = State(initialValue: initialScenario?.isHealthTab == true ? 1 : 0)
-        #if DEBUG
-            if let initialScenario {
-                _healthStore = State(initialValue: HealthStore.makeForScenario(initialScenario))
-            } else {
-                _healthStore = State(initialValue: HealthStore.makeLive())
-            }
-        #else
-            _healthStore = State(initialValue: HealthStore.makeLive())
-        #endif
+        let resolvedStore = healthStore ?? HealthStore.makeForLaunch(scenario: initialScenario)
+        _healthStore = State(initialValue: resolvedStore)
     }
 
     var body: some View {
@@ -80,9 +78,22 @@ private struct ContentView: View {
             HealthView(store: healthStore)
                 .tabItem {
                     Label("Health", systemImage: "heart.fill")
+                        .accessibilityIdentifier(AccessibilityID.healthTab)
                 }
                 .tag(1)
         }
+        .task {
+            await hydrateOnLaunch()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                Task { await healthStore.loadOnAppear() }
+            }
+        }
+    }
+
+    func hydrateOnLaunch() async {
+        await healthStore.loadOnAppear()
     }
 }
 

@@ -11,6 +11,7 @@ final class HealthStore {
     var snapshots: [DailyHealthSnapshot] = []
     var todaySnapshot: DailyHealthSnapshot?
     var bannerMessage: String?
+    var validationError: String?
     var isEditingCheckIn: Bool = false
     var isDeleted: Bool = false
     var draft: HealthCheckInDraft
@@ -18,17 +19,20 @@ final class HealthStore {
     let dataSource: any HealthDataSourceProtocol
     let repository: any HealthSnapshotRepositoryProtocol
     let calendar: Calendar
+    let locale: Locale
     let now: @Sendable () -> Date
 
     var importedByDayId: [String: DailyHealthSnapshot]
     var manualByDayId: [String: DailyHealthSnapshot]
     var hasLoadedInitialData = false
+    private(set) var activeDayId: String
     private var deletedManualBackup: DailyHealthSnapshot?
 
     init(
         dataSource: any HealthDataSourceProtocol,
         repository: any HealthSnapshotRepositoryProtocol,
         calendar: Calendar = .current,
+        locale: Locale = .current,
         now: @escaping @Sendable () -> Date = Date.init,
         initialAuthStatus: HealthAuthorizationStatus = .notDetermined,
         initialImportedSnapshots: [DailyHealthSnapshot] = [],
@@ -38,11 +42,16 @@ final class HealthStore {
         self.dataSource = dataSource
         self.repository = repository
         self.calendar = calendar
+        self.locale = locale
         self.now = now
         authStatus = initialAuthStatus
         bannerMessage = initialBannerMessage
         importedByDayId = Dictionary(uniqueKeysWithValues: initialImportedSnapshots.map { ($0.id, $0) })
         manualByDayId = Dictionary(uniqueKeysWithValues: initialManualSnapshots.map { ($0.id, $0) })
+        activeDayId = DailyHealthSnapshot.dayIdentifier(
+            for: calendar.startOfDay(for: now()),
+            calendar: calendar
+        )
         draft = HealthCheckInDraft()
         rebuildSnapshots()
         syncDraftFromPersistedManual()
@@ -68,41 +77,81 @@ final class HealthStore {
         bannerMessage?.contains("Retry") == true
     }
 
+    @discardableResult
+    func reconcileActiveDayIfNeeded() -> Bool {
+        let latestDayId = currentDayId
+        guard latestDayId != activeDayId else {
+            return false
+        }
+        activeDayId = latestDayId
+        isDeleted = false
+        deletedManualBackup = nil
+        isEditingCheckIn = false
+        validationError = nil
+        rebuildSnapshots()
+        syncDraftFromPersistedManual()
+        return true
+    }
+
     func saveCheckIn() async {
-        let manualRecord = draft.makeManualSnapshot(id: currentDayId, day: currentDayStart)
+        let targetDayStart = currentDayStart
+        let targetDayId = DailyHealthSnapshot.dayIdentifier(for: targetDayStart, calendar: calendar)
+        let manualRecord: DailyHealthSnapshot
+        switch draft.buildManualSnapshot(id: targetDayId, day: targetDayStart, locale: locale) {
+        case let .failure(error):
+            validationError = error.message
+            return
+        case let .success(record):
+            validationError = nil
+            manualRecord = record
+        }
         do {
             try await repository.upsert(manualRecord)
-            manualByDayId[currentDayId] = manualRecord
-            deletedManualBackup = nil
-            isEditingCheckIn = false
-            isDeleted = false
-            rebuildSnapshots()
-            syncDraftFromPersistedManual()
+            manualByDayId[targetDayId] = manualRecord
+            if currentDayId == targetDayId {
+                activeDayId = targetDayId
+                deletedManualBackup = nil
+                isEditingCheckIn = false
+                isDeleted = false
+                rebuildSnapshots()
+                syncDraftFromPersistedManual()
+            } else {
+                reconcileActiveDayIfNeeded()
+            }
         } catch {
             bannerMessage = "Failed to save check-in."
         }
     }
 
     func startEditing() {
+        validationError = nil
         syncDraftFromPersistedManual()
         isEditingCheckIn = true
     }
 
     func cancelEditing() {
+        validationError = nil
         syncDraftFromPersistedManual()
         isEditingCheckIn = false
     }
 
     func deleteCheckIn() async {
-        guard let existingManual = manualByDayId[currentDayId] else { return }
+        let targetDayId = currentDayId
+        guard let existingManual = manualByDayId[targetDayId] else { return }
         do {
-            try await repository.delete(id: currentDayId)
-            deletedManualBackup = existingManual
-            manualByDayId.removeValue(forKey: currentDayId)
-            isDeleted = true
-            isEditingCheckIn = false
-            rebuildSnapshots()
-            draft = HealthCheckInDraft()
+            try await repository.delete(id: targetDayId)
+            manualByDayId.removeValue(forKey: targetDayId)
+            if currentDayId == targetDayId {
+                activeDayId = targetDayId
+                deletedManualBackup = existingManual
+                isDeleted = true
+                isEditingCheckIn = false
+                validationError = nil
+                rebuildSnapshots()
+                draft = HealthCheckInDraft()
+            } else {
+                reconcileActiveDayIfNeeded()
+            }
         } catch {
             bannerMessage = "Failed to delete check-in."
         }
@@ -115,6 +164,7 @@ final class HealthStore {
             manualByDayId[backup.id] = backup
             deletedManualBackup = nil
             isDeleted = false
+            validationError = nil
             rebuildSnapshots()
             syncDraftFromPersistedManual()
         } catch {
@@ -129,6 +179,6 @@ final class HealthStore {
     }
 
     func syncDraftFromPersistedManual() {
-        draft = HealthCheckInDraft(from: todayManualRecord)
+        draft = HealthCheckInDraft(from: todayManualRecord, locale: locale)
     }
 }

@@ -7,8 +7,8 @@
     /// nutrition.
     public actor AppleHealthKitDataSource: HealthDataSourceProtocol {
         public let sourceKind: DataSourceKind = .appleHealth
-        private let backend: any HealthKitBackendProtocol
-        private let calendar: Calendar
+        let backend: any HealthKitBackendProtocol
+        let calendar: Calendar
 
         static var readTypes: Set<HKObjectType> {
             [
@@ -29,7 +29,7 @@
             self.calendar = calendar
         }
 
-        init(backend: any HealthKitBackendProtocol, calendar: Calendar = .current) {
+        public init(backend: any HealthKitBackendProtocol, calendar: Calendar = .current) {
             self.backend = backend
             self.calendar = calendar
         }
@@ -39,15 +39,9 @@
                 return .notAvailable
             }
             do {
-                let status = try await backend.authorizationRequestStatus(readTypes: Self.readTypes)
-                switch status {
-                case .unnecessary:
-                    return .requestCompleted
-                case .shouldRequest, .unknown:
-                    return .notDetermined
-                @unknown default:
-                    return .notDetermined
-                }
+                return try await Self.mapAuthorizationStatus(
+                    backend.authorizationRequestStatus(readTypes: Self.readTypes)
+                )
             } catch {
                 return .notDetermined
             }
@@ -68,82 +62,61 @@
             guard backend.isHealthDataAvailable else {
                 return []
             }
+            var snapshots: [DailyHealthSnapshot] = []
+            var failures: [String] = []
+            for window in dayWindows(from: startDate, to: endDate) {
+                let outcome = await queryDay(
+                    dayId: window.dayId,
+                    dayStart: window.start,
+                    dayEnd: window.end
+                )
+                if let snapshot = outcome.snapshot {
+                    snapshots.append(snapshot)
+                }
+                failures.append(contentsOf: outcome.failures)
+            }
+            try throwIfFailed(failures: failures, snapshots: snapshots)
+            return snapshots
+        }
 
+        private struct DayWindow {
+            let dayId: String
+            let start: Date
+            let end: Date
+        }
+
+        private func dayWindows(from startDate: Date, to endDate: Date) -> [DayWindow] {
             var currentDayStart = calendar.startOfDay(for: startDate)
             let lastDayStart = calendar.startOfDay(for: endDate)
-            var snapshots: [DailyHealthSnapshot] = []
-
+            var windows: [DayWindow] = []
             while currentDayStart <= lastDayStart {
                 guard let nextDayStart = calendar.date(byAdding: .day, value: 1, to: currentDayStart) else {
                     break
                 }
                 let dayId = DailyHealthSnapshot.dayIdentifier(for: currentDayStart, calendar: calendar)
-                if let snapshot = await queryDay(
-                    dayId: dayId,
-                    dayStart: currentDayStart,
-                    dayEnd: nextDayStart
-                ) {
-                    snapshots.append(snapshot)
-                }
+                windows.append(DayWindow(dayId: dayId, start: currentDayStart, end: nextDayStart))
                 currentDayStart = nextDayStart
             }
-
-            return snapshots
+            return windows
         }
 
-        private func queryDay(
-            dayId: String,
-            dayStart: Date,
-            dayEnd: Date
-        ) async -> DailyHealthSnapshot? {
-            let steps = await safeOptional { try await backend.queryStepCount(start: dayStart, end: dayEnd) }
-            let energy = await safeOptional {
-                try await backend.queryActiveEnergy(start: dayStart, end: dayEnd)
+        private func throwIfFailed(failures: [String], snapshots: [DailyHealthSnapshot]) throws {
+            guard let firstFailure = failures.first else {
+                return
             }
-            let sleepSamples = await safeSleepSamples(wakeDayStart: dayStart)
-            let sleep = HealthKitSleepQuery.computeSleepRecord(
-                from: sleepSamples,
-                wakeDayStart: dayStart,
-                calendar: calendar
-            )
-            let heart = await backend.queryHeartMetrics(start: dayStart, end: dayEnd)
-            let nutritionSamples = await backend.queryNutritionSamples(start: dayStart, end: dayEnd)
-            let nutrition = HealthKitNutritionQuery.selectPreferredNutrition(from: nutritionSamples)
-
-            let hasAnyMetric = steps != nil || energy != nil || sleep != nil || heart != nil || nutrition !=
-                nil
-            guard hasAnyMetric else {
-                return nil
+            guard !snapshots.isEmpty else {
+                throw HealthSyncError.queryFailed(firstFailure)
             }
-
-            return DailyHealthSnapshot(
-                id: dayId,
-                day: dayStart,
-                steps: steps.map { Int($0.rounded()) } ?? 0,
-                activeEnergyKcal: energy.map { Int($0.rounded()) } ?? 0,
-                sleep: sleep,
-                nutrition: nutrition,
-                mood: nil,
-                workouts: [],
-                heart: heart,
-                hasMeasuredSteps: steps != nil,
-                hasMeasuredActiveEnergy: energy != nil
-            )
+            throw HealthSyncError.partialSyncFailed(snapshots: snapshots, message: firstFailure)
         }
 
-        private func safeOptional(_ query: () async throws -> Double?) async -> Double? {
-            do {
-                return try await query()
-            } catch {
-                return nil
-            }
-        }
-
-        private func safeSleepSamples(wakeDayStart: Date) async -> [SleepSampleInterval] {
-            do {
-                return try await backend.querySleepSamples(wakeDayStart: wakeDayStart, calendar: calendar)
-            } catch {
-                return []
+        private static func mapAuthorizationStatus(
+            _ status: HKAuthorizationRequestStatus
+        ) -> HealthAuthorizationStatus {
+            switch status {
+            case .unnecessary: .requestCompleted
+            case .shouldRequest, .unknown: .notDetermined
+            @unknown default: .notDetermined
             }
         }
     }

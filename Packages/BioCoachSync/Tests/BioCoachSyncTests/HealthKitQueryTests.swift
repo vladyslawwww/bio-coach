@@ -8,14 +8,14 @@ import Testing
 #if canImport(HealthKit)
     import HealthKit
 
-    private final actor StubHealthKitBackend: HealthKitBackendProtocol {
+    final actor StubHealthKitBackend: HealthKitBackendProtocol {
         nonisolated let isHealthDataAvailable: Bool
         private var authRequestStatus: HKAuthorizationRequestStatus
         private var stepResults: [Date: Result<Double?, any Error>]
         private var energyResults: [Date: Result<Double?, any Error>]
         private var sleepResults: [Date: Result<[SleepSampleInterval], any Error>]
-        private var heartResults: [Date: HeartMetrics?]
-        private var nutritionResults: [Date: [NutritionSampleRecord]]
+        private var heartResults: [Date: Result<HeartQueryOutput, any Error>]
+        private var nutritionResults: [Date: Result<NutritionQueryOutput, any Error>]
 
         init(
             isHealthDataAvailable: Bool = true,
@@ -23,8 +23,8 @@ import Testing
             stepResults: [Date: Result<Double?, any Error>] = [:],
             energyResults: [Date: Result<Double?, any Error>] = [:],
             sleepResults: [Date: Result<[SleepSampleInterval], any Error>] = [:],
-            heartResults: [Date: HeartMetrics?] = [:],
-            nutritionResults: [Date: [NutritionSampleRecord]] = [:]
+            heartResults: [Date: Result<HeartQueryOutput, any Error>] = [:],
+            nutritionResults: [Date: Result<NutritionQueryOutput, any Error>] = [:]
         ) {
             self.isHealthDataAvailable = isHealthDataAvailable
             self.authRequestStatus = authRequestStatus
@@ -63,12 +63,14 @@ import Testing
             return try result.get()
         }
 
-        func queryHeartMetrics(start: Date, end _: Date) async -> HeartMetrics? {
-            heartResults[start].flatMap(\.self)
+        func queryHeartMetrics(start: Date, end _: Date) async throws -> HeartQueryOutput {
+            guard let result = heartResults[start] else { return HeartQueryOutput() }
+            return try result.get()
         }
 
-        func queryNutritionSamples(start: Date, end _: Date) async -> [NutritionSampleRecord] {
-            nutritionResults[start] ?? []
+        func queryNutritionSamples(start: Date, end _: Date) async throws -> NutritionQueryOutput {
+            guard let result = nutritionResults[start] else { return NutritionQueryOutput() }
+            return try result.get()
         }
     }
 #endif
@@ -138,42 +140,17 @@ struct HealthKitQueryTests {
         )
     }
 
-    @Test("AC-1: HealthKitNutritionQuery attributes partial Fitatu macros and isolates mixed sources")
-    func nutritionQueryPartialAndMixedSources() throws {
-        let fitatuMacrosOnly = [
-            NutritionSampleRecord(
-                kind: .proteinGrams,
-                value: 145,
-                sourceBundleIdentifier: "com.fitatu.tracker",
-                sourceName: "Fitatu"
-            ),
-            NutritionSampleRecord(
-                kind: .carbsGrams,
-                value: 210,
-                sourceBundleIdentifier: "com.fitatu.tracker",
-                sourceName: "Fitatu"
-            ),
-        ]
-        let partialFitatu = try #require(
-            HealthKitNutritionQuery.selectPreferredNutrition(from: fitatuMacrosOnly)
-        )
-        #expect(partialFitatu.source == .fitatuViaHealthKit)
-        #expect(partialFitatu.caloriesKcal == 0)
-        #expect(partialFitatu.proteinGrams == 145)
-        #expect(partialFitatu.carbsGrams == 210)
-
+    @Test("AC-1: HealthKitNutritionQuery prefers Fitatu on overlapping calories while filling missing fat")
+    func nutritionQueryOverlappingAndNonFitatu() throws {
         let mixedSamples = makeMixedNutritionSamples()
-        let grouped = HealthKitNutritionQuery.aggregateBySource(from: mixedSamples)
-        #expect(grouped.count == 2)
-        let fitatuTotal = try #require(grouped.first { $0.source == .fitatuViaHealthKit })
-        #expect(fitatuTotal.caloriesKcal == 1900)
-        #expect(fitatuTotal.proteinGrams == 155)
-        #expect(fitatuTotal.fatGrams == 0)
-
-        let appleTotal = try #require(grouped.first { $0.source == .appleHealth })
-        #expect(appleTotal.caloriesKcal == 600)
-        #expect(appleTotal.fatGrams == 40)
-        #expect(HealthKitNutritionQuery.selectPreferredNutrition(from: mixedSamples) == fitatuTotal)
+        let selected = try #require(HealthKitNutritionQuery.selectPreferredNutrition(from: mixedSamples))
+        #expect(selected.measuredCaloriesKcal == 1900)
+        #expect(selected.caloriesSource == .fitatuViaHealthKit)
+        #expect(selected.measuredProteinGrams == 155)
+        #expect(selected.measuredCarbsGrams == nil)
+        #expect(selected.measuredFatGrams == 40)
+        #expect(selected.fatSource == .appleHealth)
+        #expect(selected.isMixedSource)
         #expect(HealthKitNutritionQuery.selectPreferredNutrition(from: []) == nil)
     }
 
@@ -220,7 +197,10 @@ struct HealthKitQueryTests {
             let laCalendar = try makeCalendar(identifier: "America/Los_Angeles")
             let instant = Date(timeIntervalSince1970: 1_760_068_800) // 2025-10-09 local in LA
             let dayStart = laCalendar.startOfDay(for: instant)
-            let backend = makePartialBackend(dayStart: dayStart)
+            let backend = makePartialBackend(
+                dayStart: dayStart,
+                energyResult: .failure(HKError(.errorNoData))
+            )
 
             let source = AppleHealthKitDataSource(backend: backend, calendar: laCalendar)
             #expect(await source.authorizationStatus() == .notDetermined)
@@ -237,7 +217,8 @@ struct HealthKitQueryTests {
             #expect(snap.restingHeartRateBpm == 53.0)
             #expect(snap.hrvMilliseconds == nil)
             #expect(snap.nutrition?.source == .fitatuViaHealthKit)
-            #expect(snap.nutrition?.proteinGrams == 140)
+            #expect(snap.nutrition?.measuredProteinGrams == 140)
+            #expect(snap.nutrition?.measuredCaloriesKcal == nil)
         }
 
         @Test("HealthKitHeartQuery preserves partial metrics and returns nil when both absent")
@@ -252,12 +233,15 @@ struct HealthKitQueryTests {
 
 private extension HealthKitQueryTests {
     #if canImport(HealthKit)
-        func makePartialBackend(dayStart: Date) -> StubHealthKitBackend {
+        func makePartialBackend(
+            dayStart: Date,
+            energyResult: Result<Double?, any Error>
+        ) -> StubHealthKitBackend {
             StubHealthKitBackend(
                 isHealthDataAvailable: true,
                 authRequestStatus: .shouldRequest,
                 stepResults: [dayStart: .success(0.0)],
-                energyResults: [dayStart: .failure(HealthSyncError.queryFailed("denied"))],
+                energyResults: [dayStart: energyResult],
                 sleepResults: [
                     dayStart: .success([
                         SleepSampleInterval(
@@ -267,20 +251,35 @@ private extension HealthKitQueryTests {
                         ),
                     ]),
                 ],
-                heartResults: [dayStart: HeartMetrics(restingHeartRateBpm: 53.0, hrvMilliseconds: nil)],
+                heartResults: [
+                    dayStart: .success(
+                        HeartQueryOutput(
+                            metrics: HeartMetrics(restingHeartRateBpm: 53.0, hrvMilliseconds: nil)
+                        )
+                    ),
+                ],
                 nutritionResults: [
-                    dayStart: [
-                        NutritionSampleRecord(
-                            kind: .proteinGrams,
-                            value: 140,
-                            sourceBundleIdentifier: "com.fitatu.tracker",
-                            sourceName: "Fitatu"
-                        ),
-                    ],
+                    dayStart: .success(
+                        NutritionQueryOutput(
+                            samples: [
+                                NutritionSampleRecord(
+                                    kind: .proteinGrams,
+                                    value: 140,
+                                    sourceBundleIdentifier: "com.fitatu.tracker",
+                                    sourceName: "Fitatu"
+                                ),
+                            ]
+                        )
+                    ),
                 ]
             )
         }
     #endif
+
+    func makeDayStart(calendar: Calendar, year: Int, month: Int, day: Int) throws -> Date {
+        let components = DateComponents(year: year, month: month, day: day, hour: 0, minute: 0)
+        return try #require(calendar.date(from: components))
+    }
 
     func makeUTCWakeDay() throws -> (Calendar, Date) {
         var calendar = Calendar(identifier: .gregorian)

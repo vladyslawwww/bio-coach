@@ -4,16 +4,60 @@ import BioCoachSync
 import Foundation
 
 extension HealthStore {
+    static func makeForLaunch(
+        arguments: [String] = ProcessInfo.processInfo.arguments,
+        calendar: Calendar = .current,
+        locale: Locale = .current,
+        now: @escaping @Sendable () -> Date = Date.init,
+        storeURL: URL? = nil,
+        healthKitBackend: (any HealthKitBackendProtocol)? = nil
+    ) -> HealthStore {
+        makeForLaunch(
+            scenario: AppLaunchScenario.current(arguments: arguments),
+            calendar: calendar,
+            locale: locale,
+            now: now,
+            storeURL: storeURL,
+            healthKitBackend: healthKitBackend
+        )
+    }
+
+    static func makeForLaunch(
+        scenario: AppLaunchScenario?,
+        calendar: Calendar = .current,
+        locale: Locale = .current,
+        now: @escaping @Sendable () -> Date = Date.init,
+        storeURL: URL? = nil,
+        healthKitBackend: (any HealthKitBackendProtocol)? = nil
+    ) -> HealthStore {
+        #if DEBUG
+            if let scenario {
+                return makeForScenario(scenario)
+            }
+        #endif
+        return makeLive(
+            calendar: calendar,
+            locale: locale,
+            now: now,
+            storeURL: storeURL,
+            healthKitBackend: healthKitBackend
+        )
+    }
+
     static func makeLive(
         calendar: Calendar = .current,
-        now: @escaping @Sendable () -> Date = Date.init
+        locale: Locale = .current,
+        now: @escaping @Sendable () -> Date = Date.init,
+        storeURL: URL? = nil,
+        healthKitBackend: (any HealthKitBackendProtocol)? = nil
     ) -> HealthStore {
-        let dataSource = makeLiveDataSource(calendar: calendar)
-        let (repository, storageErrorBanner) = makeLiveRepository()
+        let dataSource = makeLiveDataSource(calendar: calendar, backend: healthKitBackend)
+        let (repository, storageErrorBanner) = makeLiveRepository(storeURL: storeURL)
         return HealthStore(
             dataSource: dataSource,
             repository: repository,
             calendar: calendar,
+            locale: locale,
             now: now,
             initialAuthStatus: .notDetermined,
             initialBannerMessage: storageErrorBanner
@@ -43,18 +87,30 @@ extension HealthStore {
         }
     #endif
 
-    private static func makeLiveDataSource(calendar: Calendar) -> any HealthDataSourceProtocol {
+    private static func makeLiveDataSource(
+        calendar: Calendar,
+        backend: (any HealthKitBackendProtocol)?
+    ) -> any HealthDataSourceProtocol {
         #if canImport(HealthKit)
-            AppleHealthKitDataSource(calendar: calendar)
+            if let backend {
+                return AppleHealthKitDataSource(backend: backend, calendar: calendar)
+            }
+            return AppleHealthKitDataSource(calendar: calendar)
         #else
             FakeHealthKitDataSource(initialStatus: .notAvailable)
         #endif
     }
 
-    private static func makeLiveRepository() -> (any HealthSnapshotRepositoryProtocol, String?) {
+    private static func makeLiveRepository(
+        storeURL: URL?
+    ) -> (any HealthSnapshotRepositoryProtocol, String?) {
         #if canImport(SwiftData)
             do {
-                let container = try SwiftDataHealthSnapshotRepository.makeDefaultContainer()
+                let container = if let storeURL {
+                    try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+                } else {
+                    try SwiftDataHealthSnapshotRepository.makeDefaultContainer()
+                }
                 return (SwiftDataHealthSnapshotRepository(modelContainer: container), nil)
             } catch {
                 return (

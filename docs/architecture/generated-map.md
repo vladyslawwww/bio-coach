@@ -17,7 +17,7 @@ flowchart TD
     subgraph layer_2_engine["Layer 2: engine"]
         BioCoachAnalytics["BioCoachAnalytics (2 symbols)"]
         BioCoachPersistence["BioCoachPersistence (4 symbols)"]
-        BioCoachSync["BioCoachSync (6 symbols)"]
+        BioCoachSync["BioCoachSync (12 symbols)"]
     end
     subgraph layer_3_orchestration["Layer 3: orchestration"]
         BioCoachCoach["BioCoachCoach (6 symbols)"]
@@ -57,7 +57,7 @@ flowchart LR
     end
 
     subgraph core["Implemented Swift 6 packages"]
-        BioCoachSync["BioCoachSync: AppleHealthKitDataSource, FakeHealthKitDataSource, HealthAuthorizationStatus, HealthDataSourceProtocol (+2 more)"]
+        BioCoachSync["BioCoachSync: AppleHealthKitDataSource, FakeHealthKitDataSource, HealthAuthorizationStatus, HealthDataSourceProtocol (+8 more)"]
         BioCoachPersistence["BioCoachPersistence: HealthSnapshotEntity, HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository, SwiftDataHealthSnapshotRepository"]
         BioCoachDomain["BioCoachDomain: CoachPillarScores, CorrelationFinding, DailyHealthSnapshot, DailyNutrition (+8 more)"]
         BioCoachAnalytics["BioCoachAnalytics: CausalityCorrelationEngine, PillarScoringEngine"]
@@ -125,7 +125,7 @@ stateDiagram-v2
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
 | `BioCoachPersistence` | `engine` | BioCoachDomain | `HealthSnapshotEntity`, `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository`, `SwiftDataHealthSnapshotRepository` |
-| `BioCoachSync` | `engine` | BioCoachDomain | `AppleHealthKitDataSource`, `FakeHealthKitDataSource`, `HealthAuthorizationStatus`, `HealthDataSourceProtocol`, `HealthSnapshotMerger`, `HealthSyncError` |
+| `BioCoachSync` | `engine` | BioCoachDomain | `AppleHealthKitDataSource`, `FakeHealthKitDataSource`, `HealthAuthorizationStatus`, `HealthDataSourceProtocol`, `HealthKitBackendProtocol`, `HealthSnapshotMerger`, `HealthSyncError`, `HeartQueryOutput`, `NutritionQueryOutput`, `NutritionSampleRecord`, `SleepSampleInterval`, `SleepStageKind` |
 | `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `checkProperty`, `shrinkInt` |
 | `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |
 

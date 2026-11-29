@@ -1,12 +1,12 @@
 import BioCoachDomain
-import Foundation
+public import Foundation
 
 #if canImport(HealthKit)
     import HealthKit
 #endif
 
 /// Platform-agnostic sleep stage classification mirroring HealthKit sleep analysis categories.
-enum SleepStageKind: Equatable, Sendable {
+public enum SleepStageKind: Equatable, Sendable {
     case inBed
     case awake
     case asleepUnspecified
@@ -14,7 +14,7 @@ enum SleepStageKind: Equatable, Sendable {
     case asleepDeep
     case asleepREM
 
-    var isEligibleAsleep: Bool {
+    public var isEligibleAsleep: Bool {
         switch self {
         case .asleepUnspecified, .asleepCore, .asleepDeep, .asleepREM:
             true
@@ -25,21 +25,34 @@ enum SleepStageKind: Equatable, Sendable {
 }
 
 /// Platform-agnostic sleep interval used for deterministic overnight attribution and overlap merging.
-struct SleepSampleInterval: Equatable, Sendable {
-    let startDate: Date
-    let endDate: Date
-    let stage: SleepStageKind
+public struct SleepSampleInterval: Equatable, Sendable {
+    public let startDate: Date
+    public let endDate: Date
+    public let stage: SleepStageKind
+
+    public init(startDate: Date, endDate: Date, stage: SleepStageKind) {
+        self.startDate = startDate
+        self.endDate = endDate
+        self.stage = stage
+    }
 }
 
 enum HealthKitSleepQuery {
-    /// Wake-day attribution window: prior evening 18:00 through wake-day 18:00.
-    /// Forms a disjoint 24-hour partition so overnight sessions crossing midnight stay whole on wake day.
+    /// Wake-day attribution window: prior civil evening 18:00 through wake-day civil 18:00.
+    /// Forms a strictly contiguous, disjoint partition across normal days and DST transitions.
     static func attributionWindow(for wakeDayStart: Date, calendar: Calendar) -> (start: Date, end: Date) {
-        let start = calendar.date(byAdding: .hour, value: -6, to: wakeDayStart)
-            ?? wakeDayStart.addingTimeInterval(-6 * 3600)
-        let end = calendar.date(byAdding: .hour, value: 18, to: wakeDayStart)
-            ?? wakeDayStart.addingTimeInterval(18 * 3600)
+        let normalizedWakeDay = calendar.startOfDay(for: wakeDayStart)
+        let priorDayStart = calendar.date(byAdding: .day, value: -1, to: normalizedWakeDay)
+            ?? normalizedWakeDay.addingTimeInterval(-24 * 3600)
+        let start = civilEighteenHundred(on: priorDayStart, calendar: calendar)
+            ?? normalizedWakeDay.addingTimeInterval(-6 * 3600)
+        let end = civilEighteenHundred(on: normalizedWakeDay, calendar: calendar)
+            ?? normalizedWakeDay.addingTimeInterval(18 * 3600)
         return (start, end)
+    }
+
+    private static func civilEighteenHundred(on dayStart: Date, calendar: Calendar) -> Date? {
+        calendar.date(bySettingHour: 18, minute: 0, second: 0, of: dayStart)
     }
 
     static func computeBedtimeHour(
@@ -112,20 +125,25 @@ enum HealthKitSleepQuery {
             let sleepType = HKCategoryType(.sleepAnalysis)
             let window = attributionWindow(for: wakeDayStart, calendar: calendar)
             let predicate = HKQuery.predicateForSamples(withStart: window.start, end: window.end, options: [])
-            let samples: [HKSample] = try await withCheckedThrowingContinuation { continuation in
-                let query = HKSampleQuery(
-                    sampleType: sleepType,
-                    predicate: predicate,
-                    limit: HKObjectQueryNoLimit,
-                    sortDescriptors: nil
-                ) { _, results, error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                        return
+            let samples: [HKSample]
+            do {
+                samples = try await withCheckedThrowingContinuation { continuation in
+                    let query = HKSampleQuery(
+                        sampleType: sleepType,
+                        predicate: predicate,
+                        limit: HKObjectQueryNoLimit,
+                        sortDescriptors: nil
+                    ) { _, results, error in
+                        if let error {
+                            continuation.resume(throwing: error)
+                            return
+                        }
+                        continuation.resume(returning: results ?? [])
                     }
-                    continuation.resume(returning: results ?? [])
+                    healthStore.execute(query)
                 }
-                healthStore.execute(query)
+            } catch where HealthKitErrorClassifier.isNoData(error) {
+                return []
             }
             return samples.compactMap(mapCategorySample)
         }

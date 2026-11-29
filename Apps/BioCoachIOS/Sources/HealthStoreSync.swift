@@ -5,10 +5,14 @@ import Foundation
 
 extension HealthStore {
     func loadOnAppear() async {
-        guard !hasLoadedInitialData else { return }
-        hasLoadedInitialData = true
-        authStatus = await dataSource.authorizationStatus()
-        await reload()
+        let rolledOver = reconcileActiveDayIfNeeded()
+        if !hasLoadedInitialData {
+            hasLoadedInitialData = true
+            authStatus = await dataSource.authorizationStatus()
+            await reload()
+        } else if rolledOver {
+            await reload()
+        }
     }
 
     func requestAuthorization() async {
@@ -23,6 +27,7 @@ extension HealthStore {
     }
 
     func reload() async {
+        reconcileActiveDayIfNeeded()
         await loadPersistedManualRecords()
         if authStatus.canQueryHealthData {
             await fetchImportedSnapshots()
@@ -52,13 +57,33 @@ extension HealthStore {
         let start = calendar.date(byAdding: .day, value: -6, to: todayStart) ?? todayStart
         let end = calendar.date(byAdding: .day, value: 1, to: todayStart)?
             .addingTimeInterval(-1) ?? todayStart
+        let refreshedIds = dayIdentifiersInRange(endingAt: todayStart)
+
         do {
             let fetched = try await dataSource.fetchSnapshots(from: start, to: end)
-            for snapshot in fetched {
-                importedByDayId[snapshot.id] = snapshot
-            }
+            applyCompleteImport(fetched, refreshedIds: refreshedIds)
+        } catch let HealthSyncError.partialSyncFailed(partialSnapshots, _) {
+            applyPartialImport(partialSnapshots)
         } catch {
             bannerMessage = "HealthKit sync paused. Tap Retry to refresh local snapshots."
         }
+    }
+
+    private func applyCompleteImport(_ fetched: [DailyHealthSnapshot], refreshedIds: Set<String>) {
+        refreshedIds.forEach { importedByDayId.removeValue(forKey: $0) }
+        fetched.forEach { importedByDayId[$0.id] = $0 }
+        if isShowingRetryBanner {
+            bannerMessage = nil
+        }
+    }
+
+    private func applyPartialImport(_ partialSnapshots: [DailyHealthSnapshot]) {
+        partialSnapshots.forEach { importedByDayId[$0.id] = $0 }
+        bannerMessage = "HealthKit sync paused. Tap Retry to refresh local snapshots."
+    }
+
+    private func dayIdentifiersInRange(endingAt todayStart: Date) -> Set<String> {
+        let days = (-6 ... 0).compactMap { calendar.date(byAdding: .day, value: $0, to: todayStart) }
+        return Set(days.map { DailyHealthSnapshot.dayIdentifier(for: $0, calendar: calendar) })
     }
 }

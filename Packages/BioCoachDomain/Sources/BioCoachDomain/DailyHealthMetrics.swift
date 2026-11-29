@@ -1,32 +1,3 @@
-/// Daily nutrition totals typically synchronized from Fitatu via Apple HealthKit.
-public struct DailyNutrition: Codable, Equatable, Sendable {
-    public let caloriesKcal: Int
-    public let proteinGrams: Double
-    public let carbsGrams: Double
-    public let fatGrams: Double
-    public let targetCaloriesKcal: Int
-    public let targetProteinGrams: Double
-    public let source: DataSourceKind
-
-    public init(
-        caloriesKcal: Int,
-        proteinGrams: Double,
-        carbsGrams: Double,
-        fatGrams: Double,
-        targetCaloriesKcal: Int,
-        targetProteinGrams: Double,
-        source: DataSourceKind = .fitatuViaHealthKit
-    ) {
-        self.caloriesKcal = max(0, caloriesKcal)
-        self.proteinGrams = max(0, proteinGrams)
-        self.carbsGrams = max(0, carbsGrams)
-        self.fatGrams = max(0, fatGrams)
-        self.targetCaloriesKcal = max(1, targetCaloriesKcal)
-        self.targetProteinGrams = max(1, targetProteinGrams)
-        self.source = source
-    }
-}
-
 /// Nightly sleep record with local bedtime hour (24h scale, e.g., 23.5 = 23:30, 24.5 = 00:30).
 public struct SleepRecord: Codable, Equatable, Sendable {
     public let durationHours: Double

@@ -65,6 +65,18 @@ struct BioCoachSyncTests {
         let mergedManual = HealthSnapshotMerger().merge([manualOnly])
         #expect(mergedManual.first?.measuredSteps == nil)
         #expect(mergedManual.first?.measuredActiveEnergyKcal == nil)
+        #expect(mergedManual.first?.heart == nil)
+
+        let hrvOnly = DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: day,
+            steps: 0,
+            activeEnergyKcal: 0,
+            heart: HeartMetrics(restingHeartRateBpm: nil, hrvMilliseconds: 64.0)
+        )
+        let mergedHrvOnly = HealthSnapshotMerger().merge([manualOnly, hrvOnly])
+        #expect(mergedHrvOnly.first?.heart?.restingHeartRateBpm == nil)
+        #expect(mergedHrvOnly.first?.heart?.hrvMilliseconds == 64.0)
 
         let measuredZero = DailyHealthSnapshot(
             id: "2025-10-09",
@@ -103,6 +115,53 @@ struct BioCoachSyncTests {
         let fitatuImport = makeFitatuImportSnapshot(day: day)
         let mergedWithImport = HealthSnapshotMerger().merge([manual, fitatuImport])
         #expect(mergedWithImport.first?.nutrition?.source == .fitatuImport)
+    }
+
+    @Test("HealthSnapshotMerger preserves per-nutrient Fitatu precedence without dropping other sources")
+    func mergesPartialFitatuWithNonFitatuCalories() {
+        let day = Date(timeIntervalSince1970: 1_760_000_000)
+        let fitatuProteinOnly = DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: day,
+            steps: 0,
+            activeEnergyKcal: 0,
+            nutrition: DailyNutrition(
+                measuredCaloriesKcal: nil,
+                measuredProteinGrams: 145,
+                measuredCarbsGrams: nil,
+                measuredFatGrams: nil,
+                targetCaloriesKcal: 2400,
+                targetProteinGrams: 160,
+                source: .fitatuViaHealthKit
+            )
+        )
+        let appleCaloriesOnly = DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: day,
+            steps: 7000,
+            activeEnergyKcal: 420,
+            nutrition: DailyNutrition(
+                measuredCaloriesKcal: 600,
+                measuredProteinGrams: nil,
+                measuredCarbsGrams: nil,
+                measuredFatGrams: nil,
+                targetCaloriesKcal: 2400,
+                targetProteinGrams: 160,
+                source: .appleHealth
+            )
+        )
+
+        let merged = HealthSnapshotMerger().merge([fitatuProteinOnly, appleCaloriesOnly])
+        let nutrition = merged.first?.nutrition
+        #expect(nutrition?.measuredCaloriesKcal == 600)
+        #expect(nutrition?.caloriesSource == .appleHealth)
+        #expect(nutrition?.measuredProteinGrams == 145)
+        #expect(nutrition?.proteinSource == .fitatuViaHealthKit)
+        #expect(nutrition?.measuredCarbsGrams == nil)
+        #expect(nutrition?.measuredFatGrams == nil)
+        #expect(nutrition?.isMixedSource == true)
+        #expect(nutrition?.hasFitatuNutrients == true)
+        #expect(nutrition?.source == .appleHealth)
     }
 
     private func makeHealthSnapshot(day: Date) -> DailyHealthSnapshot {

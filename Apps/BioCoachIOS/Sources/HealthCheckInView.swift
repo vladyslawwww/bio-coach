@@ -4,10 +4,7 @@ struct HealthCheckInView: View {
     @Bindable var store: HealthStore
 
     private var showsEditableForm: Bool {
-        store.authStatus != .notDetermined
-            && !store.isDeleted
-            && !store.isShowingRetryBanner
-            && (store.isEditingCheckIn || !store.hasSavedManualCheckIn)
+        !store.isDeleted && (store.isEditingCheckIn || !store.hasSavedManualCheckIn)
     }
 
     var body: some View {
@@ -15,6 +12,12 @@ struct HealthCheckInView: View {
             Text("Daily Check-In")
                 .font(.headline)
             contentSection
+            if let validationError = store.validationError {
+                Text(validationError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+            }
             actionButtons
         }
         .padding(12)
@@ -38,15 +41,13 @@ struct HealthCheckInView: View {
 
     @ViewBuilder
     private var actionButtons: some View {
-        if store.authStatus == .notDetermined {
-            EmptyView()
-        } else if store.isDeleted {
+        if store.isDeleted {
             undoDeleteButton
         } else if store.isEditingCheckIn {
             editingButtons
         } else if store.hasSavedManualCheckIn {
             loggedButtons
-        } else if !store.isShowingRetryBanner {
+        } else {
             saveButton
         }
     }
@@ -72,13 +73,11 @@ struct HealthCheckInView: View {
 
     private var loggedButtons: some View {
         HStack(spacing: 12) {
-            if !store.isShowingRetryBanner {
-                Button("Edit Check-In") {
-                    store.startEditing()
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AccessibilityID.healthEditButton)
+            Button("Edit Check-In") {
+                store.startEditing()
             }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier(AccessibilityID.healthEditButton)
             Button("Delete Check-In") {
                 Task { await store.deleteCheckIn() }
             }

@@ -18,6 +18,8 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEVELOPMENT_TEAM: "N4Z2W92989"
+    CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 
@@ -27,16 +29,43 @@ targets:
     platform: iOS
     sources:
       - path: Apps/BioCoachIOS/Sources
+      - path: Apps/BioCoachIOS/RestTimerShared
+      - path: Apps/BioCoachIOS/WidgetShared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: BioCoach
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "BioCoach reads selected calendars to find free activity windows."
         INFOPLIST_KEY_NSHealthShareUsageDescription: "BioCoach reads your workouts, sleep, steps, heart metrics, and Fitatu-synced nutrition from Apple Health to calculate your scores and surface health correlations."
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "BioCoach saves completed gym workouts and body metrics you log back to Apple Health."
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+    info:
+      path: Apps/BioCoachIOS/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationPortraitUpsideDown
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.biocoach.ios
+            CFBundleTypeRole: Viewer
+            CFBundleURLSchemes: [biocoach]
+    entitlements:
+      path: Apps/BioCoachIOS/BioCoachIOS.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.security.application-groups: [group.dev.biocoach.ios]
     dependencies:
       - package: BioCoachWorkspace
         product: BioCoachDomain
@@ -48,8 +77,33 @@ targets:
         product: BioCoachCoach
       - package: BioCoachWorkspace
         product: BioCoachPersistence
+      - target: BioCoachRestWidget
+        embed: true
       - target: BioCoachWatch
         embed: true
+
+  BioCoachRestWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Apps/BioCoachIOS/RestWidget/Sources
+      - path: Apps/BioCoachIOS/RestTimerShared
+      - path: Apps/BioCoachIOS/WidgetShared
+    info:
+      path: Apps/BioCoachIOS/RestWidget/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Apps/BioCoachIOS/RestWidget/BioCoachRestWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.dev.biocoach.ios]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios.restwidget
+        SKIP_INSTALL: YES
 
   BioCoachWatch:
     type: application

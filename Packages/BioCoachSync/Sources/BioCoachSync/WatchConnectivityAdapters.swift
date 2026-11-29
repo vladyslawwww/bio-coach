@@ -125,6 +125,7 @@
     }
 
     private struct WatchMessageReply: Sendable {
+        /// WatchConnectivity permits asynchronous replies. The receive task calls this handler once.
         nonisolated(unsafe) let send: (Data) -> Void
     }
 

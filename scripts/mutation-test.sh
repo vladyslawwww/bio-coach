@@ -31,7 +31,6 @@ fi
 python3 - "$REPO_ROOT" "$min_score" "$max_mutants" "${target_files[@]}" <<'PY'
 from __future__ import annotations
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -40,6 +39,7 @@ repo_root = sys.argv[1]
 min_score = int(sys.argv[2])
 max_mutants = int(sys.argv[3])
 target_files = sys.argv[4:]
+test_timeout = int(os.environ.get("BIOCOACH_MUTANT_TIMEOUT_SECONDS", "90"))
 
 MUTATIONS = [
     (" <= ", " < "),
@@ -54,6 +54,7 @@ MUTATIONS = [
 ]
 
 active_backup: tuple[str, str] | None = None
+active_test: subprocess.Popen[str] | None = None
 
 def restore_backup():
     global active_backup
@@ -63,7 +64,15 @@ def restore_backup():
             fh.write(original)
         active_backup = None
 
+def stop_test(proc: subprocess.Popen[str]) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
 def handle_signal(signum, _frame):
+    if active_test is not None:
+        stop_test(active_test)
     restore_backup()
     sys.exit(128 + signum)
 
@@ -125,20 +134,36 @@ try:
         with open(abs_path, "w", encoding="utf-8") as fh:
             fh.writelines(lines)
 
-        proc = subprocess.run(
+        rel = os.path.relpath(abs_path, repo_root)
+        timed_out = False
+        with subprocess.Popen(
             [test_script],
             cwd=repo_root,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-        )
-        restore_backup()
+            start_new_session=True,
+        ) as proc:
+            active_test = proc
+            try:
+                output, _ = proc.communicate(timeout=test_timeout)
+            except subprocess.TimeoutExpired:
+                stop_test(proc)
+                output, _ = proc.communicate()
+                timed_out = True
+            finally:
+                active_test = None
+                restore_backup()
 
-        rel = os.path.relpath(abs_path, repo_root)
-        if proc.returncode == 0:
+        if timed_out:
+            if "Build complete!" not in output:
+                sys.stderr.write(f"ERROR: Build for {rel}:{line_idx + 1} timed out.\n")
+                sys.exit(1)
+            killed += 1
+            print(f"Mutation timed out after {test_timeout}s in tests: {rel}:{line_idx + 1}", flush=True)
+        elif proc.returncode == 0:
             survived.append(f"{rel}:{line_idx + 1}: mutated `{old_op}` -> `{new_op}` SURVIVED")
         else:
-            output = proc.stdout or ""
             if "error: emit-module command failed" in output or "error: cannot convert" in output or "Build complete!" not in output:
                 stillborn += 1
             else:

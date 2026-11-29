@@ -7,15 +7,20 @@ import SwiftUI
 
 struct DailyCoachView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var generatedExplanation: String?
-    @State private var modelStatus: String?
+    @State var generatedExplanation: String?
+    @State var modelStatus: String?
     @State private var isGenerating = false
 
     let brief: CoachingBriefResponse
+    let request: CoachingBriefRequest?
+    let showsSampleData: Bool
 
     var body: some View {
         NavigationStack {
             List {
+                if showsSampleData {
+                    Text("Sample data").foregroundStyle(.secondary)
+                }
                 Section("One next action") {
                     Text(brief.oneNextAction)
                         .font(.headline)
@@ -38,6 +43,21 @@ struct DailyCoachView: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.coachExplainButton)
                 .disabled(isGenerating)
+                if let request, !showsSampleData {
+                    NavigationLink("External AI Coaching") {
+                        BYOKView(request: request, offlineBrief: brief)
+                    }
+                    NavigationLink("Mac Subscription Bridge") {
+                        MacBridgeSettingsView(store: MacBridgeStore(
+                            context: request,
+                            localBrief: brief,
+                            coach: MacBridgeCoach(
+                                secrets: KeychainSecretStore.shared,
+                                transport: MacBridgeURLSessionTransport()
+                            )
+                        ))
+                    }
+                }
             }
             .navigationTitle(brief.headline)
             .toolbar {
@@ -53,8 +73,7 @@ struct DailyCoachView: View {
         defer { isGenerating = false }
         modelStatus = nil
         #if canImport(FoundationModels)
-            if #available(iOS 26, *), SystemLanguageModel.default.isAvailable {
-                await explainOnDevice()
+            if #available(iOS 26, *), await explainUsingFoundationModels() {
                 return
             }
         #endif
@@ -63,20 +82,14 @@ struct DailyCoachView: View {
 
     #if canImport(FoundationModels)
         @available(iOS 26, *)
-        private func explainOnDevice() async {
-            do {
-                let session = LanguageModelSession(
-                    instructions: """
-                    In one plain sentence, explain why this action may be helpful.
-                    Preserve the intent. Do not add actions, claims, or medical advice.
-                    """
-                )
-                let explanation = try await session.respond(to: brief.oneNextAction)
-                generatedExplanation = explanation.content
-            } catch {
-                generatedExplanation = nil
-                modelStatus = "The on-device explanation is unavailable. Your next action is above."
+        private func explainUsingFoundationModels() async -> Bool {
+            switch SystemLanguageModel.default.availability {
+            case .available:
+                await explainOnDevice()
+            case let .unavailable(reason):
+                modelStatus = reason.bioCoachStatusMessage
             }
+            return true
         }
     #endif
 }

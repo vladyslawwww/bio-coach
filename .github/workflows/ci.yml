@@ -114,7 +114,6 @@ jobs:
             build
 
       - name: Publish Swift & Performance Report to Job Summary
-        if: always()
         run: |
           {
             echo "## Bio-Coach Swift 6, Performance & Mutation Report"
@@ -141,6 +140,13 @@ jobs:
   gate:
     name: Required CI Gate
     needs: [static-and-formal, swift-verify-and-perf]
+    if: always()
     runs-on: ubuntu-24.04
     steps:
-      - run: echo "All Bio-Coach Trust Pyramid gates passed."
+      - name: Require both verification jobs to succeed
+        env:
+          STATIC_RESULT: ${{ needs.static-and-formal.result }}
+          SWIFT_RESULT: ${{ needs.swift-verify-and-perf.result }}
+        run: |
+          printf 'Static verification: %s\nSwift verification: %s\n' "$STATIC_RESULT" "$SWIFT_RESULT"
+          test "$STATIC_RESULT" = success && test "$SWIFT_RESULT" = success

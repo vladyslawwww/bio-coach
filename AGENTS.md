@@ -10,7 +10,7 @@ Read [SCOPE.md](SCOPE.md), [GLOSSARY.md](GLOSSARY.md), [docs/trust-pyramid.md](d
 BioCoachDomain (pure Swift 6 value types, Foundation ONLY)
  ├── BioCoachAnalytics   (pure deterministic 5-pillar scoring + causality engine)
  ├── BioCoachSync        (HealthKit/Fitatu/Manual protocols + deduplication)
- ├── BioCoachPersistence (local-first SwiftData+CloudKit repository protocols + test doubles)
+ ├── BioCoachPersistence (on-device SwiftData, repository protocols + test doubles)
  └── BioCoachCoach       (BYOK / Apple Foundation Models / MacBridge + privacy redaction)
       └── Apps/BioCoachIOS, Apps/BioCoachWatch, Apps/BioCoachMacBridge (+ future apps)
 ```

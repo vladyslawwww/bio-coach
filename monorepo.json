@@ -40,7 +40,7 @@
       "kind": "package",
       "layer": "engine",
       "allowedInternalDeps": ["BioCoachDomain"],
-      "allowedExternalImports": ["Foundation", "HealthKit", "WatchConnectivity", "OSLog"],
+      "allowedExternalImports": ["Foundation", "EventKit", "HealthKit", "OSLog", "WatchConnectivity"],
       "requiresUnitTests": true
     },
     "BioCoachPersistence": {
@@ -77,10 +77,9 @@
         "SwiftData",
         "WidgetKit",
         "ActivityKit",
-        "FoundationModels",
+        "Charts",
         "AppIntents",
-        "OSLog"
-      ],
+        "OSLog", "FoundationModels", "Security", "UniformTypeIdentifiers"],
       "requiresUnitTests": false
     },
     "BioCoachWatch": {
@@ -88,7 +87,7 @@
       "kind": "app",
       "layer": "apps",
       "allowedInternalDeps": ["BioCoachDomain", "BioCoachSync"],
-      "allowedExternalImports": ["Foundation", "SwiftUI", "WatchKit", "HealthKit", "WatchConnectivity", "OSLog"],
+      "allowedExternalImports": ["Foundation", "SwiftUI", "WatchKit", "HealthKit", "OSLog", "WatchConnectivity"],
       "requiresUnitTests": false
     },
     "BioCoachMacBridge": {
@@ -96,7 +95,7 @@
       "kind": "app",
       "layer": "apps",
       "allowedInternalDeps": ["BioCoachDomain", "BioCoachAnalytics", "BioCoachCoach"],
-      "allowedExternalImports": ["Foundation", "SwiftUI", "AppKit", "Network", "OSLog"],
+      "allowedExternalImports": ["Foundation", "SwiftUI", "AppKit", "Network", "OSLog", "Security", "Darwin"],
       "requiresUnitTests": false
     }
   }

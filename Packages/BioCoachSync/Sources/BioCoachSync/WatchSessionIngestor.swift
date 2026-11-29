@@ -54,7 +54,7 @@ public protocol WatchSessionReceiving: Sendable {
 /// same session (live message plus queued user info) can never double-write.
 public actor WatchSessionIngestor: WatchSessionReceiving {
     private let sink: any WatchSessionSinkProtocol
-    private var inFlight: Set<UUID> = []
+    private var inFlight: [UUID: Task<WatchReceiveReceipt, Never>] = [:]
 
     public init(sink: any WatchSessionSinkProtocol) {
         self.sink = sink
@@ -68,10 +68,18 @@ public actor WatchSessionIngestor: WatchSessionReceiving {
             return WatchReceiveReceipt(sessionID: nil, status: .rejected, reason: "invalid payload")
         }
         let id = envelope.id
-        guard inFlight.insert(id).inserted else {
-            return WatchReceiveReceipt(sessionID: id, status: .duplicate)
+        if let pending = inFlight[id] {
+            let receipt = await pending.value
+            return receipt.confirmsStorage ? WatchReceiveReceipt(sessionID: id, status: .duplicate) : receipt
         }
-        defer { inFlight.remove(id) }
+        let pending = Task { await store(envelope) }
+        inFlight[id] = pending
+        defer { inFlight.removeValue(forKey: id) }
+        return await pending.value
+    }
+
+    private func store(_ envelope: WatchSessionEnvelope) async -> WatchReceiveReceipt {
+        let id = envelope.id
         do {
             if try await sink.containsSession(id: id) {
                 return WatchReceiveReceipt(sessionID: id, status: .duplicate)

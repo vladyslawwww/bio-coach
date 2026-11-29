@@ -1,14 +1,20 @@
 public import BioCoachDomain
-import Foundation
+public import Foundation
 
 /// Pure deterministic lagged correlation engine that surfaces actionable behavioral links.
 public struct CausalityCorrelationEngine: Sendable {
     public let lateBedtimeThresholdHour24: Double
     public let minimumSamplePairs: Int
+    private let calendar: Calendar
 
-    public init(lateBedtimeThresholdHour24: Double = 23.0, minimumSamplePairs: Int = 6) {
+    public init(
+        lateBedtimeThresholdHour24: Double = 23.0,
+        minimumSamplePairs: Int = 6,
+        calendar: Calendar = .current
+    ) {
         self.lateBedtimeThresholdHour24 = lateBedtimeThresholdHour24
         self.minimumSamplePairs = max(2, minimumSamplePairs)
+        self.calendar = calendar
     }
 
     /// Evaluates whether sleeping after `lateBedtimeThresholdHour24` correlates with next-day gym skips.
@@ -23,11 +29,12 @@ public struct CausalityCorrelationEngine: Sendable {
         var earlyNextDaySkips = 0
         var earlyTotal = 0
 
-        for index in 0 ..< (ordered.count - 1) {
-            guard let sleep = ordered[index].sleep else {
+        for (current, next) in zip(ordered, ordered.dropFirst()) {
+            guard areConsecutive(current.day, next.day), let sleep = current.sleep else {
                 continue
             }
-            let nextDaySkippedGym = !ordered[index + 1].didTrain
+            let outcomeDay = sleep.attributedToWakeDay == true ? current : next
+            let nextDaySkippedGym = !outcomeDay.didTrain
             if sleep.bedtimeHour24 > lateBedtimeThresholdHour24 {
                 lateTotal += 1
                 if nextDaySkippedGym {
@@ -57,10 +64,16 @@ public struct CausalityCorrelationEngine: Sendable {
         return CorrelationFinding(
             id: "late-bedtime-gym-skip",
             triggerSummary: "Bedtime after \(Int(lateBedtimeThresholdHour24)):00",
-            outcomeSummary: "Next-day gym skip rate increases by +\(pct) percentage points",
+            outcomeSummary: "The rate of days without a logged workout was \(pct) percentage points higher",
             effectDelta: delta,
             sampleSize: lateTotal + earlyTotal,
-            actionableNudge: "Start wind-down alarm at 22:15 or plan a 15-min Minimum Viable Workout."
+            actionableNudge: "Start wind-down alarm at 22:15 or plan a 15-minute Minimum Viable Session."
         )
+    }
+
+    func areConsecutive(_ first: Date, _ second: Date) -> Bool {
+        let start = calendar.startOfDay(for: first)
+        let end = calendar.startOfDay(for: second)
+        return calendar.dateComponents([.day], from: start, to: end).day == 1
     }
 }

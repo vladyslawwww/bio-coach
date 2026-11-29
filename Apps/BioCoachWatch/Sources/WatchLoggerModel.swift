@@ -41,7 +41,6 @@ final class WatchLoggerModel {
         })
         await perform {
             self.draft = try await self.services.recorder.currentDraft()
-            try await self.services.outbox.requeueStale(olderThan: Date().addingTimeInterval(-60))
         }
         await retrySync()
     }
@@ -114,7 +113,9 @@ final class WatchLoggerModel {
 
     func retrySync() async {
         await perform {
-            _ = try await self.services.outbox.flush(now: Date())
+            let now = Date()
+            try await self.services.outbox.requeueStale(olderThan: now.addingTimeInterval(-60))
+            _ = try await self.services.outbox.flush(now: now)
         }
         await refreshSync()
     }

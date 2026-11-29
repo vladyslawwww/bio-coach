@@ -20,6 +20,7 @@ public actor WatchSessionRecorder {
         try await store.loadDraft()
     }
 
+    /// Resumes an existing draft or starts a new one. Draft IDs are stable across relaunches.
     @discardableResult
     public func startSession(
         id: UUID = UUID(),
@@ -62,9 +63,14 @@ public actor WatchSessionRecorder {
     }
 
     public func discardDraft() async throws {
+        guard let draft = try await store.loadDraft() else { return }
+        try await outbox.removeEntry(sessionID: draft.id)
         try await store.clearDraft()
     }
 
+    /// Persists the completed session to the outbox before clearing the draft so a crash between the
+    /// two steps never loses data. Callers flush the outbox separately so transport failures never mask a
+    /// saved session.
     @discardableResult
     public func finishSession() async throws -> WatchSessionEnvelope {
         let draft = try await requireDraft()
@@ -75,17 +81,10 @@ public actor WatchSessionRecorder {
         return envelope
     }
 
+    /// Undo finish while the session has not been handed to the system queue.
     @discardableResult
     public func reopenSession(sessionID: UUID) async throws -> WatchSessionDraft {
-        let envelope = try await outbox.takeForReopening(sessionID: sessionID)
-        let draft = WatchSessionDraft(
-            id: envelope.session.id,
-            startedAt: envelope.session.startedAt,
-            isMinimumViableSession: envelope.session.isMinimumViableSession,
-            sets: envelope.session.sets
-        )
-        try await store.saveDraft(draft)
-        return draft
+        try await outbox.reopen(sessionID: sessionID)
     }
 
     private func requireDraft() async throws -> WatchSessionDraft {

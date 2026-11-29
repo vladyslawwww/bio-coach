@@ -12,15 +12,15 @@ flowchart TD
         BioCoachTestSupport["BioCoachTestSupport (4 symbols)"]
     end
     subgraph layer_1_domain["Layer 1: domain"]
-        BioCoachDomain["BioCoachDomain (11 symbols)"]
+        BioCoachDomain["BioCoachDomain (26 symbols)"]
     end
     subgraph layer_2_engine["Layer 2: engine"]
-        BioCoachAnalytics["BioCoachAnalytics (2 symbols)"]
-        BioCoachPersistence["BioCoachPersistence (2 symbols)"]
-        BioCoachSync["BioCoachSync (26 symbols)"]
+        BioCoachAnalytics["BioCoachAnalytics (4 symbols)"]
+        BioCoachPersistence["BioCoachPersistence (16 symbols)"]
+        BioCoachSync["BioCoachSync (43 symbols)"]
     end
     subgraph layer_3_orchestration["Layer 3: orchestration"]
-        BioCoachCoach["BioCoachCoach (7 symbols)"]
+        BioCoachCoach["BioCoachCoach (22 symbols)"]
     end
     subgraph layer_4_apps["Layer 4: apps"]
         BioCoachIOS["BioCoachIOS (1 symbol)"]
@@ -57,11 +57,11 @@ flowchart LR
     end
 
     subgraph core["Implemented Swift 6 packages"]
-        BioCoachSync["BioCoachSync: FileWatchPendingStore, HealthDataSourceProtocol, HealthSnapshotMerger, InMemoryWatchPendingStore (+22 more)"]
-        BioCoachPersistence["BioCoachPersistence: HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository"]
-        BioCoachDomain["BioCoachDomain: CoachPillarScores, CorrelationFinding, DailyHealthSnapshot, DailyNutrition (+7 more)"]
-        BioCoachAnalytics["BioCoachAnalytics: CausalityCorrelationEngine, PillarScoringEngine"]
-        BioCoachCoach["BioCoachCoach: CoachBackendKind, CoachProviderProtocol, CoachingBriefRequest, CoachingBriefResponse (+3 more)"]
+        BioCoachSync["BioCoachSync: AppleHealthKitDataSource, CalendarDataSourceProtocol, CalendarEventWriterProtocol, CalendarPermissionStatus (+39 more)"]
+        BioCoachPersistence["BioCoachPersistence: ActivityPlanConflict, ActivityPlanRepository, FileTrainingPlanRepository, FileWorkoutSessionRepository (+12 more)"]
+        BioCoachDomain["BioCoachDomain: CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores, CorrelationFinding (+22 more)"]
+        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, PillarScoringEngine, PlanAdherence"]
+        BioCoachCoach["BioCoachCoach: BYOKCoachError, BYOKCoachProvider, BYOKPlatform, CoachBackendKind (+18 more)"]
     end
 
     subgraph surfaces["Native app targets (scaffolded)"]
@@ -79,6 +79,8 @@ flowchart LR
     BioCoachIOS -->|imports| BioCoachAnalytics
     BioCoachIOS -->|imports| BioCoachCoach
     BioCoachIOS -->|imports| BioCoachDomain
+    BioCoachIOS -->|imports| BioCoachPersistence
+    BioCoachIOS -->|imports| BioCoachSync
     BioCoachMacBridge -->|imports| BioCoachCoach
     BioCoachPersistence -->|imports| BioCoachDomain
     BioCoachSync -->|imports| BioCoachDomain
@@ -88,12 +90,12 @@ flowchart LR
 
 ### Target end-to-end data and logic pipeline (planned runtime wiring)
 
-Dashed arrows below show the target end-to-end runtime pipeline connecting external platform sources through the implemented Swift packages (`BioCoachPersistence` currently ships an in-memory actor; SwiftData + CloudKit and live platform adapters are planned).
+Dashed arrows below show the runtime flow from platform sources through the Swift packages and on-device storage.
 
 ```mermaid
 flowchart LR
     Inputs["HealthKit, Fitatu, Watch, 2-Tap Capture (planned)"] -.->|planned| PipeSync["BioCoachSync (HealthSnapshotMerger)"]
-    PipeSync -.->|planned| PipePersist["BioCoachPersistence (in-memory actor now; SwiftData + CloudKit planned)"]
+    PipeSync -.-> PipePersist["BioCoachPersistence (on-device stores)"]
     PipePersist -.->|planned| PipeAnalytics["BioCoachAnalytics (PillarScoringEngine + CausalityCorrelationEngine)"]
     PipeAnalytics -.->|planned| PipeCoach["BioCoachCoach (PrivacyRedactor + BYO-Sub)"]
     PipeAnalytics -.->|planned| PipeApps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge (scaffolded)"]
@@ -119,13 +121,13 @@ stateDiagram-v2
 
 | Module | Layer | Internal deps | Public API / App Entrypoint |
 | --- | --- | --- | --- |
-| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CausalityCorrelationEngine`, `PillarScoringEngine` |
-| `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `CoachBackendKind`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `OfflineDailyCoach`, `PrivacyRedactor`, `SecretStoreProtocol` |
-| `BioCoachDomain` | `domain` | none | `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `MoodCheckIn`, `SleepRecord`, `WorkoutSession` |
+| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `PillarScoringEngine`, `PlanAdherence` |
+| `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `BYOKCoachError`, `BYOKCoachProvider`, `BYOKPlatform`, `CoachBackendKind`, `CoachHTTPRequest`, `CoachHTTPResponse`, `CoachHTTPTransport`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `KeychainSecretStore`, `MacBridgeCoach`, `MacBridgeError`, `MacBridgeResult`, `MacBridgeRunner`, `MacBridgeScoreBands`, `MacBridgeService`, `MacBridgeTransport`, `OfflineDailyCoach`, `OpenAICoachProvider`, `PrivacyRedactor`, `SecretStoreProtocol` |
+| `BioCoachDomain` | `domain` | none | `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DeletedExerciseSet`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `HeartMetrics`, `MoodCheckIn`, `PlannedActivityBlock`, `PlannedActivityKind`, `RestTimer`, `SleepRecord`, `TrainingDraftState`, `TrainingOverrideDraft`, `TrainingPlanSnapshot`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
-| `BioCoachPersistence` | `engine` | BioCoachDomain | `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository` |
-| `BioCoachSync` | `engine` | BioCoachDomain | `FileWatchPendingStore`, `HealthDataSourceProtocol`, `HealthSnapshotMerger`, `InMemoryWatchPendingStore`, `InMemoryWatchSessionSink`, `WatchCaptureError`, `WatchConnectivityReceiver`, `WatchConnectivityTransport`, `WatchFlushReport`, `WatchOutboxEntry`, `WatchOutboxState`, `WatchPendingStoreProtocol`, `WatchReceiveReceipt`, `WatchReceiveStatus`, `WatchSessionDraft`, `WatchSessionEnvelope`, `WatchSessionIngestor`, `WatchSessionOutbox`, `WatchSessionReceiving`, `WatchSessionRecorder`, `WatchSessionSinkProtocol`, `WatchSessionTransportProtocol`, `WatchSetFormState`, `WatchSetInput`, `WatchTransferError`, `WatchTransferOutcome` |
+| `BioCoachPersistence` | `engine` | BioCoachDomain | `ActivityPlanConflict`, `ActivityPlanRepository`, `FileTrainingPlanRepository`, `FileWorkoutSessionRepository`, `HealthSnapshotEntity`, `HealthSnapshotRepositoryProtocol`, `ImportedNutritionRepository`, `InMemoryHealthSnapshotRepository`, `InMemoryTrainingPlanRepository`, `InMemoryWorkoutSessionRepository`, `SwiftDataHealthSnapshotRepository`, `TrainingPlanRepositoryProtocol`, `TrainingScreenMode`, `TrainingSessionCoordinator`, `TrainingSessionState`, `WorkoutSessionRepositoryProtocol` |
+| `BioCoachSync` | `engine` | BioCoachDomain | `AppleHealthKitDataSource`, `CalendarDataSourceProtocol`, `CalendarEventWriterProtocol`, `CalendarPermissionStatus`, `CalendarSyncError`, `EventKitCalendarDataSource`, `FakeHealthKitDataSource`, `FileWatchPendingStore`, `FitatuCSVGranularity`, `FitatuCSVImportResult`, `FitatuCSVParser`, `FitatuCSVParserError`, `FitatuCSVRejectedRow`, `FitatuCSVRejectionReason`, `FitatuDailyNutrition`, `HealthAuthorizationStatus`, `HealthDataSourceProtocol`, `HealthSnapshotMerger`, `HealthSyncError`, `InMemoryCalendarDataSource`, `InMemoryWatchPendingStore`, `InMemoryWatchSessionSink`, `WatchCaptureError`, `WatchConnectivityReceiver`, `WatchConnectivityTransport`, `WatchFlushReport`, `WatchOutboxEntry`, `WatchOutboxState`, `WatchPendingStoreProtocol`, `WatchReceiveReceipt`, `WatchReceiveStatus`, `WatchSessionDraft`, `WatchSessionEnvelope`, `WatchSessionIngestor`, `WatchSessionOutbox`, `WatchSessionReceiving`, `WatchSessionRecorder`, `WatchSessionSinkProtocol`, `WatchSessionTransportProtocol`, `WatchSetFormState`, `WatchSetInput`, `WatchTransferError`, `WatchTransferOutcome` |
 | `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `checkProperty`, `shrinkInt` |
 | `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |
 

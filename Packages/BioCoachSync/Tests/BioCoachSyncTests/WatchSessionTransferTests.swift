@@ -5,7 +5,7 @@ import Testing
 
 private let t0 = Date(timeIntervalSince1970: 1_760_000_000)
 
-private func sampleInput(_ name: String = "Bench Press", load: Double = 80, reps: Int = 6) -> WatchSetInput {
+func sampleInput(_ name: String = "Bench Press", load: Double = 80, reps: Int = 6) -> WatchSetInput {
     WatchSetInput(
         exerciseName: name,
         loadKg: load,
@@ -17,7 +17,7 @@ private func sampleInput(_ name: String = "Bench Press", load: Double = 80, reps
 }
 
 /// Scripted transport: each call pops the next outcome; records every envelope it was asked to send.
-private actor ScriptedTransport: WatchSessionTransportProtocol {
+actor ScriptedTransport: WatchSessionTransportProtocol {
     private var script: [Result<WatchTransferOutcome, WatchTransferError>]
     private(set) var sent: [WatchSessionEnvelope] = []
 
@@ -194,7 +194,7 @@ struct WatchTransferTests {
 
     @Test("AC-2: re-enqueue and repeated flush never duplicate; queued entries are not re-sent")
     func idempotentOutbox() async throws {
-        let transport = ScriptedTransport([.success(.queued)])
+        let transport = ScriptedTransport([.success(.queued), .success(.queued)])
         let rig = makeRecorder(transport: transport)
         let recorder = rig.recorder
         let outbox = rig.outbox
@@ -216,7 +216,9 @@ struct WatchTransferTests {
         #expect(try await outbox.entries().first?.state == .queuedWithSystem)
         try await outbox.requeueStale(olderThan: t0)
         #expect(try await outbox.entries().first?.state == .pending)
+        #expect(try await outbox.flush(now: t0).queued == [envelope.id])
         try await outbox.markFailed(sessionID: envelope.id)
+        #expect(try await outbox.entries().first?.state == .pending)
         try await outbox.markDelivered(sessionID: envelope.id)
         #expect(try await outbox.entries().isEmpty)
     }

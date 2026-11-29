@@ -4,7 +4,7 @@
 - **Date:** 2026-11-28
 
 ## Context
-Bio-Coach targets the Apple ecosystem (iPhone, Apple Watch, macOS) and requires deep integration with HealthKit (including Fitatu nutrition sync), watchOS workout logging, Live Activities rest timers, App Intents, and private iCloud sync. The repository will be built primarily by AI coding agents of varying model sizes.
+Bio-Coach targets the Apple ecosystem (iPhone, Apple Watch, macOS) and requires deep integration with HealthKit (including Fitatu nutrition sync), watchOS workout logging, Live Activities rest timers, App Intents, and on-device health storage. The repository will be built primarily by AI coding agents of varying model sizes.
 
 ## Decision
 1. Build natively with **Swift 6 + SwiftUI** across iOS 18+, watchOS 11+, and macOS 15+.

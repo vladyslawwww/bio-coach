@@ -3,7 +3,7 @@
 [![CI](https://github.com/vladyslawwww/bio-coach/actions/workflows/ci.yml/badge.svg)](https://github.com/vladyslawwww/bio-coach/actions/workflows/ci.yml)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138.svg)](https://swift.org)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS%2018%20%7C%20watchOS%2011%20%7C%20macOS%2015-0A84FF.svg)](project.yml)
-[![Local-First](https://img.shields.io/badge/Storage-Local--First%20SwiftData%20%2B%20CloudKit-34C759.svg)](docs/decisions/ADR-0002-local-first-swiftdata-cloudkit.md)
+[![Local-First](https://img.shields.io/badge/Storage-On--device%20SwiftData-34C759.svg)](docs/decisions/ADR-0008-on-device-health-storage.md)
 
 An open-source, local-first, native Apple ecosystem (iPhone, Apple Watch, macOS) health and gym control plane built for busy and ADHD brains.
 
@@ -21,16 +21,16 @@ Bio-Coach unifies strength training (**RIR**, **Mind-Muscle Connection**, **mech
 
 ## Target architecture overview (planned pipeline)
 
-The diagram below illustrates the target end-to-end runtime pipeline. Dashed arrows mark planned platform adapters and storage wiring (currently `BioCoachPersistence` ships an in-memory actor double while SwiftData + CloudKit and live HealthKit adapters are planned). For the live, CI-verified module dependency graph, source imports, and public API inventory, see [docs/architecture/generated-map.md](docs/architecture/generated-map.md).
+The diagram shows how Bio-Coach captures, stores, and analyzes health data. The generated map records module dependencies and the public Swift API. [Architecture map](docs/architecture/generated-map.md)
 
 ```mermaid
 flowchart LR
-    Sources["HealthKit, Fitatu, Watch, 2-Tap Capture (planned inputs)"] -.->|planned| Sync["BioCoachSync (Dedup)"]
-    Sync -.->|planned| Persist["BioCoachPersistence (in-memory actor now; SwiftData + CloudKit planned)"]
-    Persist -.->|planned| Analytics["BioCoachAnalytics (5 Pillars + Causality)"]
-    Analytics -.->|planned| Coach["BioCoachCoach (PII Redactor + BYO-Sub)"]
-    Analytics -.->|planned| Apps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge (scaffolded)"]
-    Coach -.->|planned| Apps
+    Sources["HealthKit, Fitatu, Watch, Manual Capture"] --> Sync["BioCoachSync (Dedup)"]
+    Sync --> Persist["BioCoachPersistence (on-device stores)"]
+    Persist --> Analytics["BioCoachAnalytics (5 Pillars + Causality)"]
+    Analytics --> Coach["BioCoachCoach (PII Redactor + BYO-Sub)"]
+    Analytics --> Apps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge"]
+    Coach --> Apps
 ```
 
 ## Quickstart (humans)

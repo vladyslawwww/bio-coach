@@ -7,8 +7,8 @@ import SwiftUI
 
 struct DailyCoachView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var generatedExplanation: String?
-    @State private var modelStatus: String?
+    @State var generatedExplanation: String?
+    @State var modelStatus: String?
     @State private var isGenerating = false
 
     let brief: CoachingBriefResponse
@@ -73,15 +73,8 @@ struct DailyCoachView: View {
         defer { isGenerating = false }
         modelStatus = nil
         #if canImport(FoundationModels)
-            if #available(iOS 26, *) {
-                switch SystemLanguageModel.default.availability {
-                case .available:
-                    await explainOnDevice()
-                    return
-                case let .unavailable(reason):
-                    modelStatus = foundationModelsStatus(for: reason)
-                    return
-                }
+            if #available(iOS 26, *), await explainUsingFoundationModels() {
+                return
             }
         #endif
         modelStatus = "On-device explanations need Apple Intelligence. Your next action is above."
@@ -89,34 +82,14 @@ struct DailyCoachView: View {
 
     #if canImport(FoundationModels)
         @available(iOS 26, *)
-        private func foundationModelsStatus(
-            for reason: SystemLanguageModel.Availability.UnavailableReason
-        ) -> String {
-            switch reason {
-            case .deviceNotEligible:
-                "This device cannot run Apple Intelligence. Your next action is above."
-            case .appleIntelligenceNotEnabled:
-                "Turn on Apple Intelligence and download it in Settings → Apple Intelligence & Siri."
-            case .modelNotReady:
-                "The Apple Intelligence model is still downloading or preparing. Try again later."
+        private func explainUsingFoundationModels() async -> Bool {
+            switch SystemLanguageModel.default.availability {
+            case .available:
+                await explainOnDevice()
+            case let .unavailable(reason):
+                modelStatus = reason.bioCoachStatusMessage
             }
-        }
-
-        @available(iOS 26, *)
-        private func explainOnDevice() async {
-            do {
-                let session = LanguageModelSession(
-                    instructions: """
-                    In one plain sentence, explain why this action may be helpful.
-                    Preserve the intent. Do not add actions, claims, or medical advice.
-                    """
-                )
-                let explanation = try await session.respond(to: brief.oneNextAction)
-                generatedExplanation = explanation.content
-            } catch {
-                generatedExplanation = nil
-                modelStatus = "The on-device explanation is unavailable. Your next action is above."
-            }
+            return true
         }
     #endif
 }

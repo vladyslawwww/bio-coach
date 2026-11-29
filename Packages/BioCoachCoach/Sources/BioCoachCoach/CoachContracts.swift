@@ -57,7 +57,7 @@ public protocol CoachProviderProtocol: Sendable {
     func generateDailyBrief(request: CoachingBriefRequest) async throws -> CoachingBriefResponse
 }
 
-/// Strips obvious personal identifiers (emails, phone numbers) before external LLM calls.
+/// Scopes external coaching context and removes email addresses from text.
 public struct PrivacyRedactor: Sendable {
     public init() {}
 

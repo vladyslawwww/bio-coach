@@ -1,12 +1,13 @@
-import BioCoachCoach
 import SwiftUI
 
 struct DailyCoachView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var store: DailyCoachStore
 
-    init(brief: CoachingBriefResponse) {
-        _store = State(initialValue: DailyCoachStore(brief: brief))
+    @State private var showsOpenAISettings = false
+
+    init(store: DailyCoachStore) {
+        _store = State(initialValue: store)
     }
 
     var body: some View {
@@ -33,6 +34,13 @@ struct DailyCoachView: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.coachExplainButton)
                 .disabled(store.isExplaining)
+                Button(showsOpenAISettings ? "Hide OpenAI Settings" : "OpenAI Settings") {
+                    showsOpenAISettings.toggle()
+                }
+                .accessibilityIdentifier(AccessibilityID.openAISettings)
+                if showsOpenAISettings {
+                    OpenAISettingsView(store: store)
+                }
             }
             .navigationTitle(store.brief.headline)
             .toolbar {

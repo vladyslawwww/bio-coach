@@ -10,6 +10,12 @@
       "name": "Dashboard",
       "featureDoc": ".agents/skills/verify-app/references/features/dashboard.md",
       "accessibilityIDs": [
+        "biocoach.coach.openAISettings",
+        "biocoach.coach.openAIKey",
+        "biocoach.coach.saveOpenAIKey",
+        "biocoach.coach.removeOpenAIKey",
+        "biocoach.coach.sendOpenAIRequest",
+        "biocoach.coach.openAIStatus",
         "biocoach.root.coachButton",
         "biocoach.root.coachAction",
         "biocoach.root.coachModelStatus",
@@ -32,6 +38,11 @@
         "biocoach.root.readiness"
       ],
       "interactiveIDs": [
+        "biocoach.coach.openAISettings",
+        "biocoach.coach.openAIKey",
+        "biocoach.coach.saveOpenAIKey",
+        "biocoach.coach.removeOpenAIKey",
+        "biocoach.coach.sendOpenAIRequest",
         "biocoach.root.coachButton",
         "biocoach.root.coachExplainButton",
         "biocoach.root.closeCoachButton",
@@ -109,6 +120,54 @@
           "expectation": "The local coach offers one action from the available history."
         },
         {
+          "id": "coachOffline",
+          "scenario": "coachOffline",
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.coachButton"],
+          "expectation": "The coaching fixture shows sample scores and uses an unavailable on-device model and an offline OpenAI transport."
+        },
+        {
+          "id": "coachOfflineBrief",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.root.coachExplainButton", "biocoach.coach.openAISettings", "biocoach.root.closeCoachButton"],
+          "expectation": "Daily Coach shows a deterministic action while OpenAI settings stay collapsed."
+        },
+        {
+          "id": "openAISettings",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.openAISettings", "biocoach.coach.openAIKey", "biocoach.coach.sendOpenAIRequest", "biocoach.root.closeCoachButton"],
+          "expectation": "The provider shows the secure key field and explains the score-band scope. Save Key is disabled until a key is entered."
+        },
+        {
+          "id": "openAIKeyRequired",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.openAIStatus", "biocoach.coach.openAIKey"],
+          "expectation": "The send action asks for a key and the local action stays available."
+        },
+        {
+          "id": "openAIKeyDraft",
+          "scenario": null,
+          "expectedVisible": ["biocoach.coach.openAIKey", "biocoach.coach.saveOpenAIKey"],
+          "expectation": "Entering a dummy key enables Save Key."
+        },
+        {
+          "id": "openAIKeySaved",
+          "scenario": null,
+          "expectedVisible": ["biocoach.coach.openAIStatus", "biocoach.coach.removeOpenAIKey", "biocoach.coach.sendOpenAIRequest"],
+          "expectation": "The provider confirms the save, clears the draft, and offers Remove Key. A request still needs a separate send action."
+        },
+        {
+          "id": "openAIUnavailable",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.openAIStatus", "biocoach.coach.removeOpenAIKey"],
+          "expectation": "The offline transport reports OpenAI unavailable while preserving the local action and the saved key."
+        },
+        {
+          "id": "openAIKeyRemoved",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.coach.openAIStatus", "biocoach.coach.sendOpenAIRequest", "biocoach.root.closeCoachButton"],
+          "expectation": "The provider confirms removal and hides Remove Key. Sending again prompts for credentials."
+        },
+        {
           "id": "coachModelUnavailable",
           "scenario": null,
           "expectedVisible": ["biocoach.root.coachAction", "biocoach.root.coachModelStatus", "biocoach.root.closeCoachButton"],
@@ -140,8 +199,24 @@
         { "id": "undo-offline", "from": "offlineCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "offline", "isReverseState": true },
         { "id": "show-daily-coach", "from": "empty", "action": "tap:biocoach.root.coachButton", "to": "dailyCoach", "isReverseState": false },
         { "id": "close-daily-coach", "from": "dailyCoach", "action": "tap:biocoach.root.closeCoachButton", "to": "empty", "isReverseState": true },
-        { "id": "explain-with-model-error", "from": "dailyCoach", "action": "tap:biocoach.root.coachExplainButton", "to": "coachModelUnavailable", "isReverseState": false },
-        { "id": "close-after-model-error", "from": "coachModelUnavailable", "action": "tap:biocoach.root.closeCoachButton", "to": "empty", "isReverseState": true },
+        { "id": "explain-empty-action", "from": "dailyCoach", "action": "tap:biocoach.root.coachExplainButton", "to": "dailyCoach", "isReverseState": false },
+        { "id": "open-offline-coach", "from": "coachOffline", "action": "tap:biocoach.root.coachButton", "to": "coachOfflineBrief", "isReverseState": false },
+        { "id": "close-offline-coach", "from": "coachOfflineBrief", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "show-openai-settings", "from": "coachOfflineBrief", "action": "tap:biocoach.coach.openAISettings", "to": "openAISettings", "isReverseState": false },
+        { "id": "hide-openai-settings", "from": "openAISettings", "action": "tap:biocoach.coach.openAISettings", "to": "coachOfflineBrief", "isReverseState": true },
+        { "id": "close-from-openai-settings", "from": "openAISettings", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "ask-without-key", "from": "openAISettings", "action": "tap:biocoach.coach.sendOpenAIRequest", "to": "openAIKeyRequired", "isReverseState": false },
+        { "id": "enter-openai-key", "from": "openAISettings", "action": "tap:biocoach.coach.openAIKey", "to": "openAIKeyDraft", "isReverseState": false },
+        { "id": "enter-requested-key", "from": "openAIKeyRequired", "action": "tap:biocoach.coach.openAIKey", "to": "openAIKeyDraft", "isReverseState": false },
+        { "id": "edit-openai-draft", "from": "openAIKeyDraft", "action": "tap:biocoach.coach.openAIKey", "to": "openAIKeyDraft", "isReverseState": false },
+        { "id": "save-openai-key", "from": "openAIKeyDraft", "action": "tap:biocoach.coach.saveOpenAIKey", "to": "openAIKeySaved", "isReverseState": false },
+        { "id": "send-offline-request", "from": "openAIKeySaved", "action": "tap:biocoach.coach.sendOpenAIRequest", "to": "openAIUnavailable", "isReverseState": false },
+        { "id": "remove-saved-key", "from": "openAIKeySaved", "action": "tap:biocoach.coach.removeOpenAIKey", "to": "openAIKeyRemoved", "isReverseState": true },
+        { "id": "remove-key-after-failure", "from": "openAIUnavailable", "action": "tap:biocoach.coach.removeOpenAIKey", "to": "openAIKeyRemoved", "isReverseState": true },
+        { "id": "ask-after-key-removal", "from": "openAIKeyRemoved", "action": "tap:biocoach.coach.sendOpenAIRequest", "to": "openAIKeyRequired", "isReverseState": false },
+        { "id": "close-after-key-removal", "from": "openAIKeyRemoved", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
+        { "id": "explain-with-model-error", "from": "coachOfflineBrief", "action": "tap:biocoach.root.coachExplainButton", "to": "coachModelUnavailable", "isReverseState": false },
+        { "id": "close-after-model-error", "from": "coachModelUnavailable", "action": "tap:biocoach.root.closeCoachButton", "to": "coachOffline", "isReverseState": true },
         { "id": "inspect-data", "from": "populated", "action": "tap:biocoach.root.inspectButton", "to": "insights", "isReverseState": false },
         { "id": "close-insights", "from": "insights", "action": "tap:biocoach.root.closeInsightsButton", "to": "populated", "isReverseState": true },
         { "id": "retry-from-error", "from": "error", "action": "tap:biocoach.root.retryButton", "to": "populated", "isReverseState": true }

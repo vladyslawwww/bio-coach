@@ -1,5 +1,4 @@
 import BioCoachAnalytics
-import BioCoachCoach
 import BioCoachDomain
 import SwiftUI
 
@@ -23,6 +22,12 @@ enum AccessibilityID {
     static let coachExplainButton = "biocoach.root.coachExplainButton"
     static let coachModelStatus = "biocoach.root.coachModelStatus"
     static let closeCoachButton = "biocoach.root.closeCoachButton"
+    static let openAISettings = "biocoach.coach.openAISettings"
+    static let openAIKey = "biocoach.coach.openAIKey"
+    static let saveOpenAIKey = "biocoach.coach.saveOpenAIKey"
+    static let removeOpenAIKey = "biocoach.coach.removeOpenAIKey"
+    static let sendOpenAIRequest = "biocoach.coach.sendOpenAIRequest"
+    static let openAIStatus = "biocoach.coach.openAIStatus"
     static let retryButton = "biocoach.root.retryButton"
 }
 
@@ -76,15 +81,15 @@ private struct ContentView: View {
                     actionControls
                     Button("Daily Coach") { activeSheet = .coach }
                         .accessibilityIdentifier(AccessibilityID.coachButton)
-                    if snapshots.isEmpty {
-                        Text("No health and training history yet")
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier(AccessibilityID.overallScore)
-                    } else {
+                    if let scores {
                         Text("Sample data")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        scoreSummary(PillarScoringEngine().score(window: snapshots))
+                        scoreSummary(scores)
+                    } else {
+                        Text("No health and training history yet")
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier(AccessibilityID.overallScore)
                     }
                 }
                 .frame(maxWidth: 560, alignment: .leading)
@@ -96,8 +101,8 @@ private struct ContentView: View {
                 case .insights:
                     insights
                 case .coach:
-                    DailyCoachView(brief: OfflineDailyCoach().brief(
-                        scores: snapshots.isEmpty ? nil : PillarScoringEngine().score(window: snapshots),
+                    DailyCoachView(store: scenario.dailyCoachStore(
+                        scores: scores,
                         finding: finding
                     ))
                 }
@@ -135,6 +140,10 @@ private struct ContentView: View {
         }
         .gaugeStyle(.accessoryLinearCapacity)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var scores: CoachPillarScores? {
+        snapshots.isEmpty ? nil : PillarScoringEngine().score(window: snapshots)
     }
 
     private var finding: CorrelationFinding? {

@@ -78,6 +78,7 @@
         "WidgetKit",
         "ActivityKit",
         "FoundationModels",
+        "Security",
         "AppIntents",
         "OSLog"
       ],

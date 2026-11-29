@@ -26,11 +26,14 @@ struct CalendarPlanListSection: View {
                 Button("Delete plan", role: .destructive) { Task { await planner.delete(plan) } }
                     .accessibilityIdentifier(AccessibilityID.calendarDelete)
             }
-            if !planner.deletedPlans.isEmpty {
-                Button("Undo delete") { Task { await planner.undoDelete() } }
+            if planner.needsRepair {
+                Button("Retry repair") { Task { await planner.retryRepair() } }
+            } else if !planner.undoHistory.isEmpty {
+                Button("Undo last change") { Task { await planner.undo() } }
                     .accessibilityIdentifier(AccessibilityID.calendarUndo)
             }
         }
+        .disabled(planner.isWriting)
     }
 
     private func planSubtitle(_ plan: PlannedActivityBlock) -> String {

@@ -117,6 +117,7 @@
             do {
                 try eventStore.save(event, span: .thisEvent)
             } catch {
+                eventStore.reset()
                 throw CalendarSyncError.eventWriteFailed(error.localizedDescription)
             }
             guard let identifier = event.eventIdentifier else {
@@ -131,7 +132,7 @@
             guard
                 let eventId = plan.calendarEventId,
                 let event = eventStore.event(withIdentifier: eventId),
-                (event.notes ?? "").contains(plan.ownershipTag)
+                event.notes == plan.ownershipTag
             else {
                 throw CalendarSyncError.unownedEvent
             }
@@ -141,6 +142,7 @@
             do {
                 try eventStore.save(event, span: .thisEvent)
             } catch {
+                eventStore.reset()
                 throw CalendarSyncError.eventWriteFailed(error.localizedDescription)
             }
         }
@@ -151,13 +153,14 @@
             let expectedTag = "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planId.uuidString)"
             guard
                 let event = eventStore.event(withIdentifier: eventId),
-                (event.notes ?? "").contains(expectedTag)
+                event.notes == expectedTag
             else {
                 throw CalendarSyncError.unownedEvent
             }
             do {
                 try eventStore.remove(event, span: .thisEvent)
             } catch {
+                eventStore.reset()
                 throw CalendarSyncError.eventWriteFailed(error.localizedDescription)
             }
         }

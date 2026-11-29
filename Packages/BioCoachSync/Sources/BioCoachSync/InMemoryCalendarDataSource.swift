@@ -16,6 +16,7 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
     private var calendars: [CalendarSourceInfo]
     private var busyWindows: [CalendarBusyWindow]
     private var ownedEvents: [String: StoredEvent] = [:]
+    private var nextEventNumber = 0
     private var shouldThrowError: Bool
 
     public init(
@@ -113,7 +114,8 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
             throw CalendarSyncError.calendarNotFound
         }
         guard target.allowsContentModifications else { throw CalendarSyncError.calendarReadOnly }
-        let eventId = "biocoach-ev-\(plan.id.uuidString)"
+        nextEventNumber += 1
+        let eventId = "biocoach-ev-\(nextEventNumber)"
         ownedEvents[eventId] = StoredEvent(
             id: eventId,
             calendarId: calendarId,
@@ -130,7 +132,7 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
         guard
             let eventId = plan.calendarEventId,
             var existing = ownedEvents[eventId],
-            existing.notes.contains(plan.ownershipTag)
+            existing.notes == plan.ownershipTag
         else {
             throw CalendarSyncError.unownedEvent
         }
@@ -143,7 +145,7 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
     public func deleteOwnedEvent(eventId: String, planId: UUID) async throws {
         try ensureWritableReady()
         let expectedTag = "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planId.uuidString)"
-        guard let existing = ownedEvents[eventId], existing.notes.contains(expectedTag) else {
+        guard let existing = ownedEvents[eventId], existing.notes == expectedTag else {
             throw CalendarSyncError.unownedEvent
         }
         ownedEvents.removeValue(forKey: eventId)

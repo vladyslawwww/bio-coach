@@ -8,7 +8,7 @@ let strictConcurrencySettings: [SwiftSetting] = [
 ]
 
 #if os(macOS)
-    let macBridgeTargets: [Target] = [
+    let macOSTargets: [Target] = [
         .executableTarget(
             name: "BioCoachMacBridge",
             dependencies: ["BioCoachCoach"],
@@ -21,9 +21,26 @@ let strictConcurrencySettings: [SwiftSetting] = [
             path: "Apps/BioCoachMacBridge/Tests",
             swiftSettings: strictConcurrencySettings
         ),
+        .target(
+            name: "BioCoachCalendarPlanning",
+            dependencies: ["BioCoachAnalytics", "BioCoachDomain", "BioCoachPersistence", "BioCoachSync"],
+            path: "Apps/BioCoachIOS/Sources/CalendarPlanning",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachCalendarPlanningTests",
+            dependencies: [
+                "BioCoachCalendarPlanning",
+                "BioCoachDomain",
+                "BioCoachPersistence",
+                "BioCoachSync",
+            ],
+            path: "Apps/BioCoachIOS/Tests/CalendarPlanning",
+            swiftSettings: strictConcurrencySettings
+        ),
     ]
 #else
-    let macBridgeTargets: [Target] = []
+    let macOSTargets: [Target] = []
 #endif
 
 let package = Package(
@@ -137,8 +154,8 @@ let package = Package(
         .testTarget(
             name: "BioCoachWidgetSharedTests",
             dependencies: ["BioCoachWidgetShared"],
-            path: "Apps/BioCoachIOS/Tests",
+            path: "Apps/BioCoachIOS/Tests/WidgetShared",
             swiftSettings: strictConcurrencySettings
         ),
-    ] + macBridgeTargets
+    ] + macOSTargets
 )

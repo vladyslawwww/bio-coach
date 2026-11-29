@@ -3,6 +3,15 @@ import BioCoachDomain
 import BioCoachPersistence
 import BioCoachSync
 import Foundation
+import SwiftUI
+
+protocol ActivityPlanStoring: Sendable {
+    func fetchAll() async throws -> [PlannedActivityBlock]
+    func insert(_ plan: PlannedActivityBlock) async throws
+    func delete(id: UUID) async throws
+}
+
+extension ActivityPlanRepository: ActivityPlanStoring {}
 
 @MainActor
 final class CalendarPlanner: ObservableObject {
@@ -12,7 +21,23 @@ final class CalendarPlanner: ObservableObject {
     @Published var message = "Choose calendars or plan manually."
     @Published private(set) var suggestion: DateInterval?
     @Published private(set) var plans: [PlannedActivityBlock] = []
-    @Published var deletedPlans: [PlannedActivityBlock] = []
+    @Published var undoHistory: [UndoAction] = []
+    @Published private(set) var isWriting = false
+
+    enum UndoAction {
+        case edit(before: PlannedActivityBlock, after: PlannedActivityBlock)
+        case delete(PlannedActivityBlock)
+    }
+
+    @MainActor
+    final class WriteSession {
+        var inProgress = false
+        var repair: (() async throws -> Void)?
+    }
+
+    var needsRepair: Bool {
+        writes.repair != nil
+    }
 
     var writableCalendars: [CalendarSourceInfo] {
         calendars.filter(\.allowsContentModifications)
@@ -21,24 +46,56 @@ final class CalendarPlanner: ObservableObject {
     private static let localRepository = ActivityPlanRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/activity-plans.json")
     )
-    let repository: ActivityPlanRepository
+    private static let localWrites = WriteSession()
+    let writes: WriteSession
+    let repository: any ActivityPlanStoring
     let source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     private var searchID: UUID?
 
-    init(persists: Bool, startsOffline: Bool) {
-        repository = persists ? Self.localRepository : ActivityPlanRepository(file: nil)
-        source = persists ? EventKitCalendarDataSource() : InMemoryCalendarDataSource(status: .denied)
+    convenience init(persists: Bool, startsOffline: Bool) {
+        self.init(
+            repository: persists ? Self.localRepository : ActivityPlanRepository(file: nil),
+            source: persists ? EventKitCalendarDataSource() : InMemoryCalendarDataSource(status: .denied),
+            startsOffline: startsOffline,
+            writes: persists ? Self.localWrites : WriteSession()
+        )
+    }
+
+    init(
+        repository: any ActivityPlanStoring,
+        source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol,
+        startsOffline: Bool = false,
+        writes: WriteSession = WriteSession()
+    ) {
+        self.repository = repository
+        self.source = source
+        self.writes = writes
         if startsOffline {
             message = "Offline. You can still plan manually."
         }
     }
 
     func load() async {
+        guard !writes.inProgress else { return }
         do {
-            plans = try await repository.fetchAll()
+            try await reloadPlans()
         } catch {
             message = "Saved plans could not be loaded."
         }
+    }
+
+    func reloadPlans() async throws {
+        plans = try await repository.fetchAll()
+    }
+
+    func startWrite() {
+        writes.inProgress = true
+        isWriting = true
+    }
+
+    func endWrite() {
+        writes.inProgress = false
+        isWriting = false
     }
 
     func connect() async {

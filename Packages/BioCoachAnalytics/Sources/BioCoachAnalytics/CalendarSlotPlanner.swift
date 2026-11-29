@@ -44,6 +44,27 @@ public struct CalendarSlotPlanner: Sendable {
         )
     }
 
+    private func planningWindow(
+        for request: CalendarPlanRequest,
+        cutoffDate: Date?
+    ) -> CalendarTimeInterval {
+        let window = planningWindow(for: request)
+        guard let cutoffDate else {
+            return window
+        }
+        guard cutoffDate < window.endDate else {
+            return CalendarTimeInterval(
+                validatedStartDate: window.endDate,
+                validatedEndDate: window.endDate
+            )
+        }
+        let start = max(window.startDate, cutoffDate)
+        return CalendarTimeInterval(
+            validatedStartDate: start,
+            validatedEndDate: window.endDate
+        )
+    }
+
     /// Buffer-expanded fetch range so events just outside planning hours whose buffers cross in are included.
     public func fetchRange(for request: CalendarPlanRequest) -> CalendarTimeInterval {
         let window = planningWindow(for: request)
@@ -75,9 +96,10 @@ public struct CalendarSlotPlanner: Sendable {
     public func findFreeIntervals(
         request: CalendarPlanRequest,
         busyWindows: [CalendarBusyWindow],
-        existingBlocks: [PlannedActivityBlock] = []
+        existingBlocks: [PlannedActivityBlock] = [],
+        cutoffDate: Date? = nil
     ) -> [CalendarTimeInterval] {
-        let window = planningWindow(for: request)
+        let window = planningWindow(for: request, cutoffDate: cutoffDate)
         guard window.endDate > window.startDate else { return [] }
 
         let bufferedBusy = mergeBusyWindows(busyWindows, bufferMinutes: request.bufferMinutes)
@@ -109,12 +131,14 @@ public struct CalendarSlotPlanner: Sendable {
     public func recommendGymSlot(
         request: CalendarPlanRequest,
         busyWindows: [CalendarBusyWindow],
-        existingBlocks: [PlannedActivityBlock] = []
+        existingBlocks: [PlannedActivityBlock] = [],
+        cutoffDate: Date? = nil
     ) -> CalendarSlotRecommendation {
         let free = findFreeIntervals(
             request: request,
             busyWindows: busyWindows,
-            existingBlocks: existingBlocks
+            existingBlocks: existingBlocks,
+            cutoffDate: cutoffDate
         )
         return selectGymSlot(from: free, request: request)
     }
@@ -123,12 +147,14 @@ public struct CalendarSlotPlanner: Sendable {
     public func recommendWalkSlot(
         request: CalendarPlanRequest,
         busyWindows: [CalendarBusyWindow],
-        existingBlocks: [PlannedActivityBlock] = []
+        existingBlocks: [PlannedActivityBlock] = [],
+        cutoffDate: Date? = nil
     ) -> CalendarSlotRecommendation {
         let free = findFreeIntervals(
             request: request,
             busyWindows: busyWindows,
-            existingBlocks: existingBlocks
+            existingBlocks: existingBlocks,
+            cutoffDate: cutoffDate
         )
         return selectWalkSlot(from: free, request: request)
     }
@@ -137,12 +163,14 @@ public struct CalendarSlotPlanner: Sendable {
     public func planDay(
         request: CalendarPlanRequest,
         busyWindows: [CalendarBusyWindow],
-        existingBlocks: [PlannedActivityBlock] = []
+        existingBlocks: [PlannedActivityBlock] = [],
+        cutoffDate: Date? = nil
     ) -> CalendarDayPlanResult {
         let free = findFreeIntervals(
             request: request,
             busyWindows: busyWindows,
-            existingBlocks: existingBlocks
+            existingBlocks: existingBlocks,
+            cutoffDate: cutoffDate
         )
         let gym = selectGymSlot(from: free, request: request)
         var reserved = existingBlocks

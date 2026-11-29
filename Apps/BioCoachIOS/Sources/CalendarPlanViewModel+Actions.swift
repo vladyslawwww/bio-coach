@@ -4,11 +4,19 @@ import Foundation
 extension CalendarPlanViewModel {
     func scheduleGymRecommendation() async {
         guard let block = dayPlan?.gymRecommendation.block else { return }
+        guard !isRefreshingPlan, syncState.phase == .ready, block.startDate >= now() else {
+            feedbackMessage = "Refresh calendars before saving a plan."
+            return
+        }
         await persistBlock(block, successText: "Saved \(label(for: block.activityKind)) locally.")
     }
 
     func scheduleWalkRecommendation() async {
         guard let block = dayPlan?.walkRecommendation.block else { return }
+        guard !isRefreshingPlan, syncState.phase == .ready, block.startDate >= now() else {
+            feedbackMessage = "Refresh calendars before saving a plan."
+            return
+        }
         await persistBlock(block, successText: "Saved \(label(for: block.activityKind)) locally.")
     }
 
@@ -21,6 +29,10 @@ extension CalendarPlanViewModel {
             timeZoneIdentifier: baseRequest.timeZoneIdentifier
         )
         let end = start.addingTimeInterval(Double(effectiveManualDurationMinutes) * 60.0)
+        guard start >= now(), end > start else {
+            feedbackMessage = "Choose a future time for the manual plan."
+            return
+        }
         await runRepositoryOperation {
             let block = try PlannedActivityBlock(
                 activityKind: manualActivityKind,
@@ -64,7 +76,8 @@ extension CalendarPlanViewModel {
         dayPlan = planner.planDay(
             request: baseRequest,
             busyWindows: activeBusy,
-            existingBlocks: savedBlocks
+            existingBlocks: savedBlocks,
+            cutoffDate: now()
         )
     }
 

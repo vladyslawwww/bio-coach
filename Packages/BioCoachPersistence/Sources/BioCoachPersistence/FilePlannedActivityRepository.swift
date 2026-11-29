@@ -116,12 +116,16 @@ public actor FilePlannedActivityRepository: PlannedActivityRepositoryProtocol {
     }
 
     private static func formatISO8601(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: date)
+        "reference-bits:\(String(date.timeIntervalSinceReferenceDate.bitPattern, radix: 16))"
     }
 
     private static func parseISO8601(_ raw: String) -> Date? {
+        if
+            raw.hasPrefix("reference-bits:"),
+            let bits = UInt64(raw.dropFirst("reference-bits:".count), radix: 16)
+        {
+            return Date(timeIntervalSinceReferenceDate: Double(bitPattern: bits))
+        }
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = fractional.date(from: raw) {

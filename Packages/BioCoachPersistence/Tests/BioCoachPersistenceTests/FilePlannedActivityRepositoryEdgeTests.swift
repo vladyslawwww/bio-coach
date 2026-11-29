@@ -116,6 +116,29 @@ struct FilePlannedActivityRepositoryEdgeTests {
         #expect(loaded.first?.createdAt == createdAt)
     }
 
+    @Test("AC-2: Microsecond timestamps remain lossless in new JSON writes")
+    func microsecondTimestampsRemainLossless() async throws {
+        let url = makeTempStorageURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let start = Date(timeIntervalSince1970: 1_760_000_000.0001)
+        let end = Date(timeIntervalSince1970: 1_760_000_000.0002)
+        let block = try PlannedActivityBlock(
+            activityKind: .gym,
+            startDate: start,
+            endDate: end,
+            createdAt: start
+        )
+
+        try await FilePlannedActivityRepository(storageURL: url).save(block)
+        let raw = try String(contentsOf: url, encoding: .utf8)
+        #expect(!raw.contains("\"2025-"))
+
+        let loaded = try await FilePlannedActivityRepository(storageURL: url).fetchAll()
+        #expect(loaded == [block])
+        #expect(loaded.first?.startDate == start)
+        #expect(loaded.first?.endDate == end)
+    }
+
     @Test("AC-2: Legacy whole-second ISO 8601 JSON files still decode cleanly")
     func legacyWholeSecondISO8601DecodesCleanly() async throws {
         let url = makeTempStorageURL()

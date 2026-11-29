@@ -24,11 +24,32 @@ public actor CalendarSyncCoordinator {
         guard isCurrent(generation) else { return state }
         switch permission {
         case .notDetermined:
-            return commit(CalendarSyncState(phase: .needsPermission))
+            return commit(
+                CalendarSyncState(
+                    phase: .needsPermission,
+                    availableCalendars: state.availableCalendars,
+                    selectedCalendarIds: state.selectedCalendarIds,
+                    busyWindows: []
+                )
+            )
         case .denied:
-            return commit(CalendarSyncState(phase: .denied))
+            return commit(
+                CalendarSyncState(
+                    phase: .denied,
+                    availableCalendars: state.availableCalendars,
+                    selectedCalendarIds: state.selectedCalendarIds,
+                    busyWindows: []
+                )
+            )
         case .restricted:
-            return commit(CalendarSyncState(phase: .restricted))
+            return commit(
+                CalendarSyncState(
+                    phase: .restricted,
+                    availableCalendars: state.availableCalendars,
+                    selectedCalendarIds: state.selectedCalendarIds,
+                    busyWindows: []
+                )
+            )
         case .authorized:
             return await loadAuthorizedState(startDate: startDate, endDate: endDate, generation: generation)
         }

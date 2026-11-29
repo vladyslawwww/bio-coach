@@ -31,7 +31,7 @@ final class CalendarPlanViewModel {
     let isOfflineMode: Bool
 
     private let requestTemplate: CalendarPlanRequest
-    private let now: @Sendable () -> Date
+    let now: @Sendable () -> Date
     private let timeZoneProvider: @Sendable () -> TimeZone
     private let makeStoreChanges: @Sendable () -> AsyncStream<Void>
 
@@ -41,6 +41,7 @@ final class CalendarPlanViewModel {
     var savedBlocks: [PlannedActivityBlock] = []
     var lastAction: ReversiblePlanAction?
     var feedbackMessage: String?
+    private(set) var isRefreshingPlan = false
 
     /// Offline / manual timed block inputs
     var manualActivityKind: PlannedActivityKind = .gym {
@@ -131,42 +132,55 @@ final class CalendarPlanViewModel {
     func reloadAll() async {
         refreshActiveRequest()
         feedbackMessage = nil
+        isRefreshingPlan = true
+        dayPlan = nil
         await loadSavedBlocks()
         guard !isOfflineMode else {
+            isRefreshingPlan = false
             syncState = CalendarSyncState(phase: .needsPermission)
             recomputePlan()
             return
         }
         let range = planner.fetchRange(for: baseRequest)
         syncState = await coordinator.refresh(startDate: range.startDate, endDate: range.endDate)
+        isRefreshingPlan = false
         recomputePlan()
     }
 
     func connectCalendars() async {
         refreshActiveRequest()
         feedbackMessage = nil
+        isRefreshingPlan = true
+        dayPlan = nil
         let range = planner.fetchRange(for: baseRequest)
         syncState = await coordinator.requestAccessAndLoad(startDate: range.startDate, endDate: range.endDate)
+        isRefreshingPlan = false
         recomputePlan()
     }
 
     func retrySync() async {
         refreshActiveRequest()
         feedbackMessage = nil
+        isRefreshingPlan = true
+        dayPlan = nil
         let range = planner.fetchRange(for: baseRequest)
         syncState = await coordinator.retry(startDate: range.startDate, endDate: range.endDate)
+        isRefreshingPlan = false
         recomputePlan()
     }
 
     func toggleCalendar(id: String) async {
         refreshActiveRequest()
         feedbackMessage = nil
+        isRefreshingPlan = true
+        dayPlan = nil
         let range = planner.fetchRange(for: baseRequest)
         syncState = await coordinator.toggleCalendar(
             id: id,
             startDate: range.startDate,
             endDate: range.endDate
         )
+        isRefreshingPlan = false
         recomputePlan()
     }
 

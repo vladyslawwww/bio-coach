@@ -28,6 +28,25 @@ func fitatuImportRoundTrip() async throws {
     #expect(try await reopened.undo() == [original])
 }
 
+@Test("Separate removal clears retained Fitatu imports and can be undone; other sources unaffected")
+func removeAllClearsRetainedFitatu() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer {
+        if FileManager.default.fileExists(atPath: directory.path) {
+            do { try FileManager.default.removeItem(at: directory) } catch { Issue.record(error) }
+        }
+    }
+    let file = directory.appending(path: "nutrition.json")
+    let repo = ImportedNutritionRepository(file: file)
+    let original = importedDay(calories: 1700)
+    #expect(try await repo.replace(with: [original]) == [original])
+    #expect(try await repo.removeAll().isEmpty)
+    #expect(try await repo.fetchAll().isEmpty)
+    // Separate removal is not disconnecting; undo restores retained records.
+    #expect(try await repo.undo() == [original])
+    #expect(try await repo.fetchAll() == [original])
+}
+
 private func importedDay(calories: Int) -> DailyHealthSnapshot {
     DailyHealthSnapshot(
         id: "2026-11-29",

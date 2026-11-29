@@ -19,6 +19,9 @@ extension HealthStore {
             initialBannerMessage: storageErrorBanner,
             nutritionRepository: ImportedNutritionRepository(
                 file: URL.applicationSupportDirectory.appending(path: "BioCoach/imported-nutrition.json")
+            ),
+            sourceConnectionStore: FileHealthSourceConnectionStore(
+                file: URL.applicationSupportDirectory.appending(path: "BioCoach/source-connections.json")
             )
         )
     }
@@ -41,7 +44,8 @@ extension HealthStore {
                 initialAuthStatus: scenario.initialAuthStatus,
                 initialImportedSnapshots: scenario.initialSnapshots,
                 initialManualSnapshots: [],
-                initialBannerMessage: scenario.bannerMessage
+                initialBannerMessage: scenario.bannerMessage,
+                sourceConnectionStore: InMemoryHealthSourceConnectionStore()
             )
         }
     #endif

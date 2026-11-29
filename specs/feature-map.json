@@ -2080,7 +2080,17 @@
         "biocoach.health.fitatuBadge",
         "biocoach.health.fitatuImportLink",
         "biocoach.health.fitatuDone",
-        "biocoach.health.fitatuChoose"
+        "biocoach.health.fitatuChoose",
+        "biocoach.health.confirmRemoveRetained",
+        "biocoach.health.disconnect.appleHealth",
+        "biocoach.health.disconnect.fitatu",
+        "biocoach.health.keepRetained",
+        "biocoach.health.reconnect.appleHealth",
+        "biocoach.health.reconnect.fitatu",
+        "biocoach.health.removeRetained.appleHealth",
+        "biocoach.health.removeRetained.fitatu",
+        "biocoach.health.sourceStatus.appleHealth",
+        "biocoach.health.sourceStatus.fitatu"
       ],
       "interactiveIDs": [
         "biocoach.health.openSetup",
@@ -2099,7 +2109,15 @@
         "biocoach.health.undoDeleteButton",
         "biocoach.health.retryButton",
         "biocoach.health.fitatuImportLink",
-        "biocoach.health.fitatuDone"
+        "biocoach.health.fitatuDone",
+        "biocoach.health.disconnect.appleHealth",
+        "biocoach.health.disconnect.fitatu",
+        "biocoach.health.reconnect.appleHealth",
+        "biocoach.health.reconnect.fitatu",
+        "biocoach.health.removeRetained.appleHealth",
+        "biocoach.health.removeRetained.fitatu",
+        "biocoach.health.confirmRemoveRetained",
+        "biocoach.health.keepRetained"
       ],
       "states": [
         {
@@ -2271,7 +2289,13 @@
           "scenario": null,
           "expectedVisible": [
             "biocoach.health.requestAuthButton",
-            "biocoach.health.setupSkip"
+            "biocoach.health.setupSkip",
+            "biocoach.health.sourceStatus.appleHealth",
+            "biocoach.health.sourceStatus.fitatu",
+            "biocoach.health.disconnect.appleHealth",
+            "biocoach.health.disconnect.fitatu",
+            "biocoach.health.removeRetained.appleHealth",
+            "biocoach.health.removeRetained.fitatu"
           ],
           "expectation": "Step 1 explains Apple Health reads and offers a system permission prompt or skipping."
         },
@@ -2481,6 +2505,44 @@
             "biocoach.health.fitatuChoose"
           ],
           "expectation": "Fitatu import offers a local CSV file picker."
+        },
+        {
+          "id": "setupHealthDisconnectedAppleHealth",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.sourceStatus.appleHealth",
+            "biocoach.health.reconnect.appleHealth",
+            "biocoach.health.removeRetained.appleHealth"
+          ],
+          "expectation": "Source disconnected; retained records preserved."
+        },
+        {
+          "id": "setupHealthDisconnectedFitatu",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.sourceStatus.fitatu",
+            "biocoach.health.reconnect.fitatu",
+            "biocoach.health.removeRetained.fitatu"
+          ],
+          "expectation": "Source disconnected; retained records preserved."
+        },
+        {
+          "id": "setupSourceRemovalAppleHealth",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.confirmRemoveRetained",
+            "biocoach.health.keepRetained"
+          ],
+          "expectation": "Confirm separate removal of retained Apple Health imports; disconnecting alone does not remove records."
+        },
+        {
+          "id": "setupSourceRemovalFitatu",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.confirmRemoveRetained",
+            "biocoach.health.keepRetained"
+          ],
+          "expectation": "Confirm separate removal of retained Fitatu imports; disconnecting alone does not remove records."
         }
       ],
       "transitions": [
@@ -2783,6 +2845,90 @@
           "from": "fitatuImport",
           "action": "tap:biocoach.health.fitatuDone",
           "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "disconnect-apple-health",
+          "from": "setupHealth",
+          "action": "tap:biocoach.health.disconnect.appleHealth",
+          "to": "setupHealthDisconnectedAppleHealth",
+          "isReverseState": false
+        },
+        {
+          "id": "reconnect-apple-health",
+          "from": "setupHealthDisconnectedAppleHealth",
+          "action": "tap:biocoach.health.reconnect.appleHealth",
+          "to": "setupHealth",
+          "isReverseState": true
+        },
+        {
+          "id": "disconnect-fitatu",
+          "from": "setupHealth",
+          "action": "tap:biocoach.health.disconnect.fitatu",
+          "to": "setupHealthDisconnectedFitatu",
+          "isReverseState": false
+        },
+        {
+          "id": "reconnect-fitatu",
+          "from": "setupHealthDisconnectedFitatu",
+          "action": "tap:biocoach.health.reconnect.fitatu",
+          "to": "setupHealth",
+          "isReverseState": true
+        },
+        {
+          "id": "remove-retained-apple-health",
+          "from": "setupHealth",
+          "action": "tap:biocoach.health.removeRetained.appleHealth",
+          "to": "setupSourceRemovalAppleHealth",
+          "isReverseState": false
+        },
+        {
+          "id": "remove-retained-apple-health-disconnected",
+          "from": "setupHealthDisconnectedAppleHealth",
+          "action": "tap:biocoach.health.removeRetained.appleHealth",
+          "to": "setupSourceRemovalAppleHealth",
+          "isReverseState": false
+        },
+        {
+          "id": "confirm-retained-removal-apple-health",
+          "from": "setupSourceRemovalAppleHealth",
+          "action": "tap:biocoach.health.confirmRemoveRetained",
+          "to": "setupHealth",
+          "isReverseState": true
+        },
+        {
+          "id": "keep-retained-apple-health",
+          "from": "setupSourceRemovalAppleHealth",
+          "action": "tap:biocoach.health.keepRetained",
+          "to": "setupHealth",
+          "isReverseState": true
+        },
+        {
+          "id": "remove-retained-fitatu",
+          "from": "setupHealth",
+          "action": "tap:biocoach.health.removeRetained.fitatu",
+          "to": "setupSourceRemovalFitatu",
+          "isReverseState": false
+        },
+        {
+          "id": "remove-retained-fitatu-disconnected",
+          "from": "setupHealthDisconnectedFitatu",
+          "action": "tap:biocoach.health.removeRetained.fitatu",
+          "to": "setupSourceRemovalFitatu",
+          "isReverseState": false
+        },
+        {
+          "id": "confirm-retained-removal-fitatu",
+          "from": "setupSourceRemovalFitatu",
+          "action": "tap:biocoach.health.confirmRemoveRetained",
+          "to": "setupHealth",
+          "isReverseState": true
+        },
+        {
+          "id": "keep-retained-fitatu",
+          "from": "setupSourceRemovalFitatu",
+          "action": "tap:biocoach.health.keepRetained",
+          "to": "setupHealth",
           "isReverseState": true
         }
       ]

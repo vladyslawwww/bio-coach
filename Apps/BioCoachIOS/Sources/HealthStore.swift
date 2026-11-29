@@ -27,6 +27,10 @@ final class HealthStore {
     var hasLoadedInitialData = false
     private var deletedManualBackup: DailyHealthSnapshot?
 
+    /// App-level source connection state. Disconnecting stops new sync; retained records are preserved.
+    var sourceConnections: HealthSourceConnectionState
+    let sourceConnectionStore: any HealthSourceConnectionStoreProtocol
+
     init(
         dataSource: any HealthDataSourceProtocol,
         repository: any HealthSnapshotRepositoryProtocol,
@@ -36,7 +40,10 @@ final class HealthStore {
         initialImportedSnapshots: [DailyHealthSnapshot] = [],
         initialManualSnapshots: [DailyHealthSnapshot] = [],
         initialBannerMessage: String? = nil,
-        nutritionRepository: ImportedNutritionRepository? = nil
+        nutritionRepository: ImportedNutritionRepository? = nil,
+        sourceConnectionStore: any HealthSourceConnectionStoreProtocol =
+            InMemoryHealthSourceConnectionStore(),
+        initialSourceConnections: HealthSourceConnectionState = .connected
     ) {
         self.dataSource = dataSource
         self.repository = repository
@@ -47,6 +54,8 @@ final class HealthStore {
         bannerMessage = initialBannerMessage
         importedByDayId = Dictionary(uniqueKeysWithValues: initialImportedSnapshots.map { ($0.id, $0) })
         manualByDayId = Dictionary(uniqueKeysWithValues: initialManualSnapshots.map { ($0.id, $0) })
+        self.sourceConnectionStore = sourceConnectionStore
+        sourceConnections = initialSourceConnections
         draft = HealthCheckInDraft()
         rebuildSnapshots()
         syncDraftFromPersistedManual()
@@ -70,6 +79,26 @@ final class HealthStore {
 
     var isShowingRetryBanner: Bool {
         bannerMessage?.contains("Retry") == true
+    }
+
+    func isConnected(_ source: HealthSource) -> Bool {
+        sourceConnections.isConnected(source)
+    }
+
+    func isDisconnected(_ source: HealthSource) -> Bool {
+        sourceConnections.isDisconnected(source)
+    }
+
+    /// Number of retained imported records for a source (not manual check-ins).
+    func retainedCount(for source: HealthSource) -> Int {
+        switch source {
+        case .appleHealth:
+            importedByDayId.count
+        case .fitatu:
+            csvSnapshots.count + importedByDayId.values.filter { snapshot in
+                snapshot.nutrition.map { HealthSourceSyncPolicy.isFitatu($0.source) } == true
+            }.count
+        }
     }
 
     func saveCheckIn() async {

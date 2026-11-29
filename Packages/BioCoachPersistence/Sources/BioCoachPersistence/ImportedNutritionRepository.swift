@@ -30,6 +30,16 @@ public actor ImportedNutritionRepository {
         return sorted(updated)
     }
 
+    /// Removes all retained Fitatu imports. Separate from disconnecting Fitatu; never removes other sources.
+    public func removeAll() throws -> [DailyHealthSnapshot] {
+        let history = try read()
+        if history.current.isEmpty {
+            return []
+        }
+        try write(History(current: [:], previous: history.current))
+        return []
+    }
+
     public func undo() throws -> [DailyHealthSnapshot] {
         let history = try read()
         guard let previous = history.previous else {

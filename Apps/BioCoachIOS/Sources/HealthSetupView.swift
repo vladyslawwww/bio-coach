@@ -1,3 +1,4 @@
+import BioCoachSync
 import SwiftUI
 
 struct HealthSetupView: View {
@@ -35,6 +36,8 @@ struct HealthSetupView: View {
     @State private var step = Step.appleHealth
     @State private var requestingAccess = false
     @State private var authorizationFailed = false
+    @State private var pendingRemoval: HealthSource?
+    @State private var removalFailed = false
 
     var body: some View {
         NavigationStack {
@@ -48,6 +51,7 @@ struct HealthSetupView: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(step.content.instructions)
                     stepActions
+                    sourceConnectionsSection
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
@@ -66,6 +70,33 @@ struct HealthSetupView: View {
             }
         }
         .interactiveDismissDisabled(requestingAccess)
+        .confirmationDialog(
+            "Remove imported records?",
+            isPresented: Binding(
+                get: { pendingRemoval != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        pendingRemoval = nil
+                    }
+                }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingRemoval
+        ) { source in
+            Button("Remove \(source.displayName) imported records", role: .destructive) {
+                Task { await removeRetained(source) }
+            }
+            .accessibilityIdentifier("biocoach.health.confirmRemoveRetained")
+            Button("Keep records", role: .cancel) {
+                pendingRemoval = nil
+            }
+            .accessibilityIdentifier("biocoach.health.keepRetained")
+        } message: { source in
+            Text(
+                "Disconnecting stops new sync and keeps past records. This removes retained "
+                    + "\(source.displayName) imports only. Manual check-ins are not removed."
+            )
+        }
     }
 
     @ViewBuilder
@@ -101,6 +132,120 @@ struct HealthSetupView: View {
         }
     }
 
+    private var sourceConnectionsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Health sources")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text("Disconnecting stops new sync. Past imported records with provenance are kept.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            if removalFailed {
+                Text("Couldn’t remove imported records. Nothing was changed.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(HealthSource.allCases) { source in
+                sourceRow(source)
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    private func sourceRow(_ source: HealthSource) -> some View {
+        let connected = store.isConnected(source)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(source.displayName)
+                    .font(.body.bold())
+                Spacer()
+                Text(connected ? "Connected" : "Disconnected")
+                    .font(.callout)
+                    .foregroundStyle(connected ? .primary : .secondary)
+                sourceStatus(source)
+            }
+            Text("\(store.retainedCount(for: source)) retained imported records. Provenance is preserved.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            sourceControls(source, connected: connected)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func sourceControls(_ source: HealthSource, connected: Bool) -> some View {
+        HStack(spacing: 8) {
+            if connected {
+                disconnectButton(source)
+            } else {
+                reconnectButton(source)
+            }
+            removeRetainedButton(source)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    @ViewBuilder
+    private func disconnectButton(_ source: HealthSource) -> some View {
+        if source == .appleHealth {
+            Button("Disconnect Apple Health") {
+                Task { await store.disconnect(source) }
+            }
+            .accessibilityIdentifier("biocoach.health.disconnect.appleHealth")
+        } else {
+            Button("Disconnect Fitatu") {
+                Task { await store.disconnect(source) }
+            }
+            .accessibilityIdentifier("biocoach.health.disconnect.fitatu")
+        }
+    }
+
+    @ViewBuilder
+    private func reconnectButton(_ source: HealthSource) -> some View {
+        if source == .appleHealth {
+            Button("Reconnect Apple Health") {
+                Task { await reconnect(source) }
+            }
+            .accessibilityIdentifier("biocoach.health.reconnect.appleHealth")
+        } else {
+            Button("Reconnect Fitatu") {
+                Task { await reconnect(source) }
+            }
+            .accessibilityIdentifier("biocoach.health.reconnect.fitatu")
+        }
+    }
+
+    @ViewBuilder
+    private func sourceStatus(_ source: HealthSource) -> some View {
+        if source == .appleHealth {
+            Text("")
+                .accessibilityIdentifier("biocoach.health.sourceStatus.appleHealth")
+        } else {
+            Text("")
+                .accessibilityIdentifier("biocoach.health.sourceStatus.fitatu")
+        }
+    }
+
+    private func reconnect(_ source: HealthSource) async {
+        removalFailed = false
+        do {
+            try await store.reconnect(source)
+        } catch {
+            authorizationFailed = true
+        }
+    }
+
+    private func removeRetained(_ source: HealthSource) async {
+        removalFailed = false
+        do {
+            try await store.removeRetainedRecords(for: source)
+            pendingRemoval = nil
+        } catch {
+            removalFailed = true
+        }
+    }
+
     private func requestAccess() async {
         authorizationFailed = false
         defer { requestingAccess = false }
@@ -109,6 +254,25 @@ struct HealthSetupView: View {
             step = .fitatu
         } catch {
             authorizationFailed = true
+        }
+    }
+}
+
+extension HealthSetupView {
+    @ViewBuilder
+    private func removeRetainedButton(_ source: HealthSource) -> some View {
+        if source == .appleHealth {
+            Button("Remove imported records") {
+                pendingRemoval = source
+                removalFailed = false
+            }
+            .accessibilityIdentifier("biocoach.health.removeRetained.appleHealth")
+        } else {
+            Button("Remove imported records") {
+                pendingRemoval = source
+                removalFailed = false
+            }
+            .accessibilityIdentifier("biocoach.health.removeRetained.fitatu")
         }
     }
 }

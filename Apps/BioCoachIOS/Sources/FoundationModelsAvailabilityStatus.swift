@@ -4,6 +4,7 @@ import SwiftUI
 #if canImport(FoundationModels)
     import FoundationModels
 
+    @available(iOS 26, *)
     extension SystemLanguageModel.Availability.UnavailableReason {
         /// Calm, user-facing status shown when Apple Intelligence cannot run.
         var bioCoachStatusMessage: String {
@@ -14,6 +15,8 @@ import SwiftUI
                 "Turn on Apple Intelligence and download it in Settings → Apple Intelligence & Siri."
             case .modelNotReady:
                 "The Apple Intelligence model is still downloading or preparing. Try again later."
+            @unknown default:
+                "Apple Intelligence is unavailable. Your next action is above."
             }
         }
     }

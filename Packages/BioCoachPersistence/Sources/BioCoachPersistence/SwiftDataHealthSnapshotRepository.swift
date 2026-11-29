@@ -37,13 +37,18 @@
 
         public static func makeDefaultContainer(inMemoryOnly: Bool = false) throws -> ModelContainer {
             let schema = Schema([HealthSnapshotEntity.self])
-            let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemoryOnly)
+            let configuration = ModelConfiguration(
+                schema: schema,
+                isStoredInMemoryOnly: inMemoryOnly,
+                groupContainer: .none,
+                cloudKitDatabase: .none
+            )
             return try ModelContainer(for: schema, configurations: [configuration])
         }
 
         public static func makeFileContainer(at url: URL) throws -> ModelContainer {
             let schema = Schema([HealthSnapshotEntity.self])
-            let configuration = ModelConfiguration(schema: schema, url: url)
+            let configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
             return try ModelContainer(for: schema, configurations: [configuration])
         }
 

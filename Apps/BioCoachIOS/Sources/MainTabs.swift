@@ -1,8 +1,6 @@
 import BioCoachDomain
 import BioCoachSync
-import OSLog
 import SwiftUI
-import WidgetKit
 
 extension Notification.Name {
     static let bioCoachWatchWorkoutSaved = Self("bioCoachWatchWorkoutSaved")
@@ -45,15 +43,12 @@ struct ContentView: View {
         let date = health.now()
         let calendar = health.calendar
         let dayID = DailyHealthSnapshot.dayIdentifier(for: date, calendar: calendar)
-        let hasLocalWorkout = workouts.contains { calendar.isDate($0.startedAt, inSameDayAs: date) }
-        let hasImportedWorkout = health.snapshots.contains { snapshot in
-            snapshot.workouts.contains { calendar.isDate($0.startedAt, inSameDayAs: date) }
-        }
+        let recordedWorkouts = workouts + health.snapshots.flatMap(\.workouts)
         return TodayWidgetSnapshot(
             date: date,
             calendar: calendar,
             hasCheckIn: health.manualByDayId[dayID] != nil,
-            hasWorkout: hasLocalWorkout || hasImportedWorkout
+            hasWorkout: recordedWorkouts.contains { calendar.isDate($0.startedAt, inSameDayAs: date) }
         )
     }
 
@@ -81,12 +76,12 @@ struct ContentView: View {
             hasLoadedWidgetInputs = true
         }
         .onChange(of: widgetSnapshot) { _, snapshot in
-            publishWidgetSnapshot(snapshot)
+            TodayWidgetSync.publish(snapshot)
         }
         .onReceive(NotificationCenter.default
             .publisher(for: UIApplication.significantTimeChangeNotification))
         { _ in
-            publishWidgetSnapshot(widgetSnapshot, refreshTimeline: true)
+            TodayWidgetSync.publish(widgetSnapshot, refreshTimeline: true)
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .bioCoachWatchWorkoutSaved)
@@ -131,19 +126,6 @@ struct ContentView: View {
         } catch {
             guard generation == workoutRefreshGeneration else { return }
             health.bannerMessage = "Could not load saved workouts."
-        }
-    }
-
-    private func publishWidgetSnapshot(_ snapshot: TodayWidgetSnapshot?, refreshTimeline: Bool = false) {
-        guard let snapshot, let file = TodayWidgetSnapshot.sharedFile else { return }
-        do {
-            let changed = try snapshot.writeIfChanged(to: file)
-            if changed || refreshTimeline {
-                WidgetCenter.shared.reloadTimelines(ofKind: TodayWidgetSnapshot.widgetKind)
-            }
-        } catch {
-            Logger(subsystem: "dev.biocoach.ios", category: "widget")
-                .error("Could not save Today widget snapshot.")
         }
     }
 }

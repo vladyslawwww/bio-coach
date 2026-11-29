@@ -167,4 +167,51 @@ struct CalendarPlanningModelsTests {
         #expect(overlapping.overlaps(first))
         #expect(first.durationMinutes == 60)
     }
+
+    @Test("AC-2: Minimum Viable Session blocks enforce fixed 15-minute duration on init and decode")
+    func minimumViableSessionEnforcesFixedDuration() throws {
+        let validMVS = try PlannedActivityBlock(
+            activityKind: .minimumViableSession,
+            startDate: day,
+            endDate: day.addingTimeInterval(15 * 60)
+        )
+        #expect(validMVS.durationMinutes == CalendarPlanRequest.minimumViableSessionMinutes)
+
+        #expect(
+            throws: CalendarValidationError.outOfBoundsDuration(
+                field: "minimumViableSession",
+                value: 30,
+                min: 15,
+                max: 15
+            )
+        ) {
+            _ = try PlannedActivityBlock(
+                activityKind: .minimumViableSession,
+                startDate: day,
+                endDate: day.addingTimeInterval(30 * 60)
+            )
+        }
+
+        let invalidMVSJSON = Data(
+            """
+            {
+              "id": "00000000-0000-0000-0003-000000000001",
+              "activityKind": "minimumViableSession",
+              "startDate": 1760000000,
+              "endDate": 1760001800,
+              "createdAt": 1760000000
+            }
+            """.utf8
+        )
+        #expect(
+            throws: CalendarValidationError.outOfBoundsDuration(
+                field: "minimumViableSession",
+                value: 30,
+                min: 15,
+                max: 15
+            )
+        ) {
+            _ = try JSONDecoder().decode(PlannedActivityBlock.self, from: invalidMVSJSON)
+        }
+    }
 }

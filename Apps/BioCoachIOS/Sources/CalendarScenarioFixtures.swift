@@ -28,20 +28,22 @@ enum CalendarPlanDependenciesFactory {
 
     @MainActor
     private static func makeProductionViewModel() -> CalendarPlanViewModel {
-        let today = Date()
-        let request = makeSafeRequest(targetDate: today, timeZoneIdentifier: TimeZone.current.identifier)
+        let template = CalendarPlanRequest.utcDefault(on: fixtureDay)
         return CalendarPlanViewModel(
             dataSource: EventKitCalendarDataSource(),
             repository: FilePlannedActivityRepository(),
             planner: CalendarSlotPlanner(),
-            baseRequest: request,
+            requestTemplate: template,
+            now: Date.init,
+            timeZoneProvider: { .autoupdatingCurrent },
+            storeChanges: { EventKitCalendarDataSource.storeChangeNotifications() },
             isOfflineMode: false
         )
     }
 
     @MainActor
     private static func makeScenarioViewModel(for scenario: AppLaunchScenario) -> CalendarPlanViewModel {
-        let request = CalendarPlanRequest.utcDefault(on: fixtureDay)
+        let template = CalendarPlanRequest.utcDefault(on: fixtureDay)
         let dataSource = makeScenarioDataSource(for: scenario)
         let repository = InMemoryPlannedActivityRepository()
         let isOffline = scenario == .calendarOffline || scenario == .offline
@@ -49,7 +51,10 @@ enum CalendarPlanDependenciesFactory {
             dataSource: dataSource,
             repository: repository,
             planner: CalendarSlotPlanner(),
-            baseRequest: request,
+            requestTemplate: template,
+            now: { fixtureDay },
+            timeZoneProvider: { .gmt },
+            storeChanges: { AsyncStream { $0.finish() } },
             isOfflineMode: isOffline
         )
     }
@@ -69,6 +74,10 @@ enum CalendarPlanDependenciesFactory {
             )
         case .calendarDenied:
             return InMemoryCalendarDataSource(status: .denied)
+        case .calendarRestricted:
+            return InMemoryCalendarDataSource(status: .restricted)
+        case .calendarEmptyCalendars:
+            return InMemoryCalendarDataSource(status: .authorized, calendars: [])
         case .calendarPopulated:
             return InMemoryCalendarDataSource(
                 status: .authorized,
@@ -193,14 +202,6 @@ enum CalendarPlanDependenciesFactory {
             )
         } catch {
             return nil
-        }
-    }
-
-    private static func makeSafeRequest(targetDate: Date, timeZoneIdentifier: String) -> CalendarPlanRequest {
-        do {
-            return try CalendarPlanRequest(targetDate: targetDate, timeZoneIdentifier: timeZoneIdentifier)
-        } catch {
-            return CalendarPlanRequest.utcDefault(on: targetDate)
         }
     }
 }

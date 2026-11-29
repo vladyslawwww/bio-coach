@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct CalendarPlanView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @Bindable var viewModel: CalendarPlanViewModel
 
     var body: some View {
@@ -18,7 +19,15 @@ struct CalendarPlanView: View {
                 .padding()
             }
             .task {
-                await viewModel.loadIfNeeded()
+                await viewModel.refreshForTabEntry()
+            }
+            .task {
+                await viewModel.observeStoreChanges()
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                if newPhase == .active {
+                    Task { await viewModel.refreshOnForeground() }
+                }
             }
         }
     }
@@ -103,7 +112,11 @@ struct CalendarPlanView: View {
             .accessibilityIdentifier(AccessibilityID.calendarRetryButton)
 
         case .denied, .restricted, .emptyCalendars, .ready:
-            EmptyView()
+            Button("Refresh Calendars") {
+                Task { await viewModel.reloadAll() }
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier(AccessibilityID.calendarRefreshButton)
         }
     }
 }

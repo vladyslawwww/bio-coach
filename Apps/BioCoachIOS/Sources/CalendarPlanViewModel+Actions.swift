@@ -13,13 +13,14 @@ extension CalendarPlanViewModel {
     }
 
     func scheduleManualPlan() async {
+        refreshActiveRequest()
         let start = planner.resolveLocalTime(
             hour: manualStartHour,
             minute: 0,
             on: baseRequest.targetDate,
             timeZoneIdentifier: baseRequest.timeZoneIdentifier
         )
-        let end = start.addingTimeInterval(Double(manualDurationMinutes) * 60.0)
+        let end = start.addingTimeInterval(Double(effectiveManualDurationMinutes) * 60.0)
         await runRepositoryOperation {
             let block = try PlannedActivityBlock(
                 activityKind: manualActivityKind,

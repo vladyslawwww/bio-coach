@@ -66,12 +66,12 @@ public actor FilePlannedActivityRepository: PlannedActivityRepositoryProtocol {
         }
         do {
             let data = try Data(contentsOf: storageURL)
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            let blocks = try decoder.decode([PlannedActivityBlock].self, from: data)
-            let indexed = Dictionary(uniqueKeysWithValues: blocks.map { ($0.id, $0) })
+            let blocks = try Self.makeDecoder().decode([PlannedActivityBlock].self, from: data)
+            let indexed = try PlannedActivityStoreMutation.validatedStorage(from: blocks)
             cache = indexed
             return indexed
+        } catch let repositoryError as PlannedActivityRepositoryError {
+            throw repositoryError
         } catch {
             throw PlannedActivityRepositoryError.storageReadFailed(error.localizedDescription)
         }
@@ -82,13 +82,53 @@ public actor FilePlannedActivityRepository: PlannedActivityRepositoryProtocol {
         do {
             let directory = storageURL.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let data = try encoder.encode(ordered)
+            let data = try Self.makeEncoder().encode(ordered)
             try data.write(to: storageURL, options: [.atomic])
         } catch {
             throw PlannedActivityRepositoryError.storageWriteFailed(error.localizedDescription)
         }
+    }
+
+    private static func makeEncoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .custom { date, nestedEncoder in
+            var container = nestedEncoder.singleValueContainer()
+            try container.encode(formatISO8601(date))
+        }
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return encoder
+    }
+
+    private static func makeDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { nestedDecoder in
+            let container = try nestedDecoder.singleValueContainer()
+            let raw = try container.decode(String.self)
+            guard let date = parseISO8601(raw) else {
+                throw DecodingError.dataCorruptedError(
+                    in: container,
+                    debugDescription: "Invalid ISO 8601 date string: \(raw)"
+                )
+            }
+            return date
+        }
+        return decoder
+    }
+
+    private static func formatISO8601(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.string(from: date)
+    }
+
+    private static func parseISO8601(_ raw: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: raw) {
+            return date
+        }
+        let wholeSeconds = ISO8601DateFormatter()
+        wholeSeconds.formatOptions = [.withInternetDateTime]
+        return wholeSeconds.date(from: raw)
     }
 }

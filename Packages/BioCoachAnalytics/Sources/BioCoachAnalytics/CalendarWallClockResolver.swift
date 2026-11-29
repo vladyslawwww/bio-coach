@@ -20,9 +20,7 @@ enum CalendarWallClockResolver {
         let clampedHour = min(max(0, hour), 24)
         let clampedMinute = min(max(0, minute), 59)
         if clampedHour == 24 {
-            let startOfDay = calendar.startOfDay(for: targetDate)
-            return calendar.date(byAdding: .day, value: 1, to: startOfDay)
-                ?? startOfDay.addingTimeInterval(86400)
+            return nextDayStart(for: targetDate, calendar: calendar)
         }
         return resolveComponents(
             hour: clampedHour,
@@ -36,9 +34,7 @@ enum CalendarWallClockResolver {
     static func resolveHour24(_ hour24: Double, on targetDate: Date, calendar: Calendar) -> Date {
         let totalSeconds = Int((hour24 * 3600.0).rounded())
         if totalSeconds >= 86400 {
-            let startOfDay = calendar.startOfDay(for: targetDate)
-            return calendar.date(byAdding: .day, value: 1, to: startOfDay)
-                ?? startOfDay.addingTimeInterval(86400)
+            return nextDayStart(for: targetDate, calendar: calendar)
         }
         let hour = totalSeconds / 3600
         let minute = (totalSeconds % 3600) / 60
@@ -50,6 +46,14 @@ enum CalendarWallClockResolver {
             on: targetDate,
             calendar: calendar
         )
+    }
+
+    private static func nextDayStart(for targetDate: Date, calendar: Calendar) -> Date {
+        let startOfDay = calendar.startOfDay(for: targetDate)
+        if let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) {
+            return calendar.startOfDay(for: nextDay)
+        }
+        return startOfDay.addingTimeInterval(86400)
     }
 
     static func resolveComponents(

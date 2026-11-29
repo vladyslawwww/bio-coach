@@ -182,4 +182,68 @@ struct CalendarSlotPlannerDSTTests {
         #expect(nextGym.endDate == makeUTCDate(hour: 17, minute: 15))
         #expect(!nextGym.overlaps(gym))
     }
+
+    private func makeLocalDate(
+        timeZoneIdentifier: String,
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int
+    ) throws -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        let tz = try #require(TimeZone(identifier: timeZoneIdentifier))
+        calendar.timeZone = tz
+        let components = DateComponents(
+            timeZone: tz,
+            year: year,
+            month: month,
+            day: day,
+            hour: hour,
+            minute: 0,
+            second: 0
+        )
+        return try #require(calendar.date(from: components))
+    }
+
+    @Test("AC-1: America/Santiago midnight spring-forward resolves 24:00 to next local day start (1380 min)")
+    func santiagoMidnightSpringForwardResolvesEndOfDayToNextMidnight() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+        let santiagoNoon = try makeLocalDate(
+            timeZoneIdentifier: "America/Santiago",
+            year: 2024,
+            month: 9,
+            day: 8,
+            hour: 12
+        )
+        let expectedNextDayStart = try makeLocalDate(
+            timeZoneIdentifier: "America/Santiago",
+            year: 2024,
+            month: 9,
+            day: 9,
+            hour: 0
+        )
+
+        let planner = CalendarSlotPlanner()
+        let request = try CalendarPlanRequest(
+            targetDate: santiagoNoon,
+            timeZoneIdentifier: "America/Santiago",
+            dayStartHour24: 0.0,
+            dayEndHour24: 24.0,
+            sleepWindDownHour24: 24.0
+        )
+
+        let window = planner.planningWindow(for: request)
+        #expect(window.startDate == calendar.startOfDay(for: santiagoNoon))
+        #expect(window.endDate == expectedNextDayStart)
+        #expect(window.durationMinutes == 1380)
+
+        let resolved24 = planner.resolveLocalTime(
+            hour: 24,
+            minute: 0,
+            on: santiagoNoon,
+            timeZoneIdentifier: "America/Santiago"
+        )
+        #expect(resolved24 == expectedNextDayStart)
+    }
 }

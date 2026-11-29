@@ -13,6 +13,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case error
     case calendarEmpty
     case calendarDenied
+    case calendarRestricted
+    case calendarEmptyCalendars
     case calendarPopulated
     case calendarJammed
     case calendarNoFit
@@ -43,6 +45,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         switch self {
         case .calendarEmpty,
              .calendarDenied,
+             .calendarRestricted,
+             .calendarEmptyCalendars,
              .calendarPopulated,
              .calendarJammed,
              .calendarNoFit,
@@ -70,6 +74,10 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
             "Connect your calendar to find gym and walk windows around your meetings."
         case .calendarDenied:
             "Calendar access is turned off. You can still plan blocks manually offline."
+        case .calendarRestricted:
+            "Calendar access is restricted on this device. Manual planning remains available."
+        case .calendarEmptyCalendars:
+            "No calendars found yet. Add a manual block below whenever you are ready."
         case .calendarJammed:
             "Packed schedule today. A 15-min Minimum Viable Session still fits."
         case .calendarNoFit:
@@ -83,7 +91,13 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var initialSnapshots: [DailyHealthSnapshot] {
         switch self {
-        case .empty, .error, .calendarEmpty, .calendarDenied, .calendarError:
+        case .empty,
+             .error,
+             .calendarEmpty,
+             .calendarDenied,
+             .calendarRestricted,
+             .calendarEmptyCalendars,
+             .calendarError:
             []
         case .populated,
              .lateBedtimeAlert,

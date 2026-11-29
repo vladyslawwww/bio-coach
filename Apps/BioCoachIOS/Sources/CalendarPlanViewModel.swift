@@ -28,33 +28,71 @@ final class CalendarPlanViewModel {
     let coordinator: CalendarSyncCoordinator
     let repository: any PlannedActivityRepositoryProtocol
     let planner: CalendarSlotPlanner
-    let baseRequest: CalendarPlanRequest
     let isOfflineMode: Bool
 
+    private let requestTemplate: CalendarPlanRequest
+    private let now: @Sendable () -> Date
+    private let timeZoneProvider: @Sendable () -> TimeZone
+    private let makeStoreChanges: @Sendable () -> AsyncStream<Void>
+
+    private(set) var baseRequest: CalendarPlanRequest
     var syncState = CalendarSyncState()
     var dayPlan: CalendarDayPlanResult?
     var savedBlocks: [PlannedActivityBlock] = []
     var lastAction: ReversiblePlanAction?
     var feedbackMessage: String?
-    var hasLoaded = false
 
-    // Offline / manual timed block inputs
-    var manualActivityKind: PlannedActivityKind = .gym
+    /// Offline / manual timed block inputs
+    var manualActivityKind: PlannedActivityKind = .gym {
+        didSet {
+            if manualActivityKind == .minimumViableSession {
+                manualDurationMinutes = CalendarPlanRequest.minimumViableSessionMinutes
+            }
+        }
+    }
+
     var manualStartHour = 17
-    var manualDurationMinutes = 30
+
+    var manualDurationMinutes = 30 {
+        didSet {
+            if
+                manualActivityKind == .minimumViableSession,
+                manualDurationMinutes != CalendarPlanRequest.minimumViableSessionMinutes
+            {
+                manualDurationMinutes = CalendarPlanRequest.minimumViableSessionMinutes
+            }
+        }
+    }
+
+    var effectiveManualDurationMinutes: Int {
+        manualActivityKind == .minimumViableSession
+            ? CalendarPlanRequest.minimumViableSessionMinutes
+            : manualDurationMinutes
+    }
 
     init(
         dataSource: any CalendarDataSourceProtocol,
         repository: any PlannedActivityRepositoryProtocol,
         planner: CalendarSlotPlanner = CalendarSlotPlanner(),
-        baseRequest: CalendarPlanRequest,
+        requestTemplate: CalendarPlanRequest,
+        now: @escaping @Sendable () -> Date = Date.init,
+        timeZoneProvider: @escaping @Sendable () -> TimeZone = { .autoupdatingCurrent },
+        storeChanges: @escaping @Sendable () -> AsyncStream<Void> = { AsyncStream { $0.finish() } },
         isOfflineMode: Bool = false
     ) {
         coordinator = CalendarSyncCoordinator(dataSource: dataSource)
         self.repository = repository
         self.planner = planner
-        self.baseRequest = baseRequest
+        self.requestTemplate = requestTemplate
+        self.now = now
+        self.timeZoneProvider = timeZoneProvider
+        makeStoreChanges = storeChanges
         self.isOfflineMode = isOfflineMode
+        baseRequest = Self.buildRequest(
+            template: requestTemplate,
+            targetDate: now(),
+            timeZone: timeZoneProvider()
+        )
     }
 
     var bannerText: String? {
@@ -66,13 +104,32 @@ final class CalendarPlanViewModel {
         )
     }
 
-    func loadIfNeeded() async {
-        guard !hasLoaded else { return }
-        hasLoaded = true
+    func refreshActiveRequest() {
+        baseRequest = Self.buildRequest(
+            template: requestTemplate,
+            targetDate: now(),
+            timeZone: timeZoneProvider()
+        )
+    }
+
+    func refreshForTabEntry() async {
         await reloadAll()
     }
 
+    func refreshOnForeground() async {
+        await reloadAll()
+    }
+
+    func observeStoreChanges() async {
+        guard !isOfflineMode else { return }
+        for await _ in makeStoreChanges() {
+            guard !Task.isCancelled else { break }
+            await reloadAll()
+        }
+    }
+
     func reloadAll() async {
+        refreshActiveRequest()
         feedbackMessage = nil
         await loadSavedBlocks()
         guard !isOfflineMode else {
@@ -86,6 +143,7 @@ final class CalendarPlanViewModel {
     }
 
     func connectCalendars() async {
+        refreshActiveRequest()
         feedbackMessage = nil
         let range = planner.fetchRange(for: baseRequest)
         syncState = await coordinator.requestAccessAndLoad(startDate: range.startDate, endDate: range.endDate)
@@ -93,6 +151,7 @@ final class CalendarPlanViewModel {
     }
 
     func retrySync() async {
+        refreshActiveRequest()
         feedbackMessage = nil
         let range = planner.fetchRange(for: baseRequest)
         syncState = await coordinator.retry(startDate: range.startDate, endDate: range.endDate)
@@ -100,6 +159,7 @@ final class CalendarPlanViewModel {
     }
 
     func toggleCalendar(id: String) async {
+        refreshActiveRequest()
         feedbackMessage = nil
         let range = planner.fetchRange(for: baseRequest)
         syncState = await coordinator.toggleCalendar(
@@ -116,5 +176,27 @@ final class CalendarPlanViewModel {
 
     func label(for kind: PlannedActivityKind) -> String {
         CalendarPlanFormatter.label(for: kind)
+    }
+
+    private static func buildRequest(
+        template: CalendarPlanRequest,
+        targetDate: Date,
+        timeZone: TimeZone
+    ) -> CalendarPlanRequest {
+        do {
+            return try CalendarPlanRequest(
+                targetDate: targetDate,
+                timeZoneIdentifier: timeZone.identifier,
+                dayStartHour24: template.dayStartHour24,
+                dayEndHour24: template.dayEndHour24,
+                sleepWindDownHour24: template.sleepWindDownHour24,
+                preferredGymDurationMinutes: template.preferredGymDurationMinutes,
+                preferredWalkDurationMinutes: template.preferredWalkDurationMinutes,
+                bufferMinutes: template.bufferMinutes,
+                allowMVSFallback: template.allowMVSFallback
+            )
+        } catch {
+            return CalendarPlanRequest.utcDefault(on: targetDate)
+        }
     }
 }

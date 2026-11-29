@@ -11,7 +11,7 @@ struct CalendarPickerSection: View {
             Text("Calendars")
                 .font(.headline)
             ForEach(Array(calendars.enumerated()), id: \.element.id) { index, calendar in
-                calendarRow(calendar: calendar, isFirst: index == 0)
+                calendarRow(calendar: calendar, index: index)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -21,7 +21,7 @@ struct CalendarPickerSection: View {
     }
 
     @ViewBuilder
-    private func calendarRow(calendar: CalendarSourceInfo, isFirst: Bool) -> some View {
+    private func calendarRow(calendar: CalendarSourceInfo, index: Int) -> some View {
         let isSelected = selectedIds.contains(calendar.id)
         let rowButton = Button {
             onToggle(calendar.id)
@@ -42,8 +42,10 @@ struct CalendarPickerSection: View {
         }
         .buttonStyle(.plain)
 
-        if isFirst {
+        if index == 0 {
             rowButton.accessibilityIdentifier(AccessibilityID.calendarToggleButton)
+        } else if index == 1 {
+            rowButton.accessibilityIdentifier(AccessibilityID.calendarSecondaryToggleButton)
         } else {
             rowButton
         }
@@ -52,6 +54,10 @@ struct CalendarPickerSection: View {
 
 struct ManualPlanSection: View {
     @Bindable var viewModel: CalendarPlanViewModel
+
+    private var isFixedMVSDuration: Bool {
+        viewModel.manualActivityKind == .minimumViableSession
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -64,12 +70,14 @@ struct ManualPlanSection: View {
                 Text("15m MVS").tag(PlannedActivityKind.minimumViableSession)
             }
             .pickerStyle(.segmented)
+            .accessibilityIdentifier(AccessibilityID.calendarManualActivityPicker)
 
             Stepper(
                 "Start: \(String(format: "%02d:00", viewModel.manualStartHour))",
                 value: $viewModel.manualStartHour,
                 in: 6 ... 21
             )
+            .accessibilityIdentifier(AccessibilityID.calendarManualStartStepper)
 
             Picker("Duration", selection: $viewModel.manualDurationMinutes) {
                 Text("15 min").tag(15)
@@ -78,6 +86,14 @@ struct ManualPlanSection: View {
                 Text("60 min").tag(60)
             }
             .pickerStyle(.segmented)
+            .disabled(isFixedMVSDuration)
+            .accessibilityIdentifier(AccessibilityID.calendarManualDurationPicker)
+
+            if isFixedMVSDuration {
+                Text("Duration fixed at 15 min for Minimum Viable Session.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             Button("Save Manual Plan") {
                 Task { await viewModel.scheduleManualPlan() }

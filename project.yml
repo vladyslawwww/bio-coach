@@ -49,6 +49,29 @@ targets:
         product: BioCoachCoach
       - package: BioCoachWorkspace
         product: BioCoachPersistence
+    scheme:
+      testTargets:
+        - BioCoachIOSTests
+
+  BioCoachIOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Apps/BioCoachIOS/Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: BioCoachIOS
+      - package: BioCoachWorkspace
+        product: BioCoachDomain
+      - package: BioCoachWorkspace
+        product: BioCoachAnalytics
+      - package: BioCoachWorkspace
+        product: BioCoachSync
+      - package: BioCoachWorkspace
+        product: BioCoachPersistence
 
   BioCoachWatch:
     type: application

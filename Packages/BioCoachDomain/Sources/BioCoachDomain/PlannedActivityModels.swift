@@ -27,6 +27,18 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         guard endDate > startDate else {
             throw CalendarValidationError.invalidTimeRange(field: "plannedBlock")
         }
+        if activityKind == .minimumViableSession {
+            let expectedSeconds = Double(CalendarPlanRequest.minimumViableSessionMinutes) * 60.0
+            let actualSeconds = endDate.timeIntervalSince(startDate)
+            guard actualSeconds.isFinite, abs(actualSeconds - expectedSeconds) <= 0.001 else {
+                throw CalendarValidationError.outOfBoundsDuration(
+                    field: "minimumViableSession",
+                    value: CalendarTimeInterval.safeMinutes(from: startDate, to: endDate),
+                    min: CalendarPlanRequest.minimumViableSessionMinutes,
+                    max: CalendarPlanRequest.minimumViableSessionMinutes
+                )
+            }
+        }
         self.id = id
         self.activityKind = activityKind
         self.startDate = startDate

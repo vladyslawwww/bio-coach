@@ -85,6 +85,26 @@ enum PlannedActivityStoreMutation {
         return (existing, next)
     }
 
+    static func validatedStorage(
+        from blocks: [PlannedActivityBlock]
+    ) throws -> [UUID: PlannedActivityBlock] {
+        var indexed: [UUID: PlannedActivityBlock] = [:]
+        for block in blocks {
+            if indexed[block.id] != nil {
+                throw PlannedActivityRepositoryError.storageReadFailed(
+                    "Duplicate planned activity block ID: \(block.id.uuidString)"
+                )
+            }
+            if let conflict = indexed.values.first(where: { $0.overlaps(block) }) {
+                let msg = "Overlapping planned activity blocks: "
+                    + "\(block.id.uuidString) and \(conflict.id.uuidString)"
+                throw PlannedActivityRepositoryError.storageReadFailed(msg)
+            }
+            indexed[block.id] = block
+        }
+        return indexed
+    }
+
     static func sortedBlocks(_ storage: [UUID: PlannedActivityBlock]) -> [PlannedActivityBlock] {
         storage.values.sorted { lhs, rhs in
             if lhs.startDate != rhs.startDate {

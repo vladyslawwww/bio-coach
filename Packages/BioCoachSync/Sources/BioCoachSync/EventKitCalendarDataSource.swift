@@ -5,18 +5,6 @@ public import Foundation
     import EventKit
 #endif
 
-/// Read-only EventKit store seam enabling deterministic adapter testing without touching live calendars.
-public protocol EventKitStoreAdapterProtocol: Sendable {
-    func authorizationStatus() async -> CalendarPermissionStatus
-    func requestFullAccess() async throws -> Bool
-    func fetchCalendars() async -> [CalendarSourceInfo]
-    func fetchEvents(
-        calendarIds: Set<String>,
-        startDate: Date,
-        endDate: Date
-    ) async -> [CalendarBusyWindow]
-}
-
 /// Production EventKit adapter strictly performing read-only calendar queries.
 public actor EventKitCalendarDataSource: CalendarDataSourceProtocol {
     private let store: any EventKitStoreAdapterProtocol
@@ -30,6 +18,46 @@ public actor EventKitCalendarDataSource: CalendarDataSourceProtocol {
             store = LiveEventKitStoreAdapter()
         }
     #endif
+
+    /// Emits whenever the EventKit store broadcasts `EKEventStoreChanged`.
+    public static func storeChangeNotifications() -> AsyncStream<Void> {
+        #if canImport(EventKit)
+            let name = Notification.Name.EKEventStoreChanged
+        #else
+            let name = Notification.Name("EKEventStoreChangedNotification")
+        #endif
+        return AsyncStream { continuation in
+            let task = Task {
+                for await _ in NotificationCenter.default.notifications(named: name) {
+                    continuation.yield(())
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+            }
+        }
+    }
+
+    /// Maps one raw EventKit event into a busy window, excluding explicitly free and canceled events
+    /// while retaining busy, tentative, unavailable, and unsupported-availability events.
+    public static func mapBusyWindow(from rawEvent: EventKitRawEvent) -> CalendarBusyWindow? {
+        guard rawEvent.status != .canceled, rawEvent.availability != .free else {
+            return nil
+        }
+        do {
+            return try CalendarBusyWindow(
+                id: rawEvent.id,
+                calendarId: rawEvent.calendarId,
+                title: rawEvent.title,
+                startDate: rawEvent.startDate,
+                endDate: rawEvent.endDate,
+                isAllDay: rawEvent.isAllDay
+            )
+        } catch {
+            return nil
+        }
+    }
 
     public func permissionStatus() async -> CalendarPermissionStatus {
         await store.authorizationStatus()
@@ -74,7 +102,7 @@ public actor EventKitCalendarDataSource: CalendarDataSourceProtocol {
             startDate: startDate,
             endDate: endDate
         )
-        return rawEvents.filter { window in
+        return rawEvents.compactMap(Self.mapBusyWindow(from:)).filter { window in
             CalendarEventQueryMatcher.matches(
                 window: window,
                 calendarIds: selectedIds,
@@ -84,76 +112,3 @@ public actor EventKitCalendarDataSource: CalendarDataSourceProtocol {
         }
     }
 }
-
-#if canImport(EventKit)
-    private actor LiveEventKitStoreAdapter: EventKitStoreAdapterProtocol {
-        private let eventStore: EKEventStore
-
-        init() {
-            eventStore = EKEventStore()
-        }
-
-        func authorizationStatus() async -> CalendarPermissionStatus {
-            switch EKEventStore.authorizationStatus(for: .event) {
-            case .authorized, .fullAccess:
-                .authorized
-            case .denied, .writeOnly:
-                .denied
-            case .restricted:
-                .restricted
-            case .notDetermined:
-                .notDetermined
-            @unknown default:
-                .notDetermined
-            }
-        }
-
-        func requestFullAccess() async throws -> Bool {
-            try await eventStore.requestFullAccessToEvents()
-        }
-
-        func fetchCalendars() async -> [CalendarSourceInfo] {
-            eventStore.calendars(for: .event).map { ek in
-                CalendarSourceInfo(
-                    id: ek.calendarIdentifier,
-                    title: ek.title,
-                    accountName: ek.source?.title,
-                    colorHex: nil,
-                    allowsContentModifications: ek.allowsContentModifications
-                )
-            }
-        }
-
-        func fetchEvents(
-            calendarIds: Set<String>,
-            startDate: Date,
-            endDate: Date
-        ) async -> [CalendarBusyWindow] {
-            let selected = eventStore.calendars(for: .event).filter {
-                calendarIds.contains($0.calendarIdentifier)
-            }
-            guard !selected.isEmpty else {
-                return []
-            }
-            let predicate = eventStore.predicateForEvents(
-                withStart: startDate,
-                end: endDate,
-                calendars: selected
-            )
-            return eventStore.events(matching: predicate).compactMap { ekEvent in
-                do {
-                    return try CalendarBusyWindow(
-                        id: ekEvent.eventIdentifier ?? UUID().uuidString,
-                        calendarId: ekEvent.calendar?.calendarIdentifier ?? "unknown",
-                        title: ekEvent.title ?? "Busy",
-                        startDate: ekEvent.startDate,
-                        endDate: ekEvent.endDate,
-                        isAllDay: ekEvent.isAllDay
-                    )
-                } catch {
-                    return nil
-                }
-            }
-        }
-    }
-#endif

@@ -8,14 +8,14 @@ private actor StubEventKitStoreAdapter: EventKitStoreAdapterProtocol {
     private var status: CalendarPermissionStatus
     private let grantOnRequest: Bool
     private let calendars: [CalendarSourceInfo]
-    private let events: [CalendarBusyWindow]
+    private let events: [EventKitRawEvent]
     private(set) var fetchEventsCallCount = 0
 
     init(
         status: CalendarPermissionStatus,
         grantOnRequest: Bool = true,
         calendars: [CalendarSourceInfo] = [],
-        events: [CalendarBusyWindow] = []
+        events: [EventKitRawEvent] = []
     ) {
         self.status = status
         self.grantOnRequest = grantOnRequest
@@ -42,7 +42,7 @@ private actor StubEventKitStoreAdapter: EventKitStoreAdapterProtocol {
         calendarIds: Set<String>,
         startDate _: Date,
         endDate _: Date
-    ) async -> [CalendarBusyWindow] {
+    ) async -> [EventKitRawEvent] {
         fetchEventsCallCount += 1
         return events.filter { calendarIds.contains($0.calendarId) }
     }
@@ -192,13 +192,13 @@ struct CalendarSyncTests {
 
     @Test("AC-1/AC-3: EventKit seam enforces permission and empty vs non-empty selections")
     func eventKitAdapterHandlesEmptyAndNonEmptySelection() async throws {
-        let deniedAdapter = EventKitCalendarDataSource(
-            store: StubEventKitStoreAdapter(status: .denied)
-        )
+        let deniedAdapter = EventKitCalendarDataSource(store: StubEventKitStoreAdapter(status: .denied))
         await #expect(throws: CalendarSyncError.permissionDenied) {
             _ = try await deniedAdapter.fetchCalendars()
         }
 
+        let start = utcTime(hour: 7)
+        let end = utcTime(hour: 21)
         let meeting = try CalendarBusyWindow(
             id: "ek-1",
             calendarId: "work",
@@ -206,34 +206,36 @@ struct CalendarSyncTests {
             startDate: utcTime(hour: 10),
             endDate: utcTime(hour: 11)
         )
+        let raw = EventKitRawEvent(
+            id: meeting.id,
+            calendarId: meeting.calendarId,
+            title: meeting.title,
+            startDate: meeting.startDate,
+            endDate: meeting.endDate
+        )
         let store = StubEventKitStoreAdapter(
             status: .authorized,
             calendars: [CalendarSourceInfo(id: "work", title: "Work")],
-            events: [meeting]
+            events: [raw]
         )
         let adapter = EventKitCalendarDataSource(store: store)
         #expect(try await adapter.fetchCalendars().map(\.id) == ["work"])
 
-        let empty = try await adapter.fetchBusyWindows(
-            calendarIds: [],
-            startDate: utcTime(hour: 7),
-            endDate: utcTime(hour: 21)
-        )
-        #expect(empty.isEmpty)
+        #expect(try await adapter.fetchBusyWindows(calendarIds: [], startDate: start, endDate: end).isEmpty)
         #expect(await store.fetchEventsCallCount == 0)
 
         let unknown = try await adapter.fetchBusyWindows(
             calendarIds: ["nonexistent"],
-            startDate: utcTime(hour: 7),
-            endDate: utcTime(hour: 21)
+            startDate: start,
+            endDate: end
         )
         #expect(unknown.isEmpty)
         #expect(await store.fetchEventsCallCount == 0)
 
         let matched = try await adapter.fetchBusyWindows(
             calendarIds: ["work"],
-            startDate: utcTime(hour: 7),
-            endDate: utcTime(hour: 21)
+            startDate: start,
+            endDate: end
         )
         #expect(matched == [meeting])
         #expect(await store.fetchEventsCallCount == 1)
@@ -254,8 +256,18 @@ struct CalendarSyncTests {
         let calendars = [CalendarSourceInfo(id: "work", title: "Work")]
 
         let fake = InMemoryCalendarDataSource(status: .authorized, calendars: calendars, busyWindows: events)
+        let rawEvents = events.map { window in
+            EventKitRawEvent(
+                id: window.id,
+                calendarId: window.calendarId,
+                title: window.title,
+                startDate: window.startDate,
+                endDate: window.endDate,
+                isAllDay: window.isAllDay
+            )
+        }
         let adapter = EventKitCalendarDataSource(
-            store: StubEventKitStoreAdapter(status: .authorized, calendars: calendars, events: events)
+            store: StubEventKitStoreAdapter(status: .authorized, calendars: calendars, events: rawEvents)
         )
 
         let fakeWindows = try await fake.fetchBusyWindows(

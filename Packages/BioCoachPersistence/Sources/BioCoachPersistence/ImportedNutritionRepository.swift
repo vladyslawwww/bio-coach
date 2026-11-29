@@ -56,6 +56,12 @@ public actor ImportedNutritionRepository {
             at: file.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
-        try JSONEncoder().encode(history).write(to: file, options: [.atomic, .completeFileProtection])
+        let options: Data.WritingOptions
+        #if os(iOS)
+            options = [.atomic, .completeFileProtection]
+        #else
+            options = [.atomic]
+        #endif
+        try JSONEncoder().encode(history).write(to: file, options: options)
     }
 }

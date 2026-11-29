@@ -384,7 +384,11 @@
         "biocoach.training.offlineBanner",
         "biocoach.training.errorBanner",
         "biocoach.training.retryButton",
-        "biocoach.training.sessionSaved"
+        "biocoach.training.sessionSaved",
+        "biocoach.training.restRemaining",
+        "biocoach.training.restStart",
+        "biocoach.training.restSkip",
+        "biocoach.training.restRestart"
       ],
       "interactiveIDs": [
         "biocoach.training.startButton",
@@ -399,7 +403,10 @@
         "biocoach.training.overrideButton",
         "biocoach.training.applyOverrideButton",
         "biocoach.training.cancelOverrideButton",
-        "biocoach.training.retryButton"
+        "biocoach.training.retryButton",
+        "biocoach.training.restStart",
+        "biocoach.training.restSkip",
+        "biocoach.training.restRestart"
       ],
       "states": [
         {
@@ -424,7 +431,9 @@
             "biocoach.training.mmcStepper",
             "biocoach.training.tensionStepper",
             "biocoach.training.logSetButton",
-            "biocoach.training.discardButton"
+            "biocoach.training.discardButton",
+            "biocoach.training.restRemaining",
+            "biocoach.training.restStart"
           ],
           "expectation": "Full workout editor accepts load, reps, RIR, MMC, and tension with no logged set yet."
         },
@@ -511,6 +520,16 @@
             "biocoach.training.retryButton"
           ],
           "expectation": "History load failure renders an explicit banner and a Retry recovery action."
+        },
+        {
+          "id": "restRunning",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.restRemaining",
+            "biocoach.training.restSkip",
+            "biocoach.training.restRestart"
+          ],
+          "expectation": "A rest countdown is running."
         }
       ],
       "transitions": [
@@ -667,6 +686,27 @@
           "action": "tap:biocoach.training.retryButton",
           "to": "empty",
           "isReverseState": true
+        },
+        {
+          "id": "start-rest",
+          "from": "active",
+          "action": "tap:biocoach.training.restStart",
+          "to": "restRunning",
+          "isReverseState": false
+        },
+        {
+          "id": "skip-rest",
+          "from": "restRunning",
+          "action": "tap:biocoach.training.restSkip",
+          "to": "active",
+          "isReverseState": true
+        },
+        {
+          "id": "restart-rest",
+          "from": "restRunning",
+          "action": "tap:biocoach.training.restRestart",
+          "to": "restRunning",
+          "isReverseState": false
         }
       ]
     },

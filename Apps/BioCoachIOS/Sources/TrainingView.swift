@@ -56,6 +56,7 @@ struct TrainingView: View {
                     }
                     if store.isActive {
                         TrainingSetEditor(store: store)
+                        Section { RestTimerView() }
                         finishSection
                     } else {
                         if !store.isOverriding {

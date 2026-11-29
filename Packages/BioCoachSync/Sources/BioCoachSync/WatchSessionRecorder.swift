@@ -63,6 +63,8 @@ public actor WatchSessionRecorder {
     }
 
     public func discardDraft() async throws {
+        guard let draft = try await store.loadDraft() else { return }
+        try await outbox.removeEntry(sessionID: draft.id)
         try await store.clearDraft()
     }
 

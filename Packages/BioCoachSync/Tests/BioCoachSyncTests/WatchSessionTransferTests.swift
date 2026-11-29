@@ -5,7 +5,7 @@ import Testing
 
 private let t0 = Date(timeIntervalSince1970: 1_760_000_000)
 
-private func sampleInput(_ name: String = "Bench Press", load: Double = 80, reps: Int = 6) -> WatchSetInput {
+func sampleInput(_ name: String = "Bench Press", load: Double = 80, reps: Int = 6) -> WatchSetInput {
     WatchSetInput(
         exerciseName: name,
         loadKg: load,
@@ -17,7 +17,7 @@ private func sampleInput(_ name: String = "Bench Press", load: Double = 80, reps
 }
 
 /// Scripted transport: each call pops the next outcome; records every envelope it was asked to send.
-private actor ScriptedTransport: WatchSessionTransportProtocol {
+actor ScriptedTransport: WatchSessionTransportProtocol {
     private var script: [Result<WatchTransferOutcome, WatchTransferError>]
     private(set) var sent: [WatchSessionEnvelope] = []
 
@@ -245,29 +245,6 @@ struct WatchTransferTests {
         await #expect(throws: WatchCaptureError.entryNotReopenable(envelope.id)) {
             try await recorder.reopenSession(sessionID: envelope.id)
         }
-    }
-
-    @Test("AC-2: a failed draft write preserves the pending session")
-    func failedReopenPreservesPendingSession() async throws {
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("watch-reopen-\(UUID().uuidString)")
-        defer {
-            do { try FileManager.default.removeItem(at: dir) } catch { Issue.record(error) }
-        }
-        let store = FileWatchPendingStore(directory: dir)
-        let rig = makeRecorder(store: store, transport: ScriptedTransport([]))
-        try await rig.recorder.startSession()
-        try await rig.recorder.addSet(sampleInput())
-        let envelope = try await rig.recorder.finishSession()
-
-        try FileManager.default.createDirectory(
-            at: dir.appendingPathComponent("watch-draft.json"),
-            withIntermediateDirectories: false
-        )
-        await #expect(throws: (any Error).self) {
-            try await rig.recorder.reopenSession(sessionID: envelope.id)
-        }
-        #expect(try await rig.outbox.entries().map(\.id) == [envelope.id])
     }
 
     @Test("file store persists draft and outbox atomically across instances")

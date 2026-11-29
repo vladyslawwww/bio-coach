@@ -103,8 +103,7 @@ public actor WatchSessionOutbox {
 
     /// iPhone receipt arrived (accepted or duplicate): the session is safe, drop it.
     public func markDelivered(sessionID: UUID) async throws {
-        let entries = try await store.loadOutbox().filter { $0.id != sessionID }
-        try await store.saveOutbox(entries)
+        try await removeEntry(sessionID: sessionID)
     }
 
     /// System reported a failed transfer: make it eligible for the next flush.
@@ -150,8 +149,15 @@ public actor WatchSessionOutbox {
             sets: session.sets
         )
         try await store.saveDraft(draft)
-        try await markDelivered(sessionID: sessionID)
+        try await removeEntry(sessionID: sessionID)
         return draft
+    }
+
+    func removeEntry(sessionID: UUID) async throws {
+        var entries = try await store.loadOutbox()
+        guard let index = entries.firstIndex(where: { $0.id == sessionID }) else { return }
+        entries.remove(at: index)
+        try await store.saveOutbox(entries)
     }
 
     /// Keeps the freshly updated entry while preserving changes written concurrently (e.g. receipts).

@@ -79,7 +79,8 @@
         "WidgetKit",
         "ActivityKit",
         "AppIntents",
-        "OSLog"
+        "OSLog",
+        "UniformTypeIdentifiers"
       ],
       "requiresUnitTests": false
     },

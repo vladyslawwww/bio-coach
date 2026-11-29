@@ -15,6 +15,11 @@
         "biocoach.root.statusBanner",
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
+        "biocoach.root.coachButton",
+        "biocoach.root.coachAction",
+        "biocoach.root.coachModelStatus",
+        "biocoach.root.coachExplainButton",
+        "biocoach.root.closeCoachButton",
         "biocoach.root.retryButton",
         "biocoach.root.inspectButton",
         "biocoach.root.closeInsightsButton",
@@ -29,6 +34,9 @@
       "interactiveIDs": [
         "biocoach.root.quickLogButton",
         "biocoach.root.undoLogButton",
+        "biocoach.root.coachButton",
+        "biocoach.root.coachExplainButton",
+        "biocoach.root.closeCoachButton",
         "biocoach.root.retryButton",
         "biocoach.root.inspectButton",
         "biocoach.root.closeInsightsButton"
@@ -37,7 +45,7 @@
         {
           "id": "empty",
           "scenario": "empty",
-          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton"],
+          "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.quickLogButton", "biocoach.root.coachButton"],
           "expectation": "Fresh install with zero snapshots explains that health and training history is empty."
         },
         {
@@ -101,6 +109,18 @@
           "expectation": "The sheet shows observed patterns or explains that the available history has none."
         },
         {
+          "id": "dailyCoach",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.root.coachExplainButton", "biocoach.root.closeCoachButton"],
+          "expectation": "The local coach offers one action from the available history."
+        },
+        {
+          "id": "coachModelUnavailable",
+          "scenario": null,
+          "expectedVisible": ["biocoach.root.coachAction", "biocoach.root.coachModelStatus", "biocoach.root.closeCoachButton"],
+          "expectation": "When the on-device model is unavailable or fails, the local brief stays visible."
+        },
+        {
           "id": "error",
           "scenario": "error",
           "expectedVisible": ["biocoach.root.title", "biocoach.root.overallScore", "biocoach.root.statusBanner", "biocoach.root.retryButton"],
@@ -118,6 +138,10 @@
         { "id": "undo-adhd-low-energy", "from": "adhdLowEnergyCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "adhdLowEnergy", "isReverseState": true },
         { "id": "checkin-offline", "from": "offline", "action": "tap:biocoach.root.quickLogButton", "to": "offlineCheckedIn", "isReverseState": false },
         { "id": "undo-offline", "from": "offlineCheckedIn", "action": "tap:biocoach.root.undoLogButton", "to": "offline", "isReverseState": true },
+        { "id": "show-daily-coach", "from": "empty", "action": "tap:biocoach.root.coachButton", "to": "dailyCoach", "isReverseState": false },
+        { "id": "close-daily-coach", "from": "dailyCoach", "action": "tap:biocoach.root.closeCoachButton", "to": "empty", "isReverseState": true },
+        { "id": "explain-with-model-error", "from": "dailyCoach", "action": "tap:biocoach.root.coachExplainButton", "to": "coachModelUnavailable", "isReverseState": false },
+        { "id": "close-after-model-error", "from": "coachModelUnavailable", "action": "tap:biocoach.root.closeCoachButton", "to": "empty", "isReverseState": true },
         { "id": "inspect-data", "from": "populated", "action": "tap:biocoach.root.inspectButton", "to": "insights", "isReverseState": false },
         { "id": "close-insights", "from": "insights", "action": "tap:biocoach.root.closeInsightsButton", "to": "populated", "isReverseState": true },
         { "id": "retry-from-error", "from": "error", "action": "tap:biocoach.root.retryButton", "to": "populated", "isReverseState": true }

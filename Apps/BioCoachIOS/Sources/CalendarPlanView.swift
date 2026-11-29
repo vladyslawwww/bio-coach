@@ -17,6 +17,7 @@ extension AccessibilityID {
 
 struct CalendarPlanView: View {
     @StateObject private var planner: CalendarPlanner
+    private let workouts: [WorkoutSession]
     @State private var start = Date()
     @State private var end = Date().addingTimeInterval(4 * 3600)
     @State private var activity: PlannedActivityKind = .gym

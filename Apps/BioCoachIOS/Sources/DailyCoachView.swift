@@ -5,6 +5,7 @@ struct DailyCoachView: View {
     @State private var store: DailyCoachStore
 
     @State private var showsOpenAISettings = false
+    @State private var showsMacBridgeSettings = false
 
     init(store: DailyCoachStore) {
         _store = State(initialValue: store)
@@ -40,6 +41,13 @@ struct DailyCoachView: View {
                 .accessibilityIdentifier(AccessibilityID.openAISettings)
                 if showsOpenAISettings {
                     OpenAISettingsView(store: store)
+                }
+                Button(showsMacBridgeSettings ? "Hide Mac Bridge Settings" : "Mac Bridge Settings") {
+                    showsMacBridgeSettings.toggle()
+                }
+                .accessibilityIdentifier(AccessibilityID.macBridgeSettings)
+                if showsMacBridgeSettings {
+                    MacBridgeSettingsView(store: store)
                 }
             }
             .navigationTitle(store.brief.headline)

@@ -49,3 +49,32 @@ Tap Daily Coach (`biocoach.root.coachButton`). Expand OpenAI Settings (`biocoach
 - Unavailable providers or failures hide the local action.
 - Removing a key changes the label while leaving the saved credential available.
 - The `coachOffline` fixture keeps dummy keys in memory for the open sheet and uses a failing transport. It makes no network calls.
+
+## Mac Bridge
+
+### What exists
+
+- Pair Mac checks the Mac's HTTPS address and bearer token before saving the pairing in Keychain.
+- Update Pairing replaces both values after authentication. Unpair Mac clears the saved address and token.
+- Send Score Bands to Mac shares five categorical bands with Claude Code. Pairing and sending are separate actions.
+- The on-device and OpenAI options remain available. The local action stays visible during pairing, requests, and failures.
+
+### How a user reaches it
+
+Open Daily Coach and tap Mac Bridge Settings (`biocoach.coach.macBridgeSettings`).
+For a real Mac, see [Mac Bridge setup](../../../../../Apps/BioCoachMacBridge/README.md).
+
+### How to drive it
+
+1. Launch `coachOffline` and open Mac Bridge Settings. Enter `https://mac.coach-test.example` and 64 lowercase `b` characters. Tap Pair Mac. Verify the rejected-token status and the local action.
+2. Replace the token with 64 lowercase `a` characters. Tap Pair Mac. Verify the success status, cleared token field, and the separate Send Score Bands to Mac button.
+3. Tap Send Score Bands to Mac. Verify the Mac suggestion says "Take a short walk." and the local action stays the same.
+4. Replace the address with `https://offline.coach-test.example` and re-enter the 64 lowercase `a` characters. Tap Update Pairing. The fixture accepts the pairing and clears the previous suggestion. Tap Send Score Bands to Mac and check the unavailable status and unchanged local action.
+5. Tap Unpair Mac. Verify the address and token fields clear and the send action disappears. Collapse and reopen settings in the same sheet to verify that the pairing stays removed.
+
+### What usually lies
+
+- A rejected update removes the original pairing or silently changes its endpoint.
+- A failed suggestion hides or replaces the local action.
+- Successful pairing sends health data before the separate consent tap.
+- The `coachOffline` fixture keeps pairing data in memory for the open sheet and uses a simulated Mac transport.

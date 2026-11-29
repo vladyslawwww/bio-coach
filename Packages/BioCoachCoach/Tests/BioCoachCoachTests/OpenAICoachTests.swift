@@ -27,7 +27,7 @@ struct OpenAICoachTests {
     @Test("AC-2 saving an API key does not give OpenAI permission")
     func requiresConsent() async throws {
         let transport = TransportStub()
-        let coach = OpenAICoach(secrets: SecretStub(), transport: transport)
+        let coach = OpenAICoach(secrets: CoachTestSecretStore(), transport: transport)
         try await coach.saveKey("sample-key")
 
         #expect(await coach.suggestion(for: request) == .consentRequired)
@@ -37,7 +37,7 @@ struct OpenAICoachTests {
     @Test("AC-2 the HTTP body contains only the approved score bands and provider instructions")
     func sendsScopedPayload() async throws {
         let transport = TransportStub()
-        let coach = OpenAICoach(secrets: SecretStub(), transport: transport)
+        let coach = OpenAICoach(secrets: CoachTestSecretStore(), transport: transport)
         try await coach.saveKey("sample-key")
 
         let result = await coach.suggestion(for: request, shareScoreBands: true)
@@ -68,7 +68,7 @@ struct OpenAICoachTests {
     @Test("AC-3 consent without credentials sends no request")
     func missingCredentials() async {
         let transport = TransportStub()
-        let coach = OpenAICoach(secrets: SecretStub(), transport: transport)
+        let coach = OpenAICoach(secrets: CoachTestSecretStore(), transport: transport)
 
         #expect(await coach.suggestion(for: request, shareScoreBands: true) == .missingKey)
         #expect(await transport.request == nil)
@@ -76,7 +76,7 @@ struct OpenAICoachTests {
 
     @Test("AC-3 a replacement key is used and removal blocks further requests")
     func keyLifecycle() async throws {
-        let secrets = SecretStub()
+        let secrets = CoachTestSecretStore()
         let transport = TransportStub()
         let settings = OpenAICoach(secrets: secrets, transport: transport)
         let reopenedCoach = OpenAICoach(secrets: secrets, transport: transport)
@@ -97,7 +97,7 @@ struct OpenAICoachTests {
     @Test("AC-3 an invalid key cannot replace a saved key", arguments: [" ", "key\nheader"])
     func invalidKey(input: String) async throws {
         let transport = TransportStub()
-        let coach = OpenAICoach(secrets: SecretStub(), transport: transport)
+        let coach = OpenAICoach(secrets: CoachTestSecretStore(), transport: transport)
         try await coach.saveKey("first-key")
 
         await #expect(throws: (any Error).self) {
@@ -112,7 +112,7 @@ struct OpenAICoachTests {
         arguments: [TransportFailure.http, .network, .decode, .invalidBrief]
     )
     func requestFailure(failure: TransportFailure) async throws {
-        let coach = OpenAICoach(secrets: SecretStub(), transport: TransportStub(failure: failure))
+        let coach = OpenAICoach(secrets: CoachTestSecretStore(), transport: TransportStub(failure: failure))
         try await coach.saveKey("sample-key")
 
         #expect(await coach.suggestion(for: request, shareScoreBands: true) == .unavailable)
@@ -120,22 +120,6 @@ struct OpenAICoachTests {
 
     enum TransportFailure: Error {
         case http, network, decode, invalidBrief
-    }
-
-    private actor SecretStub: SecretStoreProtocol {
-        private var values: [String: String] = [:]
-
-        func saveSecret(_ value: String, forKey key: String) {
-            values[key] = value
-        }
-
-        func readSecret(forKey key: String) -> String? {
-            values[key]
-        }
-
-        func deleteSecret(forKey key: String) {
-            values.removeValue(forKey: key)
-        }
     }
 
     private actor TransportStub: CoachHTTPTransport {

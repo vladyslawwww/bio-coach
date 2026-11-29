@@ -71,20 +71,44 @@ public struct PrivacyRedactor: Sendable {
     }
 
     func scoreBands(_ scores: CoachPillarScores) -> String {
-        redact([
-            "Physique: \(band(scores.physique))",
-            "Longevity: \(band(scores.longevity))",
-            "Strength: \(band(scores.strength))",
-            "Consistency: \(band(scores.consistency))",
-            "Readiness: \(band(scores.readiness))",
+        let bands = bridgeScoreBands(scores)
+        return redact([
+            "Physique: \(bands.physique.rawValue)",
+            "Longevity: \(bands.longevity.rawValue)",
+            "Strength: \(bands.strength.rawValue)",
+            "Consistency: \(bands.consistency.rawValue)",
+            "Readiness: \(bands.readiness.rawValue)",
         ].joined(separator: ", "))
     }
 
-    private func band(_ score: Int) -> String {
-        switch score {
-        case ..<40: "low"
-        case ..<70: "medium"
-        default: "high"
+    func bridgeScoreBands(_ scores: CoachPillarScores) -> MacBridgeScoreBands {
+        MacBridgeScoreBands(
+            physique: .init(score: scores.physique),
+            longevity: .init(score: scores.longevity),
+            strength: .init(score: scores.strength),
+            consistency: .init(score: scores.consistency),
+            readiness: .init(score: scores.readiness)
+        )
+    }
+}
+
+/// The Mac receives only categorical score bands. Decoding cannot admit free-text values.
+public struct MacBridgeScoreBands: Codable, Sendable {
+    enum Band: String, Codable, Sendable {
+        case low, medium, high
+
+        init(score: Int) {
+            switch score {
+            case ..<40: self = .low
+            case ..<70: self = .medium
+            default: self = .high
+            }
         }
     }
+
+    let physique: Band
+    let longevity: Band
+    let strength: Band
+    let consistency: Band
+    let readiness: Band
 }

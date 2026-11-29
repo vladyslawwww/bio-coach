@@ -63,6 +63,10 @@ public struct BYOKCoachProvider: CoachProviderProtocol {
         platform.backendKind
     }
 
+    public var dataCategories: Set<CoachDataCategory> {
+        [.scoreBands]
+    }
+
     private let platform: BYOKPlatform
     private let apiKey: String
     private let transport: any CoachHTTPTransport
@@ -93,6 +97,10 @@ public struct BYOKCoachProvider: CoachProviderProtocol {
 
 public struct OpenAICoachProvider: CoachProviderProtocol {
     public let backendKind = CoachBackendKind.byokOpenAI
+    public var dataCategories: Set<CoachDataCategory> {
+        provider.dataCategories
+    }
+
     private let provider: BYOKCoachProvider
 
     public init(apiKey: String, transport: any CoachHTTPTransport) {

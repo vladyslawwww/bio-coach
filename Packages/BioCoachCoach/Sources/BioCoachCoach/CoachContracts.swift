@@ -54,6 +54,7 @@ public protocol SecretStoreProtocol: Sendable {
 /// Protocol boundary for BYOK / MacBridge / on-device coaching engines.
 public protocol CoachProviderProtocol: Sendable {
     var backendKind: CoachBackendKind { get }
+    var dataCategories: Set<CoachDataCategory> { get }
     func generateDailyBrief(request: CoachingBriefRequest) async throws -> CoachingBriefResponse
 }
 

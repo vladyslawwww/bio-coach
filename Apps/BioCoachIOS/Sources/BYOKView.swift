@@ -44,7 +44,15 @@ struct BYOKView: View {
     @State private var brief: CoachingBriefResponse?
     @State private var busy = false
     @State private var platform = BYOKPlatform.openAI
+    @State private var authorization: CoachProviderAuthorization?
+    @State private var sharesScoreBands = false
+    @State private var approvesFallback = false
+    @State private var maximumRequestCost = ""
+    @State private var estimatedMaximumCost = ""
     private let store = KeychainSecretStore.shared
+    private var authorizationStore: KeychainCoachAuthorizationStore {
+        KeychainCoachAuthorizationStore(secrets: store)
+    }
 
     var body: some View {
         Form {
@@ -66,6 +74,28 @@ struct BYOKView: View {
                 Button("Ask \(platform.displayName)") { run(ask) }
             }
             .disabled(busy)
+            Section("Sharing and budget") {
+                Toggle("Share score bands with this provider", isOn: $sharesScoreBands)
+                    .accessibilityIdentifier(AccessibilityID.byokScorePermission)
+                Toggle("Approve this provider as a fallback", isOn: $approvesFallback)
+                    .disabled(!sharesScoreBands)
+                    .accessibilityIdentifier(AccessibilityID.byokFallbackPermission)
+                TextField("Maximum cost per request (USD)", text: $maximumRequestCost)
+                    .keyboardType(.decimalPad)
+                    .accessibilityIdentifier(AccessibilityID.byokMaximumCost)
+                Button(sharesScoreBands ? "Save Permission" : "Revoke Permission") { run(saveAuthorization) }
+                    .accessibilityIdentifier(AccessibilityID.byokSavePermission)
+                TextField("Estimated maximum cost for this request (USD)", text: $estimatedMaximumCost)
+                    .keyboardType(.decimalPad)
+                    .accessibilityIdentifier(AccessibilityID.byokRequestEstimate)
+                Text(
+                    "Enter a conservative estimate; provider billing can differ. Fallback shares score bands "
+                        + "only when its permission and ceiling cover the estimate."
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+            .disabled(busy)
             Section("Coaching") {
                 Text((brief ?? offlineBrief).oneNextAction).font(.headline)
                 Text((brief ?? offlineBrief).explanation)
@@ -75,10 +105,12 @@ struct BYOKView: View {
             }
         }
         .navigationTitle("AI Coaching")
+        .task { await loadAuthorization() }
         .onChange(of: platform) {
             key = ""
             brief = nil
             status = nil
+            Task { await loadAuthorization() }
         }
     }
 
@@ -117,18 +149,116 @@ struct BYOKView: View {
     private func ask() async {
         brief = nil
         do {
+            guard let estimate = Decimal(string: estimatedMaximumCost, locale: .current), estimate >= 0 else {
+                status = "Enter a request cost estimate to check the provider budget."
+                return
+            }
             guard let savedKey = try await store.readSecret(forKey: platform.rawValue) else {
                 status = "Save a \(platform.displayName) API key to ask."
                 return
             }
-            brief = try await BYOKCoachProvider(
+            let selected = BYOKCoachProvider(
                 platform: platform,
                 apiKey: savedKey,
                 transport: BYOKURLSessionTransport()
-            ).generateDailyBrief(request: request)
-            status = nil
+            )
+            let (grants, alternatives) = try await configuredFallbacks()
+            let outcome = await CoachProviderRouter().generateDailyBrief(
+                request: request,
+                selected: selected,
+                alternatives: alternatives,
+                policy: CoachRoutingPolicy(
+                    estimatedMaximumCost: estimate,
+                    authorizations: grants
+                )
+            )
+            brief = outcome.response
+            status = outcome.backendKind == nil
+                ? "Provider unavailable or not approved. Your local action is shown."
+                : nil
         } catch {
             status = "\(platform.displayName) is unavailable. Your local action is shown."
+        }
+    }
+
+    private func configuredFallbacks() async throws -> (
+        grants: [CoachProviderAuthorization],
+        providers: [any CoachProviderProtocol]
+    ) {
+        var grants: [CoachProviderAuthorization] = []
+        var providers: [any CoachProviderProtocol] = []
+        for candidate in BYOKPlatform.allCases {
+            guard let grant = try await authorizationStore.authorization(for: candidate.backendKind) else {
+                continue
+            }
+            grants.append(grant)
+            guard
+                candidate != platform,
+                grant.approvedAsFallback,
+                let candidateKey = try await store.readSecret(forKey: candidate.rawValue)
+            else {
+                continue
+            }
+            providers.append(BYOKCoachProvider(
+                platform: candidate,
+                apiKey: candidateKey,
+                transport: BYOKURLSessionTransport()
+            ))
+        }
+        return (grants, providers)
+    }
+
+    private func loadAuthorization() async {
+        do {
+            let grant = try await authorizationStore.authorization(for: platform.backendKind)
+            authorization = grant
+            sharesScoreBands = grant?.allowedCategories.contains(.scoreBands) == true
+            approvesFallback = grant?.approvedAsFallback == true
+            maximumRequestCost = grant
+                .map { NSDecimalNumber(decimal: $0.maximumRequestCost).stringValue } ?? ""
+        } catch {
+            authorization = nil
+            sharesScoreBands = false
+            approvesFallback = false
+            maximumRequestCost = ""
+            status = "Could not read this provider's permission."
+        }
+    }
+
+    private func saveAuthorization() async {
+        do {
+            guard sharesScoreBands else {
+                try await authorizationStore.revoke(for: platform.backendKind)
+                authorization = nil
+                approvesFallback = false
+                status = "Provider permission revoked."
+                return
+            }
+            guard let cost = Decimal(string: maximumRequestCost, locale: .current), cost >= 0 else {
+                status = "Enter a valid maximum request cost."
+                return
+            }
+            let grant = CoachProviderAuthorization(
+                backendKind: platform.backendKind,
+                allowedCategories: [.scoreBands],
+                maximumRequestCost: cost,
+                approvedAsFallback: approvesFallback
+            )
+            try await authorizationStore.save(grant)
+            authorization = grant
+            status = "Provider permission saved for score bands."
+        } catch {
+            status = "Could not save this provider's permission."
+        }
+    }
+}
+
+private extension BYOKPlatform {
+    var backendKind: CoachBackendKind {
+        switch self {
+        case .openAI: .byokOpenAI
+        case .anthropic: .byokAnthropic
+        case .gemini: .byokGemini
         }
     }
 }

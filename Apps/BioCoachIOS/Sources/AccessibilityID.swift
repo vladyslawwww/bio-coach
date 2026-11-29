@@ -57,5 +57,10 @@ enum AccessibilityID {
     static let coachExplainButton = "biocoach.root.coachExplainButton"
     static let coachModelStatus = "biocoach.root.coachModelStatus"
     static let closeCoachButton = "biocoach.root.closeCoachButton"
+    static let byokScorePermission = "biocoach.byok.scorePermission"
+    static let byokFallbackPermission = "biocoach.byok.fallbackPermission"
+    static let byokMaximumCost = "biocoach.byok.maximumCost"
+    static let byokRequestEstimate = "biocoach.byok.requestEstimate"
+    static let byokSavePermission = "biocoach.byok.savePermission"
     static let retryButton = "biocoach.root.retryButton"
 }

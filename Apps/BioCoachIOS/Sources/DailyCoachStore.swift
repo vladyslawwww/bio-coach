@@ -27,14 +27,16 @@ final class DailyCoachStore {
             secrets: KeychainSecretStore.shared,
             transport: URLSessionCoachTransport()
         ),
-        macBridge: MacBridgeStore = MacBridgeStore()
+        macBridge: MacBridgeCoach = MacBridgeCoach(
+            secrets: KeychainSecretStore.shared,
+            transport: URLSessionCoachTransport(requestTimeout: 35, resourceTimeout: 40)
+        )
     ) {
         brief = OfflineDailyCoach().brief(scores: scores, finding: finding)
         context = scores.map { CoachingBriefRequest(scores: $0, findings: [], gymROI: nil, userGoalNote: "") }
         onDeviceCoach = OnDeviceDailyCoach(model: model)
         self.openAI = openAI
-        self.macBridge = macBridge
-        macBridge.configure(context: context, localBrief: brief)
+        self.macBridge = MacBridgeStore(context: context, localBrief: brief, coach: macBridge)
     }
 
     var hasScoreBands: Bool {

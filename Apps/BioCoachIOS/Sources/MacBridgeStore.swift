@@ -1,5 +1,4 @@
 import BioCoachCoach
-import BioCoachDomain
 import SwiftUI
 
 @MainActor
@@ -10,26 +9,14 @@ final class MacBridgeStore {
     private(set) var status: String?
     private(set) var suggestion: CoachingBriefResponse?
 
-    private var context: CoachingBriefRequest?
-    private var localBrief: CoachingBriefResponse?
+    private let context: CoachingBriefRequest?
+    private let localBrief: CoachingBriefResponse
     private let coach: MacBridgeCoach
 
-    init(
-        context: CoachingBriefRequest? = nil,
-        localBrief: CoachingBriefResponse? = nil,
-        coach: MacBridgeCoach = MacBridgeCoach(
-            secrets: KeychainSecretStore.shared,
-            transport: URLSessionCoachTransport(requestTimeout: 35, resourceTimeout: 40)
-        )
-    ) {
+    init(context: CoachingBriefRequest?, localBrief: CoachingBriefResponse, coach: MacBridgeCoach) {
         self.context = context
         self.localBrief = localBrief
         self.coach = coach
-    }
-
-    func configure(context: CoachingBriefRequest?, localBrief: CoachingBriefResponse) {
-        self.context = context
-        self.localBrief = localBrief
     }
 
     func refreshPairing() async {
@@ -74,7 +61,7 @@ final class MacBridgeStore {
     }
 
     func requestSuggestion() async {
-        guard let context, let localBrief, !isManaging else { return }
+        guard let context, !isManaging else { return }
         isManaging = true
         defer { isManaging = false }
         suggestion = nil

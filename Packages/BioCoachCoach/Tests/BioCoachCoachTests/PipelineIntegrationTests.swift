@@ -119,4 +119,55 @@ struct PipelineIntegrationTests {
             }
         )
     }
+
+    @Test("AC-2: Distinct pre-1970 and subsecond planner blocks receive distinct IDs and both persist")
+    func pre1970AndSubsecondPlannerBlocksPersistWithoutIdCollision() async throws {
+        let planner = CalendarSlotPlanner()
+        let repo = InMemoryPlannedActivityRepository()
+
+        let dayA = try CalendarPlanRequest(targetDate: Date(timeIntervalSince1970: -86400 * 30))
+        let dayB = try CalendarPlanRequest(targetDate: Date(timeIntervalSince1970: -86400 * 15))
+        let preBlockA = try #require(planner.recommendGymSlot(request: dayA, busyWindows: []).block)
+        let preBlockB = try #require(planner.recommendGymSlot(request: dayB, busyWindows: []).block)
+        #expect(preBlockA.id != preBlockB.id)
+
+        try await repo.save(preBlockA)
+        try await repo.save(preBlockB)
+
+        let base = Date(timeIntervalSince1970: 1_760_000_000)
+        let req = try CalendarPlanRequest(
+            targetDate: base,
+            timeZoneIdentifier: "UTC",
+            dayStartHour24: 8.0,
+            dayEndHour24: 18.0,
+            bufferMinutes: 0
+        )
+        let startA = planner.resolveLocalTime(hour: 9, minute: 0, on: base, timeZoneIdentifier: "UTC")
+            .addingTimeInterval(0.25)
+        let startB = planner.resolveLocalTime(hour: 11, minute: 0, on: base, timeZoneIdentifier: "UTC")
+            .addingTimeInterval(0.75)
+        let busyA = try [
+            CalendarBusyWindow(
+                id: "b1",
+                calendarId: "work",
+                startDate: planner.resolveLocalTime(hour: 8, minute: 0, on: base, timeZoneIdentifier: "UTC"),
+                endDate: startA
+            ),
+        ]
+        let busyB = try [
+            CalendarBusyWindow(
+                id: "b2",
+                calendarId: "work",
+                startDate: planner.resolveLocalTime(hour: 8, minute: 0, on: base, timeZoneIdentifier: "UTC"),
+                endDate: startB
+            ),
+        ]
+        let subA = try #require(planner.recommendGymSlot(request: req, busyWindows: busyA).block)
+        let subB = try #require(planner.recommendGymSlot(request: req, busyWindows: busyB).block)
+        #expect(subA.id != subB.id)
+
+        try await repo.save(subA)
+        try await repo.save(subB)
+        #expect(try await repo.fetchAll().count == 4)
+    }
 }

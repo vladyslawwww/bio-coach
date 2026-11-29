@@ -32,6 +32,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: BioCoach
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "BioCoach reads busy times from your selected calendars to find free windows for gym workouts and walks without scheduling conflicts."
         INFOPLIST_KEY_NSHealthShareUsageDescription: "BioCoach reads your workouts, sleep, steps, heart metrics, and Fitatu-synced nutrition from Apple Health to calculate your scores and surface health correlations."
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "BioCoach saves completed gym workouts and body metrics you log back to Apple Health."
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -46,6 +47,29 @@ targets:
         product: BioCoachSync
       - package: BioCoachWorkspace
         product: BioCoachCoach
+      - package: BioCoachWorkspace
+        product: BioCoachPersistence
+    scheme:
+      testTargets:
+        - BioCoachIOSTests
+
+  BioCoachIOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Apps/BioCoachIOS/Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: BioCoachIOS
+      - package: BioCoachWorkspace
+        product: BioCoachDomain
+      - package: BioCoachWorkspace
+        product: BioCoachAnalytics
+      - package: BioCoachWorkspace
+        product: BioCoachSync
       - package: BioCoachWorkspace
         product: BioCoachPersistence
 

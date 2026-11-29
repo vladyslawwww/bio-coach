@@ -2,22 +2,55 @@ import BioCoachAnalytics
 import BioCoachDomain
 import SwiftUI
 
-enum AccessibilityID {
-    static let rootTitle = "biocoach.root.title"
-    static let overallScore = "biocoach.root.overallScore"
-    static let statusBanner = "biocoach.root.statusBanner"
-    static let quickLogButton = "biocoach.root.quickLogButton"
-    static let undoLogButton = "biocoach.root.undoLogButton"
-    static let retryButton = "biocoach.root.retryButton"
+private enum AppRootTab: Hashable {
+    case dashboard
+    case calendar
 }
 
 @main
 struct BioCoachIOSApp: App {
+    private let explicitScenario = AppLaunchScenario.explicitScenario()
     private let launchScenario = AppLaunchScenario.current()
 
     var body: some Scene {
         WindowGroup {
-            ContentView(initialScenario: launchScenario)
+            RootTabView(
+                explicitScenario: explicitScenario,
+                launchScenario: launchScenario
+            )
+        }
+    }
+}
+
+private struct RootTabView: View {
+    @State private var selectedTab: AppRootTab
+    @State private var calendarViewModel: CalendarPlanViewModel
+    private let launchScenario: AppLaunchScenario
+
+    init(explicitScenario: AppLaunchScenario?, launchScenario: AppLaunchScenario) {
+        self.launchScenario = launchScenario
+        _selectedTab = State(initialValue: launchScenario.isCalendarScenario ? .calendar : .dashboard)
+        _calendarViewModel = State(
+            initialValue: CalendarPlanDependenciesFactory.makeViewModel(explicitScenario: explicitScenario)
+        )
+    }
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            ContentView(
+                initialScenario: launchScenario,
+                onOpenCalendar: { selectedTab = .calendar }
+            )
+            .tabItem {
+                Label("Today", systemImage: "heart.text.square")
+            }
+            .tag(AppRootTab.dashboard)
+
+            CalendarPlanView(viewModel: calendarViewModel)
+                .tabItem {
+                    Label("Plan", systemImage: "calendar.badge.clock")
+                }
+                .tag(AppRootTab.calendar)
         }
     }
 }
@@ -25,9 +58,11 @@ struct BioCoachIOSApp: App {
 private struct ContentView: View {
     @State private var scenario: AppLaunchScenario
     @State private var hasCheckedInToday = false
+    private let onOpenCalendar: () -> Void
 
-    init(initialScenario: AppLaunchScenario) {
+    init(initialScenario: AppLaunchScenario, onOpenCalendar: @escaping () -> Void) {
         _scenario = State(initialValue: initialScenario)
+        self.onOpenCalendar = onOpenCalendar
     }
 
     private var scores: CoachPillarScores {
@@ -53,6 +88,11 @@ private struct ContentView: View {
                         .accessibilityIdentifier(AccessibilityID.statusBanner)
                 }
                 actionControls
+                Button("Plan Gym & Walk") {
+                    onOpenCalendar()
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier(AccessibilityID.openCalendarButton)
             }
             .padding()
         }

@@ -3,6 +3,13 @@ import SwiftUI
 import WidgetKit
 
 @main
+struct BioCoachWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        TodayWidget()
+        RestTimerWidget()
+    }
+}
+
 struct RestTimerWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RestActivity.self) { context in

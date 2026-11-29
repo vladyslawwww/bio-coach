@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var health: HealthStore
     @State private var workouts: [WorkoutSession] = []
     @State private var selectedTab: Int
+    @State private var showsCheckIn = false
     init(initialScenario: AppLaunchScenario) {
         _scenario = State(initialValue: initialScenario)
         _health = State(initialValue: HealthStore(scenario: initialScenario))
@@ -33,7 +34,7 @@ struct ContentView: View {
             DashboardView(scenario: $scenario, selectedTab: $selectedTab, snapshots: snapshots)
                 .tabItem { Label("Today", systemImage: "gauge") }
                 .tag(0)
-            HealthView(store: health)
+            HealthView(store: health, showsCheckIn: $showsCheckIn)
                 .tabItem { Label("Health", systemImage: "heart") }
                 .tag(1)
             TrainingView()
@@ -43,6 +44,7 @@ struct ContentView: View {
                 .tabItem { Label("Plan", systemImage: "calendar") }
                 .tag(3)
         }
+        .onOpenURL(perform: openTodayWidgetLink)
         .task {
             await health.loadLocal()
             await refreshWorkouts()
@@ -51,6 +53,20 @@ struct ContentView: View {
             if selectedTab == 0 || selectedTab == 3 {
                 Task { await refreshWorkouts() }
             }
+        }
+    }
+
+    private func openTodayWidgetLink(_ url: URL) {
+        switch TodayWidgetLink(url: url) {
+        case .today:
+            selectedTab = 0
+        case .checkIn:
+            selectedTab = 1
+            showsCheckIn = true
+        case .training:
+            selectedTab = 2
+        case nil:
+            break
         }
     }
 

@@ -8,12 +8,9 @@ extension AccessibilityID {
 }
 
 struct HealthView: View {
-    @State private var store: HealthStore
+    let store: HealthStore
+    @Binding var showsCheckIn: Bool
     @State private var showsFitatuImport = false
-
-    init(store: HealthStore) {
-        _store = State(initialValue: store)
-    }
 
     var body: some View {
         NavigationStack {
@@ -41,6 +38,17 @@ struct HealthView: View {
                 .padding()
             }
             .refreshable { await store.reload() }
+            .navigationDestination(isPresented: $showsCheckIn) {
+                ScrollView {
+                    if let banner = store.bannerMessage {
+                        statusBannerView(banner: banner)
+                    }
+                    HealthCheckInView(store: store)
+                        .padding()
+                }
+                .navigationTitle("Daily Check-In")
+                .navigationBarTitleDisplayMode(.inline)
+            }
             .sheet(isPresented: $showsFitatuImport) {
                 NavigationStack {
                     FitatuImportView(onImport: store.importFitatu, onUndoLastImport: { _ in

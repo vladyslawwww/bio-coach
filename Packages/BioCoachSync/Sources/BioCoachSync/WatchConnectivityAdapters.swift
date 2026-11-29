@@ -124,6 +124,11 @@
         #endif
     }
 
+    private struct WatchMessageReply: Sendable {
+        /// WatchConnectivity permits asynchronous replies. The receive task calls this handler once.
+        nonisolated(unsafe) let send: (Data) -> Void
+    }
+
     /// iPhone-side adapter. Forwards payloads to any `WatchSessionReceiving`, so the parent only wires
     /// `WatchConnectivityReceiver(receiver: WatchSessionIngestor(sink: ...)).activate()`.
     public final class WatchConnectivityReceiver: NSObject, Sendable {
@@ -151,11 +156,11 @@
             didReceiveMessageData messageData: Data,
             replyHandler: @escaping (Data) -> Void
         ) {
-            nonisolated(unsafe) let reply = replyHandler
+            let reply = WatchMessageReply(send: replyHandler)
             let receiver = receiver
             Task {
                 let receipt = await receiver.receive(messageData)
-                reply(encodeReceipt(receipt) ?? Data())
+                reply.send(encodeReceipt(receipt) ?? Data())
             }
         }
 

@@ -29,16 +29,12 @@ public import Foundation
         }
 
         public func requestAccess() async throws -> Bool {
-            if #available(iOS 17.0, macOS 14.0, watchOS 10.0, *) {
-                try await eventStore.requestFullAccessToEvents()
-            } else {
-                try await withCheckedThrowingContinuation { continuation in
-                    eventStore.requestAccess(to: .event) { granted, error in
-                        if let error {
-                            continuation.resume(throwing: error)
-                        } else {
-                            continuation.resume(returning: granted)
-                        }
+            try await withCheckedThrowingContinuation { continuation in
+                eventStore.requestFullAccessToEvents { granted, error in
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else {
+                        continuation.resume(returning: granted)
                     }
                 }
             }

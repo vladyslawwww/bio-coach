@@ -11,7 +11,7 @@ public enum CoachBackendKind: String, Codable, Sendable {
     case macCompanionBridge
 }
 
-/// Redacted, privacy-safe payload transmitted to an AI coach provider.
+/// Local coaching context. External providers must project it to their approved scope.
 public struct CoachingBriefRequest: Codable, Equatable, Sendable {
     public let scores: CoachPillarScores
     public let findings: [CorrelationFinding]
@@ -68,5 +68,23 @@ public struct PrivacyRedactor: Sendable {
             with: "[REDACTED_EMAIL]",
             options: .regularExpression
         )
+    }
+
+    func scoreBands(_ scores: CoachPillarScores) -> String {
+        redact([
+            "Physique: \(band(scores.physique))",
+            "Longevity: \(band(scores.longevity))",
+            "Strength: \(band(scores.strength))",
+            "Consistency: \(band(scores.consistency))",
+            "Readiness: \(band(scores.readiness))",
+        ].joined(separator: ", "))
+    }
+
+    private func band(_ score: Int) -> String {
+        switch score {
+        case ..<40: "low"
+        case ..<70: "medium"
+        default: "high"
+        }
     }
 }

@@ -3,8 +3,13 @@ import BioCoachPersistence
 import BioCoachSync
 import SwiftUI
 
+extension AccessibilityID {
+    static let fitatuImportLink = "biocoach.health.fitatuImportLink"
+}
+
 struct HealthView: View {
     @State private var store: HealthStore
+    @State private var showsFitatuImport = false
 
     init(store: HealthStore) {
         _store = State(initialValue: store)
@@ -30,10 +35,19 @@ struct HealthView: View {
 
                     HealthMetricsView(snapshot: store.todaySnapshot)
                     HealthCheckInView(store: store)
+                    Button("Import Fitatu CSV") { showsFitatuImport = true }
+                        .accessibilityIdentifier(AccessibilityID.fitatuImportLink)
                 }
                 .padding()
             }
             .refreshable { await store.reload() }
+            .sheet(isPresented: $showsFitatuImport) {
+                NavigationStack {
+                    FitatuImportView(onImport: store.importFitatu, onUndoLastImport: { _ in
+                        try await store.undoFitatuImport()
+                    })
+                }
+            }
         }
     }
 

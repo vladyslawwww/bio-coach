@@ -1035,7 +1035,10 @@
         "biocoach.health.deleteButton",
         "biocoach.health.cancelEditButton",
         "biocoach.health.undoDeleteButton",
-        "biocoach.health.retryButton"
+        "biocoach.health.retryButton",
+        "biocoach.health.fitatuImportLink",
+        "biocoach.health.fitatuDone",
+        "biocoach.health.fitatuChoose"
       ],
       "interactiveIDs": [
         "biocoach.health.requestAuthButton",
@@ -1044,7 +1047,9 @@
         "biocoach.health.deleteButton",
         "biocoach.health.cancelEditButton",
         "biocoach.health.undoDeleteButton",
-        "biocoach.health.retryButton"
+        "biocoach.health.retryButton",
+        "biocoach.health.fitatuImportLink",
+        "biocoach.health.fitatuDone"
       ],
       "states": [
         {
@@ -1057,7 +1062,8 @@
             "biocoach.health.sleepMetric",
             "biocoach.health.heartMetric",
             "biocoach.health.nutritionMetric",
-            "biocoach.health.saveButton"
+            "biocoach.health.saveButton",
+            "biocoach.health.fitatuImportLink"
           ],
           "expectation": "Empty health screen shows zero/placeholder metrics and manual check-in save button."
         },
@@ -1227,6 +1233,15 @@
             "biocoach.health.retryButton"
           ],
           "expectation": "Sync error banner provides Retry button to resume HealthKit syncing."
+        },
+        {
+          "id": "fitatuImport",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.fitatuDone",
+            "biocoach.health.fitatuChoose"
+          ],
+          "expectation": "Fitatu import offers a local CSV file picker."
         }
       ],
       "transitions": [
@@ -1333,6 +1348,20 @@
           "from": "error",
           "action": "tap:biocoach.health.retryButton",
           "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "open-fitatu-import",
+          "from": "empty",
+          "action": "tap:biocoach.health.fitatuImportLink",
+          "to": "fitatuImport",
+          "isReverseState": false
+        },
+        {
+          "id": "close-fitatu-import",
+          "from": "fitatuImport",
+          "action": "tap:biocoach.health.fitatuDone",
+          "to": "empty",
           "isReverseState": true
         }
       ]

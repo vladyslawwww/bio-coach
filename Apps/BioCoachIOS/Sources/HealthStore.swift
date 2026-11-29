@@ -21,11 +21,19 @@ final class HealthStore {
     let now: @Sendable () -> Date
 
     var importedByDayId: [String: DailyHealthSnapshot]
+    var fitatuHealthKitByDayId: [String: DailyHealthSnapshot] = [:]
     var manualByDayId: [String: DailyHealthSnapshot]
     let nutritionRepository: ImportedNutritionRepository?
+    let importedHealthRepository: ImportedHealthSnapshotRepository?
     var csvSnapshots: [DailyHealthSnapshot] = []
     var hasLoadedInitialData = false
     private var deletedManualBackup: DailyHealthSnapshot?
+    var healthFetchGeneration = HealthSyncGeneration()
+    var removingHealthSources: Set<HealthSource> = []
+
+    /// App-level source connection state. Disconnecting stops new sync; retained records are preserved.
+    var sourceConnections: HealthSourceConnectionState
+    let sourceConnectionStore: any HealthSourceConnectionStoreProtocol
 
     init(
         dataSource: any HealthDataSourceProtocol,
@@ -36,17 +44,24 @@ final class HealthStore {
         initialImportedSnapshots: [DailyHealthSnapshot] = [],
         initialManualSnapshots: [DailyHealthSnapshot] = [],
         initialBannerMessage: String? = nil,
-        nutritionRepository: ImportedNutritionRepository? = nil
+        nutritionRepository: ImportedNutritionRepository? = nil,
+        importedHealthRepository: ImportedHealthSnapshotRepository? = nil,
+        sourceConnectionStore: any HealthSourceConnectionStoreProtocol =
+            InMemoryHealthSourceConnectionStore(),
+        initialSourceConnections: HealthSourceConnectionState = .connected
     ) {
         self.dataSource = dataSource
         self.repository = repository
         self.calendar = calendar
         self.now = now
         self.nutritionRepository = nutritionRepository
+        self.importedHealthRepository = importedHealthRepository
         authStatus = initialAuthStatus
         bannerMessage = initialBannerMessage
         importedByDayId = Dictionary(uniqueKeysWithValues: initialImportedSnapshots.map { ($0.id, $0) })
         manualByDayId = Dictionary(uniqueKeysWithValues: initialManualSnapshots.map { ($0.id, $0) })
+        self.sourceConnectionStore = sourceConnectionStore
+        sourceConnections = initialSourceConnections
         draft = HealthCheckInDraft()
         rebuildSnapshots()
         syncDraftFromPersistedManual()
@@ -70,6 +85,24 @@ final class HealthStore {
 
     var isShowingRetryBanner: Bool {
         bannerMessage?.contains("Retry") == true
+    }
+
+    func isConnected(_ source: HealthSource) -> Bool {
+        sourceConnections.isConnected(source)
+    }
+
+    func isDisconnected(_ source: HealthSource) -> Bool {
+        sourceConnections.isDisconnected(source)
+    }
+
+    /// Number of retained imported records for a source (not manual check-ins).
+    func retainedCount(for source: HealthSource) -> Int {
+        switch source {
+        case .appleHealth:
+            importedByDayId.count
+        case .fitatu:
+            csvSnapshots.count + fitatuHealthKitByDayId.count
+        }
     }
 
     func saveCheckIn() async {
@@ -128,7 +161,9 @@ final class HealthStore {
 
     func rebuildSnapshots() {
         let combined = Array(importedByDayId.values) + Array(manualByDayId.values)
-        snapshots = HealthSnapshotMerger().merge(combined + csvSnapshots)
+        snapshots = HealthSnapshotMerger().merge(
+            combined + Array(fitatuHealthKitByDayId.values) + csvSnapshots
+        )
         todaySnapshot = snapshots.first { $0.id == currentDayId }
     }
 

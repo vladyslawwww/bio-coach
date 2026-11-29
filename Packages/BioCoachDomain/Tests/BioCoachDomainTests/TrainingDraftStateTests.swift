@@ -25,6 +25,30 @@ struct TrainingDraftStateTests {
         #expect(draft.activeTarget == TrainingSetTarget(loadKg: 82.5, reps: 8, sets: 4))
     }
 
+    @Test("AC-3: starting MVS caps applied target sets at two while preserving one-set deloads")
+    func startMVSCapsAppliedTargetSets() {
+        var draft = TrainingDraftState()
+        let fullRecommendation = TrainingRecommendation(
+            exerciseName: "Back Squat",
+            action: .progressLoad,
+            target: TrainingSetTarget(loadKg: 102.5, reps: 8, sets: 3),
+            explanation: "Add load.",
+            basedOnSessionCount: 1
+        )
+        draft.start(isMinimumViableSession: true, applying: fullRecommendation)
+        #expect(draft.activeTarget == TrainingSetTarget(loadKg: 102.5, reps: 8, sets: 2))
+
+        let deloadRecommendation = TrainingRecommendation(
+            exerciseName: "Back Squat",
+            action: .deload,
+            target: TrainingSetTarget(loadKg: 90, reps: 8, sets: 1),
+            explanation: "Deload.",
+            basedOnSessionCount: 1
+        )
+        draft.start(isMinimumViableSession: true, applying: deloadRecommendation)
+        #expect(draft.activeTarget == TrainingSetTarget(loadKg: 90, reps: 8, sets: 1))
+    }
+
     @Test("AC-1: edit updates a logged set in place without removing it during editing")
     func editAndUpdateSetInPlace() throws {
         var draft = TrainingDraftState()

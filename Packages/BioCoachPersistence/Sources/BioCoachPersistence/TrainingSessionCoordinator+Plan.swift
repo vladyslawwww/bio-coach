@@ -4,7 +4,12 @@ import OSLog
 
 public extension TrainingSessionCoordinator {
     func beginOverride() {
-        guard !state.isSaving, !state.isLoading, let recommendation = state.recommendation else {
+        guard
+            state.mode != .error,
+            !state.isSaving,
+            !state.isLoading,
+            let recommendation = state.recommendation
+        else {
             return
         }
         state.overrideDraft = TrainingOverrideDraft(
@@ -16,7 +21,13 @@ public extension TrainingSessionCoordinator {
     }
 
     func applyOverride() async {
-        guard !state.isSaving, !state.isLoading, let recommendation = state.recommendation else {
+        guard
+            state.mode != .error,
+            !state.isSaving,
+            !state.isLoading,
+            let recommendation = state.recommendation,
+            await canPersistPlan()
+        else {
             return
         }
         state.recommendation = recommendation.overridden(
@@ -38,7 +49,10 @@ public extension TrainingSessionCoordinator {
     }
 
     func keepSuggestion() async {
-        guard !state.isSaving, !state.isLoading, state.recommendation != nil else {
+        guard
+            state.mode != .error, !state.isSaving, !state.isLoading, state.recommendation != nil,
+            await canPersistPlan()
+        else {
             return
         }
         state.isOverriding = false
@@ -47,7 +61,7 @@ public extension TrainingSessionCoordinator {
     }
 
     func updateMonthlyFee(_ fee: Double) async {
-        guard !state.isSaving, !state.isLoading else {
+        guard state.mode != .error, !state.isSaving, !state.isLoading, await canPersistPlan() else {
             return
         }
         state.monthlyFee = fee.isFinite ? max(0, fee) : 0
@@ -76,8 +90,7 @@ extension TrainingSessionCoordinator {
         await persistCurrentPlan(lastSessionID: session.id)
     }
 
-    func restoreOrRefreshPlan() async {
-        let saved = await loadSavedPlan()
+    func applyLoadedPlan(_ saved: TrainingPlanSnapshot?) {
         if let saved {
             state.monthlyFee = saved.monthlyFee
         }
@@ -125,30 +138,6 @@ extension TrainingSessionCoordinator {
             merged.append(session)
             merged.sort(by: WorkoutSession.chronologicalOrder)
             return (merged, "Session saved, but history could not refresh.")
-        }
-    }
-
-    private func loadSavedPlan() async -> TrainingPlanSnapshot? {
-        do {
-            return try await planRepository.load()
-        } catch {
-            logger.error("Training plan load failed: \(error.localizedDescription, privacy: .public)")
-            return nil
-        }
-    }
-
-    private func persistCurrentPlan(lastSessionID: UUID?) async {
-        let snapshot = TrainingPlanSnapshot(
-            lastSessionID: lastSessionID,
-            feedback: state.feedback,
-            recommendation: state.recommendation,
-            isSuggestionKept: state.isSuggestionKept,
-            monthlyFee: state.monthlyFee
-        )
-        do {
-            try await planRepository.save(snapshot)
-        } catch {
-            logger.error("Training plan save failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 

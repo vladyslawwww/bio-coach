@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Training progression boundaries and recovery")
 struct TrainingProgressionBoundaryTests {
-    private func session(
+    func session(
         id: UUID = UUID(),
         day: TimeInterval,
         exercise: String = "Back Squat",
@@ -205,36 +205,46 @@ struct TrainingProgressionBoundaryTests {
 
     @Test("AC-3: recommendations match decision thresholds for every RIR and recovery pair")
     func recommendationInvariants() throws {
-        for rir in 0 ... 10 {
-            for soreness in 1 ... 5 {
-                for energy in 1 ... 5 {
-                    let history = try [session(day: 1_760_000_000, loadKg: 50, reps: 10, rir: rir)]
-                    let feedback = TrainingRecoveryFeedback(soreness: soreness, energy: energy)
-                    let recommendation = TrainingProgressionEngine.recommend(
-                        history: history,
-                        feedback: feedback
-                    )
+        let testLoads = [0.0, 0.3, 0.5, 50.0]
+        for loggedLoad in testLoads {
+            for rir in 0 ... 10 {
+                for soreness in 1 ... 5 {
+                    for energy in 1 ... 5 {
+                        let history = try [session(
+                            day: 1_760_000_000,
+                            loadKg: loggedLoad,
+                            reps: 10,
+                            rir: rir
+                        )]
+                        let feedback = TrainingRecoveryFeedback(soreness: soreness, energy: energy)
+                        let recommendation = TrainingProgressionEngine.recommend(
+                            history: history,
+                            feedback: feedback
+                        )
 
-                    let expectedAction: TrainingProgressionAction = if soreness >= 5 || energy <= 1 {
-                        .deload
-                    } else if soreness >= 4 || energy <= 2 {
-                        .reduceVolume
-                    } else if (1 ... 2).contains(rir) {
-                        .addReps
-                    } else {
-                        .holdLoad
-                    }
+                        let expectedAction: TrainingProgressionAction = if soreness >= 5 || energy <= 1 {
+                            .deload
+                        } else if soreness >= 4 || energy <= 2 {
+                            .reduceVolume
+                        } else if (1 ... 2).contains(rir) {
+                            .addReps
+                        } else {
+                            .holdLoad
+                        }
 
-                    #expect(recommendation.action == expectedAction)
-                    #expect(recommendation.target.sets >= 1)
-                    #expect(recommendation.target.sets <= 3)
-                    if feedback.isLowRecovery {
-                        #expect(recommendation.target.sets == 1)
+                        let recommendedLoad = try #require(recommendation.target.loadKg)
+                        #expect(recommendation.action == expectedAction)
+                        #expect(recommendation.target.sets >= 1)
+                        #expect(recommendation.target.sets <= 3)
+                        if feedback.isLowRecovery {
+                            #expect(recommendation.target.sets == 1)
+                            #expect(recommendedLoad <= loggedLoad)
+                        }
+                        #expect(recommendation.target.reps >= 1)
+                        #expect(recommendation.target.reps <= TrainingProgressionEngine.maxTargetReps)
+                        #expect(recommendedLoad >= 0)
+                        #expect(!recommendation.explanation.isEmpty)
                     }
-                    #expect(recommendation.target.reps >= 1)
-                    #expect(recommendation.target.reps <= TrainingProgressionEngine.maxTargetReps)
-                    #expect((recommendation.target.loadKg ?? 0) >= 0)
-                    #expect(!recommendation.explanation.isEmpty)
                 }
             }
         }
@@ -261,5 +271,31 @@ struct TrainingProgressionBoundaryTests {
 
         #expect(forward.target.loadKg == 102.5)
         #expect(reversed.target.loadKg == 102.5)
+    }
+}
+
+extension TrainingProgressionBoundaryTests {
+    @Test("AC-3: severe recovery deload rounding never exceeds logged fractional or small loads")
+    func severeDeloadRoundingNeverExceedsLoggedLoad() throws {
+        let severe = TrainingRecoveryFeedback(soreness: 5, energy: 1)
+        let cases: [(logged: Double, expected: Double)] = [
+            (0.0, 0.0),
+            (0.3, 0.0),
+            (0.5, 0.0),
+            (0.6, 0.5),
+            (1.0, 0.5),
+            (2.5, 2.0),
+            (5.0, 4.5),
+            (100.0, 90.0),
+        ]
+
+        for entry in cases {
+            let history = try [session(day: 1_760_000_000, loadKg: entry.logged, reps: 10, rir: 2)]
+            let recommendation = TrainingProgressionEngine.recommend(history: history, feedback: severe)
+            let recommendedLoad = try #require(recommendation.target.loadKg)
+            #expect(recommendation.action == .deload)
+            #expect(recommendedLoad == entry.expected)
+            #expect(recommendedLoad <= entry.logged)
+        }
     }
 }

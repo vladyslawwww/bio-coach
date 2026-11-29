@@ -3,16 +3,31 @@ import BioCoachPersistence
 import Foundation
 import Testing
 
+private enum TestPlanLoadError: Error {
+    case readFailed
+}
+
 private actor ControlledTrainingPlanRepository: TrainingPlanRepositoryProtocol {
     private var snapshot: TrainingPlanSnapshot?
     private var loadContinuation: CheckedContinuation<Void, Never>?
     private var loadWaiter: CheckedContinuation<Void, Never>?
     private var hasEnteredLoad = false
     private var shouldSuspendLoad = false
+    private var remainingLoadFailures: Int
+    private(set) var saveCount = 0
 
-    init(initial: TrainingPlanSnapshot? = nil, suspendLoad: Bool = false) {
+    init(
+        initial: TrainingPlanSnapshot? = nil,
+        suspendLoad: Bool = false,
+        failLoadAttempts: Int = 0
+    ) {
         snapshot = initial
         shouldSuspendLoad = suspendLoad
+        remainingLoadFailures = failLoadAttempts
+    }
+
+    func storedSnapshot() -> TrainingPlanSnapshot? {
+        snapshot
     }
 
     func waitUntilLoadStarts() async {
@@ -31,6 +46,7 @@ private actor ControlledTrainingPlanRepository: TrainingPlanRepositoryProtocol {
     }
 
     func save(_ plan: TrainingPlanSnapshot?) async throws {
+        saveCount += 1
         snapshot = plan
     }
 
@@ -44,6 +60,10 @@ private actor ControlledTrainingPlanRepository: TrainingPlanRepositoryProtocol {
             await withCheckedContinuation { continuation in
                 loadContinuation = continuation
             }
+        }
+        if remainingLoadFailures > 0 {
+            remainingLoadFailures -= 1
+            throw TestPlanLoadError.readFailed
         }
         return snapshot
     }
@@ -208,6 +228,120 @@ struct TrainingCoordinatorPersistenceTests {
         #expect(!coordinator.state.draft.isActive)
         #expect(coordinator.state.recommendation?.target == savedTarget)
         #expect(coordinator.state.recommendation?.isOverridden == true)
+        #expect(coordinator.state.isSuggestionKept)
+    }
+
+    private func deloadFixture() throws -> (WorkoutSession, TrainingPlanSnapshot) {
+        let sessionID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000088"))
+        let savedSet = try ExerciseSetLog(
+            exerciseName: "Back Squat",
+            loadKg: 100,
+            reps: 12,
+            rir: 1,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let savedSession = WorkoutSession(
+            id: sessionID,
+            startedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            durationMinutes: 45,
+            sets: [savedSet]
+        )
+        let deloadTarget = TrainingSetTarget(loadKg: 90, reps: 12, sets: 1)
+        let savedPlan = TrainingPlanSnapshot(
+            lastSessionID: sessionID,
+            feedback: TrainingRecoveryFeedback(soreness: 5, energy: 1),
+            recommendation: TrainingRecommendation(
+                exerciseName: "Back Squat",
+                action: .deload,
+                target: deloadTarget,
+                explanation: "Recovery is clearly low.",
+                basedOnSessionCount: 1
+            ),
+            isSuggestionKept: true,
+            monthlyFee: 120
+        )
+        return (savedSession, savedPlan)
+    }
+
+    @Test("AC-2/3: Plan load failure enters recoverable error state without overwriting saved plan or fee")
+    func planLoadFailureRecoversOnRetryAndPreservesDeloadAndFee() async throws {
+        let fixedNow = Date(timeIntervalSince1970: 1_760_050_000)
+        let (savedSession, savedPlan) = try deloadFixture()
+        let deloadTarget = try #require(savedPlan.recommendation?.target)
+        let repository = InMemoryWorkoutSessionRepository(initial: [savedSession])
+        let planRepository = ControlledTrainingPlanRepository(initial: savedPlan, failLoadAttempts: 1)
+        let coordinator = TrainingSessionCoordinator(
+            repository: repository,
+            planRepository: planRepository,
+            now: { fixedNow }
+        )
+
+        await coordinator.loadHistory()
+        #expect(coordinator.state.mode == .error)
+        #expect(coordinator.state.errorMessage != nil)
+        #expect(!coordinator.hasLoadedHistory)
+        #expect(coordinator.state.recommendation == nil)
+
+        coordinator.startWorkout(isMinimumViableSession: false)
+        await coordinator.startWorkoutWhenReady(isMinimumViableSession: false)
+        await coordinator.updateMonthlyFee(0)
+        #expect(!coordinator.state.draft.isActive)
+        #expect(await planRepository.saveCount == 0)
+        #expect(await planRepository.storedSnapshot() == savedPlan)
+
+        await coordinator.retry()
+        #expect(coordinator.state.mode == .live)
+        #expect(coordinator.state.errorMessage == nil)
+        #expect(coordinator.hasLoadedHistory)
+        #expect(coordinator.state.monthlyFee == 120)
+        #expect(coordinator.state.recommendation?.action == .deload)
+        #expect(coordinator.state.recommendation?.target == deloadTarget)
+        #expect(coordinator.state.isSuggestionKept)
+
+        coordinator.startWorkout(isMinimumViableSession: false)
+        #expect(coordinator.state.draft.loadKg == 90)
+        #expect(coordinator.state.draft.activeTarget == deloadTarget)
+
+        coordinator.logSet()
+        await coordinator.finishWorkout()
+        #expect(coordinator.state.finishedSession?.sets.first?.loadKg == 90)
+        #expect(coordinator.state.monthlyFee == 120)
+        #expect(await planRepository.storedSnapshot()?.monthlyFee == 120)
+        #expect(coordinator.state.gymROI(now: fixedNow, currencyCode: "PLN").costPerVisit == 60)
+    }
+}
+
+extension TrainingSessionCoordinatorTests {
+    @Test("AC-3: Starting MVS from a kept 3-set plan caps active sets to 2 and discard restores 3 sets")
+    func startingMVSFromKeptFullPlanCapsActiveSetsAndDiscardRestoresFullTarget() async {
+        let coordinator = TrainingSessionCoordinator(now: { Date(timeIntervalSince1970: 1_760_000_000) })
+        coordinator.startWorkout(isMinimumViableSession: false)
+        coordinator.state.draft.exerciseName = "Back Squat"
+        coordinator.state.draft.loadKg = 100
+        coordinator.state.draft.reps = 12
+        coordinator.state.draft.rir = 1
+        coordinator.logSet()
+        await coordinator.finishWorkout()
+
+        let fullTarget = TrainingSetTarget(loadKg: 102.5, reps: 8, sets: 3)
+        #expect(coordinator.state.recommendation?.target == fullTarget)
+
+        await coordinator.keepSuggestion()
+        #expect(coordinator.state.isSuggestionKept)
+
+        coordinator.startWorkout(isMinimumViableSession: true)
+        #expect(coordinator.state.draft.isActive)
+        #expect(coordinator.state.draft.isMinimumViableSession)
+        #expect(coordinator.state.draft.activeTarget == TrainingSetTarget(loadKg: 102.5, reps: 8, sets: 2))
+        #expect(
+            (coordinator.state.draft.activeTarget?.sets ?? 0)
+                <= TrainingProgressionEngine.minimumViableSetCount
+        )
+
+        coordinator.discardWorkout()
+        #expect(!coordinator.state.draft.isActive)
+        #expect(coordinator.state.recommendation?.target == fullTarget)
         #expect(coordinator.state.isSuggestionKept)
     }
 }

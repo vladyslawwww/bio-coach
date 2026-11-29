@@ -63,10 +63,13 @@ struct TrainingView: View {
 
     private var errorSection: some View {
         Section {
-            Text("Training history could not load. Your logged sets stay on this device.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier(AccessibilityID.trainingErrorBanner)
+            Text(
+                store.state.errorMessage
+                    ?? "Training history could not load. Your logged sets stay on this device."
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier(AccessibilityID.trainingErrorBanner)
             Button("Retry") {
                 Task { await store.retry() }
             }

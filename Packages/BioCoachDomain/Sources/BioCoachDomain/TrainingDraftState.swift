@@ -90,12 +90,20 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
             activeTarget = nil
             return
         }
+        let target = chosenRecommendation.target
+        let effectiveSets = isMinimumViableSession
+            ? min(target.sets, TrainingProgressionEngine.minimumViableSetCount)
+            : target.sets
         exerciseName = chosenRecommendation.exerciseName
-        if let suggestedLoad = chosenRecommendation.target.loadKg {
+        if let suggestedLoad = target.loadKg {
             loadKg = suggestedLoad
         }
-        reps = chosenRecommendation.target.reps
-        activeTarget = chosenRecommendation.target
+        reps = target.reps
+        activeTarget = TrainingSetTarget(
+            loadKg: target.loadKg,
+            reps: target.reps,
+            sets: effectiveSets
+        )
     }
 
     /// Logs a new set or updates the currently edited set in place.

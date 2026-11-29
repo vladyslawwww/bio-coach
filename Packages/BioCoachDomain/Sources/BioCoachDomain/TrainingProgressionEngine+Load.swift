@@ -100,9 +100,9 @@ extension TrainingProgressionEngine {
         }
         let scaled = loadKg * severeDeloadFactor
         guard scaled < 1e15 else {
-            return scaled.rounded()
+            return min(loadKg, scaled.rounded(.down))
         }
-        return (scaled * 2).rounded() / 2
+        return min(loadKg, (scaled * 2).rounded(.down) / 2)
     }
 
     static func loadText(_ loadKg: Double) -> String {

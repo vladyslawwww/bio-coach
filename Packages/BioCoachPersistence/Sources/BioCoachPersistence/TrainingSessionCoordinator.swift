@@ -11,17 +11,25 @@ public final class TrainingSessionCoordinator {
 
     public var onStateWillChange: (() -> Void)?
 
+    enum PlanLoadState: Equatable {
+        case unloaded
+        case loaded
+        case failed
+    }
+
     public internal(set) var hasLoadedHistory = false
 
     let repository: any WorkoutSessionRepositoryProtocol
     let planRepository: any TrainingPlanRepositoryProtocol
     let logger = Logger(subsystem: "dev.biocoach.persistence", category: "training")
+    let normalMode: TrainingScreenMode
     private let now: @Sendable () -> Date
     private let makeID: @Sendable () -> UUID
     private var startedAt: Date
     private var sessionID: UUID
     var loadTask: Task<Void, Never>?
     var suspendedPlan: TrainingPlanSnapshot?
+    var planLoadState: PlanLoadState = .unloaded
 
     public init(
         mode: TrainingScreenMode = .live,
@@ -31,6 +39,7 @@ public final class TrainingSessionCoordinator {
         makeID: @escaping @Sendable () -> UUID = UUID.init
     ) {
         state = TrainingSessionState(mode: mode)
+        normalMode = mode == .offline ? .offline : .live
         self.repository = repository
         self.planRepository = planRepository
         self.now = now

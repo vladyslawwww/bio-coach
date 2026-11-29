@@ -22,6 +22,7 @@ public struct TrainingSessionState: Equatable, Sendable {
     public var isSaving: Bool
     public var validationMessage: String?
     public var refreshNotice: String?
+    public var errorMessage: String?
     public var soreness: Int
     public var energy: Int
     public var monthlyFee: Double
@@ -39,6 +40,7 @@ public struct TrainingSessionState: Equatable, Sendable {
         isSaving: Bool = false,
         validationMessage: String? = nil,
         refreshNotice: String? = nil,
+        errorMessage: String? = nil,
         soreness: Int = 2,
         energy: Int = 4,
         monthlyFee: Double = 0
@@ -55,6 +57,7 @@ public struct TrainingSessionState: Equatable, Sendable {
         self.isSaving = isSaving
         self.validationMessage = validationMessage
         self.refreshNotice = refreshNotice
+        self.errorMessage = errorMessage
         self.soreness = soreness
         self.energy = energy
         self.monthlyFee = monthlyFee

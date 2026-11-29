@@ -47,6 +47,9 @@ struct DailyCoachView: View {
                     NavigationLink("External AI Coaching") {
                         BYOKView(request: request, offlineBrief: brief)
                     }
+                    NavigationLink("Mac Subscription Bridge") {
+                        MacBridgeSettingsView(request: request, offlineBrief: brief)
+                    }
                 }
             }
             .navigationTitle(brief.headline)

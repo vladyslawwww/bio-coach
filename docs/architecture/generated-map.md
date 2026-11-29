@@ -20,7 +20,7 @@ flowchart TD
         BioCoachSync["BioCoachSync (43 symbols)"]
     end
     subgraph layer_3_orchestration["Layer 3: orchestration"]
-        BioCoachCoach["BioCoachCoach (12 symbols)"]
+        BioCoachCoach["BioCoachCoach (18 symbols)"]
     end
     subgraph layer_4_apps["Layer 4: apps"]
         BioCoachIOS["BioCoachIOS (1 symbol)"]
@@ -61,7 +61,7 @@ flowchart LR
         BioCoachPersistence["BioCoachPersistence: ActivityPlanConflict, ActivityPlanRepository, FileTrainingPlanRepository, FileWorkoutSessionRepository (+12 more)"]
         BioCoachDomain["BioCoachDomain: CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores, CorrelationFinding (+22 more)"]
         BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, PillarScoringEngine, PlanAdherence"]
-        BioCoachCoach["BioCoachCoach: BYOKCoachError, CoachBackendKind, CoachHTTPRequest, CoachHTTPResponse (+8 more)"]
+        BioCoachCoach["BioCoachCoach: BYOKCoachError, CoachBackendKind, CoachHTTPRequest, CoachHTTPResponse (+14 more)"]
     end
 
     subgraph surfaces["Native app targets (scaffolded)"]
@@ -122,7 +122,7 @@ stateDiagram-v2
 | Module | Layer | Internal deps | Public API / App Entrypoint |
 | --- | --- | --- | --- |
 | `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `PillarScoringEngine`, `PlanAdherence` |
-| `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `BYOKCoachError`, `CoachBackendKind`, `CoachHTTPRequest`, `CoachHTTPResponse`, `CoachHTTPTransport`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `OfflineDailyCoach`, `OpenAICoachProvider`, `PrivacyRedactor`, `SecretStoreProtocol` |
+| `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `BYOKCoachError`, `CoachBackendKind`, `CoachHTTPRequest`, `CoachHTTPResponse`, `CoachHTTPTransport`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `MacBridgeCoachProvider`, `MacBridgeError`, `MacBridgeRequestPayload`, `MacBridgeRunner`, `MacBridgeService`, `MacBridgeTool`, `OfflineDailyCoach`, `OpenAICoachProvider`, `PrivacyRedactor`, `SecretStoreProtocol` |
 | `BioCoachDomain` | `domain` | none | `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DeletedExerciseSet`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `HeartMetrics`, `MoodCheckIn`, `PlannedActivityBlock`, `PlannedActivityKind`, `RestTimer`, `SleepRecord`, `TrainingDraftState`, `TrainingOverrideDraft`, `TrainingPlanSnapshot`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |

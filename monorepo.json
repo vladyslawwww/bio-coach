@@ -95,7 +95,7 @@
       "kind": "app",
       "layer": "apps",
       "allowedInternalDeps": ["BioCoachDomain", "BioCoachAnalytics", "BioCoachCoach"],
-      "allowedExternalImports": ["Foundation", "SwiftUI", "AppKit", "Network", "OSLog"],
+      "allowedExternalImports": ["Foundation", "SwiftUI", "AppKit", "Network", "OSLog", "Security"],
       "requiresUnitTests": false
     }
   }

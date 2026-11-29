@@ -3,7 +3,14 @@
     import Security
 
     public actor KeychainSecretStore: SecretStoreProtocol {
-        public static let shared = KeychainSecretStore()
+        typealias ItemLookup = @Sendable ([String: Any]) -> (OSStatus, Data?)
+
+        public static let shared = KeychainSecretStore(lookup: systemLookup)
+        private let lookup: ItemLookup
+
+        init(lookup: @escaping ItemLookup) {
+            self.lookup = lookup
+        }
 
         public func saveSecret(_ value: String, forKey key: String) throws {
             let query = query(for: key)
@@ -24,13 +31,12 @@
             var item = query(for: key)
             item[kSecReturnData as String] = true
             item[kSecMatchLimit as String] = kSecMatchLimitOne
-            var result: CFTypeRef?
-            let status = SecItemCopyMatching(item as CFDictionary, &result)
+            let (status, data) = lookup(item)
             if status == errSecItemNotFound {
                 return nil
             }
             guard status == errSecSuccess else { throw KeychainError.status(status) }
-            guard let data = result as? Data, let value = String(bytes: data, encoding: .utf8) else {
+            guard let data, let value = String(bytes: data, encoding: .utf8) else {
                 throw KeychainError.invalidData
             }
             return value
@@ -41,6 +47,12 @@
             guard status == errSecSuccess || status == errSecItemNotFound else {
                 throw KeychainError.status(status)
             }
+        }
+
+        private static func systemLookup(_ query: [String: Any]) -> (OSStatus, Data?) {
+            var result: CFTypeRef?
+            let status = SecItemCopyMatching(query as CFDictionary, &result)
+            return (status, result as? Data)
         }
 
         private func query(for key: String) -> [String: Any] {

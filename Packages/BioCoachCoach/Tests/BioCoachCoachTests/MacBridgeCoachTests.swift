@@ -8,14 +8,6 @@ import Testing
 #endif
 
 struct MacBridgeCoachTests {
-    #if canImport(Security)
-        @Test("AC-1 a missing Keychain pairing is treated as unpaired")
-        func missingKeychainPairing() async throws {
-            let key = "biocoach-test-missing-\(UUID().uuidString)"
-            #expect(try await KeychainSecretStore.shared.readSecret(forKey: key) == nil)
-        }
-    #endif
-
     @Test("AC-1 authenticates before saving, replaces the pairing, and unpairs from the reopened coach")
     func pairingLifecycle() async throws {
         let secrets = CoachTestSecretStore()

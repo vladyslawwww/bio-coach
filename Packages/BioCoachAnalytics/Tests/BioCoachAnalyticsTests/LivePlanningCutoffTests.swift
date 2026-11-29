@@ -31,6 +31,17 @@ struct LivePlanningCutoffTests {
         }
         #expect(block.startDate == cutoff)
 
+        let dayPlan = planner.planDay(
+            request: request,
+            busyWindows: [],
+            cutoffDate: cutoff
+        )
+        #expect(dayPlan.gymRecommendation.block?.startDate == cutoff)
+        #expect(
+            dayPlan.walkRecommendation.block?.startDate
+                == cutoff.addingTimeInterval(60 * 60)
+        )
+
         let exhausted = planner.recommendGymSlot(
             request: request,
             busyWindows: [],

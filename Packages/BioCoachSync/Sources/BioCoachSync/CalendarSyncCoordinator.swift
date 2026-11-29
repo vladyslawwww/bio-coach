@@ -24,32 +24,11 @@ public actor CalendarSyncCoordinator {
         guard isCurrent(generation) else { return state }
         switch permission {
         case .notDetermined:
-            return commit(
-                CalendarSyncState(
-                    phase: .needsPermission,
-                    availableCalendars: state.availableCalendars,
-                    selectedCalendarIds: state.selectedCalendarIds,
-                    busyWindows: []
-                )
-            )
+            return commit(statePreservingCalendarSelection(phase: .needsPermission))
         case .denied:
-            return commit(
-                CalendarSyncState(
-                    phase: .denied,
-                    availableCalendars: state.availableCalendars,
-                    selectedCalendarIds: state.selectedCalendarIds,
-                    busyWindows: []
-                )
-            )
+            return commit(statePreservingCalendarSelection(phase: .denied))
         case .restricted:
-            return commit(
-                CalendarSyncState(
-                    phase: .restricted,
-                    availableCalendars: state.availableCalendars,
-                    selectedCalendarIds: state.selectedCalendarIds,
-                    busyWindows: []
-                )
-            )
+            return commit(statePreservingCalendarSelection(phase: .restricted))
         case .authorized:
             return await loadAuthorizedState(startDate: startDate, endDate: endDate, generation: generation)
         }
@@ -65,7 +44,7 @@ public actor CalendarSyncCoordinator {
                 let status = await dataSource.permissionStatus()
                 guard isCurrent(generation) else { return state }
                 let phase: CalendarSyncPhase = status == .restricted ? .restricted : .denied
-                return commit(CalendarSyncState(phase: phase))
+                return commit(statePreservingCalendarSelection(phase: phase))
             }
             return await loadAuthorizedState(startDate: startDate, endDate: endDate, generation: generation)
         } catch {
@@ -125,6 +104,15 @@ public actor CalendarSyncCoordinator {
         return state
     }
 
+    private func statePreservingCalendarSelection(phase: CalendarSyncPhase) -> CalendarSyncState {
+        CalendarSyncState(
+            phase: phase,
+            availableCalendars: state.availableCalendars,
+            selectedCalendarIds: state.selectedCalendarIds,
+            busyWindows: []
+        )
+    }
+
     private func commitErrorIfCurrent(
         _ error: any Error,
         selection: Set<String>,
@@ -170,7 +158,7 @@ public actor CalendarSyncCoordinator {
             let calendars = try await dataSource.fetchCalendars()
             guard isCurrent(generation) else { return state }
             guard !calendars.isEmpty else {
-                return commit(CalendarSyncState(phase: .emptyCalendars))
+                return commit(statePreservingCalendarSelection(phase: .emptyCalendars))
             }
             let availableIds = Set(calendars.map(\.id))
             let selection: Set<String> = hasCustomizedSelection

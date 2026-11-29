@@ -177,7 +177,12 @@ public struct CalendarSlotPlanner: Sendable {
         if let gymBlock = gym.block {
             reserved.append(gymBlock)
         }
-        let walkFree = findFreeIntervals(request: request, busyWindows: busyWindows, existingBlocks: reserved)
+        let walkFree = findFreeIntervals(
+            request: request,
+            busyWindows: busyWindows,
+            existingBlocks: reserved,
+            cutoffDate: cutoffDate
+        )
         let walk = selectWalkSlot(from: walkFree, request: request)
         return CalendarDayPlanResult(gymRecommendation: gym, walkRecommendation: walk, freeIntervals: free)
     }

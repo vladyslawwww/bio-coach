@@ -200,15 +200,100 @@ struct CalendarSyncRegressionTests {
         #expect(settled.busyWindows.isEmpty)
     }
 
-    @Test("AC-1: Permission recovery preserves custom and intentional-empty calendar selection")
-    func permissionRecoveryPreservesSelectionIntent() async {
+    @Test("AC-1: Permission recovery preserves custom selection on access-request path")
+    func permissionRecoveryPreservesCustomSelection() async throws {
+        let (source, coordinator) = try await makeCoordinatorWithCustomSelection()
+        let start = utcTime(hour: 7)
+        let end = utcTime(hour: 21)
+        await source.setStatus(.denied)
+        let denied = await coordinator.requestAccessAndLoad(startDate: start, endDate: end)
+        #expect(denied.phase == .denied)
+        #expect(denied.availableCalendars.map(\.id) == ["work", "personal"])
+        #expect(denied.selectedCalendarIds == Set(["work"]))
+        #expect(denied.busyWindows.isEmpty)
+
+        await source.setStatus(.authorized)
+        let recovered = await coordinator.requestAccessAndLoad(startDate: start, endDate: end)
+        #expect(recovered.phase == .ready)
+        #expect(recovered.selectedCalendarIds == Set(["work"]))
+        #expect(recovered.busyWindows.map(\.id) == ["work-busy"])
+    }
+
+    @Test("AC-1: Refresh preserves custom selection while permission is denied")
+    func refreshPreservesCustomSelectionWhenDenied() async throws {
+        let (source, coordinator) = try await makeCoordinatorWithCustomSelection()
+        let start = utcTime(hour: 7)
+        let end = utcTime(hour: 21)
+
+        await source.setStatus(.denied)
+        let denied = await coordinator.refresh(startDate: start, endDate: end)
+        #expect(denied.phase == .denied)
+        #expect(denied.availableCalendars.map(\.id) == ["work", "personal"])
+        #expect(denied.selectedCalendarIds == Set(["work"]))
+        #expect(denied.busyWindows.isEmpty)
+
+        await source.setStatus(.authorized)
+        let recovered = await coordinator.refresh(startDate: start, endDate: end)
+        #expect(recovered.phase == .ready)
+        #expect(recovered.selectedCalendarIds == Set(["work"]))
+    }
+
+    @Test("AC-1: Permission recovery retains intentional-empty selection")
+    func permissionRecoveryPreservesEmptySelection() async throws {
+        let (source, coordinator) = try await makeCoordinatorWithCustomSelection()
+        let start = utcTime(hour: 7)
+        let end = utcTime(hour: 21)
+        _ = await coordinator.setSelectedCalendars([], startDate: start, endDate: end)
+        await source.setStatus(.denied)
+        let denied = await coordinator.requestAccessAndLoad(startDate: start, endDate: end)
+        #expect(denied.phase == .denied)
+        #expect(denied.selectedCalendarIds.isEmpty)
+        #expect(denied.busyWindows.isEmpty)
+
+        await source.setStatus(.authorized)
+        let recovered = await coordinator.requestAccessAndLoad(startDate: start, endDate: end)
+        #expect(recovered.phase == .ready)
+        #expect(recovered.selectedCalendarIds.isEmpty)
+    }
+
+    @Test("AC-1: Empty calendar responses retain the prior selection intent")
+    func emptyCalendarResponsePreservesSelection() async throws {
+        let (source, coordinator) = try await makeCoordinatorWithCustomSelection()
+        let start = utcTime(hour: 7)
+        let end = utcTime(hour: 21)
+        await source.setCalendars([])
+        let noCalendars = await coordinator.requestAccessAndLoad(startDate: start, endDate: end)
+        #expect(noCalendars.phase == .emptyCalendars)
+        #expect(noCalendars.availableCalendars.map(\.id) == ["work", "personal"])
+        #expect(noCalendars.selectedCalendarIds == Set(["work"]))
+        #expect(noCalendars.busyWindows.isEmpty)
+
+        await source.setCalendars([
+            CalendarSourceInfo(id: "work", title: "Work"),
+            CalendarSourceInfo(id: "personal", title: "Personal"),
+        ])
+        let recovered = await coordinator.requestAccessAndLoad(startDate: start, endDate: end)
+        #expect(recovered.phase == .ready)
+        #expect(recovered.selectedCalendarIds == Set(["work"]))
+    }
+
+    private func makeCoordinatorWithCustomSelection() async throws -> (
+        InMemoryCalendarDataSource,
+        CalendarSyncCoordinator
+    ) {
+        let workBusy = try CalendarBusyWindow(
+            id: "work-busy",
+            calendarId: "work",
+            startDate: utcTime(hour: 9),
+            endDate: utcTime(hour: 10)
+        )
         let source = InMemoryCalendarDataSource(
             status: .authorized,
             calendars: [
                 CalendarSourceInfo(id: "work", title: "Work"),
                 CalendarSourceInfo(id: "personal", title: "Personal"),
             ],
-            busyWindows: []
+            busyWindows: [workBusy]
         )
         let start = utcTime(hour: 7)
         let end = utcTime(hour: 21)
@@ -217,21 +302,7 @@ struct CalendarSyncRegressionTests {
         _ = await coordinator.refresh(startDate: start, endDate: end)
         _ = await coordinator.toggleCalendar(id: "personal", startDate: start, endDate: end)
         #expect(await coordinator.currentState().selectedCalendarIds == Set(["work"]))
-
-        await source.setStatus(.denied)
-        _ = await coordinator.refresh(startDate: start, endDate: end)
-        await source.setStatus(.authorized)
-        let recovered = await coordinator.refresh(startDate: start, endDate: end)
-        #expect(recovered.phase == .ready)
-        #expect(recovered.selectedCalendarIds == Set(["work"]))
-
-        _ = await coordinator.setSelectedCalendars([], startDate: start, endDate: end)
-        await source.setStatus(.denied)
-        _ = await coordinator.refresh(startDate: start, endDate: end)
-        await source.setStatus(.authorized)
-        let emptyRecovered = await coordinator.refresh(startDate: start, endDate: end)
-        #expect(emptyRecovered.phase == .ready)
-        #expect(emptyRecovered.selectedCalendarIds.isEmpty)
+        return (source, coordinator)
     }
 
     @Test("AC-1/AC-3: EventKit production mapping filters free and canceled events and retains others")

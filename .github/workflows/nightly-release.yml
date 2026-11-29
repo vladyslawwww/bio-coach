@@ -5,6 +5,9 @@ on:
     - cron: "0 2 * * *"
   workflow_dispatch:
 
+concurrency:
+  group: experimental-release
+
 permissions:
   contents: write
   pull-requests: write
@@ -62,9 +65,39 @@ jobs:
     with:
       ref: develop
 
+  build-experimental:
+    name: Build experimental apps from develop
+    needs: nightly-merge
+    if: needs.nightly-merge.outputs.develop_updated == 'true'
+    runs-on: macos-15
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.nightly-merge.outputs.head_sha }}
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build and package the apps
+        run: ./scripts/build-experimental.sh "$RUNNER_TEMP/experimental"
+
+      - name: Upload verified release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: experimental-apps
+          path: |
+            ${{ runner.temp }}/experimental/*.zip
+            ${{ runner.temp }}/experimental/SHA256SUMS
+          if-no-files-found: error
+
   cut-experimental-release:
     name: Cut experimental SemVer release with value-first notes
-    needs: nightly-merge
+    needs: [nightly-merge, build-experimental]
     if: needs.nightly-merge.outputs.develop_updated == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -77,6 +110,12 @@ jobs:
           ref: develop
           fetch-depth: 0
 
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: experimental-apps
+          path: release-assets
+
       - name: Tag and publish experimental SemVer release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -84,6 +123,7 @@ jobs:
         run: |
           git fetch origin develop --tags
           git checkout "$TARGET_SHA"
+          (cd release-assets && sha256sum --check SHA256SUMS)
 
           base_ver="$(grep -E 'MARKETING_VERSION:' project.yml | head -n 1 | sed -E 's/.*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/')"
           base_ver="${base_ver:-0.1.0}"
@@ -91,6 +131,8 @@ jobs:
 
           notes_file="$(mktemp)"
           ./scripts/ci-review-gate.sh --extract-unreleased CHANGELOG.md "$notes_file"
+          printf '\n[Install this build](https://github.com/%s/blob/%s/docs/getting-started.md#install-an-experimental-build)\n' \
+            "$GITHUB_REPOSITORY" "$TARGET_SHA" >> "$notes_file"
 
           git config user.name "bio-coach-bot"
           git config user.email "bio-coach-bot@users.noreply.github.com"
@@ -98,10 +140,14 @@ jobs:
           git push origin "$tag_name"
 
           gh release create "$tag_name" \
+            release-assets/*.zip release-assets/SHA256SUMS \
+            --draft \
+            --verify-tag \
             --prerelease \
             --target "$TARGET_SHA" \
             --title "Bio-Coach ${tag_name} (Experimental)" \
             --notes-file "$notes_file"
+          gh release edit "$tag_name" --draft=false
           rm -f "$notes_file"
 
           # Advance moving experimental tag only after release creation succeeds.

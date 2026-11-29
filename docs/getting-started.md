@@ -28,6 +28,16 @@ xcodebuild -runFirstLaunch
 ./scripts/verify-ios-app.sh --check-env
 ```
 
+## Install an experimental build
+
+Open an experimental tag under [GitHub Releases](https://github.com/vladyslawwww/bio-coach/releases). Download the archive and `SHA256SUMS` from the same release. Run `shasum -a 256 -c SHA256SUMS` after downloading both archives.
+
+- **Simulator on Apple silicon:** Extract `BioCoachIOS-simulator-arm64.zip`. Boot an iPhone Simulator, then drag `BioCoachIOS.app` onto it and open BioCoach. To try the embedded Watch app, pair a Watch simulator with that iPhone.
+- **Mac Bridge:** Extract `BioCoachMacBridge-arm64.zip` on an Apple silicon Mac. The experimental archive is unnotarized. You can also open the `BioCoachMacBridge` scheme in Xcode and run it from the matching release source.
+- **Physical iPhone:** Check out the exact experimental tag and run `./scripts/gen-xcode.sh`. In Xcode, sign in with your Apple Developer account. Choose your development team and automatic signing for BioCoachIOS and its embedded Watch app and widget. Provision HealthKit on the iPhone app ID. Connect and trust the iPhone, enable Developer Mode, select it in the BioCoachIOS scheme, and press Run. Use a paired Watch for companion testing. See [Apple's physical device signing instructions](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
+
+To rebuild the archives, run `./scripts/build-experimental.sh` from the tagged source. It also builds and verifies the unsigned arm64 iPhone app. The iPhone installation step uses your team's provisioning profile.
+
 ## 3. Setting up your own coding agent
 
 All harnesses share one canonical rule file (`AGENTS.md`) and one canonical skills folder (`.agents/skills/`). No manual copying is required:

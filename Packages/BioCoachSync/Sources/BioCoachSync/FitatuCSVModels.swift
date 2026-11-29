@@ -20,10 +20,15 @@ public struct FitatuDailyNutrition: Identifiable, Codable, Equatable, Sendable {
     }
 
     /// Wraps this imported day as a `DailyHealthSnapshot` for `HealthSnapshotMerger`.
-    public func asDailyHealthSnapshot() -> DailyHealthSnapshot {
-        DailyHealthSnapshot(
+    public func asDailyHealthSnapshot(timeZone: TimeZone = .gmt) -> DailyHealthSnapshot {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let parts = utc.dateComponents([.year, .month, .day], from: day)
+        var local = utc
+        local.timeZone = timeZone
+        return DailyHealthSnapshot(
             id: id,
-            day: day,
+            day: local.date(from: parts) ?? day,
             steps: 0,
             activeEnergyKcal: 0,
             nutrition: nutrition

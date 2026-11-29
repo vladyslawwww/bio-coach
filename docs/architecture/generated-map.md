@@ -15,7 +15,7 @@ flowchart TD
         BioCoachDomain["BioCoachDomain (26 symbols)"]
     end
     subgraph layer_2_engine["Layer 2: engine"]
-        BioCoachAnalytics["BioCoachAnalytics (3 symbols)"]
+        BioCoachAnalytics["BioCoachAnalytics (4 symbols)"]
         BioCoachPersistence["BioCoachPersistence (16 symbols)"]
         BioCoachSync["BioCoachSync (43 symbols)"]
     end
@@ -60,7 +60,7 @@ flowchart LR
         BioCoachSync["BioCoachSync: AppleHealthKitDataSource, CalendarDataSourceProtocol, CalendarPermissionStatus, CalendarSyncError (+39 more)"]
         BioCoachPersistence["BioCoachPersistence: ActivityPlanConflict, ActivityPlanRepository, FileTrainingPlanRepository, FileWorkoutSessionRepository (+12 more)"]
         BioCoachDomain["BioCoachDomain: CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores, CorrelationFinding (+22 more)"]
-        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, PillarScoringEngine"]
+        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, PillarScoringEngine, PlanAdherence"]
         BioCoachCoach["BioCoachCoach: BYOKCoachError, CoachBackendKind, CoachHTTPRequest, CoachHTTPResponse (+8 more)"]
     end
 
@@ -121,7 +121,7 @@ stateDiagram-v2
 
 | Module | Layer | Internal deps | Public API / App Entrypoint |
 | --- | --- | --- | --- |
-| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `PillarScoringEngine` |
+| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `PillarScoringEngine`, `PlanAdherence` |
 | `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `BYOKCoachError`, `CoachBackendKind`, `CoachHTTPRequest`, `CoachHTTPResponse`, `CoachHTTPTransport`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `OfflineDailyCoach`, `OpenAICoachProvider`, `PrivacyRedactor`, `SecretStoreProtocol` |
 | `BioCoachDomain` | `domain` | none | `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DeletedExerciseSet`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `HeartMetrics`, `MoodCheckIn`, `PlannedActivityBlock`, `PlannedActivityKind`, `RestTimer`, `SleepRecord`, `TrainingDraftState`, `TrainingOverrideDraft`, `TrainingPlanSnapshot`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |

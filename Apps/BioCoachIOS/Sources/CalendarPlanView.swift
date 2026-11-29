@@ -21,7 +21,8 @@ struct CalendarPlanView: View {
     @State private var end = Date().addingTimeInterval(4 * 3600)
     @State private var activity: PlannedActivityKind = .gym
 
-    init(persists: Bool = true, startsOffline: Bool = false) {
+    init(persists: Bool = true, startsOffline: Bool = false, workouts: [WorkoutSession] = []) {
+        self.workouts = workouts
         _planner = StateObject(wrappedValue: CalendarPlanner(
             persists: persists,
             startsOffline: startsOffline
@@ -97,6 +98,7 @@ struct CalendarPlanView: View {
                         .accessibilityIdentifier(AccessibilityID.calendarUndo)
                 }
             }
+            PlanAdherenceSection(plans: planner.plans, workouts: workouts)
         }
         .onChange(of: start) { planner.clearSuggestion() }
         .onChange(of: end) { planner.clearSuggestion() }

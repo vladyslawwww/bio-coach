@@ -39,7 +39,7 @@ struct ContentView: View {
             TrainingView()
                 .tabItem { Label("Training", systemImage: "dumbbell") }
                 .tag(2)
-            NavigationStack { CalendarPlanView() }
+            NavigationStack { CalendarPlanView(workouts: snapshots.flatMap(\.workouts)) }
                 .tabItem { Label("Plan", systemImage: "calendar") }
                 .tag(3)
         }
@@ -48,7 +48,7 @@ struct ContentView: View {
             await refreshWorkouts()
         }
         .onChange(of: selectedTab) {
-            if selectedTab == 0 {
+            if selectedTab == 0 || selectedTab == 3 {
                 Task { await refreshWorkouts() }
             }
         }

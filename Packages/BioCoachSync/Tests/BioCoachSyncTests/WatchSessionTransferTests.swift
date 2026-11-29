@@ -194,7 +194,7 @@ struct WatchTransferTests {
 
     @Test("AC-2: re-enqueue and repeated flush never duplicate; queued entries are not re-sent")
     func idempotentOutbox() async throws {
-        let transport = ScriptedTransport([.success(.queued)])
+        let transport = ScriptedTransport([.success(.queued), .success(.queued)])
         let rig = makeRecorder(transport: transport)
         let recorder = rig.recorder
         let outbox = rig.outbox
@@ -216,7 +216,9 @@ struct WatchTransferTests {
         #expect(try await outbox.entries().first?.state == .queuedWithSystem)
         try await outbox.requeueStale(olderThan: t0)
         #expect(try await outbox.entries().first?.state == .pending)
+        #expect(try await outbox.flush(now: t0).queued == [envelope.id])
         try await outbox.markFailed(sessionID: envelope.id)
+        #expect(try await outbox.entries().first?.state == .pending)
         try await outbox.markDelivered(sessionID: envelope.id)
         #expect(try await outbox.entries().isEmpty)
     }

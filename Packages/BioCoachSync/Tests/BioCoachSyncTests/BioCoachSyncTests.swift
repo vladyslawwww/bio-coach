@@ -171,3 +171,12 @@ struct BioCoachSyncTests {
         )
     }
 }
+
+@Test("Health history includes the exact last requested day")
+func fakeHealthRangeIncludesFinalDay() async throws {
+    let day = Date(timeIntervalSince1970: 1_760_000_000)
+    let snapshot = DailyHealthSnapshot(id: "last-day", day: day, steps: 3, activeEnergyKcal: 4)
+    let source = FakeHealthKitDataSource(initialStatus: .requestCompleted, snapshots: [snapshot])
+    let fetched = try await source.fetchSnapshots(from: day.addingTimeInterval(-86400), to: day)
+    #expect(fetched == [snapshot])
+}

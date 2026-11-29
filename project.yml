@@ -49,6 +49,8 @@ targets:
         product: BioCoachCoach
       - package: BioCoachWorkspace
         product: BioCoachPersistence
+      - target: BioCoachWatch
+        embed: true
 
   BioCoachWatch:
     type: application
@@ -61,6 +63,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: BioCoach Watch
         INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: dev.biocoach.ios
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
         INFOPLIST_KEY_NSHealthShareUsageDescription: "BioCoach Watch reads heart rate, active energy, and steps during workouts."
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "BioCoach Watch records your strength sessions to Apple Health."

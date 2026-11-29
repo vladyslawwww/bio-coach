@@ -17,7 +17,7 @@ flowchart TD
     subgraph layer_2_engine["Layer 2: engine"]
         BioCoachAnalytics["BioCoachAnalytics (4 symbols)"]
         BioCoachPersistence["BioCoachPersistence (4 symbols)"]
-        BioCoachSync["BioCoachSync (8 symbols)"]
+        BioCoachSync["BioCoachSync (32 symbols)"]
     end
     subgraph layer_3_orchestration["Layer 3: orchestration"]
         BioCoachCoach["BioCoachCoach (7 symbols)"]
@@ -57,7 +57,7 @@ flowchart LR
     end
 
     subgraph core["Implemented Swift 6 packages"]
-        BioCoachSync["BioCoachSync: CalendarDataSourceProtocol, CalendarEventExporting, CalendarPermissionStatus, CalendarSyncError (+4 more)"]
+        BioCoachSync["BioCoachSync: CalendarDataSourceProtocol, CalendarEventExporting, CalendarPermissionStatus, CalendarSyncError (+28 more)"]
         BioCoachPersistence["BioCoachPersistence: ActivityPlanConflict, ActivityPlanRepository, HealthSnapshotRepositoryProtocol, InMemoryHealthSnapshotRepository"]
         BioCoachDomain["BioCoachDomain: CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores, CorrelationFinding (+11 more)"]
         BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, PillarScoringEngine, PlanAdherence"]
@@ -85,6 +85,7 @@ flowchart LR
     BioCoachPersistence -->|imports| BioCoachDomain
     BioCoachSync -->|imports| BioCoachDomain
     BioCoachWatch -->|imports| BioCoachDomain
+    BioCoachWatch -->|imports| BioCoachSync
 ```
 
 ### Target end-to-end data and logic pipeline (planned runtime wiring)
@@ -126,7 +127,7 @@ stateDiagram-v2
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
 | `BioCoachPersistence` | `engine` | BioCoachDomain | `ActivityPlanConflict`, `ActivityPlanRepository`, `HealthSnapshotRepositoryProtocol`, `InMemoryHealthSnapshotRepository` |
-| `BioCoachSync` | `engine` | BioCoachDomain | `CalendarDataSourceProtocol`, `CalendarEventExporting`, `CalendarPermissionStatus`, `CalendarSyncError`, `EventKitCalendarDataSource`, `HealthDataSourceProtocol`, `HealthSnapshotMerger`, `InMemoryCalendarDataSource` |
+| `BioCoachSync` | `engine` | BioCoachDomain | `CalendarDataSourceProtocol`, `CalendarEventExporting`, `CalendarPermissionStatus`, `CalendarSyncError`, `EventKitCalendarDataSource`, `FileWatchPendingStore`, `HealthDataSourceProtocol`, `HealthSnapshotMerger`, `InMemoryCalendarDataSource`, `InMemoryWatchPendingStore`, `InMemoryWatchSessionSink`, `WatchCaptureError`, `WatchConnectivityReceiver`, `WatchConnectivityTransport`, `WatchFlushReport`, `WatchOutboxEntry`, `WatchOutboxState`, `WatchPendingStoreProtocol`, `WatchReceiveReceipt`, `WatchReceiveStatus`, `WatchSessionDraft`, `WatchSessionEnvelope`, `WatchSessionIngestor`, `WatchSessionOutbox`, `WatchSessionReceiving`, `WatchSessionRecorder`, `WatchSessionSinkProtocol`, `WatchSessionTransportProtocol`, `WatchSetFormState`, `WatchSetInput`, `WatchTransferError`, `WatchTransferOutcome` |
 | `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `checkProperty`, `shrinkInt` |
 | `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |
 

@@ -40,7 +40,7 @@
       "kind": "package",
       "layer": "engine",
       "allowedInternalDeps": ["BioCoachDomain"],
-      "allowedExternalImports": ["Foundation", "HealthKit", "EventKit", "OSLog"],
+      "allowedExternalImports": ["Foundation", "HealthKit", "EventKit", "WatchConnectivity", "OSLog"],
       "requiresUnitTests": true
     },
     "BioCoachPersistence": {
@@ -88,7 +88,7 @@
       "kind": "app",
       "layer": "apps",
       "allowedInternalDeps": ["BioCoachDomain", "BioCoachSync"],
-      "allowedExternalImports": ["Foundation", "SwiftUI", "WatchKit", "HealthKit", "OSLog"],
+      "allowedExternalImports": ["Foundation", "SwiftUI", "WatchKit", "HealthKit", "WatchConnectivity", "OSLog"],
       "requiresUnitTests": false
     },
     "BioCoachMacBridge": {

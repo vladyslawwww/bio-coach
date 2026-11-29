@@ -1,5 +1,4 @@
-import BioCoachAnalytics
-import EventKit
+import BioCoachDomain
 import SwiftUI
 
 extension AccessibilityID {
@@ -16,123 +15,11 @@ extension AccessibilityID {
     static let calendarEnd = "biocoach.calendar.end"
 }
 
-private struct LocalCalendarPlan: Identifiable, Codable {
-    let id: UUID
-    let activity: String
-    let start: Date
-    let duration: TimeInterval
-}
-
-@MainActor
-private final class CalendarPlanner: ObservableObject {
-    @Published var calendars: [EKCalendar] = []
-    @Published var selected: Set<String> = []
-    @Published var message = "Choose calendars or plan manually."
-    @Published var suggestion: DateInterval?
-    @Published var plans: [LocalCalendarPlan] = []
-    private let store = EKEventStore()
-    @Published private(set) var deletedPlan: LocalCalendarPlan?
-    private let storageName = "calendarPlans"
-    private let persists: Bool
-
-    init(persists: Bool, startsOffline: Bool) {
-        self.persists = persists
-        if startsOffline {
-            message = "Offline. You can still plan manually."
-        }
-        if persists, let data = UserDefaults.standard.data(forKey: storageName) {
-            do {
-                plans = try JSONDecoder().decode([LocalCalendarPlan].self, from: data)
-            } catch {
-                message = "Saved plans could not be loaded."
-            }
-        }
-    }
-
-    func connect() async {
-        do {
-            guard try await store.requestFullAccessToEvents() else {
-                message = "Calendar access is off. You can still plan manually."
-                return
-            }
-            calendars = store.calendars(for: .event)
-            message = calendars.isEmpty
-                ? "No calendars found. You can plan manually."
-                : "Select calendars to check for conflicts."
-        } catch {
-            message = "Calendar access failed. You can still plan manually."
-        }
-    }
-
-    func find(start: Date, end: Date, duration: TimeInterval) {
-        guard end > start else {
-            message = "End time must be after start time."
-            suggestion = nil
-            return
-        }
-        let chosen = calendars.filter { selected.contains($0.calendarIdentifier) }
-        let events = chosen.isEmpty ? [] : store.events(matching: store.predicateForEvents(
-            withStart: start,
-            end: end,
-            calendars: chosen
-        ))
-        let calendarBusy = events.filter { $0.availability != .free && $0.endDate > $0.startDate }.map {
-            DateInterval(start: $0.startDate, end: $0.endDate)
-        }
-        let plannedBusy = plans.map { DateInterval(start: $0.start, duration: $0.duration) }
-        suggestion = CalendarSlotFinder().find(
-            in: DateInterval(start: start, end: end),
-            busy: calendarBusy + plannedBusy,
-            duration: duration,
-            buffer: 600
-        )
-        message = suggestion == nil
-            ? "No 15-minute window fits. Try another time."
-            : "Review the suggested time before saving."
-    }
-
-    func save(activity: String) {
-        guard let suggestion else { return }
-        plans.append(LocalCalendarPlan(
-            id: UUID(),
-            activity: suggestion.duration == 900 && activity == "Gym" ? "Minimum Viable Session" : activity,
-            start: suggestion.start,
-            duration: suggestion.duration
-        ))
-        persist()
-        self.suggestion = nil
-    }
-
-    func delete(_ plan: LocalCalendarPlan) {
-        plans.removeAll { $0.id == plan.id }
-        deletedPlan = plan
-        persist()
-    }
-
-    func undoDelete() {
-        guard let deletedPlan else { return }
-        plans.append(deletedPlan)
-        plans.sort { $0.start < $1.start }
-        self.deletedPlan = nil
-        persist()
-    }
-
-    private func persist() {
-        guard persists else { return }
-        do {
-            let data = try JSONEncoder().encode(plans)
-            UserDefaults.standard.set(data, forKey: storageName)
-        } catch {
-            message = "Plans could not be saved."
-        }
-    }
-}
-
 struct CalendarPlanView: View {
     @StateObject private var planner: CalendarPlanner
     @State private var start = Date()
     @State private var end = Date().addingTimeInterval(4 * 3600)
-    @State private var activity = "Gym"
+    @State private var activity: PlannedActivityKind = .gym
 
     init(persists: Bool = true, startsOffline: Bool = false) {
         _planner = StateObject(wrappedValue: CalendarPlanner(
@@ -149,16 +36,16 @@ struct CalendarPlanView: View {
             Section("Calendars") {
                 Button("Connect calendars") { Task { await planner.connect() } }
                     .accessibilityIdentifier(AccessibilityID.calendarConnect)
-                ForEach(planner.calendars, id: \.calendarIdentifier) { calendar in
+                ForEach(planner.calendars) { calendar in
                     Toggle(calendar.title, isOn: Binding(
-                        get: { planner.selected.contains(calendar.calendarIdentifier) },
+                        get: { planner.selected.contains(calendar.id) },
                         set: { selected in
                             if selected {
-                                planner.selected.insert(calendar.calendarIdentifier)
+                                planner.selected.insert(calendar.id)
                             } else {
-                                planner.selected.remove(calendar.calendarIdentifier)
+                                planner.selected.remove(calendar.id)
                             }
-                            planner.suggestion = nil
+                            planner.clearSuggestion()
                         }
                     ))
                 }
@@ -168,8 +55,8 @@ struct CalendarPlanView: View {
             }
             Section("Find a time") {
                 Picker("Activity", selection: $activity) {
-                    Text("Gym").tag("Gym")
-                    Text("Walk").tag("Walk")
+                    Text("Gym").tag(PlannedActivityKind.gym)
+                    Text("Walk").tag(PlannedActivityKind.walk)
                 }
                 .accessibilityIdentifier(AccessibilityID.calendarActivity)
                 DatePicker("From", selection: $start)
@@ -177,7 +64,9 @@ struct CalendarPlanView: View {
                 DatePicker("Until", selection: $end)
                     .accessibilityIdentifier(AccessibilityID.calendarEnd)
                 Button("Find a window") {
-                    planner.find(start: start, end: end, duration: activity == "Gym" ? 3600 : 1800)
+                    Task {
+                        await planner.find(start: start, end: end, duration: activity == .gym ? 3600 : 1800)
+                    }
                 }
                 .accessibilityIdentifier(AccessibilityID.calendarFind)
                 if let slot = planner.suggestion {
@@ -185,7 +74,7 @@ struct CalendarPlanView: View {
                         .accessibilityIdentifier(AccessibilityID.calendarSuggestion)
                     Text(slot.start, format: .dateTime)
                     Text(slot.end, format: .dateTime)
-                    Button("Save plan") { planner.save(activity: activity) }
+                    Button("Save plan") { Task { await planner.save(activity: activity) } }
                         .accessibilityIdentifier(AccessibilityID.calendarSave)
                 }
             }
@@ -195,30 +84,41 @@ struct CalendarPlanView: View {
                 }
                 ForEach(planner.plans) { plan in
                     VStack(alignment: .leading) {
-                        Text(plan.activity)
-                        Text(plan.start, format: .dateTime)
-                        Text("\(Int(plan.duration / 60)) min")
+                        Text(plan.activityKind.displayName)
+                        Text(plan.startDate, format: .dateTime)
+                        Text("\(plan.durationMinutes) min")
                             .foregroundStyle(.secondary)
                     }
-                    Button("Delete plan", role: .destructive) { planner.delete(plan) }
+                    Button("Delete plan", role: .destructive) { Task { await planner.delete(plan) } }
                         .accessibilityIdentifier(AccessibilityID.calendarDelete)
                 }
-                if planner.deletedPlan != nil {
-                    Button("Undo delete") { planner.undoDelete() }
+                if !planner.deletedPlans.isEmpty {
+                    Button("Undo delete") { Task { await planner.undoDelete() } }
                         .accessibilityIdentifier(AccessibilityID.calendarUndo)
                 }
             }
         }
-        .onChange(of: start) { planner.suggestion = nil }
-        .onChange(of: end) { planner.suggestion = nil }
-        .onChange(of: activity) { planner.suggestion = nil }
+        .onChange(of: start) { planner.clearSuggestion() }
+        .onChange(of: end) { planner.clearSuggestion() }
+        .onChange(of: activity) { planner.clearSuggestion() }
         .navigationTitle("Plan activity")
+        .task { await planner.load() }
     }
 
     private func suggestionLabel(_ slot: DateInterval) -> String {
         if slot.duration != 900 {
             return "Suggested window"
         }
-        return activity == "Gym" ? "15-minute Minimum Viable Session" : "15-minute walk"
+        return activity == .gym ? "15-minute Minimum Viable Session" : "15-minute walk"
+    }
+}
+
+private extension PlannedActivityKind {
+    var displayName: String {
+        switch self {
+        case .gym: "Gym"
+        case .walk: "Walk"
+        case .minimumViableSession: "Minimum Viable Session"
+        }
     }
 }

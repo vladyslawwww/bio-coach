@@ -40,7 +40,7 @@
       "kind": "package",
       "layer": "engine",
       "allowedInternalDeps": ["BioCoachDomain"],
-      "allowedExternalImports": ["Foundation", "HealthKit", "OSLog"],
+      "allowedExternalImports": ["Foundation", "HealthKit", "EventKit", "OSLog"],
       "requiresUnitTests": true
     },
     "BioCoachPersistence": {
@@ -73,7 +73,6 @@
       "allowedExternalImports": [
         "Foundation",
         "SwiftUI",
-        "EventKit",
         "HealthKit",
         "SwiftData",
         "WidgetKit",

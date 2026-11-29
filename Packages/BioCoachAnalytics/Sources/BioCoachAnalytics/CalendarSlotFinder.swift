@@ -16,9 +16,6 @@ public struct CalendarSlotFinder: Sendable {
             for event in occupied {
                 let start = event.start.addingTimeInterval(-buffer)
                 let end = event.end.addingTimeInterval(buffer)
-                if end <= cursor {
-                    continue
-                }
                 if cursor.addingTimeInterval(length) <= min(start, window.end) {
                     return DateInterval(start: cursor, duration: length)
                 }

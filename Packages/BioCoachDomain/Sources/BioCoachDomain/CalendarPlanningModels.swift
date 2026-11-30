@@ -56,89 +56,42 @@ public struct CalendarBusyWindow: Identifiable, Codable, Equatable, Sendable {
 /// Category of planned activity for calendar scheduling.
 public enum PlannedActivityKind: String, Codable, Equatable, Sendable, CaseIterable {
     case gym
+    case conditioning
     case walk
+    case standingBreak
     case minimumViableSession
+    case custom
 }
 
-/// A scheduled block of activity placed into a calendar day.
-public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
-    public static let bioCoachOwnershipPrefix = "Bio-Coach-Plan:"
-
+/// A durable, explainable plan revision that leaves any recorded workout outcome untouched.
+public struct ActivityPlanChange: Codable, Equatable, Sendable, Identifiable {
     public let id: UUID
-    public let activityKind: PlannedActivityKind
-    public let startDate: Date
-    public let endDate: Date
-    public let calendarEventId: String?
-    public let targetCalendarId: String?
-    public let createdAt: Date
+    public let planID: UUID
+    public let before: PlannedActivityBlock
+    public let after: PlannedActivityBlock?
+    public let reason: String
+    public let changedAt: Date
+    public let undoesChangeID: UUID?
 
     public init(
         id: UUID = UUID(),
-        activityKind: PlannedActivityKind,
-        startDate: Date,
-        endDate: Date,
-        calendarEventId: String? = nil,
-        targetCalendarId: String? = nil,
-        createdAt: Date = Date(timeIntervalSince1970: 0)
+        planID: UUID,
+        before: PlannedActivityBlock,
+        after: PlannedActivityBlock?,
+        reason: String,
+        changedAt: Date,
+        undoesChangeID: UUID? = nil
     ) {
         self.id = id
-        self.activityKind = activityKind
-        self.startDate = startDate
-        self.endDate = max(startDate, endDate)
-        self.calendarEventId = calendarEventId
-        self.targetCalendarId = targetCalendarId
-        self.createdAt = createdAt
+        self.planID = planID
+        self.before = before
+        self.after = after
+        self.reason = reason
+        self.changedAt = changedAt
+        self.undoesChangeID = undoesChangeID
     }
 
-    public var durationMinutes: Int {
-        Int(max(0, endDate.timeIntervalSince(startDate) / 60.0))
-    }
-
-    public var ownershipTag: String {
-        "\(Self.bioCoachOwnershipPrefix)\(id.uuidString)"
-    }
-
-    public var calendarEventTitle: String {
-        switch activityKind {
-        case .gym: "Bio-Coach: Gym Session"
-        case .walk: "Bio-Coach: NEAT Walk"
-        case .minimumViableSession: "Bio-Coach: 15-min MVS"
-        }
-    }
-
-    public func convertedToMVS() -> Self {
-        Self(
-            id: id,
-            activityKind: .minimumViableSession,
-            startDate: startDate,
-            endDate: startDate.addingTimeInterval(900),
-            calendarEventId: calendarEventId,
-            targetCalendarId: targetCalendarId,
-            createdAt: createdAt
-        )
-    }
-
-    public func rescheduled(by offset: TimeInterval) -> Self {
-        Self(
-            id: id,
-            activityKind: activityKind,
-            startDate: startDate.addingTimeInterval(offset),
-            endDate: endDate.addingTimeInterval(offset),
-            calendarEventId: calendarEventId,
-            targetCalendarId: targetCalendarId,
-            createdAt: createdAt
-        )
-    }
-
-    public func withCalendarLink(eventId: String?, calendarId: String?) -> Self {
-        Self(
-            id: id,
-            activityKind: activityKind,
-            startDate: startDate,
-            endDate: endDate,
-            calendarEventId: eventId,
-            targetCalendarId: calendarId,
-            createdAt: createdAt
-        )
+    public var canUndo: Bool {
+        undoesChangeID == nil
     }
 }

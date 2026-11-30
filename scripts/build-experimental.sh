@@ -17,7 +17,7 @@ build_app() {
 
 build_app BioCoachIOS 'iOS Simulator'
 build_app BioCoachIOS iOS
-build_app BioCoachMacBridge macOS
+build_app BioCoachMacBridgeApp macOS
 
 products="$output/derived/Build/Products"
 xcrun lipo -verify_arch arm64 "$products/Release-iphoneos/BioCoachIOS.app/BioCoachIOS"

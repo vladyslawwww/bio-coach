@@ -16,44 +16,100 @@ private struct WatchWorkoutSink: WatchSessionSinkProtocol {
     }
 }
 
+func calendarSource(
+    for scenario: AppLaunchScenario?
+) -> (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? {
+    switch scenario {
+    case .calendarMovementBreaks:
+        InMemoryCalendarDataSource(
+            status: .authorized,
+            calendars: [CalendarSourceInfo(id: "work", title: "Work")]
+        )
+    case .calendarRoutinePause:
+        InMemoryCalendarDataSource(
+            status: .authorized,
+            calendars: [CalendarSourceInfo(id: "personal", title: "Personal")],
+            busyWindows: [AppLaunchScenario.routinePauseCalendarWindow]
+        )
+    default:
+        nil
+    }
+}
+
+enum AppLaunchRepositories {
+    static let todayPlanRepository: ActivityPlanRepository = {
+        let dayStart = AppLaunchScenario.fixtureDayStart
+        let walkID: uuid_t = (54, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+        let standingID: uuid_t = (55, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+        return ActivityPlanRepository(file: nil, initialPlans: [
+            PlannedActivityBlock(
+                id: UUID(uuid: walkID),
+                activityKind: .walk,
+                startDate: dayStart.addingTimeInterval(10 * 3600),
+                endDate: dayStart.addingTimeInterval(10 * 3600 + 900),
+                createdAt: dayStart
+            ),
+            PlannedActivityBlock(
+                id: UUID(uuid: standingID),
+                activityKind: .standingBreak,
+                startDate: dayStart.addingTimeInterval(14 * 3600),
+                endDate: dayStart.addingTimeInterval(14 * 3600 + 300),
+                createdAt: dayStart
+            ),
+        ])
+    }()
+}
+
 @main
 struct BioCoachIOSApp: App {
-    private let launchScenario = AppLaunchScenario.current()
-    private let watchReceiver = WatchConnectivityReceiver(
+    static let missedSessionRecoveryRepository = ActivityPlanRepository(file: nil)
+
+    static let planChangeSummaryRepository: ActivityPlanRepository = {
+        let day = AppLaunchScenario.fixtureDayStart
+        let idBytes: uuid_t = (52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)
+        let firstChangeBytes: uuid_t = (52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3)
+        let secondChangeBytes: uuid_t = (52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4)
+        let id = UUID(uuid: idBytes)
+        let before = PlannedActivityBlock(
+            id: id,
+            activityKind: .gym,
+            startDate: day,
+            endDate: day + 3600,
+            createdAt: day
+        )
+        let firstAfter = before.rescheduled(by: 86400)
+        let latest = before.rescheduled(by: 172_800)
+        return ActivityPlanRepository(
+            file: nil,
+            initialPlans: [latest],
+            initialChanges: [
+                ActivityPlanChange(
+                    id: UUID(uuid: firstChangeBytes),
+                    planID: id,
+                    before: before,
+                    after: firstAfter,
+                    reason: "The first time did not fit your selected availability.",
+                    changedAt: day + 86400
+                ),
+                ActivityPlanChange(
+                    id: UUID(uuid: secondChangeBytes),
+                    planID: id,
+                    before: firstAfter,
+                    after: latest,
+                    reason: "A later opening fit the saved session.",
+                    changedAt: day + 172_800
+                ),
+            ]
+        )
+    }()
+
+    let launchScenario = AppLaunchScenario.current()
+    let watchReceiver = WatchConnectivityReceiver(
         receiver: WatchSessionIngestor(sink: WatchWorkoutSink(repository: TrainingSessionStore
                 .localRepository))
     )
 
-    var body: some Scene {
-        WindowGroup {
-            switch launchScenario {
-            case .training, .trainingOffline, .trainingError:
-                TrainingView()
-            case .calendarPlan, .calendarOffline:
-                NavigationStack {
-                    CalendarPlanView(persists: false, startsOffline: launchScenario == .calendarOffline)
-                }
-            default:
-                ContentView(
-                    initialScenario: launchScenario ?? .empty,
-                    health: makeHealthStore(),
-                    loadsDeviceWorkouts: launchScenario == nil
-                )
-                .task {
-                    if launchScenario == nil {
-                        watchReceiver.activate()
-                    }
-                }
-            }
-        }
-    }
-
-    private func makeHealthStore() -> HealthStore {
-        #if DEBUG
-            if let launchScenario {
-                return HealthStore.makeForScenario(launchScenario)
-            }
-        #endif
-        return HealthStore.makeLive()
+    init() {
+        RecoveryReminderNotificationController.shared.install()
     }
 }

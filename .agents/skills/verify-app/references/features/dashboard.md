@@ -4,9 +4,10 @@
 - Root title (`biocoach.root.title`) and five pillar gauges with an overall score (`biocoach.root.overallScore`). Fresh installs explain that history is empty.
 - Contextual calm status banner (`biocoach.root.statusBanner`) for late-bedtime sample wind-down, ADHD low-energy MVS nudge, offline mode, or sync error.
 - ADHD 2-tap Quick Check-In (`biocoach.root.quickLogButton`), reverse-state Undo (`biocoach.root.undoLogButton`), and sync error Retry (`biocoach.root.retryButton`).
+- Today's persisted activity plans show their current scheduled time and link back to Plan.
 
 ## How a user reaches it
-- Default cold launch (`empty`), populated daily state (`populated`), or deterministic UAT launch via `--biocoach-scenario <empty|populated|lateBedtimeAlert|adhdLowEnergy|offline|error>`.
+- Default cold launch (`empty`), populated daily state (`populated`), or deterministic UAT launch via `--biocoach-scenario <empty|populated|todayPlannedActivity|lateBedtimeAlert|adhdLowEnergy|offline|error>`.
 
 ## How to drive it
 1. Run `./scripts/verify-ios-app.sh doctor` to confirm Simulator readiness.
@@ -15,6 +16,7 @@
    - Tap `biocoach.root.quickLogButton` -> verify Checked in today and `biocoach.root.undoLogButton` appears.
    - Tap `biocoach.root.undoLogButton` -> verify Quick Check-In returns.
    - Launch `--biocoach-scenario error` -> tap `biocoach.root.retryButton` -> verify error banner clears and `biocoach.root.quickLogButton` returns.
+   - Launch `--biocoach-scenario todayPlannedActivity` -> verify `biocoach.today.plannedActivity` shows the persisted workout time -> tap `biocoach.today.openPlan`.
 
    - Tap Inspect Data in the populated scenario, verify the empty pattern state, and tap Done. Repeat in the late-bedtime scenario and verify six sample day pairs.
 

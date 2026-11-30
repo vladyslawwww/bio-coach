@@ -1,0 +1,74 @@
+import BioCoachDomain
+import Foundation
+import Testing
+
+@Suite("Measurement check-ins")
+struct MeasurementCheckInTests {
+    @Test("AC-1: schedule is configurable and a skipped photo does not block completion")
+    func scheduleAndSkipPhoto() throws {
+        let schedule = try MeasurementCheckInSchedule(weekdays: [2, 5], minuteOfDay: 510)
+        let checkIn = MeasurementCheckIn(
+            id: UUID(),
+            scheduledAt: Date(timeIntervalSince1970: 1_760_000_000),
+            readings: [],
+            skippedPhoto: true,
+            completedAt: Date(timeIntervalSince1970: 1_760_000_060)
+        )
+
+        #expect(schedule.weekdays == [2, 5])
+        #expect(schedule.minuteOfDay == 510)
+        #expect(checkIn.skippedPhoto)
+        #expect(checkIn.completedAt != nil)
+    }
+
+    @Test("AC-1: manual weigh-in wins by default and selecting Health updates one trend point")
+    func selectingOverlappingWeightRecomputesTrendWithoutDoubleCounting() throws {
+        let checkInID = UUID()
+        let manual = try BodyMeasurementReading(
+            checkInID: checkInID,
+            kind: .weight,
+            value: 70.4,
+            recordedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            source: .manualEntry
+        )
+        let health = try BodyMeasurementReading(
+            checkInID: checkInID,
+            kind: .weight,
+            value: 71.0,
+            recordedAt: Date(timeIntervalSince1970: 1_760_000_010),
+            source: .appleHealth
+        )
+        let checkIn = MeasurementCheckIn(
+            id: checkInID,
+            scheduledAt: Date(timeIntervalSince1970: 1_760_000_000),
+            readings: [manual, health]
+        )
+        let initial = MeasurementCheckInSnapshot(checkIns: [checkIn])
+        #expect(initial.selectedTrend(for: .weight).map(\.id) == [manual.id])
+
+        let selected = try initial.select(health.id, for: checkInID, kind: .weight)
+        #expect(selected.selectedTrend(for: .weight).map(\.id) == [health.id])
+        #expect(selected.selectedTrend(for: .weight).map(\.value) == [71.0])
+        #expect(selected.checkIns.first?.readings.count == 2)
+    }
+
+    @Test("AC-1: a reading outside the check-in cannot be selected")
+    func selectionRejectsUnknownReading() throws {
+        let checkInID = UUID()
+        let reading = try BodyMeasurementReading(
+            id: UUID(),
+            checkInID: checkInID,
+            kind: .weight,
+            value: 70,
+            recordedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            source: .appleHealth
+        )
+        let snapshot = MeasurementCheckInSnapshot(checkIns: [
+            MeasurementCheckIn(id: checkInID, scheduledAt: reading.recordedAt, readings: [reading]),
+        ])
+
+        #expect(throws: DomainValidationError.invalidMeasurementSelection) {
+            try snapshot.select(UUID(), for: checkInID, kind: .weight)
+        }
+    }
+}

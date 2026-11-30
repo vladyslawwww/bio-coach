@@ -19,6 +19,15 @@ extension HealthStore {
             initialBannerMessage: storageErrorBanner,
             nutritionRepository: ImportedNutritionRepository(
                 file: URL.applicationSupportDirectory.appending(path: "BioCoach/imported-nutrition.json")
+            ),
+            importedHealthRepository: ImportedHealthSnapshotRepository(
+                file: URL.applicationSupportDirectory.appending(path: "BioCoach/imported-health.json")
+            ),
+            sourceConnectionStore: FileHealthSourceConnectionStore(
+                file: URL.applicationSupportDirectory.appending(path: "BioCoach/source-connections.json")
+            ),
+            workoutDeletionTombstones: FileWorkoutDeletionTombstoneRepository(
+                file: URL.applicationSupportDirectory.appending(path: "BioCoach/deleted-workouts.json")
             )
         )
     }
@@ -41,7 +50,16 @@ extension HealthStore {
                 initialAuthStatus: scenario.initialAuthStatus,
                 initialImportedSnapshots: scenario.initialSnapshots,
                 initialManualSnapshots: [],
-                initialBannerMessage: scenario.bannerMessage
+                initialBannerMessage: scenario.bannerMessage,
+                sourceConnectionStore: InMemoryHealthSourceConnectionStore(
+                    initialState: scenario == .intakeSourcesMissing || scenario == .intakeSourcesDenied
+                        ? HealthSourceConnectionState(disconnectedSources: [.fitatu])
+                        : .connected
+                ),
+                initialSourceConnections: scenario == .intakeSourcesMissing || scenario ==
+                    .intakeSourcesDenied
+                    ? HealthSourceConnectionState(disconnectedSources: [.fitatu])
+                    : .connected
             )
         }
     #endif

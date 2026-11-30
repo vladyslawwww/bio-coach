@@ -1,4 +1,7 @@
+import BioCoachAnalytics
 import BioCoachDomain
+import BioCoachPersistence
+import BioCoachSync
 import SwiftUI
 
 extension AccessibilityID {
@@ -8,26 +11,85 @@ extension AccessibilityID {
     static let calendarSave = "biocoach.calendar.save"
     static let calendarDelete = "biocoach.calendar.delete"
     static let calendarUndo = "biocoach.calendar.undo"
+    static let calendarUndoStarterWeek = "biocoach.calendar.undoStarterWeek"
+    static let calendarRetryStarterWeek = "biocoach.calendar.retryStarterWeek"
+    static let calendarTarget = "biocoach.calendar.target"
     static let calendarStatus = "biocoach.calendar.status"
     static let calendarSuggestion = "biocoach.calendar.suggestion"
     static let calendarActivity = "biocoach.calendar.activity"
+    static let calendarPauseProposal = "biocoach.calendar.pauseProposal"
+    static let calendarPauseConfirm = "biocoach.calendar.pauseConfirm"
+    static let calendarPauseDismiss = "biocoach.calendar.pauseDismiss"
     static let calendarStart = "biocoach.calendar.start"
     static let calendarEnd = "biocoach.calendar.end"
+    static let calendarScheduleMovement = "biocoach.calendar.scheduleMovement"
+    static let calendarPlannedWalk = "biocoach.calendar.planned.walk"
+    static let calendarPlannedStandingBreak = "biocoach.calendar.planned.standingBreak"
+    static let calendarRecovery = "biocoach.calendar.recovery"
+    static let calendarRecoveryShorter = "biocoach.calendar.recovery.shorter"
+    static let calendarRecoveryLater = "biocoach.calendar.recovery.later"
+    static let calendarRecoveryRest = "biocoach.calendar.recovery.rest"
+    static let calendarSkipped = "biocoach.calendar.skipped"
+    static let calendarDeletionConfirm = "biocoach.calendar.deletion.confirm"
+    static let calendarDeletionKeep = "biocoach.calendar.deletion.keep"
+    static let calendarOverlap = "biocoach.calendar.overlap"
+    static let calendarOverlapAlternative = "biocoach.calendar.overlap.alternative"
+    static let planChangeReason = "biocoach.planChange.reason"
+    static let planChangeUndo = "biocoach.planChange.undo"
+    static let planChangeEarlier = "biocoach.planChange.earlier"
+    static let protectWindDown = "biocoach.calendar.protectWindDown"
 }
 
 struct CalendarPlanView: View {
-    @StateObject private var planner: CalendarPlanner
+    @StateObject var planner: CalendarPlanner
     private let workouts: [WorkoutSession]
-    @State private var start = Date()
-    @State private var end = Date().addingTimeInterval(4 * 3600)
+    let importedActivities: [ImportedActivity]
+    @State var activityMatches: [ActivityMatch] = []
+    private let starterWeek: StarterWeek?
+    private let sleep: SleepRecord?
+    private let sleepEvidenceDay: Date?
+    private let onOpenTraining: () -> Void
+    @State var start = Date()
+    @State var end = Date().addingTimeInterval(4 * 3600)
     @State private var activity: PlannedActivityKind = .gym
 
-    init(persists: Bool = true, startsOffline: Bool = false, workouts: [WorkoutSession] = []) {
+    init(
+        persists: Bool = true,
+        startsOffline: Bool = false,
+        workouts: [WorkoutSession] = [],
+        importedActivities: [ImportedActivity] = [],
+        starterWeek: StarterWeek? = nil,
+        repository: (any ActivityPlanStoring)? = nil,
+        initialPlans: [PlannedActivityBlock] = [],
+        routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil,
+        calendarSource: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil,
+        selectedCalendarIds: Set<String> = [],
+        initialTargetCalendarId: String? = nil,
+        initialAvailability: DateInterval? = nil,
+        sleep: SleepRecord? = nil,
+        sleepEvidenceDay: Date? = nil,
+        onOpenTraining: @escaping () -> Void = {}
+    ) {
         self.workouts = workouts
-        _planner = StateObject(wrappedValue: CalendarPlanner(
+        self.importedActivities = importedActivities
+        self.starterWeek = starterWeek
+        self.sleep = sleep
+        self.sleepEvidenceDay = sleepEvidenceDay
+        self.onOpenTraining = onOpenTraining
+        _start = State(initialValue: initialAvailability?.start ?? Date())
+        _end = State(initialValue: initialAvailability?.end ?? Date().addingTimeInterval(4 * 3600))
+        let planner = CalendarPlanner(
             persists: persists,
-            startsOffline: startsOffline
-        ))
+            startsOffline: startsOffline,
+            repository: repository,
+            initialPlans: initialPlans,
+            starterWeek: starterWeek,
+            routineRepository: routineRepository,
+            source: calendarSource
+        )
+        planner.selected = selectedCalendarIds
+        planner.targetCalendarId = initialTargetCalendarId
+        _planner = StateObject(wrappedValue: planner)
     }
 
     var body: some View {
@@ -35,94 +97,85 @@ struct CalendarPlanView: View {
             Text("Activity Planner")
                 .font(.title2.bold())
                 .accessibilityIdentifier(AccessibilityID.calendarTitle)
-            calendarsSection
-            findWindowSection
-            CalendarPlanListSection(planner: planner)
-            PlanAdherenceSection(plans: planner.plans, workouts: workouts)
-        }
-        .onChange(of: start) { planner.clearSuggestion() }
-        .onChange(of: end) { planner.clearSuggestion() }
-        .onChange(of: activity) { planner.clearSuggestion() }
-        .navigationTitle("Plan activity")
-        .task { await planner.load() }
-    }
-
-    private var calendarsSection: some View {
-        Section("Calendars") {
-            Button("Connect calendars") { Task { await planner.connect() } }
-                .accessibilityIdentifier(AccessibilityID.calendarConnect)
-            ForEach(planner.calendars) { calendar in
-                Toggle(calendar.title, isOn: selectionBinding(for: calendar.id))
-            }
-            if !planner.writableCalendars.isEmpty {
-                Picker("Target calendar for Bio-Coach events", selection: $planner.targetCalendarId) {
-                    Text("Local only (no export)").tag(String?.none)
-                    ForEach(planner.writableCalendars) { calendar in
-                        Text(calendar.title).tag(Optional(calendar.id))
+            StarterWeekDisplay(week: starterWeek, onOpenWorkout: onOpenTraining)
+            CalendarCalendarAccessSection(
+                planner: planner,
+                start: start,
+                end: end,
+                starterWeek: starterWeek
+            )
+            CalendarRoutinePauseProposalSection(
+                proposal: planner.routinePauseProposal,
+                onConfirm: {
+                    Task {
+                        await planner.confirmRoutinePause()
+                        NotificationCenter.default.post(
+                            name: .bioCoachRecoveryReminderSettingsChanged,
+                            object: nil
+                        )
                     }
-                }
-            }
-            Text(planner.message)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier(AccessibilityID.calendarStatus)
+                },
+                onDismiss: { Task { await planner.dismissRoutinePauseProposal() } }
+            )
+            CalendarWindowPlanningSection(
+                planner: planner,
+                start: $start,
+                end: $end,
+                activity: $activity
+            )
+            CustomCommitmentSection(
+                planner: planner,
+                availability: DateInterval(start: start, end: end)
+            )
+            ConditioningGoalSection(planner: planner, start: start, end: end)
+            CalendarPlanListSection(
+                planner: planner,
+                availability: DateInterval(start: start, end: end),
+                workouts: workouts,
+                matches: $activityMatches
+            )
+            ImportedActivityMatchSection(
+                plans: planner.plans,
+                activities: importedActivities,
+                matches: $activityMatches
+            )
+            CalendarWindDownSection(sleep: sleep, evidenceDay: sleepEvidenceDay, planner: planner)
+            CalendarLatestChangeSection(
+                changes: planner.changes,
+                canUndoLatest: planner.canUndoLatestChange,
+                onUndo: { change in Task { await planner.undoRecovery(change) } }
+            )
+            PlanAdherenceSection(plans: planner.plans, workouts: workouts, matches: activityMatches)
+            CoachingTrialReviewSection()
         }
-    }
-
-    private var findWindowSection: some View {
-        Section("Find a time") {
-            Picker("Activity", selection: $activity) {
-                Text("Gym").tag(PlannedActivityKind.gym)
-                Text("Walk").tag(PlannedActivityKind.walk)
-            }
-            .accessibilityIdentifier(AccessibilityID.calendarActivity)
-            DatePicker("From", selection: $start)
-                .accessibilityIdentifier(AccessibilityID.calendarStart)
-            DatePicker("Until", selection: $end)
-                .accessibilityIdentifier(AccessibilityID.calendarEnd)
-            Button("Find a window") {
-                let duration: TimeInterval = activity == .gym ? 3600 : 1800
-                Task { await planner.find(start: start, end: end, duration: duration) }
-            }
-            .accessibilityIdentifier(AccessibilityID.calendarFind)
-            if let slot = planner.suggestion {
-                suggestionControls(slot)
-            }
+        .onChange(of: planner.targetCalendarId) { _, calendarId in
+            guard let calendarId, let starterWeek else { return }
+            Task { await planner.reserveStarterWeek(starterWeek, in: calendarId) }
         }
-    }
-
-    @ViewBuilder
-    private func suggestionControls(_ slot: DateInterval) -> some View {
-        Text(suggestionLabel(slot))
-            .accessibilityIdentifier(AccessibilityID.calendarSuggestion)
-        Text(slot.start, format: .dateTime)
-        Text(slot.end, format: .dateTime)
-        Button("Save plan") { Task { await planner.save(activity: activity) } }
-            .accessibilityIdentifier(AccessibilityID.calendarSave)
-        if planner.targetCalendarId != nil {
-            Button("Save and add to calendar") {
-                Task { await planner.save(activity: activity, exportToCalendar: true) }
-            }
+        .onChange(of: planner.selected) { _, selected in
+            guard !selected.isEmpty else { return }
+            Task { await checkRoutinePauseForSelectedDates() }
         }
-    }
-
-    private func selectionBinding(for calendarId: String) -> Binding<Bool> {
-        Binding(
-            get: { planner.selected.contains(calendarId) },
-            set: { isSelected in
-                if isSelected {
-                    planner.selected.insert(calendarId)
-                } else {
-                    planner.selected.remove(calendarId)
-                }
-                planner.clearSuggestion()
-            }
-        )
-    }
-
-    private func suggestionLabel(_ slot: DateInterval) -> String {
-        if slot.duration != 900 {
-            return "Suggested window"
+        .calendarDeletionConfirmation(planner: planner)
+        .navigationTitle("Plan activity")
+        .task {
+            await loadCalendarPlanner()
         }
-        return activity == .gym ? "15-minute Minimum Viable Session" : "15-minute walk"
+        .onChange(of: planner.plans) { resolveActivityMatches() }
+        .onChange(of: importedActivities) { resolveActivityMatches() }
+        .onChange(of: activityMatches) { _, matches in Task { await planner.saveMatches(matches) } }
+    }
+}
+
+private extension PlannedActivityKind {
+    var displayLabel: String {
+        switch self {
+        case .gym: "Gym"
+        case .conditioning: "Conditioning"
+        case .walk: "Walk"
+        case .standingBreak: "Standing break"
+        case .minimumViableSession: "Minimum Viable Session"
+        case .custom: "Custom commitment"
+        }
     }
 }

@@ -9,6 +9,7 @@ import Testing
 
 private struct StubCoachProvider: CoachProviderProtocol {
     let backendKind: CoachBackendKind = .macCompanionBridge
+    let dataCategories: Set<CoachDataCategory> = [.scoreBands]
 
     func generateDailyBrief(request: CoachingBriefRequest) async throws -> CoachingBriefResponse {
         let topTrigger = request.findings.first?.triggerSummary ?? "Steady routine"

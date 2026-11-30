@@ -7,22 +7,34 @@ import SwiftUI
 
 protocol ActivityPlanStoring: Sendable {
     func fetchAll() async throws -> [PlannedActivityBlock]
+    func fetchChanges() async throws -> [ActivityPlanChange]
+    func fetchMatches() async throws -> [ActivityMatch]
+    func saveMatches(_ matches: [ActivityMatch]) async throws
     func insert(_ plan: PlannedActivityBlock) async throws
     func delete(id: UUID) async throws
+    func apply(_ change: ActivityPlanChange) async throws -> ActivityPlanChange
+    func undo(changeID: UUID, changedAt: Date, undoID: UUID) async throws -> ActivityPlanChange
 }
 
 extension ActivityPlanRepository: ActivityPlanStoring {}
 
 @MainActor
 final class CalendarPlanner: ObservableObject {
-    @Published private(set) var calendars: [CalendarSourceInfo] = []
+    static let calendarDeletionSkipReason = "Skipped after the linked workout was deleted from Calendar."
+
+    @Published var calendars: [CalendarSourceInfo] = []
     @Published var selected: Set<String> = []
     @Published var targetCalendarId: String?
     @Published var message = "Choose calendars or plan manually."
-    @Published private(set) var suggestion: DateInterval?
-    @Published private(set) var plans: [PlannedActivityBlock] = []
+    @Published var suggestion: DateInterval?
+    @Published var plans: [PlannedActivityBlock] = []
+    @Published var overlappingPlanIDs: Set<UUID> = []
+    @Published var overlapReasons: [UUID: String] = [:]
+    @Published var changes: [ActivityPlanChange] = []
     @Published var undoHistory: [UndoAction] = []
-    @Published private(set) var isWriting = false
+    @Published var isWriting = false
+    @Published var pendingDeletionConfirmation: PlannedActivityBlock?
+    @Published var routinePauseProposal: RoutinePauseProposal?
 
     enum UndoAction {
         case edit(before: PlannedActivityBlock, after: PlannedActivityBlock)
@@ -39,132 +51,109 @@ final class CalendarPlanner: ObservableObject {
         writes.repair != nil
     }
 
+    var skippedPlanIDs: Set<UUID> {
+        Set(changes.filter { $0.reason == Self.calendarDeletionSkipReason }.map(\.planID))
+    }
+
     var writableCalendars: [CalendarSourceInfo] {
         calendars.filter(\.allowsContentModifications)
     }
 
-    private static let localRepository = ActivityPlanRepository(
-        file: URL.applicationSupportDirectory.appending(path: "BioCoach/activity-plans.json")
-    )
+    var canUndoLatestChange: Bool {
+        guard let change = changes.last, change.canUndo else { return false }
+        return plans.first(where: { $0.id == change.planID }) == change.after
+    }
+
     private static let localWrites = WriteSession()
     let writes: WriteSession
     let repository: any ActivityPlanStoring
+    let preferenceRepository: CoachPreferenceRepository
+    let routineRepository: any WellnessRoutineRepositoryProtocol
     let source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
-    private var searchID: UUID?
+    let initialPlans: [PlannedActivityBlock]
+    let starterWeek: StarterWeek?
+    var searchID: UUID?
+    var conflictsByPlan: [UUID: Set<String>] = [:]
 
-    convenience init(persists: Bool, startsOffline: Bool) {
+    convenience init(
+        persists: Bool,
+        startsOffline: Bool,
+        repository: (any ActivityPlanStoring)? = nil,
+        initialPlans: [PlannedActivityBlock] = [],
+        starterWeek: StarterWeek? = nil,
+        routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil,
+        preferenceRepository: CoachPreferenceRepository = .local,
+        source: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil
+    ) {
         self.init(
-            repository: persists ? Self.localRepository : ActivityPlanRepository(file: nil),
-            source: persists ? EventKitCalendarDataSource() : InMemoryCalendarDataSource(status: .denied),
+            repository: repository ??
+                (persists ? ActivityPlanRepository.local : ActivityPlanRepository(file: nil)),
+            source: source ??
+                (persists ? EventKitCalendarDataSource() : InMemoryCalendarDataSource(status: .denied)),
             startsOffline: startsOffline,
-            writes: persists ? Self.localWrites : WriteSession()
+            writes: persists ? Self.localWrites : WriteSession(),
+            initialPlans: initialPlans,
+            starterWeek: starterWeek,
+            routineRepository: routineRepository,
+            preferenceRepository: preferenceRepository
         )
     }
 
     init(
-        repository: any ActivityPlanStoring,
+        repository: (any ActivityPlanStoring)? = nil,
         source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol,
         startsOffline: Bool = false,
-        writes: WriteSession = WriteSession()
+        writes: WriteSession = WriteSession(),
+        initialPlans: [PlannedActivityBlock] = [],
+        starterWeek: StarterWeek? = nil,
+        routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil,
+        preferenceRepository: CoachPreferenceRepository = .local
     ) {
-        self.repository = repository
+        self.repository = repository ?? ActivityPlanRepository.local
+        self.preferenceRepository = preferenceRepository
+        self.routineRepository = routineRepository ?? WellnessRoutineRepository.local
         self.source = source
         self.writes = writes
+        self.initialPlans = initialPlans
+        self.starterWeek = starterWeek
         if startsOffline {
             message = "Offline. You can still plan manually."
         }
     }
+}
 
-    func load() async {
-        guard !writes.inProgress else { return }
+extension CalendarPlanner {
+    func dismissDeletionConfirmation(for planID: UUID) {
+        guard pendingDeletionConfirmation?.id == planID else { return }
+        pendingDeletionConfirmation = nil
+    }
+
+    func clearDeletionConfirmation() {
+        pendingDeletionConfirmation = nil
+    }
+
+    func offerDeletionConfirmation(for plan: PlannedActivityBlock) {
+        guard pendingDeletionConfirmation == nil else { return }
+        pendingDeletionConfirmation = plan
+        message = "Did you delete this workout from Calendar?"
+    }
+}
+
+extension CalendarPlanner {
+    func loadActivityMatches() async -> [ActivityMatch] {
         do {
-            try await reloadPlans()
+            return try await repository.fetchMatches()
         } catch {
-            message = "Saved plans could not be loaded."
+            message = "Saved activity matches could not be loaded."
+            return []
         }
     }
 
-    func reloadPlans() async throws {
-        plans = try await repository.fetchAll()
-    }
-
-    func startWrite() {
-        writes.inProgress = true
-        isWriting = true
-    }
-
-    func endWrite() {
-        writes.inProgress = false
-        isWriting = false
-    }
-
-    func connect() async {
+    func saveMatches(_ matches: [ActivityMatch]) async {
         do {
-            guard try await source.requestAccess() else {
-                resetCalendars(message: "Calendar access is off. You can still plan manually.")
-                return
-            }
-            calendars = try await source.fetchCalendars()
-            reconcileSelections()
-            message = calendars.isEmpty
-                ? "No calendars found. You can plan manually."
-                : "Select calendars to check for conflicts."
+            try await repository.saveMatches(matches)
         } catch {
-            resetCalendars(message: "Calendar access failed. You can still plan manually.")
-        }
-    }
-
-    func clearSuggestion() {
-        searchID = nil
-        suggestion = nil
-    }
-
-    func find(start: Date, end: Date, duration: TimeInterval) async {
-        clearSuggestion()
-        guard end > start else {
-            message = "End time must be after start time."
-            return
-        }
-        let id = UUID()
-        searchID = id
-        do {
-            let busy = selected.isEmpty ? [] : try await source.fetchBusyWindows(
-                calendarIds: selected,
-                startDate: start,
-                endDate: end
-            )
-            guard searchID == id else { return }
-            let occupied = busy.map { DateInterval(start: $0.startDate, end: $0.endDate) }
-                + plans.map { DateInterval(start: $0.startDate, end: $0.endDate) }
-            suggestion = CalendarSlotFinder().find(
-                in: DateInterval(start: start, end: end),
-                busy: occupied,
-                duration: duration,
-                buffer: 600
-            )
-            message = suggestion == nil
-                ? "No 15-minute window fits. Try another time."
-                : "Review the suggested time before saving."
-        } catch {
-            guard searchID == id else { return }
-            message = "Could not read selected calendars. Deselect them to plan manually."
-        }
-    }
-
-    private func resetCalendars(message: String) {
-        calendars = []
-        selected = []
-        targetCalendarId = nil
-        self.message = message
-    }
-
-    private func reconcileSelections() {
-        selected.formIntersection(Set(calendars.map(\.id)))
-        let writableIDs = Set(writableCalendars.map(\.id))
-        if let existing = targetCalendarId, !writableIDs.contains(existing) {
-            targetCalendarId = writableCalendars.first?.id
-        } else if targetCalendarId == nil {
-            targetCalendarId = writableCalendars.first?.id
+            message = "Activity matches could not be saved."
         }
     }
 }

@@ -4,16 +4,23 @@ import SwiftUI
 /// Active workout editor, logged set list, and recovery finish controls.
 struct TrainingWorkoutEditorView: View {
     @ObservedObject var store: TrainingSessionStore
+    @State var remainingMinutes = 10
+    @State var plannedExerciseNames = ""
 
     var body: some View {
         editorSection
         setListSection
+        if !store.state.draft.sets.isEmpty {
+            shortenSection
+        }
         finishSection
     }
 
     private var editorSection: some View {
         Section {
             editorStatusHeader
+            TrainingVenueSessionControlsView(store: store)
+            TrainingMachineSelectionView(store: store)
             Toggle("Gym visit", isOn: $store.state.draft.isGymVisit)
                 .disabled(store.state.isSaving)
                 .accessibilityIdentifier(AccessibilityID.trainingGymVisitToggle)
@@ -101,76 +108,10 @@ struct TrainingWorkoutEditorView: View {
                 .foregroundStyle(.red)
         }
         Button("Discard Workout", role: .destructive) {
-            store.discardWorkout()
+            Task { await store.discardWorkout() }
         }
         .disabled(store.state.isSaving)
         .accessibilityIdentifier(AccessibilityID.trainingDiscardButton)
-    }
-
-    private var setListSection: some View {
-        Section("Logged sets") {
-            ForEach(store.state.draft.sets) { set in
-                setRow(set)
-            }
-            if store.state.canUndoDelete {
-                Button("Undo Remove") {
-                    store.undoDelete()
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingUndoDeleteButton)
-            }
-        }
-    }
-
-    private func setRow(_ set: ExerciseSetLog) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("\(set.exerciseName) \(set.loadKg, specifier: "%.1f") kg x \(set.reps) @ \(set.rir) RIR")
-            Text("MMC \(set.mindMuscleConnection)/5, tension \(set.perceivedTension)/5")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 16) {
-                Button("Edit") {
-                    store.editSet(set)
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingEditSetButton)
-                Button("Delete", role: .destructive) {
-                    store.deleteSet(set)
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingDeleteSetButton)
-            }
-        }
-        .accessibilityIdentifier(AccessibilityID.trainingSetRow)
-    }
-
-    @ViewBuilder
-    private var finishSection: some View {
-        if !store.state.draft.sets.isEmpty {
-            Section("Recovery check") {
-                Stepper(value: $store.state.soreness, in: 1 ... 5) {
-                    LabeledContent("Soreness") {
-                        Text("\(store.state.soreness)/5")
-                    }
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingSorenessStepper)
-                Stepper(value: $store.state.energy, in: 1 ... 5) {
-                    LabeledContent("Energy") {
-                        Text("\(store.state.energy)/5")
-                    }
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingEnergyStepper)
-                Button(store.state.isSaving ? "Saving..." : "Finish Workout") {
-                    Task { await store.finishWorkout() }
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingFinishButton)
-            }
-        }
     }
 
     private func activeTargetSummary(_ target: TrainingSetTarget) -> String {

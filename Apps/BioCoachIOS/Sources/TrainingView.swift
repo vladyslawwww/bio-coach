@@ -1,15 +1,24 @@
+import BioCoachDomain
 import BioCoachPersistence
 import SwiftUI
 
 /// Standalone strength training surface: quick start, set capture, history, and next-session target.
 struct TrainingView: View {
     @StateObject private var store: TrainingSessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    private let starterRecommendation: TrainingRecommendation?
     private let onWorkoutSaved: () -> Void
 
-    init(onWorkoutSaved: @escaping () -> Void = {}) {
+    init(
+        store: TrainingSessionStore? = nil,
+        starterRecommendation: TrainingRecommendation? = nil,
+        onWorkoutSaved: @escaping () -> Void = {}
+    ) {
         self.onWorkoutSaved = onWorkoutSaved
-        _store =
-            StateObject(wrappedValue: TrainingSessionStore(scenario: AppLaunchScenario.current() ?? .empty))
+        self.starterRecommendation = starterRecommendation
+        _store = StateObject(wrappedValue: store ?? TrainingSessionStore(
+            scenario: AppLaunchScenario.current() ?? .empty
+        ))
     }
 
     var body: some View {
@@ -19,7 +28,21 @@ struct TrainingView: View {
                 contentSections
             }
             .navigationTitle("Training")
-            .task { await store.loadHistory() }
+            .task { await store.loadHistory(starterRecommendation: starterRecommendation) }
+            .onReceive(NotificationCenter.default
+                .publisher(for: .bioCoachRecoveryReminderSettingsChanged))
+            { _ in
+                Task { await store.refreshRecommendation() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await store.refreshRecommendation() }
+            }
+            .onReceive(NotificationCenter.default
+                .publisher(for: UIApplication.significantTimeChangeNotification))
+            { _ in
+                Task { await store.refreshRecommendation() }
+            }
             .onChange(of: store.state.finishedSession?.id) { _, id in
                 if id != nil {
                     onWorkoutSaved()
@@ -44,7 +67,13 @@ struct TrainingView: View {
         }
         if store.state.draft.isActive {
             TrainingWorkoutEditorView(store: store)
-            Section { RestTimerView() }
+            Section {
+                RestTimerView(
+                    timer: store.state.restTimer,
+                    start: { store.startRestTimer(duration: 90) },
+                    skip: { store.skipRestTimer() }
+                )
+            }
         } else {
             if !store.state.isOverriding {
                 startSection
@@ -94,15 +123,56 @@ struct TrainingView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(store.state.isSaving || store.state.isLoading)
+            .disabled(
+                store.state.isSaving || store.state.isLoading || store.state.pendingConcern != nil
+                    || store.state.concernDecision == .pause || store.state.concernDecision == .skip
+            )
             .accessibilityIdentifier(AccessibilityID.trainingStartButton)
             Button("Start 15-min MVS") {
                 store.startWorkout(isMinimumViableSession: true)
             }
             .buttonStyle(.bordered)
             .controlSize(.large)
-            .disabled(store.state.isSaving || store.state.isLoading)
+            .disabled(
+                store.state.isSaving || store.state.isLoading || store.state.pendingConcern != nil
+                    || store.state.concernDecision == .pause || store.state.concernDecision == .skip
+            )
             .accessibilityIdentifier(AccessibilityID.trainingStartMVSButton)
+            if let trialVenue = store.state.venuePreferences.optionalTrialVenue(
+                afterCompletedSessions: store.state.history.count
+            ) {
+                let trialRecommendation: TrainingRecommendation? = if
+                    store.state.venuePreferences.adaptsToVenueEquipment,
+                    let equipment = trialVenue.equipmentCategory
+                {
+                    TrainingCoveragePlanner.plan(
+                        equipment: equipment,
+                        availableMinutes: 30,
+                        history: store.state.history,
+                        feedback: store.state.feedback
+                    ).first?.recommendation
+                } else {
+                    nil
+                }
+                let eligibilityIsUncertain = trialVenue.eligibilityByMembershipID[
+                    store.state.venuePreferences.defaultMembershipID ?? ""
+                ] == .uncertain
+                Button("Try \(trialVenue.name)") {
+                    store.startWorkout(
+                        isMinimumViableSession: false,
+                        venueID: trialVenue.id,
+                        recommendation: trialRecommendation
+                    )
+                }
+                .buttonStyle(.bordered)
+                .disabled(store.state.isSaving || store.state.isLoading)
+                .accessibilityIdentifier(AccessibilityID.trainingTrialVenueButton)
+                Text(eligibilityIsUncertain
+                    ? "Eligibility is uncertain; confirm coverage before counting this visit."
+                    : "Optional venue trial. Your usual venue stays the default.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

@@ -1,4 +1,5 @@
 import BioCoachCoach
+import BioCoachPersistence
 import SwiftUI
 
 #if canImport(FoundationModels)
@@ -9,11 +10,20 @@ struct DailyCoachView: View {
     @Environment(\.dismiss) private var dismiss
     @State var generatedExplanation: String?
     @State var modelStatus: String?
-    @State private var isGenerating = false
+    @State var isGenerating = false
+    @State var intakeMessage = ""
+    @State var intakeReplies: [String] = []
+    @State var canUndoIntake = false
+    @State var pendingIntakeMessageID: UUID?
+    @State var awaitingWaterAmount = false
+    @State var awaitingSupplementName = false
+    @State var pendingDateMessage: String?
 
     let brief: CoachingBriefResponse
     let request: CoachingBriefRequest?
     let showsSampleData: Bool
+    let wellnessStore: WellnessRoutineStore
+    let starterReview: StarterWeekReviewContext?
 
     var body: some View {
         NavigationStack {
@@ -37,6 +47,33 @@ struct DailyCoachView: View {
                             .accessibilityIdentifier(AccessibilityID.coachModelStatus)
                     }
                 }
+                Section("Planning preference") {
+                    CoachPreferenceControls(repository: .local)
+                }
+                Section("Log water or a supplement") {
+                    Text("Tell me what you had. I only save clear reports from your configured routines.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    TextField("For example: 2 bottles and Creatine", text: $intakeMessage, axis: .vertical)
+                        .lineLimit(1 ... 3)
+                        .accessibilityIdentifier(AccessibilityID.coachIntakeMessage)
+                    Button("Send") { Task { await sendIntakeMessage() } }
+                        .disabled(intakeMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier(AccessibilityID.coachIntakeSend)
+                    ForEach(Array(intakeReplies.enumerated()), id: \.offset) { _, reply in
+                        Text(reply)
+                            .accessibilityIdentifier(AccessibilityID.coachIntakeReply)
+                    }
+                    if canUndoIntake {
+                        Button("Undo saved entries", role: .cancel) {
+                            Task {
+                                await wellnessStore.undoCoachReport()
+                                canUndoIntake = false
+                            }
+                        }
+                        .accessibilityIdentifier(AccessibilityID.coachIntakeUndo)
+                    }
+                }
                 Button("Explain on Device") {
                     isGenerating = true
                     Task { await requestExplanation() }
@@ -45,7 +82,7 @@ struct DailyCoachView: View {
                 .disabled(isGenerating)
                 if let request, !showsSampleData {
                     NavigationLink("External AI Coaching") {
-                        BYOKView(request: request, offlineBrief: brief)
+                        BYOKView(request: request, offlineBrief: brief, starterReview: starterReview)
                     }
                     NavigationLink("Mac Subscription Bridge") {
                         MacBridgeSettingsView(store: MacBridgeStore(
@@ -69,27 +106,6 @@ struct DailyCoachView: View {
         }
     }
 
-    private func requestExplanation() async {
-        defer { isGenerating = false }
-        modelStatus = nil
-        #if canImport(FoundationModels)
-            if #available(iOS 26, *), await explainUsingFoundationModels() {
-                return
-            }
-        #endif
-        modelStatus = "On-device explanations need Apple Intelligence. Your next action is above."
-    }
-
     #if canImport(FoundationModels)
-        @available(iOS 26, *)
-        private func explainUsingFoundationModels() async -> Bool {
-            switch SystemLanguageModel.default.availability {
-            case .available:
-                await explainOnDevice()
-            case let .unavailable(reason):
-                modelStatus = reason.bioCoachStatusMessage
-            }
-            return true
-        }
     #endif
 }

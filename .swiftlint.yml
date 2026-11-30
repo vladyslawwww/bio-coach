@@ -133,7 +133,7 @@ custom_rules:
   no_unchecked_sendable_without_safety_comment:
     name: "Require SAFETY comment on @unchecked Sendable"
     included: ".*/Sources/.*\\.swift$"
-    regex: "(?<!// SAFETY: [^\\n]{5,200}\\n)@unchecked\\s+Sendable"
+    regex: "(?<![ \\t]{0,12}// SAFETY: [^\\n]{5,200}\\n[ \\t]{0,12})@unchecked\\s+Sendable"
     message: "Avoid @unchecked Sendable. If unavoidable, add a `// SAFETY: <reason>` line immediately above."
     severity: error
 

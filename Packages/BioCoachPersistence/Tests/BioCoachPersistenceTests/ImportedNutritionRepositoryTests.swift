@@ -18,17 +18,70 @@ func fitatuImportRoundTrip() async throws {
     let file = directory.appending(path: "nutrition.json")
     let first = ImportedNutritionRepository(file: file)
     let original = importedDay(calories: 1700)
-    let corrected = importedDay(calories: 1800)
+    let revised = importedDay(calories: 1800, targetCalories: 2500)
+    let corrected = importedDay(calories: 1800, targetCalories: 2200)
     #expect(try await first.replace(with: [original]) == [original])
-    #expect(try await first.replace(with: [corrected]) == [corrected])
-    #expect(try await first.replace(with: [corrected]) == [corrected])
+    #expect(try await first.replace(with: [revised]) == [corrected])
+    #expect(try await first.replace(with: [revised]) == [corrected])
     let reopened = ImportedNutritionRepository(file: file)
     #expect(try await reopened.fetchAll() == [corrected])
     #expect(try await reopened.undo() == [original])
     #expect(try await reopened.undo() == [original])
 }
 
-private func importedDay(calories: Int) -> DailyHealthSnapshot {
+@Test("Separate removal clears retained Fitatu imports and can be undone; other sources unaffected")
+func removeAllClearsRetainedFitatu() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer {
+        if FileManager.default.fileExists(atPath: directory.path) {
+            do { try FileManager.default.removeItem(at: directory) } catch { Issue.record(error) }
+        }
+    }
+    let file = directory.appending(path: "nutrition.json")
+    let repo = ImportedNutritionRepository(file: file)
+    let original = importedDay(calories: 1700)
+    #expect(try await repo.replace(with: [original]) == [original])
+    #expect(try await repo.removeAll().isEmpty)
+    #expect(try await repo.fetchAll().isEmpty)
+    // Separate removal is not disconnecting; undo restores retained records.
+    #expect(try await repo.undo() == [original])
+    #expect(try await repo.fetchAll() == [original])
+}
+
+@Test("AC-1 persists the approved week and explicit nutrition reviews across late import revisions")
+func nutritionAgreementAndReviewSurviveRevisions() async throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer {
+        if FileManager.default.fileExists(atPath: directory.path) {
+            do { try FileManager.default.removeItem(at: directory) } catch { Issue.record(error) }
+        }
+    }
+    let file = directory.appending(path: "nutrition.json")
+    let first = ImportedNutritionRepository(file: file)
+    let agreement = try NutritionTargetAgreement(
+        weekStart: Date(timeIntervalSince1970: 1_736_121_600),
+        weeklyCaloriesKcal: 14000,
+        weeklyProteinGrams: 1050,
+        minimumDailyTarget: NutritionDailyTarget(caloriesKcal: 1800, proteinGrams: 130),
+        maximumDailyTarget: NutritionDailyTarget(caloriesKcal: 2200, proteinGrams: 170)
+    )
+    try await first.saveTargetAgreement(agreement)
+    let locked = NutritionDailyTarget(caloriesKcal: 2050, proteinGrams: 145)
+    _ = try await first.reviewDay(id: "2025-01-06", target: locked)
+    _ = try await first.replace(with: [importedDay(calories: 1700)])
+
+    let reopened = ImportedNutritionRepository(file: file)
+    #expect(try await reopened.loadTargetAgreement() == agreement)
+    #expect(try await reopened.reviewedDayIDs() == ["2025-01-06"])
+    #expect(try await reopened.lockedTargets()["2025-01-06"] == locked)
+    #expect(try await reopened.replace(with: [importedDay(calories: 1900)]).first?.nutrition?
+        .caloriesKcal == 1900)
+    #expect(try await reopened.loadTargetAgreement() == agreement)
+    #expect(try await reopened.reviewedDayIDs() == ["2025-01-06"])
+    #expect(try await reopened.lockedTargets()["2025-01-06"] == locked)
+}
+
+private func importedDay(calories: Int, targetCalories: Int = 2200) -> DailyHealthSnapshot {
     DailyHealthSnapshot(
         id: "2026-11-29",
         day: Date(timeIntervalSince1970: 1_795_910_400),
@@ -39,7 +92,7 @@ private func importedDay(calories: Int) -> DailyHealthSnapshot {
             proteinGrams: 120,
             carbsGrams: 100,
             fatGrams: 40,
-            targetCaloriesKcal: 2200,
+            targetCaloriesKcal: targetCalories,
             targetProteinGrams: 150,
             source: .fitatuImport
         )

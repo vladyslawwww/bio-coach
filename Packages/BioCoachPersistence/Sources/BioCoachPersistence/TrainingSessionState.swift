@@ -12,6 +12,7 @@ public enum TrainingScreenMode: Equatable, Sendable {
 public struct TrainingSessionState: Equatable, Sendable {
     public var mode: TrainingScreenMode
     public var draft: TrainingDraftState
+    public var restTimer: RestTimer?
     public var history: [WorkoutSession]
     public var finishedSession: WorkoutSession?
     public var recommendation: TrainingRecommendation?
@@ -25,10 +26,15 @@ public struct TrainingSessionState: Equatable, Sendable {
     public var soreness: Int
     public var energy: Int
     public var monthlyFee: Double
+    public var venuePreferences: TrainingVenuePreferences
+    public var pendingConcern: TrainingConcern?
+    public var concernDecision: TrainingConcernDecision?
+    public var concernDecisionDate: Date?
 
     public init(
         mode: TrainingScreenMode = .live,
         draft: TrainingDraftState = TrainingDraftState(),
+        restTimer: RestTimer? = nil,
         history: [WorkoutSession] = [],
         finishedSession: WorkoutSession? = nil,
         recommendation: TrainingRecommendation? = nil,
@@ -41,10 +47,15 @@ public struct TrainingSessionState: Equatable, Sendable {
         refreshNotice: String? = nil,
         soreness: Int = 2,
         energy: Int = 4,
-        monthlyFee: Double = 0
+        monthlyFee: Double = 0,
+        venuePreferences: TrainingVenuePreferences = TrainingVenuePreferences(),
+        pendingConcern: TrainingConcern? = nil,
+        concernDecision: TrainingConcernDecision? = nil,
+        concernDecisionDate: Date? = nil
     ) {
         self.mode = mode
         self.draft = draft
+        self.restTimer = restTimer
         self.history = history
         self.finishedSession = finishedSession
         self.recommendation = recommendation
@@ -58,6 +69,10 @@ public struct TrainingSessionState: Equatable, Sendable {
         self.soreness = soreness
         self.energy = energy
         self.monthlyFee = monthlyFee
+        self.venuePreferences = venuePreferences
+        self.pendingConcern = pendingConcern
+        self.concernDecision = concernDecision
+        self.concernDecisionDate = concernDecisionDate
     }
 
     public var feedback: TrainingRecoveryFeedback {
@@ -75,6 +90,16 @@ public struct TrainingSessionState: Equatable, Sendable {
     ) -> GymMembershipROI {
         let period = calendar.dateInterval(of: .month, for: now)
             ?? DateInterval(start: now, duration: 86400)
+        let selectedMembership = venuePreferences.memberships.first {
+            $0.id == venuePreferences.defaultMembershipID
+        }
+        if let selectedMembership {
+            return GymMembershipROI.from(
+                sessions: history,
+                membership: selectedMembership,
+                period: period
+            )
+        }
         return GymMembershipROI.from(
             sessions: history,
             monthlyFee: monthlyFee,

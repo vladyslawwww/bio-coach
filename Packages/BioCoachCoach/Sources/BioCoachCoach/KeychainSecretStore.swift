@@ -69,3 +69,33 @@
         }
     }
 #endif
+
+/// Stores each provider grant separately through the existing Keychain secret seam.
+public actor KeychainCoachAuthorizationStore {
+    private let secrets: any SecretStoreProtocol
+
+    public init(secrets: any SecretStoreProtocol) {
+        self.secrets = secrets
+    }
+
+    public func authorization(for backendKind: CoachBackendKind) async throws -> CoachProviderAuthorization? {
+        guard let encoded = try await secrets.readSecret(forKey: key(for: backendKind)) else { return nil }
+        return try JSONDecoder().decode(CoachProviderAuthorization.self, from: Data(encoded.utf8))
+    }
+
+    public func save(_ authorization: CoachProviderAuthorization) async throws {
+        let data = try JSONEncoder().encode(authorization)
+        guard let encoded = String(data: data, encoding: .utf8) else {
+            throw BYOKCoachError.invalidResponse
+        }
+        try await secrets.saveSecret(encoded, forKey: key(for: authorization.backendKind))
+    }
+
+    public func revoke(for backendKind: CoachBackendKind) async throws {
+        try await secrets.deleteSecret(forKey: key(for: backendKind))
+    }
+
+    private func key(for backendKind: CoachBackendKind) -> String {
+        "coach.authorization.\(backendKind.rawValue)"
+    }
+}

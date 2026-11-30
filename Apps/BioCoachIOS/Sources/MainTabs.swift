@@ -1,29 +1,70 @@
+import BioCoachAnalytics
 import BioCoachDomain
+import BioCoachPersistence
 import BioCoachSync
 import SwiftUI
 
-extension Notification.Name {
-    static let bioCoachWatchWorkoutSaved = Self("bioCoachWatchWorkoutSaved")
-}
-
 struct ContentView: View {
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var scenario: AppLaunchScenario
-    @State private var health: HealthStore
-    @State private var workouts: [WorkoutSession] = []
-    @State private var selectedTab: Int
-    @State private var showsCheckIn = false
-    @State private var hasLoadedWidgetInputs = false
-    @State private var workoutRefreshGeneration = 0
-    private let loadsDeviceWorkouts: Bool
-    init(initialScenario: AppLaunchScenario, health: HealthStore, loadsDeviceWorkouts: Bool) {
+    @Environment(\.scenePhase) var scenePhase
+    @AppStorage(RecoveryReminderNotificationController.enabledPreferenceKey)
+    var recoveryRemindersEnabled = false
+    @AppStorage(RecoveryReminderNotificationController.quietStartPreferenceKey)
+    var quietStartHour = 22
+    @AppStorage(RecoveryReminderNotificationController.quietEndPreferenceKey)
+    var quietEndHour = 7
+    @AppStorage(RecoveryReminderNotificationController.discreetPreviewPreferenceKey)
+    var discreetRecoveryPreviews = false
+    @State var scenario: AppLaunchScenario
+    @State var health: HealthStore
+    @State var wellness: WellnessRoutineStore
+    @StateObject var trainingStore: TrainingSessionStore
+    @State var workouts: [WorkoutSession] = []
+    @State var planChanges: [ActivityPlanChange] = []
+    @State var savedPlans: [PlannedActivityBlock] = []
+    @State var activityMatches: [ActivityMatch] = []
+    @State var reminderModel = RecoveryReminderViewModel()
+    let starterWeek: StarterWeek?
+    @State var selectedTab: Int
+    @State var showsCheckIn = false
+    @State var hasLoadedWidgetInputs = false
+    @State var workoutRefreshGeneration = 0
+    let loadsDeviceWorkouts: Bool
+    let planRepository: any ActivityPlanStoring
+    let initialActivityPlans: [PlannedActivityBlock]
+    let calendarSource: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)?
+    init(
+        initialScenario: AppLaunchScenario,
+        health: HealthStore,
+        loadsDeviceWorkouts: Bool,
+        starterWeek: StarterWeek? = nil,
+        planRepository: (any ActivityPlanStoring)? = nil,
+        initialActivityPlans: [PlannedActivityBlock] = []
+    ) {
         self.loadsDeviceWorkouts = loadsDeviceWorkouts
+        self.starterWeek = starterWeek
+        self.planRepository = planRepository ?? ActivityPlanRepository.local
+        self.initialActivityPlans = initialActivityPlans
+        calendarSource = initialScenario == .calendarStarterWeek
+            ? InMemoryCalendarDataSource(
+                status: .authorized,
+                calendars: [CalendarSourceInfo(id: "synthetic-training", title: "Training")]
+            )
+            : nil
         _scenario = State(initialValue: initialScenario)
         _health = State(initialValue: health)
-        _selectedTab = State(initialValue: initialScenario.isHealthTab ? 1 : 0)
+        _wellness = State(initialValue: WellnessRoutineStore())
+        _trainingStore = StateObject(wrappedValue: TrainingSessionStore(
+            scenario: initialScenario,
+            demoVerifier: TrainingSessionStore.defaultDemoVerifier(for: initialScenario)
+        ))
+        _selectedTab = State(initialValue: initialScenario
+            .isHealthTab ? 1 :
+            ((initialScenario == .starterWeekPlan || initialScenario == .calendarStarterWeek ||
+                    initialScenario == .shortNightWindDown ||
+                    initialScenario == .missedSessionRecovery) ? 3 : 0))
     }
 
-    private var snapshots: [DailyHealthSnapshot] {
+    var snapshots: [DailyHealthSnapshot] {
         guard scenario == .empty else { return scenario.initialSnapshots }
         let trainingDays = workouts.map { session in
             let day = Calendar.current.startOfDay(for: session.startedAt)
@@ -38,94 +79,7 @@ struct ContentView: View {
         return HealthSnapshotMerger().merge(health.snapshots + trainingDays)
     }
 
-    private var widgetSnapshot: TodayWidgetSnapshot? {
-        guard loadsDeviceWorkouts, hasLoadedWidgetInputs else { return nil }
-        let date = health.now()
-        let calendar = health.calendar
-        let dayID = DailyHealthSnapshot.dayIdentifier(for: date, calendar: calendar)
-        let recordedWorkouts = workouts + health.snapshots.flatMap(\.workouts)
-        return TodayWidgetSnapshot(
-            date: date,
-            calendar: calendar,
-            hasCheckIn: health.manualByDayId[dayID] != nil,
-            hasWorkout: recordedWorkouts.contains { calendar.isDate($0.startedAt, inSameDayAs: date) }
-        )
-    }
-
     var body: some View {
-        TabView(selection: $selectedTab) {
-            DashboardView(scenario: $scenario, selectedTab: $selectedTab, snapshots: snapshots)
-                .tabItem { Label("Today", systemImage: "gauge") }
-                .tag(0)
-            HealthView(store: health, workouts: workouts, showsCheckIn: $showsCheckIn)
-                .tabItem { Label("Health", systemImage: "heart") }
-                .tag(1)
-            TrainingView(onWorkoutSaved: {
-                Task { await refreshWorkouts() }
-            })
-            .tabItem { Label("Training", systemImage: "dumbbell") }
-            .tag(2)
-            NavigationStack { CalendarPlanView(workouts: snapshots.flatMap(\.workouts)) }
-                .tabItem { Label("Plan", systemImage: "calendar") }
-                .tag(3)
-        }
-        .onOpenURL(perform: openTodayWidgetLink)
-        .task {
-            await health.loadOnAppear()
-            await refreshWorkouts()
-            hasLoadedWidgetInputs = true
-        }
-        .onChange(of: widgetSnapshot) { _, snapshot in
-            TodayWidgetSync.publish(snapshot)
-        }
-        .onReceive(NotificationCenter.default
-            .publisher(for: UIApplication.significantTimeChangeNotification))
-        { _ in
-            TodayWidgetSync.publish(widgetSnapshot, refreshTimeline: true)
-        }
-        .onReceive(
-            NotificationCenter.default.publisher(for: .bioCoachWatchWorkoutSaved)
-                .receive(on: DispatchQueue.main)
-        ) { _ in
-            Task { await refreshWorkouts() }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                Task { await refreshWorkouts() }
-            }
-        }
-        .onChange(of: selectedTab) {
-            if selectedTab == 0 || selectedTab == 3 {
-                Task { await refreshWorkouts() }
-            }
-        }
-    }
-
-    private func openTodayWidgetLink(_ url: URL) {
-        switch TodayWidgetLink(url: url) {
-        case .today:
-            selectedTab = 0
-        case .checkIn:
-            selectedTab = 1
-            showsCheckIn = true
-        case .training:
-            selectedTab = 2
-        case nil:
-            break
-        }
-    }
-
-    private func refreshWorkouts() async {
-        guard loadsDeviceWorkouts else { return }
-        workoutRefreshGeneration += 1
-        let generation = workoutRefreshGeneration
-        do {
-            let savedWorkouts = try await TrainingSessionStore.localRepository.fetchAll()
-            guard generation == workoutRefreshGeneration else { return }
-            workouts = savedWorkouts
-        } catch {
-            guard generation == workoutRefreshGeneration else { return }
-            health.bannerMessage = "Could not load saved workouts."
-        }
+        lifecycleContent
     }
 }

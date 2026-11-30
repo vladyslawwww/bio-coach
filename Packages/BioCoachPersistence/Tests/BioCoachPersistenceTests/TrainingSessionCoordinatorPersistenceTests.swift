@@ -49,6 +49,21 @@ private actor ControlledTrainingPlanRepository: TrainingPlanRepositoryProtocol {
     }
 }
 
+private func savedBandRowExercise() -> TrainingExerciseDefinition {
+    TrainingExerciseDefinition(
+        id: "saved-band-row",
+        name: "One-arm band row",
+        primaryMuscle: "Back",
+        secondaryMuscles: ["Biceps"],
+        equipment: ["cables"],
+        cues: ["Pull elbow toward hip"],
+        stimulus: .pull,
+        loadType: .externalLoad,
+        loadEntry: .perSide,
+        loadIncrementKg: 1.25
+    )
+}
+
 @Suite("Training session coordinator ROI, persistence, and load coordination")
 @MainActor
 struct TrainingCoordinatorPersistenceTests {
@@ -86,6 +101,48 @@ struct TrainingCoordinatorPersistenceTests {
         return (session, plan)
     }
 
+    private func venuePreferencesFixture() -> TrainingVenuePreferences {
+        TrainingVenuePreferences(
+            memberships: [
+                GymMembershipProfile(
+                    id: "club-a",
+                    name: "Club A",
+                    monthlyFee: 100,
+                    currencyCode: "PLN"
+                ),
+                GymMembershipProfile(
+                    id: "club-b",
+                    name: "Club B",
+                    monthlyFee: 60,
+                    currencyCode: "PLN"
+                ),
+            ],
+            venues: [
+                TrainingVenueProfile(
+                    id: "usual",
+                    name: "Usual",
+                    equipment: ["rack"],
+                    equipmentCategory: .gym,
+                    eligibilityByMembershipID: ["club-a": .eligible, "club-b": .uncertain]
+                ),
+                TrainingVenueProfile(
+                    id: "trial",
+                    name: "Trial",
+                    equipment: ["cables"],
+                    equipmentCategory: .bands,
+                    eligibilityByMembershipID: ["club-a": .uncertain, "club-b": .eligible]
+                ),
+            ],
+            defaultMembershipID: "club-a",
+            defaultVenueID: "usual",
+            explorationFrequencySessions: 3,
+            suggestsTrials: true,
+            adaptsToVenueEquipment: true,
+            exerciseLibrary: [savedBandRowExercise()],
+            preferredDemoSources: ["Coach A", "Coach B"]
+        )
+    }
+
     @Test("AC-2: Home MVS contributes zero gym visits while gym MVS contributes one")
     func homeMVSContributesZeroGymVisitsWhileGymMVSContributesOne() async {
         let fixedNow = Date(timeIntervalSince1970: 1_760_000_000)
@@ -114,6 +171,49 @@ struct TrainingCoordinatorPersistenceTests {
         #expect(coordinator.state.history.count == 2)
         #expect(afterGymMVS.visitsInPeriod == 1)
         #expect(afterGymMVS.costPerVisit == 120)
+    }
+
+    @Test("AC-1: a confirmed trial visit persists its venue, membership, and configurable ROI")
+    func confirmedTrialVisitPersistsForMatchingMembership() async throws {
+        let fixedNow = Date(timeIntervalSince1970: 1_760_000_000)
+        let planRepository = InMemoryTrainingPlanRepository()
+        let workoutRepository = InMemoryWorkoutSessionRepository()
+        let coordinator = TrainingSessionCoordinator(
+            repository: workoutRepository,
+            planRepository: planRepository,
+            now: { fixedNow }
+        )
+        let preferences = venuePreferencesFixture()
+        await coordinator.loadHistory()
+        await coordinator.updateVenuePreferences(preferences)
+        coordinator.startWorkout(isMinimumViableSession: false, venueID: "trial")
+        coordinator.state.draft.loadKg = 24
+        coordinator.state.draft.reps = 10
+        coordinator.logSet()
+        coordinator.setDraftMembershipEligibility("club-b", confirmed: true)
+        await coordinator.finishWorkout()
+
+        let period = DateInterval(start: fixedNow.addingTimeInterval(-3600), duration: 7200)
+        let membershipB = try #require(preferences.memberships.first { $0.id == "club-b" })
+        let roiB = GymMembershipROI.from(
+            sessions: coordinator.state.history,
+            membership: membershipB,
+            period: period
+        )
+        #expect(coordinator.state.history.first?.venueID == "trial")
+        #expect(coordinator.state.history.first?.confirmedEligibleMembershipIDs == ["club-b"])
+        #expect(roiB.visitsInPeriod == 1)
+        #expect(roiB.costPerVisit == 60)
+        #expect(coordinator.state.venuePreferences.defaultVenueID == "usual")
+
+        let reopened = TrainingSessionCoordinator(
+            repository: workoutRepository,
+            planRepository: planRepository,
+            now: { fixedNow.addingTimeInterval(3600) }
+        )
+        await reopened.loadHistory()
+        #expect(reopened.state.venuePreferences == preferences)
+        #expect(reopened.state.history.first?.venueID == "trial")
     }
 
     @Test("AC-2: Configured monthly gym fee survives reopen with a fresh store and recalculates ROI")
@@ -204,7 +304,7 @@ struct TrainingCoordinatorPersistenceTests {
         #expect(coordinator.state.recommendation == nil)
 
         coordinator.logSet()
-        coordinator.discardWorkout()
+        await coordinator.discardWorkout()
         #expect(!coordinator.state.draft.isActive)
         #expect(coordinator.state.recommendation?.target == savedTarget)
         #expect(coordinator.state.recommendation?.isOverridden == true)

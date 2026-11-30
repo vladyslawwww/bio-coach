@@ -15,6 +15,8 @@ struct HealthView: View {
     @State private var showsFitatuImport = false
     @State private var showsSetup = false
     @State private var showsDiagnostics = false
+    @State private var showsNutritionTargets = false
+    @State private var showsMeasurements = false
 
     var body: some View {
         NavigationStack {
@@ -34,12 +36,30 @@ struct HealthView: View {
                     Button("View My Data Diagnostics") { showsDiagnostics = true }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier(AccessibilityID.dataDiagnosticsLink)
+                    NavigationLink("Portable Backup") {
+                        PortableBackupView(healthSnapshots: store.repository) {
+                            await store.reloadManualCheckInsAfterPortableImport()
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier(AccessibilityID.backupOpen)
+                    Button("Measurements and progress photos") { showsMeasurements = true }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier(AccessibilityID.measurementOpen)
 
                     if let banner = store.bannerMessage {
                         statusBannerView(banner: banner)
                     }
 
-                    HealthMetricsView(snapshot: store.todaySnapshot)
+                    HealthMetricsView(
+                        snapshot: store.todaySnapshot,
+                        target: store.todayNutritionTarget,
+                        explanation: store.todayNutritionExplanation,
+                        isReviewed: store.reviewedNutritionDayIDs.contains(store.currentDayId),
+                        onReview: { Task { await store.reviewTodayNutrition() } }
+                    )
+                    Button("Set weekly nutrition targets") { showsNutritionTargets = true }
+                        .accessibilityIdentifier(AccessibilityID.healthNutritionTargets)
                     HealthCheckInView(store: store)
                     Button("Import Fitatu CSV") { showsFitatuImport = true }
                         .accessibilityIdentifier(AccessibilityID.fitatuImportLink)
@@ -47,6 +67,11 @@ struct HealthView: View {
                 .padding()
             }
             .refreshable { await store.reload() }
+            .onChange(of: showsCheckIn) { _, isShowing in
+                if isShowing, store.hasSavedManualCheckIn {
+                    store.startEditing()
+                }
+            }
             .navigationDestination(isPresented: $showsCheckIn) {
                 ScrollView {
                     if let banner = store.bannerMessage {
@@ -71,6 +96,10 @@ struct HealthView: View {
             .sheet(isPresented: $showsDiagnostics) {
                 DataDiagnosticsView(store: store, workouts: workouts)
             }
+            .sheet(isPresented: $showsNutritionTargets) {
+                NavigationStack { NutritionTargetAgreementView(store: store) }
+            }
+            .sheet(isPresented: $showsMeasurements) { MeasurementCheckInView(dataSource: store.dataSource) }
         }
     }
 

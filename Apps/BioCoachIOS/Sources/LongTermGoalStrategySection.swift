@@ -8,16 +8,16 @@ struct LongTermGoalStrategySection: View {
     let plans: [PlannedActivityBlock]
     let strengthScore: Int
 
-    @State private var goalName = ""
-    @State private var desiredPhase: GoalPhase = .maintenance
-    @State private var activePhase: GoalPhase = .maintenance
-    @State private var activeTarget = ""
-    @State private var targetUnit = ""
-    @State private var lowerBound = ""
-    @State private var upperBound = ""
-    @State private var targetStep = ""
-    @State private var review: PlateauGoalReview?
-    @State private var isEditingGoal = false
+    @State var goalName = ""
+    @State var desiredPhase: GoalPhase = .maintenance
+    @State var activePhase: GoalPhase = .maintenance
+    @State var activeTarget = ""
+    @State var targetUnit = ""
+    @State var lowerBound = ""
+    @State var upperBound = ""
+    @State var targetStep = ""
+    @State var review: PlateauGoalReview?
+    @State var isEditingGoal = false
 
     private var strengthValues: [Double] {
         let samples = snapshots.flatMap(\.workouts).flatMap { session in
@@ -139,97 +139,5 @@ struct LongTermGoalStrategySection: View {
                 review = await controller.proposeGoalReview(evidence: evidence)
             }
         }
-    }
-
-    @ViewBuilder
-    private var goalForm: some View {
-        TextField("Agreed goal", text: $goalName)
-            .accessibilityIdentifier(AccessibilityID.goalNameField)
-        Picker("Goal phase", selection: $desiredPhase) {
-            Text("Muscle gain").tag(GoalPhase.muscleGain)
-            Text("Maintenance").tag(GoalPhase.maintenance)
-            Text("Fat loss").tag(GoalPhase.fatLoss)
-        }
-        .accessibilityIdentifier(AccessibilityID.goalDesiredPhase)
-        Picker("Current phase", selection: $activePhase) {
-            Text("Muscle gain").tag(GoalPhase.muscleGain)
-            Text("Maintenance").tag(GoalPhase.maintenance)
-            Text("Fat loss").tag(GoalPhase.fatLoss)
-        }
-        .accessibilityIdentifier(AccessibilityID.goalActivePhase)
-        TextField("Current target", text: $activeTarget)
-            .keyboardType(.decimalPad)
-            .accessibilityIdentifier(AccessibilityID.goalActiveTarget)
-        TextField("Target unit", text: $targetUnit)
-            .accessibilityIdentifier(AccessibilityID.goalTargetUnit)
-        TextField("Lower target bound", text: $lowerBound)
-            .keyboardType(.decimalPad)
-            .accessibilityIdentifier(AccessibilityID.goalLowerBound)
-        TextField("Upper target bound", text: $upperBound)
-            .keyboardType(.decimalPad)
-            .accessibilityIdentifier(AccessibilityID.goalUpperBound)
-        TextField("Target adjustment step", text: $targetStep)
-            .keyboardType(.decimalPad)
-            .accessibilityIdentifier(AccessibilityID.goalTargetStep)
-        Button("Save goal") {
-            guard
-                let activeTarget = Double(activeTarget),
-                let lowerBound = Double(lowerBound),
-                let upperBound = Double(upperBound),
-                let targetStep = Double(targetStep),
-                lowerBound <= upperBound,
-                activeTarget.isFinite,
-                lowerBound.isFinite,
-                upperBound.isFinite,
-                targetStep.isFinite,
-                targetStep >= 0,
-                !goalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                !targetUnit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            else { return }
-            let configuration = LongTermGoalConfiguration(
-                goalName: goalName,
-                desiredPhase: desiredPhase,
-                activePhase: activePhase,
-                activeTarget: activeTarget,
-                targetUnit: targetUnit,
-                targetBounds: GoalTargetBounds(lower: lowerBound, upper: upperBound),
-                targetStep: targetStep
-            )
-            Task {
-                await controller.saveGoalConfiguration(configuration)
-            }
-        }
-        .accessibilityIdentifier(AccessibilityID.saveGoalConfigurationButton)
-        .disabled(goalName.isEmpty || targetUnit.isEmpty)
-    }
-
-    private var configurationEditor: some View {
-        NavigationStack {
-            Form { goalForm }
-                .navigationTitle("Goal and bounds")
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { isEditingGoal = false }
-                            .accessibilityIdentifier(AccessibilityID.goalConfigurationDoneButton)
-                    }
-                }
-        }
-    }
-
-    private func loadConfigurationDraft() {
-        guard let configuration = controller.goalConfiguration else { return }
-        goalName = configuration.goalName
-        desiredPhase = configuration.desiredPhase
-        activePhase = configuration.activePhase
-        activeTarget = String(configuration.activeTarget)
-        targetUnit = configuration.targetUnit
-        lowerBound = String(configuration.targetBounds.lower)
-        upperBound = String(configuration.targetBounds.upper)
-        targetStep = String(configuration.targetStep)
-    }
-
-    private func clearConfigurationDraft() {
-        goalName = ""
-        lowerBound = ""
     }
 }

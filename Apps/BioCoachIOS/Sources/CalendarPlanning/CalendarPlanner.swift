@@ -57,21 +57,26 @@ final class CalendarPlanner: ObservableObject {
     let repository: any ActivityPlanStoring
     let source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     private let initialPlans: [PlannedActivityBlock]
+    let starterWeek: StarterWeek?
     private var searchID: UUID?
 
     convenience init(
         persists: Bool,
         startsOffline: Bool,
         repository: (any ActivityPlanStoring)? = nil,
-        initialPlans: [PlannedActivityBlock] = []
+        initialPlans: [PlannedActivityBlock] = [],
+        starterWeek: StarterWeek? = nil,
+        source: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil
     ) {
         self.init(
             repository: repository ??
                 (persists ? ActivityPlanRepository.local : ActivityPlanRepository(file: nil)),
-            source: persists ? EventKitCalendarDataSource() : InMemoryCalendarDataSource(status: .denied),
+            source: source ??
+                (persists ? EventKitCalendarDataSource() : InMemoryCalendarDataSource(status: .denied)),
             startsOffline: startsOffline,
             writes: persists ? Self.localWrites : WriteSession(),
-            initialPlans: initialPlans
+            initialPlans: initialPlans,
+            starterWeek: starterWeek
         )
     }
 
@@ -80,12 +85,14 @@ final class CalendarPlanner: ObservableObject {
         source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol,
         startsOffline: Bool = false,
         writes: WriteSession = WriteSession(),
-        initialPlans: [PlannedActivityBlock] = []
+        initialPlans: [PlannedActivityBlock] = [],
+        starterWeek: StarterWeek? = nil
     ) {
         self.repository = repository ?? ActivityPlanRepository.local
         self.source = source
         self.writes = writes
         self.initialPlans = initialPlans
+        self.starterWeek = starterWeek
         if startsOffline {
             message = "Offline. You can still plan manually."
         }
@@ -146,6 +153,7 @@ final class CalendarPlanner: ObservableObject {
                     endDate: endDate,
                     calendarEventId: plan.calendarEventId,
                     targetCalendarId: plan.targetCalendarId,
+                    reservationKey: plan.reservationKey,
                     createdAt: plan.createdAt
                 )
             case .rest:
@@ -189,10 +197,21 @@ final class CalendarPlanner: ObservableObject {
                 return
             }
             calendars = try await source.fetchCalendars()
+            try await reloadPlans()
             reconcileSelections()
+            if
+                targetCalendarId == nil,
+                let savedCalendarId = plans.first(where: { $0.reservationKey != nil })?.targetCalendarId,
+                writableCalendars.contains(where: { $0.id == savedCalendarId })
+            {
+                targetCalendarId = savedCalendarId
+            }
             message = calendars.isEmpty
                 ? "No calendars found. You can plan manually."
                 : "Select calendars to check for conflicts."
+            if let targetCalendarId, let starterWeek {
+                await reserveStarterWeek(starterWeek, in: targetCalendarId)
+            }
         } catch {
             resetCalendars(message: "Calendar access failed. You can still plan manually.")
         }
@@ -246,9 +265,7 @@ final class CalendarPlanner: ObservableObject {
         selected.formIntersection(Set(calendars.map(\.id)))
         let writableIDs = Set(writableCalendars.map(\.id))
         if let existing = targetCalendarId, !writableIDs.contains(existing) {
-            targetCalendarId = writableCalendars.first?.id
-        } else if targetCalendarId == nil {
-            targetCalendarId = writableCalendars.first?.id
+            targetCalendarId = nil
         }
     }
 }

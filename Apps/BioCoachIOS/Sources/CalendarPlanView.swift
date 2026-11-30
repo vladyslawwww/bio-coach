@@ -1,5 +1,6 @@
 import BioCoachDomain
 import BioCoachPersistence
+import BioCoachSync
 import SwiftUI
 
 extension AccessibilityID {
@@ -9,6 +10,9 @@ extension AccessibilityID {
     static let calendarSave = "biocoach.calendar.save"
     static let calendarDelete = "biocoach.calendar.delete"
     static let calendarUndo = "biocoach.calendar.undo"
+    static let calendarUndoStarterWeek = "biocoach.calendar.undoStarterWeek"
+    static let calendarRetryStarterWeek = "biocoach.calendar.retryStarterWeek"
+    static let calendarTarget = "biocoach.calendar.target"
     static let calendarStatus = "biocoach.calendar.status"
     static let calendarSuggestion = "biocoach.calendar.suggestion"
     static let calendarActivity = "biocoach.calendar.activity"
@@ -39,6 +43,7 @@ struct CalendarPlanView: View {
         starterWeek: StarterWeek? = nil,
         repository: (any ActivityPlanStoring)? = nil,
         initialPlans: [PlannedActivityBlock] = [],
+        calendarSource: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil,
         onOpenTraining: @escaping () -> Void = {}
     ) {
         self.workouts = workouts
@@ -48,7 +53,9 @@ struct CalendarPlanView: View {
             persists: persists,
             startsOffline: startsOffline,
             repository: repository,
-            initialPlans: initialPlans
+            initialPlans: initialPlans,
+            starterWeek: starterWeek,
+            source: calendarSource
         ))
     }
 
@@ -82,6 +89,10 @@ struct CalendarPlanView: View {
         .onChange(of: start) { planner.clearSuggestion() }
         .onChange(of: end) { planner.clearSuggestion() }
         .onChange(of: activity) { planner.clearSuggestion() }
+        .onChange(of: planner.targetCalendarId) { _, calendarId in
+            guard let calendarId, let starterWeek else { return }
+            Task { await planner.reserveStarterWeek(starterWeek, in: calendarId) }
+        }
         .navigationTitle("Plan activity")
         .task { await planner.load() }
     }
@@ -100,6 +111,19 @@ struct CalendarPlanView: View {
                         Text(calendar.title).tag(Optional(calendar.id))
                     }
                 }
+                .accessibilityIdentifier(AccessibilityID.calendarTarget)
+            }
+            if planner.canUndoStarterWeek, let starterWeek {
+                Button("Undo starter-week calendar reservations", role: .destructive) {
+                    Task { await planner.undoStarterWeek(starterWeek) }
+                }
+                .accessibilityIdentifier(AccessibilityID.calendarUndoStarterWeek)
+            }
+            if planner.canRetryStarterWeek, let starterWeek, let calendarId = planner.targetCalendarId {
+                Button("Retry starter-week reservations") {
+                    Task { await planner.reserveStarterWeek(starterWeek, in: calendarId) }
+                }
+                .accessibilityIdentifier(AccessibilityID.calendarRetryStarterWeek)
             }
             Text(planner.message)
                 .foregroundStyle(.secondary)

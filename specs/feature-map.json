@@ -2234,6 +2234,9 @@
         "biocoach.calendar.save",
         "biocoach.calendar.delete",
         "biocoach.calendar.undo",
+        "biocoach.calendar.undoStarterWeek",
+        "biocoach.calendar.retryStarterWeek",
+        "biocoach.calendar.target",
         "biocoach.calendar.status",
         "biocoach.calendar.suggestion",
         "biocoach.calendar.activity",
@@ -2254,6 +2257,8 @@
         "biocoach.calendar.save",
         "biocoach.calendar.delete",
         "biocoach.calendar.undo",
+        "biocoach.calendar.undoStarterWeek",
+        "biocoach.calendar.retryStarterWeek",
         "biocoach.calendar.recovery",
         "biocoach.calendar.recovery.shorter",
         "biocoach.calendar.recovery.later",
@@ -2328,6 +2333,50 @@
           "expectation": "Plan shows the saved intake-based starter week offline and opens its next workout in Training."
         },
         {
+          "id": "calendarStarterWeek",
+          "scenario": "calendarStarterWeek",
+          "expectedVisible": [
+            "biocoach.calendar.title",
+            "biocoach.starterWeek.label",
+            "biocoach.starterWeek.session",
+            "biocoach.calendar.connect",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "The synthetic calendar scenario shows the saved starter week and uses an in-memory calendar adapter."
+        },
+        {
+          "id": "calendarStarterWeekConnected",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.target",
+            "biocoach.calendar.connect",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "Connecting the synthetic calendar exposes its writable target for an explicit choice."
+        },
+        {
+          "id": "calendarStarterWeekReserved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.target",
+            "biocoach.calendar.undoStarterWeek",
+            "biocoach.calendar.connect",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "Choosing the synthetic target reserves the saved first week once and offers scoped undo."
+        },
+        {
+          "id": "calendarStarterWeekUndone",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.target",
+            "biocoach.calendar.retryStarterWeek",
+            "biocoach.calendar.connect",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "Undo removes only the starter-week reservations and leaves them available for retry."
+        },
+        {
           "id": "starterWeekTrainingOpened",
           "scenario": null,
           "expectedVisible": [],
@@ -2375,6 +2424,55 @@
         }
       ],
       "transitions": [
+        {
+          "id": "connect-synthetic-starter-week-calendar",
+          "from": "calendarStarterWeek",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarStarterWeekConnected",
+          "isReverseState": false
+        },
+        {
+          "id": "reconnect-synthetic-starter-week-calendar",
+          "from": "calendarStarterWeekConnected",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarStarterWeekConnected",
+          "isReverseState": false
+        },
+        {
+          "id": "choose-synthetic-calendar-target",
+          "from": "calendarStarterWeekConnected",
+          "action": "tap:biocoach.calendar.target",
+          "to": "calendarStarterWeekReserved",
+          "isReverseState": false
+        },
+        {
+          "id": "reconnect-after-starter-week-reservation",
+          "from": "calendarStarterWeekReserved",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarStarterWeekReserved",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-synthetic-starter-week-reservations",
+          "from": "calendarStarterWeekReserved",
+          "action": "tap:biocoach.calendar.undoStarterWeek",
+          "to": "calendarStarterWeekUndone",
+          "isReverseState": true
+        },
+        {
+          "id": "retry-synthetic-starter-week-reservations",
+          "from": "calendarStarterWeekUndone",
+          "action": "tap:biocoach.calendar.retryStarterWeek",
+          "to": "calendarStarterWeekReserved",
+          "isReverseState": false
+        },
+        {
+          "id": "reconnect-after-starter-week-undo",
+          "from": "calendarStarterWeekUndone",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarStarterWeekUndone",
+          "isReverseState": false
+        },
         {
           "id": "open-starter-week-workout",
           "from": "starterWeek",

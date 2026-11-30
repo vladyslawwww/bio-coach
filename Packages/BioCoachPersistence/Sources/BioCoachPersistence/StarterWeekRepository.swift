@@ -29,10 +29,16 @@ public struct StarterWeekSession: Codable, Equatable, Sendable, Identifiable {
 
 /// A deterministic first-week plan derived from a user's saved intake answers.
 public struct StarterWeek: Codable, Equatable, Sendable {
+    public let reservationID: UUID?
     public let label: String
     public let sessions: [StarterWeekSession]
 
-    public init(label: String = "Starter week", sessions: [StarterWeekSession]) {
+    public init(
+        reservationID: UUID? = UUID(),
+        label: String = "Starter week",
+        sessions: [StarterWeekSession]
+    ) {
+        self.reservationID = reservationID
         self.label = label
         self.sessions = sessions
     }

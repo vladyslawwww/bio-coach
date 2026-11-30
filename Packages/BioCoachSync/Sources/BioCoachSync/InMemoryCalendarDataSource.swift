@@ -114,6 +114,11 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
             throw CalendarSyncError.calendarNotFound
         }
         guard target.allowsContentModifications else { throw CalendarSyncError.calendarReadOnly }
+        if let existing = ownedEvents.values.first(where: {
+            $0.calendarId == calendarId && $0.notes == plan.ownershipTag
+        }) {
+            return existing.id
+        }
         nextEventNumber += 1
         let eventId = "biocoach-ev-\(nextEventNumber)"
         ownedEvents[eventId] = StoredEvent(

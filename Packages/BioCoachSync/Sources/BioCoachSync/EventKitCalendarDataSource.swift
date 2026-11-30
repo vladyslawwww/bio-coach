@@ -108,6 +108,19 @@
                 throw CalendarSyncError.calendarNotFound
             }
             guard target.allowsContentModifications else { throw CalendarSyncError.calendarReadOnly }
+            let existingPredicate = eventStore.predicateForEvents(
+                withStart: plan.startDate.addingTimeInterval(-86400),
+                end: plan.endDate.addingTimeInterval(86400),
+                calendars: [target]
+            )
+            if
+                let existing = eventStore.events(matching: existingPredicate)
+                    .filter({ $0.notes == plan.ownershipTag })
+                    .min(by: { ($0.eventIdentifier ?? "") < ($1.eventIdentifier ?? "") }),
+                let identifier = existing.eventIdentifier
+            {
+                return identifier
+            }
             let event = EKEvent(eventStore: eventStore)
             event.calendar = target
             event.title = plan.calendarEventTitle

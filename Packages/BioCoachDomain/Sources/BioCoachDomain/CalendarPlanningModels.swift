@@ -70,6 +70,7 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
     public let endDate: Date
     public let calendarEventId: String?
     public let targetCalendarId: String?
+    public let reservationKey: String?
     public let createdAt: Date
 
     public init(
@@ -79,6 +80,7 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         endDate: Date,
         calendarEventId: String? = nil,
         targetCalendarId: String? = nil,
+        reservationKey: String? = nil,
         createdAt: Date = Date(timeIntervalSince1970: 0)
     ) {
         self.id = id
@@ -87,6 +89,7 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         self.endDate = max(startDate, endDate)
         self.calendarEventId = calendarEventId
         self.targetCalendarId = targetCalendarId
+        self.reservationKey = reservationKey
         self.createdAt = createdAt
     }
 
@@ -114,6 +117,7 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
             endDate: startDate.addingTimeInterval(900),
             calendarEventId: calendarEventId,
             targetCalendarId: targetCalendarId,
+            reservationKey: reservationKey,
             createdAt: createdAt
         )
     }
@@ -126,6 +130,7 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
             endDate: endDate.addingTimeInterval(offset),
             calendarEventId: calendarEventId,
             targetCalendarId: targetCalendarId,
+            reservationKey: reservationKey,
             createdAt: createdAt
         )
     }
@@ -138,6 +143,7 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
             endDate: endDate,
             calendarEventId: eventId,
             targetCalendarId: calendarId,
+            reservationKey: reservationKey,
             createdAt: createdAt
         )
     }

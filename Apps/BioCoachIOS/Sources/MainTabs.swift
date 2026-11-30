@@ -22,6 +22,7 @@ struct ContentView: View {
     private let loadsDeviceWorkouts: Bool
     private let planRepository: any ActivityPlanStoring
     private let initialActivityPlans: [PlannedActivityBlock]
+    private let calendarSource: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)?
     init(
         initialScenario: AppLaunchScenario,
         health: HealthStore,
@@ -34,11 +35,18 @@ struct ContentView: View {
         self.starterWeek = starterWeek
         self.planRepository = planRepository ?? ActivityPlanRepository.local
         self.initialActivityPlans = initialActivityPlans
+        calendarSource = initialScenario == .calendarStarterWeek
+            ? InMemoryCalendarDataSource(
+                status: .authorized,
+                calendars: [CalendarSourceInfo(id: "synthetic-training", title: "Training")]
+            )
+            : nil
         _scenario = State(initialValue: initialScenario)
         _health = State(initialValue: health)
         _selectedTab = State(initialValue: initialScenario
             .isHealthTab ? 1 :
-            ((initialScenario == .starterWeekPlan || initialScenario == .missedSessionRecovery) ? 3 : 0))
+            ((initialScenario == .starterWeekPlan || initialScenario == .calendarStarterWeek ||
+                    initialScenario == .missedSessionRecovery) ? 3 : 0))
     }
 
     private var snapshots: [DailyHealthSnapshot] {
@@ -100,6 +108,7 @@ struct ContentView: View {
                     starterWeek: starterWeek,
                     repository: planRepository,
                     initialPlans: initialActivityPlans,
+                    calendarSource: calendarSource,
                     onOpenTraining: { selectedTab = 2 }
                 )
             }

@@ -127,6 +127,7 @@ struct BioCoachIOSApp: App {
              .calendarPlan, .calendarOffline, .healthEmpty, .healthPopulated,
              .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError,
              .intakeSourcesMissing, .intakeSourcesDenied, .starterWeek, .starterWeekPlan,
+             .calendarStarterWeek,
              .missedSessionRecovery, .planChanged, nil:
             [:]
         }
@@ -154,6 +155,7 @@ struct BioCoachIOSApp: App {
             let planRepository: (any ActivityPlanStoring)? = switch launchScenario {
             case .some(.missedSessionRecovery): Self.missedSessionRecoveryRepository
             case .some(.planChanged): Self.planChangeSummaryRepository
+            case .some(.calendarStarterWeek): ActivityPlanRepository(file: nil)
             default: nil
             }
             ContentView(
@@ -168,7 +170,9 @@ struct BioCoachIOSApp: App {
     }
 
     private var syntheticStarterWeek: StarterWeek? {
-        guard launchScenario == .starterWeek || launchScenario == .starterWeekPlan else { return nil }
+        guard
+            launchScenario == .starterWeek || launchScenario == .starterWeekPlan ||
+            launchScenario == .calendarStarterWeek else { return nil }
         return StarterWeek(sessions: [
             StarterWeekSession(
                 id: 0,

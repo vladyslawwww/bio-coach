@@ -11,7 +11,7 @@ public struct PortableBackup: Codable, Sendable, Equatable {
     }
 
     public enum PhotoClass: String, Codable, Sendable {
-        case profile, exercise
+        case progress, exercise
     }
 
     /// Keys are a category-specific allowlist. Credentials and external grants have no representation.
@@ -35,9 +35,9 @@ public struct PortableBackup: Codable, Sendable, Equatable {
                 !id.isEmpty, id.utf8.count <= 256, revision >= 0,
                 fields.count <= 128,
                 fields.allSatisfy({ Self.allowedFields[category, default: []].contains($0.key) }),
-                photos.keys
-                    .allSatisfy({
-                        category == .profile ? $0 == .profile : category == .exercises && $0 == .exercise })
+                photos.keys.allSatisfy({
+                    $0 == .exercise ? category == .exercises || category == .equipment : category == .logs
+                })
             else { throw PortableBackupError.invalidRecord }
             self.id = id
             self.category = category
@@ -62,13 +62,13 @@ public struct PortableBackup: Codable, Sendable, Equatable {
         }
 
         private static let allowedFields: [Category: Set<String>] = [
-            .profile: ["displayName", "units", "birthYear"],
-            .settings: ["theme", "weekStart", "trainingDays", "restTimerSeconds"],
-            .plans: ["name", "schedule", "goal", "notes"],
-            .logs: ["date", "exerciseID", "sets", "reps", "load", "rir", "notes"],
-            .gyms: ["name", "address", "membershipNotes"],
-            .equipment: ["gymID", "name", "category", "available"],
-            .exercises: ["name", "muscleGroups", "instructions", "equipment"],
+            .profile: ["displayName", "units", "birthYear", "payload"],
+            .settings: ["theme", "weekStart", "trainingDays", "restTimerSeconds", "payload"],
+            .plans: ["name", "schedule", "goal", "notes", "payload"],
+            .logs: ["date", "exerciseID", "sets", "reps", "load", "rir", "notes", "payload"],
+            .gyms: ["name", "address", "membershipNotes", "payload"],
+            .equipment: ["gymID", "name", "category", "available", "payload"],
+            .exercises: ["name", "muscleGroups", "instructions", "equipment", "payload"],
         ]
     }
 
@@ -99,7 +99,7 @@ public struct PortableBackup: Codable, Sendable, Equatable {
     public func encoded(includeProfilePhotos: Bool, includeExercisePhotos: Bool) throws -> Data {
         let selected = try Self(records: records.map { record in
             let photos = record.photos.filter { photoClass, _ in
-                photoClass == .profile ? includeProfilePhotos : includeExercisePhotos
+                photoClass == .progress ? includeProfilePhotos : includeExercisePhotos
             }
             return try Record(
                 id: record.id,
@@ -139,7 +139,7 @@ public struct PortableBackup: Codable, Sendable, Equatable {
             throw PortableBackupError.invalidArchive
         }
         var merged = Dictionary(uniqueKeysWithValues: local.map { ("\($0.category.rawValue):\($0.id)", $0) })
-        var conflicts: [Record] = []
+        var conflicts: [Conflict] = []
         for incoming in records {
             let key = "\(incoming.category.rawValue):\(incoming.id)"
             guard let current = merged[key] else { merged[key] = incoming; continue }
@@ -149,7 +149,7 @@ public struct PortableBackup: Codable, Sendable, Equatable {
                 incoming.revision == current.revision,
                 incoming.fields != current.fields || incoming.photos != current.photos
             {
-                conflicts.append(incoming)
+                conflicts.append(Conflict(local: current, imported: incoming))
             }
         }
         return MergeResult(
@@ -160,7 +160,16 @@ public struct PortableBackup: Codable, Sendable, Equatable {
 
     public struct MergeResult: Sendable, Equatable {
         public let records: [Record]
-        public let conflicts: [Record]
+        public let conflicts: [Conflict]
+    }
+
+    public struct Conflict: Sendable, Equatable, Identifiable {
+        public var id: String {
+            "\(imported.category.rawValue):\(imported.id)"
+        }
+
+        public let local: Record
+        public let imported: Record
     }
 }
 

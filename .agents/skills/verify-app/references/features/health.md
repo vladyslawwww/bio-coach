@@ -6,6 +6,7 @@
 - Three-step setup (`biocoach.health.openSetup`) for Apple Health access, Fitatu linking, and missing metrics, with a limited-access banner (`biocoach.health.permissionBanner`).
 - Contextual status banner (`biocoach.health.statusBanner`) for offline mode or sync paused alert, with retry recovery button (`biocoach.health.retryButton`).
 - Local-first daily check-in (mood, energy, stress, nutrition) with save (`biocoach.health.saveButton`), edit (`biocoach.health.editButton`), cancel edit (`biocoach.health.cancelEditButton`), delete (`biocoach.health.deleteButton`), and undo delete (`biocoach.health.undoDeleteButton`).
+- Portable backup entry (`biocoach.health.backupOpen`) exports and imports the versioned local archive. The user separately opts into progress photos and equipment photos, and can keep the phone copy or choose the imported copy for each divergent record.
 
 ## How a user reaches it
 - Tap the "Health" tab in the bottom tab bar, or launch deterministically via `--biocoach-scenario <healthEmpty|healthPopulated|healthPermissionNotDetermined|healthPermissionDenied|healthOffline|healthError>`.
@@ -20,9 +21,14 @@
    - Tap `biocoach.health.deleteButton` -> verify check-in deleted and `biocoach.health.undoDeleteButton` appears.
    - Tap `biocoach.health.undoDeleteButton` -> verify reverse state restores saved check-in.
 4. Launch with `--biocoach-scenario healthError` -> tap `biocoach.health.retryButton` -> verify error banner clears and metrics refresh.
+5. Open `biocoach.health.backupOpen`:
+   - Verify progress photos and equipment photos start off, then export with both off and on. Each saved file contains only the selected photo classes.
+   - Import a synthetic archive with a new record, a duplicate, and a divergent same-ID record. Verify the new record is restored, the duplicate appears once, and the phone copy remains usable until either `biocoach.backup.keepLocal` or `biocoach.backup.useImported` is selected.
+   - Reimport the same file after closing and reopening the screen. Verify completed records are skipped and any unresolved conflict returns for review.
 
 ## What usually lies
 - Querying HealthKit without explicit read authorization prompt.
 - Losing heart metrics (RHR/HRV) or dropping Fitatu nutrition provenance during deduplication.
 - Delete operations that fail to provide a reversible undo state.
 - Crashing when health data is partially missing or permission is denied.
+- Exporting Apple Health/Fitatu raw records, source permissions, provider credentials, or calendar-linked state in a local backup.

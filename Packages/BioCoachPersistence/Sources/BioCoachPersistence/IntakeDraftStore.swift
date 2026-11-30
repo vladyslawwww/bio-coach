@@ -81,6 +81,14 @@ public actor IntakeDraftStore {
         }
     }
 
+    /// Replaces one profile draft in a single atomic archive write for portable restore.
+    public func replace(_ draft: IntakeDraft) throws {
+        guard !draft.profileID.isEmpty else { throw IntakeDraftStoreError.emptyProfileIdentifier }
+        try updateDrafts { drafts in
+            drafts[draft.profileID] = draft
+        }
+    }
+
     public func delete(profileID: String) throws {
         guard !profileID.isEmpty else { throw IntakeDraftStoreError.emptyProfileIdentifier }
         try updateDrafts { drafts in

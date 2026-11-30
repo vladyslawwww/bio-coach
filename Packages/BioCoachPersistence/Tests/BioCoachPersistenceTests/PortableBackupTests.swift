@@ -25,11 +25,11 @@ struct PortableBackupTests {
     func photoOptions() throws {
         let profile = try PortableBackup.Record(
             id: "profile",
-            category: .profile,
+            category: .logs,
             revision: 1,
             updatedAt: stamp,
-            fields: ["displayName": "Alex"],
-            photos: [.profile: Data([
+            fields: ["payload": "session"],
+            photos: [.progress: Data([
                 1,
                 2,
                 3,
@@ -40,7 +40,7 @@ struct PortableBackupTests {
             category: .exercises,
             revision: 1,
             updatedAt: stamp,
-            fields: ["name": "Squat"],
+            fields: ["payload": "exercise"],
             photos: [.exercise: Data([
                 4,
                 5,
@@ -56,7 +56,7 @@ struct PortableBackupTests {
             includeExercisePhotos: true
         ))
         #expect(withoutPhotos.records.allSatisfy { $0.photos.isEmpty })
-        #expect(withPhotos.records.first(where: { $0.id == "profile" })?.photos[.profile] == Data([1, 2, 3]))
+        #expect(withPhotos.records.first(where: { $0.id == "profile" })?.photos[.progress] == Data([1, 2, 3]))
         #expect(withPhotos.records.first(where: { $0.id == "squat" })?.photos[.exercise] == Data([4, 5]))
     }
 
@@ -91,6 +91,7 @@ struct PortableBackupTests {
         #expect(secondMerge.records == firstMerge.records)
         #expect(firstMerge.records.first(where: { $0.id == "newer" }) == newerLocal)
         #expect(firstMerge.records.first(where: { $0.id == "conflict" }) == conflictingLocal)
-        #expect(firstMerge.conflicts.map(\.id) == ["conflict"])
+        #expect(firstMerge.conflicts.map(\.imported.id) == ["conflict"])
+        #expect(firstMerge.conflicts.first?.local == conflictingLocal)
     }
 }

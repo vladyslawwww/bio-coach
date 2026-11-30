@@ -36,6 +36,9 @@ struct HealthView: View {
                     Button("View My Data Diagnostics") { showsDiagnostics = true }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier(AccessibilityID.dataDiagnosticsLink)
+                    NavigationLink("Portable Backup", destination: PortableBackupView())
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier(AccessibilityID.backupOpen)
                     Button("Measurements and progress photos") { showsMeasurements = true }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier(AccessibilityID.measurementOpen)

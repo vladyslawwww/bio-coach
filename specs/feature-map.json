@@ -46,6 +46,29 @@
         "biocoach.today.plannedWalk",
         "biocoach.today.plannedStandingBreak",
         "biocoach.today.openPlan",
+        "biocoach.wellness.waterQuickLog",
+        "biocoach.wellness.supplementQuickLog",
+        "biocoach.wellness.editRoutines",
+        "biocoach.wellness.bottleAmount",
+        "biocoach.wellness.saveBottle",
+        "biocoach.wellness.customAmount",
+        "biocoach.wellness.logCustomWater",
+        "biocoach.wellness.supplementName",
+        "biocoach.wellness.supplementAmount",
+        "biocoach.wellness.supplementUnit",
+        "biocoach.wellness.supplementTime",
+        "biocoach.wellness.saveSupplement",
+        "biocoach.wellness.logSupplement",
+        "biocoach.wellness.anchorName",
+        "biocoach.wellness.anchorTime",
+        "biocoach.wellness.moveCue",
+        "biocoach.wellness.approveProposal",
+        "biocoach.wellness.rejectProposal",
+        "biocoach.wellness.done",
+        "biocoach.wellness.status",
+        "biocoach.wellness.undoDeletion",
+        "biocoach.wellness.deleteWaterLog",
+        "biocoach.wellness.deleteSupplementLog",
         "biocoach.starterWeek.label",
         "biocoach.starterWeek.start",
         "biocoach.planChange.reason",
@@ -64,6 +87,10 @@
         "biocoach.root.trainingLink",
         "biocoach.root.calendarLink",
         "biocoach.today.openPlan",
+        "biocoach.wellness.waterQuickLog",
+        "biocoach.wellness.supplementQuickLog",
+        "biocoach.wellness.editRoutines",
+        "biocoach.wellness.done",
         "biocoach.starterWeek.start",
         "biocoach.planChange.undo",
         "biocoach.planChange.earlier"
@@ -78,7 +105,10 @@
             "biocoach.root.quickLogButton",
             "biocoach.root.coachButton",
             "biocoach.root.trainingLink",
-            "biocoach.root.calendarLink"
+            "biocoach.root.calendarLink",
+            "biocoach.wellness.waterQuickLog",
+            "biocoach.wellness.supplementQuickLog",
+            "biocoach.wellness.editRoutines"
           ],
           "expectation": "Fresh install with zero snapshots explains that health and training history is empty."
         },
@@ -115,6 +145,15 @@
           "expectedVisible": [],
           "expectation": "View plan opens the existing Plan tab.",
           "isTerminal": true
+        },
+        {
+          "id": "wellnessEditor",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.wellness.done"
+          ],
+          "expectation": "The local routine editor offers configurable water amounts, supplement schedules, routine cue timing, and any pending approval.",
+          "isTerminal": false
         },
         {
           "id": "populatedCheckedIn",
@@ -298,6 +337,34 @@
         }
       ],
       "transitions": [
+        {
+          "id": "open-water-routine-editor",
+          "from": "empty",
+          "action": "tap:biocoach.wellness.waterQuickLog",
+          "to": "wellnessEditor",
+          "isReverseState": false
+        },
+        {
+          "id": "open-supplement-routine-editor",
+          "from": "empty",
+          "action": "tap:biocoach.wellness.supplementQuickLog",
+          "to": "wellnessEditor",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-water-and-supplement-routines",
+          "from": "empty",
+          "action": "tap:biocoach.wellness.editRoutines",
+          "to": "wellnessEditor",
+          "isReverseState": false
+        },
+        {
+          "id": "close-wellness-editor",
+          "from": "wellnessEditor",
+          "action": "tap:biocoach.wellness.done",
+          "to": "empty",
+          "isReverseState": true
+        },
         {
           "id": "open-today-plan",
           "from": "todayPlan",

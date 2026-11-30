@@ -13,6 +13,7 @@ struct DashboardView: View {
     let planChanges: [ActivityPlanChange]
     let canUndoPlanChange: Bool
     let onUndoPlanChange: (ActivityPlanChange) -> Void
+    let wellnessStore: WellnessRoutineStore
 
     @State private var hasCheckedInToday = false
     @State private var activeSheet: DashboardSheet?
@@ -20,6 +21,7 @@ struct DashboardView: View {
     private enum DashboardSheet: String, Identifiable {
         case insights
         case coach
+        case wellness
 
         var id: Self {
             self
@@ -41,6 +43,7 @@ struct DashboardView: View {
                             .accessibilityIdentifier(AccessibilityID.statusBanner)
                     }
                     actionControls
+                    wellnessQuickActions
                     if !todayPlans.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Today's plan").font(.headline)
@@ -105,13 +108,49 @@ struct DashboardView: View {
                         },
                         showsSampleData: scenario != .empty
                     )
+                case .wellness:
+                    WellnessRoutineView(store: wellnessStore)
                 }
             }
+            .task { await wellnessStore.refresh() }
         }
     }
 
     private var scores: CoachPillarScores? {
         snapshots.isEmpty ? nil : PillarScoringEngine().score(window: snapshots)
+    }
+
+    private var wellnessQuickActions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Water & supplements").font(.headline)
+            HStack {
+                Button("Log water") {
+                    if wellnessStore.snapshot.waterRoutine == nil {
+                        activeSheet = .wellness
+                    } else {
+                        Task { await wellnessStore.logWater(at: Date()) }
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier(AccessibilityID.wellnessWaterQuickLog)
+                Button("Log supplement") {
+                    if wellnessStore.snapshot.activeSupplementSchedule == nil {
+                        activeSheet = .wellness
+                    } else {
+                        Task { await wellnessStore.logSupplement(at: Date()) }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier(AccessibilityID.wellnessSupplementQuickLog)
+            }
+            Button("Edit water & supplement routines") { activeSheet = .wellness }
+                .accessibilityIdentifier(AccessibilityID.wellnessEditRoutines)
+            if let status = wellnessStore.status {
+                Text(status).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding()
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func todayPlanLabel(_ plan: PlannedActivityBlock) -> String {

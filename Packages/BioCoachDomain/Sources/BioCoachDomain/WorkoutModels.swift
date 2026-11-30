@@ -163,4 +163,14 @@ public enum DomainValidationError: Error, Equatable, Sendable {
     case nonPositiveReps(Int)
     case outOfRange(field: String, value: Int, min: Int, max: Int)
     case invalidNutritionTargetAgreement
+    case nonPositiveAmount(Int)
+    case emptyRoutineAnchorID
+    case emptySupplementName
+    case emptySupplementAmount
+    case invalidScheduledMinute(Int)
+    case incompleteSupplementProposal
+    case waterRoutineNotConfigured
+    case supplementScheduleNotConfigured
+    case supplementProposalNotFound
+    case staleSupplementProposal
 }

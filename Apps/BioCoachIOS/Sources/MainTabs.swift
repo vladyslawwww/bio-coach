@@ -11,6 +11,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var scenario: AppLaunchScenario
     @State private var health: HealthStore
+    @State private var wellness: WellnessRoutineStore
     @State private var workouts: [WorkoutSession] = []
     @State private var planChanges: [ActivityPlanChange] = []
     @State private var savedPlans: [PlannedActivityBlock] = []
@@ -43,6 +44,7 @@ struct ContentView: View {
             : nil
         _scenario = State(initialValue: initialScenario)
         _health = State(initialValue: health)
+        _wellness = State(initialValue: WellnessRoutineStore())
         _selectedTab = State(initialValue: initialScenario
             .isHealthTab ? 1 :
             ((initialScenario == .starterWeekPlan || initialScenario == .calendarStarterWeek ||
@@ -90,7 +92,8 @@ struct ContentView: View {
                     .filter { health.calendar.isDate($0.startDate, inSameDayAs: health.now()) },
                 planChanges: planChanges,
                 canUndoPlanChange: canUndoPlanChange,
-                onUndoPlanChange: undoPlanChange
+                onUndoPlanChange: undoPlanChange,
+                wellnessStore: wellness
             )
             .tabItem { Label("Today", systemImage: "gauge") }
             .tag(0)

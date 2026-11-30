@@ -153,6 +153,10 @@ final class WatchLoggerModel {
         case .nonPositiveReps: "Reps must be 1 or more."
         case let .outOfRange(field, _, min, max): "\(field) must be \(min)-\(max)."
         case .invalidNutritionTargetAgreement: "Nutrition targets must be positive and consistent."
+        case .nonPositiveAmount, .emptyRoutineAnchorID, .emptySupplementName, .emptySupplementAmount,
+             .invalidScheduledMinute, .incompleteSupplementProposal, .waterRoutineNotConfigured,
+             .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal:
+            "Check the routine details and try again."
         }
     }
 }

@@ -94,11 +94,8 @@ final class TrainingSessionStore: ObservableObject {
     func loadHistory(starterRecommendation: TrainingRecommendation? = nil) async {
         await coordinator.loadHistory()
         await retryPendingWorkoutDeletions()
-        guard !coordinator.state.draft.isActive, let starterRecommendation else { return }
-        var updated = coordinator.state
-        updated.recommendation = starterRecommendation
-        updated.isSuggestionKept = false
-        coordinator.state = updated
+        guard let starterRecommendation else { return }
+        coordinator.applyStarterRecommendationIfNeeded(starterRecommendation)
     }
 
     func deleteHistoricalWorkout(id: UUID) async {

@@ -3,6 +3,21 @@ import Foundation
 import OSLog
 
 public extension TrainingSessionCoordinator {
+    /// Uses the offline starter target only before any workout evidence or saved suggestion exists.
+    func applyStarterRecommendationIfNeeded(_ recommendation: TrainingRecommendation) {
+        guard
+            !state.isSaving,
+            !state.isLoading,
+            !state.draft.isActive,
+            state.history.isEmpty,
+            state.recommendation == nil
+        else {
+            return
+        }
+        state.recommendation = recommendation
+        state.isSuggestionKept = false
+    }
+
     func loadHistory() async {
         if let existing = loadTask {
             await existing.value

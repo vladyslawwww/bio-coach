@@ -27,7 +27,15 @@ extension RecoveryReminderNotificationController {
     }
 
     func requestAuthorization() async throws -> Bool {
-        try await center.requestAuthorization(options: [.alert, .sound])
+        try await withCheckedThrowingContinuation { continuation in
+            center.requestAuthorization(options: [.alert, .sound]) { @Sendable granted, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: granted)
+                }
+            }
+        }
     }
 
     func schedule(_ delivery: RecoveryReminderDelivery) async throws {
@@ -55,7 +63,7 @@ extension RecoveryReminderNotificationController {
             content: content,
             trigger: trigger
         )
-        try await center.add(request)
+        try await enqueue(request)
     }
 
     func scheduleWeeklyReviewAmendment(
@@ -86,7 +94,7 @@ extension RecoveryReminderNotificationController {
             : "Late Fitatu data changed your next action: \(updatedRecommendation)"
         content.threadIdentifier = "biocoach.weeklyReview"
         do {
-            try await center.add(UNNotificationRequest(
+            try await enqueue(UNNotificationRequest(
                 identifier: "biocoach.weeklyReview.\(reviewID)",
                 content: content,
                 trigger: nil
@@ -95,6 +103,18 @@ extension RecoveryReminderNotificationController {
             return true
         } catch {
             return false
+        }
+    }
+
+    private func enqueue(_ request: UNNotificationRequest) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            center.add(request) { @Sendable error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            }
         }
     }
 

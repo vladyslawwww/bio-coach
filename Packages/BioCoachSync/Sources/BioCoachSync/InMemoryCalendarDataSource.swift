@@ -3,7 +3,7 @@ public import Foundation
 
 /// Deterministic in-memory calendar fake for tests, offline mode, and DEBUG scenarios.
 public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEventWriterProtocol {
-    private struct StoredEvent {
+    struct StoredEvent {
         var id: String
         var calendarId: String
         var title: String
@@ -12,14 +12,14 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
         let notes: String
     }
 
-    private var status: CalendarPermissionStatus
-    private var calendars: [CalendarSourceInfo]
-    private var busyWindows: [CalendarBusyWindow]
-    private var ownedEvents: [String: StoredEvent] = [:]
-    private var explicitlyDeletedEvents: [String: (calendarId: String, planID: UUID)] = [:]
-    private var nextEventNumber = 0
-    private var shouldThrowError: Bool
-    private var shouldThrowEventFetchError = false
+    var status: CalendarPermissionStatus
+    var calendars: [CalendarSourceInfo]
+    var busyWindows: [CalendarBusyWindow]
+    var ownedEvents: [String: StoredEvent] = [:]
+    var explicitlyDeletedEvents: [String: (calendarId: String, planID: UUID)] = [:]
+    var nextEventNumber = 0
+    var shouldThrowError: Bool
+    var shouldThrowEventFetchError = false
 
     public init(
         status: CalendarPermissionStatus = .authorized,
@@ -104,151 +104,5 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
         )
     }
 
-    public func permissionStatus() async -> CalendarPermissionStatus {
-        status
-    }
-
-    public func requestAccess() async throws -> Bool {
-        if shouldThrowError {
-            throw CalendarSyncError.accessRequestFailed("Simulated access failure")
-        }
-        if status == .notDetermined {
-            status = .authorized
-            return true
-        }
-        return status == .authorized
-    }
-
-    public func fetchCalendars() async throws -> [CalendarSourceInfo] {
-        if shouldThrowError {
-            throw CalendarSyncError.calendarFetchFailed("Simulated calendar fetch failure")
-        }
-        guard status == .authorized else { throw CalendarSyncError.permissionDenied }
-        return calendars
-    }
-
-    public func fetchBusyWindows(
-        calendarIds: Set<String>,
-        startDate: Date,
-        endDate: Date
-    ) async throws -> [CalendarBusyWindow] {
-        if shouldThrowError {
-            throw CalendarSyncError.eventFetchFailed("Simulated event fetch failure")
-        }
-        guard status == .authorized else { throw CalendarSyncError.permissionDenied }
-        return busyWindows.filter { window in
-            calendarIds.contains(window.calendarId) &&
-                window.endDate >= startDate &&
-                window.startDate <= endDate
-        }
-    }
-
-    public func fetchLinkedEvent(
-        eventId: String,
-        calendarId: String,
-        planID: UUID,
-        planStartDate: Date,
-        planEndDate: Date
-    ) async throws -> CalendarLinkedEventLookup {
-        if shouldThrowError || shouldThrowEventFetchError {
-            throw CalendarSyncError.eventFetchFailed("Simulated event fetch failure")
-        }
-        guard status == .authorized else { throw CalendarSyncError.permissionDenied }
-        let expectedTag = "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planID.uuidString)"
-        if
-            let deleted = explicitlyDeletedEvents[eventId],
-            deleted.calendarId == calendarId, deleted.planID == planID
-        {
-            return .explicitlyDeleted
-        }
-        if let stored = ownedEvents[eventId] {
-            guard stored.notes == expectedTag else { return .indeterminate }
-            return located(stored)
-        }
-        let searchStart = planStartDate.addingTimeInterval(-Self.markerSearchMargin)
-        let searchEnd = planEndDate.addingTimeInterval(Self.markerSearchMargin)
-        let markerMatches = ownedEvents.values.filter {
-            $0.notes == expectedTag && $0.endDate >= searchStart && $0.startDate <= searchEnd
-        }
-        guard markerMatches.count <= 1 else { return .indeterminate }
-        if let match = markerMatches.first {
-            return located(match)
-        }
-        guard calendars.contains(where: { $0.id == calendarId }) else { return .calendarUnavailable }
-        return .notFoundOnAccessibleCalendar
-    }
-
-    public func saveOwnedEvent(
-        for plan: PlannedActivityBlock,
-        inCalendarId calendarId: String
-    ) async throws -> String {
-        try ensureWritableReady()
-        guard let target = calendars.first(where: { $0.id == calendarId }) else {
-            throw CalendarSyncError.calendarNotFound
-        }
-        guard target.allowsContentModifications else { throw CalendarSyncError.calendarReadOnly }
-        if let existing = ownedEvents.values.first(where: {
-            $0.calendarId == calendarId && $0.notes == plan.ownershipTag
-        }) {
-            return existing.id
-        }
-        nextEventNumber += 1
-        let eventId = "biocoach-ev-\(nextEventNumber)"
-        ownedEvents[eventId] = StoredEvent(
-            id: eventId,
-            calendarId: calendarId,
-            title: plan.calendarEventTitle,
-            startDate: plan.startDate,
-            endDate: plan.endDate,
-            notes: plan.ownershipTag
-        )
-        return eventId
-    }
-
-    public func updateOwnedEvent(for plan: PlannedActivityBlock) async throws {
-        try ensureWritableReady()
-        guard
-            let eventId = plan.calendarEventId,
-            var existing = ownedEvents[eventId],
-            existing.notes == plan.ownershipTag
-        else {
-            throw CalendarSyncError.unownedEvent
-        }
-        existing.title = plan.calendarEventTitle
-        existing.startDate = plan.startDate
-        existing.endDate = plan.endDate
-        ownedEvents[eventId] = existing
-    }
-
-    public func deleteOwnedEvent(eventId: String, planId: UUID) async throws {
-        try ensureWritableReady()
-        let expectedTag = "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planId.uuidString)"
-        guard let existing = ownedEvents[eventId], existing.notes == expectedTag else {
-            throw CalendarSyncError.unownedEvent
-        }
-        ownedEvents.removeValue(forKey: eventId)
-    }
-
-    private func ensureWritableReady() throws {
-        if shouldThrowError {
-            throw CalendarSyncError.eventWriteFailed("Simulated write failure")
-        }
-        guard status == .authorized else { throw CalendarSyncError.permissionDenied }
-    }
-
-    private static let markerSearchMargin: TimeInterval = 30 * 24 * 60 * 60
-
-    private func located(_ event: StoredEvent) -> CalendarLinkedEventLookup {
-        .located(
-            CalendarBusyWindow(
-                id: event.id,
-                calendarId: event.calendarId,
-                title: event.title,
-                startDate: event.startDate,
-                endDate: event.endDate
-            ),
-            eventId: event.id,
-            calendarId: event.calendarId
-        )
-    }
+    static let markerSearchMargin: TimeInterval = 30 * 24 * 60 * 60
 }

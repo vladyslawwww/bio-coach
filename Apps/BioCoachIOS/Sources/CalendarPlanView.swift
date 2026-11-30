@@ -136,11 +136,16 @@ struct CalendarPlanView: View {
                 end: $end,
                 activity: $activity
             )
+            CustomCommitmentSection(
+                planner: planner,
+                availability: DateInterval(start: start, end: end)
+            )
             ConditioningGoalSection(planner: planner, start: start, end: end)
             CalendarPlanListSection(
                 planner: planner,
                 availability: DateInterval(start: start, end: end),
-                workouts: workouts
+                workouts: workouts,
+                matches: $activityMatches
             )
             ImportedActivityMatchSection(
                 plans: planner.plans,
@@ -286,7 +291,8 @@ struct CalendarPlanView: View {
 
 private extension CalendarPlanView {
     func resolveActivityMatches() {
-        activityMatches = PlannedActivityMatcher().resolve(
+        let manualConfirmations = activityMatches.filter { $0.source == .manualEntry }
+        let importedMatches = PlannedActivityMatcher().resolve(
             plans: planner.plans,
             activities: importedActivities,
             existingMatches: activityMatches.filter { match in
@@ -296,6 +302,9 @@ private extension CalendarPlanView {
                 return false
             }
         )
+        activityMatches = importedMatches + manualConfirmations.filter { confirmation in
+            planner.plans.contains(where: { $0.id == confirmation.activityID })
+        }
     }
 }
 
@@ -307,6 +316,7 @@ private extension PlannedActivityKind {
         case .walk: "Walk"
         case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"
+        case .custom: "Custom commitment"
         }
     }
 }

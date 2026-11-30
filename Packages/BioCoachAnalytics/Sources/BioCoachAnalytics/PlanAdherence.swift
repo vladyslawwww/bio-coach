@@ -22,6 +22,7 @@ public struct PlanAdherence: Equatable, Sendable {
 
     public let total: Count
     public let movement: Count
+    public let customCommitments: Count
     public let pattern: Pattern?
 
     /// Reconstructs the plan records that were in force at a historical review cutoff.
@@ -101,9 +102,22 @@ public struct PlanAdherence: Equatable, Sendable {
         for plan in elapsedMovement {
             movement.record(matched: matchedPlanIDs.contains(plan.id))
         }
+        let customCommitments = customAdherence(plans: plans, matches: matchedPlanIDs, through: end)
         let pattern = beforeNoon.planned >= 3 && afterNoon.planned >= 3
             ? Pattern(beforeNoon: beforeNoon, afterNoon: afterNoon)
             : nil
-        return Self(total: total, movement: movement, pattern: pattern)
+        return Self(total: total, movement: movement, customCommitments: customCommitments, pattern: pattern)
+    }
+
+    private static func customAdherence(
+        plans: [PlannedActivityBlock],
+        matches: Set<UUID>,
+        through end: Date
+    ) -> Count {
+        var count = Count()
+        for plan in plans where plan.activityKind == .custom && plan.endDate <= end {
+            count.record(matched: matches.contains(plan.id))
+        }
+        return count
     }
 }

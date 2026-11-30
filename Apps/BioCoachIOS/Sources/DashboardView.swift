@@ -12,6 +12,7 @@ struct DashboardView: View {
     let activityPlans: [PlannedActivityBlock]
     let todayPlans: [PlannedActivityBlock]
     let planChanges: [ActivityPlanChange]
+    var activityMatches: [ActivityMatch] = []
     let canUndoPlanChange: Bool
     let onUndoPlanChange: (ActivityPlanChange) -> Void
     let wellnessStore: WellnessRoutineStore
@@ -57,6 +58,7 @@ struct DashboardView: View {
                         snapshots: snapshots,
                         plans: activityPlans,
                         planChanges: planChanges,
+                        matches: activityMatches,
                         starterWeek: starterWeek
                     ) { selectedTab = 3 }
                     if !todayPlans.isEmpty {
@@ -222,6 +224,11 @@ struct DashboardView: View {
             Text(todayPlanLabel(plan)).accessibilityIdentifier(AccessibilityID.todayPlannedStandingBreak)
         case .gym, .conditioning, .minimumViableSession:
             Text(todayPlanLabel(plan)).accessibilityIdentifier(AccessibilityID.todayPlannedActivity)
+        case .custom:
+            let title = plan.customTitle ?? "Custom commitment"
+            let time = plan.startDate.formatted(date: .omitted, time: .shortened)
+            Text("\(title) · \(time)")
+                .accessibilityIdentifier("biocoach.today.customCommitment")
         }
     }
 
@@ -261,6 +268,7 @@ private extension PlannedActivityKind {
         case .walk: "Walk"
         case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"
+        case .custom: "Custom commitment"
         }
     }
 }

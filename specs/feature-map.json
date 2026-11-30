@@ -108,7 +108,9 @@
         "biocoach.goal.upperBound",
         "biocoach.goal.targetStep",
         "biocoach.root.editGoalConfigurationButton",
-        "biocoach.root.goalConfigurationDoneButton"
+        "biocoach.root.goalConfigurationDoneButton",
+        "biocoach.weeklyReview.customCommitments",
+        "biocoach.today.customCommitment"
       ],
       "interactiveIDs": [
         "biocoach.root.coachButton",
@@ -178,7 +180,8 @@
             "biocoach.root.consistency",
             "biocoach.root.readiness",
             "biocoach.weeklyReview",
-            "biocoach.weeklyReview.openPlan"
+            "biocoach.weeklyReview.openPlan",
+            "biocoach.weeklyReview.customCommitments"
           ],
           "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0 and the weekly review reports saved commitments, missing evidence, pillar changes and reasons, progress, next action, and next week readiness."
         },
@@ -3606,7 +3609,16 @@
         "biocoach.preference.editor",
         "biocoach.preference.save",
         "biocoach.preference.undo",
-        "biocoach.preference.status"
+        "biocoach.preference.status",
+        "biocoach.customCommitment.title",
+        "biocoach.customCommitment.criteria",
+        "biocoach.customCommitment.frequency",
+        "biocoach.customCommitment.schedule",
+        "biocoach.customCommitment.updateFuture",
+        "biocoach.customCommitment.occurrence",
+        "biocoach.customCommitment.confirm",
+        "biocoach.customCommitment.reschedule",
+        "biocoach.customCommitment.confirmed"
       ],
       "interactiveIDs": [
         "biocoach.starterWeek.start",
@@ -3636,7 +3648,11 @@
         "biocoach.calendar.pauseConfirm",
         "biocoach.calendar.pauseDismiss",
         "biocoach.preference.editor",
-        "biocoach.preference.save"
+        "biocoach.preference.save",
+        "biocoach.customCommitment.schedule",
+        "biocoach.customCommitment.updateFuture",
+        "biocoach.customCommitment.confirm",
+        "biocoach.customCommitment.reschedule"
       ],
       "states": [
         {
@@ -3651,7 +3667,11 @@
             "biocoach.calendar.liftPriority",
             "biocoach.preference.explanation",
             "biocoach.preference.editor",
-            "biocoach.preference.save"
+            "biocoach.preference.save",
+            "biocoach.customCommitment.title",
+            "biocoach.customCommitment.criteria",
+            "biocoach.customCommitment.frequency",
+            "biocoach.customCommitment.schedule"
           ],
           "expectation": "The planner can find a time without calendar access."
         },
@@ -3989,9 +4009,72 @@
           ],
           "expectation": "Dismissing the proposed dates leaves the active routine unchanged.",
           "isTerminal": true
+        },
+        {
+          "id": "customCommitmentScheduled",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.customCommitment.occurrence",
+            "biocoach.customCommitment.reschedule",
+            "biocoach.customCommitment.confirm",
+            "biocoach.customCommitment.updateFuture"
+          ],
+          "expectation": "Custom occurrences are scheduled inside the agreed availability and can be rescheduled individually."
+        },
+        {
+          "id": "customCommitmentConfirmed",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.customCommitment.confirmed"
+          ],
+          "expectation": "A user confirms an elapsed occurrence once, and Weekly Review reports confirmed custom adherence.",
+          "isTerminal": true
+        },
+        {
+          "id": "customCommitmentEditedProspectively",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.customCommitment.updateFuture"
+          ],
+          "expectation": "Changing custom criteria updates future occurrences while reviewed schedule, criteria, confirmations, and adherence remain unchanged."
         }
       ],
       "transitions": [
+        {
+          "id": "edit-custom-commitment-again",
+          "from": "customCommitmentEditedProspectively",
+          "action": "tap:biocoach.customCommitment.updateFuture",
+          "to": "customCommitmentEditedProspectively",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-custom-commitment-prospectively",
+          "from": "customCommitmentScheduled",
+          "action": "tap:biocoach.customCommitment.updateFuture",
+          "to": "customCommitmentEditedProspectively",
+          "isReverseState": false
+        },
+        {
+          "id": "reschedule-custom-occurrence",
+          "from": "customCommitmentScheduled",
+          "action": "tap:biocoach.customCommitment.reschedule",
+          "to": "customCommitmentScheduled",
+          "isReverseState": false
+        },
+        {
+          "id": "confirm-custom-occurrence",
+          "from": "customCommitmentScheduled",
+          "action": "tap:biocoach.customCommitment.confirm",
+          "to": "customCommitmentConfirmed",
+          "isReverseState": false
+        },
+        {
+          "id": "agree-custom-commitment",
+          "from": "empty",
+          "action": "tap:biocoach.customCommitment.schedule",
+          "to": "customCommitmentScheduled",
+          "isReverseState": false
+        },
         {
           "id": "protect-next-wind-down",
           "from": "shortNightWindDown",

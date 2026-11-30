@@ -8,6 +8,7 @@ struct WeeklyReviewSection: View {
     let snapshots: [DailyHealthSnapshot]
     let plans: [PlannedActivityBlock]
     let planChanges: [ActivityPlanChange]
+    var matches: [ActivityMatch] = []
     let starterWeek: StarterWeek?
     let openPlan: () -> Void
 
@@ -99,31 +100,8 @@ struct WeeklyReviewSection: View {
         workouts.reduce(0) { $0 + $1.sets.count }
     }
 
-    private var proteinTargetDays: Int {
-        weekSnapshots.filter { snapshot in
-            guard let nutrition = snapshot.nutrition else { return false }
-            return nutrition.proteinGrams >= nutrition.targetProteinGrams
-        }.count
-    }
-
-    private var stepGoalDays: Int {
-        weekSnapshots.filter { $0.steps >= scoringEngine.dailyStepGoal }.count
-    }
-
-    private var hardSets: Int {
-        weekSnapshots.flatMap(\.workouts).flatMap(\.sets).filter { $0.rir <= 3 }.count
-    }
-
-    private var activeDays: Int {
-        weekSnapshots.filter { $0.steps >= scoringEngine.dailyStepGoal / 2 }.count
-    }
-
-    private var checkInDays: Int {
-        weekSnapshots.filter { $0.mood != nil }.count
-    }
-
-    private var sleepDays: Int {
-        weekSnapshots.filter { $0.sleep != nil }.count
+    private var evidence: WeeklyReviewEvidenceSummary {
+        WeeklyReviewEvidenceSummary(snapshots: weekSnapshots, dailyStepGoal: scoringEngine.dailyStepGoal)
     }
 
     private var targetWorkoutsPerWeek: Int {
@@ -146,11 +124,10 @@ struct WeeklyReviewSection: View {
 
     private var missingEvidence: [String] {
         let nutritionDays = weekSnapshots.filter { $0.nutrition != nil }.count
-        let sleepDays = weekSnapshots.filter { $0.sleep != nil }.count
         let moodDays = weekSnapshots.filter { $0.mood != nil }.count
         return [
             "Nutrition: \(max(0, 7 - nutritionDays)) days missing",
-            "Sleep: \(max(0, 7 - sleepDays)) days missing",
+            "Sleep: \(max(0, 7 - evidence.sleepDays)) days missing",
             "Check-ins: \(max(0, 7 - moodDays)) days missing",
             "Steps: \(7 - weekSnapshots.filter(\.hasMeasuredSteps).count) days unmeasured",
         ]
@@ -189,6 +166,12 @@ struct WeeklyReviewSection: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text(commitmentSummary)
+                WeeklyReviewCustomCommitmentRow(
+                    plans: thisWeekPlans,
+                    matches: matches,
+                    through: week.end,
+                    calendar: calendar
+                )
                 Text("Missing evidence").font(.subheadline.bold())
                 ForEach(missingEvidence, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
                 Text("Five pillars").font(.subheadline.bold())
@@ -196,31 +179,32 @@ struct WeeklyReviewSection: View {
                     name: "Physique",
                     value: scores.physique,
                     previous: previousScores?.physique,
-                    reason: "protein met target on \(proteinTargetDays) days; \(loggedSets) sets"
+                    reason: "protein met target on \(evidence.proteinTargetDays) days; \(loggedSets) sets"
                 )
                 WeeklyReviewPillarRow(
                     name: "Longevity",
                     value: scores.longevity,
                     previous: previousScores?.longevity,
-                    reason: "step goal on \(stepGoalDays) days; sleep recorded on \(sleepDays)"
+                    reason: "step goal on \(evidence.stepGoalDays) days; "
+                        + "sleep recorded on \(evidence.sleepDays)"
                 )
                 WeeklyReviewPillarRow(
                     name: "Strength",
                     value: scores.strength,
                     previous: previousScores?.strength,
-                    reason: "\(hardSets) hard sets of \(loggedSets)"
+                    reason: "\(evidence.hardSets) hard sets of \(loggedSets)"
                 )
                 WeeklyReviewPillarRow(
                     name: "Consistency",
                     value: scores.consistency,
                     previous: previousScores?.consistency,
-                    reason: "\(workouts.count) workouts; \(activeDays) active days"
+                    reason: "\(workouts.count) workouts; \(evidence.activeDays) active days"
                 )
                 WeeklyReviewPillarRow(
                     name: "Readiness & Mind",
                     value: scores.readiness,
                     previous: previousScores?.readiness,
-                    reason: "\(checkInDays) check-ins; \(sleepDays) sleep records"
+                    reason: "\(evidence.checkInDays) check-ins; \(evidence.sleepDays) sleep records"
                 )
                 Text("Next action: \(action)").font(.subheadline)
                 if nextWeekPlans.isEmpty == false {
@@ -235,6 +219,12 @@ struct WeeklyReviewSection: View {
             } else {
                 Text("A weekly review will appear when this week's health or training evidence is available.")
                     .foregroundStyle(.secondary)
+                WeeklyReviewCustomCommitmentRow(
+                    plans: thisWeekPlans,
+                    matches: matches,
+                    through: week?.end ?? Date(),
+                    calendar: calendar
+                )
                 Button("Prepare next week", action: openPlan)
                     .accessibilityIdentifier(AccessibilityID.weeklyReviewOpenPlan)
             }

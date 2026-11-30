@@ -58,6 +58,7 @@ struct CalendarWindowPlanningSection: View {
                 case .walk: 1800
                 case .standingBreak: 300
                 case .minimumViableSession: 900
+                case .custom: 1800
                 }
                 Task { await planner.find(start: start, end: end, duration: duration) }
             }
@@ -138,6 +139,7 @@ private extension PlannedActivityKind {
         case .walk: "Walk"
         case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"
+        case .custom: "Custom commitment"
         }
     }
 }

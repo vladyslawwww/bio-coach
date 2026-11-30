@@ -6,6 +6,7 @@ struct CalendarPlanListSection: View {
     @ObservedObject var planner: CalendarPlanner
     let availability: DateInterval
     let workouts: [WorkoutSession]
+    @Binding var matches: [ActivityMatch]
 
     var body: some View {
         Section("Planned blocks") {
@@ -15,6 +16,9 @@ struct CalendarPlanListSection: View {
             ForEach(planner.plans) { plan in
                 VStack(alignment: .leading, spacing: 4) {
                     planTitle(plan)
+                    if let criteria = plan.customCriteria {
+                        Text("Criteria: \(criteria)").font(.footnote)
+                    }
                     Text(plan.startDate, format: .dateTime)
                     Text(planSubtitle(plan)).foregroundStyle(.secondary)
                     if let reason = planner.overlapReasons[plan.id] {
@@ -27,6 +31,15 @@ struct CalendarPlanListSection: View {
                                 .foregroundStyle(.secondary)
                                 .accessibilityIdentifier(AccessibilityID.calendarOverlap)
                         }
+                    }
+                }
+                if plan.activityKind == .custom, plan.endDate <= Date() {
+                    if isConfirmed(plan) {
+                        Text("Confirmed")
+                            .accessibilityIdentifier("biocoach.customCommitment.confirmed")
+                    } else {
+                        Button("Confirm complete") { confirm(plan) }
+                            .accessibilityIdentifier("biocoach.customCommitment.confirm")
                     }
                 }
                 if planner.overlappingPlanIDs.contains(plan.id) {
@@ -56,6 +69,7 @@ struct CalendarPlanListSection: View {
                 Button("Move +30 min") {
                     Task { await planner.reschedule(plan, by: 1800) }
                 }
+                .accessibilityIdentifier("biocoach.customCommitment.reschedule")
                 Button("Delete plan", role: .destructive) { Task { await planner.delete(plan) } }
                     .accessibilityIdentifier(AccessibilityID.calendarDelete)
             }
@@ -86,6 +100,9 @@ struct CalendarPlanListSection: View {
         case .gym, .conditioning, .minimumViableSession:
             Text(plan.activityKind.displayTitle).font(.headline)
                 .accessibilityIdentifier("biocoach.calendar.plannedActivity")
+        case .custom:
+            Text(plan.customTitle ?? "Custom commitment").font(.headline)
+                .accessibilityIdentifier("biocoach.customCommitment.occurrence")
         }
     }
 
@@ -119,6 +136,25 @@ struct CalendarPlanListSection: View {
                 .accessibilityIdentifier(AccessibilityID.calendarRecoveryRest)
         }
     }
+
+    private func isConfirmed(_ plan: PlannedActivityBlock) -> Bool {
+        matches.contains { match in
+            if case let .matched(planID) = match.outcome {
+                return planID == plan.id
+            }
+            return false
+        }
+    }
+
+    private func confirm(_ plan: PlannedActivityBlock) {
+        guard !isConfirmed(plan) else { return }
+        matches.append(ActivityMatch(
+            id: plan.id,
+            activityID: plan.id,
+            source: .manualEntry,
+            outcome: .matched(planID: plan.id)
+        ))
+    }
 }
 
 private extension PlannedActivityKind {
@@ -129,6 +165,7 @@ private extension PlannedActivityKind {
         case .walk: "Walk"
         case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"
+        case .custom: "Custom commitment"
         }
     }
 }

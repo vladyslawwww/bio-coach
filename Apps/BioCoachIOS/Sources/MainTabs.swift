@@ -15,11 +15,12 @@ struct ContentView: View {
     @AppStorage(RecoveryReminderNotificationController.discreetPreviewPreferenceKey)
     private var discreetRecoveryPreviews = false
     @State private var scenario: AppLaunchScenario
-    @State private var health: HealthStore
+    @State var health: HealthStore
     @State private var wellness: WellnessRoutineStore
     @State private var workouts: [WorkoutSession] = []
-    @State private var planChanges: [ActivityPlanChange] = []
-    @State private var savedPlans: [PlannedActivityBlock] = []
+    @State var planChanges: [ActivityPlanChange] = []
+    @State var savedPlans: [PlannedActivityBlock] = []
+    @State var activityMatches: [ActivityMatch] = []
     @State private var reminderModel = RecoveryReminderViewModel()
     private let starterWeek: StarterWeek?
     @State var selectedTab: Int
@@ -27,7 +28,7 @@ struct ContentView: View {
     @State private var hasLoadedWidgetInputs = false
     @State private var workoutRefreshGeneration = 0
     private let loadsDeviceWorkouts: Bool
-    private let planRepository: any ActivityPlanStoring
+    let planRepository: any ActivityPlanStoring
     private let initialActivityPlans: [PlannedActivityBlock]
     private let calendarSource: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)?
     init(
@@ -208,6 +209,7 @@ private extension ContentView {
             activityPlans: savedPlans,
             todayPlans: todaysPlans,
             planChanges: planChanges,
+            activityMatches: activityMatches,
             canUndoPlanChange: canUndoPlanChange,
             onUndoPlanChange: undoPlanChange,
             wellnessStore: wellness,
@@ -283,15 +285,6 @@ private extension ContentView {
         } catch {
             guard generation == workoutRefreshGeneration else { return }
             health.bannerMessage = "Could not load saved workouts."
-        }
-    }
-
-    private func refreshPlanChanges() async {
-        do {
-            planChanges = try await planRepository.fetchChanges()
-            savedPlans = try await planRepository.fetchAll()
-        } catch {
-            health.bannerMessage = "Could not load saved plan changes."
         }
     }
 

@@ -37,7 +37,7 @@ extension CalendarPlanner {
                 occupied: occupied,
                 weeks: weeks
             )
-            try await persistConditioningPlans(additions)
+            try await persistNewPlans(additions)
             return conditioningScheduleSummary(additions.count)
         }
     }
@@ -78,18 +78,6 @@ extension CalendarPlanner {
             occupied += intervals
         }
         return additions
-    }
-
-    private func persistConditioningPlans(_ plans: [PlannedActivityBlock]) async throws {
-        try await withRollback {
-            for plan in plans {
-                try await repository.insert(plan)
-            }
-        } rollback: { [repository] in
-            for plan in plans {
-                try await repository.delete(id: plan.id)
-            }
-        }
     }
 
     private func conditioningIsScheduled(
@@ -225,7 +213,39 @@ extension CalendarPlanner {
     }
 
     func reschedule(_ plan: PlannedActivityBlock, by offset: TimeInterval) async {
+        if plan.activityKind == .custom {
+            let updated = plan.rescheduled(by: offset)
+            guard customOccurrenceFitsAvailability(updated) else {
+                message = "Move this occurrence to a time inside the agreed availability window."
+                return
+            }
+            await write(failureMessage: "Could not reschedule the commitment.") {
+                let change = ActivityPlanChange(
+                    planID: plan.id,
+                    before: plan,
+                    after: updated,
+                    reason: "Rescheduled the custom commitment occurrence.",
+                    changedAt: Date()
+                )
+                _ = try await repository.apply(change)
+                return "Rescheduled commitment occurrence. Its confirmation and earlier review stay recorded."
+            }
+            return
+        }
         await edit(plan, to: plan.rescheduled(by: offset), success: "Rescheduled plan.")
+    }
+
+    private func customOccurrenceFitsAvailability(_ plan: PlannedActivityBlock) -> Bool {
+        guard
+            let availabilityStart = plan.customAvailabilityStartMinute,
+            let availabilityEnd = plan.customAvailabilityEndMinute,
+            Calendar.current.isDate(plan.startDate, inSameDayAs: plan.endDate)
+        else { return false }
+        let start = Calendar.current.dateComponents([.hour, .minute], from: plan.startDate)
+        let end = Calendar.current.dateComponents([.hour, .minute], from: plan.endDate)
+        let startMinute = (start.hour ?? 0) * 60 + (start.minute ?? 0)
+        let endMinute = (end.hour ?? 0) * 60 + (end.minute ?? 0)
+        return startMinute >= availabilityStart && endMinute <= availabilityEnd
     }
 
     func delete(_ plan: PlannedActivityBlock) async {

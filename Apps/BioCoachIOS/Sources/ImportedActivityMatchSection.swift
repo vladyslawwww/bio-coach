@@ -136,6 +136,7 @@ private extension PlannedActivityKind {
         case .walk: "Walk"
         case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"
+        case .custom: "Custom commitment"
         }
     }
 }

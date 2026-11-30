@@ -60,6 +60,7 @@ public enum PlannedActivityKind: String, Codable, Equatable, Sendable, CaseItera
     case walk
     case standingBreak
     case minimumViableSession
+    case custom
 }
 
 /// A scheduled block of activity placed into a calendar day.
@@ -74,6 +75,11 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
     public let targetCalendarId: String?
     public let reservationKey: String?
     public let createdAt: Date
+    public let customCommitmentID: UUID?
+    public let customTitle: String?
+    public let customCriteria: String?
+    public let customAvailabilityStartMinute: Int?
+    public let customAvailabilityEndMinute: Int?
 
     public init(
         id: UUID = UUID(),
@@ -83,7 +89,12 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         calendarEventId: String? = nil,
         targetCalendarId: String? = nil,
         reservationKey: String? = nil,
-        createdAt: Date = Date(timeIntervalSince1970: 0)
+        createdAt: Date = Date(timeIntervalSince1970: 0),
+        customCommitmentID: UUID? = nil,
+        customTitle: String? = nil,
+        customCriteria: String? = nil,
+        customAvailabilityStartMinute: Int? = nil,
+        customAvailabilityEndMinute: Int? = nil
     ) {
         self.id = id
         self.activityKind = activityKind
@@ -93,6 +104,11 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         self.targetCalendarId = targetCalendarId
         self.reservationKey = reservationKey
         self.createdAt = createdAt
+        self.customCommitmentID = customCommitmentID
+        self.customTitle = customTitle
+        self.customCriteria = customCriteria
+        self.customAvailabilityStartMinute = customAvailabilityStartMinute
+        self.customAvailabilityEndMinute = customAvailabilityEndMinute
     }
 
     public var durationMinutes: Int {
@@ -110,6 +126,7 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         case .walk: "Bio-Coach: NEAT Walk"
         case .standingBreak: "Bio-Coach: Standing Break"
         case .minimumViableSession: "Bio-Coach: 15-min MVS"
+        case .custom: "Bio-Coach: \(customTitle ?? "Custom commitment")"
         }
     }
 
@@ -122,7 +139,12 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
             calendarEventId: calendarEventId,
             targetCalendarId: targetCalendarId,
             reservationKey: reservationKey,
-            createdAt: createdAt
+            createdAt: createdAt,
+            customCommitmentID: customCommitmentID,
+            customTitle: customTitle,
+            customCriteria: customCriteria,
+            customAvailabilityStartMinute: customAvailabilityStartMinute,
+            customAvailabilityEndMinute: customAvailabilityEndMinute
         )
     }
 
@@ -135,7 +157,12 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
             calendarEventId: calendarEventId,
             targetCalendarId: targetCalendarId,
             reservationKey: reservationKey,
-            createdAt: createdAt
+            createdAt: createdAt,
+            customCommitmentID: customCommitmentID,
+            customTitle: customTitle,
+            customCriteria: customCriteria,
+            customAvailabilityStartMinute: customAvailabilityStartMinute,
+            customAvailabilityEndMinute: customAvailabilityEndMinute
         )
     }
 
@@ -148,7 +175,12 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
             calendarEventId: eventId,
             targetCalendarId: calendarId,
             reservationKey: reservationKey,
-            createdAt: createdAt
+            createdAt: createdAt,
+            customCommitmentID: customCommitmentID,
+            customTitle: customTitle,
+            customCriteria: customCriteria,
+            customAvailabilityStartMinute: customAvailabilityStartMinute,
+            customAvailabilityEndMinute: customAvailabilityEndMinute
         )
     }
 }

@@ -67,6 +67,28 @@ struct SupplementProposalPersistenceTests {
         #expect(rejected.dismissedSupplementProposalKeys?.contains(proposal.evidenceKey) == true)
     }
 
+    @Test("Replacing a schedule clears the proposal made for the previous schedule")
+    func replacingScheduleClearsPendingProposal() async throws {
+        let repository = WellnessRoutineRepository(file: nil)
+        let calendar = Self.calendar()
+        let current = try Self.schedule(id: "A0000000-0000-0000-0000-000000000005")
+        let replacement = try Self.schedule(id: "A0000000-0000-0000-0000-000000000006")
+        let candidate = try SupplementRoutineProposalDetector.proposal(
+            schedule: current,
+            logs: Self.logs(for: current, calendar: calendar),
+            createdAt: Self.date(day: 4, hour: 12, calendar: calendar),
+            calendar: calendar
+        )
+        let proposal = try #require(candidate)
+        try await repository.saveSupplementSchedule(current)
+        try await repository.propose(proposal)
+        try await repository.saveSupplementSchedule(replacement)
+
+        let snapshot = try await repository.snapshot()
+        #expect(snapshot.activeSupplementSchedule == replacement)
+        #expect(snapshot.pendingProposal == nil)
+    }
+
     private static func schedule(id: String) throws -> SupplementSchedule {
         try SupplementSchedule(
             id: UUID(uuidString: id) ?? UUID(),

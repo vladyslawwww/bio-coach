@@ -20,7 +20,7 @@ public extension WellnessRoutineRepository {
         try write(WellnessRoutineSnapshot(
             waterRoutine: current.waterRoutine,
             activeSupplementSchedule: schedule,
-            pendingProposal: current.pendingProposal,
+            pendingProposal: schedule == current.activeSupplementSchedule ? current.pendingProposal : nil,
             waterLogs: current.waterLogs,
             supplementLogs: current.supplementLogs,
             pendingPauseProposal: current.pendingPauseProposal,

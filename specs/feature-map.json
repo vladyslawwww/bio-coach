@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training membership lookup privacy, evidence resolution, booking-link trust, and handoff states are covered by synthetic AC-1 tests.",
+  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests.",
   "requiredBaselineStates": [
     "empty",
     "populated",
@@ -686,10 +686,15 @@
         "biocoach.training.machineUndoDefault",
         "biocoach.training.machineEditor",
         "biocoach.training.machineAddButton",
-        "biocoach.training.publicLookupEndpoint",
+        "biocoach.training.publicSourceURL",
         "biocoach.training.verifyMembershipsButton",
+        "biocoach.training.saveMembershipEvidenceButton",
         "biocoach.training.membershipEligibilityResult",
         "biocoach.training.membershipEvidenceLink",
+        "biocoach.training.evidenceEligibilityPicker",
+        "biocoach.training.removeMembershipEvidenceButton",
+        "biocoach.training.bookingActivityPicker",
+        "biocoach.training.publicSearchBrowser",
         "biocoach.training.venueBookingLink",
         "biocoach.training.venueBookingStatus",
         "biocoach.training.confirmVenueBookingButton"
@@ -737,6 +742,10 @@
         "biocoach.training.machineUndoDefault",
         "biocoach.training.machineAddButton",
         "biocoach.training.verifyMembershipsButton",
+        "biocoach.training.saveMembershipEvidenceButton",
+        "biocoach.training.evidenceEligibilityPicker",
+        "biocoach.training.removeMembershipEvidenceButton",
+        "biocoach.training.bookingActivityPicker",
         "biocoach.training.confirmVenueBookingButton"
       ],
       "states": [
@@ -786,19 +795,34 @@
             "biocoach.training.venueEquipmentCategoryPicker",
             "biocoach.training.venuePreferencesSaveButton",
             "biocoach.training.machineAddButton",
-            "biocoach.training.publicLookupEndpoint",
-            "biocoach.training.verifyMembershipsButton"
+            "biocoach.training.publicSourceURL",
+            "biocoach.training.verifyMembershipsButton",
+            "biocoach.training.evidenceEligibilityPicker",
+            "biocoach.training.saveMembershipEvidenceButton"
           ],
-          "expectation": "Two memberships and venues can be configured with per-membership eligibility explicitly eligible, ineligible, or unknown. A configured public HTTPS endpoint receives only the venue and membership names."
+          "expectation": "Two memberships and venues can be configured locally. The public search route uses only venue and membership names; a user-reviewed HTTPS source and excerpt support each eligibility claim."
+        },
+        {
+          "id": "publicMembershipSearch",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.publicSearchBrowser"
+          ],
+          "isTerminal": true,
+          "expectation": "Safari Services shows a public search for the configured venue and membership. No health, calendar, photo, or private coach context is sent."
         },
         {
           "id": "membershipEvidenceResults",
           "scenario": null,
           "expectedVisible": [
-            "biocoach.training.publicLookupEndpoint",
+            "biocoach.training.publicSourceURL",
             "biocoach.training.verifyMembershipsButton",
+            "biocoach.training.saveMembershipEvidenceButton",
             "biocoach.training.membershipEligibilityResult",
             "biocoach.training.membershipEvidenceLink",
+            "biocoach.training.evidenceEligibilityPicker",
+            "biocoach.training.removeMembershipEvidenceButton",
+            "biocoach.training.bookingActivityPicker",
             "biocoach.training.venueBookingLink",
             "biocoach.training.venueBookingStatus",
             "biocoach.training.confirmVenueBookingButton"
@@ -809,13 +833,18 @@
           "id": "venueBookingConfirmed",
           "scenario": null,
           "expectedVisible": [
+            "biocoach.training.publicSourceURL",
             "biocoach.training.verifyMembershipsButton",
+            "biocoach.training.saveMembershipEvidenceButton",
             "biocoach.training.membershipEligibilityResult",
             "biocoach.training.membershipEvidenceLink",
+            "biocoach.training.evidenceEligibilityPicker",
+            "biocoach.training.removeMembershipEvidenceButton",
+            "biocoach.training.bookingActivityPicker",
             "biocoach.training.venueBookingLink",
             "biocoach.training.venueBookingStatus"
           ],
-          "expectation": "The booking status changes only after the user confirms completing the venue reservation."
+          "expectation": "The confirmed booking remains stored for its venue, activity, and membership identity after the preferences screen is reopened."
         },
         {
           "id": "configuredVenues",
@@ -1638,9 +1667,58 @@
           "isReverseState": false
         },
         {
+          "id": "select-public-evidence-claim",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.evidenceEligibilityPicker",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
           "id": "verify-public-membership-evidence",
           "from": "venuePreferencesReady",
           "action": "tap:biocoach.training.verifyMembershipsButton",
+          "to": "publicMembershipSearch",
+          "isReverseState": false
+        },
+        {
+          "id": "dismiss-public-membership-search",
+          "from": "publicMembershipSearch",
+          "action": "dismiss:public-search",
+          "to": "venuePreferencesReady",
+          "isReverseState": true
+        },
+        {
+          "id": "save-public-membership-evidence",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.saveMembershipEvidenceButton",
+          "to": "membershipEvidenceResults",
+          "isReverseState": false
+        },
+        {
+          "id": "save-another-membership-source",
+          "from": "membershipEvidenceResults",
+          "action": "tap:biocoach.training.saveMembershipEvidenceButton",
+          "to": "membershipEvidenceResults",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-evidence-claim",
+          "from": "membershipEvidenceResults",
+          "action": "tap:biocoach.training.evidenceEligibilityPicker",
+          "to": "membershipEvidenceResults",
+          "isReverseState": false
+        },
+        {
+          "id": "remove-reviewed-membership-source",
+          "from": "membershipEvidenceResults",
+          "action": "tap:biocoach.training.removeMembershipEvidenceButton",
+          "to": "venuePreferencesReady",
+          "isReverseState": true
+        },
+        {
+          "id": "select-booking-activity",
+          "from": "membershipEvidenceResults",
+          "action": "tap:biocoach.training.bookingActivityPicker",
           "to": "membershipEvidenceResults",
           "isReverseState": false
         },
@@ -1655,13 +1733,41 @@
           "id": "verify-memberships-again",
           "from": "membershipEvidenceResults",
           "action": "tap:biocoach.training.verifyMembershipsButton",
-          "to": "membershipEvidenceResults",
+          "to": "publicMembershipSearch",
           "isReverseState": false
         },
         {
           "id": "refresh-booking-evidence",
           "from": "venueBookingConfirmed",
           "action": "tap:biocoach.training.verifyMembershipsButton",
+          "to": "publicMembershipSearch",
+          "isReverseState": false
+        },
+        {
+          "id": "save-evidence-after-confirmation",
+          "from": "venueBookingConfirmed",
+          "action": "tap:biocoach.training.saveMembershipEvidenceButton",
+          "to": "membershipEvidenceResults",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-confirmed-evidence-claim",
+          "from": "venueBookingConfirmed",
+          "action": "tap:biocoach.training.evidenceEligibilityPicker",
+          "to": "membershipEvidenceResults",
+          "isReverseState": false
+        },
+        {
+          "id": "remove-confirmed-evidence",
+          "from": "venueBookingConfirmed",
+          "action": "tap:biocoach.training.removeMembershipEvidenceButton",
+          "to": "venuePreferencesReady",
+          "isReverseState": true
+        },
+        {
+          "id": "change-confirmed-booking-activity",
+          "from": "venueBookingConfirmed",
+          "action": "tap:biocoach.training.bookingActivityPicker",
           "to": "membershipEvidenceResults",
           "isReverseState": false
         },

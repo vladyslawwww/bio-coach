@@ -203,4 +203,6 @@ public enum DomainValidationError: Error, Equatable, Sendable {
     case invalidMeasurementSchedule
     case invalidBodyMeasurement
     case invalidMeasurementSelection
+    case invalidMembershipEvidence
+    case invalidVenueBookingIdentity
 }

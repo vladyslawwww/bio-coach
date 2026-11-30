@@ -80,7 +80,13 @@
         "ActivityKit",
         "Charts",
         "AppIntents",
-        "OSLog", "FoundationModels", "Security", "UniformTypeIdentifiers", "PhotosUI"],
+        "OSLog",
+        "FoundationModels",
+        "Security",
+        "UniformTypeIdentifiers",
+        "PhotosUI",
+        "SafariServices"
+      ],
       "requiresUnitTests": false
     },
     "BioCoachWatch": {

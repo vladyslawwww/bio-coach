@@ -227,6 +227,8 @@ public final class TrainingSessionCoordinator {
              .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal,
              .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection:
             return "Check the routine details and try again."
+        case .invalidMembershipEvidence, .invalidVenueBookingIdentity:
+            return "Check the public source and booking details and try again."
         }
     }
 

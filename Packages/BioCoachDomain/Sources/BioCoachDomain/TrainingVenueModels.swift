@@ -29,8 +29,10 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
     public var equipment: [String]
     public var equipmentCategory: TrainingEquipment?
     public var eligibilityByMembershipID: [String: VenueMembershipEligibility]
-    /// Optional HTTPS public evidence endpoint; only venue and membership names are sent.
-    public var publicMembershipLookupEndpoint: String?
+    /// Public sources a user reviewed, grouped by the configured membership ID.
+    public var membershipEvidenceByMembershipID: [String: [VenueMembershipEvidence]]?
+    /// Durable booking handoffs associated with stable venue/activity/membership identities.
+    public var bookingHandoffs: [VenueBookingHandoff]?
     /// Stable local equipment identities; optional so older preference files still decode.
     public var machines: [GymMachineProfile]?
     public var swapPreferences: [GymMachineSwapPreference]?
@@ -41,7 +43,8 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
         equipment: [String] = [],
         equipmentCategory: TrainingEquipment? = nil,
         eligibilityByMembershipID: [String: VenueMembershipEligibility] = [:],
-        publicMembershipLookupEndpoint: String? = nil,
+        membershipEvidenceByMembershipID: [String: [VenueMembershipEvidence]]? = nil,
+        bookingHandoffs: [VenueBookingHandoff]? = nil,
         machines: [GymMachineProfile] = [],
         swapPreferences: [GymMachineSwapPreference] = []
     ) {
@@ -52,9 +55,39 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
             .filter { !$0.isEmpty }
         self.equipmentCategory = equipmentCategory
         self.eligibilityByMembershipID = eligibilityByMembershipID
-        self.publicMembershipLookupEndpoint = publicMembershipLookupEndpoint
+        self.membershipEvidenceByMembershipID = membershipEvidenceByMembershipID
+        self.bookingHandoffs = bookingHandoffs
         self.machines = machines
         self.swapPreferences = swapPreferences
+    }
+
+    public func membershipEvidenceAssessment(for membershipID: String) -> VenueMembershipEvidenceAssessment {
+        VenueMembershipEvidenceAssessment(evidence: membershipEvidenceByMembershipID?[membershipID] ?? [])
+    }
+
+    public mutating func removeMembershipEvidence(membershipID: String, at index: Int) {
+        guard
+            var records = membershipEvidenceByMembershipID,
+            records[membershipID]?.indices.contains(index) == true else { return }
+        records[membershipID]?.remove(at: index)
+        membershipEvidenceByMembershipID = records
+        eligibilityByMembershipID[membershipID] = membershipEvidenceAssessment(
+            for: membershipID
+        ).eligibility
+    }
+
+    public mutating func saveBookingHandoff(_ handoff: VenueBookingHandoff) throws {
+        guard handoff.identity.venueID == id else {
+            throw DomainValidationError.invalidVenueBookingIdentity
+        }
+        var handoffs = bookingHandoffs ?? []
+        handoffs.removeAll { $0.identity == handoff.identity }
+        handoffs.append(handoff)
+        bookingHandoffs = handoffs
+    }
+
+    public mutating func removeBookingHandoff(identity: VenueBookingIdentity) {
+        bookingHandoffs?.removeAll { $0.identity == identity }
     }
 }
 

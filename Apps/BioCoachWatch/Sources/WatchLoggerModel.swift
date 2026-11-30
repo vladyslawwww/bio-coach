@@ -159,6 +159,8 @@ final class WatchLoggerModel {
              .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal,
              .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection:
             "Check the routine details and try again."
+        case .invalidMembershipEvidence, .invalidVenueBookingIdentity:
+            "Check the venue details and try again."
         }
     }
 }

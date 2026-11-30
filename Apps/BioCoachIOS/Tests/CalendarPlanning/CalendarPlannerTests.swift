@@ -268,7 +268,7 @@ struct CalendarPlannerTests {
     }
 }
 
-private actor FailingPlanStore: ActivityPlanStoring {
+actor FailingPlanStore: ActivityPlanStoring {
     private let repository = ActivityPlanRepository(file: nil)
     private var writesUntilFailure: Int?
 
@@ -311,6 +311,21 @@ private actor FailingPlanStore: ActivityPlanStoring {
     func undo(changeID: UUID, changedAt: Date, undoID: UUID) async throws -> ActivityPlanChange {
         try checkWrite()
         return try await repository.undo(changeID: changeID, changedAt: changedAt, undoID: undoID)
+    }
+
+    func undo(
+        changeID: UUID,
+        changedAt: Date,
+        undoID: UUID,
+        restoring plan: PlannedActivityBlock?
+    ) async throws -> ActivityPlanChange {
+        try checkWrite()
+        return try await repository.undo(
+            changeID: changeID,
+            changedAt: changedAt,
+            undoID: undoID,
+            restoring: plan
+        )
     }
 
     private func checkWrite() throws {

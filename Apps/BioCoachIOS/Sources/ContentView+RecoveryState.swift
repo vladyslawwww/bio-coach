@@ -40,13 +40,17 @@ extension ContentView {
 
     func undoPlanChange(_ change: ActivityPlanChange) {
         Task {
-            do {
-                _ = try await planRepository.undo(changeID: change.id, changedAt: Date(), undoID: UUID())
-                await refreshPlanChanges()
-            } catch {
-                health.bannerMessage = "This plan changed again, so the undo is no longer current."
-                await refreshPlanChanges()
+            let planner = CalendarPlanner(
+                persists: scenario != .missedSessionRecovery,
+                startsOffline: scenario == .missedSessionRecovery,
+                repository: planRepository,
+                source: calendarSource
+            )
+            await planner.undoRecovery(change)
+            if planner.message != "Undid the latest plan change." {
+                health.bannerMessage = planner.message
             }
+            await refreshPlanChanges()
         }
     }
 

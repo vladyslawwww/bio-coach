@@ -14,6 +14,12 @@ protocol ActivityPlanStoring: Sendable {
     func delete(id: UUID) async throws
     func apply(_ change: ActivityPlanChange) async throws -> ActivityPlanChange
     func undo(changeID: UUID, changedAt: Date, undoID: UUID) async throws -> ActivityPlanChange
+    func undo(
+        changeID: UUID,
+        changedAt: Date,
+        undoID: UUID,
+        restoring plan: PlannedActivityBlock?
+    ) async throws -> ActivityPlanChange
 }
 
 extension ActivityPlanRepository: ActivityPlanStoring {}

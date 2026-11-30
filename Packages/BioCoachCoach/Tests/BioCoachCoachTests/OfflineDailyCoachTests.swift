@@ -4,6 +4,68 @@ import Testing
 
 @Suite("Offline daily coach")
 struct OfflineDailyCoachTests {
+    @Test("AC-1: Late Fitatu evidence amends the review without alerting when the next action stays the same")
+    func lateNutritionWithoutRecommendationChangeDoesNotAlert() {
+        let result = WeeklyReviewCorrection.evaluate(
+            reviewID: "2026-W48",
+            previousRecommendation: "Choose a workout time.",
+            updatedRecommendation: "Choose a workout time.",
+            context: WeeklyReviewCorrection.Context(
+                hasLateFitatuEvidence: true,
+                notificationsAuthorized: true,
+                previouslyAlertedReviewIDs: []
+            )
+        )
+
+        #expect(result.isAmended)
+        #expect(!result.shouldAlert)
+    }
+
+    @Test("AC-1: Late Fitatu evidence alerts once when the next action changes and permission exists")
+    func lateNutritionWithRecommendationChangeAlertsOnce() {
+        let first = WeeklyReviewCorrection.evaluate(
+            reviewID: "2026-W48",
+            previousRecommendation: "Choose a workout time.",
+            updatedRecommendation: "Pick a 15-minute Minimum Viable Session for today.",
+            context: WeeklyReviewCorrection.Context(
+                hasLateFitatuEvidence: true,
+                notificationsAuthorized: true,
+                previouslyAlertedReviewIDs: []
+            )
+        )
+        let repeated = WeeklyReviewCorrection.evaluate(
+            reviewID: "2026-W48",
+            previousRecommendation: "Choose a workout time.",
+            updatedRecommendation: "Pick a 15-minute Minimum Viable Session for today.",
+            context: WeeklyReviewCorrection.Context(
+                hasLateFitatuEvidence: true,
+                notificationsAuthorized: true,
+                previouslyAlertedReviewIDs: ["2026-W48"]
+            )
+        )
+
+        #expect(first.isAmended)
+        #expect(first.shouldAlert)
+        #expect(!repeated.shouldAlert)
+    }
+
+    @Test("AC-1: A changed recommendation does not alert without notification permission")
+    func changedRecommendationRespectsPermission() {
+        let result = WeeklyReviewCorrection.evaluate(
+            reviewID: "2026-W48",
+            previousRecommendation: "Choose a workout time.",
+            updatedRecommendation: "Pick a 15-minute Minimum Viable Session for today.",
+            context: WeeklyReviewCorrection.Context(
+                hasLateFitatuEvidence: true,
+                notificationsAuthorized: false,
+                previouslyAlertedReviewIDs: []
+            )
+        )
+
+        #expect(result.isAmended)
+        #expect(!result.shouldAlert)
+    }
+
     @Test("AC-1: Empty history suggests a check-in")
     func startsWithCheckIn() {
         #expect(OfflineDailyCoach().brief(scores: nil).oneNextAction == "Log how you feel today.")

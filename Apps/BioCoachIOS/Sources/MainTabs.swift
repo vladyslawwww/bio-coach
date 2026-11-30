@@ -209,6 +209,7 @@ private extension ContentView {
             selectedTab: $selectedTab,
             snapshots: snapshots,
             starterWeek: starterWeek,
+            activityPlans: savedPlans,
             todayPlans: todaysPlans,
             planChanges: planChanges,
             canUndoPlanChange: canUndoPlanChange,

@@ -75,6 +75,8 @@ enum AccessibilityID {
     static let todayPlannedWalk = "biocoach.today.plannedWalk"
     static let todayPlannedStandingBreak = "biocoach.today.plannedStandingBreak"
     static let todayOpenPlan = "biocoach.today.openPlan"
+    static let weeklyReview = "biocoach.weeklyReview"
+    static let weeklyReviewOpenPlan = "biocoach.weeklyReview.openPlan"
     static let wellnessWaterQuickLog = "biocoach.wellness.waterQuickLog"
     static let wellnessSupplementQuickLog = "biocoach.wellness.supplementQuickLog"
     static let wellnessEditRoutines = "biocoach.wellness.editRoutines"

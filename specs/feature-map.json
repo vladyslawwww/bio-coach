@@ -46,6 +46,8 @@
         "biocoach.today.plannedWalk",
         "biocoach.today.plannedStandingBreak",
         "biocoach.today.openPlan",
+        "biocoach.weeklyReview",
+        "biocoach.weeklyReview.openPlan",
         "biocoach.wellness.waterQuickLog",
         "biocoach.wellness.supplementQuickLog",
         "biocoach.wellness.editRoutines",
@@ -90,6 +92,7 @@
         "biocoach.root.trainingLink",
         "biocoach.root.calendarLink",
         "biocoach.today.openPlan",
+        "biocoach.weeklyReview.openPlan",
         "biocoach.wellness.waterQuickLog",
         "biocoach.wellness.supplementQuickLog",
         "biocoach.wellness.editRoutines",
@@ -129,9 +132,11 @@
             "biocoach.root.longevity",
             "biocoach.root.strength",
             "biocoach.root.consistency",
-            "biocoach.root.readiness"
+            "biocoach.root.readiness",
+            "biocoach.weeklyReview",
+            "biocoach.weeklyReview.openPlan"
           ],
-          "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0."
+          "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0 and the weekly review reports saved commitments, missing evidence, pillar changes and reasons, progress, next action, and next week readiness."
         },
         {
           "id": "todayPlan",
@@ -563,6 +568,13 @@
           "id": "open-calendar",
           "from": "empty",
           "action": "tap:biocoach.root.calendarLink",
+          "to": "calendarOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "open-weekly-review-plan",
+          "from": "populated",
+          "action": "tap:biocoach.weeklyReview.openPlan",
           "to": "calendarOpened",
           "isReverseState": false
         },

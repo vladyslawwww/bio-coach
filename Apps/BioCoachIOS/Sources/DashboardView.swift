@@ -9,6 +9,7 @@ struct DashboardView: View {
     @Binding var selectedTab: Int
     let snapshots: [DailyHealthSnapshot]
     let starterWeek: StarterWeek?
+    let activityPlans: [PlannedActivityBlock]
     let todayPlans: [PlannedActivityBlock]
     let planChanges: [ActivityPlanChange]
     let canUndoPlanChange: Bool
@@ -46,6 +47,12 @@ struct DashboardView: View {
                     actionControls
                     wellnessQuickActions
                     RecoveryReminderActionsSection(presentation: recoveryActions)
+                    WeeklyReviewSection(
+                        snapshots: snapshots,
+                        plans: activityPlans,
+                        planChanges: planChanges,
+                        starterWeek: starterWeek
+                    ) { selectedTab = 3 }
                     if !todayPlans.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Today's plan").font(.headline)

@@ -7,6 +7,28 @@ import Testing
 struct PlanAdherenceTests {
     private let day = Date(timeIntervalSince1970: 0)
 
+    @Test("AC-1: Weekly review keeps the plan version that was in force at its cutoff")
+    func historicalPlanVersion() {
+        let cutoff = date(10)
+        let original = plan(8)
+        let edited = original.rescheduled(by: 86400)
+        let change = ActivityPlanChange(
+            planID: original.id,
+            before: original,
+            after: edited,
+            reason: "The saved time changed.",
+            changedAt: date(12)
+        )
+
+        let result = PlanAdherence.plansInForce(
+            currentPlans: [edited],
+            changes: [change],
+            through: cutoff
+        )
+
+        #expect(result == [original])
+    }
+
     @Test("AC-3 counts elapsed strength plans and only workouts starting in their window")
     func elapsedPlans() {
         let plans = [plan(8), plan(10, kind: .minimumViableSession), plan(12, kind: .walk), plan(21)]

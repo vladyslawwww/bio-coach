@@ -1,3 +1,4 @@
+import BioCoachCoach
 import BioCoachDomain
 import Foundation
 import UserNotifications
@@ -93,6 +94,49 @@ final class RecoveryReminderNotificationController: NSObject, RecoveryReminderSc
             trigger: trigger
         )
         try await center.add(request)
+    }
+
+    func scheduleWeeklyReviewAmendment(
+        reviewID: String,
+        previousRecommendation: String,
+        updatedRecommendation: String
+    ) async -> Bool {
+        let settings = await center.notificationSettings()
+        let authorized = settings.authorizationStatus == .authorized ||
+            settings.authorizationStatus == .provisional ||
+            settings.authorizationStatus == .ephemeral
+        let key = "biocoach.weeklyReview.alerted.\(reviewID)"
+        let alertedIDs = UserDefaults.standard.bool(forKey: key) ? Set([reviewID]) : []
+        let correction = WeeklyReviewCorrection.evaluate(
+            reviewID: reviewID,
+            previousRecommendation: previousRecommendation,
+            updatedRecommendation: updatedRecommendation,
+            context: WeeklyReviewCorrection.Context(
+                hasLateFitatuEvidence: true,
+                notificationsAuthorized: authorized,
+                previouslyAlertedReviewIDs: alertedIDs
+            )
+        )
+        guard correction.shouldAlert else { return false }
+
+        let content = UNMutableNotificationContent()
+        content.title = "Your weekly review changed"
+        let discreet = UserDefaults.standard.bool(forKey: Self.discreetPreviewPreferenceKey)
+        content.body = discreet
+            ? "Late Fitatu evidence updated your weekly review."
+            : "Late Fitatu data changed your next action: \(updatedRecommendation)"
+        content.threadIdentifier = "biocoach.weeklyReview"
+        do {
+            try await center.add(UNNotificationRequest(
+                identifier: "biocoach.weeklyReview.\(reviewID)",
+                content: content,
+                trigger: nil
+            ))
+            UserDefaults.standard.set(true, forKey: key)
+            return true
+        } catch {
+            return false
+        }
     }
 
     func cancel(identifier: String) async {

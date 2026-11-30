@@ -132,6 +132,7 @@ private extension PlannedActivityKind {
     var displayName: String {
         switch self {
         case .gym: "Gym"
+        case .conditioning: "Conditioning"
         case .walk: "Walk"
         case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"

@@ -56,6 +56,20 @@ struct PlanAdherenceTests {
         #expect(summary.total.completed == 0)
     }
 
+    @Test("Conditioning contributes to movement adherence without counting as a lift")
+    func conditioningIsMovementNotStrength() {
+        let summary = PlanAdherence.evaluate(
+            plans: [plan(8, kind: .conditioning)],
+            workouts: [],
+            through: date(10),
+            calendar: utc
+        )
+
+        #expect(summary.total.planned == 0)
+        #expect(summary.movement.planned == 1)
+        #expect(summary.movement.completed == 0)
+    }
+
     @Test("AC-1: Apple Health lifting without set detail requires a confirmed match")
     func importedLiftingNeedsConfirmation() {
         let strengthPlan = plan(8)

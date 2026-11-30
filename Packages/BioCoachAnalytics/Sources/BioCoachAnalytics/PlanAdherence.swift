@@ -65,7 +65,9 @@ public struct PlanAdherence: Equatable, Sendable {
             ($0.activityKind == .gym || $0.activityKind == .minimumViableSession) && $0.endDate <= end
         }
         .sorted { $0.startDate < $1.startDate }
-        let elapsedWalks = plans.filter { $0.activityKind == .walk && $0.endDate <= end }
+        let elapsedMovement = plans.filter {
+            ($0.activityKind == .walk || $0.activityKind == .conditioning) && $0.endDate <= end
+        }
         let starts = workouts.filter {
             $0.source != .appleHealth || !$0.sets.isEmpty
         }.map(\.startedAt).sorted()
@@ -96,7 +98,7 @@ public struct PlanAdherence: Equatable, Sendable {
                 afterNoon.record(matched: matched)
             }
         }
-        for plan in elapsedWalks {
+        for plan in elapsedMovement {
             movement.record(matched: matchedPlanIDs.contains(plan.id))
         }
         let pattern = beforeNoon.planned >= 3 && afterNoon.planned >= 3

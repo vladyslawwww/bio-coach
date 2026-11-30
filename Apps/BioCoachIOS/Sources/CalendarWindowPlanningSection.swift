@@ -9,11 +9,17 @@ struct CalendarWindowPlanningSection: View {
     @Binding var activity: PlannedActivityKind
     @AppStorage("biocoach.calendar.workdayStartMinute") private var workdayStartMinute = 540
     @AppStorage("biocoach.calendar.workdayEndMinute") private var workdayEndMinute = 1020
+    @AppStorage("biocoach.calendar.conditioningApproved") private var conditioningApproved = false
+    @AppStorage("biocoach.calendar.requestedActivityPriority") private var requestedActivityPriority = 0
+    @AppStorage("biocoach.calendar.liftPriority") private var liftPriority = 2
 
     var body: some View {
         Section("Work hours and movement") {
             Picker("Activity", selection: $activity) {
                 Text("Gym").tag(PlannedActivityKind.gym)
+                if conditioningApproved {
+                    Text("Conditioning").tag(PlannedActivityKind.conditioning)
+                }
                 Text("Walk").tag(PlannedActivityKind.walk)
                 Text("Standing break").tag(PlannedActivityKind.standingBreak)
             }
@@ -23,6 +29,18 @@ struct CalendarWindowPlanningSection: View {
             DatePicker("Workday ends", selection: $end, displayedComponents: [.date, .hourAndMinute])
                 .accessibilityIdentifier(AccessibilityID.calendarEnd)
             CoachPreferenceControls(repository: planner.preferenceRepository)
+            Picker("Requested activity priority", selection: $requestedActivityPriority) {
+                Text("On request").tag(0)
+                Text("Balanced").tag(1)
+                Text("High").tag(2)
+            }
+            .accessibilityIdentifier(AccessibilityID.requestedActivityPriority)
+            Picker("Lift priority", selection: $liftPriority) {
+                Text("On request").tag(0)
+                Text("Balanced").tag(1)
+                Text("High").tag(2)
+            }
+            .accessibilityIdentifier(AccessibilityID.liftPriority)
             Button("Schedule walk and standing break") {
                 Task { await planner.scheduleMovementBreaks(in: DateInterval(start: start, end: end)) }
             }
@@ -36,6 +54,7 @@ struct CalendarWindowPlanningSection: View {
             Button("Find a window") {
                 let duration: TimeInterval = switch activity {
                 case .gym: 3600
+                case .conditioning: 1800
                 case .walk: 1800
                 case .standingBreak: 300
                 case .minimumViableSession: 900
@@ -61,11 +80,26 @@ struct CalendarWindowPlanningSection: View {
             .accessibilityIdentifier(AccessibilityID.calendarSuggestion)
         Text(slot.start, format: .dateTime)
         Text(slot.end, format: .dateTime)
-        Button("Save plan") { Task { await planner.save(activity: activity) } }
-            .accessibilityIdentifier(AccessibilityID.calendarSave)
+        Button("Save plan") {
+            Task {
+                await planner.save(
+                    activity: activity,
+                    requestedActivityPriority: requestedActivityPriority,
+                    liftPriority: liftPriority
+                )
+            }
+        }
+        .accessibilityIdentifier(AccessibilityID.calendarSave)
         if planner.targetCalendarId != nil {
             Button("Save and add to calendar") {
-                Task { await planner.save(activity: activity, exportToCalendar: true) }
+                Task {
+                    await planner.save(
+                        activity: activity,
+                        exportToCalendar: true,
+                        requestedActivityPriority: requestedActivityPriority,
+                        liftPriority: liftPriority
+                    )
+                }
             }
         }
     }
@@ -100,6 +134,7 @@ private extension PlannedActivityKind {
     var displayLabel: String {
         switch self {
         case .gym: "Gym"
+        case .conditioning: "Conditioning"
         case .walk: "Walk"
         case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"

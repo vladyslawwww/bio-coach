@@ -136,6 +136,7 @@ struct CalendarPlanView: View {
                 end: $end,
                 activity: $activity
             )
+            ConditioningGoalSection(planner: planner, start: start, end: end)
             CalendarPlanListSection(
                 planner: planner,
                 availability: DateInterval(start: start, end: end),
@@ -214,10 +215,7 @@ struct CalendarPlanView: View {
             }
             .accessibilityIdentifier(AccessibilityID.calendarDeletionKeep)
         } message: {
-            Text(
-                "Bio-Coach could not find the linked workout after checking accessible calendars. "
-                    + "Confirm only if you deleted it."
-            )
+            Text("Bio-Coach could not find the workout. Confirm only if you deleted it.")
         }
         .navigationTitle("Plan activity")
         .task {
@@ -305,6 +303,7 @@ private extension PlannedActivityKind {
     var displayLabel: String {
         switch self {
         case .gym: "Gym"
+        case .conditioning: "Conditioning"
         case .walk: "Walk"
         case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"

@@ -56,6 +56,7 @@ public struct CalendarBusyWindow: Identifiable, Codable, Equatable, Sendable {
 /// Category of planned activity for calendar scheduling.
 public enum PlannedActivityKind: String, Codable, Equatable, Sendable, CaseIterable {
     case gym
+    case conditioning
     case walk
     case standingBreak
     case minimumViableSession
@@ -105,6 +106,7 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
     public var calendarEventTitle: String {
         switch activityKind {
         case .gym: "Bio-Coach: Gym Session"
+        case .conditioning: "Bio-Coach: Conditioning"
         case .walk: "Bio-Coach: NEAT Walk"
         case .standingBreak: "Bio-Coach: Standing Break"
         case .minimumViableSession: "Bio-Coach: 15-min MVS"

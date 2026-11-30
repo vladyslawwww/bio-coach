@@ -220,7 +220,7 @@ struct DashboardView: View {
             Text(todayPlanLabel(plan)).accessibilityIdentifier(AccessibilityID.todayPlannedWalk)
         case .standingBreak:
             Text(todayPlanLabel(plan)).accessibilityIdentifier(AccessibilityID.todayPlannedStandingBreak)
-        case .gym, .minimumViableSession:
+        case .gym, .conditioning, .minimumViableSession:
             Text(todayPlanLabel(plan)).accessibilityIdentifier(AccessibilityID.todayPlannedActivity)
         }
     }
@@ -257,6 +257,7 @@ private extension PlannedActivityKind {
     var dashboardTitle: String {
         switch self {
         case .gym: "Gym"
+        case .conditioning: "Conditioning"
         case .walk: "Walk"
         case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"

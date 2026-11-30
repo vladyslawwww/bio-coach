@@ -32,6 +32,11 @@ func shortNightMovesFlexiblePlansAndPreservesWorkout() throws {
         startDate: start + 6 * 3600 + 300,
         endDate: start + 6 * 3600 + 600
     )
+    let conditioning = PlannedActivityBlock(
+        activityKind: .conditioning,
+        startDate: start + 6 * 3600 + 900,
+        endDate: start + 6 * 3600 + 1800
+    )
     let workout = PlannedActivityBlock(
         activityKind: .gym,
         startDate: start + 2 * 3600,
@@ -46,11 +51,11 @@ func shortNightMovesFlexiblePlansAndPreservesWorkout() throws {
     let result = try #require(SleepWindDownPlanner().plan(
         sleep: SleepRecord(durationHours: 5.5, bedtimeHour24: 22),
         windDown: windDown,
-        activities: [walk, standing, workout, mvs]
+        activities: [walk, standing, conditioning, workout, mvs]
     ))
 
     #expect(result.prioritizesWindDown)
-    #expect(result.rescheduledActivities.map(\.id) == [walk.id, standing.id])
+    #expect(result.rescheduledActivities.map(\.id) == [walk.id, standing.id, conditioning.id])
     #expect(result.rescheduledActivities.allSatisfy { $0.endDate <= windDown.start })
     #expect(result.preservedActivities == [workout, mvs])
 }

@@ -83,7 +83,7 @@ struct CalendarPlanListSection: View {
         case .standingBreak:
             Text(plan.activityKind.displayTitle).font(.headline)
                 .accessibilityIdentifier(AccessibilityID.calendarPlannedStandingBreak)
-        case .gym, .minimumViableSession:
+        case .gym, .conditioning, .minimumViableSession:
             Text(plan.activityKind.displayTitle).font(.headline)
                 .accessibilityIdentifier("biocoach.calendar.plannedActivity")
         }
@@ -125,6 +125,7 @@ private extension PlannedActivityKind {
     var displayTitle: String {
         switch self {
         case .gym: "Gym"
+        case .conditioning: "Conditioning"
         case .walk: "Walk"
         case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"

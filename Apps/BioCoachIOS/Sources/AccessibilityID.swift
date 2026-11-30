@@ -1,4 +1,11 @@
 enum AccessibilityID {
+    static let conditioningProposal = "biocoach.calendar.conditioning.proposal"
+    static let conditioningApprove = "biocoach.calendar.conditioning.approve"
+    static let conditioningApproved = "biocoach.calendar.conditioning.approved"
+    static let conditioningSchedule = "biocoach.calendar.conditioning.schedule"
+    static let conditioningReview = "biocoach.calendar.conditioning.review"
+    static let requestedActivityPriority = "biocoach.calendar.requestedActivityPriority"
+    static let liftPriority = "biocoach.calendar.liftPriority"
     static let starterWeekLabel = "biocoach.starterWeek.label"
     static let starterWeekSession = "biocoach.starterWeek.session"
     static let starterWeekStart = "biocoach.starterWeek.start"

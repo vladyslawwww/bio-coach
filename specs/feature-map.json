@@ -3564,9 +3564,19 @@
         "biocoach.calendar.status",
         "biocoach.calendar.suggestion",
         "biocoach.calendar.activity",
+        "biocoach.calendar.conditioning.proposal",
+        "biocoach.calendar.conditioning.approve",
+        "biocoach.calendar.conditioning.approved",
+        "biocoach.calendar.conditioning.schedule",
+        "biocoach.calendar.conditioning.review",
+        "biocoach.calendar.requestedActivityPriority",
+        "biocoach.calendar.liftPriority",
         "biocoach.calendar.start",
         "biocoach.calendar.end",
         "biocoach.calendar.scheduleMovement",
+        "biocoach.calendar.conditioning.approve",
+        "biocoach.calendar.conditioning.schedule",
+        "biocoach.calendar.conditioning.review",
         "biocoach.calendar.plannedActivity",
         "biocoach.calendar.planned.walk",
         "biocoach.calendar.planned.standingBreak",
@@ -3603,6 +3613,11 @@
         "biocoach.calendar.connect",
         "biocoach.calendar.find",
         "biocoach.calendar.scheduleMovement",
+        "biocoach.calendar.conditioning.approve",
+        "biocoach.calendar.conditioning.schedule",
+        "biocoach.calendar.conditioning.review",
+        "biocoach.calendar.requestedActivityPriority",
+        "biocoach.calendar.liftPriority",
         "biocoach.calendar.save",
         "biocoach.calendar.delete",
         "biocoach.calendar.undo",
@@ -3632,6 +3647,8 @@
             "biocoach.calendar.find",
             "biocoach.calendar.connect",
             "biocoach.calendar.status",
+            "biocoach.calendar.requestedActivityPriority",
+            "biocoach.calendar.liftPriority",
             "biocoach.preference.explanation",
             "biocoach.preference.editor",
             "biocoach.preference.save"
@@ -3646,6 +3663,25 @@
             "biocoach.calendar.save"
           ],
           "expectation": "The user can inspect the suggested slot before saving."
+        },
+        {
+          "id": "conditioningProposal",
+          "scenario": "calendarPlan",
+          "expectedVisible": [
+            "biocoach.calendar.conditioning.proposal",
+            "biocoach.calendar.conditioning.approve"
+          ],
+          "expectation": "A proposed recurring conditioning goal explains its role alongside lifting and steps; no recurring session is scheduled before approval."
+        },
+        {
+          "id": "conditioningApproved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.conditioning.approved",
+            "biocoach.calendar.conditioning.schedule",
+            "biocoach.calendar.conditioning.review"
+          ],
+          "expectation": "After explicit approval, conditioning can be scheduled in the configured daily availability for four weeks. Existing plans stay occupied, and local plan entries are not calendar bookings."
         },
         {
           "id": "populated",
@@ -4193,6 +4229,41 @@
           "action": "tap:biocoach.calendar.recovery",
           "to": "recoveryChoices",
           "isReverseState": false
+        },
+        {
+          "id": "set-requested-activity-priority",
+          "from": "empty",
+          "action": "tap:biocoach.calendar.requestedActivityPriority",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "set-lift-priority",
+          "from": "empty",
+          "action": "tap:biocoach.calendar.liftPriority",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "approve-conditioning-goal",
+          "from": "conditioningProposal",
+          "action": "tap:biocoach.calendar.conditioning.approve",
+          "to": "conditioningApproved",
+          "isReverseState": false
+        },
+        {
+          "id": "schedule-approved-conditioning",
+          "from": "conditioningApproved",
+          "action": "tap:biocoach.calendar.conditioning.schedule",
+          "to": "conditioningApproved",
+          "isReverseState": false
+        },
+        {
+          "id": "review-conditioning-goal",
+          "from": "conditioningApproved",
+          "action": "tap:biocoach.calendar.conditioning.review",
+          "to": "conditioningProposal",
+          "isReverseState": true
         },
         {
           "id": "find-window",

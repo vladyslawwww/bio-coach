@@ -78,6 +78,7 @@ public struct SleepWindDownPlanner: Sendable {
     }
 
     private func isFlexible(_ activity: PlannedActivityBlock) -> Bool {
-        activity.activityKind == .walk || activity.activityKind == .standingBreak
+        activity.activityKind == .walk || activity.activityKind == .standingBreak ||
+            activity.activityKind == .conditioning
     }
 }

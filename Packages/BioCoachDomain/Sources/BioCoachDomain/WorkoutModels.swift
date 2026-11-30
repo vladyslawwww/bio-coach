@@ -159,6 +159,7 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
 /// Typed validation errors for domain invariants.
 public enum DomainValidationError: Error, Equatable, Sendable {
     case emptyExerciseName
+    case emptyRecoveryReminderAction
     case negativeLoad(Double)
     case nonPositiveReps(Int)
     case outOfRange(field: String, value: Int, min: Int, max: Int)

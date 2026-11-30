@@ -241,3 +241,107 @@ struct BioCoachDomainTests {
         #expect(setRIR4.stimulusQuality < 1.0)
     }
 }
+
+extension BioCoachDomainTests {
+    @Test("AC-1 groups useful recovery actions and suppresses an expired nudge")
+    func recoveryReminderGroupsUsefulActions() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let actions = try [
+            RecoveryReminderAction(
+                id: "walk",
+                title: "Take a walk",
+                priority: 1,
+                usefulUntil: now.addingTimeInterval(3600)
+            ),
+            RecoveryReminderAction(
+                id: "water",
+                title: "Log water",
+                priority: 2,
+                usefulUntil: now.addingTimeInterval(7200)
+            ),
+        ]
+        let result = RecoveryReminderPolicy.schedule(
+            actions: actions,
+            now: now,
+            quietHours: nil,
+            snoozedUntil: nil,
+            calendar: calendar
+        )
+        #expect(result?.actionIDs == ["walk", "water"])
+        #expect(RecoveryReminderPolicy.schedule(
+            actions: [],
+            now: now,
+            quietHours: nil,
+            snoozedUntil: nil,
+            calendar: calendar
+        ) == nil)
+    }
+
+    @Test("AC-1 holds quiet-hour reminders only while at least one action remains useful")
+    func recoveryReminderRespectsQuietHours() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        let now = Date(timeIntervalSince1970: 1_800_043_200)
+        let snooze = Date(timeIntervalSince1970: 1_800_054_000)
+        let action = try RecoveryReminderAction(
+            id: "walk",
+            title: "Take a walk",
+            priority: 1,
+            usefulUntil: now.addingTimeInterval(12 * 3600)
+        )
+        let quiet = RecoveryQuietHours(startHour: 22, endHour: 7)
+        let result = RecoveryReminderPolicy.schedule(
+            actions: [action],
+            now: now,
+            quietHours: quiet,
+            snoozedUntil: snooze,
+            calendar: calendar
+        )
+        #expect(result?.fireDate == calendar.date(from: DateComponents(
+            year: 2027,
+            month: 1,
+            day: 16,
+            hour: 7
+        )))
+        #expect(result?.actionIDs == ["walk"])
+    }
+
+    @Test("AC-1 permits only one follow-up for incomplete evidence")
+    func recoveryReminderFollowUpIsSingle() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let pending = try RecoveryReminderAction(
+            id: "nutrition",
+            title: "Confirm nutrition",
+            priority: 1,
+            usefulUntil: now.addingTimeInterval(3600),
+            needsFollowUp: true
+        )
+        let sent = try RecoveryReminderAction(
+            id: "sleep",
+            title: "Complete sleep log",
+            priority: 2,
+            usefulUntil: now.addingTimeInterval(3600),
+            needsFollowUp: true,
+            followUpSent: true
+        )
+        let followUp = RecoveryReminderPolicy.schedule(
+            actions: [pending, sent],
+            now: now,
+            quietHours: nil,
+            snoozedUntil: nil,
+            calendar: Calendar(identifier: .gregorian),
+            followUp: true
+        )
+        #expect(followUp?.actionIDs == ["nutrition"])
+        #expect(followUp?.isFollowUp == true)
+    }
+
+    @Test("AC-1 discreet preview omits action and health details")
+    func recoveryReminderPreviewPrivacy() {
+        let visible = RecoveryReminderPreview(actionCount: 2, discreet: false)
+        let discreet = RecoveryReminderPreview(actionCount: 2, discreet: true)
+        #expect(visible.body.contains("2 recovery actions"))
+        #expect(discreet.body == "You have a Bio-Coach reminder.")
+    }
+}

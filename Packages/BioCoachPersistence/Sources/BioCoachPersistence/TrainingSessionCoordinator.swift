@@ -203,6 +203,8 @@ public final class TrainingSessionCoordinator {
         switch validation {
         case .emptyExerciseName:
             return "Add an exercise name first."
+        case .emptyRecoveryReminderAction:
+            return "Add a recovery action description first."
         case .negativeLoad:
             return "Load cannot be negative."
         case .nonPositiveReps:

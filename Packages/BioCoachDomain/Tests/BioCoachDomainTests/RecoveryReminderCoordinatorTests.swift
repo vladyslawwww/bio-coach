@@ -60,6 +60,30 @@ private struct FakeReminderHarness {
 
 @Suite("Recovery reminder lifecycle")
 struct RecoveryReminderCoordinatorTests {
+    @Test("Quiet hours include their configured start hour")
+    func recoveryReminderIsHeldAtQuietHoursStart() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 16, hour: 22)))
+        let action = try RecoveryReminderAction(
+            id: "walk",
+            title: "Take a walk",
+            priority: 1,
+            usefulUntil: now.addingTimeInterval(12 * 3600)
+        )
+
+        let result = RecoveryReminderPolicy.schedule(
+            actions: [action],
+            now: now,
+            quietHours: RecoveryQuietHours(startHour: 22, endHour: 7),
+            snoozedUntil: nil,
+            calendar: calendar
+        )
+
+        let quietHoursEnd = calendar.date(from: DateComponents(year: 2027, month: 1, day: 17, hour: 7))
+        #expect(result?.fireDate == quietHoursEnd)
+    }
+
     @Test("AC-1 groups Today actions and schedules only incomplete evidence for follow-up")
     func groupsPrimaryAndFollowUp() async throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)

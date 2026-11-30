@@ -77,6 +77,33 @@ struct GymMachineIdentityTests {
         #expect(ranked.contains(where: { $0.machine.id == "machine-6" }))
     }
 
+    @Test("Equal machine names use stable machine identity as the tie-breaker")
+    func equalMachineNamesUseStableIdentityOrder() {
+        let machines = [
+            GymMachineProfile(
+                id: "machine-z",
+                name: "Cable Stack",
+                exerciseName: "Incline Press",
+                movementGroup: .push
+            ),
+            GymMachineProfile(
+                id: "machine-a",
+                name: "cable stack",
+                exerciseName: "Incline Press",
+                movementGroup: .push
+            ),
+        ]
+
+        let ranked = GymMachineAlternativeRanker.rank(
+            machines: machines,
+            exerciseName: "Chest Press",
+            movementGroup: .push,
+            excluding: nil
+        )
+
+        #expect(ranked.map(\.machine.id) == ["machine-a", "machine-z"])
+    }
+
     @Test("Machine rename and photo replacement preserve its stable identity")
     func editedMachineKeepsIdentity() {
         let original = GymMachineProfile(

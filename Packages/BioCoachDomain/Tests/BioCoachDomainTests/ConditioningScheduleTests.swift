@@ -29,6 +29,24 @@ struct ConditioningScheduleTests {
         #expect(result == [DateInterval(start: lift.end, duration: 1800)])
     }
 
+    @Test("An approved session fits when it ends exactly at the availability boundary")
+    func approvedSessionMayEndAtAvailabilityBoundary() throws {
+        let proposal = try ConditioningGoal(sessionsPerWeek: 1, durationMinutes: 30)
+        let approved = try proposal.approved()
+        let window = DateInterval(
+            start: Date(timeIntervalSince1970: 10000),
+            duration: 1800
+        )
+
+        let result = ConditioningSchedulePlanner.schedule(
+            goal: approved,
+            availability: [window],
+            occupied: []
+        )
+
+        #expect(result == [window])
+    }
+
     @Test("A requested activity displaces a lift only when its agreed priority is higher")
     func competingActivityUsesAgreedPriority() {
         let activityWins = ActivityPriorityDecision(requestedActivityPriority: 3, liftPriority: 2)

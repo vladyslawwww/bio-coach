@@ -75,6 +75,40 @@ struct CalendarExportTests {
         #expect(await source.ownedEventCount() == 0)
     }
 
+    @Test("An owned event moves only to a configured calendar")
+    func movesOwnedEventToConfiguredCalendar() async throws {
+        let source = InMemoryCalendarDataSource(
+            status: .authorized,
+            calendars: [
+                CalendarSourceInfo(id: "gym", title: "Gym", allowsContentModifications: true),
+                CalendarSourceInfo(id: "personal", title: "Personal", allowsContentModifications: true),
+            ]
+        )
+        let plan = PlannedActivityBlock(
+            id: UUID(),
+            activityKind: .gym,
+            startDate: day,
+            endDate: day.addingTimeInterval(3600)
+        )
+        let originalEventId = try await source.saveOwnedEvent(for: plan, inCalendarId: "gym")
+        await source.setCalendars([
+            CalendarSourceInfo(id: "personal", title: "Personal", allowsContentModifications: true),
+        ])
+
+        let movedEventId = await source.moveOwnedEventToCalendarExternally(
+            eventId: originalEventId,
+            calendarId: "personal"
+        )
+
+        let unconfiguredEventId = await source.moveOwnedEventToCalendarExternally(
+            eventId: originalEventId,
+            calendarId: "missing"
+        )
+        #expect(movedEventId == "biocoach-ev-2")
+        #expect(unconfiguredEventId == nil)
+        #expect(await source.eventNotes(for: movedEventId ?? "") == plan.ownershipTag)
+    }
+
     @Test("AC-2: Rejects modifying or deleting unrelated calendar events and preserves them intact")
     func protectsUnrelatedCalendarEventsFromMutation() async throws {
         let unrelated = CalendarBusyWindow(

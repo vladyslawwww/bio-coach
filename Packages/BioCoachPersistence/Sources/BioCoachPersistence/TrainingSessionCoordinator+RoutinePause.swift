@@ -3,7 +3,12 @@ import Foundation
 
 public extension TrainingSessionCoordinator {
     func refreshRecommendationForCurrentEvidence() async {
-        guard !state.draft.isActive else { return }
+        guard
+            !state.draft.isActive,
+            state.pendingConcern == nil,
+            state.concernDecision != .pause,
+            state.concernDecision != .skip
+        else { return }
         guard await routinePauseIsActive(now()) == false else {
             routinePauseSuppressedRecommendation = true
             state.recommendation = nil

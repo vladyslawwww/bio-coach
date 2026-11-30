@@ -4,10 +4,6 @@ import BioCoachPersistence
 import BioCoachSync
 import SwiftUI
 
-extension Notification.Name {
-    static let bioCoachWatchWorkoutSaved = Self("bioCoachWatchWorkoutSaved")
-}
-
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(RecoveryReminderNotificationController.enabledPreferenceKey)
@@ -219,7 +215,12 @@ private extension ContentView {
                 actions: reminderModel.actions,
                 onOpen: openRecoveryAction,
                 onSkip: skipRecoveryAction
-            )
+            ),
+            hasSavedCheckIn: health.hasSavedManualCheckIn,
+            onQuickCheckIn: {
+                selectedTab = 1
+                showsCheckIn = true
+            }
         )
     }
 

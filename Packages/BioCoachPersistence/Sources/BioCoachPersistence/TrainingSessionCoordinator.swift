@@ -53,7 +53,15 @@ public final class TrainingSessionCoordinator {
         venueID: String? = nil,
         recommendation: TrainingRecommendation? = nil
     ) {
-        guard state.mode != .error, !state.isSaving, !state.isLoading, !state.draft.isActive else {
+        guard
+            state.mode != .error,
+            !state.isSaving,
+            !state.isLoading,
+            !state.draft.isActive,
+            state.pendingConcern == nil,
+            state.concernDecision != .pause,
+            state.concernDecision != .skip
+        else {
             return
         }
         let currentRecommendation = state.recommendation

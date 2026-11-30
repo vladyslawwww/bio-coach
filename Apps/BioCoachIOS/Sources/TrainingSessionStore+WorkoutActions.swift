@@ -92,6 +92,18 @@ extension TrainingSessionStore {
         await coordinator.keepSuggestion()
     }
 
+    func reportConcern(_ concern: TrainingConcern) async {
+        await coordinator.reportConcern(concern)
+    }
+
+    func resolveConcern(_ decision: TrainingConcernDecision) async {
+        await coordinator.resolveConcern(decision)
+    }
+
+    func resumePausedPlan() async {
+        await coordinator.resumePausedPlan()
+    }
+
     func updateMonthlyFee(_ fee: Double) async {
         await coordinator.updateMonthlyFee(fee)
     }

@@ -269,6 +269,14 @@ struct BioCoachIOSApp: App {
     }
 
     private var syntheticRecoveryPlans: [PlannedActivityBlock] {
+        if launchScenario == .adhdLowEnergy {
+            let start = AppLaunchScenario.fixtureDayStart.addingTimeInterval(20 * 3600)
+            return [PlannedActivityBlock(
+                activityKind: .gym,
+                startDate: start,
+                endDate: start.addingTimeInterval(3600)
+            )]
+        }
         if launchScenario == .shortNightWindDown {
             let start = AppLaunchScenario.fixtureDayStart
             return [

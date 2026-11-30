@@ -27,6 +27,9 @@ public struct TrainingSessionState: Equatable, Sendable {
     public var energy: Int
     public var monthlyFee: Double
     public var venuePreferences: TrainingVenuePreferences
+    public var pendingConcern: TrainingConcern?
+    public var concernDecision: TrainingConcernDecision?
+    public var concernDecisionDate: Date?
 
     public init(
         mode: TrainingScreenMode = .live,
@@ -45,7 +48,10 @@ public struct TrainingSessionState: Equatable, Sendable {
         soreness: Int = 2,
         energy: Int = 4,
         monthlyFee: Double = 0,
-        venuePreferences: TrainingVenuePreferences = TrainingVenuePreferences()
+        venuePreferences: TrainingVenuePreferences = TrainingVenuePreferences(),
+        pendingConcern: TrainingConcern? = nil,
+        concernDecision: TrainingConcernDecision? = nil,
+        concernDecisionDate: Date? = nil
     ) {
         self.mode = mode
         self.draft = draft
@@ -64,6 +70,9 @@ public struct TrainingSessionState: Equatable, Sendable {
         self.energy = energy
         self.monthlyFee = monthlyFee
         self.venuePreferences = venuePreferences
+        self.pendingConcern = pendingConcern
+        self.concernDecision = concernDecision
+        self.concernDecisionDate = concernDecisionDate
     }
 
     public var feedback: TrainingRecoveryFeedback {

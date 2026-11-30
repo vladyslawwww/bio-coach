@@ -24,6 +24,12 @@ public struct TrainingRecoveryFeedback: Codable, Equatable, Sendable {
     public var isSevereRecoveryDeficit: Bool {
         soreness >= 5 || energy <= 1
     }
+
+    /// Shows one focused readiness question only when low energy could affect planned training.
+    public static func shouldAskPlanQuestion(energyScore: Int?, hasPlannedTraining: Bool) -> Bool {
+        guard hasPlannedTraining, let energyScore else { return false }
+        return energyScore <= 2
+    }
 }
 
 /// Transparent reason behind a next-session suggestion.
@@ -34,6 +40,19 @@ public enum TrainingProgressionAction: String, Codable, Equatable, Sendable, Cas
     case holdLoad
     case reduceVolume
     case deload
+}
+
+/// User-reported concern that pauses proactive changes to the saved training plan.
+public enum TrainingConcern: String, Codable, Equatable, Sendable {
+    case pain
+    case illness
+}
+
+/// Explicit user choice after reviewing a reported training concern.
+public enum TrainingConcernDecision: String, Codable, Equatable, Sendable {
+    case pause
+    case skip
+    case alternative
 }
 
 /// Concrete load, rep, and set target for the next session.
@@ -99,6 +118,9 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
     public let isSuggestionKept: Bool
     public let monthlyFee: Double
     public let venuePreferences: TrainingVenuePreferences?
+    public let pendingConcern: TrainingConcern?
+    public let concernDecision: TrainingConcernDecision?
+    public let concernDecisionDate: Date?
 
     private enum CodingKeys: String, CodingKey {
         case lastSessionID
@@ -108,6 +130,9 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         case isSuggestionKept
         case monthlyFee
         case venuePreferences
+        case pendingConcern
+        case concernDecision
+        case concernDecisionDate
     }
 
     public init(
@@ -117,7 +142,10 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         recommendation: TrainingRecommendation?,
         isSuggestionKept: Bool = false,
         monthlyFee: Double = 0,
-        venuePreferences: TrainingVenuePreferences? = nil
+        venuePreferences: TrainingVenuePreferences? = nil,
+        pendingConcern: TrainingConcern? = nil,
+        concernDecision: TrainingConcernDecision? = nil,
+        concernDecisionDate: Date? = nil
     ) {
         self.lastSessionID = lastSessionID
         self.historyRevision = historyRevision
@@ -126,6 +154,9 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         self.isSuggestionKept = isSuggestionKept
         self.monthlyFee = monthlyFee.isFinite ? max(0, monthlyFee) : 0
         self.venuePreferences = venuePreferences
+        self.pendingConcern = pendingConcern
+        self.concernDecision = concernDecision
+        self.concernDecisionDate = concernDecisionDate
     }
 
     public init(from decoder: any Decoder) throws {
@@ -141,6 +172,12 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
             TrainingVenuePreferences.self,
             forKey: .venuePreferences
         )
+        pendingConcern = try container.decodeIfPresent(TrainingConcern.self, forKey: .pendingConcern)
+        concernDecision = try container.decodeIfPresent(
+            TrainingConcernDecision.self,
+            forKey: .concernDecision
+        )
+        concernDecisionDate = try container.decodeIfPresent(Date.self, forKey: .concernDecisionDate)
     }
 }
 

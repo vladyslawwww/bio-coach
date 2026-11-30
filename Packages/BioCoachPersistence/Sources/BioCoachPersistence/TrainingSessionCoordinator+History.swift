@@ -45,6 +45,12 @@ public extension TrainingSessionCoordinator {
     }
 
     private func refreshProgressAfterEdit(for exerciseName: String) -> TrainingRecommendation? {
+        guard
+            state.pendingConcern == nil, state.concernDecision != .pause,
+            state.concernDecision != .skip
+        else {
+            return nil
+        }
         if
             !state.draft.isActive,
             state.recommendation?.exerciseName.caseInsensitiveCompare(exerciseName) == .orderedSame

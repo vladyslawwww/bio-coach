@@ -29,7 +29,6 @@
         "biocoach.root.overallScore",
         "biocoach.root.statusBanner",
         "biocoach.root.quickLogButton",
-        "biocoach.root.undoLogButton",
         "biocoach.root.retryButton",
         "biocoach.root.inspectButton",
         "biocoach.root.closeInsightsButton",
@@ -89,14 +88,16 @@
         "biocoach.preference.editor",
         "biocoach.preference.save",
         "biocoach.preference.undo",
-        "biocoach.preference.status"
+        "biocoach.preference.status",
+        "biocoach.today.lowEnergyQuestion",
+        "biocoach.today.reviewTrainingPlan",
+        "biocoach.today.keepTrainingPlan"
       ],
       "interactiveIDs": [
         "biocoach.root.coachButton",
         "biocoach.root.coachExplainButton",
         "biocoach.root.closeCoachButton",
         "biocoach.root.quickLogButton",
-        "biocoach.root.undoLogButton",
         "biocoach.root.retryButton",
         "biocoach.root.inspectButton",
         "biocoach.root.closeInsightsButton",
@@ -117,7 +118,9 @@
         "biocoach.wellness.dismissPause",
         "biocoach.wellness.endPause",
         "biocoach.preference.editor",
-        "biocoach.preference.save"
+        "biocoach.preference.save",
+        "biocoach.today.reviewTrainingPlan",
+        "biocoach.today.keepTrainingPlan"
       ],
       "states": [
         {
@@ -184,16 +187,6 @@
           "isTerminal": false
         },
         {
-          "id": "populatedCheckedIn",
-          "scenario": null,
-          "expectedVisible": [
-            "biocoach.root.title",
-            "biocoach.root.overallScore",
-            "biocoach.root.undoLogButton"
-          ],
-          "expectation": "Check-in from populated state marks today checked in and reveals Undo reverse-state button."
-        },
-        {
           "id": "lateBedtimeAlert",
           "scenario": "lateBedtimeAlert",
           "expectedVisible": [
@@ -205,37 +198,18 @@
           "expectation": "Late bedtime correlation banner surfaces calm nudge without guilt-inducing text."
         },
         {
-          "id": "lateBedtimeCheckedIn",
-          "scenario": null,
-          "expectedVisible": [
-            "biocoach.root.title",
-            "biocoach.root.overallScore",
-            "biocoach.root.statusBanner",
-            "biocoach.root.undoLogButton"
-          ],
-          "expectation": "Check-in from late-bedtime state keeps banner visible and swaps Quick Check-In for Undo."
-        },
-        {
           "id": "adhdLowEnergy",
           "scenario": "adhdLowEnergy",
           "expectedVisible": [
             "biocoach.root.title",
             "biocoach.root.overallScore",
             "biocoach.root.statusBanner",
-            "biocoach.root.quickLogButton"
+            "biocoach.root.quickLogButton",
+            "biocoach.today.lowEnergyQuestion",
+            "biocoach.today.reviewTrainingPlan",
+            "biocoach.today.keepTrainingPlan"
           ],
-          "expectation": "Low-readiness ADHD mode suggests a 15-minute Minimum Viable Session."
-        },
-        {
-          "id": "adhdLowEnergyCheckedIn",
-          "scenario": null,
-          "expectedVisible": [
-            "biocoach.root.title",
-            "biocoach.root.overallScore",
-            "biocoach.root.statusBanner",
-            "biocoach.root.undoLogButton"
-          ],
-          "expectation": "Check-in from low-energy ADHD state keeps MVS nudge visible and swaps Quick Check-In for Undo."
+          "expectation": "When low energy and a same-day gym plan coexist, Today asks one focused question before changing the plan."
         },
         {
           "id": "offline",
@@ -247,17 +221,6 @@
             "biocoach.root.quickLogButton"
           ],
           "expectation": "Offline mode without AI key keeps all deterministic scores and quick capture fully interactive."
-        },
-        {
-          "id": "offlineCheckedIn",
-          "scenario": null,
-          "expectedVisible": [
-            "biocoach.root.title",
-            "biocoach.root.overallScore",
-            "biocoach.root.statusBanner",
-            "biocoach.root.undoLogButton"
-          ],
-          "expectation": "Check-in while offline keeps offline banner visible and swaps Quick Check-In for Undo."
         },
         {
           "id": "dailyCoach",
@@ -393,7 +356,7 @@
           "scenario": null,
           "expectedVisible": [],
           "isTerminal": true,
-          "expectation": "Quick Check-In opens the Health screen."
+          "expectation": "Quick Check-In opens the Health tab, where manual mood, energy, and stress capture is available."
         },
         {
           "id": "routinePaused",
@@ -403,6 +366,16 @@
             "biocoach.wellness.done"
           ],
           "expectation": "An explicitly confirmed date-range pause suppresses recovery prompts while preserving routine settings and logs; the user can resume early."
+        },
+        {
+          "id": "adhdLowEnergyQuestionAnswered",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.root.statusBanner",
+            "biocoach.root.quickLogButton"
+          ],
+          "expectation": "The user can keep the planned session after answering the single focused low-energy question."
         }
       ],
       "transitions": [
@@ -456,34 +429,6 @@
           "isReverseState": false
         },
         {
-          "id": "checkin-populated",
-          "from": "populated",
-          "action": "tap:biocoach.root.quickLogButton",
-          "to": "populatedCheckedIn",
-          "isReverseState": false
-        },
-        {
-          "id": "undo-populated",
-          "from": "populatedCheckedIn",
-          "action": "tap:biocoach.root.undoLogButton",
-          "to": "populated",
-          "isReverseState": true
-        },
-        {
-          "id": "checkin-late-bedtime",
-          "from": "lateBedtimeAlert",
-          "action": "tap:biocoach.root.quickLogButton",
-          "to": "lateBedtimeCheckedIn",
-          "isReverseState": false
-        },
-        {
-          "id": "undo-late-bedtime",
-          "from": "lateBedtimeCheckedIn",
-          "action": "tap:biocoach.root.undoLogButton",
-          "to": "lateBedtimeAlert",
-          "isReverseState": true
-        },
-        {
           "id": "open-earlier-plan-changes",
           "from": "planChangeVisible",
           "action": "tap:biocoach.planChange.earlier",
@@ -509,34 +454,6 @@
           "from": "planChangeVisible",
           "action": "tap:biocoach.planChange.undo",
           "to": "planChangeUndone",
-          "isReverseState": true
-        },
-        {
-          "id": "checkin-adhd-low-energy",
-          "from": "adhdLowEnergy",
-          "action": "tap:biocoach.root.quickLogButton",
-          "to": "adhdLowEnergyCheckedIn",
-          "isReverseState": false
-        },
-        {
-          "id": "undo-adhd-low-energy",
-          "from": "adhdLowEnergyCheckedIn",
-          "action": "tap:biocoach.root.undoLogButton",
-          "to": "adhdLowEnergy",
-          "isReverseState": true
-        },
-        {
-          "id": "checkin-offline",
-          "from": "offline",
-          "action": "tap:biocoach.root.quickLogButton",
-          "to": "offlineCheckedIn",
-          "isReverseState": false
-        },
-        {
-          "id": "undo-offline",
-          "from": "offlineCheckedIn",
-          "action": "tap:biocoach.root.undoLogButton",
-          "to": "offline",
           "isReverseState": true
         },
         {
@@ -678,6 +595,55 @@
           "action": "tap:biocoach.preference.save",
           "to": "dailyCoach",
           "isReverseState": false
+        },
+        {
+          "id": "keep-low-energy-training-plan",
+          "from": "adhdLowEnergy",
+          "action": "tap:biocoach.today.keepTrainingPlan",
+          "to": "adhdLowEnergyQuestionAnswered",
+          "isReverseState": false
+        },
+        {
+          "id": "review-low-energy-training-plan",
+          "from": "adhdLowEnergy",
+          "action": "tap:biocoach.today.reviewTrainingPlan",
+          "to": "trainingOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "open-manual-checkin-from-populated",
+          "from": "populated",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "healthOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "open-manual-checkin-from-low-energy",
+          "from": "adhdLowEnergy",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "healthOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "open-manual-checkin-while-offline",
+          "from": "offline",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "healthOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "open-manual-checkin-from-late-bedtime",
+          "from": "lateBedtimeAlert",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "healthOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "open-manual-checkin-after-low-energy-answer",
+          "from": "adhdLowEnergyQuestionAnswered",
+          "action": "tap:biocoach.root.quickLogButton",
+          "to": "healthOpened",
+          "isReverseState": false
         }
       ]
     },
@@ -794,7 +760,17 @@
         "biocoach.training.exerciseUseButton",
         "biocoach.training.exerciseEditButton",
         "biocoach.training.exerciseDetails",
-        "biocoach.training.exerciseCalibration"
+        "biocoach.training.exerciseCalibration",
+        "biocoach.training.concernReportButton",
+        "biocoach.training.concernStatus",
+        "biocoach.training.concernPauseButton",
+        "biocoach.training.concernSkipButton",
+        "biocoach.training.concernAlternativeButton",
+        "biocoach.training.concernResumeButton",
+        "biocoach.training.concernPainOption",
+        "biocoach.training.concernIllnessOption",
+        "biocoach.training.concernConfirmChoice",
+        "biocoach.training.concernCancelChoice"
       ],
       "interactiveIDs": [
         "biocoach.training.startButton",
@@ -850,7 +826,16 @@
         "biocoach.training.exerciseSaveButton",
         "biocoach.training.exerciseSkipButton",
         "biocoach.training.exerciseUseButton",
-        "biocoach.training.exerciseEditButton"
+        "biocoach.training.exerciseEditButton",
+        "biocoach.training.concernReportButton",
+        "biocoach.training.concernPauseButton",
+        "biocoach.training.concernSkipButton",
+        "biocoach.training.concernAlternativeButton",
+        "biocoach.training.concernResumeButton",
+        "biocoach.training.concernPainOption",
+        "biocoach.training.concernIllnessOption",
+        "biocoach.training.concernConfirmChoice",
+        "biocoach.training.concernCancelChoice"
       ],
       "states": [
         {
@@ -1722,6 +1707,80 @@
             "biocoach.training.exerciseEditButton"
           ],
           "expectation": "Using or editing a saved exercise preserves its stable identity so logged set history remains attached after a rename."
+        },
+        {
+          "id": "trainingConcernTypeDialog",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.concernPainOption",
+            "biocoach.training.concernIllnessOption"
+          ],
+          "expectation": "The user can report pain or illness before Bio-Coach considers changing the saved plan."
+        },
+        {
+          "id": "trainingConcernPending",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.concernStatus",
+            "biocoach.training.concernPauseButton",
+            "biocoach.training.concernSkipButton",
+            "biocoach.training.concernAlternativeButton"
+          ],
+          "expectation": "The saved plan stays in place, progression is held, and pause, skip, or alternative choices await confirmation."
+        },
+        {
+          "id": "trainingConcernPaused",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.concernStatus",
+            "biocoach.training.concernResumeButton"
+          ],
+          "expectation": "Pause retains the saved plan and requires an explicit resume before training can start."
+        },
+        {
+          "id": "trainingOpened",
+          "scenario": "training",
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.concernReportButton"
+          ],
+          "expectation": "Training remains actionable and offers a user-initiated pain or illness report."
+        },
+        {
+          "id": "trainingConcernConfirmPause",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.concernConfirmChoice",
+            "biocoach.training.concernCancelChoice"
+          ],
+          "expectation": "Pause is not applied until the user confirms."
+        },
+        {
+          "id": "trainingConcernConfirmSkip",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.concernConfirmChoice",
+            "biocoach.training.concernCancelChoice"
+          ],
+          "expectation": "Skip is not applied until the user confirms."
+        },
+        {
+          "id": "trainingConcernConfirmAlternative",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.concernConfirmChoice",
+            "biocoach.training.concernCancelChoice"
+          ],
+          "expectation": "Alternative choices are not shown until the user confirms."
+        },
+        {
+          "id": "trainingConcernSkipped",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.concernStatus"
+          ],
+          "expectation": "Skipping does not change recorded training history.",
+          "isTerminal": true
         }
       ],
       "transitions": [
@@ -3123,6 +3182,97 @@
           "from": "machineAlternatives",
           "action": "tap:biocoach.training.exerciseEditButton",
           "to": "exerciseEditor",
+          "isReverseState": false
+        },
+        {
+          "id": "open-training-concern-report",
+          "from": "trainingOpened",
+          "action": "tap:biocoach.training.concernReportButton",
+          "to": "trainingConcernTypeDialog",
+          "isReverseState": false
+        },
+        {
+          "id": "report-pain",
+          "from": "trainingConcernTypeDialog",
+          "action": "tap:biocoach.training.concernPainOption",
+          "to": "trainingConcernPending",
+          "isReverseState": false
+        },
+        {
+          "id": "report-illness",
+          "from": "trainingConcernTypeDialog",
+          "action": "tap:biocoach.training.concernIllnessOption",
+          "to": "trainingConcernPending",
+          "isReverseState": false
+        },
+        {
+          "id": "resume-saved-training-plan",
+          "from": "trainingConcernPaused",
+          "action": "tap:biocoach.training.concernResumeButton",
+          "to": "trainingOpened",
+          "isReverseState": true
+        },
+        {
+          "id": "choose-training-pause",
+          "from": "trainingConcernPending",
+          "action": "tap:biocoach.training.concernPauseButton",
+          "to": "trainingConcernConfirmPause",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-training-pause",
+          "from": "trainingConcernConfirmPause",
+          "action": "tap:biocoach.training.concernCancelChoice",
+          "to": "trainingConcernPending",
+          "isReverseState": true
+        },
+        {
+          "id": "choose-training-skip",
+          "from": "trainingConcernPending",
+          "action": "tap:biocoach.training.concernSkipButton",
+          "to": "trainingConcernConfirmSkip",
+          "isReverseState": false
+        },
+        {
+          "id": "confirm-training-skip",
+          "from": "trainingConcernConfirmSkip",
+          "action": "tap:biocoach.training.concernConfirmChoice",
+          "to": "trainingConcernSkipped",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-training-skip",
+          "from": "trainingConcernConfirmSkip",
+          "action": "tap:biocoach.training.concernCancelChoice",
+          "to": "trainingConcernPending",
+          "isReverseState": true
+        },
+        {
+          "id": "choose-training-alternative",
+          "from": "trainingConcernPending",
+          "action": "tap:biocoach.training.concernAlternativeButton",
+          "to": "trainingConcernConfirmAlternative",
+          "isReverseState": false
+        },
+        {
+          "id": "confirm-training-alternative",
+          "from": "trainingConcernConfirmAlternative",
+          "action": "tap:biocoach.training.concernConfirmChoice",
+          "to": "coveragePrescriptionSelected",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-training-alternative",
+          "from": "trainingConcernConfirmAlternative",
+          "action": "tap:biocoach.training.concernCancelChoice",
+          "to": "trainingConcernPending",
+          "isReverseState": true
+        },
+        {
+          "id": "apply-confirmed-training-pause",
+          "from": "trainingConcernConfirmPause",
+          "action": "tap:biocoach.training.concernConfirmChoice",
+          "to": "trainingConcernPaused",
           "isReverseState": false
         }
       ]

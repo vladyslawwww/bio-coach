@@ -16,9 +16,11 @@ struct DashboardView: View {
     let onUndoPlanChange: (ActivityPlanChange) -> Void
     let wellnessStore: WellnessRoutineStore
     let recoveryActions: RecoveryReminderActionsPresentation
+    let hasSavedCheckIn: Bool
+    let onQuickCheckIn: () -> Void
 
-    @State private var hasCheckedInToday = false
     @State private var activeSheet: DashboardSheet?
+    @State private var lowEnergyQuestionAnswered = false
 
     private enum DashboardSheet: String, Identifiable {
         case insights
@@ -45,6 +47,9 @@ struct DashboardView: View {
                             .accessibilityIdentifier(AccessibilityID.statusBanner)
                     }
                     actionControls
+                    if shouldAskLowEnergyQuestion {
+                        lowEnergyQuestion
+                    }
                     wellnessQuickActions
                     RecoveryReminderActionsSection(presentation: recoveryActions)
                     WeeklyReviewSection(
@@ -162,6 +167,40 @@ struct DashboardView: View {
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
     }
 
+    private var shouldAskLowEnergyQuestion: Bool {
+        guard !lowEnergyQuestionAnswered, let plannedTraining = todayPlans.first(where: {
+            $0.activityKind == .gym || $0.activityKind == .minimumViableSession
+        }) else {
+            return false
+        }
+        return snapshots.contains { snapshot in
+            Calendar.current.isDate(snapshot.day, inSameDayAs: plannedTraining.startDate)
+                && TrainingRecoveryFeedback.shouldAskPlanQuestion(
+                    energyScore: snapshot.mood?.energyScore,
+                    hasPlannedTraining: true
+                )
+        }
+    }
+
+    private var lowEnergyQuestion: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Does your energy make today's planned training feel uncertain?")
+                .font(.headline)
+                .accessibilityIdentifier(AccessibilityID.todayLowEnergyQuestion)
+            Button("Yes, review the plan") {
+                lowEnergyQuestionAnswered = true
+                selectedTab = 2
+            }
+            .accessibilityIdentifier(AccessibilityID.todayReviewTrainingPlan)
+            Button("No, keep it as planned") {
+                lowEnergyQuestionAnswered = true
+            }
+            .accessibilityIdentifier(AccessibilityID.todayKeepTrainingPlan)
+        }
+        .padding()
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+    }
+
     private func todayPlanLabel(_ plan: PlannedActivityBlock) -> String {
         let time = plan.startDate.formatted(date: .omitted, time: .shortened)
         return "\(plan.activityKind.dashboardTitle) · \(time)"
@@ -183,31 +222,22 @@ struct DashboardView: View {
     private var actionControls: some View {
         if scenario == .error {
             Button("Retry Sync") {
-                hasCheckedInToday = false
                 scenario = .populated
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier(AccessibilityID.retryButton)
-        } else if hasCheckedInToday {
+        } else if hasSavedCheckIn {
             Text("Checked in today")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            Button("Undo Check-In") {
-                hasCheckedInToday = false
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier(AccessibilityID.undoLogButton)
+            Button("Edit Check-In", action: onQuickCheckIn)
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier(AccessibilityID.quickLogButton)
         } else {
-            Button("Quick Check-In") {
-                if scenario == .empty {
-                    selectedTab = 1
-                } else {
-                    hasCheckedInToday = true
-                }
-            }
-            .buttonStyle(.borderedProminent)
-            .accessibilityIdentifier(AccessibilityID.quickLogButton)
+            Button("Quick Check-In", action: onQuickCheckIn)
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier(AccessibilityID.quickLogButton)
         }
     }
 }

@@ -60,6 +60,11 @@ struct HealthView: View {
                 .padding()
             }
             .refreshable { await store.reload() }
+            .onChange(of: showsCheckIn) { _, isShowing in
+                if isShowing, store.hasSavedManualCheckIn {
+                    store.startEditing()
+                }
+            }
             .navigationDestination(isPresented: $showsCheckIn) {
                 ScrollView {
                     if let banner = store.bannerMessage {

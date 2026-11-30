@@ -8,15 +8,24 @@ struct TrainingSummaryView: View {
     @State private var availableMinutes = 30
 
     var body: some View {
-        if !store.state.isOverriding {
-            coverageSection
-        }
-        if store.state.isOverriding {
-            overrideSection
-        } else if let recommendation = store.state.recommendation {
-            recommendationSection(recommendation)
+        TrainingConcernSection(store: store)
+        if !hasBlockingConcernDecision {
+            if !store.state.isOverriding {
+                coverageSection
+            }
+            if store.state.isOverriding {
+                overrideSection
+            } else if let recommendation = store.state.recommendation {
+                recommendationSection(recommendation)
+            }
         }
         TrainingHistoryView(store: store)
+    }
+
+    private var hasBlockingConcernDecision: Bool {
+        store.state.pendingConcern != nil
+            || store.state.concernDecision == .pause
+            || store.state.concernDecision == .skip
     }
 
     private var coverageSection: some View {
@@ -112,13 +121,13 @@ struct TrainingSummaryView: View {
                     Task { await store.keepSuggestion() }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(store.state.isSaving || store.state.isLoading)
+                .disabled(store.state.isSaving || store.state.isLoading || store.state.pendingConcern != nil)
                 .accessibilityIdentifier(AccessibilityID.trainingKeepSuggestionButton)
                 Button("Override") {
                     store.beginOverride()
                 }
                 .buttonStyle(.bordered)
-                .disabled(store.state.isSaving || store.state.isLoading)
+                .disabled(store.state.isSaving || store.state.isLoading || store.state.pendingConcern != nil)
                 .accessibilityIdentifier(AccessibilityID.trainingOverrideButton)
             }
         }

@@ -32,6 +32,11 @@
         "biocoach.root.retryButton",
         "biocoach.root.inspectButton",
         "biocoach.root.closeInsightsButton",
+        "biocoach.root.startTrialButton",
+        "biocoach.root.startDeferredTrialButton",
+        "biocoach.root.reviewTrialButton",
+        "biocoach.root.stopTrialButton",
+        "biocoach.root.revertTrialButton",
         "biocoach.root.insightsTitle",
         "biocoach.root.insightsSampleLabel",
         "biocoach.root.physique",
@@ -101,6 +106,11 @@
         "biocoach.root.retryButton",
         "biocoach.root.inspectButton",
         "biocoach.root.closeInsightsButton",
+        "biocoach.root.startTrialButton",
+        "biocoach.root.startDeferredTrialButton",
+        "biocoach.root.reviewTrialButton",
+        "biocoach.root.stopTrialButton",
+        "biocoach.root.revertTrialButton",
         "biocoach.root.trainingLink",
         "biocoach.root.calendarLink",
         "biocoach.today.openPlan",
@@ -255,6 +265,76 @@
             "biocoach.root.closeInsightsButton"
           ],
           "expectation": "The sheet shows observed patterns or explains that the available history has none."
+        },
+        {
+          "id": "supportedPattern",
+          "scenario": "midweekPattern",
+          "expectedVisible": [
+            "biocoach.root.startTrialButton",
+            "biocoach.root.inspectButton"
+          ],
+          "expectation": "Synthetic history raises one supported midweek pattern with sample size and uncertainty, and defers a comparable pattern to the weekly review."
+        },
+        {
+          "id": "weeklyPatternReview",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.startDeferredTrialButton",
+            "biocoach.root.closeInsightsButton"
+          ],
+          "expectation": "The weekly review explains deferred patterns with sample size and uncertainty and allows a user-started trial."
+        },
+        {
+          "id": "trialActive",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.stopTrialButton",
+            "biocoach.root.revertTrialButton"
+          ],
+          "expectation": "An active trial retains its baseline, rationale, success measure, and review date; stop and revert preserve goals and training targets."
+        },
+        {
+          "id": "trialDue",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.reviewTrialButton",
+            "biocoach.root.stopTrialButton",
+            "biocoach.root.revertTrialButton"
+          ],
+          "expectation": "At the saved review date, comparing the current finding with the baseline keeps or reverts the trial; missing evidence is inconclusive and reverts."
+        },
+        {
+          "id": "trialReviewed",
+          "scenario": null,
+          "expectedVisible": [],
+          "expectation": "The completed review explains the comparison while preserving the current plan and goals.",
+          "isTerminal": true
+        },
+        {
+          "id": "weeklyTrialActive",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.stopTrialButton",
+            "biocoach.root.revertTrialButton"
+          ],
+          "expectation": "A trial started from the weekly review retains its evidence and can be stopped or reverted without changing goals."
+        },
+        {
+          "id": "weeklyTrialDue",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.reviewTrialButton",
+            "biocoach.root.stopTrialButton",
+            "biocoach.root.revertTrialButton"
+          ],
+          "expectation": "The weekly review can compare the current finding with its stored baseline at the due date."
+        },
+        {
+          "id": "weeklyTrialReviewed",
+          "scenario": null,
+          "expectedVisible": [],
+          "expectation": "The weekly trial review keeps or reverts the trial with its comparison summary.",
+          "isTerminal": true
         },
         {
           "id": "error",
@@ -496,6 +576,118 @@
           "from": "insights",
           "action": "tap:biocoach.root.closeInsightsButton",
           "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "start-pattern-trial",
+          "from": "supportedPattern",
+          "action": "tap:biocoach.root.startTrialButton",
+          "to": "trialActive",
+          "isReverseState": false
+        },
+        {
+          "id": "open-weekly-pattern-review",
+          "from": "supportedPattern",
+          "action": "tap:biocoach.root.inspectButton",
+          "to": "weeklyPatternReview",
+          "isReverseState": false
+        },
+        {
+          "id": "close-weekly-pattern-review",
+          "from": "weeklyPatternReview",
+          "action": "tap:biocoach.root.closeInsightsButton",
+          "to": "supportedPattern",
+          "isReverseState": true
+        },
+        {
+          "id": "start-weekly-pattern-trial",
+          "from": "weeklyPatternReview",
+          "action": "tap:biocoach.root.startDeferredTrialButton",
+          "to": "weeklyTrialActive",
+          "isReverseState": false
+        },
+        {
+          "id": "stop-weekly-pattern-trial",
+          "from": "weeklyTrialActive",
+          "action": "tap:biocoach.root.stopTrialButton",
+          "to": "weeklyPatternReview",
+          "isReverseState": true
+        },
+        {
+          "id": "revert-weekly-pattern-trial",
+          "from": "weeklyTrialActive",
+          "action": "tap:biocoach.root.revertTrialButton",
+          "to": "weeklyPatternReview",
+          "isReverseState": true
+        },
+        {
+          "id": "weekly-trial-reaches-review-date",
+          "from": "weeklyTrialActive",
+          "action": "wait:stored-review-date",
+          "to": "weeklyTrialDue",
+          "isReverseState": false
+        },
+        {
+          "id": "review-weekly-pattern-trial",
+          "from": "weeklyTrialDue",
+          "action": "tap:biocoach.root.reviewTrialButton",
+          "to": "weeklyTrialReviewed",
+          "isReverseState": false
+        },
+        {
+          "id": "stop-due-weekly-pattern-trial",
+          "from": "weeklyTrialDue",
+          "action": "tap:biocoach.root.stopTrialButton",
+          "to": "weeklyPatternReview",
+          "isReverseState": true
+        },
+        {
+          "id": "revert-due-weekly-pattern-trial",
+          "from": "weeklyTrialDue",
+          "action": "tap:biocoach.root.revertTrialButton",
+          "to": "weeklyPatternReview",
+          "isReverseState": true
+        },
+        {
+          "id": "stop-pattern-trial",
+          "from": "trialActive",
+          "action": "tap:biocoach.root.stopTrialButton",
+          "to": "supportedPattern",
+          "isReverseState": true
+        },
+        {
+          "id": "revert-pattern-trial",
+          "from": "trialActive",
+          "action": "tap:biocoach.root.revertTrialButton",
+          "to": "supportedPattern",
+          "isReverseState": true
+        },
+        {
+          "id": "review-pattern-trial",
+          "from": "trialDue",
+          "action": "tap:biocoach.root.reviewTrialButton",
+          "to": "trialReviewed",
+          "isReverseState": false
+        },
+        {
+          "id": "trial-reaches-review-date",
+          "from": "trialActive",
+          "action": "wait:stored-review-date",
+          "to": "trialDue",
+          "isReverseState": false
+        },
+        {
+          "id": "stop-due-pattern-trial",
+          "from": "trialDue",
+          "action": "tap:biocoach.root.stopTrialButton",
+          "to": "supportedPattern",
+          "isReverseState": true
+        },
+        {
+          "id": "revert-due-pattern-trial",
+          "from": "trialDue",
+          "action": "tap:biocoach.root.revertTrialButton",
+          "to": "supportedPattern",
           "isReverseState": true
         },
         {

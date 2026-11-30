@@ -173,6 +173,7 @@ struct CalendarPlanView: View {
                 }
             }
             PlanAdherenceSection(plans: planner.plans, workouts: workouts, matches: activityMatches)
+            CoachingTrialReviewSection()
         }
         .onChange(of: planner.targetCalendarId) { _, calendarId in
             guard let calendarId, let starterWeek else { return }
@@ -283,8 +284,10 @@ struct CalendarPlanView: View {
             }
         )
     }
+}
 
-    private func resolveActivityMatches() {
+private extension CalendarPlanView {
+    func resolveActivityMatches() {
         activityMatches = PlannedActivityMatcher().resolve(
             plans: planner.plans,
             activities: importedActivities,

@@ -19,6 +19,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case calendarStarterWeek
     case todayPlannedActivity
     case populated
+    case midweekPattern
     case lateBedtimeAlert
     case shortNightWindDown
     case adhdLowEnergy
@@ -97,7 +98,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan, .calendarStarterWeek,
              .todayPlannedActivity,
-             .populated, .lateBedtimeAlert, .shortNightWindDown, .adhdLowEnergy, .offline, .error,
+             .populated, .midweekPattern, .lateBedtimeAlert, .shortNightWindDown, .adhdLowEnergy,
+             .offline, .error,
              .training, .trainingOffline, .trainingError, .calendarPlan, .calendarActivityReview,
              .calendarOffline,
              .calendarMovementBreaks,
@@ -111,19 +113,6 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         }
     }
 
-    var initialAuthStatus: HealthAuthorizationStatus {
-        switch self {
-        case .healthPermissionNotDetermined:
-            .notDetermined
-        case .healthPermissionDenied:
-            .sharingDenied
-        case .intakeSourcesDenied:
-            .sharingDenied
-        default:
-            .requestCompleted
-        }
-    }
-
     var simulatesTransientSyncError: Bool {
         self == .healthError
     }
@@ -134,7 +123,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan, .calendarStarterWeek,
              .todayPlannedActivity,
-             .populated, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarActivityReview,
+             .populated, .midweekPattern, .training, .trainingOffline, .trainingError,
+             .calendarPlan, .calendarActivityReview,
              .calendarOffline,
              .calendarMovementBreaks,
              .calendarRoutinePause,
@@ -176,6 +166,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
             [Self.sampleShortNightSnapshot()]
         case .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline:
             [Self.sampleDashboardSnapshot(lowEnergy: self == .adhdLowEnergy)]
+        case .midweekPattern:
+            MidweekPatternFixture.snapshots
         case .healthPopulated, .healthOffline:
             [Self.sampleImportedHealthSnapshot()]
         }
@@ -274,5 +266,18 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
             hasMeasuredSteps: true,
             hasMeasuredActiveEnergy: true
         )
+    }
+}
+
+extension AppLaunchScenario {
+    var initialAuthStatus: HealthAuthorizationStatus {
+        switch self {
+        case .healthPermissionNotDetermined:
+            .notDetermined
+        case .healthPermissionDenied, .intakeSourcesDenied:
+            .sharingDenied
+        default:
+            .requestCompleted
+        }
     }
 }

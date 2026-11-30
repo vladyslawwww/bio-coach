@@ -121,6 +121,7 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
     public let pendingConcern: TrainingConcern?
     public let concernDecision: TrainingConcernDecision?
     public let concernDecisionDate: Date?
+    public let coachingTrial: CoachingTrial?
 
     private enum CodingKeys: String, CodingKey {
         case lastSessionID
@@ -133,6 +134,7 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         case pendingConcern
         case concernDecision
         case concernDecisionDate
+        case coachingTrial
     }
 
     public init(
@@ -145,7 +147,8 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         venuePreferences: TrainingVenuePreferences? = nil,
         pendingConcern: TrainingConcern? = nil,
         concernDecision: TrainingConcernDecision? = nil,
-        concernDecisionDate: Date? = nil
+        concernDecisionDate: Date? = nil,
+        coachingTrial: CoachingTrial? = nil
     ) {
         self.lastSessionID = lastSessionID
         self.historyRevision = historyRevision
@@ -157,6 +160,7 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         self.pendingConcern = pendingConcern
         self.concernDecision = concernDecision
         self.concernDecisionDate = concernDecisionDate
+        self.coachingTrial = coachingTrial
     }
 
     public init(from decoder: any Decoder) throws {
@@ -178,6 +182,7 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
             forKey: .concernDecision
         )
         concernDecisionDate = try container.decodeIfPresent(Date.self, forKey: .concernDecisionDate)
+        coachingTrial = try container.decodeIfPresent(CoachingTrial.self, forKey: .coachingTrial)
     }
 }
 

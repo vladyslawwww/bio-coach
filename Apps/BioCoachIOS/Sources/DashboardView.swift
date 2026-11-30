@@ -21,6 +21,7 @@ struct DashboardView: View {
 
     @State private var activeSheet: DashboardSheet?
     @State private var lowEnergyQuestionAnswered = false
+    @EnvironmentObject private var trialController: CoachingTrialController
 
     private enum DashboardSheet: String, Identifiable {
         case insights
@@ -88,6 +89,11 @@ struct DashboardView: View {
                         .accessibilityIdentifier(AccessibilityID.calendarLink)
                     Button("Daily Coach") { activeSheet = .coach }
                         .accessibilityIdentifier(AccessibilityID.coachButton)
+                    CoachingTrialPanel(
+                        controller: trialController,
+                        findings: findings,
+                        weekdayOverride: scenario == .midweekPattern ? 4 : nil
+                    )
                     DashboardScoreView(scores: scores, showsSampleData: scenario != .empty) {
                         activeSheet = .insights
                     }
@@ -97,7 +103,6 @@ struct DashboardView: View {
                 .frame(maxWidth: .infinity)
             }
             .sheet(item: $activeSheet) { sheet in
-                let findings = CausalityCorrelationEngine().analyzeHealthPatterns(snapshots: snapshots)
                 switch sheet {
                 case .insights:
                     DashboardInsightsView(
@@ -216,6 +221,10 @@ struct DashboardView: View {
         case .gym, .minimumViableSession:
             Text(todayPlanLabel(plan)).accessibilityIdentifier(AccessibilityID.todayPlannedActivity)
         }
+    }
+
+    private var findings: [CorrelationFinding] {
+        CausalityCorrelationEngine().analyzeHealthPatterns(snapshots: snapshots)
     }
 
     @ViewBuilder

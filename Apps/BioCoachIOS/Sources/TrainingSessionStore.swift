@@ -11,7 +11,7 @@ final class TrainingSessionStore: ObservableObject {
     static let localRepository = FileWorkoutSessionRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/workouts.json")
     )
-    private static let localPlanRepository = FileTrainingPlanRepository(
+    static let localPlanRepository = FileTrainingPlanRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/training-plan.json")
     )
     private static let localDraftRepository = FileTrainingDraftRepository(

@@ -144,12 +144,15 @@ struct BioCoachIOSApp: App {
                             )
                             : nil
                     )
+                    .environmentObject(CoachingTrialController())
                 }
             case .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
                  .intakeSourcesMissing, .intakeSourcesDenied:
                 intakeScenarioContent(launchScenario)
+                    .environmentObject(CoachingTrialController())
             default:
                 rootContent()
+                    .environmentObject(CoachingTrialController())
             }
         }
     }
@@ -194,7 +197,8 @@ struct BioCoachIOSApp: App {
                 .supplements: "None currently",
                 .recurringObstacles: "Getting started can be hard",
             ]
-        case .empty, .intake, .intakeOffline, .intakeError, .populated, .lateBedtimeAlert,
+        case .empty, .intake, .intakeOffline, .intakeError, .populated, .midweekPattern,
+             .lateBedtimeAlert,
              .shortNightWindDown,
              .adhdLowEnergy, .offline, .error, .training, .trainingOffline, .trainingError,
              .calendarPlan, .calendarActivityReview, .calendarOffline, .calendarMovementBreaks,

@@ -6,6 +6,7 @@ struct DashboardInsightsView: View {
     let showsSampleData: Bool
     let findings: [CorrelationFinding]
     let snapshots: [DailyHealthSnapshot]
+    @EnvironmentObject private var trialController: CoachingTrialController
 
     var body: some View {
         NavigationStack {
@@ -34,6 +35,11 @@ struct DashboardInsightsView: View {
                         }
                     }
                 }
+                CoachingTrialPanel(
+                    controller: trialController,
+                    findings: findings,
+                    showsWeeklyDetails: true
+                )
             }
             .safeAreaInset(edge: .top) {
                 Text("Insights")

@@ -107,6 +107,7 @@ jobs:
         run: |
           ./scripts/gen-xcode.sh
           xcodebuild \
+            -quiet \
             -project BioCoach.xcodeproj \
             -scheme BioCoachIOS \
             -destination 'generic/platform=iOS Simulator' \

@@ -18,6 +18,9 @@ extension AccessibilityID {
     static let calendarActivity = "biocoach.calendar.activity"
     static let calendarStart = "biocoach.calendar.start"
     static let calendarEnd = "biocoach.calendar.end"
+    static let calendarScheduleMovement = "biocoach.calendar.scheduleMovement"
+    static let calendarPlannedWalk = "biocoach.calendar.planned.walk"
+    static let calendarPlannedStandingBreak = "biocoach.calendar.planned.standingBreak"
     static let calendarRecovery = "biocoach.calendar.recovery"
     static let calendarRecoveryShorter = "biocoach.calendar.recovery.shorter"
     static let calendarRecoveryLater = "biocoach.calendar.recovery.later"
@@ -40,6 +43,8 @@ struct CalendarPlanView: View {
     @State private var start = Date()
     @State private var end = Date().addingTimeInterval(4 * 3600)
     @State private var activity: PlannedActivityKind = .gym
+    @AppStorage("biocoach.calendar.workdayStartMinute") private var workdayStartMinute = 540
+    @AppStorage("biocoach.calendar.workdayEndMinute") private var workdayEndMinute = 1020
 
     init(
         persists: Bool = true,
@@ -49,19 +54,24 @@ struct CalendarPlanView: View {
         repository: (any ActivityPlanStoring)? = nil,
         initialPlans: [PlannedActivityBlock] = [],
         calendarSource: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil,
+        selectedCalendarIds: Set<String> = [],
+        initialTargetCalendarId: String? = nil,
         onOpenTraining: @escaping () -> Void = {}
     ) {
         self.workouts = workouts
         self.starterWeek = starterWeek
         self.onOpenTraining = onOpenTraining
-        _planner = StateObject(wrappedValue: CalendarPlanner(
+        let planner = CalendarPlanner(
             persists: persists,
             startsOffline: startsOffline,
             repository: repository,
             initialPlans: initialPlans,
             starterWeek: starterWeek,
             source: calendarSource
-        ))
+        )
+        planner.selected = selectedCalendarIds
+        planner.targetCalendarId = initialTargetCalendarId
+        _planner = StateObject(wrappedValue: planner)
     }
 
     var body: some View {
@@ -94,6 +104,8 @@ struct CalendarPlanView: View {
         .onChange(of: start) { planner.clearSuggestion() }
         .onChange(of: end) { planner.clearSuggestion() }
         .onChange(of: activity) { planner.clearSuggestion() }
+        .onChange(of: start) { _, value in workdayStartMinute = Self.minutesSinceMidnight(value) }
+        .onChange(of: end) { _, value in workdayEndMinute = Self.minutesSinceMidnight(value) }
         .onChange(of: planner.targetCalendarId) { _, calendarId in
             guard let calendarId, let starterWeek else { return }
             Task { await planner.reserveStarterWeek(starterWeek, in: calendarId) }
@@ -127,6 +139,7 @@ struct CalendarPlanView: View {
             )
         }
         .navigationTitle("Plan activity")
+        .onAppear(perform: applySavedWorkHours)
         .task { await planner.load() }
     }
 
@@ -167,18 +180,35 @@ struct CalendarPlanView: View {
     }
 
     private var findWindowSection: some View {
-        Section("Find a time") {
+        Section("Work hours and movement") {
             Picker("Activity", selection: $activity) {
                 Text("Gym").tag(PlannedActivityKind.gym)
                 Text("Walk").tag(PlannedActivityKind.walk)
+                Text("Standing break").tag(PlannedActivityKind.standingBreak)
             }
             .accessibilityIdentifier(AccessibilityID.calendarActivity)
-            DatePicker("From", selection: $start)
+            DatePicker("Workday starts", selection: $start, displayedComponents: [.date, .hourAndMinute])
                 .accessibilityIdentifier(AccessibilityID.calendarStart)
-            DatePicker("Until", selection: $end)
+            DatePicker("Workday ends", selection: $end, displayedComponents: [.date, .hourAndMinute])
                 .accessibilityIdentifier(AccessibilityID.calendarEnd)
+            Button("Schedule walk and standing break") {
+                Task { await planner.scheduleMovementBreaks(in: DateInterval(start: start, end: end)) }
+            }
+            .disabled(
+                planner.writableCalendars.isEmpty || planner.selected.isEmpty || planner
+                    .targetCalendarId == nil
+            )
+            .accessibilityIdentifier(AccessibilityID.calendarScheduleMovement)
+            Text("Standing breaks stay separate from your measured steps.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             Button("Find a window") {
-                let duration: TimeInterval = activity == .gym ? 3600 : 1800
+                let duration: TimeInterval = switch activity {
+                case .gym: 3600
+                case .walk: 1800
+                case .standingBreak: 300
+                case .minimumViableSession: 900
+                }
                 Task { await planner.find(start: start, end: end, duration: duration) }
             }
             .accessibilityIdentifier(AccessibilityID.calendarFind)
@@ -221,6 +251,37 @@ struct CalendarPlanView: View {
         if slot.duration != 900 {
             return "Suggested window"
         }
-        return activity == .gym ? "15-minute Minimum Viable Session" : "15-minute walk"
+        if activity == .gym {
+            return "15-minute Minimum Viable Session"
+        }
+        return "15-minute \(activity.displayLabel.lowercased())"
+    }
+
+    private func applySavedWorkHours() {
+        start = Self.date(workdayStartMinute, on: start)
+        end = Self.date(workdayEndMinute, on: end)
+    }
+
+    private static func minutesSinceMidnight(_ date: Date) -> Int {
+        let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (components.hour ?? 0) * 60 + (components.minute ?? 0)
+    }
+
+    private static func date(_ minutes: Int, on date: Date) -> Date {
+        var components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        components.hour = minutes / 60
+        components.minute = minutes % 60
+        return Calendar.current.date(from: components) ?? date
+    }
+}
+
+private extension PlannedActivityKind {
+    var displayLabel: String {
+        switch self {
+        case .gym: "Gym"
+        case .walk: "Walk"
+        case .standingBreak: "Standing break"
+        case .minimumViableSession: "Minimum Viable Session"
+        }
     }
 }

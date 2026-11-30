@@ -195,9 +195,9 @@ extension CalendarPlanner {
             overlapReasons[plan.id] = "This workout overlaps a calendar event. Your moved time is preserved."
             let prior = conflictsByPlan[plan.id, default: []]
             conflictsByPlan[plan.id] = conflictIDs
+            let shouldMoveMovementBreak = plan.activityKind == .walk || plan.activityKind == .standingBreak
             guard
-                !prior.isEmpty,
-                !conflictIDs.subtracting(prior).isEmpty,
+                shouldMoveMovementBreak || (!prior.isEmpty && !conflictIDs.subtracting(prior).isEmpty),
                 let next = nextPlanTime(
                     for: plan,
                     availability: availability,

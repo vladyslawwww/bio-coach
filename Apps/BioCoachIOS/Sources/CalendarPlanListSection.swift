@@ -14,7 +14,7 @@ struct CalendarPlanListSection: View {
             }
             ForEach(planner.plans) { plan in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(plan.activityKind.displayTitle).font(.headline)
+                    planTitle(plan)
                     Text(plan.startDate, format: .dateTime)
                     Text(planSubtitle(plan)).foregroundStyle(.secondary)
                     if let reason = planner.overlapReasons[plan.id] {
@@ -74,6 +74,21 @@ struct CalendarPlanListSection: View {
         return plan.calendarEventId == nil ? "\(base) · Local" : "\(base) · Calendar event"
     }
 
+    @ViewBuilder
+    private func planTitle(_ plan: PlannedActivityBlock) -> some View {
+        switch plan.activityKind {
+        case .walk:
+            Text(plan.activityKind.displayTitle).font(.headline)
+                .accessibilityIdentifier(AccessibilityID.calendarPlannedWalk)
+        case .standingBreak:
+            Text(plan.activityKind.displayTitle).font(.headline)
+                .accessibilityIdentifier(AccessibilityID.calendarPlannedStandingBreak)
+        case .gym, .minimumViableSession:
+            Text(plan.activityKind.displayTitle).font(.headline)
+                .accessibilityIdentifier("biocoach.calendar.plannedActivity")
+        }
+    }
+
     private func recoveryTitle(_ alternative: MissedSessionAlternative) -> String {
         let time = alternative.startDate?.formatted(date: .abbreviated, time: .shortened) ?? ""
         return switch alternative.kind {
@@ -111,6 +126,7 @@ private extension PlannedActivityKind {
         switch self {
         case .gym: "Gym"
         case .walk: "Walk"
+        case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"
         }
     }

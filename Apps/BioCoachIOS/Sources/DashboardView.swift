@@ -45,8 +45,7 @@ struct DashboardView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Today's plan").font(.headline)
                             ForEach(todayPlans) { plan in
-                                Text(todayPlanLabel(plan))
-                                    .accessibilityIdentifier(AccessibilityID.todayPlannedActivity)
+                                todayPlanText(plan)
                             }
                             Button("View plan") { selectedTab = 3 }
                                 .accessibilityIdentifier(AccessibilityID.todayOpenPlan)
@@ -117,6 +116,18 @@ struct DashboardView: View {
     }
 
     @ViewBuilder
+    private func todayPlanText(_ plan: PlannedActivityBlock) -> some View {
+        switch plan.activityKind {
+        case .walk:
+            Text(todayPlanLabel(plan)).accessibilityIdentifier(AccessibilityID.todayPlannedWalk)
+        case .standingBreak:
+            Text(todayPlanLabel(plan)).accessibilityIdentifier(AccessibilityID.todayPlannedStandingBreak)
+        case .gym, .minimumViableSession:
+            Text(todayPlanLabel(plan)).accessibilityIdentifier(AccessibilityID.todayPlannedActivity)
+        }
+    }
+
+    @ViewBuilder
     private var actionControls: some View {
         if scenario == .error {
             Button("Retry Sync") {
@@ -154,6 +165,7 @@ private extension PlannedActivityKind {
         switch self {
         case .gym: "Gym"
         case .walk: "Walk"
+        case .standingBreak: "Standing break"
         case .minimumViableSession: "Minimum Viable Session"
         }
     }

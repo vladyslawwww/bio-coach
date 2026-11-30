@@ -21,6 +21,19 @@ struct PlanAdherenceTests {
         #expect(summary.pattern == nil)
     }
 
+    @Test("AC-1: Walks and standing breaks are not counted as completed strength sessions")
+    func movementBreaksStayOutsideStrengthAdherence() {
+        let summary = PlanAdherence.evaluate(
+            plans: [plan(8, kind: .walk), plan(9, kind: .standingBreak), plan(10)],
+            workouts: [workout(8), workout(9)],
+            through: date(20),
+            calendar: utc
+        )
+
+        #expect(summary.total.planned == 1)
+        #expect(summary.total.completed == 0)
+    }
+
     @Test("AC-3 counts a plan completed exactly at the reporting cutoff")
     func elapsedPlanAtCutoff() {
         let summary = PlanAdherence.evaluate(

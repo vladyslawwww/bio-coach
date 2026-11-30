@@ -33,3 +33,38 @@ import Testing
     let buffered = finder.find(in: window, busy: busy, duration: 900, buffer: 300)
     #expect(buffered == DateInterval(start: start, duration: 900))
 }
+
+@Test("AC-1: A workday movement plan places a walk and a separate standing break around meetings")
+func workdayMovementBreaksUseFreeWorkHours() {
+    let start = Date(timeIntervalSince1970: 1_760_000_000)
+    let workHours = DateInterval(start: start, duration: 8 * 3600)
+    let meeting = DateInterval(start: start, duration: 3600)
+
+    let breaks = MovementBreakScheduler().schedule(
+        in: workHours,
+        busy: [meeting],
+        walkDuration: 900,
+        standingDuration: 300,
+        buffer: 600
+    )
+
+    #expect(breaks?.walk == DateInterval(start: start + 4200, duration: 900))
+    #expect(breaks?.standing == DateInterval(start: start + 5700, duration: 300))
+}
+
+@Test("AC-1: A movement break is not suggested outside work hours or over a meeting")
+func workdayMovementBreaksRequireTwoFreeSlots() {
+    let start = Date(timeIntervalSince1970: 1_760_000_000)
+    let workHours = DateInterval(start: start, duration: 900)
+    let meeting = DateInterval(start: start, duration: 900)
+
+    let breaks = MovementBreakScheduler().schedule(
+        in: workHours,
+        busy: [meeting],
+        walkDuration: 900,
+        standingDuration: 300,
+        buffer: 0
+    )
+
+    #expect(breaks == nil)
+}

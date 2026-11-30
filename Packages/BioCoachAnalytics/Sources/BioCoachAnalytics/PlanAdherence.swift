@@ -29,8 +29,10 @@ public struct PlanAdherence: Equatable, Sendable {
         through end: Date,
         calendar: Calendar
     ) -> Self {
-        let elapsed = plans.filter { $0.activityKind != .walk && $0.endDate <= end }
-            .sorted { $0.startDate < $1.startDate }
+        let elapsed = plans.filter {
+            ($0.activityKind == .gym || $0.activityKind == .minimumViableSession) && $0.endDate <= end
+        }
+        .sorted { $0.startDate < $1.startDate }
         let starts = workouts.map(\.startedAt).sorted()
         var nextWorkout = starts.startIndex
         var total = Count()

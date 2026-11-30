@@ -39,6 +39,8 @@ enum AccessibilityID {
     static let trainingLink = "biocoach.root.trainingLink"
     static let calendarLink = "biocoach.root.calendarLink"
     static let todayPlannedActivity = "biocoach.today.plannedActivity"
+    static let todayPlannedWalk = "biocoach.today.plannedWalk"
+    static let todayPlannedStandingBreak = "biocoach.today.plannedStandingBreak"
     static let todayOpenPlan = "biocoach.today.openPlan"
     static let rootTitle = "biocoach.root.title"
     static let overallScore = "biocoach.root.overallScore"

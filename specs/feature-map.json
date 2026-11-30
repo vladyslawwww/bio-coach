@@ -43,6 +43,8 @@
         "biocoach.root.trainingLink",
         "biocoach.root.calendarLink",
         "biocoach.today.plannedActivity",
+        "biocoach.today.plannedWalk",
+        "biocoach.today.plannedStandingBreak",
         "biocoach.today.openPlan",
         "biocoach.starterWeek.label",
         "biocoach.starterWeek.start",
@@ -101,10 +103,11 @@
           "scenario": "todayPlannedActivity",
           "expectedVisible": [
             "biocoach.root.title",
-            "biocoach.today.plannedActivity",
+            "biocoach.today.plannedWalk",
+            "biocoach.today.plannedStandingBreak",
             "biocoach.today.openPlan"
           ],
-          "expectation": "Today shows a linked plan from local storage at its current scheduled time."
+          "expectation": "Today shows a walk and standing break separately at their scheduled times; standing remains separate from measured steps."
         },
         {
           "id": "todayPlanOpened",
@@ -2269,6 +2272,10 @@
         "biocoach.calendar.activity",
         "biocoach.calendar.start",
         "biocoach.calendar.end",
+        "biocoach.calendar.scheduleMovement",
+        "biocoach.calendar.plannedActivity",
+        "biocoach.calendar.planned.walk",
+        "biocoach.calendar.planned.standingBreak",
         "biocoach.calendar.recovery",
         "biocoach.calendar.recovery.shorter",
         "biocoach.calendar.recovery.later",
@@ -2286,6 +2293,7 @@
         "biocoach.starterWeek.start",
         "biocoach.calendar.connect",
         "biocoach.calendar.find",
+        "biocoach.calendar.scheduleMovement",
         "biocoach.calendar.save",
         "biocoach.calendar.delete",
         "biocoach.calendar.undo",
@@ -2328,6 +2336,37 @@
             "biocoach.calendar.delete"
           ],
           "expectation": "A saved plan is shown in the local list."
+        },
+        {
+          "id": "movementBreaks",
+          "scenario": "calendarMovementBreaks",
+          "expectedVisible": [
+            "biocoach.calendar.title",
+            "biocoach.calendar.connect",
+            "biocoach.calendar.start",
+            "biocoach.calendar.end"
+          ],
+          "expectation": "A synthetic authorized calendar is selected, and the user can configure this workday's hours."
+        },
+        {
+          "id": "movementBreaksConnected",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.connect",
+            "biocoach.calendar.scheduleMovement"
+          ],
+          "expectation": "The selected calendar's availability is loaded before the planner schedules movement."
+        },
+        {
+          "id": "movementBreaksScheduled",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.connect",
+            "biocoach.calendar.scheduleMovement",
+            "biocoach.calendar.planned.walk",
+            "biocoach.calendar.planned.standingBreak"
+          ],
+          "expectation": "The planner saves separate linked walk and standing entries, and retries do not duplicate them."
         },
         {
           "id": "deleted",
@@ -2526,6 +2565,41 @@
         }
       ],
       "transitions": [
+        {
+          "id": "connect-calendar-for-movement-breaks",
+          "from": "movementBreaks",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "movementBreaksConnected",
+          "isReverseState": false
+        },
+        {
+          "id": "retry-movement-break-scheduling",
+          "from": "movementBreaksConnected",
+          "action": "tap:biocoach.calendar.scheduleMovement",
+          "to": "movementBreaksScheduled",
+          "isReverseState": false
+        },
+        {
+          "id": "reconnect-before-movement-breaks",
+          "from": "movementBreaksConnected",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "movementBreaksConnected",
+          "isReverseState": false
+        },
+        {
+          "id": "refresh-calendar-movement-breaks",
+          "from": "movementBreaksScheduled",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "movementBreaksScheduled",
+          "isReverseState": false
+        },
+        {
+          "id": "retry-movement-breaks-without-duplicates",
+          "from": "movementBreaksScheduled",
+          "action": "tap:biocoach.calendar.scheduleMovement",
+          "to": "movementBreaksScheduled",
+          "isReverseState": false
+        },
         {
           "id": "connect-synthetic-starter-week-calendar",
           "from": "calendarStarterWeek",

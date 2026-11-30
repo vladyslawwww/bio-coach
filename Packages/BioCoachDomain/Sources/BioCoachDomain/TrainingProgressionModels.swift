@@ -98,6 +98,7 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
     public let recommendation: TrainingRecommendation?
     public let isSuggestionKept: Bool
     public let monthlyFee: Double
+    public let venuePreferences: TrainingVenuePreferences?
 
     private enum CodingKeys: String, CodingKey {
         case lastSessionID
@@ -106,6 +107,7 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         case recommendation
         case isSuggestionKept
         case monthlyFee
+        case venuePreferences
     }
 
     public init(
@@ -114,7 +116,8 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         feedback: TrainingRecoveryFeedback,
         recommendation: TrainingRecommendation?,
         isSuggestionKept: Bool = false,
-        monthlyFee: Double = 0
+        monthlyFee: Double = 0,
+        venuePreferences: TrainingVenuePreferences? = nil
     ) {
         self.lastSessionID = lastSessionID
         self.historyRevision = historyRevision
@@ -122,6 +125,7 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         self.recommendation = recommendation
         self.isSuggestionKept = isSuggestionKept
         self.monthlyFee = monthlyFee.isFinite ? max(0, monthlyFee) : 0
+        self.venuePreferences = venuePreferences
     }
 
     public init(from decoder: any Decoder) throws {
@@ -133,6 +137,10 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         isSuggestionKept = try container.decodeIfPresent(Bool.self, forKey: .isSuggestionKept) ?? false
         let decodedFee = try container.decodeIfPresent(Double.self, forKey: .monthlyFee) ?? 0
         monthlyFee = decodedFee.isFinite ? max(0, decodedFee) : 0
+        venuePreferences = try container.decodeIfPresent(
+            TrainingVenuePreferences.self,
+            forKey: .venuePreferences
+        )
     }
 }
 

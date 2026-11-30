@@ -53,6 +53,8 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var isActive: Bool
     public var isMinimumViableSession: Bool
     public var isGymVisit: Bool
+    public var venueID: String?
+    public var confirmedEligibleMembershipIDs: [String]
     public var sets: [ExerciseSetLog]
     public var editingSetID: UUID?
     public var deletedSet: DeletedExerciseSet?
@@ -68,7 +70,8 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var revisedRemainder: [TrainingExerciseRemainder]
 
     private enum CodingKeys: String, CodingKey {
-        case isActive, isMinimumViableSession, isGymVisit, sets, editingSetID, deletedSet
+        case isActive, isMinimumViableSession, isGymVisit, venueID, confirmedEligibleMembershipIDs
+        case sets, editingSetID, deletedSet
         case exerciseName, loadKg, reps, rir, mindMuscleConnection, perceivedTension, activeTarget
         case isShortened, remainingTimeMinutes, revisedRemainder
     }
@@ -77,6 +80,8 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         isActive: Bool = false,
         isMinimumViableSession: Bool = false,
         isGymVisit: Bool = true,
+        venueID: String? = nil,
+        confirmedEligibleMembershipIDs: [String] = [],
         sets: [ExerciseSetLog] = [],
         editingSetID: UUID? = nil,
         deletedSet: DeletedExerciseSet? = nil,
@@ -94,6 +99,8 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         self.isActive = isActive
         self.isMinimumViableSession = isMinimumViableSession
         self.isGymVisit = isGymVisit
+        self.venueID = venueID
+        self.confirmedEligibleMembershipIDs = confirmedEligibleMembershipIDs
         self.sets = sets
         self.editingSetID = editingSetID
         self.deletedSet = deletedSet
@@ -115,6 +122,11 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         isMinimumViableSession = try container
             .decodeIfPresent(Bool.self, forKey: .isMinimumViableSession) ?? false
         isGymVisit = try container.decodeIfPresent(Bool.self, forKey: .isGymVisit) ?? true
+        venueID = try container.decodeIfPresent(String.self, forKey: .venueID)
+        confirmedEligibleMembershipIDs = try container.decodeIfPresent(
+            [String].self,
+            forKey: .confirmedEligibleMembershipIDs
+        ) ?? []
         sets = try container.decodeIfPresent([ExerciseSetLog].self, forKey: .sets) ?? []
         editingSetID = try container.decodeIfPresent(UUID.self, forKey: .editingSetID)
         deletedSet = try container.decodeIfPresent(DeletedExerciseSet.self, forKey: .deletedSet)
@@ -141,6 +153,7 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public mutating func start(
         isMinimumViableSession: Bool,
         isGymVisit: Bool = true,
+        venueID: String? = nil,
         applying chosenRecommendation: TrainingRecommendation?
     ) {
         sets = []
@@ -151,6 +164,8 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         deletedSet = nil
         self.isMinimumViableSession = isMinimumViableSession
         self.isGymVisit = isGymVisit
+        self.venueID = venueID
+        confirmedEligibleMembershipIDs = []
         isActive = true
         guard let chosenRecommendation else {
             activeTarget = nil
@@ -221,6 +236,8 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public mutating func discard() {
         isActive = false
         isGymVisit = true
+        venueID = nil
+        confirmedEligibleMembershipIDs = []
         sets = []
         editingSetID = nil
         deletedSet = nil

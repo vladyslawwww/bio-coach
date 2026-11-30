@@ -123,4 +123,90 @@ struct GymMembershipROITests {
         #expect(decoded.isMinimumViableSession)
         #expect(!decoded.isShortened)
     }
+
+    @Test("AC-1: only confirmed eligible visits count toward the matching membership")
+    func configurableMembershipROIUsesConfirmedEligibility() throws {
+        let start = Date(timeIntervalSince1970: 1_759_276_800)
+        let period = DateInterval(start: start, duration: 30 * 86400)
+        let set = try ExerciseSetLog(
+            exerciseName: "Goblet Squat",
+            loadKg: 24,
+            reps: 10,
+            rir: 3,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let gymA = WorkoutSession(
+            startedAt: start.addingTimeInterval(60),
+            durationMinutes: 30,
+            sets: [set],
+            isGymVisit: true,
+            venueID: "venue-a",
+            confirmedEligibleMembershipIDs: ["membership-a"]
+        )
+        let gymB = WorkoutSession(
+            startedAt: start.addingTimeInterval(120),
+            durationMinutes: 30,
+            sets: [set],
+            isGymVisit: true,
+            venueID: "venue-b",
+            confirmedEligibleMembershipIDs: ["membership-b"]
+        )
+        let uncertain = WorkoutSession(
+            startedAt: start.addingTimeInterval(180),
+            durationMinutes: 30,
+            sets: [set],
+            isGymVisit: true,
+            venueID: "venue-a"
+        )
+        let membership = GymMembershipProfile(
+            id: "membership-a",
+            name: "Membership A",
+            monthlyFee: 120,
+            currencyCode: "PLN"
+        )
+
+        let roi = GymMembershipROI.from(
+            sessions: [gymA, gymB, uncertain], membership: membership, period: period
+        )
+
+        #expect(roi.visitsInPeriod == 1)
+        #expect(roi.costPerVisit == 120)
+    }
+
+    @Test("AC-1: trial selection never changes configured default venue")
+    func optionalVenueTrialPreservesDefaultVenue() throws {
+        let preferences = TrainingVenuePreferences(
+            memberships: [
+                GymMembershipProfile(id: "member-a", name: "A", monthlyFee: 100, currencyCode: "PLN"),
+                GymMembershipProfile(id: "member-b", name: "B", monthlyFee: 80, currencyCode: "PLN"),
+            ],
+            venues: [
+                TrainingVenueProfile(
+                    id: "usual",
+                    name: "Usual",
+                    equipment: ["rack"],
+                    eligibilityByMembershipID: ["member-a": .eligible]
+                ),
+                TrainingVenueProfile(
+                    id: "trial",
+                    name: "Trial",
+                    equipment: ["cables"],
+                    eligibilityByMembershipID: ["member-a": .uncertain]
+                ),
+            ],
+            defaultMembershipID: "member-a",
+            defaultVenueID: "usual",
+            explorationFrequencySessions: 4,
+            suggestsTrials: true,
+            adaptsToVenueEquipment: true
+        )
+
+        let trial = try #require(preferences.optionalTrialVenue(afterCompletedSessions: 4))
+
+        #expect(trial.id == "trial")
+        #expect(preferences.defaultVenueID == "usual")
+        #expect(preferences.venues.first(where: { $0.id == trial.id })?
+            .eligibilityByMembershipID["member-a"] == .uncertain)
+    }
 }

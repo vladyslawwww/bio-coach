@@ -26,6 +26,7 @@ public struct TrainingSessionState: Equatable, Sendable {
     public var soreness: Int
     public var energy: Int
     public var monthlyFee: Double
+    public var venuePreferences: TrainingVenuePreferences
 
     public init(
         mode: TrainingScreenMode = .live,
@@ -43,7 +44,8 @@ public struct TrainingSessionState: Equatable, Sendable {
         refreshNotice: String? = nil,
         soreness: Int = 2,
         energy: Int = 4,
-        monthlyFee: Double = 0
+        monthlyFee: Double = 0,
+        venuePreferences: TrainingVenuePreferences = TrainingVenuePreferences()
     ) {
         self.mode = mode
         self.draft = draft
@@ -61,6 +63,7 @@ public struct TrainingSessionState: Equatable, Sendable {
         self.soreness = soreness
         self.energy = energy
         self.monthlyFee = monthlyFee
+        self.venuePreferences = venuePreferences
     }
 
     public var feedback: TrainingRecoveryFeedback {
@@ -78,6 +81,16 @@ public struct TrainingSessionState: Equatable, Sendable {
     ) -> GymMembershipROI {
         let period = calendar.dateInterval(of: .month, for: now)
             ?? DateInterval(start: now, duration: 86400)
+        let selectedMembership = venuePreferences.memberships.first {
+            $0.id == venuePreferences.defaultMembershipID
+        }
+        if let selectedMembership {
+            return GymMembershipROI.from(
+                sessions: history,
+                membership: selectedMembership,
+                period: period
+            )
+        }
         return GymMembershipROI.from(
             sessions: history,
             monthlyFee: monthlyFee,

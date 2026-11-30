@@ -19,6 +19,7 @@ struct TrainingWorkoutEditorView: View {
     private var editorSection: some View {
         Section {
             editorStatusHeader
+            TrainingVenueSessionControlsView(store: store)
             Toggle("Gym visit", isOn: $store.state.draft.isGymVisit)
                 .disabled(store.state.isSaving)
                 .accessibilityIdentifier(AccessibilityID.trainingGymVisitToggle)

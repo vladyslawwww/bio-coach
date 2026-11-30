@@ -8,6 +8,10 @@ struct TrainingHistoryView: View {
     @State private var deletingSession: WorkoutSession?
 
     var body: some View {
+        NavigationLink("Memberships & venues") {
+            TrainingVenuePreferencesView(store: store)
+        }
+        .accessibilityIdentifier(AccessibilityID.trainingVenuePreferencesLink)
         if !store.state.history.isEmpty || !store.pendingWorkoutDeletionIDs.isEmpty {
             Section("History") {
                 if !store.state.history.isEmpty {
@@ -28,12 +32,24 @@ struct TrainingHistoryView: View {
                     .accessibilityIdentifier(AccessibilityID.trainingHistoryRetryDeletionButton)
                 }
                 sessionStatusRows
-                monthlyFeeControl
-                if let cost = store.gymROI.costPerVisit {
-                    LabeledContent("Cost per visit") {
-                        Text(cost.formatted(.currency(code: store.currencyCode)))
+                if store.state.venuePreferences.memberships.isEmpty {
+                    monthlyFeeControl
+                    if let cost = store.gymROI.costPerVisit {
+                        LabeledContent("Cost per visit") {
+                            Text(cost.formatted(.currency(code: store.currencyCode)))
+                        }
+                        .accessibilityIdentifier(AccessibilityID.trainingCostPerVisit)
                     }
-                    .accessibilityIdentifier(AccessibilityID.trainingCostPerVisit)
+                } else {
+                    ForEach(store.state.venuePreferences.memberships) { membership in
+                        let roi = membershipROI(membership)
+                        LabeledContent("\(membership.name) cost per visit") {
+                            Text(roi.costPerVisit.map {
+                                $0.formatted(.currency(code: membership.currencyCode))
+                            } ?? "No confirmed visits")
+                        }
+                        .accessibilityIdentifier(AccessibilityID.trainingCostPerVisit)
+                    }
                 }
                 ForEach(store.state.history.reversed()) { session in
                     historyRow(session)
@@ -112,7 +128,8 @@ struct TrainingHistoryView: View {
 
     private func historyRow(_ session: WorkoutSession) -> some View {
         let sessionKind = session.isMinimumViableSession ? "MVS" : "full session"
-        let location = session.isGymVisit ? "gym" : "home"
+        let location = store.state.venuePreferences.venues.first(where: { $0.id == session.venueID })?.name
+            ?? (session.isGymVisit ? "gym" : "home")
         return VStack(alignment: .leading, spacing: 6) {
             Text(session.startedAt.formatted(date: .abbreviated, time: .omitted))
             let shortened = session.isShortened ? ", shortened" : ""
@@ -134,6 +151,17 @@ struct TrainingHistoryView: View {
             .disabled(store.state.isSaving || store.state.isLoading)
             .accessibilityIdentifier(AccessibilityID.trainingHistoryDeleteWorkoutButton)
         }
+    }
+
+    private func membershipROI(_ membership: GymMembershipProfile) -> GymMembershipROI {
+        let now = Date()
+        let period = Calendar.current.dateInterval(of: .month, for: now)
+            ?? DateInterval(start: now, duration: 86400)
+        return GymMembershipROI.from(
+            sessions: store.state.history,
+            membership: membership,
+            period: period
+        )
     }
 }
 

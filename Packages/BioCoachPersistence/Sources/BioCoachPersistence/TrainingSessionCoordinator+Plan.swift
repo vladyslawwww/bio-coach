@@ -64,6 +64,36 @@ public extension TrainingSessionCoordinator {
         state.monthlyFee = fee.isFinite ? max(0, fee) : 0
         await persistCurrentPlan(lastSessionID: state.history.last?.id)
     }
+
+    func updateVenuePreferences(_ preferences: TrainingVenuePreferences) async {
+        guard !state.isSaving, !state.isLoading else { return }
+        state.venuePreferences = preferences
+        if
+            let membership = preferences.memberships
+                .first(where: { $0.id == preferences.defaultMembershipID })
+        {
+            state.monthlyFee = membership.monthlyFee
+        }
+        await persistCurrentPlan(lastSessionID: state.history.last?.id)
+    }
+
+    func updateDraftVenue(_ venueID: String?) {
+        guard state.draft.isActive, !state.isSaving else { return }
+        state.draft.venueID = venueID
+        state.draft.isGymVisit = venueID != nil
+        state.draft.confirmedEligibleMembershipIDs = []
+    }
+
+    func setDraftMembershipEligibility(_ membershipID: String, confirmed: Bool) {
+        guard state.draft.isActive, !state.isSaving else { return }
+        if confirmed {
+            if !state.draft.confirmedEligibleMembershipIDs.contains(membershipID) {
+                state.draft.confirmedEligibleMembershipIDs.append(membershipID)
+            }
+        } else {
+            state.draft.confirmedEligibleMembershipIDs.removeAll { $0 == membershipID }
+        }
+    }
 }
 
 extension TrainingSessionCoordinator {
@@ -91,6 +121,7 @@ extension TrainingSessionCoordinator {
         let saved = await loadSavedPlan()
         if let saved {
             state.monthlyFee = saved.monthlyFee
+            state.venuePreferences = saved.venuePreferences ?? TrainingVenuePreferences()
         }
         guard !state.draft.isActive, state.finishedSession == nil, state.recommendation == nil else {
             return
@@ -177,7 +208,8 @@ extension TrainingSessionCoordinator {
             feedback: state.feedback,
             recommendation: state.recommendation,
             isSuggestionKept: state.isSuggestionKept,
-            monthlyFee: state.monthlyFee
+            monthlyFee: state.monthlyFee,
+            venuePreferences: state.venuePreferences
         )
         do {
             try await planRepository.save(snapshot)

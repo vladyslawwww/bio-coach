@@ -115,6 +115,24 @@ struct TrainingView: View {
             .controlSize(.large)
             .disabled(store.state.isSaving || store.state.isLoading)
             .accessibilityIdentifier(AccessibilityID.trainingStartMVSButton)
+            if let trialVenue = store.state.venuePreferences.optionalTrialVenue(
+                afterCompletedSessions: store.state.history.count
+            ) {
+                let eligibilityIsUncertain = trialVenue.eligibilityByMembershipID[
+                    store.state.venuePreferences.defaultMembershipID ?? ""
+                ] == .uncertain
+                Button("Try \(trialVenue.name)") {
+                    store.startWorkout(isMinimumViableSession: false, venueID: trialVenue.id)
+                }
+                .buttonStyle(.bordered)
+                .disabled(store.state.isSaving || store.state.isLoading)
+                .accessibilityIdentifier(AccessibilityID.trainingTrialVenueButton)
+                Text(eligibilityIsUncertain
+                    ? "Eligibility is uncertain; confirm coverage before counting this visit."
+                    : "Optional venue trial. Your usual venue stays the default.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

@@ -609,8 +609,12 @@
         "biocoach.training.title",
         "biocoach.training.startButton",
         "biocoach.training.startMVSButton",
+        "biocoach.training.trialVenueButton",
         "biocoach.training.activeTarget",
         "biocoach.training.gymVisitToggle",
+        "biocoach.training.venuePicker",
+        "biocoach.training.membershipVisitConfirmation",
+        "biocoach.training.venueEquipmentSummary",
         "biocoach.training.editingBanner",
         "biocoach.training.exerciseField",
         "biocoach.training.loadStepper",
@@ -645,6 +649,17 @@
         "biocoach.training.historyCount",
         "biocoach.training.costPerVisit",
         "biocoach.training.monthlyFeeStepper",
+        "biocoach.training.venuePreferencesLink",
+        "biocoach.training.venuePreferencesSaveButton",
+        "biocoach.training.membershipAddButton",
+        "biocoach.training.membershipEditor",
+        "biocoach.training.defaultMembershipPicker",
+        "biocoach.training.venueAddButton",
+        "biocoach.training.venueEditor",
+        "biocoach.training.defaultVenuePicker",
+        "biocoach.training.trialSuggestionsToggle",
+        "biocoach.training.explorationFrequencyStepper",
+        "biocoach.training.equipmentAdaptationToggle",
         "biocoach.training.offlineBanner",
         "biocoach.training.errorBanner",
         "biocoach.training.retryButton",
@@ -668,6 +683,7 @@
       "interactiveIDs": [
         "biocoach.training.startButton",
         "biocoach.training.startMVSButton",
+        "biocoach.training.trialVenueButton",
         "biocoach.training.logSetButton",
         "biocoach.training.discardButton",
         "biocoach.training.editSetButton",
@@ -681,6 +697,17 @@
         "biocoach.training.applyOverrideButton",
         "biocoach.training.cancelOverrideButton",
         "biocoach.training.retryButton",
+        "biocoach.training.venuePreferencesLink",
+        "biocoach.training.venuePreferencesSaveButton",
+        "biocoach.training.membershipAddButton",
+        "biocoach.training.defaultMembershipPicker",
+        "biocoach.training.venueAddButton",
+        "biocoach.training.defaultVenuePicker",
+        "biocoach.training.trialSuggestionsToggle",
+        "biocoach.training.explorationFrequencyStepper",
+        "biocoach.training.equipmentAdaptationToggle",
+        "biocoach.training.venuePicker",
+        "biocoach.training.membershipVisitConfirmation",
         "biocoach.training.restStart",
         "biocoach.training.restSkip",
         "biocoach.training.restRestart",
@@ -703,9 +730,61 @@
             "biocoach.training.coverageExercise",
             "biocoach.training.usePrescriptionButton",
             "biocoach.training.startButton",
-            "biocoach.training.startMVSButton"
+            "biocoach.training.startMVSButton",
+            "biocoach.training.venuePreferencesLink"
           ],
           "expectation": "No workout in progress and no history. Full workout and MVS quick starts are one tap away."
+        },
+        {
+          "id": "venuePreferences",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.membershipAddButton",
+            "biocoach.training.venueAddButton",
+            "biocoach.training.trialSuggestionsToggle",
+            "biocoach.training.explorationFrequencyStepper",
+            "biocoach.training.equipmentAdaptationToggle",
+            "biocoach.training.venuePreferencesSaveButton"
+          ],
+          "expectation": "Memberships, venues, exploration frequency, and equipment adaptation can be configured locally."
+        },
+        {
+          "id": "venuePreferencesReady",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.membershipAddButton",
+            "biocoach.training.membershipEditor",
+            "biocoach.training.defaultMembershipPicker",
+            "biocoach.training.venueAddButton",
+            "biocoach.training.venueEditor",
+            "biocoach.training.defaultVenuePicker",
+            "biocoach.training.trialSuggestionsToggle",
+            "biocoach.training.explorationFrequencyStepper",
+            "biocoach.training.equipmentAdaptationToggle",
+            "biocoach.training.venuePreferencesSaveButton"
+          ],
+          "expectation": "Two memberships and venues can be configured with per-membership eligibility explicitly eligible, ineligible, or unknown."
+        },
+        {
+          "id": "configuredVenues",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.trialVenueButton",
+            "biocoach.training.startButton",
+            "biocoach.training.startMVSButton",
+            "biocoach.training.venuePreferencesLink"
+          ],
+          "expectation": "With a default venue, an alternate venue, and exploration enabled, the optional trial is available without changing the default venue."
+        },
+        {
+          "id": "activeWithVenue",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.venuePicker",
+            "biocoach.training.membershipVisitConfirmation",
+            "biocoach.training.venueEquipmentSummary"
+          ],
+          "expectation": "A trial session records its selected venue, shows configured equipment, and asks for explicit membership coverage confirmation."
         },
         {
           "id": "active",
@@ -1406,6 +1485,167 @@
           "from": "empty",
           "action": "tap:biocoach.training.startMVSButton",
           "to": "activeMVS",
+          "isReverseState": false
+        },
+        {
+          "id": "suggested-trial-starts-without-changing-default",
+          "from": "configuredVenues",
+          "action": "tap:biocoach.training.trialVenueButton",
+          "to": "activeWithVenue",
+          "isReverseState": false
+        },
+        {
+          "id": "start-from-configured-venues",
+          "from": "configuredVenues",
+          "action": "tap:biocoach.training.startButton",
+          "to": "active",
+          "isReverseState": false
+        },
+        {
+          "id": "start-mvs-from-configured-venues",
+          "from": "configuredVenues",
+          "action": "tap:biocoach.training.startMVSButton",
+          "to": "activeMVS",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-saved-venue-preferences",
+          "from": "configuredVenues",
+          "action": "tap:biocoach.training.venuePreferencesLink",
+          "to": "venuePreferences",
+          "isReverseState": true
+        },
+        {
+          "id": "open-venue-preferences",
+          "from": "empty",
+          "action": "tap:biocoach.training.venuePreferencesLink",
+          "to": "venuePreferences",
+          "isReverseState": false
+        },
+        {
+          "id": "add-configurable-membership",
+          "from": "venuePreferences",
+          "action": "tap:biocoach.training.membershipAddButton",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "add-first-configurable-venue",
+          "from": "venuePreferences",
+          "action": "tap:biocoach.training.venueAddButton",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "save-without-new-profiles",
+          "from": "venuePreferences",
+          "action": "tap:biocoach.training.venuePreferencesSaveButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "add-configurable-venue",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.venueAddButton",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "save-venue-preferences",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.venuePreferencesSaveButton",
+          "to": "configuredVenues",
+          "isReverseState": true
+        },
+        {
+          "id": "select-default-membership",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.defaultMembershipPicker",
+          "to": "venuePreferences",
+          "isReverseState": false
+        },
+        {
+          "id": "select-default-venue",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.defaultVenuePicker",
+          "to": "venuePreferences",
+          "isReverseState": false
+        },
+        {
+          "id": "toggle-trial-suggestions",
+          "from": "venuePreferences",
+          "action": "tap:biocoach.training.trialSuggestionsToggle",
+          "to": "venuePreferences",
+          "isReverseState": false
+        },
+        {
+          "id": "change-exploration-frequency",
+          "from": "venuePreferences",
+          "action": "tap:biocoach.training.explorationFrequencyStepper",
+          "to": "venuePreferences",
+          "isReverseState": false
+        },
+        {
+          "id": "toggle-equipment-adaptation",
+          "from": "venuePreferences",
+          "action": "tap:biocoach.training.equipmentAdaptationToggle",
+          "to": "venuePreferences",
+          "isReverseState": false
+        },
+        {
+          "id": "add-second-membership",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.membershipAddButton",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "toggle-trial-suggestions-after-add",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.trialSuggestionsToggle",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "change-exploration-frequency-after-add",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.explorationFrequencyStepper",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "toggle-equipment-adaptation-after-add",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.equipmentAdaptationToggle",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "select-default-membership-after-add",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.defaultMembershipPicker",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "select-default-venue-after-add",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.defaultVenuePicker",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "select-workout-venue",
+          "from": "activeWithVenue",
+          "action": "tap:biocoach.training.venuePicker",
+          "to": "active",
+          "isReverseState": false
+        },
+        {
+          "id": "confirm-visit-membership-coverage",
+          "from": "activeWithVenue",
+          "action": "tap:biocoach.training.membershipVisitConfirmation",
+          "to": "active",
           "isReverseState": false
         },
         {

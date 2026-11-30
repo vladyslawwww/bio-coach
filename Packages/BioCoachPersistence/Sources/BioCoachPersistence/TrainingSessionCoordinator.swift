@@ -45,7 +45,8 @@ public final class TrainingSessionCoordinator {
 
     public func startWorkout(
         isMinimumViableSession: Bool,
-        isGymVisit: Bool = true
+        isGymVisit: Bool = true,
+        venueID: String? = nil
     ) {
         guard state.mode != .error, !state.isSaving, !state.isLoading, !state.draft.isActive else {
             return
@@ -58,14 +59,17 @@ public final class TrainingSessionCoordinator {
                 feedback: state.feedback,
                 recommendation: chosen,
                 isSuggestionKept: state.isSuggestionKept,
-                monthlyFee: state.monthlyFee
+                monthlyFee: state.monthlyFee,
+                venuePreferences: state.venuePreferences
             )
         }
         sessionID = makeID()
         startedAt = now()
+        let selectedVenueID = venueID ?? (isGymVisit ? state.venuePreferences.defaultVenueID : nil)
         state.draft.start(
             isMinimumViableSession: isMinimumViableSession,
-            isGymVisit: isGymVisit,
+            isGymVisit: selectedVenueID != nil || isGymVisit && state.venuePreferences.defaultVenueID == nil,
+            venueID: selectedVenueID,
             applying: chosen
         )
         state.finishedSession = nil
@@ -183,6 +187,8 @@ public final class TrainingSessionCoordinator {
             sets: state.draft.sets,
             isMinimumViableSession: state.draft.isMinimumViableSession,
             isGymVisit: state.draft.isGymVisit,
+            venueID: state.draft.venueID,
+            confirmedEligibleMembershipIDs: state.draft.confirmedEligibleMembershipIDs,
             isShortened: state.draft.isShortened,
             source: .manualEntry
         )

@@ -1,3 +1,4 @@
+import BioCoachAnalytics
 import BioCoachDomain
 import BioCoachPersistence
 import BioCoachSync
@@ -33,12 +34,15 @@ extension AccessibilityID {
     static let planChangeReason = "biocoach.planChange.reason"
     static let planChangeUndo = "biocoach.planChange.undo"
     static let planChangeEarlier = "biocoach.planChange.earlier"
+    static let protectWindDown = "biocoach.calendar.protectWindDown"
 }
 
 struct CalendarPlanView: View {
     @StateObject private var planner: CalendarPlanner
     private let workouts: [WorkoutSession]
     private let starterWeek: StarterWeek?
+    private let sleep: SleepRecord?
+    private let sleepEvidenceDay: Date?
     private let onOpenTraining: () -> Void
     @State private var start = Date()
     @State private var end = Date().addingTimeInterval(4 * 3600)
@@ -56,10 +60,14 @@ struct CalendarPlanView: View {
         calendarSource: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil,
         selectedCalendarIds: Set<String> = [],
         initialTargetCalendarId: String? = nil,
+        sleep: SleepRecord? = nil,
+        sleepEvidenceDay: Date? = nil,
         onOpenTraining: @escaping () -> Void = {}
     ) {
         self.workouts = workouts
         self.starterWeek = starterWeek
+        self.sleep = sleep
+        self.sleepEvidenceDay = sleepEvidenceDay
         self.onOpenTraining = onOpenTraining
         let planner = CalendarPlanner(
             persists: persists,
@@ -89,6 +97,22 @@ struct CalendarPlanView: View {
                 availability: DateInterval(start: start, end: end),
                 workouts: workouts
             )
+            if
+                let sleep, sleep.durationHours < SleepWindDownPlanner.defaultSleepGoalHours,
+                let sleepEvidenceDay
+            {
+                Section("Recovery") {
+                    Button("Protect next wind-down") {
+                        let start = sleepEvidenceDay.addingTimeInterval(sleep.bedtimeHour24 * 3600)
+                        let windDown = DateInterval(start: start, duration: 1800)
+                        Task { await planner.protectWindDown(sleep: sleep, during: windDown) }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.protectWindDown)
+                    Text("One short night is a cue to protect sleep. Your prescribed workout stays planned.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
             if !planner.changes.isEmpty {
                 Section("Latest plan change") {
                     ActivityPlanChangeSummary(

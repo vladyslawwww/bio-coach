@@ -46,6 +46,7 @@ struct ContentView: View {
         _selectedTab = State(initialValue: initialScenario
             .isHealthTab ? 1 :
             ((initialScenario == .starterWeekPlan || initialScenario == .calendarStarterWeek ||
+                    initialScenario == .shortNightWindDown ||
                     initialScenario == .missedSessionRecovery) ? 3 : 0))
     }
 
@@ -111,6 +112,8 @@ struct ContentView: View {
                     repository: planRepository,
                     initialPlans: initialActivityPlans,
                     calendarSource: calendarSource,
+                    sleep: snapshots.compactMap(\.sleep).last,
+                    sleepEvidenceDay: snapshots.last(where: { $0.sleep != nil })?.day,
                     onOpenTraining: { selectedTab = 2 }
                 )
             }

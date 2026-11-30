@@ -80,6 +80,32 @@ struct BioCoachSyncTests {
         #expect(mergedZero.first?.mood?.moodScore == 4)
     }
 
+    @Test("AC-1: A manually corrected sleep record replaces earlier imported evidence")
+    func manualSleepCorrectionTakesPriority() throws {
+        let day = Date(timeIntervalSince1970: 1_760_000_000)
+        let imported = DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: day,
+            steps: 0,
+            activeEnergyKcal: 0,
+            sleep: SleepRecord(durationHours: 5.5, bedtimeHour24: 22),
+            hasMeasuredSteps: false,
+            hasMeasuredActiveEnergy: false
+        )
+        let manualCorrection = DailyHealthSnapshot(
+            id: imported.id,
+            day: day,
+            steps: 0,
+            activeEnergyKcal: 0,
+            sleep: SleepRecord(durationHours: 7.8, bedtimeHour24: 22.5),
+            hasMeasuredSteps: false,
+            hasMeasuredActiveEnergy: false
+        )
+
+        let merged = try #require(HealthSnapshotMerger().merge([imported, manualCorrection]).first)
+        #expect(merged.sleep?.durationHours == 7.8)
+    }
+
     @Test("HealthSnapshotMerger merges heart metrics, manual mood, and nutrition precedence")
     func mergesHeartAndManualCheckInWithPriority() {
         let day = Date(timeIntervalSince1970: 1_760_000_000)

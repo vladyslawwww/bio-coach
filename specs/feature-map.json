@@ -2280,6 +2280,7 @@
         "biocoach.calendar.recovery.shorter",
         "biocoach.calendar.recovery.later",
         "biocoach.calendar.recovery.rest",
+        "biocoach.calendar.protectWindDown",
         "biocoach.calendar.skipped",
         "biocoach.calendar.deletion.confirm",
         "biocoach.calendar.deletion.keep",
@@ -2303,6 +2304,7 @@
         "biocoach.calendar.recovery.shorter",
         "biocoach.calendar.recovery.later",
         "biocoach.calendar.recovery.rest",
+        "biocoach.calendar.protectWindDown",
         "biocoach.calendar.deletion.confirm",
         "biocoach.calendar.deletion.keep",
         "biocoach.calendar.overlap.alternative",
@@ -2347,6 +2349,25 @@
             "biocoach.calendar.end"
           ],
           "expectation": "A synthetic authorized calendar is selected, and the user can configure this workday's hours."
+        },
+        {
+          "id": "shortNightWindDown",
+          "scenario": "shortNightWindDown",
+          "expectedVisible": [
+            "biocoach.calendar.protectWindDown",
+            "biocoach.calendar.plannedActivity"
+          ],
+          "expectation": "Synthetic short sleep prioritizes the next wind-down; the user can move a conflicting walk while the prescribed workout stays in place."
+        },
+        {
+          "id": "windDownProtected",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.status",
+            "biocoach.calendar.undo",
+            "biocoach.calendar.plannedActivity"
+          ],
+          "expectation": "The conflicting flexible plan moves before wind-down, and undo remains available while the gym plan keeps its time."
         },
         {
           "id": "movementBreaksConnected",
@@ -2565,6 +2586,20 @@
         }
       ],
       "transitions": [
+        {
+          "id": "protect-next-wind-down",
+          "from": "shortNightWindDown",
+          "action": "tap:biocoach.calendar.protectWindDown",
+          "to": "windDownProtected",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-wind-down-protection",
+          "from": "windDownProtected",
+          "action": "tap:biocoach.calendar.undo",
+          "to": "shortNightWindDown",
+          "isReverseState": true
+        },
         {
           "id": "connect-calendar-for-movement-breaks",
           "from": "movementBreaks",
@@ -2866,6 +2901,8 @@
         "biocoach.health.moodStepper",
         "biocoach.health.energyStepper",
         "biocoach.health.stressStepper",
+        "biocoach.health.sleepHoursField",
+        "biocoach.health.sleepBedtimeField",
         "biocoach.health.caloriesField",
         "biocoach.health.proteinField",
         "biocoach.health.carbsField",
@@ -2932,6 +2969,8 @@
             "biocoach.health.moodStepper",
             "biocoach.health.energyStepper",
             "biocoach.health.stressStepper",
+            "biocoach.health.sleepHoursField",
+            "biocoach.health.sleepBedtimeField",
             "biocoach.health.caloriesField",
             "biocoach.health.proteinField",
             "biocoach.health.carbsField",
@@ -2970,6 +3009,8 @@
             "biocoach.health.moodStepper",
             "biocoach.health.energyStepper",
             "biocoach.health.stressStepper",
+            "biocoach.health.sleepHoursField",
+            "biocoach.health.sleepBedtimeField",
             "biocoach.health.caloriesField",
             "biocoach.health.proteinField",
             "biocoach.health.carbsField",
@@ -3007,6 +3048,8 @@
             "biocoach.health.moodStepper",
             "biocoach.health.energyStepper",
             "biocoach.health.stressStepper",
+            "biocoach.health.sleepHoursField",
+            "biocoach.health.sleepBedtimeField",
             "biocoach.health.caloriesField",
             "biocoach.health.proteinField",
             "biocoach.health.carbsField",
@@ -3045,6 +3088,8 @@
             "biocoach.health.moodStepper",
             "biocoach.health.energyStepper",
             "biocoach.health.stressStepper",
+            "biocoach.health.sleepHoursField",
+            "biocoach.health.sleepBedtimeField",
             "biocoach.health.caloriesField",
             "biocoach.health.proteinField",
             "biocoach.health.carbsField",

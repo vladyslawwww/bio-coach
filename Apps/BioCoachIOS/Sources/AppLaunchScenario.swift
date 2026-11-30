@@ -20,6 +20,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case todayPlannedActivity
     case populated
     case lateBedtimeAlert
+    case shortNightWindDown
     case adhdLowEnergy
     case offline
     case error
@@ -77,7 +78,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan, .calendarStarterWeek,
              .todayPlannedActivity,
-             .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .error,
+             .populated, .lateBedtimeAlert, .shortNightWindDown, .adhdLowEnergy, .offline, .error,
              .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
              .calendarMovementBreaks,
              .missedSessionRecovery, .planChanged:
@@ -119,6 +120,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
             nil
         case .lateBedtimeAlert:
             "A 22:15 wind-down may make tomorrow's workout easier to get to."
+        case .shortNightWindDown:
+            "One short night. Protect the next wind-down and keep the prescribed workout."
         case .adhdLowEnergy:
             "Low energy day. Protect momentum with a 15-min Minimum Viable Session."
         case .offline, .healthOffline:
@@ -143,6 +146,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .healthEmpty, .healthPermissionNotDetermined, .healthPermissionDenied,
              .healthError:
             []
+        case .shortNightWindDown:
+            [Self.sampleShortNightSnapshot()]
         case .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline:
             [Self.sampleDashboardSnapshot(lowEnergy: self == .adhdLowEnergy)]
         case .healthPopulated, .healthOffline:
@@ -205,6 +210,18 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
                 stressScore: lowEnergy ? 4 : 2
             ),
             heart: HeartMetrics(restingHeartRateBpm: 54.0, hrvMilliseconds: 65.0),
+            hasMeasuredSteps: true,
+            hasMeasuredActiveEnergy: true
+        )
+    }
+
+    private static func sampleShortNightSnapshot() -> DailyHealthSnapshot {
+        DailyHealthSnapshot(
+            id: fixtureDayId,
+            day: fixtureDayStart,
+            steps: 9200,
+            activeEnergyKcal: 590,
+            sleep: SleepRecord(durationHours: 5.5, bedtimeHour24: 22.4),
             hasMeasuredSteps: true,
             hasMeasuredActiveEnergy: true
         )

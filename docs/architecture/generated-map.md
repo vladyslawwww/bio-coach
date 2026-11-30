@@ -15,7 +15,7 @@ flowchart TD
         BioCoachDomain["BioCoachDomain (33 symbols)"]
     end
     subgraph layer_2_engine["Layer 2: engine"]
-        BioCoachAnalytics["BioCoachAnalytics (8 symbols)"]
+        BioCoachAnalytics["BioCoachAnalytics (10 symbols)"]
         BioCoachPersistence["BioCoachPersistence (37 symbols)"]
         BioCoachSync["BioCoachSync (53 symbols)"]
     end
@@ -60,7 +60,7 @@ flowchart LR
         BioCoachSync["BioCoachSync: AppleHealthKitDataSource, CalendarDataSourceProtocol, CalendarEventWriterProtocol, CalendarLinkedEventLookup (+49 more)"]
         BioCoachPersistence["BioCoachPersistence: ActivityPlanConflict, ActivityPlanRepository, FileStarterWeekRepository, FileTrainingDraftRepository (+33 more)"]
         BioCoachDomain["BioCoachDomain: ActivityPlanChange, CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores (+29 more)"]
-        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, MissedSessionAlternative, MissedSessionAlternativePlanner (+4 more)"]
+        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, MissedSessionAlternative, MissedSessionAlternativePlanner (+6 more)"]
         BioCoachCoach["BioCoachCoach: BYOKCoachError, BYOKCoachProvider, BYOKPlatform, CoachBackendKind (+24 more)"]
     end
 
@@ -121,7 +121,7 @@ stateDiagram-v2
 
 | Module | Layer | Internal deps | Public API / App Entrypoint |
 | --- | --- | --- | --- |
-| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `MissedSessionAlternative`, `MissedSessionAlternativePlanner`, `MovementBreakSchedule`, `MovementBreakScheduler`, `PillarScoringEngine`, `PlanAdherence` |
+| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `MissedSessionAlternative`, `MissedSessionAlternativePlanner`, `MovementBreakSchedule`, `MovementBreakScheduler`, `PillarScoringEngine`, `PlanAdherence`, `SleepWindDownPlan`, `SleepWindDownPlanner` |
 | `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `BYOKCoachError`, `BYOKCoachProvider`, `BYOKPlatform`, `CoachBackendKind`, `CoachDataCategory`, `CoachHTTPRequest`, `CoachHTTPResponse`, `CoachHTTPTransport`, `CoachProviderAuthorization`, `CoachProviderProtocol`, `CoachProviderRouter`, `CoachRoutingOutcome`, `CoachRoutingPolicy`, `CoachingBriefRequest`, `CoachingBriefResponse`, `KeychainCoachAuthorizationStore`, `KeychainSecretStore`, `MacBridgeCoach`, `MacBridgeError`, `MacBridgeResult`, `MacBridgeRunner`, `MacBridgeScoreBands`, `MacBridgeService`, `MacBridgeTransport`, `OfflineDailyCoach`, `OpenAICoachProvider`, `PrivacyRedactor`, `SecretStoreProtocol` |
 | `BioCoachDomain` | `domain` | none | `ActivityPlanChange`, `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DeletedExerciseSet`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `HeartMetrics`, `MoodCheckIn`, `PlannedActivityBlock`, `PlannedActivityKind`, `RestTimer`, `SleepRecord`, `TrainingCoverageGroup`, `TrainingCoveragePlanner`, `TrainingCoveragePrescription`, `TrainingDraftState`, `TrainingEquipment`, `TrainingExercisePlan`, `TrainingExerciseRemainder`, `TrainingOverrideDraft`, `TrainingPlanSnapshot`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |

@@ -132,7 +132,7 @@ public struct HealthSnapshotMerger: Sendable {
             }
             let measuredSteps = candidates.compactMap(\.measuredSteps)
             let measuredEnergy = candidates.compactMap(\.measuredActiveEnergyKcal)
-            let sleep = candidates.compactMap(\.sleep).first
+            let sleep = candidates.compactMap(\.sleep).last
             let nutrition = preferredNutrition(from: candidates.compactMap(\.nutrition))
             let mood = candidates.compactMap(\.mood).last
             let workouts = deduplicateWorkouts(candidates.flatMap(\.workouts))

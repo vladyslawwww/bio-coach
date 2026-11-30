@@ -9,6 +9,45 @@ struct OfflineDailyCoachTests {
         #expect(OfflineDailyCoach().brief(scores: nil).oneNextAction == "Log how you feel today.")
     }
 
+    @Test("AC-1: One short night protects wind-down without changing the prescribed workout")
+    func shortNightDoesNotReduceTraining() {
+        let scores = CoachPillarScores(
+            physique: 70,
+            longevity: 45,
+            strength: 80,
+            consistency: 75,
+            readiness: 30
+        )
+        let brief = OfflineDailyCoach().brief(
+            scores: scores,
+            sleep: SleepRecord(durationHours: 5.5, bedtimeHour24: 22)
+        )
+
+        #expect(brief.headline == "Protect your next wind-down")
+        #expect(brief.oneNextAction.contains("Keep the prescribed workout"))
+        #expect(brief.oneNextAction.contains("move only flexible plans"))
+    }
+
+    @Test("AC-1: Missing or corrected sleep evidence does not trigger wind-down priority")
+    func missingOrCorrectedSleepDoesNotTriggerPriority() {
+        let coach = OfflineDailyCoach()
+        let scores = CoachPillarScores(
+            physique: 70,
+            longevity: 80,
+            strength: 0,
+            consistency: 10,
+            readiness: 70
+        )
+        let missing = coach.brief(scores: scores)
+        let corrected = coach.brief(
+            scores: scores,
+            sleep: SleepRecord(durationHours: 7.8, bedtimeHour24: 22.5)
+        )
+
+        #expect(missing.headline != "Protect your next wind-down")
+        #expect(corrected.headline != "Protect your next wind-down")
+    }
+
     @Test("AC-1: Low readiness takes priority over a training suggestion")
     func favorsReadiness() {
         let scores = CoachPillarScores(

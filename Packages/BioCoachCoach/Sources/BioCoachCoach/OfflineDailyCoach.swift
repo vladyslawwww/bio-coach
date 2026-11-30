@@ -1,3 +1,4 @@
+import BioCoachAnalytics
 public import BioCoachDomain
 
 /// Picks a small action from local data without a model or network request.
@@ -6,8 +7,16 @@ public struct OfflineDailyCoach: Sendable {
 
     public func brief(
         scores: CoachPillarScores?,
-        finding: CorrelationFinding? = nil
+        finding: CorrelationFinding? = nil,
+        sleep: SleepRecord? = nil
     ) -> CoachingBriefResponse {
+        if let sleep, sleep.durationHours < SleepWindDownPlanner.defaultSleepGoalHours {
+            return CoachingBriefResponse(
+                headline: "Protect your next wind-down",
+                oneNextAction: "Keep the prescribed workout; move only flexible plans that conflict.",
+                explanation: "One short night is a cue to protect sleep, not to reduce today's training."
+            )
+        }
         guard let scores else {
             return CoachingBriefResponse(
                 headline: "Start with today",

@@ -90,7 +90,11 @@ struct DashboardView: View {
                     )
                 case .coach:
                     DailyCoachView(
-                        brief: OfflineDailyCoach().brief(scores: scores, finding: findings.first),
+                        brief: OfflineDailyCoach().brief(
+                            scores: scores,
+                            finding: findings.first,
+                            sleep: snapshots.compactMap(\.sleep).last
+                        ),
                         request: scores.map {
                             CoachingBriefRequest(
                                 scores: $0,

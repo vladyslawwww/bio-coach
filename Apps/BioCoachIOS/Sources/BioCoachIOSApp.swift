@@ -156,6 +156,7 @@ struct BioCoachIOSApp: App {
                 .recurringObstacles: "Getting started can be hard",
             ]
         case .empty, .intake, .intakeOffline, .intakeError, .populated, .lateBedtimeAlert,
+             .shortNightWindDown,
              .adhdLowEnergy, .offline, .error, .training, .trainingOffline, .trainingError,
              .calendarPlan, .calendarOffline, .calendarMovementBreaks, .healthEmpty, .healthPopulated,
              .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError,
@@ -226,6 +227,21 @@ struct BioCoachIOSApp: App {
     }
 
     private var syntheticRecoveryPlans: [PlannedActivityBlock] {
+        if launchScenario == .shortNightWindDown {
+            let start = AppLaunchScenario.fixtureDayStart
+            return [
+                PlannedActivityBlock(
+                    activityKind: .gym,
+                    startDate: start.addingTimeInterval(20 * 3600),
+                    endDate: start.addingTimeInterval(21 * 3600)
+                ),
+                PlannedActivityBlock(
+                    activityKind: .walk,
+                    startDate: start.addingTimeInterval(22.5 * 3600),
+                    endDate: start.addingTimeInterval(22.75 * 3600)
+                ),
+            ]
+        }
         guard launchScenario == .missedSessionRecovery else { return [] }
         let start = AppLaunchScenario.fixtureDayStart
         let bytes: uuid_t = (52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)

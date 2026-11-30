@@ -1,3 +1,4 @@
+import BioCoachCoach
 import BioCoachDomain
 import SwiftUI
 
@@ -97,6 +98,7 @@ struct TrainingVenuePreferencesView: View {
                             Text("Not eligible").tag(VenueMembershipEligibility.ineligible)
                         }
                     }
+                    VenueMembershipLookupPanel(venue: $venue, memberships: preferences.memberships)
                     ForEach(venue.machines ?? []) { machine in
                         TrainingMachineEditorRow(machine: machineBinding($venue, id: machine.id))
                     }
@@ -203,5 +205,145 @@ struct TrainingVenuePreferencesView: View {
                 }
             }
         )
+    }
+}
+
+private struct VenueMembershipLookupPanel: View {
+    @Binding var venue: TrainingVenueProfile
+    let memberships: [GymMembershipProfile]
+    @State private var results: [MembershipEligibilityResult] = []
+    @State private var bookingHandoffs: [String: VenueBookingHandoff] = [:]
+    @State private var isLookingUp = false
+    @State private var statusMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Public evidence endpoint (HTTPS)", text: endpointBinding)
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .accessibilityIdentifier(AccessibilityID.trainingVenuePublicLookupEndpoint)
+            Button(isLookingUp ? "Checking…" : "Check configured memberships") {
+                Task { await lookupMemberships() }
+            }
+            .disabled(isLookingUp || memberships.count < 2)
+            .accessibilityIdentifier(AccessibilityID.trainingVerifyMembershipsButton)
+            if let statusMessage {
+                Text(statusMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(results.indices, id: \.self) { index in
+                evidenceResult(at: index)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private var endpointBinding: Binding<String> {
+        Binding(
+            get: { venue.publicMembershipLookupEndpoint ?? "" },
+            set: { venue.publicMembershipLookupEndpoint = $0 }
+        )
+    }
+
+    @ViewBuilder
+    private func evidenceResult(at index: Int) -> some View {
+        let result = results[index]
+        let membership = memberships[index]
+        VStack(alignment: .leading, spacing: 5) {
+            Text("\(membership.name): \(eligibilityLabel(result.eligibility))")
+                .font(.subheadline.weight(.medium))
+                .accessibilityIdentifier(AccessibilityID.trainingMembershipEligibilityResult)
+            ForEach(result.evidence.indices, id: \.self) { evidenceIndex in
+                let evidence = result.evidence[evidenceIndex]
+                Link("Source: \(evidence.sourceURL.host ?? "Public source")", destination: evidence.sourceURL)
+                    .font(.footnote)
+                    .accessibilityIdentifier(AccessibilityID.trainingMembershipEvidenceLink)
+                if !evidence.excerpt.isEmpty {
+                    Text(evidence.excerpt).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if let handoff = bookingHandoffs[membership.id], let bookingURL = handoff.bookingURL {
+                HStack {
+                    Link("Open verified booking page", destination: bookingURL)
+                        .accessibilityIdentifier(AccessibilityID.trainingVenueBookingLink)
+                    Text(handoff.status == .confirmedByUser ? "Booking confirmed" : "Awaiting booking")
+                        .font(.footnote)
+                        .accessibilityIdentifier(AccessibilityID.trainingVenueBookingStatus)
+                }
+                if handoff.status == .awaitingBooking {
+                    Button("I confirmed this booking") {
+                        bookingHandoffs[membership.id] = handoff.confirmingByUser()
+                    }
+                    .accessibilityIdentifier(AccessibilityID.trainingConfirmVenueBookingButton)
+                }
+                Text("A calendar hold does not confirm a venue booking.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    @MainActor
+    private func lookupMemberships() async {
+        guard
+            memberships.count >= 2,
+            !venue.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            memberships.allSatisfy({ !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        else {
+            statusMessage = "Add a venue and at least two named memberships first."
+            return
+        }
+        guard
+            let rawEndpoint = venue.publicMembershipLookupEndpoint,
+            let endpoint = URL(string: rawEndpoint),
+            endpoint.scheme?.lowercased() == "https",
+            endpoint.host != nil
+        else {
+            statusMessage = "Enter a public HTTPS evidence endpoint."
+            return
+        }
+        isLookingUp = true
+        defer { isLookingUp = false }
+        do {
+            let source = try JSONPublicMembershipEvidenceSource(endpoint: endpoint)
+            let verifier = MembershipEligibilityVerifier(source: source)
+            results = try await verifier.verify(
+                venueName: venue.name,
+                memberships: memberships.map(\.name)
+            )
+            for (index, result) in results.enumerated() where index < memberships.count {
+                let membership = memberships[index]
+                venue.eligibilityByMembershipID[membership.id] = result.eligibility
+                let handoff = VenueBookingHandoff(bookingURL: result.trustedBookingURL).offering()
+                bookingHandoffs[membership.id] = handoff
+            }
+            statusMessage = "Public evidence checked. Missing or conflicting claims stay uncertain."
+        } catch {
+            markLookupUnavailable()
+        }
+    }
+
+    private func markLookupUnavailable() {
+        results = memberships.map { membership in
+            MembershipEligibilityResult(
+                request: PublicVenueLookupRequest(venueName: venue.name, membershipName: membership.name),
+                evidence: []
+            )
+        }
+        for membership in memberships {
+            venue.eligibilityByMembershipID[membership.id] = .uncertain
+            bookingHandoffs[membership.id] = VenueBookingHandoff(bookingURL: nil)
+        }
+        statusMessage = "Lookup unavailable. Eligibility remains uncertain."
+    }
+
+    private func eligibilityLabel(_ eligibility: VenueMembershipEligibility) -> String {
+        switch eligibility {
+        case .eligible: "Verified eligible"
+        case .ineligible: "Verified not eligible"
+        case .uncertain: "Uncertain"
+        }
     }
 }

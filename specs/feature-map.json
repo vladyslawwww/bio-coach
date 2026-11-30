@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions.",
+  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training membership lookup privacy, evidence resolution, booking-link trust, and handoff states are covered by synthetic AC-1 tests.",
   "requiredBaselineStates": [
     "empty",
     "populated",
@@ -685,7 +685,14 @@
         "biocoach.training.machineShowMore",
         "biocoach.training.machineUndoDefault",
         "biocoach.training.machineEditor",
-        "biocoach.training.machineAddButton"
+        "biocoach.training.machineAddButton",
+        "biocoach.training.publicLookupEndpoint",
+        "biocoach.training.verifyMembershipsButton",
+        "biocoach.training.membershipEligibilityResult",
+        "biocoach.training.membershipEvidenceLink",
+        "biocoach.training.venueBookingLink",
+        "biocoach.training.venueBookingStatus",
+        "biocoach.training.confirmVenueBookingButton"
       ],
       "interactiveIDs": [
         "biocoach.training.startButton",
@@ -728,7 +735,9 @@
         "biocoach.training.machineAlternative",
         "biocoach.training.machineShowMore",
         "biocoach.training.machineUndoDefault",
-        "biocoach.training.machineAddButton"
+        "biocoach.training.machineAddButton",
+        "biocoach.training.verifyMembershipsButton",
+        "biocoach.training.confirmVenueBookingButton"
       ],
       "states": [
         {
@@ -776,9 +785,37 @@
             "biocoach.training.equipmentAdaptationToggle",
             "biocoach.training.venueEquipmentCategoryPicker",
             "biocoach.training.venuePreferencesSaveButton",
-            "biocoach.training.machineAddButton"
+            "biocoach.training.machineAddButton",
+            "biocoach.training.publicLookupEndpoint",
+            "biocoach.training.verifyMembershipsButton"
           ],
-          "expectation": "Two memberships and venues can be configured with per-membership eligibility explicitly eligible, ineligible, or unknown."
+          "expectation": "Two memberships and venues can be configured with per-membership eligibility explicitly eligible, ineligible, or unknown. A configured public HTTPS endpoint receives only the venue and membership names."
+        },
+        {
+          "id": "membershipEvidenceResults",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.publicLookupEndpoint",
+            "biocoach.training.verifyMembershipsButton",
+            "biocoach.training.membershipEligibilityResult",
+            "biocoach.training.membershipEvidenceLink",
+            "biocoach.training.venueBookingLink",
+            "biocoach.training.venueBookingStatus",
+            "biocoach.training.confirmVenueBookingButton"
+          ],
+          "expectation": "Two membership results cite public evidence; missing or conflicting claims remain uncertain. A trusted booking link is awaiting booking and does not imply a calendar hold is a confirmed reservation."
+        },
+        {
+          "id": "venueBookingConfirmed",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.verifyMembershipsButton",
+            "biocoach.training.membershipEligibilityResult",
+            "biocoach.training.membershipEvidenceLink",
+            "biocoach.training.venueBookingLink",
+            "biocoach.training.venueBookingStatus"
+          ],
+          "expectation": "The booking status changes only after the user confirms completing the venue reservation."
         },
         {
           "id": "configuredVenues",
@@ -1598,6 +1635,34 @@
           "from": "venuePreferencesReady",
           "action": "tap:biocoach.training.defaultMembershipPicker",
           "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "verify-public-membership-evidence",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.verifyMembershipsButton",
+          "to": "membershipEvidenceResults",
+          "isReverseState": false
+        },
+        {
+          "id": "confirm-venue-booking",
+          "from": "membershipEvidenceResults",
+          "action": "tap:biocoach.training.confirmVenueBookingButton",
+          "to": "venueBookingConfirmed",
+          "isReverseState": false
+        },
+        {
+          "id": "verify-memberships-again",
+          "from": "membershipEvidenceResults",
+          "action": "tap:biocoach.training.verifyMembershipsButton",
+          "to": "membershipEvidenceResults",
+          "isReverseState": false
+        },
+        {
+          "id": "refresh-booking-evidence",
+          "from": "venueBookingConfirmed",
+          "action": "tap:biocoach.training.verifyMembershipsButton",
+          "to": "membershipEvidenceResults",
           "isReverseState": false
         },
         {

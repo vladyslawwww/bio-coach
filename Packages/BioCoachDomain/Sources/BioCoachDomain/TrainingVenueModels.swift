@@ -29,6 +29,8 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
     public var equipment: [String]
     public var equipmentCategory: TrainingEquipment?
     public var eligibilityByMembershipID: [String: VenueMembershipEligibility]
+    /// Optional HTTPS public evidence endpoint; only venue and membership names are sent.
+    public var publicMembershipLookupEndpoint: String?
     /// Stable local equipment identities; optional so older preference files still decode.
     public var machines: [GymMachineProfile]?
     public var swapPreferences: [GymMachineSwapPreference]?
@@ -39,6 +41,7 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
         equipment: [String] = [],
         equipmentCategory: TrainingEquipment? = nil,
         eligibilityByMembershipID: [String: VenueMembershipEligibility] = [:],
+        publicMembershipLookupEndpoint: String? = nil,
         machines: [GymMachineProfile] = [],
         swapPreferences: [GymMachineSwapPreference] = []
     ) {
@@ -49,6 +52,7 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
             .filter { !$0.isEmpty }
         self.equipmentCategory = equipmentCategory
         self.eligibilityByMembershipID = eligibilityByMembershipID
+        self.publicMembershipLookupEndpoint = publicMembershipLookupEndpoint
         self.machines = machines
         self.swapPreferences = swapPreferences
     }

@@ -173,4 +173,7 @@ public enum DomainValidationError: Error, Equatable, Sendable {
     case supplementScheduleNotConfigured
     case supplementProposalNotFound
     case staleSupplementProposal
+    case invalidMeasurementSchedule
+    case invalidBodyMeasurement
+    case invalidMeasurementSelection
 }

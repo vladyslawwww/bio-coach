@@ -166,6 +166,31 @@ struct CoachProviderRouterTests {
         #expect(outcome.response.headline == "Make time for movement")
     }
 
+    @Test("AC-1: progress photos cannot be sent even when a grant lists them")
+    func progressPhotoCategoryFallsBackLocally() async {
+        let selected = RouterTestProvider(
+            backendKind: .byokOpenAI,
+            shouldFail: false,
+            dataCategories: [.scoreBands, .progressPhotos]
+        )
+        let authorization = CoachProviderAuthorization(
+            backendKind: .byokOpenAI,
+            allowedCategories: [.scoreBands, .progressPhotos],
+            maximumRequestCost: 1,
+            approvedAsFallback: false
+        )
+
+        let outcome = await CoachProviderRouter().generateDailyBrief(
+            request: request,
+            selected: selected,
+            alternatives: [],
+            policy: CoachRoutingPolicy(estimatedMaximumCost: 0, authorizations: [authorization])
+        )
+
+        #expect(outcome.backendKind == nil)
+        #expect(outcome.response.headline == "Make time for movement")
+    }
+
     @Test("AC-1 stores revocable authorization independently for each provider")
     func authorizationPersistenceAndRevocation() async throws {
         let store = KeychainCoachAuthorizationStore(secrets: CoachTestSecretStore())

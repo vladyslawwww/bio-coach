@@ -79,7 +79,7 @@
         "ActivityKit",
         "Charts",
         "AppIntents",
-        "OSLog", "FoundationModels", "Security", "UniformTypeIdentifiers"],
+        "OSLog", "FoundationModels", "Security", "UniformTypeIdentifiers", "PhotosUI"],
       "requiresUnitTests": false
     },
     "BioCoachWatch": {

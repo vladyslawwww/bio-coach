@@ -155,7 +155,8 @@ final class WatchLoggerModel {
         case .invalidNutritionTargetAgreement: "Nutrition targets must be positive and consistent."
         case .nonPositiveAmount, .emptyRoutineAnchorID, .emptySupplementName, .emptySupplementAmount,
              .invalidScheduledMinute, .incompleteSupplementProposal, .waterRoutineNotConfigured,
-             .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal:
+             .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal,
+             .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection:
             "Check the routine details and try again."
         }
     }

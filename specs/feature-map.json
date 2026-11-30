@@ -3008,7 +3008,19 @@
         "biocoach.health.removeRetained.appleHealth",
         "biocoach.health.removeRetained.fitatu",
         "biocoach.health.sourceStatus.appleHealth",
-        "biocoach.health.sourceStatus.fitatu"
+        "biocoach.health.sourceStatus.fitatu",
+        "biocoach.measurement.open",
+        "biocoach.measurement.saveSchedule",
+        "biocoach.measurement.weight",
+        "biocoach.measurement.waist",
+        "biocoach.measurement.hip",
+        "biocoach.measurement.importHealthWeight",
+        "biocoach.measurement.choosePhoto",
+        "biocoach.measurement.skipPhoto",
+        "biocoach.measurement.complete",
+        "biocoach.measurement.selectReading",
+        "biocoach.measurement.photo",
+        "biocoach.measurement.deletePhoto"
       ],
       "interactiveIDs": [
         "biocoach.health.openSetup",
@@ -3038,7 +3050,15 @@
         "biocoach.health.removeRetained.appleHealth",
         "biocoach.health.removeRetained.fitatu",
         "biocoach.health.confirmRemoveRetained",
-        "biocoach.health.keepRetained"
+        "biocoach.health.keepRetained",
+        "biocoach.measurement.open",
+        "biocoach.measurement.saveSchedule",
+        "biocoach.measurement.importHealthWeight",
+        "biocoach.measurement.choosePhoto",
+        "biocoach.measurement.skipPhoto",
+        "biocoach.measurement.complete",
+        "biocoach.measurement.selectReading",
+        "biocoach.measurement.deletePhoto"
       ],
       "states": [
         {
@@ -3062,7 +3082,8 @@
             "biocoach.health.fatField",
             "biocoach.health.saveButton",
             "biocoach.health.fitatuImportLink",
-            "biocoach.health.dataDiagnosticsLink"
+            "biocoach.health.dataDiagnosticsLink",
+            "biocoach.measurement.open"
           ],
           "expectation": "Empty health screen shows missing-data placeholders and manual mood/nutrition inputs with Save Check-In."
         },
@@ -3527,6 +3548,46 @@
             "biocoach.health.keepRetained"
           ],
           "expectation": "Confirm separate removal of retained Fitatu imports; disconnecting alone does not remove records."
+        },
+        {
+          "id": "measurement-check-in",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.measurement.saveSchedule",
+            "biocoach.measurement.weight",
+            "biocoach.measurement.waist",
+            "biocoach.measurement.hip",
+            "biocoach.measurement.importHealthWeight",
+            "biocoach.measurement.choosePhoto",
+            "biocoach.measurement.skipPhoto",
+            "biocoach.measurement.complete"
+          ],
+          "expectation": "The user can save a configurable schedule, compare a recent Apple Health weight, skip a photo, and complete measurements."
+        },
+        {
+          "id": "measurement-photo-selected",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.measurement.saveSchedule",
+            "biocoach.measurement.weight",
+            "biocoach.measurement.choosePhoto",
+            "biocoach.measurement.skipPhoto",
+            "biocoach.measurement.complete",
+            "biocoach.measurement.photo",
+            "biocoach.measurement.deletePhoto"
+          ],
+          "expectation": "A chosen photo is displayed locally with a delete action; it remains outside sync and coach input."
+        },
+        {
+          "id": "measurement-history",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.measurement.open",
+            "biocoach.measurement.selectReading",
+            "biocoach.measurement.photo",
+            "biocoach.measurement.deletePhoto"
+          ],
+          "expectation": "Saved history shows source-attributed overlapping readings and lets one reading count in each trend; local photos can be compared and deleted."
         }
       ],
       "transitions": [
@@ -3970,6 +4031,104 @@
           "action": "tap:biocoach.health.keepRetained",
           "to": "setupHealth",
           "isReverseState": true
+        },
+        {
+          "id": "open-measurements",
+          "from": "empty",
+          "action": "tap:biocoach.measurement.open",
+          "to": "measurement-check-in",
+          "isReverseState": false
+        },
+        {
+          "id": "save-measurement-schedule",
+          "from": "measurement-check-in",
+          "action": "tap:biocoach.measurement.saveSchedule",
+          "to": "measurement-check-in",
+          "isReverseState": false
+        },
+        {
+          "id": "compare-apple-health-weight",
+          "from": "measurement-check-in",
+          "action": "tap:biocoach.measurement.importHealthWeight",
+          "to": "measurement-check-in",
+          "isReverseState": false
+        },
+        {
+          "id": "choose-progress-photo",
+          "from": "measurement-check-in",
+          "action": "tap:biocoach.measurement.choosePhoto",
+          "to": "measurement-photo-selected",
+          "isReverseState": false
+        },
+        {
+          "id": "skip-progress-photo",
+          "from": "measurement-check-in",
+          "action": "tap:biocoach.measurement.skipPhoto",
+          "to": "measurement-check-in",
+          "isReverseState": false
+        },
+        {
+          "id": "complete-measurements-no-photo",
+          "from": "measurement-check-in",
+          "action": "tap:biocoach.measurement.complete",
+          "to": "measurement-history",
+          "isReverseState": false
+        },
+        {
+          "id": "complete-measurements-with-photo",
+          "from": "measurement-photo-selected",
+          "action": "tap:biocoach.measurement.complete",
+          "to": "measurement-history",
+          "isReverseState": false
+        },
+        {
+          "id": "delete-progress-photo",
+          "from": "measurement-photo-selected",
+          "action": "tap:biocoach.measurement.deletePhoto",
+          "to": "measurement-check-in",
+          "isReverseState": true
+        },
+        {
+          "id": "select-weigh-in-for-trend",
+          "from": "measurement-history",
+          "action": "tap:biocoach.measurement.selectReading",
+          "to": "measurement-history",
+          "isReverseState": false
+        },
+        {
+          "id": "delete-saved-progress-photo",
+          "from": "measurement-history",
+          "action": "tap:biocoach.measurement.deletePhoto",
+          "to": "measurement-history",
+          "isReverseState": true
+        },
+        {
+          "id": "photo-save-schedule",
+          "from": "measurement-photo-selected",
+          "action": "tap:biocoach.measurement.saveSchedule",
+          "to": "measurement-photo-selected",
+          "isReverseState": false
+        },
+        {
+          "id": "photo-choose-another",
+          "from": "measurement-photo-selected",
+          "action": "tap:biocoach.measurement.choosePhoto",
+          "to": "measurement-photo-selected",
+          "isReverseState": false
+        },
+        {
+          "id": "photo-skip",
+          "from": "measurement-photo-selected",
+          "action": "tap:biocoach.measurement.skipPhoto",
+          "to": "measurement-photo-selected",
+          "isReverseState": false
+        },
+        {
+          "id": "reopen-measurements",
+          "from": "measurement-history",
+          "action": "tap:biocoach.measurement.open",
+          "to": "measurement-check-in",
+          "isReverseState": false
         }
       ]
     },

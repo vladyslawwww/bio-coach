@@ -18,6 +18,7 @@
                 HKCategoryType(.sleepAnalysis),
                 HKQuantityType(.restingHeartRate),
                 HKQuantityType(.heartRateVariabilitySDNN),
+                HKQuantityType(.bodyMass),
                 HKQuantityType(.dietaryEnergyConsumed),
                 HKQuantityType(.dietaryProtein),
                 HKQuantityType(.dietaryCarbohydrates),
@@ -90,6 +91,11 @@
             }
 
             return snapshots
+        }
+
+        public func fetchBodyMass(from startDate: Date, to endDate: Date) async throws -> [BodyMassSample] {
+            guard backend.isHealthDataAvailable else { return [] }
+            return try await backend.queryBodyMass(start: startDate, end: endDate)
         }
 
         public func deleteBioCoachWorkout(id: UUID) async throws -> Bool {

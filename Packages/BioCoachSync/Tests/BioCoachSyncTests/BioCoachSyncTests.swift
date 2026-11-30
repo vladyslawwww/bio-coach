@@ -106,6 +106,21 @@ struct BioCoachSyncTests {
         #expect(merged.sleep?.durationHours == 7.8)
     }
 
+    @Test("AC-1: synthetic Health weigh-ins retain timestamps and Apple Health provenance")
+    func fakeHealthSourceReturnsBodyMassWithoutLiveHealthKit() async throws {
+        let start = Date(timeIntervalSince1970: 1_760_000_000)
+        let sample = try BodyMassSample(
+            id: UUID(),
+            weightKg: 71.2,
+            recordedAt: start + 30,
+            source: .appleHealth
+        )
+        let source = FakeHealthKitDataSource(initialStatus: .requestCompleted, bodyMass: [sample])
+
+        #expect(try await source.fetchBodyMass(from: start, to: start + 60) == [sample])
+        #expect(try await source.fetchBodyMass(from: start + 31, to: start + 60).isEmpty)
+    }
+
     @Test("HealthSnapshotMerger merges heart metrics, manual mood, and nutrition precedence")
     func mergesHeartAndManualCheckInWithPriority() {
         let day = Date(timeIntervalSince1970: 1_760_000_000)

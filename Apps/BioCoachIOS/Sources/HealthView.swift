@@ -16,6 +16,7 @@ struct HealthView: View {
     @State private var showsSetup = false
     @State private var showsDiagnostics = false
     @State private var showsNutritionTargets = false
+    @State private var showsMeasurements = false
 
     var body: some View {
         NavigationStack {
@@ -35,6 +36,9 @@ struct HealthView: View {
                     Button("View My Data Diagnostics") { showsDiagnostics = true }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier(AccessibilityID.dataDiagnosticsLink)
+                    Button("Measurements and progress photos") { showsMeasurements = true }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier(AccessibilityID.measurementOpen)
 
                     if let banner = store.bannerMessage {
                         statusBannerView(banner: banner)
@@ -83,6 +87,7 @@ struct HealthView: View {
             .sheet(isPresented: $showsNutritionTargets) {
                 NavigationStack { NutritionTargetAgreementView(store: store) }
             }
+            .sheet(isPresented: $showsMeasurements) { MeasurementCheckInView(dataSource: store.dataSource) }
         }
     }
 

@@ -80,8 +80,15 @@ public struct SupplementChangeProposal: Identifiable, Codable, Equatable, Sendab
     public let proposedSchedule: SupplementSchedule
     public let reason: String
     public let evidence: String
+    /// Local log identifiers used to derive this proposal.
+    public let evidenceLogIDs: [UUID]
     public let uncertainty: String
     public let createdAt: Date
+
+    public var evidenceKey: String {
+        guard !evidenceLogIDs.isEmpty else { return id.uuidString }
+        return evidenceLogIDs.map(\.uuidString).sorted().joined(separator: ":")
+    }
 
     public init(
         id: UUID = UUID(),
@@ -89,6 +96,7 @@ public struct SupplementChangeProposal: Identifiable, Codable, Equatable, Sendab
         proposedSchedule: SupplementSchedule,
         reason: String,
         evidence: String,
+        evidenceLogIDs: [UUID] = [],
         uncertainty: String,
         createdAt: Date
     ) throws {
@@ -103,7 +111,36 @@ public struct SupplementChangeProposal: Identifiable, Codable, Equatable, Sendab
         self.proposedSchedule = proposedSchedule
         self.reason = normalizedReason
         self.evidence = normalizedEvidence
+        self.evidenceLogIDs = evidenceLogIDs
         self.uncertainty = normalizedUncertainty
         self.createdAt = createdAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, currentScheduleID, proposedSchedule, reason, evidence, evidenceLogIDs, uncertainty, createdAt
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        currentScheduleID = try container.decodeIfPresent(UUID.self, forKey: .currentScheduleID)
+        proposedSchedule = try container.decode(SupplementSchedule.self, forKey: .proposedSchedule)
+        reason = try container.decode(String.self, forKey: .reason)
+        evidence = try container.decode(String.self, forKey: .evidence)
+        evidenceLogIDs = try container.decodeIfPresent([UUID].self, forKey: .evidenceLogIDs) ?? []
+        uncertainty = try container.decode(String.self, forKey: .uncertainty)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encodeIfPresent(currentScheduleID, forKey: .currentScheduleID)
+        try container.encode(proposedSchedule, forKey: .proposedSchedule)
+        try container.encode(reason, forKey: .reason)
+        try container.encode(evidence, forKey: .evidence)
+        try container.encode(evidenceLogIDs, forKey: .evidenceLogIDs)
+        try container.encode(uncertainty, forKey: .uncertainty)
+        try container.encode(createdAt, forKey: .createdAt)
     }
 }

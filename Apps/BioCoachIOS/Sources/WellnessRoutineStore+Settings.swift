@@ -5,6 +5,21 @@ import Foundation
 extension WellnessRoutineStore {
     func refresh() async {
         do {
+            let current = try await repository.snapshot()
+            guard
+                current.pendingProposal == nil,
+                let schedule = current.activeSupplementSchedule,
+                let proposal = try SupplementRoutineProposalDetector.proposal(
+                    schedule: schedule,
+                    logs: current.supplementLogs,
+                    createdAt: Date()
+                ),
+                !(current.dismissedSupplementProposalKeys ?? []).contains(proposal.evidenceKey)
+            else {
+                snapshot = current
+                return
+            }
+            try await repository.propose(proposal)
             snapshot = try await repository.snapshot()
         } catch {
             status = "Could not load your saved routine."

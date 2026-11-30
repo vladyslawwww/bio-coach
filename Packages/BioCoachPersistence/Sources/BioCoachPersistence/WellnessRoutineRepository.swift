@@ -62,8 +62,11 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
     }
 
     func write(_ snapshot: WellnessRoutineSnapshot) throws {
-        let existing = try read().coachMessageReceipts ?? []
+        let current = try read()
+        let existing = current.coachMessageReceipts ?? []
         let incoming = snapshot.coachMessageReceipts ?? []
+        let existingDismissals = current.dismissedSupplementProposalKeys ?? []
+        let incomingDismissals = snapshot.dismissedSupplementProposalKeys ?? []
         let mergedReceipts = existing + incoming.filter { incomingReceipt in
             !existing.contains(where: { $0.messageID == incomingReceipt.messageID })
         }
@@ -75,7 +78,8 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             supplementLogs: snapshot.supplementLogs,
             pendingPauseProposal: snapshot.pendingPauseProposal,
             routinePause: snapshot.routinePause,
-            coachMessageReceipts: mergedReceipts.isEmpty ? nil : mergedReceipts
+            coachMessageReceipts: mergedReceipts.isEmpty ? nil : mergedReceipts,
+            dismissedSupplementProposalKeys: Array(Set(existingDismissals + incomingDismissals)).sorted()
         )
         guard let file else {
             memory = durableSnapshot

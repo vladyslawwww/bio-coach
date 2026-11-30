@@ -7,6 +7,10 @@ public extension WellnessRoutineRepository {
         guard current.activeSupplementSchedule?.id == proposal.currentScheduleID else {
             throw DomainValidationError.staleSupplementProposal
         }
+        if let pending = current.pendingProposal {
+            guard pending == proposal else { throw DomainValidationError.staleSupplementProposal }
+            return
+        }
         try write(WellnessRoutineSnapshot(
             waterRoutine: current.waterRoutine,
             activeSupplementSchedule: current.activeSupplementSchedule,
@@ -47,7 +51,8 @@ public extension WellnessRoutineRepository {
             waterLogs: current.waterLogs,
             supplementLogs: current.supplementLogs,
             pendingPauseProposal: current.pendingPauseProposal,
-            routinePause: current.routinePause
+            routinePause: current.routinePause,
+            dismissedSupplementProposalKeys: [proposal.evidenceKey]
         ))
     }
 }

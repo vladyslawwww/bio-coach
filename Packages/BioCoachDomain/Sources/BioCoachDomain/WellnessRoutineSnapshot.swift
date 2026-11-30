@@ -24,6 +24,8 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
     public let routinePause: RoutinePause?
     /// Durable chat receipts prevent replaying local intake commands and retain their undo links.
     public let coachMessageReceipts: [WellnessCoachMessageReceipt]?
+    /// Evidence signatures for routine proposals the user has declined.
+    public let dismissedSupplementProposalKeys: [String]?
 
     public init(
         waterRoutine: WaterRoutine? = nil,
@@ -33,7 +35,8 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
         supplementLogs: [SupplementIntakeLog] = [],
         pendingPauseProposal: RoutinePauseProposal? = nil,
         routinePause: RoutinePause? = nil,
-        coachMessageReceipts: [WellnessCoachMessageReceipt]? = nil
+        coachMessageReceipts: [WellnessCoachMessageReceipt]? = nil,
+        dismissedSupplementProposalKeys: [String]? = nil
     ) {
         self.waterRoutine = waterRoutine
         self.activeSupplementSchedule = activeSupplementSchedule
@@ -43,5 +46,6 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
         self.pendingPauseProposal = pendingPauseProposal
         self.routinePause = routinePause
         self.coachMessageReceipts = coachMessageReceipts
+        self.dismissedSupplementProposalKeys = dismissedSupplementProposalKeys
     }
 }

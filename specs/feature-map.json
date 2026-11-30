@@ -2953,7 +2953,9 @@
         "biocoach.health.openSetup",
         "biocoach.health.dataDiagnosticsLink",
         "biocoach.health.shareDiagnostics",
+        "biocoach.health.recoveryDiscreetPreview",
         "biocoach.health.closeDiagnostics",
+        "biocoach.health.recoveryDiscreetPreview",
         "biocoach.health.setupNext",
         "biocoach.health.setupSkip",
         "biocoach.health.setupBack",
@@ -3026,6 +3028,7 @@
         "biocoach.health.openSetup",
         "biocoach.health.dataDiagnosticsLink",
         "biocoach.health.shareDiagnostics",
+        "biocoach.health.recoveryDiscreetPreview",
         "biocoach.health.closeDiagnostics",
         "biocoach.health.setupNext",
         "biocoach.health.setupSkip",
@@ -3309,6 +3312,7 @@
           "scenario": null,
           "expectedVisible": [
             "biocoach.health.shareDiagnostics",
+        "biocoach.health.recoveryDiscreetPreview",
             "biocoach.health.closeDiagnostics"
           ],
           "expectation": "The user can refresh and inspect local Apple Health, Fitatu, and workout diagnostics before explicitly sharing JSON."
@@ -3931,6 +3935,13 @@
           "id": "share-data-diagnostics",
           "from": "dataDiagnostics",
           "action": "tap:biocoach.health.shareDiagnostics",
+          "to": "dataDiagnostics",
+          "isReverseState": false
+        },
+        {
+          "id": "set-recovery-preview-privacy",
+          "from": "dataDiagnostics",
+          "action": "tap:biocoach.health.recoveryDiscreetPreview",
           "to": "dataDiagnostics",
           "isReverseState": false
         },

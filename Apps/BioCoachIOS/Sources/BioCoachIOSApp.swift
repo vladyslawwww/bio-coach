@@ -86,6 +86,10 @@ struct BioCoachIOSApp: App {
                 .localRepository))
     )
 
+    init() {
+        RecoveryReminderNotificationController.shared.install()
+    }
+
     var body: some Scene {
         WindowGroup {
             switch launchScenario {

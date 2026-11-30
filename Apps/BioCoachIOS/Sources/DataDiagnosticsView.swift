@@ -16,6 +16,8 @@ struct DataDiagnosticsView: View {
     let workouts: [WorkoutSession]
     @Environment(\.dismiss) private var dismiss
     @State private var isRefreshing = false
+    @AppStorage(RecoveryReminderNotificationController.discreetPreviewPreferenceKey)
+    private var discreetRecoveryPreviews = false
 
     private var appleHealthSnapshots: [DailyHealthSnapshot] {
         Array(store.importedByDayId.values).sorted { $0.day < $1.day }
@@ -64,6 +66,13 @@ struct DataDiagnosticsView: View {
                             + "Nothing is uploaded automatically."
                     )
                     .foregroundStyle(.secondary)
+                }
+                Section("Reminders") {
+                    Toggle("Discreet recovery previews", isOn: $discreetRecoveryPreviews)
+                        .accessibilityIdentifier(AccessibilityID.recoveryDiscreetPreview)
+                    Text("Discreet previews hide action and health details on the Lock Screen.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 Section("Data Sources") {
                     LabeledContent("Apple Health authorization", value: store.authStatus.rawValue)
@@ -115,7 +124,7 @@ struct DataDiagnosticsView: View {
                 Section("Your Export") {
                     ShareLink("Share Diagnostic JSON", item: exportText)
                         .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("biocoach.health.shareDiagnostics")
+                        .accessibilityIdentifier(AccessibilityID.healthShareDiagnostics)
                     Text("Sharing is always initiated by you and may disclose health data.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -137,7 +146,7 @@ struct DataDiagnosticsView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .accessibilityIdentifier("biocoach.health.closeDiagnostics")
+                        .accessibilityIdentifier(AccessibilityID.healthCloseDiagnostics)
                 }
             }
             .task {

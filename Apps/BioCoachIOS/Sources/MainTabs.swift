@@ -124,6 +124,9 @@ struct ContentView: View {
             .tag(3)
         }
         .onOpenURL(perform: openTodayWidgetLink)
+        .onReceive(NotificationCenter.default.publisher(for: .bioCoachRecoveryReminderOpened)) { _ in
+            selectedTab = 0
+        }
         .task {
             await health.loadOnAppear()
             await refreshWorkouts()

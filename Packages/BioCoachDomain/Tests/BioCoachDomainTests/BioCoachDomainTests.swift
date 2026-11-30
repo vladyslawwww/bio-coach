@@ -305,6 +305,21 @@ extension BioCoachDomainTests {
             hour: 7
         )))
         #expect(result?.actionIDs == ["walk"])
+
+        let expiresBeforeQuietEnds = try RecoveryReminderAction(
+            id: "nutrition",
+            title: "Review nutrition evidence",
+            priority: 1,
+            usefulUntil: now.addingTimeInterval(6 * 3600)
+        )
+        let expired = RecoveryReminderPolicy.schedule(
+            actions: [expiresBeforeQuietEnds],
+            now: now,
+            quietHours: quiet,
+            snoozedUntil: snooze,
+            calendar: calendar
+        )
+        #expect(expired == nil)
     }
 
     @Test("AC-1 permits only one follow-up for incomplete evidence")

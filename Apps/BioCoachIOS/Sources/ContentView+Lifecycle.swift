@@ -5,7 +5,7 @@ import BioCoachSync
 import SwiftUI
 
 extension ContentView {
-    var lifecycleContent: some View {
+    private var widgetLifecycleContent: some View {
         tabView
             .onOpenURL(perform: openTodayWidgetLink)
             .task {
@@ -29,6 +29,10 @@ extension ContentView {
             ) { _ in
                 Task { await refreshWorkouts() }
             }
+    }
+
+    private var reminderInputsContent: some View {
+        widgetLifecycleContent
             .onChange(of: health.todaySnapshot) { _, _ in
                 Task { await refreshRecoveryReminders() }
             }
@@ -56,6 +60,10 @@ extension ContentView {
             .onChange(of: workouts) { _, _ in
                 Task { await refreshRecoveryReminders() }
             }
+    }
+
+    var lifecycleContent: some View {
+        reminderInputsContent
             .onReceive(
                 NotificationCenter.default.publisher(for: .bioCoachRecoveryReminderOpened),
                 perform: handleReminderOpened

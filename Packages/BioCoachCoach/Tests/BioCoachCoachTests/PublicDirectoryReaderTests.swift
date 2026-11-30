@@ -55,6 +55,25 @@ struct PublicDirectoryReaderTests {
         #expect(await transport.lastRequestedURL() == url)
     }
 
+    @Test("AC-1: a response exactly at the configured byte limit remains readable")
+    func acceptsResponseAtByteLimit() async throws {
+        let url = try testURL("https://club.example/memberships")
+        let body = String(repeating: "x", count: 20)
+        let reader = PublicMembershipDirectoryReader(
+            resolver: FixturePublicHostResolver(addresses: ["93.184.216.34"]),
+            transport: FixtureDirectoryTransport(.html(body), maximumBytes: 20),
+            maximumBytes: 20
+        )
+
+        let evidence = try await reader.read(
+            directoryURL: url,
+            venueName: "North Gym",
+            membershipName: "Active Pass"
+        )
+
+        #expect(evidence.eligibility == .uncertain)
+    }
+
     @Test("AC-1: a missing membership fact remains uncertain")
     func missingMembershipIsUncertain() async throws {
         let reader = makeReader("<h1>North Gym</h1><p>Open daily.</p>")

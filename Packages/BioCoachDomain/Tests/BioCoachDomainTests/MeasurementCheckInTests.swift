@@ -51,4 +51,24 @@ struct MeasurementCheckInTests {
         #expect(selected.selectedTrend(for: .weight).map(\.value) == [71.0])
         #expect(selected.checkIns.first?.readings.count == 2)
     }
+
+    @Test("AC-1: a reading outside the check-in cannot be selected")
+    func selectionRejectsUnknownReading() throws {
+        let checkInID = UUID()
+        let reading = try BodyMeasurementReading(
+            id: UUID(),
+            checkInID: checkInID,
+            kind: .weight,
+            value: 70,
+            recordedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            source: .appleHealth
+        )
+        let snapshot = MeasurementCheckInSnapshot(checkIns: [
+            MeasurementCheckIn(id: checkInID, scheduledAt: reading.recordedAt, readings: [reading]),
+        ])
+
+        #expect(throws: DomainValidationError.invalidMeasurementSelection) {
+            try snapshot.select(UUID(), for: checkInID, kind: .weight)
+        }
+    }
 }

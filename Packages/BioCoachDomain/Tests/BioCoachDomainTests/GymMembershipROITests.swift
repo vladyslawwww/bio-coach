@@ -212,4 +212,19 @@ struct GymMembershipROITests {
         #expect(preferences.venues.first(where: { $0.id == trial.id })?
             .eligibilityByMembershipID["member-a"] == .uncertain)
     }
+
+    @Test("AC-1: trial exploration stays disabled when its frequency is zero")
+    func zeroTrialFrequencyDisablesExploration() {
+        let preferences = TrainingVenuePreferences(
+            venues: [
+                TrainingVenueProfile(id: "usual", name: "Usual"),
+                TrainingVenueProfile(id: "trial", name: "Trial"),
+            ],
+            defaultVenueID: "usual",
+            explorationFrequencySessions: 0,
+            suggestsTrials: true
+        )
+
+        #expect(preferences.optionalTrialVenue(afterCompletedSessions: 4) == nil)
+    }
 }

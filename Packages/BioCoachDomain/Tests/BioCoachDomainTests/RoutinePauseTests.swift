@@ -55,4 +55,18 @@ struct RoutinePauseTests {
             createdAt: start + 5 * 86400
         ) == nil)
     }
+
+    @Test("AC-1: a routine pause is active at its inclusive start")
+    func pauseIncludesItsStartInstant() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let pause = try RoutinePauseProposal(
+            startDate: start,
+            endDate: start + 3 * 86400,
+            reason: "Holiday",
+            calendarEventIDs: [],
+            createdAt: start - 60
+        ).confirming()
+
+        #expect(pause.isActive(at: start))
+    }
 }

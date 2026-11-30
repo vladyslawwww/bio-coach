@@ -13,6 +13,11 @@ public enum DataSourceKind: String, Codable, Sendable, CaseIterable {
 public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public let exerciseName: String
+    /// Stable identity derived from the exercise catalog or normalized legacy name.
+    public let exerciseID: String?
+    /// Equipment actually used for this set, scoped to its venue.
+    public let machineID: String?
+    public let venueID: String?
     public let loadKg: Double
     public let reps: Int
     /// Reps in Reserve (0 = failure, 5+ = warm-up / very light).
@@ -25,6 +30,9 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
     public init(
         id: UUID = UUID(),
         exerciseName: String,
+        exerciseID: String? = nil,
+        machineID: String? = nil,
+        venueID: String? = nil,
         loadKg: Double,
         reps: Int,
         rir: Int,
@@ -61,6 +69,9 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
         }
         self.id = id
         self.exerciseName = exerciseName
+        self.exerciseID = exerciseID
+        self.machineID = machineID
+        self.venueID = venueID
         self.loadKg = loadKg
         self.reps = reps
         self.rir = rir

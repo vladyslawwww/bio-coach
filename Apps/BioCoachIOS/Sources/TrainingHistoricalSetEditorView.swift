@@ -77,6 +77,9 @@ struct TrainingHistoricalSetEditorView: View {
             let revised = try ExerciseSetLog(
                 id: original.id,
                 exerciseName: exerciseName,
+                exerciseID: original.exerciseID,
+                machineID: original.machineID,
+                venueID: original.venueID,
                 loadKg: loadKg,
                 reps: reps,
                 rir: rir,

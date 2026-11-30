@@ -74,6 +74,7 @@ public final class TrainingSessionCoordinator {
             venueID: selectedVenueID,
             applying: chosen
         )
+        applyLearnedMachineDefault()
         state.finishedSession = nil
         state.recommendation = nil
         state.isSuggestionKept = false
@@ -227,5 +228,24 @@ public final class TrainingSessionCoordinator {
              .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection:
             return "Check the routine details and try again."
         }
+    }
+
+    private func applyLearnedMachineDefault() {
+        guard
+            let venueID = state.draft.venueID,
+            let venue = state.venuePreferences.venues.first(where: { $0.id == venueID }) else { return }
+        let exerciseID = TrainingExerciseIdentity.id(for: state.draft.exerciseName)
+        guard
+            let preference = venue.swapPreferences?.first(where: {
+                $0.exerciseID == exerciseID && $0.isDefault
+            }),
+            let machine = venue.machines?.first(where: { $0.id == preference.replacementMachineID })
+        else { return }
+        state.draft.exerciseName = machine.exerciseName
+        state.draft.exerciseID = machine.exerciseID ?? exerciseID
+        state.draft.machineID = machine.id
+        state.draft.swapOriginMachineID = preference.originalMachineID
+        state.draft.swapOriginExerciseID = exerciseID
+        applyMachineTarget(machine: machine, venueID: venueID)
     }
 }

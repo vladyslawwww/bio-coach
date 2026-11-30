@@ -679,7 +679,13 @@
         "biocoach.training.history.cancelEditButton",
         "biocoach.training.history.deleteWorkoutButton",
         "biocoach.training.history.confirmDeleteWorkoutButton",
-        "biocoach.training.history.retryWorkoutDeletionButton"
+        "biocoach.training.history.retryWorkoutDeletionButton",
+        "biocoach.training.machinePicker",
+        "biocoach.training.machineAlternative",
+        "biocoach.training.machineShowMore",
+        "biocoach.training.machineUndoDefault",
+        "biocoach.training.machineEditor",
+        "biocoach.training.machineAddButton"
       ],
       "interactiveIDs": [
         "biocoach.training.startButton",
@@ -717,7 +723,12 @@
         "biocoach.training.history.cancelEditButton",
         "biocoach.training.history.deleteWorkoutButton",
         "biocoach.training.history.confirmDeleteWorkoutButton",
-        "biocoach.training.history.retryWorkoutDeletionButton"
+        "biocoach.training.history.retryWorkoutDeletionButton",
+        "biocoach.training.machinePicker",
+        "biocoach.training.machineAlternative",
+        "biocoach.training.machineShowMore",
+        "biocoach.training.machineUndoDefault",
+        "biocoach.training.machineAddButton"
       ],
       "states": [
         {
@@ -763,8 +774,9 @@
             "biocoach.training.trialSuggestionsToggle",
             "biocoach.training.explorationFrequencyStepper",
             "biocoach.training.equipmentAdaptationToggle",
-        "biocoach.training.venueEquipmentCategoryPicker",
-            "biocoach.training.venuePreferencesSaveButton"
+            "biocoach.training.venueEquipmentCategoryPicker",
+            "biocoach.training.venuePreferencesSaveButton",
+            "biocoach.training.machineAddButton"
           ],
           "expectation": "Two memberships and venues can be configured with per-membership eligibility explicitly eligible, ineligible, or unknown."
         },
@@ -785,7 +797,8 @@
           "expectedVisible": [
             "biocoach.training.venuePicker",
             "biocoach.training.membershipVisitConfirmation",
-            "biocoach.training.venueEquipmentSummary"
+            "biocoach.training.venueEquipmentSummary",
+            "biocoach.training.machinePicker"
           ],
           "expectation": "A trial session records its selected venue, shows configured equipment, and asks for explicit membership coverage confirmation."
         },
@@ -1473,6 +1486,26 @@
             "biocoach.training.history.retryWorkoutDeletionButton"
           ],
           "expectation": "The local workout stays deleted, failed Apple Health deletion is marked pending, and the tombstone keeps the remaining copy out of history."
+        },
+        {
+          "id": "machineAlternatives",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.machinePicker",
+            "biocoach.training.machineAlternative",
+            "biocoach.training.machineShowMore"
+          ],
+          "expectation": "A venue machine can be selected for a separately calibrated history; occupied-machine alternatives are ranked and reveal additional results on demand."
+        },
+        {
+          "id": "machineDefaultUndo",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.machinePicker",
+            "biocoach.training.machineUndoDefault",
+            "biocoach.training.machinePicker"
+          ],
+          "expectation": "After three repeated choices at one venue, the learned swap explains its scope and can be undone."
         }
       ],
       "transitions": [
@@ -2629,6 +2662,62 @@
           "from": "workoutDeletionPending",
           "action": "tap:biocoach.training.history.retryWorkoutDeletionButton",
           "to": "workoutDeletionPending",
+          "isReverseState": false
+        },
+        {
+          "id": "select-machine-and-show-ranked-alternatives",
+          "from": "activeWithVenue",
+          "action": "tap:biocoach.training.machinePicker",
+          "to": "machineAlternatives",
+          "isReverseState": false
+        },
+        {
+          "id": "show-more-machine-alternatives",
+          "from": "machineAlternatives",
+          "action": "tap:biocoach.training.machineShowMore",
+          "to": "machineAlternatives",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-learned-machine-default",
+          "from": "machineDefaultUndo",
+          "action": "tap:biocoach.training.machineUndoDefault",
+          "to": "machineAlternatives",
+          "isReverseState": true
+        },
+        {
+          "id": "add-machine-to-venue",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.machineAddButton",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "select-machine-in-picker",
+          "from": "machineAlternatives",
+          "action": "tap:biocoach.training.machinePicker",
+          "to": "machineAlternatives",
+          "isReverseState": false
+        },
+        {
+          "id": "choose-ranked-machine-alternative",
+          "from": "machineAlternatives",
+          "action": "tap:biocoach.training.machineAlternative",
+          "to": "machineAlternatives",
+          "isReverseState": false
+        },
+        {
+          "id": "learn-repeat-swap-default",
+          "from": "machineAlternatives",
+          "action": "tap:biocoach.training.machineAlternative",
+          "to": "machineDefaultUndo",
+          "isReverseState": false
+        },
+        {
+          "id": "open-machine-alternatives-from-default",
+          "from": "machineDefaultUndo",
+          "action": "tap:biocoach.training.machinePicker",
+          "to": "machineAlternatives",
           "isReverseState": false
         }
       ]

@@ -20,7 +20,7 @@ final class TrainingSessionStore: ObservableObject {
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/deleted-workouts.json")
     )
 
-    private let coordinator: TrainingSessionCoordinator
+    let coordinator: TrainingSessionCoordinator
     private let deletionCoordinator: WorkoutHistoryDeletionCoordinator
     private let healthWorkoutDeleter: any HealthWorkoutDeletionSourceProtocol
     @Published private(set) var pendingWorkoutDeletionIDs: Set<UUID> = []

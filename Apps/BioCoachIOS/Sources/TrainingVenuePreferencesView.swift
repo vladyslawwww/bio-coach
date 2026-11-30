@@ -97,6 +97,20 @@ struct TrainingVenuePreferencesView: View {
                             Text("Not eligible").tag(VenueMembershipEligibility.ineligible)
                         }
                     }
+                    ForEach(venue.machines ?? []) { machine in
+                        TrainingMachineEditorRow(machine: machineBinding($venue, id: machine.id))
+                    }
+                    Button("Add machine") {
+                        var machines = venue.machines ?? []
+                        machines.append(GymMachineProfile(
+                            id: UUID().uuidString,
+                            name: "",
+                            exerciseName: "\(venue.equipmentCategory?.title ?? "Gym") exercise",
+                            movementGroup: .push
+                        ))
+                        venue.machines = machines
+                    }
+                    .accessibilityIdentifier(AccessibilityID.trainingMachineAddButton)
                 }
                 .accessibilityIdentifier(AccessibilityID.trainingVenueEditor)
             }
@@ -169,6 +183,25 @@ struct TrainingVenuePreferencesView: View {
         Binding(
             get: { venue.wrappedValue.equipmentCategory },
             set: { venue.wrappedValue.equipmentCategory = $0 }
+        )
+    }
+
+    private func machineBinding(
+        _ venue: Binding<TrainingVenueProfile>,
+        id: String
+    ) -> Binding<GymMachineProfile> {
+        Binding(
+            get: {
+                venue.wrappedValue.machines?.first(where: { $0.id == id })
+                    ?? GymMachineProfile(id: id, name: "", exerciseName: "", movementGroup: .push)
+            },
+            set: { value in
+                var machines = venue.wrappedValue.machines ?? []
+                if let index = machines.firstIndex(where: { $0.id == id }) {
+                    machines[index] = value
+                    venue.wrappedValue.machines = machines
+                }
+            }
         )
     }
 }

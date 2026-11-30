@@ -20,6 +20,7 @@ struct TrainingWorkoutEditorView: View {
         Section {
             editorStatusHeader
             TrainingVenueSessionControlsView(store: store)
+            TrainingMachineSelectionView(store: store)
             Toggle("Gym visit", isOn: $store.state.draft.isGymVisit)
                 .disabled(store.state.isSaving)
                 .accessibilityIdentifier(AccessibilityID.trainingGymVisitToggle)
@@ -190,8 +191,14 @@ struct TrainingWorkoutEditorView: View {
     }
 
     private func setRow(_ set: ExerciseSetLog) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let machineName = store.state.venuePreferences.venues
+            .first(where: { $0.id == (set.venueID ?? store.state.draft.venueID) })?
+            .machines?.first(where: { $0.id == set.machineID })?.name
+        return VStack(alignment: .leading, spacing: 6) {
             Text("\(set.exerciseName) \(set.loadKg, specifier: "%.1f") kg x \(set.reps) @ \(set.rir) RIR")
+            if let machineName {
+                Text(machineName).font(.caption).foregroundStyle(.secondary)
+            }
             Text("MMC \(set.mindMuscleConnection)/5, tension \(set.perceivedTension)/5")
                 .font(.caption)
                 .foregroundStyle(.secondary)

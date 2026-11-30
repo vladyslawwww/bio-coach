@@ -137,7 +137,14 @@ struct TrainingHistoryView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             ForEach(session.sets) { set in
-                Button("Edit \(set.exerciseName) · \(set.loadKg.formatted()) kg × \(set.reps)") {
+                let setVenueID = set.venueID ?? session.venueID
+                let machineName = store.state.venuePreferences.venues
+                    .first(where: { $0.id == setVenueID })?.machines?
+                    .first(where: { $0.id == set.machineID })?.name
+                let machineLabel = machineName.map { " · \($0)" } ?? ""
+                Button(
+                    "Edit \(set.exerciseName)\(machineLabel) · \(set.loadKg.formatted()) kg × \(set.reps)"
+                ) {
                     editingSet = HistoricalSetSelection(sessionID: session.id, set: set)
                 }
                 .font(.caption)

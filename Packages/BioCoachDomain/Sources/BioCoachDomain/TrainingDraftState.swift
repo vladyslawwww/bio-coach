@@ -59,6 +59,10 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var editingSetID: UUID?
     public var deletedSet: DeletedExerciseSet?
     public var exerciseName: String
+    public var exerciseID: String?
+    public var machineID: String?
+    public var swapOriginMachineID: String?
+    public var swapOriginExerciseID: String?
     public var loadKg: Double
     public var reps: Int
     public var rir: Int
@@ -72,7 +76,9 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case isActive, isMinimumViableSession, isGymVisit, venueID, confirmedEligibleMembershipIDs
         case sets, editingSetID, deletedSet
-        case exerciseName, loadKg, reps, rir, mindMuscleConnection, perceivedTension, activeTarget
+        case exerciseName, exerciseID, machineID, swapOriginMachineID, swapOriginExerciseID, loadKg, reps,
+             rir,
+             mindMuscleConnection, perceivedTension, activeTarget
         case isShortened, remainingTimeMinutes, revisedRemainder
     }
 
@@ -86,6 +92,10 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         editingSetID: UUID? = nil,
         deletedSet: DeletedExerciseSet? = nil,
         exerciseName: String = "Back Squat",
+        exerciseID: String? = nil,
+        machineID: String? = nil,
+        swapOriginMachineID: String? = nil,
+        swapOriginExerciseID: String? = nil,
         loadKg: Double = 60,
         reps: Int = 8,
         rir: Int = 2,
@@ -105,6 +115,10 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         self.editingSetID = editingSetID
         self.deletedSet = deletedSet
         self.exerciseName = exerciseName
+        self.exerciseID = exerciseID
+        self.machineID = machineID
+        self.swapOriginMachineID = swapOriginMachineID
+        self.swapOriginExerciseID = swapOriginExerciseID
         self.loadKg = loadKg
         self.reps = reps
         self.rir = rir
@@ -131,6 +145,10 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         editingSetID = try container.decodeIfPresent(UUID.self, forKey: .editingSetID)
         deletedSet = try container.decodeIfPresent(DeletedExerciseSet.self, forKey: .deletedSet)
         exerciseName = try container.decodeIfPresent(String.self, forKey: .exerciseName) ?? "Back Squat"
+        exerciseID = try container.decodeIfPresent(String.self, forKey: .exerciseID)
+        machineID = try container.decodeIfPresent(String.self, forKey: .machineID)
+        swapOriginMachineID = try container.decodeIfPresent(String.self, forKey: .swapOriginMachineID)
+        swapOriginExerciseID = try container.decodeIfPresent(String.self, forKey: .swapOriginExerciseID)
         loadKg = try container.decodeIfPresent(Double.self, forKey: .loadKg) ?? 60
         reps = try container.decodeIfPresent(Int.self, forKey: .reps) ?? 8
         rir = try container.decodeIfPresent(Int.self, forKey: .rir) ?? 2
@@ -157,6 +175,9 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         applying chosenRecommendation: TrainingRecommendation?
     ) {
         sets = []
+        machineID = nil
+        swapOriginMachineID = nil
+        swapOriginExerciseID = nil
         isShortened = false
         remainingTimeMinutes = nil
         revisedRemainder = []
@@ -172,6 +193,7 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
             return
         }
         exerciseName = chosenRecommendation.exerciseName
+        exerciseID = TrainingExerciseIdentity.id(for: chosenRecommendation.exerciseName)
         if let suggestedLoad = chosenRecommendation.target.loadKg {
             loadKg = suggestedLoad
         }
@@ -185,6 +207,9 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         let set = try ExerciseSetLog(
             id: id,
             exerciseName: exerciseName,
+            exerciseID: exerciseID ?? TrainingExerciseIdentity.id(for: exerciseName),
+            machineID: machineID,
+            venueID: venueID,
             loadKg: loadKg,
             reps: reps,
             rir: rir,
@@ -203,6 +228,10 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     /// Preloads an existing logged set into the editor without removing it from the logged list.
     public mutating func beginEditing(_ set: ExerciseSetLog) {
         exerciseName = set.exerciseName
+        exerciseID = set.exerciseID
+        machineID = set.machineID
+        swapOriginMachineID = set.machineID
+        swapOriginExerciseID = set.exerciseID
         loadKg = set.loadKg
         reps = set.reps
         rir = set.rir
@@ -239,6 +268,10 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         venueID = nil
         confirmedEligibleMembershipIDs = []
         sets = []
+        exerciseID = nil
+        machineID = nil
+        swapOriginMachineID = nil
+        swapOriginExerciseID = nil
         editingSetID = nil
         deletedSet = nil
         activeTarget = nil

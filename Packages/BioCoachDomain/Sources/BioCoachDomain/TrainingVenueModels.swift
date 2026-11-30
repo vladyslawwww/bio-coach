@@ -29,13 +29,18 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
     public var equipment: [String]
     public var equipmentCategory: TrainingEquipment?
     public var eligibilityByMembershipID: [String: VenueMembershipEligibility]
+    /// Stable local equipment identities; optional so older preference files still decode.
+    public var machines: [GymMachineProfile]?
+    public var swapPreferences: [GymMachineSwapPreference]?
 
     public init(
         id: String,
         name: String,
         equipment: [String] = [],
         equipmentCategory: TrainingEquipment? = nil,
-        eligibilityByMembershipID: [String: VenueMembershipEligibility] = [:]
+        eligibilityByMembershipID: [String: VenueMembershipEligibility] = [:],
+        machines: [GymMachineProfile] = [],
+        swapPreferences: [GymMachineSwapPreference] = []
     ) {
         self.id = id
         self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -44,6 +49,8 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
             .filter { !$0.isEmpty }
         self.equipmentCategory = equipmentCategory
         self.eligibilityByMembershipID = eligibilityByMembershipID
+        self.machines = machines
+        self.swapPreferences = swapPreferences
     }
 }
 

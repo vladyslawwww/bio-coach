@@ -28,9 +28,7 @@ public extension TrainingDraftState {
         }
         exerciseName = chosenRecommendation.exerciseName
         exerciseID = TrainingExerciseIdentity.id(for: chosenRecommendation.exerciseName)
-        if let suggestedLoad = chosenRecommendation.target.loadKg {
-            loadKg = suggestedLoad
-        }
+        loadKg = chosenRecommendation.target.loadKg ?? 0
         reps = chosenRecommendation.target.reps
         activeTarget = chosenRecommendation.target
     }

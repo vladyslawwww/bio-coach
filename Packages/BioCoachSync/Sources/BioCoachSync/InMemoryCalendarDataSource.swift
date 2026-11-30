@@ -4,8 +4,8 @@ public import Foundation
 /// Deterministic in-memory calendar fake for tests, offline mode, and DEBUG scenarios.
 public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEventWriterProtocol {
     private struct StoredEvent {
-        let id: String
-        let calendarId: String
+        var id: String
+        var calendarId: String
         var title: String
         var startDate: Date
         var endDate: Date
@@ -50,6 +50,23 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
         event.startDate = startDate
         event.endDate = max(startDate, endDate)
         ownedEvents[eventId] = event
+    }
+
+    public func moveOwnedEventToCalendarExternally(eventId: String, calendarId: String) -> String? {
+        guard
+            calendars.contains(where: { $0.id == calendarId }),
+            var event = ownedEvents.removeValue(forKey: eventId)
+        else { return nil }
+        nextEventNumber += 1
+        let newEventId = "biocoach-ev-\(nextEventNumber)"
+        event.id = newEventId
+        event.calendarId = calendarId
+        ownedEvents[newEventId] = event
+        return newEventId
+    }
+
+    public func makeOwnedEventUnresolvable(eventId: String) {
+        ownedEvents.removeValue(forKey: eventId)
     }
 
     public func setShouldThrowError(_ flag: Bool) {
@@ -129,7 +146,9 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
     public func fetchLinkedEvent(
         eventId: String,
         calendarId: String,
-        planID: UUID
+        planID: UUID,
+        planStartDate: Date,
+        planEndDate: Date
     ) async throws -> CalendarLinkedEventLookup {
         if shouldThrowError || shouldThrowEventFetchError {
             throw CalendarSyncError.eventFetchFailed("Simulated event fetch failure")
@@ -142,16 +161,21 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
         {
             return .explicitlyDeleted
         }
-        guard
-            let stored = ownedEvents[eventId], stored.calendarId == calendarId,
-            stored.notes == expectedTag else { return .indeterminate }
-        return .present(CalendarBusyWindow(
-            id: stored.id,
-            calendarId: stored.calendarId,
-            title: stored.title,
-            startDate: stored.startDate,
-            endDate: stored.endDate
-        ))
+        if let stored = ownedEvents[eventId] {
+            guard stored.notes == expectedTag else { return .indeterminate }
+            return located(stored)
+        }
+        let searchStart = planStartDate.addingTimeInterval(-Self.markerSearchMargin)
+        let searchEnd = planEndDate.addingTimeInterval(Self.markerSearchMargin)
+        let markerMatches = ownedEvents.values.filter {
+            $0.notes == expectedTag && $0.endDate >= searchStart && $0.startDate <= searchEnd
+        }
+        guard markerMatches.count <= 1 else { return .indeterminate }
+        if let match = markerMatches.first {
+            return located(match)
+        }
+        guard calendars.contains(where: { $0.id == calendarId }) else { return .calendarUnavailable }
+        return .notFoundOnAccessibleCalendar
     }
 
     public func saveOwnedEvent(
@@ -210,5 +234,21 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
             throw CalendarSyncError.eventWriteFailed("Simulated write failure")
         }
         guard status == .authorized else { throw CalendarSyncError.permissionDenied }
+    }
+
+    private static let markerSearchMargin: TimeInterval = 30 * 24 * 60 * 60
+
+    private func located(_ event: StoredEvent) -> CalendarLinkedEventLookup {
+        .located(
+            CalendarBusyWindow(
+                id: event.id,
+                calendarId: event.calendarId,
+                title: event.title,
+                startDate: event.startDate,
+                endDate: event.endDate
+            ),
+            eventId: event.id,
+            calendarId: event.calendarId
+        )
     }
 }

@@ -87,18 +87,6 @@ struct CalendarReconciliationTests {
         #expect(try await fixture.planner.repository.fetchAll().first?.calendarEventId == eventId)
     }
 
-    @Test("AC-1: An unresolved linked-event identifier is ambiguous and is not a skip")
-    func ambiguousLinkedEventVisibilityDoesNotRecordSkip() async throws {
-        let fixture = try await linkedPlan()
-        let ambiguous = fixture.plan.withCalendarLink(eventId: "unresolved-event", calendarId: "training")
-        try await fixture.planner.repository.insert(ambiguous)
-
-        await fixture.planner.connect()
-
-        #expect(try await fixture.planner.repository.fetchChanges().isEmpty)
-        #expect(try await fixture.planner.repository.fetchAll().first?.calendarEventId == "unresolved-event")
-    }
-
     @Test("AC-1: Coach removal does not record an external-deletion skip")
     func coachRemovalDoesNotRecordSkip() async throws {
         let fixture = try await linkedPlan()

@@ -5,6 +5,7 @@ import Foundation
 
 extension CalendarPlanner {
     func reconcileLinkedPlans(in availability: DateInterval?) async {
+        clearDeletionConfirmation()
         do {
             var currentPlans = try await reconcileEventMoves()
             guard let availability, !selected.isEmpty else {
@@ -23,8 +24,49 @@ extension CalendarPlanner {
             )
             try await reloadPlans()
         } catch {
+            clearDeletionConfirmation()
             message = "Could not refresh linked calendar events. Your saved plans are unchanged."
         }
+    }
+
+    func confirmExternalDeletion(_ plan: PlannedActivityBlock) async {
+        clearDeletionConfirmation()
+        await write(failureMessage: "Could not confirm the Calendar change.") {
+            try await requireCurrent(plan)
+            guard let eventId = plan.calendarEventId, let calendarId = plan.targetCalendarId else {
+                throw WriteError.stalePlan
+            }
+            let lookup = try await source.fetchLinkedEvent(
+                eventId: eventId,
+                calendarId: calendarId,
+                planID: plan.id,
+                planStartDate: plan.startDate,
+                planEndDate: plan.endDate
+            )
+            switch lookup {
+            case .explicitlyDeleted, .notFoundOnAccessibleCalendar:
+                try await recordDeletionSkip(plan)
+                return "Recorded this workout as skipped. Choose a recovery option or keep it local."
+            case let .located(window, resolvedEventId, resolvedCalendarId):
+                _ = try await saveLocatedEventLink(
+                    plan,
+                    window: window,
+                    eventId: resolvedEventId,
+                    calendarId: resolvedCalendarId
+                )
+                return "Found the linked workout. Its saved calendar link is current."
+            case .calendarUnavailable:
+                return "The linked calendar is unavailable. Your plan was kept."
+            case .indeterminate:
+                return "The linked workout could not be verified. Your plan was kept."
+            }
+        }
+    }
+
+    func keepUnresolvedCalendarPlan() {
+        guard pendingDeletionConfirmation != nil else { return }
+        clearDeletionConfirmation()
+        message = "Kept the plan. Connect later to check Calendar again."
     }
 
     func findAlternative(for plan: PlannedActivityBlock, in availability: DateInterval) async {
@@ -67,42 +109,70 @@ extension CalendarPlanner {
             let lookup = try await source.fetchLinkedEvent(
                 eventId: eventId,
                 calendarId: calendarId,
-                planID: plan.id
+                planID: plan.id,
+                planStartDate: plan.startDate,
+                planEndDate: plan.endDate
             )
-            if lookup == .explicitlyDeleted {
+            switch lookup {
+            case .explicitlyDeleted:
+                try await recordDeletionSkip(plan)
                 let detached = plan.withCalendarLink(eventId: nil, calendarId: nil)
-                let skip = ActivityPlanChange(
-                    planID: plan.id,
-                    before: plan,
-                    after: detached,
-                    reason: Self.calendarDeletionSkipReason,
-                    changedAt: Date()
-                )
-                _ = try await repository.apply(skip)
                 storedPlans = storedPlans.map { $0.id == plan.id ? detached : $0 }
-                overlapReasons[plan.id] = Self.calendarDeletionSkipReason
-                message = overlapReasons[plan.id] ?? ""
+            case let .located(window, resolvedEventId, resolvedCalendarId):
+                guard
+                    resolvedEventId != eventId || resolvedCalendarId != calendarId ||
+                    window.startDate != plan.startDate || window.endDate != plan.endDate
+                else { continue }
+                let updated = try await saveLocatedEventLink(
+                    plan,
+                    window: window,
+                    eventId: resolvedEventId,
+                    calendarId: resolvedCalendarId
+                )
+                storedPlans = storedPlans.map { $0.id == plan.id ? updated : $0 }
+            case .notFoundOnAccessibleCalendar:
+                offerDeletionConfirmation(for: plan)
+            case .calendarUnavailable, .indeterminate:
                 continue
             }
-            guard
-                case let .present(event) = lookup,
-                event.startDate != plan.startDate || event.endDate != plan.endDate else { continue }
-            let moved = plan.rescheduled(by: event.startDate.timeIntervalSince(plan.startDate))
-            let updated = PlannedActivityBlock(
-                id: moved.id,
-                activityKind: moved.activityKind,
-                startDate: event.startDate,
-                endDate: event.endDate,
-                calendarEventId: moved.calendarEventId,
-                targetCalendarId: moved.targetCalendarId,
-                reservationKey: moved.reservationKey,
-                createdAt: moved.createdAt
-            )
-            try await repository.insert(updated)
-            storedPlans = storedPlans.map { $0.id == plan.id ? updated : $0 }
-            overlapReasons[plan.id] = "Updated to the time you chose in Calendar."
         }
         return storedPlans
+    }
+
+    private func recordDeletionSkip(_ plan: PlannedActivityBlock) async throws {
+        let detached = plan.withCalendarLink(eventId: nil, calendarId: nil)
+        let skip = ActivityPlanChange(
+            planID: plan.id,
+            before: plan,
+            after: detached,
+            reason: Self.calendarDeletionSkipReason,
+            changedAt: Date()
+        )
+        _ = try await repository.apply(skip)
+        overlapReasons[plan.id] = Self.calendarDeletionSkipReason
+    }
+
+    private func saveLocatedEventLink(
+        _ plan: PlannedActivityBlock,
+        window: CalendarBusyWindow,
+        eventId: String,
+        calendarId: String
+    ) async throws -> PlannedActivityBlock {
+        let updated = PlannedActivityBlock(
+            id: plan.id,
+            activityKind: plan.activityKind,
+            startDate: window.startDate,
+            endDate: window.endDate,
+            calendarEventId: eventId,
+            targetCalendarId: calendarId,
+            reservationKey: plan.reservationKey,
+            createdAt: plan.createdAt
+        )
+        try await repository.insert(updated)
+        overlapReasons[plan.id] = calendarId == plan.targetCalendarId
+            ? "Updated to the time you chose in Calendar."
+            : "Found this workout in another calendar and refreshed its link."
+        return updated
     }
 
     private func reconcileConflicts(
@@ -110,7 +180,9 @@ extension CalendarPlanner {
         busy: [CalendarBusyWindow],
         availability: DateInterval
     ) async throws {
-        for plan in currentPlans where plan.calendarEventId != nil {
+        for plan in currentPlans where
+            plan.calendarEventId != nil && pendingDeletionConfirmation?.id != plan.id
+        {
             let conflictIDs = Set(busy.filter {
                 $0.id != plan.calendarEventId && $0.startDate < plan.endDate && $0.endDate > plan.startDate
             }.map(\.id))

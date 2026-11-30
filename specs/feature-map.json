@@ -2274,6 +2274,8 @@
         "biocoach.calendar.recovery.later",
         "biocoach.calendar.recovery.rest",
         "biocoach.calendar.skipped",
+        "biocoach.calendar.deletion.confirm",
+        "biocoach.calendar.deletion.keep",
         "biocoach.calendar.overlap",
         "biocoach.calendar.overlap.alternative",
         "biocoach.planChange.reason",
@@ -2293,6 +2295,8 @@
         "biocoach.calendar.recovery.shorter",
         "biocoach.calendar.recovery.later",
         "biocoach.calendar.recovery.rest",
+        "biocoach.calendar.deletion.confirm",
+        "biocoach.calendar.deletion.keep",
         "biocoach.calendar.overlap.alternative",
         "biocoach.planChange.undo"
       ],
@@ -2426,6 +2430,15 @@
           "expectation": "A newly confirmed meeting moves the linked event in place within the selected availability and explains why."
         },
         {
+          "id": "calendarWorkoutDeletionConfirmation",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.deletion.confirm",
+            "biocoach.calendar.deletion.keep"
+          ],
+          "expectation": "An accessible calendar with no matching linked workout asks whether it was deleted, without recording a skip yet."
+        },
+        {
           "id": "calendarWorkoutSkipped",
           "scenario": null,
           "expectedVisible": [
@@ -2434,7 +2447,25 @@
             "biocoach.calendar.skipped",
             "biocoach.calendar.status"
           ],
-          "expectation": "A positively confirmed external deletion records one skip, keeps the plan available for recovery, and never recreates the deleted event on refresh retry."
+          "expectation": "Confirming a deletion records one skip, keeps the plan available for recovery, and never recreates the deleted event on refresh retry."
+        },
+        {
+          "id": "calendarWorkoutKept",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.connect",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "Keeping an unresolved workout preserves the linked plan without recording a skip and allows a later recheck."
+        },
+        {
+          "id": "calendarWorkoutFoundAgain",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.connect",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "If the workout becomes visible before confirmation, its link is refreshed and no skip is recorded."
         },
         {
           "id": "calendarStarterWeekUndone",
@@ -2538,10 +2569,45 @@
           "isReverseState": false
         },
         {
-          "id": "refresh-after-confirmed-workout-deletion",
+          "id": "refresh-after-unresolved-workout-check",
           "from": "calendarStarterWeekReserved",
           "action": "tap:biocoach.calendar.connect",
+          "to": "calendarWorkoutDeletionConfirmation",
+          "isReverseState": false
+        },
+        {
+          "id": "confirm-workout-deletion",
+          "from": "calendarWorkoutDeletionConfirmation",
+          "action": "tap:biocoach.calendar.deletion.confirm",
           "to": "calendarWorkoutSkipped",
+          "isReverseState": false
+        },
+        {
+          "id": "keep-unresolved-workout",
+          "from": "calendarWorkoutDeletionConfirmation",
+          "action": "tap:biocoach.calendar.deletion.keep",
+          "to": "calendarWorkoutKept",
+          "isReverseState": false
+        },
+        {
+          "id": "recheck-kept-workout",
+          "from": "calendarWorkoutKept",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarWorkoutDeletionConfirmation",
+          "isReverseState": false
+        },
+        {
+          "id": "confirm-after-workout-reappears",
+          "from": "calendarWorkoutDeletionConfirmation",
+          "action": "tap:biocoach.calendar.deletion.confirm",
+          "to": "calendarWorkoutFoundAgain",
+          "isReverseState": false
+        },
+        {
+          "id": "refresh-after-workout-reappears",
+          "from": "calendarWorkoutFoundAgain",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarWorkoutFoundAgain",
           "isReverseState": false
         },
         {

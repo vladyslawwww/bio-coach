@@ -31,6 +31,7 @@ final class CalendarPlanner: ObservableObject {
     @Published private(set) var changes: [ActivityPlanChange] = []
     @Published var undoHistory: [UndoAction] = []
     @Published private(set) var isWriting = false
+    @Published private(set) var pendingDeletionConfirmation: PlannedActivityBlock?
 
     enum UndoAction {
         case edit(before: PlannedActivityBlock, after: PlannedActivityBlock)
@@ -274,6 +275,7 @@ final class CalendarPlanner: ObservableObject {
         calendars = []
         selected = []
         targetCalendarId = nil
+        pendingDeletionConfirmation = nil
         self.message = message
     }
 
@@ -283,5 +285,22 @@ final class CalendarPlanner: ObservableObject {
         if let existing = targetCalendarId, !writableIDs.contains(existing) {
             targetCalendarId = nil
         }
+    }
+}
+
+extension CalendarPlanner {
+    func dismissDeletionConfirmation(for planID: UUID) {
+        guard pendingDeletionConfirmation?.id == planID else { return }
+        pendingDeletionConfirmation = nil
+    }
+
+    func clearDeletionConfirmation() {
+        pendingDeletionConfirmation = nil
+    }
+
+    func offerDeletionConfirmation(for plan: PlannedActivityBlock) {
+        guard pendingDeletionConfirmation == nil else { return }
+        pendingDeletionConfirmation = plan
+        message = "Did you delete this workout from Calendar?"
     }
 }

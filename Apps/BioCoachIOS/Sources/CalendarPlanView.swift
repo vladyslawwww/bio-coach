@@ -23,6 +23,8 @@ extension AccessibilityID {
     static let calendarRecoveryLater = "biocoach.calendar.recovery.later"
     static let calendarRecoveryRest = "biocoach.calendar.recovery.rest"
     static let calendarSkipped = "biocoach.calendar.skipped"
+    static let calendarDeletionConfirm = "biocoach.calendar.deletion.confirm"
+    static let calendarDeletionKeep = "biocoach.calendar.deletion.keep"
     static let calendarOverlap = "biocoach.calendar.overlap"
     static let calendarOverlapAlternative = "biocoach.calendar.overlap.alternative"
     static let planChangeReason = "biocoach.planChange.reason"
@@ -95,6 +97,34 @@ struct CalendarPlanView: View {
         .onChange(of: planner.targetCalendarId) { _, calendarId in
             guard let calendarId, let starterWeek else { return }
             Task { await planner.reserveStarterWeek(starterWeek, in: calendarId) }
+        }
+        .confirmationDialog(
+            "Did you delete this workout from Calendar?",
+            isPresented: Binding(
+                get: { planner.pendingDeletionConfirmation != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        planner.keepUnresolvedCalendarPlan()
+                    }
+                }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let plan = planner.pendingDeletionConfirmation {
+                Button("Record skip", role: .destructive) {
+                    Task { await planner.confirmExternalDeletion(plan) }
+                }
+                .accessibilityIdentifier(AccessibilityID.calendarDeletionConfirm)
+            }
+            Button("Keep plan and recheck later", role: .cancel) {
+                planner.keepUnresolvedCalendarPlan()
+            }
+            .accessibilityIdentifier(AccessibilityID.calendarDeletionKeep)
+        } message: {
+            Text(
+                "Bio-Coach could not find the linked workout after checking accessible calendars. "
+                    + "Confirm only if you deleted it."
+            )
         }
         .navigationTitle("Plan activity")
         .task { await planner.load() }

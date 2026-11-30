@@ -38,6 +38,7 @@ extension CalendarPlanner {
     func delete(_ plan: PlannedActivityBlock) async {
         await write(failureMessage: "Could not delete the plan.") {
             try await requireCurrent(plan)
+            dismissDeletionConfirmation(for: plan.id)
             if plan.calendarEventId != nil, plan.targetCalendarId == nil {
                 throw CalendarSyncError.calendarNotFound
             }

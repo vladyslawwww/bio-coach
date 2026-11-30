@@ -9,12 +9,12 @@ public enum CalendarPermissionStatus: String, Codable, Equatable, Sendable {
     case authorized
 }
 
-/// Result of checking the event linked to a saved plan.
-/// An absent or unresolvable identifier is ambiguous; only a still-identifiable,
-/// owned canceled event is positive evidence of an external deletion.
+/// Result of checking the event linked to a saved plan using its identifier and ownership marker.
 public enum CalendarLinkedEventLookup: Equatable, Sendable {
-    case present(CalendarBusyWindow)
+    case located(CalendarBusyWindow, eventId: String, calendarId: String)
     case explicitlyDeleted
+    case notFoundOnAccessibleCalendar
+    case calendarUnavailable
     case indeterminate
 }
 
@@ -61,8 +61,13 @@ public protocol CalendarDataSourceProtocol: Sendable {
         startDate: Date,
         endDate: Date
     ) async throws -> [CalendarBusyWindow]
-    func fetchLinkedEvent(eventId: String, calendarId: String, planID: UUID) async throws
-        -> CalendarLinkedEventLookup
+    func fetchLinkedEvent(
+        eventId: String,
+        calendarId: String,
+        planID: UUID,
+        planStartDate: Date,
+        planEndDate: Date
+    ) async throws -> CalendarLinkedEventLookup
 }
 
 /// Writable seam restricted strictly to Bio-Coach-owned calendar blocks.

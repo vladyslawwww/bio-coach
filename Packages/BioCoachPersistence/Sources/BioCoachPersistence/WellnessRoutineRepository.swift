@@ -20,6 +20,10 @@ public protocol WellnessRoutineRepositoryProtocol: Sendable {
     func propose(_ proposal: SupplementChangeProposal) async throws
     func approveProposal(id: UUID) async throws
     func rejectProposal(id: UUID) async throws
+    func proposePause(_ proposal: RoutinePauseProposal) async throws
+    func confirmPauseProposal(id: UUID) async throws
+    func dismissPauseProposal(id: UUID) async throws
+    func endPause(at date: Date) async throws
 }
 
 /// An actor-backed routine archive. Passing `nil` as the file keeps state in memory for tests/previews.
@@ -48,7 +52,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             activeSupplementSchedule: current.activeSupplementSchedule,
             pendingProposal: current.pendingProposal,
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs
+            supplementLogs: current.supplementLogs,
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -59,7 +65,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             activeSupplementSchedule: schedule,
             pendingProposal: current.pendingProposal,
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs
+            supplementLogs: current.supplementLogs,
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -70,7 +78,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             waterRoutine: current.waterRoutine,
             pendingProposal: nil,
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs
+            supplementLogs: current.supplementLogs,
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -115,7 +125,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             activeSupplementSchedule: current.activeSupplementSchedule,
             pendingProposal: current.pendingProposal,
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs + [log]
+            supplementLogs: current.supplementLogs + [log],
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
         return log
     }
@@ -128,7 +140,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             activeSupplementSchedule: current.activeSupplementSchedule,
             pendingProposal: current.pendingProposal,
             waterLogs: current.waterLogs.map { $0.id == log.id ? log : $0 },
-            supplementLogs: current.supplementLogs
+            supplementLogs: current.supplementLogs,
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -139,7 +153,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             activeSupplementSchedule: current.activeSupplementSchedule,
             pendingProposal: current.pendingProposal,
             waterLogs: current.waterLogs.filter { $0.id != id },
-            supplementLogs: current.supplementLogs
+            supplementLogs: current.supplementLogs,
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -157,7 +173,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             activeSupplementSchedule: current.activeSupplementSchedule,
             pendingProposal: current.pendingProposal,
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs.map { $0.id == log.id ? log : $0 }
+            supplementLogs: current.supplementLogs.map { $0.id == log.id ? log : $0 },
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -168,7 +186,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             activeSupplementSchedule: current.activeSupplementSchedule,
             pendingProposal: current.pendingProposal,
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs.filter { $0.id != id }
+            supplementLogs: current.supplementLogs.filter { $0.id != id },
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -180,7 +200,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             activeSupplementSchedule: current.activeSupplementSchedule,
             pendingProposal: current.pendingProposal,
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs + [log]
+            supplementLogs: current.supplementLogs + [log],
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -194,7 +216,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             activeSupplementSchedule: current.activeSupplementSchedule,
             pendingProposal: proposal,
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs
+            supplementLogs: current.supplementLogs,
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -210,7 +234,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             waterRoutine: current.waterRoutine,
             activeSupplementSchedule: proposal.proposedSchedule,
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs
+            supplementLogs: current.supplementLogs,
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -223,7 +249,9 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             waterRoutine: current.waterRoutine,
             activeSupplementSchedule: current.activeSupplementSchedule,
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs
+            supplementLogs: current.supplementLogs,
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
@@ -233,11 +261,13 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             activeSupplementSchedule: current.activeSupplementSchedule,
             pendingProposal: current.pendingProposal,
             waterLogs: current.waterLogs + [log],
-            supplementLogs: current.supplementLogs
+            supplementLogs: current.supplementLogs,
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 
-    private func read() throws -> WellnessRoutineSnapshot {
+    func read() throws -> WellnessRoutineSnapshot {
         guard let file else { return memory }
         do {
             return try JSONDecoder().decode(WellnessRoutineSnapshot.self, from: Data(contentsOf: file))
@@ -246,7 +276,7 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
         }
     }
 
-    private func write(_ snapshot: WellnessRoutineSnapshot) throws {
+    func write(_ snapshot: WellnessRoutineSnapshot) throws {
         guard let file else {
             memory = snapshot
             return
@@ -263,7 +293,9 @@ extension WellnessRoutineRepository {
             activeSupplementSchedule: moved(current.activeSupplementSchedule, anchorID: id, to: time),
             pendingProposal: moved(current.pendingProposal, anchorID: id, to: time),
             waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs
+            supplementLogs: current.supplementLogs,
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
         ))
     }
 

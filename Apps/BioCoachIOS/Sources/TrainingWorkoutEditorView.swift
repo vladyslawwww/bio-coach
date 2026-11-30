@@ -108,7 +108,7 @@ struct TrainingWorkoutEditorView: View {
                 .foregroundStyle(.red)
         }
         Button("Discard Workout", role: .destructive) {
-            store.discardWorkout()
+            Task { await store.discardWorkout() }
         }
         .disabled(store.state.isSaving)
         .accessibilityIdentifier(AccessibilityID.trainingDiscardButton)

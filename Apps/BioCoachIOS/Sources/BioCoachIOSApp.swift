@@ -16,10 +16,28 @@ private struct WatchWorkoutSink: WatchSessionSinkProtocol {
     }
 }
 
-@main
-struct BioCoachIOSApp: App {
-    private static let missedSessionRecoveryRepository = ActivityPlanRepository(file: nil)
-    private static let todayPlanRepository: ActivityPlanRepository = {
+private func calendarSource(
+    for scenario: AppLaunchScenario?
+) -> (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? {
+    switch scenario {
+    case .calendarMovementBreaks:
+        InMemoryCalendarDataSource(
+            status: .authorized,
+            calendars: [CalendarSourceInfo(id: "work", title: "Work")]
+        )
+    case .calendarRoutinePause:
+        InMemoryCalendarDataSource(
+            status: .authorized,
+            calendars: [CalendarSourceInfo(id: "personal", title: "Personal")],
+            busyWindows: [AppLaunchScenario.routinePauseCalendarWindow]
+        )
+    default:
+        nil
+    }
+}
+
+private enum AppLaunchRepositories {
+    static let todayPlanRepository: ActivityPlanRepository = {
         let dayStart = AppLaunchScenario.fixtureDayStart
         let walkID: uuid_t = (54, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
         let standingID: uuid_t = (55, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
@@ -40,6 +58,11 @@ struct BioCoachIOSApp: App {
             ),
         ])
     }()
+}
+
+@main
+struct BioCoachIOSApp: App {
+    private static let missedSessionRecoveryRepository = ActivityPlanRepository(file: nil)
 
     private static let planChangeSummaryRepository: ActivityPlanRepository = {
         let day = AppLaunchScenario.fixtureDayStart
@@ -95,7 +118,8 @@ struct BioCoachIOSApp: App {
             switch launchScenario {
             case .training, .trainingOffline, .trainingError:
                 TrainingView()
-            case .calendarPlan, .calendarActivityReview, .calendarOffline, .calendarMovementBreaks:
+            case .calendarPlan, .calendarActivityReview, .calendarOffline, .calendarMovementBreaks,
+                 .calendarRoutinePause:
                 NavigationStack {
                     CalendarPlanView(
                         persists: false,
@@ -106,14 +130,19 @@ struct BioCoachIOSApp: App {
                         initialPlans: launchScenario == .calendarActivityReview
                             ? [AppLaunchScenario.activityReviewPlan]
                             : [],
-                        calendarSource: launchScenario == .calendarMovementBreaks
-                            ? InMemoryCalendarDataSource(
-                                status: .authorized,
-                                calendars: [CalendarSourceInfo(id: "work", title: "Work")]
-                            )
+                        routineRepository: launchScenario == .calendarRoutinePause
+                            ? WellnessRoutineRepository(file: nil)
                             : nil,
-                        selectedCalendarIds: launchScenario == .calendarMovementBreaks ? ["work"] : [],
-                        initialTargetCalendarId: launchScenario == .calendarMovementBreaks ? "work" : nil
+                        calendarSource: calendarSource(for: launchScenario),
+                        selectedCalendarIds: launchScenario == .calendarMovementBreaks ? ["work"] :
+                            launchScenario == .calendarRoutinePause ? ["personal"] : [],
+                        initialTargetCalendarId: launchScenario == .calendarMovementBreaks ? "work" : nil,
+                        initialAvailability: launchScenario == .calendarRoutinePause
+                            ? DateInterval(
+                                start: AppLaunchScenario.routinePauseStartDate,
+                                end: AppLaunchScenario.routinePauseStartDate.addingTimeInterval(5 * 86400)
+                            )
+                            : nil
                     )
                 }
             case .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
@@ -168,7 +197,8 @@ struct BioCoachIOSApp: App {
         case .empty, .intake, .intakeOffline, .intakeError, .populated, .lateBedtimeAlert,
              .shortNightWindDown,
              .adhdLowEnergy, .offline, .error, .training, .trainingOffline, .trainingError,
-             .calendarPlan, .calendarActivityReview, .calendarOffline, .calendarMovementBreaks, .healthEmpty,
+             .calendarPlan, .calendarActivityReview, .calendarOffline, .calendarMovementBreaks,
+             .calendarRoutinePause, .healthEmpty,
              .healthPopulated,
              .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError,
              .healthNutritionIncomplete,
@@ -200,7 +230,7 @@ struct BioCoachIOSApp: App {
         } else {
             let planRepository: (any ActivityPlanStoring)? = switch launchScenario {
             case .some(.missedSessionRecovery): Self.missedSessionRecoveryRepository
-            case .some(.todayPlannedActivity): Self.todayPlanRepository
+            case .some(.todayPlannedActivity): AppLaunchRepositories.todayPlanRepository
             case .some(.planChanged): Self.planChangeSummaryRepository
             case .some(.calendarStarterWeek): ActivityPlanRepository(file: nil)
             default: nil

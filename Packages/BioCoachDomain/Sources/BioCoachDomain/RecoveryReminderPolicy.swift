@@ -136,17 +136,20 @@ public struct RecoveryReminderReconciliation: Sendable {
     public let actions: [RecoveryReminderAction]
     public let timing: RecoveryReminderTiming
     public let discreetPreview: Bool
+    public let routinePauseIsActive: Bool
 
     public init(
         dayID: String,
         actions: [RecoveryReminderAction],
         timing: RecoveryReminderTiming,
-        discreetPreview: Bool
+        discreetPreview: Bool,
+        routinePauseIsActive: Bool = false
     ) {
         self.dayID = dayID
         self.actions = actions
         self.timing = timing
         self.discreetPreview = discreetPreview
+        self.routinePauseIsActive = routinePauseIsActive
     }
 }
 
@@ -201,6 +204,10 @@ public actor RecoveryReminderCoordinator {
     public func reconcile(_ request: RecoveryReminderReconciliation) async throws
         -> RecoveryReminderSchedule?
     {
+        if request.routinePauseIsActive {
+            try await cancelAll(dayID: request.dayID)
+            return nil
+        }
         let state = try await stateStore.load(dayID: request.dayID)
         if state?.acknowledged == true {
             await cancelPendingRequests()

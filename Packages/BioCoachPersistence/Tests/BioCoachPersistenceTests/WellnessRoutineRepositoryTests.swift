@@ -5,6 +5,40 @@ import Testing
 
 @Suite("Local wellness routines")
 struct WellnessRoutineRepositoryTests {
+    @Test("AC-1: A confirmed date range pauses prompts and can end early without losing logs")
+    func confirmedRoutinePausePreservesHistoryAndEndsEarly() async throws {
+        let file = FileManager.default.temporaryDirectory
+            .appending(path: "routine-pause-\(UUID().uuidString).json")
+        let repository = WellnessRoutineRepository(file: file)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let end = start.addingTimeInterval(7 * 86400)
+        let water = try WaterRoutine(bottleAmountMillilitres: 500)
+        try await repository.saveWaterRoutine(water)
+        let log = try await repository.logConfiguredWater(at: start)
+        let proposal = try RoutinePauseProposal(
+            startDate: start,
+            endDate: end,
+            reason: "A synthetic all-day travel event",
+            calendarEventIDs: ["fixture-trip"]
+        )
+
+        try await repository.proposePause(proposal)
+        #expect(try await repository.snapshot().routinePause == nil)
+        #expect(try await repository.snapshot().pendingPauseProposal == proposal)
+
+        try await repository.confirmPauseProposal(id: proposal.id)
+        let confirmed = try await WellnessRoutineRepository(file: file).snapshot()
+        #expect(confirmed.routinePause?.isActive(at: start + 86400) == true)
+        #expect(confirmed.waterRoutine == water)
+        #expect(confirmed.waterLogs == [log])
+
+        try await WellnessRoutineRepository(file: file).endPause(at: start + 2 * 86400)
+        let resumed = try await WellnessRoutineRepository(file: file).snapshot()
+        #expect(resumed.routinePause?.isActive(at: start + 2 * 86400) == false)
+        #expect(resumed.waterLogs == [log])
+        try FileManager.default.removeItem(at: file)
+    }
+
     @Test("AC-1: configured and custom water plus scheduled supplements persist with provenance")
     func logsWaterAndScheduledSupplement() async throws {
         let repository = WellnessRoutineRepository(file: nil)

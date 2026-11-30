@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests. Exercise generation uses explicit training-context provider permission, local catalog autosave, stable exercise identities, and synthetic demo verification fixtures.",
+  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests. Exercise generation uses explicit training-context provider permission, local catalog autosave, stable exercise identities, and synthetic demo verification fixtures. Calendar holiday-pause proposals use synthetic events, explicit user confirmation, reversible early resume, and cancellation of queued recovery reminders while paused.",
   "requiredBaselineStates": [
     "empty",
     "populated",
@@ -79,7 +79,10 @@
         "biocoach.today.recoveryActions",
         "biocoach.today.recoveryOpen",
         "biocoach.today.recoverySkip",
-        "biocoach.byok.trainingContextPermission"
+        "biocoach.byok.trainingContextPermission",
+        "biocoach.wellness.confirmPause",
+        "biocoach.wellness.dismissPause",
+        "biocoach.wellness.endPause"
       ],
       "interactiveIDs": [
         "biocoach.root.coachButton",
@@ -102,7 +105,10 @@
         "biocoach.planChange.undo",
         "biocoach.planChange.earlier",
         "biocoach.today.recoveryOpen",
-        "biocoach.today.recoverySkip"
+        "biocoach.today.recoverySkip",
+        "biocoach.wellness.confirmPause",
+        "biocoach.wellness.dismissPause",
+        "biocoach.wellness.endPause"
       ],
       "states": [
         {
@@ -161,9 +167,11 @@
           "id": "wellnessEditor",
           "scenario": null,
           "expectedVisible": [
-            "biocoach.wellness.done"
+            "biocoach.wellness.done",
+            "biocoach.wellness.confirmPause",
+            "biocoach.wellness.dismissPause"
           ],
-          "expectation": "The local routine editor offers configurable water amounts, supplement schedules, routine cue timing, and any pending approval.",
+          "expectation": "The local routine editor offers configurable water amounts, supplement schedules, routine cue timing, and any pending approval or unconfirmed calendar pause proposal. Confirmed pauses retain logs and can end early.",
           "isTerminal": false
         },
         {
@@ -373,6 +381,15 @@
           "expectedVisible": [],
           "isTerminal": true,
           "expectation": "Quick Check-In opens the Health screen."
+        },
+        {
+          "id": "routinePaused",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.wellness.endPause",
+            "biocoach.wellness.done"
+          ],
+          "expectation": "An explicitly confirmed date-range pause suppresses recovery prompts while preserving routine settings and logs; the user can resume early."
         }
       ],
       "transitions": [
@@ -599,6 +616,34 @@
           "action": "tap:biocoach.today.recoverySkip",
           "to": "recoveryActionSkipped",
           "isReverseState": false
+        },
+        {
+          "id": "confirm-calendar-routine-pause",
+          "from": "wellnessEditor",
+          "action": "tap:biocoach.wellness.confirmPause",
+          "to": "routinePaused",
+          "isReverseState": false
+        },
+        {
+          "id": "dismiss-calendar-routine-pause",
+          "from": "wellnessEditor",
+          "action": "tap:biocoach.wellness.dismissPause",
+          "to": "wellnessEditor",
+          "isReverseState": true
+        },
+        {
+          "id": "resume-routine-early",
+          "from": "routinePaused",
+          "action": "tap:biocoach.wellness.endPause",
+          "to": "wellnessEditor",
+          "isReverseState": true
+        },
+        {
+          "id": "close-paused-routine-editor",
+          "from": "routinePaused",
+          "action": "tap:biocoach.wellness.done",
+          "to": "empty",
+          "isReverseState": true
         }
       ]
     },
@@ -3090,7 +3135,10 @@
         "biocoach.calendar.activityMatch.title",
         "biocoach.calendar.activityMatch.review",
         "biocoach.calendar.activityMatch.select",
-        "biocoach.calendar.activityMatch.corrected"
+        "biocoach.calendar.activityMatch.corrected",
+        "biocoach.calendar.pauseProposal",
+        "biocoach.calendar.pauseConfirm",
+        "biocoach.calendar.pauseDismiss"
       ],
       "interactiveIDs": [
         "biocoach.starterWeek.start",
@@ -3111,7 +3159,9 @@
         "biocoach.calendar.deletion.keep",
         "biocoach.calendar.overlap.alternative",
         "biocoach.planChange.undo",
-        "biocoach.calendar.activityMatch.select"
+        "biocoach.calendar.activityMatch.select",
+        "biocoach.calendar.pauseConfirm",
+        "biocoach.calendar.pauseDismiss"
       ],
       "states": [
         {
@@ -3406,6 +3456,34 @@
             "biocoach.calendar.activityMatch.corrected"
           ],
           "expectation": "Confirming a plan choice saves the corrected match with Apple Health provenance and recalculates plan adherence."
+        },
+        {
+          "id": "calendarPauseProposal",
+          "scenario": "calendarRoutinePause",
+          "expectedVisible": [
+            "biocoach.calendar.pauseProposal",
+            "biocoach.calendar.pauseConfirm",
+            "biocoach.calendar.pauseDismiss"
+          ],
+          "expectation": "A synthetic holiday calendar event prompts for review of a date-range routine pause; no routine changes until confirmation."
+        },
+        {
+          "id": "calendarPauseConfirmed",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.status"
+          ],
+          "expectation": "Confirming the proposed dates applies the pause and records a calm status.",
+          "isTerminal": true
+        },
+        {
+          "id": "calendarPauseDismissed",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.status"
+          ],
+          "expectation": "Dismissing the proposed dates leaves the active routine unchanged.",
+          "isTerminal": true
         }
       ],
       "transitions": [
@@ -3709,6 +3787,20 @@
           "action": "tap:biocoach.calendar.activityMatch.select",
           "to": "importedActivityCorrected",
           "isReverseState": false
+        },
+        {
+          "id": "confirm-calendar-routine-pause",
+          "from": "calendarPauseProposal",
+          "action": "tap:biocoach.calendar.pauseConfirm",
+          "to": "calendarPauseConfirmed",
+          "isReverseState": false
+        },
+        {
+          "id": "dismiss-calendar-routine-pause",
+          "from": "calendarPauseProposal",
+          "action": "tap:biocoach.calendar.pauseDismiss",
+          "to": "calendarPauseDismissed",
+          "isReverseState": true
         }
       ]
     },

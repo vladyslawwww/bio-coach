@@ -17,6 +17,9 @@ extension AccessibilityID {
     static let calendarStatus = "biocoach.calendar.status"
     static let calendarSuggestion = "biocoach.calendar.suggestion"
     static let calendarActivity = "biocoach.calendar.activity"
+    static let calendarPauseProposal = "biocoach.calendar.pauseProposal"
+    static let calendarPauseConfirm = "biocoach.calendar.pauseConfirm"
+    static let calendarPauseDismiss = "biocoach.calendar.pauseDismiss"
     static let calendarStart = "biocoach.calendar.start"
     static let calendarEnd = "biocoach.calendar.end"
     static let calendarScheduleMovement = "biocoach.calendar.scheduleMovement"
@@ -58,9 +61,11 @@ struct CalendarPlanView: View {
         starterWeek: StarterWeek? = nil,
         repository: (any ActivityPlanStoring)? = nil,
         initialPlans: [PlannedActivityBlock] = [],
+        routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil,
         calendarSource: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil,
         selectedCalendarIds: Set<String> = [],
         initialTargetCalendarId: String? = nil,
+        initialAvailability: DateInterval? = nil,
         sleep: SleepRecord? = nil,
         sleepEvidenceDay: Date? = nil,
         onOpenTraining: @escaping () -> Void = {}
@@ -71,12 +76,15 @@ struct CalendarPlanView: View {
         self.sleep = sleep
         self.sleepEvidenceDay = sleepEvidenceDay
         self.onOpenTraining = onOpenTraining
+        _start = State(initialValue: initialAvailability?.start ?? Date())
+        _end = State(initialValue: initialAvailability?.end ?? Date().addingTimeInterval(4 * 3600))
         let planner = CalendarPlanner(
             persists: persists,
             startsOffline: startsOffline,
             repository: repository,
             initialPlans: initialPlans,
             starterWeek: starterWeek,
+            routineRepository: routineRepository,
             source: calendarSource
         )
         planner.selected = selectedCalendarIds
@@ -93,6 +101,35 @@ struct CalendarPlanView: View {
                 StarterWeekSection(week: starterWeek, showsAllSessions: true, onOpenWorkout: onOpenTraining)
             }
             calendarsSection
+            if let proposal = planner.routinePauseProposal {
+                Section("Possible calendar disruption") {
+                    Text(proposal.reason)
+                        .accessibilityIdentifier(AccessibilityID.calendarPauseProposal)
+                    LabeledContent(
+                        "From",
+                        value: proposal.startDate.formatted(date: .abbreviated, time: .omitted)
+                    )
+                    LabeledContent(
+                        "Until",
+                        value: proposal.endDate.formatted(date: .abbreviated, time: .omitted)
+                    )
+                    Text("Your routine stays unchanged unless you confirm this date range.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Pause routine for these dates") {
+                        Task {
+                            await planner.confirmRoutinePause()
+                            NotificationCenter.default.post(
+                                name: .bioCoachRecoveryReminderSettingsChanged,
+                                object: nil
+                            )
+                        }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.calendarPauseConfirm)
+                    Button("Keep current routine") { Task { await planner.dismissRoutinePauseProposal() } }
+                        .accessibilityIdentifier(AccessibilityID.calendarPauseDismiss)
+                }
+            }
             CalendarWindowPlanningSection(
                 planner: planner,
                 start: $start,
@@ -141,6 +178,18 @@ struct CalendarPlanView: View {
             guard let calendarId, let starterWeek else { return }
             Task { await planner.reserveStarterWeek(starterWeek, in: calendarId) }
         }
+        .onChange(of: planner.selected) { _, selected in
+            guard !selected.isEmpty else { return }
+            Task {
+                do {
+                    try await planner.proposeRoutinePauseIfNeeded(in: DateInterval(start: start, end: end))
+                } catch {
+                    await MainActor.run {
+                        planner.message = "Could not check the selected dates for routine disruption."
+                    }
+                }
+            }
+        }
         .confirmationDialog(
             "Did you delete this workout from Calendar?",
             isPresented: Binding(
@@ -172,6 +221,11 @@ struct CalendarPlanView: View {
         .navigationTitle("Plan activity")
         .task {
             await planner.load()
+            do {
+                try await planner.proposeRoutinePauseIfNeeded(in: DateInterval(start: start, end: end))
+            } catch {
+                planner.message = "Could not check the selected dates for routine disruption."
+            }
             activityMatches = await planner.loadActivityMatches()
             resolveActivityMatches()
         }

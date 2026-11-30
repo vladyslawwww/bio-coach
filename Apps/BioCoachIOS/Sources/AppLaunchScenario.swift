@@ -31,6 +31,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case calendarActivityReview
     case calendarOffline
     case calendarMovementBreaks
+    case calendarRoutinePause
     case missedSessionRecovery
     case planChanged
     case healthEmpty
@@ -100,6 +101,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .training, .trainingOffline, .trainingError, .calendarPlan, .calendarActivityReview,
              .calendarOffline,
              .calendarMovementBreaks,
+             .calendarRoutinePause,
              .missedSessionRecovery, .planChanged:
             false
         case .healthEmpty, .healthPopulated, .healthPermissionNotDetermined, .healthPermissionDenied,
@@ -135,6 +137,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .populated, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarActivityReview,
              .calendarOffline,
              .calendarMovementBreaks,
+             .calendarRoutinePause,
              .planChanged,
              .healthEmpty, .healthPopulated, .healthPermissionNotDetermined,
              .healthPermissionDenied, .healthNutritionIncomplete:
@@ -163,6 +166,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .training, .trainingOffline, .trainingError, .calendarPlan, .calendarActivityReview,
              .calendarOffline,
              .calendarMovementBreaks,
+             .calendarRoutinePause,
              .missedSessionRecovery,
              .planChanged,
              .healthEmpty, .healthPermissionNotDetermined, .healthPermissionDenied,

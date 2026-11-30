@@ -252,4 +252,23 @@ extension CalendarPlanner {
             try await source.updateOwnedEvent(for: before)
         }
     }
+
+    func recoveryAlternatives(
+        for plan: PlannedActivityBlock,
+        availability: DateInterval,
+        workouts: [WorkoutSession]
+    ) -> [MissedSessionAlternative] {
+        let busy = plans.filter { $0.id != plan.id }
+            .map { DateInterval(start: $0.startDate, end: $0.endDate) }
+        let wasSkipped = changes
+            .contains { $0.planID == plan.id && $0.reason == Self.calendarDeletionSkipReason }
+        let recoveryNow = wasSkipped ? max(Date(), plan.endDate) : Date()
+        return MissedSessionAlternativePlanner().alternatives(
+            for: plan,
+            in: availability,
+            busy: busy,
+            now: recoveryNow,
+            recordedWorkouts: workouts
+        )
+    }
 }

@@ -203,15 +203,20 @@ extension TrainingSessionCoordinator {
         state.history = refreshed.history
         state.refreshNotice = refreshed.notice
         let lastSet = session.sets.first
-        state.recommendation = TrainingProgressionEngine.recommend(
-            history: refreshed.history,
-            exerciseName: lastSet?.exerciseName,
-            exerciseID: lastSet?.exerciseID,
-            venueID: lastSet?.venueID ?? session.venueID,
-            machineID: lastSet?.machineID,
-            feedback: state.feedback,
-            isMinimumViableSession: session.isMinimumViableSession
-        )
+        routinePauseSuppressedRecommendation = await routinePauseIsActive(now())
+        state.recommendation = if routinePauseSuppressedRecommendation {
+            nil
+        } else {
+            TrainingProgressionEngine.recommend(
+                history: refreshed.history,
+                exerciseName: lastSet?.exerciseName,
+                exerciseID: lastSet?.exerciseID,
+                venueID: lastSet?.venueID ?? session.venueID,
+                machineID: lastSet?.machineID,
+                feedback: state.feedback,
+                isMinimumViableSession: session.isMinimumViableSession
+            )
+        }
         state.isSuggestionKept = false
         state.isOverriding = false
         syncOverrideDefaults()
@@ -227,6 +232,13 @@ extension TrainingSessionCoordinator {
         if let saved {
             state.monthlyFee = saved.monthlyFee
             state.venuePreferences = saved.venuePreferences ?? TrainingVenuePreferences()
+        }
+        if await routinePauseIsActive(now()) {
+            routinePauseSuppressedRecommendation = true
+            state.recommendation = nil
+            state.isSuggestionKept = false
+            syncOverrideDefaults()
+            return
         }
         guard !state.draft.isActive, state.finishedSession == nil, state.recommendation == nil else {
             return
@@ -259,9 +271,17 @@ extension TrainingSessionCoordinator {
         syncOverrideDefaults()
     }
 
-    func restoreSuspendedPlanIfPresent() {
+    func restoreSuspendedPlanIfPresent() async {
         guard let suspendedPlan else {
             state.isSuggestionKept = false
+            return
+        }
+        if await routinePauseIsActive(now()) {
+            routinePauseSuppressedRecommendation = true
+            state.recommendation = nil
+            state.isSuggestionKept = false
+            self.suspendedPlan = nil
+            syncOverrideDefaults()
             return
         }
         if

@@ -13,12 +13,14 @@ public final class TrainingSessionCoordinator {
     public var onStateWillChange: (() -> Void)?
 
     public internal(set) var hasLoadedHistory = false
+    var routinePauseSuppressedRecommendation = false
 
     let repository: any WorkoutSessionRepositoryProtocol
     let planRepository: any TrainingPlanRepositoryProtocol
     private let draftRepository: any TrainingDraftRepositoryProtocol
     let logger = Logger(subsystem: "dev.biocoach.persistence", category: "training")
-    private let now: @Sendable () -> Date
+    let now: @Sendable () -> Date
+    let routinePauseIsActive: @Sendable (Date) async -> Bool
     private let makeID: @Sendable () -> UUID
     private var startedAt: Date
     private var sessionID: UUID
@@ -30,6 +32,7 @@ public final class TrainingSessionCoordinator {
         repository: any WorkoutSessionRepositoryProtocol = InMemoryWorkoutSessionRepository(),
         planRepository: any TrainingPlanRepositoryProtocol = InMemoryTrainingPlanRepository(),
         draftRepository: any TrainingDraftRepositoryProtocol = InMemoryTrainingDraftRepository(),
+        routinePauseIsActive: @escaping @Sendable (Date) async -> Bool = { _ in false },
         now: @escaping @Sendable () -> Date = Date.init,
         makeID: @escaping @Sendable () -> UUID = UUID.init
     ) {
@@ -37,6 +40,7 @@ public final class TrainingSessionCoordinator {
         self.repository = repository
         self.planRepository = planRepository
         self.draftRepository = draftRepository
+        self.routinePauseIsActive = routinePauseIsActive
         self.now = now
         self.makeID = makeID
         startedAt = now()
@@ -165,7 +169,7 @@ public final class TrainingSessionCoordinator {
         state.draft.undoDelete()
     }
 
-    public func discardWorkout() {
+    public func discardWorkout() async {
         guard !state.isSaving else {
             return
         }
@@ -174,7 +178,7 @@ public final class TrainingSessionCoordinator {
         state.validationMessage = nil
         state.refreshNotice = nil
         state.isOverriding = false
-        restoreSuspendedPlanIfPresent()
+        await restoreSuspendedPlanIfPresent()
     }
 
     public func finishWorkout() async {
@@ -214,6 +218,8 @@ public final class TrainingSessionCoordinator {
             return "Add an exercise name first."
         case .emptyRecoveryReminderAction:
             return "Add a recovery action description first."
+        case .invalidRoutinePauseRange, .incompleteRoutinePauseProposal:
+            return "Review the routine pause dates and try again."
         case .negativeLoad:
             return "Load cannot be negative."
         case .nonPositiveReps:
@@ -225,6 +231,7 @@ public final class TrainingSessionCoordinator {
         case .nonPositiveAmount, .emptyRoutineAnchorID, .emptySupplementName, .emptySupplementAmount,
              .invalidScheduledMinute, .incompleteSupplementProposal, .waterRoutineNotConfigured,
              .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal,
+             .routinePauseProposalNotFound,
              .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection:
             return "Check the routine details and try again."
         case .invalidMembershipEvidence, .invalidVenueBookingIdentity:

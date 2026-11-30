@@ -93,7 +93,7 @@ struct GymMachineCoordinatorTests {
         #expect((coordinator.state.venuePreferences.venues[1].swapPreferences ?? []).isEmpty)
         let savedPlan = try await planRepository.load()
         #expect(savedPlan?.venuePreferences?.venues[0].swapPreferences?.first?.isDefault == true)
-        coordinator.discardWorkout()
+        await coordinator.discardWorkout()
         coordinator.state.recommendation = recommendation()
         coordinator.startWorkout(isMinimumViableSession: false, venueID: venue.id)
         #expect(coordinator.state.draft.machineID == "press-b")

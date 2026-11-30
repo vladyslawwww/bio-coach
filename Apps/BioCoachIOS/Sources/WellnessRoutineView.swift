@@ -133,6 +133,39 @@ struct WellnessRoutineView: View {
                     }
                 }
 
+                if let pauseProposal = store.snapshot.pendingPauseProposal {
+                    Section("Possible calendar disruption") {
+                        Text(pauseProposal.reason)
+                        LabeledContent(
+                            "From",
+                            value: pauseProposal.startDate.formatted(date: .abbreviated, time: .omitted)
+                        )
+                        LabeledContent(
+                            "Through",
+                            value: pauseProposal.endDate.formatted(date: .abbreviated, time: .omitted)
+                        )
+                        Text("Nothing changes until you confirm. Your existing logs stay saved.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Button("Pause routine for these dates") { Task { await store.confirmPause() } }
+                            .accessibilityIdentifier(AccessibilityID.wellnessConfirmPause)
+                        Button("Keep routine as it is") { Task { await store.dismissPauseProposal() } }
+                            .accessibilityIdentifier(AccessibilityID.wellnessDismissPause)
+                    }
+                }
+
+                if let pause = store.snapshot.routinePause, pause.isActive(at: Date()) {
+                    Section("Routine pause") {
+                        Text("Prompts are paused. Water and supplement logs remain available.")
+                        LabeledContent(
+                            "Resume date",
+                            value: pause.endDate.formatted(date: .abbreviated, time: .omitted)
+                        )
+                        Button("Resume routine now") { Task { await store.endPause(at: Date()) } }
+                            .accessibilityIdentifier(AccessibilityID.wellnessEndPause)
+                    }
+                }
+
                 Section("Recent logs") {
                     ForEach(store.snapshot.waterLogs.suffix(5).reversed()) { log in
                         LabeledContent(

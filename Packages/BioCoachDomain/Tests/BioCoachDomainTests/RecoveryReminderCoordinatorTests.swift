@@ -120,6 +120,29 @@ struct RecoveryReminderCoordinatorTests {
         #expect(await harness.scheduler.pendingCount() == 0)
     }
 
+    @Test("AC-1: An active routine pause cancels queued reminders and stale action deliveries")
+    func activeRoutinePauseCancelsQueuedActions() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let (actions, _) = try makeActions(now: now)
+        let harness = makeCoordinator()
+        try await harness.coordinator.reconcile(request(actions: actions, now: now))
+        try await harness.coordinator.reconcile(RecoveryReminderReconciliation(
+            dayID: "2027-01-15",
+            actions: actions,
+            timing: RecoveryReminderTiming(
+                now: now + 60,
+                quietHours: nil,
+                snoozedUntil: nil,
+                calendar: Calendar(identifier: .gregorian)
+            ),
+            discreetPreview: false,
+            routinePauseIsActive: true
+        ))
+
+        #expect(await harness.scheduler.pendingCount() == 0)
+        #expect(try await harness.coordinator.reconcile(request(actions: actions, now: now + 120)) != nil)
+    }
+
     private func makeActions(now: Date) throws
         -> (all: [RecoveryReminderAction], evidence: RecoveryReminderAction)
     {

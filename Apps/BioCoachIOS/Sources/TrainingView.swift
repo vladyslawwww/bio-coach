@@ -5,6 +5,7 @@ import SwiftUI
 /// Standalone strength training surface: quick start, set capture, history, and next-session target.
 struct TrainingView: View {
     @StateObject private var store: TrainingSessionStore
+    @Environment(\.scenePhase) private var scenePhase
     private let starterRecommendation: TrainingRecommendation?
     private let onWorkoutSaved: () -> Void
 
@@ -26,6 +27,20 @@ struct TrainingView: View {
             }
             .navigationTitle("Training")
             .task { await store.loadHistory(starterRecommendation: starterRecommendation) }
+            .onReceive(NotificationCenter.default
+                .publisher(for: .bioCoachRecoveryReminderSettingsChanged))
+            { _ in
+                Task { await store.refreshRecommendation() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await store.refreshRecommendation() }
+            }
+            .onReceive(NotificationCenter.default
+                .publisher(for: UIApplication.significantTimeChangeNotification))
+            { _ in
+                Task { await store.refreshRecommendation() }
+            }
             .onChange(of: store.state.finishedSession?.id) { _, id in
                 if id != nil {
                     onWorkoutSaved()

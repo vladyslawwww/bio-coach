@@ -1,5 +1,6 @@
 import BioCoachAnalytics
 import BioCoachDomain
+import BioCoachPersistence
 import Foundation
 
 struct RecoveryReminderPreferences: Sendable {
@@ -42,6 +43,11 @@ final class RecoveryReminderViewModel {
             evidence: evidence,
             planning: planning
         ))
+        let pauseSnapshot = try await WellnessRoutineRepository.local.snapshot()
+        let routinePauseIsActive = pauseSnapshot.routinePause?.isActive(at: now) == true
+        if routinePauseIsActive {
+            actions = []
+        }
         guard preferences.enabled else {
             try await coordinator.cancelAll(dayID: dayID)
             return
@@ -56,7 +62,8 @@ final class RecoveryReminderViewModel {
             dayID: dayID,
             actions: actions,
             timing: timing,
-            discreetPreview: preferences.discreetPreview
+            discreetPreview: preferences.discreetPreview,
+            routinePauseIsActive: routinePauseIsActive
         ))
     }
 

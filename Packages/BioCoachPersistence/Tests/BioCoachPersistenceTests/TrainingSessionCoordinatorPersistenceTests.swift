@@ -304,7 +304,7 @@ struct TrainingCoordinatorPersistenceTests {
         #expect(coordinator.state.recommendation == nil)
 
         coordinator.logSet()
-        coordinator.discardWorkout()
+        await coordinator.discardWorkout()
         #expect(!coordinator.state.draft.isActive)
         #expect(coordinator.state.recommendation?.target == savedTarget)
         #expect(coordinator.state.recommendation?.isOverridden == true)

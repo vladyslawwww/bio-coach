@@ -34,6 +34,7 @@ final class CalendarPlanner: ObservableObject {
     @Published var undoHistory: [UndoAction] = []
     @Published private(set) var isWriting = false
     @Published private(set) var pendingDeletionConfirmation: PlannedActivityBlock?
+    @Published var routinePauseProposal: RoutinePauseProposal?
 
     enum UndoAction {
         case edit(before: PlannedActivityBlock, after: PlannedActivityBlock)
@@ -66,6 +67,7 @@ final class CalendarPlanner: ObservableObject {
     private static let localWrites = WriteSession()
     let writes: WriteSession
     let repository: any ActivityPlanStoring
+    let routineRepository: any WellnessRoutineRepositoryProtocol
     let source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     private let initialPlans: [PlannedActivityBlock]
     let starterWeek: StarterWeek?
@@ -78,6 +80,7 @@ final class CalendarPlanner: ObservableObject {
         repository: (any ActivityPlanStoring)? = nil,
         initialPlans: [PlannedActivityBlock] = [],
         starterWeek: StarterWeek? = nil,
+        routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil,
         source: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil
     ) {
         self.init(
@@ -88,7 +91,8 @@ final class CalendarPlanner: ObservableObject {
             startsOffline: startsOffline,
             writes: persists ? Self.localWrites : WriteSession(),
             initialPlans: initialPlans,
-            starterWeek: starterWeek
+            starterWeek: starterWeek,
+            routineRepository: routineRepository
         )
     }
 
@@ -98,9 +102,11 @@ final class CalendarPlanner: ObservableObject {
         startsOffline: Bool = false,
         writes: WriteSession = WriteSession(),
         initialPlans: [PlannedActivityBlock] = [],
-        starterWeek: StarterWeek? = nil
+        starterWeek: StarterWeek? = nil,
+        routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil
     ) {
         self.repository = repository ?? ActivityPlanRepository.local
+        self.routineRepository = routineRepository ?? WellnessRoutineRepository.local
         self.source = source
         self.writes = writes
         self.initialPlans = initialPlans
@@ -121,6 +127,7 @@ final class CalendarPlanner: ObservableObject {
                 try await reloadPlans()
             }
             changes = try await repository.fetchChanges()
+            await loadRoutinePauseProposal()
         } catch {
             message = "Saved plans could not be loaded."
         }
@@ -132,25 +139,6 @@ final class CalendarPlanner: ObservableObject {
         for change in changes where change.reason == Self.calendarDeletionSkipReason {
             overlapReasons[change.planID] = change.reason
         }
-    }
-
-    func recoveryAlternatives(
-        for plan: PlannedActivityBlock,
-        availability: DateInterval,
-        workouts: [WorkoutSession]
-    ) -> [MissedSessionAlternative] {
-        let busy = plans.filter { $0.id != plan.id }
-            .map { DateInterval(start: $0.startDate, end: $0.endDate) }
-        let wasSkipped = changes
-            .contains { $0.planID == plan.id && $0.reason == Self.calendarDeletionSkipReason }
-        let recoveryNow = wasSkipped ? max(Date(), plan.endDate) : Date()
-        return MissedSessionAlternativePlanner().alternatives(
-            for: plan,
-            in: availability,
-            busy: busy,
-            now: recoveryNow,
-            recordedWorkouts: workouts
-        )
     }
 
     func applyRecovery(_ plan: PlannedActivityBlock, alternative: MissedSessionAlternative) async {
@@ -217,6 +205,11 @@ final class CalendarPlanner: ObservableObject {
             calendars = try await source.fetchCalendars()
             try await reloadPlans()
             reconcileSelections()
+            do {
+                try await proposeRoutinePauseIfNeeded(in: availability)
+            } catch {
+                message = "Calendar loaded, but a routine pause suggestion could not be saved."
+            }
             message = calendars.isEmpty
                 ? "No calendars found. You can plan manually."
                 : "Select calendars to check for conflicts."

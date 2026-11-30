@@ -70,7 +70,7 @@ struct TrainingHistoryCorrectionTests {
         #expect(coordinator.state.history.first(where: { $0.id == otherID }) == untouched)
         #expect(coordinator.state.refreshNotice?.contains("active workout") == true)
 
-        coordinator.discardWorkout()
+        await coordinator.discardWorkout()
         #expect(coordinator.state.recommendation?.target == TrainingSetTarget(loadKg: 82.5, reps: 8, sets: 3))
     }
 

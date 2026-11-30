@@ -22,7 +22,9 @@ public extension TrainingPlanRepositoryProtocol {
             pendingConcern: current?.pendingConcern,
             concernDecision: current?.concernDecision,
             concernDecisionDate: current?.concernDecisionDate,
-            coachingTrial: trial
+            coachingTrial: trial,
+            goalConfiguration: current?.goalConfiguration,
+            goalStrategyState: current?.goalStrategyState
         ))
     }
 }
@@ -48,7 +50,9 @@ public actor InMemoryTrainingPlanRepository: TrainingPlanRepositoryProtocol {
             pendingConcern: plan.pendingConcern,
             concernDecision: plan.concernDecision,
             concernDecisionDate: plan.concernDecisionDate,
-            coachingTrial: plan.coachingTrial ?? snapshot?.coachingTrial
+            coachingTrial: plan.coachingTrial ?? snapshot?.coachingTrial,
+            goalConfiguration: plan.goalConfiguration ?? snapshot?.goalConfiguration,
+            goalStrategyState: plan.goalStrategyState ?? snapshot?.goalStrategyState
         )
     }
 
@@ -68,7 +72,9 @@ public actor InMemoryTrainingPlanRepository: TrainingPlanRepositoryProtocol {
             pendingConcern: snapshot?.pendingConcern,
             concernDecision: snapshot?.concernDecision,
             concernDecisionDate: snapshot?.concernDecisionDate,
-            coachingTrial: trial
+            coachingTrial: trial,
+            goalConfiguration: snapshot?.goalConfiguration,
+            goalStrategyState: snapshot?.goalStrategyState
         )
     }
 }
@@ -100,7 +106,9 @@ public actor FileTrainingPlanRepository: TrainingPlanRepositoryProtocol {
             pendingConcern: plan.pendingConcern,
             concernDecision: plan.concernDecision,
             concernDecisionDate: plan.concernDecisionDate,
-            coachingTrial: plan.coachingTrial ?? current?.coachingTrial
+            coachingTrial: plan.coachingTrial ?? current?.coachingTrial,
+            goalConfiguration: plan.goalConfiguration ?? current?.goalConfiguration,
+            goalStrategyState: plan.goalStrategyState ?? current?.goalStrategyState
         )
         let data = try JSONEncoder().encode(saved)
         try FileManager.default.createDirectory(
@@ -132,7 +140,9 @@ public actor FileTrainingPlanRepository: TrainingPlanRepositoryProtocol {
             pendingConcern: current?.pendingConcern,
             concernDecision: current?.concernDecision,
             concernDecisionDate: current?.concernDecisionDate,
-            coachingTrial: trial
+            coachingTrial: trial,
+            goalConfiguration: current?.goalConfiguration,
+            goalStrategyState: current?.goalStrategyState
         )
         try save(updated)
     }

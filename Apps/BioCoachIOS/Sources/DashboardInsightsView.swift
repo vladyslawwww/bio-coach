@@ -6,6 +6,8 @@ struct DashboardInsightsView: View {
     let showsSampleData: Bool
     let findings: [CorrelationFinding]
     let snapshots: [DailyHealthSnapshot]
+    let plans: [PlannedActivityBlock]
+    let strengthScore: Int
     @EnvironmentObject private var trialController: CoachingTrialController
 
     var body: some View {
@@ -35,6 +37,12 @@ struct DashboardInsightsView: View {
                         }
                     }
                 }
+                LongTermGoalStrategySection(
+                    controller: trialController,
+                    snapshots: snapshots,
+                    plans: plans,
+                    strengthScore: strengthScore
+                )
                 CoachingTrialPanel(
                     controller: trialController,
                     findings: findings,

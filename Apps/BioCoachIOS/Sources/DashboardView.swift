@@ -108,7 +108,9 @@ struct DashboardView: View {
                     DashboardInsightsView(
                         showsSampleData: scenario != .empty,
                         findings: findings,
-                        snapshots: snapshots
+                        snapshots: snapshots,
+                        plans: activityPlans,
+                        strengthScore: scores?.strength ?? 0
                     )
                 case .coach:
                     DailyCoachView(

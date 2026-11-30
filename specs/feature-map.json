@@ -96,7 +96,19 @@
         "biocoach.preference.status",
         "biocoach.today.lowEnergyQuestion",
         "biocoach.today.reviewTrainingPlan",
-        "biocoach.today.keepTrainingPlan"
+        "biocoach.today.keepTrainingPlan",
+        "biocoach.root.saveGoalConfigurationButton",
+        "biocoach.root.approveGoalChangeButton",
+        "biocoach.goal.name",
+        "biocoach.goal.desiredPhase",
+        "biocoach.goal.activePhase",
+        "biocoach.goal.activeTarget",
+        "biocoach.goal.targetUnit",
+        "biocoach.goal.lowerBound",
+        "biocoach.goal.upperBound",
+        "biocoach.goal.targetStep",
+        "biocoach.root.editGoalConfigurationButton",
+        "biocoach.root.goalConfigurationDoneButton"
       ],
       "interactiveIDs": [
         "biocoach.root.coachButton",
@@ -130,7 +142,10 @@
         "biocoach.preference.editor",
         "biocoach.preference.save",
         "biocoach.today.reviewTrainingPlan",
-        "biocoach.today.keepTrainingPlan"
+        "biocoach.today.keepTrainingPlan",
+        "biocoach.root.saveGoalConfigurationButton",
+        "biocoach.root.approveGoalChangeButton",
+        "biocoach.root.editGoalConfigurationButton"
       ],
       "states": [
         {
@@ -262,7 +277,8 @@
           "expectedVisible": [
             "biocoach.root.insightsTitle",
             "biocoach.root.insightsSampleLabel",
-            "biocoach.root.closeInsightsButton"
+            "biocoach.root.closeInsightsButton",
+            "biocoach.root.saveGoalConfigurationButton"
           ],
           "expectation": "The sheet shows observed patterns or explains that the available history has none."
         },
@@ -456,6 +472,30 @@
             "biocoach.root.quickLogButton"
           ],
           "expectation": "The user can keep the planned session after answering the single focused low-energy question."
+        },
+        {
+          "id": "goalStrategyConfigured",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.editGoalConfigurationButton"
+          ],
+          "expectation": "The user defines their agreed goal, current phase, target, and bounds before any strategy review."
+        },
+        {
+          "id": "goalChangeProposed",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.approveGoalChangeButton"
+          ],
+          "expectation": "A supported plateau review explains strength evidence, adherence, uncertainty, configured bounds, and month 1 through 3 milestones while the active phase and target stay unchanged."
+        },
+        {
+          "id": "goalChangeApproved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.editGoalConfigurationButton"
+          ],
+          "expectation": "Explicit approval applies the currently reviewed phase and target and clears the pending proposal."
         }
       ],
       "transitions": [
@@ -836,6 +876,41 @@
           "action": "tap:biocoach.root.quickLogButton",
           "to": "healthOpened",
           "isReverseState": false
+        },
+        {
+          "id": "save-configured-long-term-goal",
+          "from": "insights",
+          "action": "tap:biocoach.root.saveGoalConfigurationButton",
+          "to": "goalStrategyConfigured",
+          "isReverseState": false
+        },
+        {
+          "id": "review-supported-goal-plateau",
+          "from": "goalStrategyConfigured",
+          "action": "wait:computed-goal-review",
+          "to": "goalChangeProposed",
+          "isReverseState": false
+        },
+        {
+          "id": "approve-current-goal-proposal",
+          "from": "goalChangeProposed",
+          "action": "tap:biocoach.root.approveGoalChangeButton",
+          "to": "goalChangeApproved",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-configured-goal",
+          "from": "goalStrategyConfigured",
+          "action": "tap:biocoach.root.editGoalConfigurationButton",
+          "to": "goalStrategyConfigured",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-approved-goal",
+          "from": "goalChangeApproved",
+          "action": "tap:biocoach.root.editGoalConfigurationButton",
+          "to": "goalStrategyConfigured",
+          "isReverseState": true
         }
       ]
     },

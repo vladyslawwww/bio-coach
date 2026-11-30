@@ -8,6 +8,8 @@ import SwiftUI
 protocol ActivityPlanStoring: Sendable {
     func fetchAll() async throws -> [PlannedActivityBlock]
     func fetchChanges() async throws -> [ActivityPlanChange]
+    func fetchMatches() async throws -> [ActivityMatch]
+    func saveMatches(_ matches: [ActivityMatch]) async throws
     func insert(_ plan: PlannedActivityBlock) async throws
     func delete(id: UUID) async throws
     func apply(_ change: ActivityPlanChange) async throws -> ActivityPlanChange
@@ -302,5 +304,24 @@ extension CalendarPlanner {
         guard pendingDeletionConfirmation == nil else { return }
         pendingDeletionConfirmation = plan
         message = "Did you delete this workout from Calendar?"
+    }
+}
+
+extension CalendarPlanner {
+    func loadActivityMatches() async -> [ActivityMatch] {
+        do {
+            return try await repository.fetchMatches()
+        } catch {
+            message = "Saved activity matches could not be loaded."
+            return []
+        }
+    }
+
+    func saveMatches(_ matches: [ActivityMatch]) async {
+        do {
+            try await repository.saveMatches(matches)
+        } catch {
+            message = "Activity matches could not be saved."
+        }
     }
 }

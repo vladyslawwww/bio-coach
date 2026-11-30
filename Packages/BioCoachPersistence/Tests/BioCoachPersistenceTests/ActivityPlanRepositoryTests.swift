@@ -5,6 +5,26 @@ import Testing
 
 @Suite("Local activity plans")
 struct ActivityPlanRepositoryTests {
+    @Test("Activity matches and their Apple Health provenance survive repository reopen")
+    func persistsActivityMatches() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let day = Date(timeIntervalSince1970: 0)
+        let plan = PlannedActivityBlock(activityKind: .walk, startDate: day, endDate: day + 3600)
+        let activityID = fixedID(8)
+        let match = ActivityMatch(
+            id: activityID,
+            activityID: activityID,
+            source: .appleHealth,
+            outcome: .matched(planID: plan.id),
+            wasCorrected: true
+        )
+        let repo = ActivityPlanRepository(file: file)
+        try await repo.insert(plan)
+        try await repo.saveMatches([match])
+        #expect(try await ActivityPlanRepository(file: file).fetchMatches() == [match])
+        try FileManager.default.removeItem(at: file)
+    }
+
     @Test("AC-2: An overlapping plan cannot be restored after its slot has been filled")
     func refusesOverlappingRestore() async throws {
         let repo = ActivityPlanRepository(file: nil)

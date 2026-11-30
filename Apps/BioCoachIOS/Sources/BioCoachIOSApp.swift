@@ -95,11 +95,17 @@ struct BioCoachIOSApp: App {
             switch launchScenario {
             case .training, .trainingOffline, .trainingError:
                 TrainingView()
-            case .calendarPlan, .calendarOffline, .calendarMovementBreaks:
+            case .calendarPlan, .calendarActivityReview, .calendarOffline, .calendarMovementBreaks:
                 NavigationStack {
                     CalendarPlanView(
                         persists: false,
                         startsOffline: launchScenario == .calendarOffline,
+                        importedActivities: launchScenario == .calendarActivityReview
+                            ? [AppLaunchScenario.activityReviewLifting]
+                            : [],
+                        initialPlans: launchScenario == .calendarActivityReview
+                            ? [AppLaunchScenario.activityReviewPlan]
+                            : [],
                         calendarSource: launchScenario == .calendarMovementBreaks
                             ? InMemoryCalendarDataSource(
                                 status: .authorized,
@@ -162,7 +168,8 @@ struct BioCoachIOSApp: App {
         case .empty, .intake, .intakeOffline, .intakeError, .populated, .lateBedtimeAlert,
              .shortNightWindDown,
              .adhdLowEnergy, .offline, .error, .training, .trainingOffline, .trainingError,
-             .calendarPlan, .calendarOffline, .calendarMovementBreaks, .healthEmpty, .healthPopulated,
+             .calendarPlan, .calendarActivityReview, .calendarOffline, .calendarMovementBreaks, .healthEmpty,
+             .healthPopulated,
              .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError,
              .healthNutritionIncomplete,
              .intakeSourcesMissing, .intakeSourcesDenied, .starterWeek, .starterWeekPlan,

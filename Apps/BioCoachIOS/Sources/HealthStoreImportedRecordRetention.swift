@@ -37,6 +37,7 @@ extension HealthStore {
             activeEnergyKcal: 0,
             nutrition: nutrition,
             workouts: workouts,
+            importedActivities: snapshot.importedActivities,
             hasMeasuredSteps: false,
             hasMeasuredActiveEnergy: false
         )

@@ -40,6 +40,8 @@ extension AccessibilityID {
 struct CalendarPlanView: View {
     @StateObject private var planner: CalendarPlanner
     private let workouts: [WorkoutSession]
+    private let importedActivities: [ImportedActivity]
+    @State private var activityMatches: [ActivityMatch] = []
     private let starterWeek: StarterWeek?
     private let sleep: SleepRecord?
     private let sleepEvidenceDay: Date?
@@ -47,13 +49,12 @@ struct CalendarPlanView: View {
     @State private var start = Date()
     @State private var end = Date().addingTimeInterval(4 * 3600)
     @State private var activity: PlannedActivityKind = .gym
-    @AppStorage("biocoach.calendar.workdayStartMinute") private var workdayStartMinute = 540
-    @AppStorage("biocoach.calendar.workdayEndMinute") private var workdayEndMinute = 1020
 
     init(
         persists: Bool = true,
         startsOffline: Bool = false,
         workouts: [WorkoutSession] = [],
+        importedActivities: [ImportedActivity] = [],
         starterWeek: StarterWeek? = nil,
         repository: (any ActivityPlanStoring)? = nil,
         initialPlans: [PlannedActivityBlock] = [],
@@ -65,6 +66,7 @@ struct CalendarPlanView: View {
         onOpenTraining: @escaping () -> Void = {}
     ) {
         self.workouts = workouts
+        self.importedActivities = importedActivities
         self.starterWeek = starterWeek
         self.sleep = sleep
         self.sleepEvidenceDay = sleepEvidenceDay
@@ -91,11 +93,21 @@ struct CalendarPlanView: View {
                 StarterWeekSection(week: starterWeek, showsAllSessions: true, onOpenWorkout: onOpenTraining)
             }
             calendarsSection
-            findWindowSection
+            CalendarWindowPlanningSection(
+                planner: planner,
+                start: $start,
+                end: $end,
+                activity: $activity
+            )
             CalendarPlanListSection(
                 planner: planner,
                 availability: DateInterval(start: start, end: end),
                 workouts: workouts
+            )
+            ImportedActivityMatchSection(
+                plans: planner.plans,
+                activities: importedActivities,
+                matches: $activityMatches
             )
             if
                 let sleep, sleep.durationHours < SleepWindDownPlanner.defaultSleepGoalHours,
@@ -123,13 +135,8 @@ struct CalendarPlanView: View {
                     }
                 }
             }
-            PlanAdherenceSection(plans: planner.plans, workouts: workouts)
+            PlanAdherenceSection(plans: planner.plans, workouts: workouts, matches: activityMatches)
         }
-        .onChange(of: start) { planner.clearSuggestion() }
-        .onChange(of: end) { planner.clearSuggestion() }
-        .onChange(of: activity) { planner.clearSuggestion() }
-        .onChange(of: start) { _, value in workdayStartMinute = Self.minutesSinceMidnight(value) }
-        .onChange(of: end) { _, value in workdayEndMinute = Self.minutesSinceMidnight(value) }
         .onChange(of: planner.targetCalendarId) { _, calendarId in
             guard let calendarId, let starterWeek else { return }
             Task { await planner.reserveStarterWeek(starterWeek, in: calendarId) }
@@ -163,8 +170,14 @@ struct CalendarPlanView: View {
             )
         }
         .navigationTitle("Plan activity")
-        .onAppear(perform: applySavedWorkHours)
-        .task { await planner.load() }
+        .task {
+            await planner.load()
+            activityMatches = await planner.loadActivityMatches()
+            resolveActivityMatches()
+        }
+        .onChange(of: planner.plans) { resolveActivityMatches() }
+        .onChange(of: importedActivities) { resolveActivityMatches() }
+        .onChange(of: activityMatches) { _, matches in Task { await planner.saveMatches(matches) } }
     }
 
     private var calendarsSection: some View {
@@ -203,60 +216,6 @@ struct CalendarPlanView: View {
         }
     }
 
-    private var findWindowSection: some View {
-        Section("Work hours and movement") {
-            Picker("Activity", selection: $activity) {
-                Text("Gym").tag(PlannedActivityKind.gym)
-                Text("Walk").tag(PlannedActivityKind.walk)
-                Text("Standing break").tag(PlannedActivityKind.standingBreak)
-            }
-            .accessibilityIdentifier(AccessibilityID.calendarActivity)
-            DatePicker("Workday starts", selection: $start, displayedComponents: [.date, .hourAndMinute])
-                .accessibilityIdentifier(AccessibilityID.calendarStart)
-            DatePicker("Workday ends", selection: $end, displayedComponents: [.date, .hourAndMinute])
-                .accessibilityIdentifier(AccessibilityID.calendarEnd)
-            Button("Schedule walk and standing break") {
-                Task { await planner.scheduleMovementBreaks(in: DateInterval(start: start, end: end)) }
-            }
-            .disabled(
-                planner.writableCalendars.isEmpty || planner.selected.isEmpty || planner
-                    .targetCalendarId == nil
-            )
-            .accessibilityIdentifier(AccessibilityID.calendarScheduleMovement)
-            Text("Standing breaks stay separate from your measured steps.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Button("Find a window") {
-                let duration: TimeInterval = switch activity {
-                case .gym: 3600
-                case .walk: 1800
-                case .standingBreak: 300
-                case .minimumViableSession: 900
-                }
-                Task { await planner.find(start: start, end: end, duration: duration) }
-            }
-            .accessibilityIdentifier(AccessibilityID.calendarFind)
-            if let slot = planner.suggestion {
-                suggestionControls(slot)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func suggestionControls(_ slot: DateInterval) -> some View {
-        Text(suggestionLabel(slot))
-            .accessibilityIdentifier(AccessibilityID.calendarSuggestion)
-        Text(slot.start, format: .dateTime)
-        Text(slot.end, format: .dateTime)
-        Button("Save plan") { Task { await planner.save(activity: activity) } }
-            .accessibilityIdentifier(AccessibilityID.calendarSave)
-        if planner.targetCalendarId != nil {
-            Button("Save and add to calendar") {
-                Task { await planner.save(activity: activity, exportToCalendar: true) }
-            }
-        }
-    }
-
     private func selectionBinding(for calendarId: String) -> Binding<Bool> {
         Binding(
             get: { planner.selected.contains(calendarId) },
@@ -271,31 +230,17 @@ struct CalendarPlanView: View {
         )
     }
 
-    private func suggestionLabel(_ slot: DateInterval) -> String {
-        if slot.duration != 900 {
-            return "Suggested window"
-        }
-        if activity == .gym {
-            return "15-minute Minimum Viable Session"
-        }
-        return "15-minute \(activity.displayLabel.lowercased())"
-    }
-
-    private func applySavedWorkHours() {
-        start = Self.date(workdayStartMinute, on: start)
-        end = Self.date(workdayEndMinute, on: end)
-    }
-
-    private static func minutesSinceMidnight(_ date: Date) -> Int {
-        let components = Calendar.current.dateComponents([.hour, .minute], from: date)
-        return (components.hour ?? 0) * 60 + (components.minute ?? 0)
-    }
-
-    private static func date(_ minutes: Int, on date: Date) -> Date {
-        var components = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        components.hour = minutes / 60
-        components.minute = minutes % 60
-        return Calendar.current.date(from: components) ?? date
+    private func resolveActivityMatches() {
+        activityMatches = PlannedActivityMatcher().resolve(
+            plans: planner.plans,
+            activities: importedActivities,
+            existingMatches: activityMatches.filter { match in
+                if case .matched = match.outcome {
+                    return true
+                }
+                return false
+            }
+        )
     }
 }
 

@@ -130,7 +130,8 @@
             let hasAnyMetric = steps != nil || energy != nil || sleep != nil || heart != nil || nutrition !=
                 nil
             let workouts = await strengthSessions(start: dayStart, end: dayEnd)
-            guard hasAnyMetric || !workouts.isEmpty else {
+            let importedActivities = await importedActivities(start: dayStart, end: dayEnd)
+            guard hasAnyMetric || !workouts.isEmpty || !importedActivities.isEmpty else {
                 return nil
             }
 
@@ -143,6 +144,7 @@
                 nutrition: nutrition,
                 mood: nil,
                 workouts: workouts,
+                importedActivities: importedActivities,
                 heart: heart,
                 hasMeasuredSteps: steps != nil,
                 hasMeasuredActiveEnergy: energy != nil
@@ -152,6 +154,14 @@
         private func strengthSessions(start: Date, end: Date) async -> [WorkoutSession] {
             do {
                 return try await backend.strengthSessions(start: start, end: end)
+            } catch {
+                return []
+            }
+        }
+
+        private func importedActivities(start: Date, end: Date) async -> [ImportedActivity] {
+            do {
+                return try await backend.importedActivities(start: start, end: end)
             } catch {
                 return []
             }

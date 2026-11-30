@@ -13,11 +13,28 @@ public actor ActivityPlanRepository {
     private struct Archive: Codable {
         let plans: [PlannedActivityBlock]
         let changes: [ActivityPlanChange]
+        let matches: [ActivityMatch]
+
+        private enum CodingKeys: String, CodingKey { case plans, changes, matches }
+
+        init(plans: [PlannedActivityBlock], changes: [ActivityPlanChange], matches: [ActivityMatch] = []) {
+            self.plans = plans
+            self.changes = changes
+            self.matches = matches
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            plans = try container.decode([PlannedActivityBlock].self, forKey: .plans)
+            changes = try container.decode([ActivityPlanChange].self, forKey: .changes)
+            matches = try container.decodeIfPresent([ActivityMatch].self, forKey: .matches) ?? []
+        }
     }
 
     private let file: URL?
     private var memory: [PlannedActivityBlock] = []
     private var memoryChanges: [ActivityPlanChange] = []
+    private var memoryMatches: [ActivityMatch] = []
 
     public init(
         file: URL?,
@@ -43,6 +60,15 @@ public actor ActivityPlanRepository {
         try read().changes
     }
 
+    public func fetchMatches() throws -> [ActivityMatch] {
+        try read().matches
+    }
+
+    public func saveMatches(_ matches: [ActivityMatch]) throws {
+        let archive = try read()
+        try write(archive.plans, changes: archive.changes, matches: matches)
+    }
+
     public func insert(_ plan: PlannedActivityBlock) throws {
         guard plan.startDate < plan.endDate else { throw ActivityPlanConflict.invalidDuration }
         let plans = try fetchAll()
@@ -52,11 +78,15 @@ public actor ActivityPlanRepository {
             throw ActivityPlanConflict.overlapsExistingPlan
         }
         let updated = plans.filter { $0.id != plan.id } + [plan]
-        try write(updated.sorted { $0.startDate < $1.startDate }, changes: fetchChanges())
+        try write(
+            updated.sorted { $0.startDate < $1.startDate },
+            changes: fetchChanges(),
+            matches: fetchMatches()
+        )
     }
 
     public func delete(id: UUID) throws {
-        try write(fetchAll().filter { $0.id != id }, changes: fetchChanges())
+        try write(fetchAll().filter { $0.id != id }, changes: fetchChanges(), matches: fetchMatches())
     }
 
     @discardableResult
@@ -75,7 +105,11 @@ public actor ActivityPlanRepository {
             try validateNoOverlap(after, plans: plans)
         }
         let updated = plans.filter { $0.id != change.planID } + (change.after.map { [$0] } ?? [])
-        try write(updated.sorted { $0.startDate < $1.startDate }, changes: fetchChanges() + [change])
+        try write(
+            updated.sorted { $0.startDate < $1.startDate },
+            changes: fetchChanges() + [change],
+            matches: fetchMatches()
+        )
         return change
     }
 
@@ -98,7 +132,11 @@ public actor ActivityPlanRepository {
             changedAt: changedAt,
             undoesChangeID: change.id
         )
-        try write(restored.sorted { $0.startDate < $1.startDate }, changes: archive.changes + [reversal])
+        try write(
+            restored.sorted { $0.startDate < $1.startDate },
+            changes: archive.changes + [reversal],
+            matches: archive.matches
+        )
         return reversal
     }
 
@@ -110,32 +148,41 @@ public actor ActivityPlanRepository {
         }
     }
 
-    private func read() throws -> (plans: [PlannedActivityBlock], changes: [ActivityPlanChange]) {
-        guard let file else { return (memory, memoryChanges) }
+    private func read() throws -> Archive {
+        guard let file else {
+            return Archive(plans: memory, changes: memoryChanges, matches: memoryMatches)
+        }
         do {
             let data = try Data(contentsOf: file)
             do {
-                let archive = try JSONDecoder().decode(Archive.self, from: data)
-                return (archive.plans, archive.changes)
+                return try JSONDecoder().decode(Archive.self, from: data)
             } catch DecodingError.typeMismatch {
-                return try (JSONDecoder().decode([PlannedActivityBlock].self, from: data), [])
+                return try Archive(
+                    plans: JSONDecoder().decode([PlannedActivityBlock].self, from: data),
+                    changes: []
+                )
             }
         } catch CocoaError.fileReadNoSuchFile {
-            return ([], [])
+            return Archive(plans: [], changes: [])
         }
     }
 
-    private func write(_ plans: [PlannedActivityBlock], changes: [ActivityPlanChange]) throws {
+    private func write(
+        _ plans: [PlannedActivityBlock],
+        changes: [ActivityPlanChange],
+        matches: [ActivityMatch]
+    ) throws {
         guard let file else {
             memory = plans
             memoryChanges = changes
+            memoryMatches = matches
             return
         }
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
-        try JSONEncoder().encode(Archive(plans: plans, changes: changes)).write(
+        try JSONEncoder().encode(Archive(plans: plans, changes: changes, matches: matches)).write(
             to: file,
             options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
         )

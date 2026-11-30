@@ -14,6 +14,7 @@
         func queryActiveEnergy(start: Date, end: Date) async throws -> Double?
         func querySleepSamples(wakeDayStart: Date, calendar: Calendar) async throws -> [SleepSampleInterval]
         func strengthSessions(start: Date, end: Date) async throws -> [WorkoutSession]
+        func importedActivities(start: Date, end: Date) async throws -> [ImportedActivity]
         func deleteBioCoachWorkout(id: UUID, sourceBundleIdentifier: String) async throws -> Bool
         func queryHeartMetrics(start: Date, end: Date) async -> HeartMetrics?
         func queryNutritionSamples(start: Date, end: Date) async -> [NutritionSampleRecord]
@@ -21,6 +22,10 @@
     }
 
     extension HealthKitBackendProtocol {
+        func importedActivities(start _: Date, end _: Date) async throws -> [ImportedActivity] {
+            []
+        }
+
         func queryBodyMass(start _: Date, end _: Date) async throws -> [BodyMassSample] {
             []
         }
@@ -96,6 +101,16 @@
                 start: start,
                 end: end,
                 store: healthStore
+            )
+        }
+
+        func importedActivities(start: Date, end: Date) async throws -> [ImportedActivity] {
+            guard let healthStore else { return [] }
+            return try await HealthKitWorkoutQuery.importedActivities(
+                start: start,
+                end: end,
+                store: healthStore,
+                bioCoachBundleIdentifier: Bundle.main.bundleIdentifier
             )
         }
 

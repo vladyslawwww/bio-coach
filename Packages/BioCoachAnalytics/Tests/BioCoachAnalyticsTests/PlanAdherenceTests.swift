@@ -34,6 +34,41 @@ struct PlanAdherenceTests {
         #expect(summary.total.completed == 0)
     }
 
+    @Test("AC-1: Apple Health lifting without set detail requires a confirmed match")
+    func importedLiftingNeedsConfirmation() {
+        let strengthPlan = plan(8)
+        let importedWorkout = WorkoutSession(
+            startedAt: date(8),
+            durationMinutes: 60,
+            sets: [],
+            source: .appleHealth
+        )
+        let withoutConfirmation = PlanAdherence.evaluate(
+            plans: [strengthPlan],
+            workouts: [importedWorkout],
+            through: date(10),
+            calendar: utc
+        )
+        #expect(withoutConfirmation.total.completed == 0)
+
+        let activityID = UUID(uuid: (48, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+        let confirmed = ActivityMatch(
+            id: activityID,
+            activityID: activityID,
+            source: .appleHealth,
+            outcome: .matched(planID: strengthPlan.id),
+            wasCorrected: true
+        )
+        let afterConfirmation = PlanAdherence.evaluate(
+            plans: [strengthPlan],
+            workouts: [importedWorkout],
+            matches: [confirmed],
+            through: date(10),
+            calendar: utc
+        )
+        #expect(afterConfirmation.total.completed == 1)
+    }
+
     @Test("AC-3 counts a plan completed exactly at the reporting cutoff")
     func elapsedPlanAtCutoff() {
         let summary = PlanAdherence.evaluate(

@@ -28,6 +28,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case trainingOffline
     case trainingError
     case calendarPlan
+    case calendarActivityReview
     case calendarOffline
     case calendarMovementBreaks
     case missedSessionRecovery
@@ -41,6 +42,22 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case healthNutritionIncomplete
 
     static let fixtureDate = Date(timeIntervalSince1970: 1_760_000_000)
+
+    static let activityReviewPlan = PlannedActivityBlock(
+        id: UUID(uuid: (32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)),
+        activityKind: .gym,
+        startDate: fixtureDayStart.addingTimeInterval(12 * 3600),
+        endDate: fixtureDayStart.addingTimeInterval(13 * 3600)
+    )
+
+    static let activityReviewLifting = ImportedActivity(
+        id: UUID(uuid: (32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)),
+        activityKind: .gym,
+        startedAt: fixtureDayStart.addingTimeInterval(12 * 3600 + 300),
+        durationMinutes: 60,
+        source: .appleHealth,
+        hasSetDetail: false
+    )
 
     static var fixtureCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -80,7 +97,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .starterWeek, .starterWeekPlan, .calendarStarterWeek,
              .todayPlannedActivity,
              .populated, .lateBedtimeAlert, .shortNightWindDown, .adhdLowEnergy, .offline, .error,
-             .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
+             .training, .trainingOffline, .trainingError, .calendarPlan, .calendarActivityReview,
+             .calendarOffline,
              .calendarMovementBreaks,
              .missedSessionRecovery, .planChanged:
             false
@@ -114,7 +132,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan, .calendarStarterWeek,
              .todayPlannedActivity,
-             .populated, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
+             .populated, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarActivityReview,
+             .calendarOffline,
              .calendarMovementBreaks,
              .planChanged,
              .healthEmpty, .healthPopulated, .healthPermissionNotDetermined,
@@ -141,7 +160,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .error, .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan, .calendarStarterWeek,
              .todayPlannedActivity,
-             .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
+             .training, .trainingOffline, .trainingError, .calendarPlan, .calendarActivityReview,
+             .calendarOffline,
              .calendarMovementBreaks,
              .missedSessionRecovery,
              .planChanged,

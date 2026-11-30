@@ -284,6 +284,15 @@ private actor FailingPlanStore: ActivityPlanStoring {
         try await repository.fetchChanges()
     }
 
+    func fetchMatches() async throws -> [ActivityMatch] {
+        try await repository.fetchMatches()
+    }
+
+    func saveMatches(_ matches: [ActivityMatch]) async throws {
+        try checkWrite()
+        try await repository.saveMatches(matches)
+    }
+
     func insert(_ plan: PlannedActivityBlock) async throws {
         try checkWrite()
         try await repository.insert(plan)

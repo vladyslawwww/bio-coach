@@ -2409,7 +2409,11 @@
         "biocoach.calendar.overlap.alternative",
         "biocoach.planChange.reason",
         "biocoach.planChange.undo",
-        "biocoach.planChange.earlier"
+        "biocoach.planChange.earlier",
+        "biocoach.calendar.activityMatch.title",
+        "biocoach.calendar.activityMatch.review",
+        "biocoach.calendar.activityMatch.select",
+        "biocoach.calendar.activityMatch.corrected"
       ],
       "interactiveIDs": [
         "biocoach.starterWeek.start",
@@ -2429,7 +2433,8 @@
         "biocoach.calendar.deletion.confirm",
         "biocoach.calendar.deletion.keep",
         "biocoach.calendar.overlap.alternative",
-        "biocoach.planChange.undo"
+        "biocoach.planChange.undo",
+        "biocoach.calendar.activityMatch.select"
       ],
       "states": [
         {
@@ -2704,6 +2709,26 @@
           ],
           "expectation": "Undo restores the missed plan without altering recorded workout history.",
           "isTerminal": true
+        },
+        {
+          "id": "importedActivityReview",
+          "scenario": "calendarActivityReview",
+          "expectedVisible": [
+            "biocoach.calendar.activityMatch.title",
+            "biocoach.calendar.activityMatch.review",
+            "biocoach.calendar.activityMatch.select"
+          ],
+          "expectation": "Imported Apple Health activity candidates ask for a plan choice when completion is ambiguous or lifting lacks set detail; choosing a plan preserves source provenance and updates adherence."
+        },
+        {
+          "id": "importedActivityCorrected",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.activityMatch.title",
+            "biocoach.calendar.activityMatch.select",
+            "biocoach.calendar.activityMatch.corrected"
+          ],
+          "expectation": "Confirming a plan choice saves the corrected match with Apple Health provenance and recalculates plan adherence."
         }
       ],
       "transitions": [
@@ -2992,6 +3017,20 @@
           "from": "offline",
           "action": "tap:biocoach.calendar.find",
           "to": "suggested",
+          "isReverseState": false
+        },
+        {
+          "id": "correct-imported-activity-match",
+          "from": "importedActivityReview",
+          "action": "tap:biocoach.calendar.activityMatch.select",
+          "to": "importedActivityCorrected",
+          "isReverseState": false
+        },
+        {
+          "id": "update-corrected-activity-match",
+          "from": "importedActivityCorrected",
+          "action": "tap:biocoach.calendar.activityMatch.select",
+          "to": "importedActivityCorrected",
           "isReverseState": false
         }
       ]

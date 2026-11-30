@@ -160,6 +160,10 @@ public struct HealthSnapshotMerger: Sendable {
                     !excludingWorkoutIDs.contains($0.id)
                         && !(excludingAppleHealthWorkouts && $0.source == .appleHealth)
                 }
+            let importedActivities = Dictionary(
+                candidates.flatMap(\.importedActivities).map { ($0.id, $0) },
+                uniquingKeysWith: { first, _ in first }
+            ).values.sorted { $0.id.uuidString < $1.id.uuidString }
             let heart = preferredHeart(from: candidates)
 
             return DailyHealthSnapshot(
@@ -171,6 +175,7 @@ public struct HealthSnapshotMerger: Sendable {
                 nutrition: nutrition,
                 mood: mood,
                 workouts: workouts,
+                importedActivities: importedActivities,
                 heart: heart,
                 hasMeasuredSteps: !measuredSteps.isEmpty,
                 hasMeasuredActiveEnergy: !measuredEnergy.isEmpty

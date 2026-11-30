@@ -18,6 +18,13 @@ struct DataDiagnosticsView: View {
     @State private var isRefreshing = false
     @AppStorage(RecoveryReminderNotificationController.discreetPreviewPreferenceKey)
     private var discreetRecoveryPreviews = false
+    @AppStorage(RecoveryReminderNotificationController.enabledPreferenceKey)
+    private var recoveryRemindersEnabled = false
+    @AppStorage(RecoveryReminderNotificationController.quietStartPreferenceKey)
+    private var quietStartHour = 22
+    @AppStorage(RecoveryReminderNotificationController.quietEndPreferenceKey)
+    private var quietEndHour = 7
+    @State private var reminderSettingsMessage: String?
 
     private var appleHealthSnapshots: [DailyHealthSnapshot] {
         Array(store.importedByDayId.values).sorted { $0.day < $1.day }
@@ -68,11 +75,31 @@ struct DataDiagnosticsView: View {
                     .foregroundStyle(.secondary)
                 }
                 Section("Reminders") {
+                    Toggle("Same-day recovery reminders", isOn: $recoveryRemindersEnabled)
+                        .accessibilityIdentifier(AccessibilityID.recoveryRemindersEnabled)
+                        .onChange(of: recoveryRemindersEnabled) { _, enabled in
+                            Task { await updateReminderAuthorization(enabled: enabled) }
+                        }
+                    Picker("Quiet hours begin", selection: $quietStartHour) {
+                        ForEach(0 ..< 24, id: \.self) { hour in
+                            Text("\(hour):00").tag(hour)
+                        }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.recoveryQuietStart)
+                    Picker("Quiet hours end", selection: $quietEndHour) {
+                        ForEach(0 ..< 24, id: \.self) { hour in
+                            Text("\(hour):00").tag(hour)
+                        }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.recoveryQuietEnd)
                     Toggle("Discreet recovery previews", isOn: $discreetRecoveryPreviews)
                         .accessibilityIdentifier(AccessibilityID.recoveryDiscreetPreview)
                     Text("Discreet previews hide action and health details on the Lock Screen.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if let reminderSettingsMessage {
+                        Text(reminderSettingsMessage).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Section("Data Sources") {
                     LabeledContent("Apple Health authorization", value: store.authStatus.rawValue)
@@ -153,6 +180,27 @@ struct DataDiagnosticsView: View {
                 await store.reload()
                 await store.loadFitatuHistory()
             }
+        }
+    }
+
+    @MainActor
+    private func updateReminderAuthorization(enabled: Bool) async {
+        guard enabled else {
+            NotificationCenter.default.post(name: .bioCoachRecoveryReminderSettingsChanged, object: nil)
+            return
+        }
+        do {
+            let granted = try await RecoveryReminderNotificationController.shared.requestAuthorization()
+            if !granted {
+                recoveryRemindersEnabled = false
+                reminderSettingsMessage = "Notifications are off. Reminders stay optional."
+            } else {
+                reminderSettingsMessage = "Same-day reminders are enabled."
+            }
+            NotificationCenter.default.post(name: .bioCoachRecoveryReminderSettingsChanged, object: nil)
+        } catch {
+            recoveryRemindersEnabled = false
+            reminderSettingsMessage = "Could not update notification permission."
         }
     }
 

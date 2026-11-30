@@ -73,7 +73,10 @@
         "biocoach.starterWeek.start",
         "biocoach.planChange.reason",
         "biocoach.planChange.undo",
-        "biocoach.planChange.earlier"
+        "biocoach.planChange.earlier",
+        "biocoach.today.recoveryActions",
+        "biocoach.today.recoveryOpen",
+        "biocoach.today.recoverySkip"
       ],
       "interactiveIDs": [
         "biocoach.root.coachButton",
@@ -93,7 +96,9 @@
         "biocoach.wellness.done",
         "biocoach.starterWeek.start",
         "biocoach.planChange.undo",
-        "biocoach.planChange.earlier"
+        "biocoach.planChange.earlier",
+        "biocoach.today.recoveryOpen",
+        "biocoach.today.recoverySkip"
       ],
       "states": [
         {
@@ -329,6 +334,34 @@
           "isTerminal": true
         },
         {
+          "id": "recoveryReminderOpened",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.today.recoveryActions",
+            "biocoach.today.recoveryOpen",
+            "biocoach.today.recoverySkip"
+          ],
+          "expectation": "Opening a grouped or discreet reminder shows all current prioritized actions on Today."
+        },
+        {
+          "id": "recoveryActionOpened",
+          "scenario": null,
+          "expectedVisible": [],
+          "expectation": "The selected action opens its current Health or Plan destination.",
+          "isTerminal": true
+        },
+        {
+          "id": "recoveryActionSkipped",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.today.recoveryActions"
+          ],
+          "expectation": "Skipping an action removes it from Today and cancels its reminder when no actions remain.",
+          "isTerminal": true
+        },
+        {
           "id": "healthOpened",
           "scenario": null,
           "expectedVisible": [],
@@ -531,6 +564,27 @@
           "from": "empty",
           "action": "tap:biocoach.root.calendarLink",
           "to": "calendarOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "open-recovery-reminder",
+          "from": "empty",
+          "action": "notification:biocoach.recovery.same-day",
+          "to": "recoveryReminderOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "open-prioritized-recovery-action",
+          "from": "recoveryReminderOpened",
+          "action": "tap:biocoach.today.recoveryOpen",
+          "to": "recoveryActionOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "skip-prioritized-recovery-action",
+          "from": "recoveryReminderOpened",
+          "action": "tap:biocoach.today.recoverySkip",
+          "to": "recoveryActionSkipped",
           "isReverseState": false
         }
       ]
@@ -2954,6 +3008,9 @@
         "biocoach.health.dataDiagnosticsLink",
         "biocoach.health.shareDiagnostics",
         "biocoach.health.recoveryDiscreetPreview",
+        "biocoach.health.recoveryRemindersEnabled",
+        "biocoach.health.recoveryQuietStart",
+        "biocoach.health.recoveryQuietEnd",
         "biocoach.health.closeDiagnostics",
         "biocoach.health.recoveryDiscreetPreview",
         "biocoach.health.setupNext",
@@ -3029,6 +3086,9 @@
         "biocoach.health.dataDiagnosticsLink",
         "biocoach.health.shareDiagnostics",
         "biocoach.health.recoveryDiscreetPreview",
+        "biocoach.health.recoveryRemindersEnabled",
+        "biocoach.health.recoveryQuietStart",
+        "biocoach.health.recoveryQuietEnd",
         "biocoach.health.closeDiagnostics",
         "biocoach.health.setupNext",
         "biocoach.health.setupSkip",
@@ -3312,10 +3372,13 @@
           "scenario": null,
           "expectedVisible": [
             "biocoach.health.shareDiagnostics",
-        "biocoach.health.recoveryDiscreetPreview",
-            "biocoach.health.closeDiagnostics"
+            "biocoach.health.closeDiagnostics",
+            "biocoach.health.recoveryDiscreetPreview",
+            "biocoach.health.recoveryRemindersEnabled",
+            "biocoach.health.recoveryQuietStart",
+            "biocoach.health.recoveryQuietEnd"
           ],
-          "expectation": "The user can refresh and inspect local Apple Health, Fitatu, and workout diagnostics before explicitly sharing JSON."
+          "expectation": "The user can inspect local diagnostics and configure discreet recovery previews, reminder permission, and quiet hours."
         },
         {
           "id": "setupFitatu",
@@ -3942,6 +4005,27 @@
           "id": "set-recovery-preview-privacy",
           "from": "dataDiagnostics",
           "action": "tap:biocoach.health.recoveryDiscreetPreview",
+          "to": "dataDiagnostics",
+          "isReverseState": false
+        },
+        {
+          "id": "toggle-same-day-reminders",
+          "from": "dataDiagnostics",
+          "action": "tap:biocoach.health.recoveryRemindersEnabled",
+          "to": "dataDiagnostics",
+          "isReverseState": false
+        },
+        {
+          "id": "set-reminder-quiet-start",
+          "from": "dataDiagnostics",
+          "action": "tap:biocoach.health.recoveryQuietStart",
+          "to": "dataDiagnostics",
+          "isReverseState": false
+        },
+        {
+          "id": "set-reminder-quiet-end",
+          "from": "dataDiagnostics",
+          "action": "tap:biocoach.health.recoveryQuietEnd",
           "to": "dataDiagnostics",
           "isReverseState": false
         },

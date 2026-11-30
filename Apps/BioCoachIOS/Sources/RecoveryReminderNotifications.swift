@@ -2,18 +2,34 @@ import BioCoachDomain
 import Foundation
 import UserNotifications
 
-private let recoveryReminderContextKey = "recoveryContext"
+private let recoveryReminderDayKey = "recoveryDayID"
+private let recoveryReminderSnoozePrefix = "biocoach.recovery.snooze."
+private let recoveryReminderAcknowledgedPrefix = "biocoach.recovery.acknowledged."
+private let recoveryReminderFollowUpHandledPrefix = "biocoach.recovery.followUpHandled."
+private let recoveryReminderFollowUpKey = "recoveryFollowUp"
 
 extension Notification.Name {
     static let bioCoachRecoveryReminderOpened = Self("bioCoachRecoveryReminderOpened")
+    static let bioCoachRecoveryReminderSnoozed = Self("bioCoachRecoveryReminderSnoozed")
+    static let bioCoachRecoveryReminderSettingsChanged = Self("bioCoachRecoveryReminderSettingsChanged")
+}
+
+private enum RecoveryReminderNotificationError: Error {
+    case permissionUnavailable
 }
 
 @MainActor
-final class RecoveryReminderNotificationController: NSObject, UNUserNotificationCenterDelegate {
+final class RecoveryReminderNotificationController: NSObject, RecoveryReminderScheduling,
+    UNUserNotificationCenterDelegate
+{
     static let shared = RecoveryReminderNotificationController()
-
-    static let requestIdentifier = "biocoach.recovery.same-day"
+    static let requestIdentifier = RecoveryReminderCoordinator.primaryIdentifier
+    static let followUpIdentifier = RecoveryReminderCoordinator.followUpIdentifier
     static let discreetPreviewPreferenceKey = "biocoach.recovery.discreetPreview"
+    static let enabledPreferenceKey = "biocoach.recovery.enabled"
+    static let quietStartPreferenceKey = "biocoach.recovery.quietStart"
+    static let quietEndPreferenceKey = "biocoach.recovery.quietEnd"
+
     private static let categoryIdentifier = "biocoach.recovery"
     private static let openActionIdentifier = "biocoach.recovery.open-today"
     private static let snoozeActionIdentifier = "biocoach.recovery.snooze"
@@ -46,63 +62,71 @@ final class RecoveryReminderNotificationController: NSObject, UNUserNotification
         try await center.requestAuthorization(options: [.alert, .sound])
     }
 
-    @discardableResult
-    func reconcile(
-        actions: [RecoveryReminderAction],
-        now: Date,
-        quietHours: RecoveryQuietHours?,
-        snoozedUntil: Date?,
-        calendar: Calendar,
-        followUp: Bool = false
-    ) async throws -> RecoveryReminderSchedule? {
-        install()
+    func schedule(_ delivery: RecoveryReminderDelivery) async throws {
         let settings = await center.notificationSettings()
         guard
-            settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional,
-            let schedule = RecoveryReminderPolicy.schedule(
-                actions: actions,
-                now: now,
-                quietHours: quietHours,
-                snoozedUntil: snoozedUntil,
-                calendar: calendar,
-                followUp: followUp
-            )
+            settings.authorizationStatus == .authorized ||
+            settings.authorizationStatus == .provisional ||
+            settings.authorizationStatus == .ephemeral
         else {
-            await cancel()
-            return nil
+            await cancel(identifier: delivery.identifier)
+            throw RecoveryReminderNotificationError.permissionUnavailable
         }
-
         let content = UNMutableNotificationContent()
-        let discreetPreview = UserDefaults.standard.bool(forKey: Self.discreetPreviewPreferenceKey)
-        let preview = RecoveryReminderPreview(
-            actionCount: schedule.actionIDs.count,
-            discreet: discreetPreview
-        )
-        content.title = preview.title
-        content.body = preview.body
+        content.title = delivery.preview.title
+        content.body = delivery.preview.body
         content.categoryIdentifier = Self.categoryIdentifier
         content.threadIdentifier = Self.requestIdentifier
-        content.userInfo[recoveryReminderContextKey] = try encodedContext(
-            actions: actions,
-            quietHours: quietHours,
-            discreetPreview: discreetPreview,
-            followUp: schedule.isFollowUp
+        content.userInfo = [
+            recoveryReminderDayKey: delivery.dayID,
+            recoveryReminderFollowUpKey: delivery.schedule.isFollowUp,
+        ]
+        let fireDate = max(delivery.schedule.fireDate, Date().addingTimeInterval(1))
+        let components = Calendar.current.dateComponents(
+            [.year, .month, .day, .hour, .minute],
+            from: fireDate
         )
-        let fireDate = max(schedule.fireDate, now.addingTimeInterval(1))
-        let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         let request = UNNotificationRequest(
-            identifier: Self.requestIdentifier,
+            identifier: delivery.identifier,
             content: content,
             trigger: trigger
         )
         try await center.add(request)
-        return schedule
     }
 
-    func cancel() async {
-        center.removePendingNotificationRequests(withIdentifiers: [Self.requestIdentifier])
-        center.removeDeliveredNotifications(withIdentifiers: [Self.requestIdentifier])
+    func cancel(identifier: String) async {
+        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+        center.removeDeliveredNotifications(withIdentifiers: [identifier])
+    }
+
+    func hasDelivered(identifier: String, dayID: String) async -> Bool {
+        let notifications = await center.deliveredNotifications()
+        return notifications.contains { notification in
+            notification.request.identifier == identifier &&
+                notification.request.content.userInfo[recoveryReminderDayKey] as? String == dayID
+        }
+    }
+
+    func snoozedUntil(dayID: String) -> Date? {
+        let timestamp = UserDefaults.standard.double(forKey: Self.snoozeKey(dayID: dayID))
+        guard timestamp > 0 else { return nil }
+        return Date(timeIntervalSince1970: timestamp)
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        let userInfo = notification.request.content.userInfo
+        if
+            userInfo[recoveryReminderFollowUpKey] as? Bool == true,
+            let dayID = userInfo[recoveryReminderDayKey] as? String
+        {
+            UserDefaults.standard.set(true, forKey: recoveryReminderFollowUpHandledPrefix + dayID)
+        }
+        completionHandler([.banner, .sound])
     }
 
     nonisolated func userNotificationCenter(
@@ -110,58 +134,124 @@ final class RecoveryReminderNotificationController: NSObject, UNUserNotification
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        let userInfo = response.notification.request.content.userInfo
+        guard let dayID = userInfo[recoveryReminderDayKey] as? String else {
+            completionHandler()
+            return
+        }
         let identifier = response.actionIdentifier
-        let context = response.notification.request.content.userInfo[recoveryReminderContextKey] as? String
         Task { @MainActor in
-            if identifier == Self.snoozeActionIdentifier, let context {
-                await Self.shared.snooze(context: context)
-            } else {
-                NotificationCenter.default.post(name: .bioCoachRecoveryReminderOpened, object: nil)
-            }
+            await Self.shared.handleResponse(identifier: identifier, dayID: dayID)
         }
         completionHandler()
     }
 
-    private func snooze(context: String) async {
-        guard let data = Data(base64Encoded: context) else { return }
-        let decoded: RecoveryReminderDeliveryContext
-        do {
-            decoded = try JSONDecoder().decode(RecoveryReminderDeliveryContext.self, from: data)
-        } catch {
-            return
-        }
-        let now = Date()
-        do {
-            _ = try await reconcile(
-                actions: decoded.actions,
-                now: now,
-                quietHours: decoded.quietHours,
-                snoozedUntil: now.addingTimeInterval(30 * 60),
-                calendar: .current,
-                followUp: decoded.followUp
-            )
-        } catch {
-            return
+    private func handleResponse(identifier: String, dayID: String) async {
+        if identifier == Self.snoozeActionIdentifier {
+            await handleSnooze(dayID: dayID)
+        } else {
+            await handleOpen(dayID: dayID)
         }
     }
 
-    private func encodedContext(
-        actions: [RecoveryReminderAction],
-        quietHours: RecoveryQuietHours?,
-        discreetPreview: Bool,
-        followUp: Bool
-    ) throws -> String {
-        let context = RecoveryReminderDeliveryContext(
-            actions: actions,
-            quietHours: quietHours,
-            followUp: followUp
+    private func handleSnooze(dayID: String) async {
+        let snoozeDate = Date().addingTimeInterval(30 * 60)
+        UserDefaults.standard.set(
+            snoozeDate.timeIntervalSince1970,
+            forKey: Self.snoozeKey(dayID: dayID)
         )
-        return try JSONEncoder().encode(context).base64EncodedString()
+        UserDefaults.standard.set(true, forKey: recoveryReminderFollowUpHandledPrefix + dayID)
+        do {
+            try await RecoveryReminderRuntime.coordinator.markFollowUpHandled(dayID: dayID)
+        } catch {
+            postReminderResponse(.bioCoachRecoveryReminderSnoozed, dayID: dayID)
+            return
+        }
+        postReminderResponse(.bioCoachRecoveryReminderSnoozed, dayID: dayID)
+    }
+
+    private func handleOpen(dayID: String) async {
+        UserDefaults.standard.set(true, forKey: recoveryReminderAcknowledgedPrefix + dayID)
+        do {
+            try await RecoveryReminderRuntime.coordinator.acknowledge(dayID: dayID)
+        } catch {
+            postReminderResponse(.bioCoachRecoveryReminderOpened, dayID: dayID)
+            return
+        }
+        postReminderResponse(.bioCoachRecoveryReminderOpened, dayID: dayID)
+    }
+
+    private func postReminderResponse(_ name: Notification.Name, dayID: String) {
+        NotificationCenter.default.post(
+            name: name,
+            object: nil,
+            userInfo: [recoveryReminderDayKey: dayID]
+        )
+    }
+
+    private static func snoozeKey(dayID: String) -> String {
+        "\(recoveryReminderSnoozePrefix)\(dayID)"
     }
 }
 
-private struct RecoveryReminderDeliveryContext: Codable {
-    let actions: [RecoveryReminderAction]
-    let quietHours: RecoveryQuietHours?
-    let followUp: Bool
+actor UserDefaultsRecoveryReminderStateStore: RecoveryReminderStateStoring {
+    private let defaults: UserDefaults
+    private let prefix = "biocoach.recovery.lifecycle."
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    func load(dayID: String) async throws -> RecoveryReminderLifecycleState? {
+        let saved: RecoveryReminderLifecycleState = if let data = defaults.data(forKey: key(dayID: dayID)) {
+            try JSONDecoder().decode(RecoveryReminderLifecycleState.self, from: data)
+        } else {
+            RecoveryReminderLifecycleState(
+                followUpFireDate: nil,
+                followUpSent: false,
+                acknowledged: false
+            )
+        }
+        return RecoveryReminderLifecycleState(
+            followUpFireDate: saved.followUpFireDate,
+            followUpSent: saved.followUpSent || defaults.bool(
+                forKey: recoveryReminderFollowUpHandledPrefix + dayID
+            ),
+            acknowledged: saved.acknowledged || defaults.bool(
+                forKey: recoveryReminderAcknowledgedPrefix + dayID
+            )
+        )
+    }
+
+    func save(_ state: RecoveryReminderLifecycleState, dayID: String) async throws {
+        try defaults.set(JSONEncoder().encode(state), forKey: key(dayID: dayID))
+    }
+
+    func clear(dayID: String) async throws {
+        defaults.removeObject(forKey: key(dayID: dayID))
+    }
+
+    func loadSkippedActionIDs(dayID: String) async -> Set<String> {
+        Set(defaults.stringArray(forKey: skippedKey(dayID: dayID)) ?? [])
+    }
+
+    func saveSkippedActionIDs(_ actionIDs: Set<String>, dayID: String) async {
+        defaults.set(actionIDs.sorted(), forKey: skippedKey(dayID: dayID))
+    }
+
+    private func key(dayID: String) -> String {
+        "\(prefix)\(dayID)"
+    }
+
+    private func skippedKey(dayID: String) -> String {
+        "biocoach.recovery.skipped.\(dayID)"
+    }
+}
+
+@MainActor
+enum RecoveryReminderRuntime {
+    static let coordinator = RecoveryReminderCoordinator(
+        scheduler: RecoveryReminderNotificationController.shared,
+        stateStore: UserDefaultsRecoveryReminderStateStore()
+    )
 }

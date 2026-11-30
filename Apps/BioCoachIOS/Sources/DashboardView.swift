@@ -14,6 +14,7 @@ struct DashboardView: View {
     let canUndoPlanChange: Bool
     let onUndoPlanChange: (ActivityPlanChange) -> Void
     let wellnessStore: WellnessRoutineStore
+    let recoveryActions: RecoveryReminderActionsPresentation
 
     @State private var hasCheckedInToday = false
     @State private var activeSheet: DashboardSheet?
@@ -44,6 +45,7 @@ struct DashboardView: View {
                     }
                     actionControls
                     wellnessQuickActions
+                    RecoveryReminderActionsSection(presentation: recoveryActions)
                     if !todayPlans.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Today's plan").font(.headline)

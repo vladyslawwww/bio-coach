@@ -41,11 +41,11 @@ private struct VenueMembershipEvidenceEditor: View {
     @State private var statusMessage: String?
     @State private var activityIDOverride: String?
 
-    private let activityOptions = [
-        (id: "gym-session", title: "Gym session"),
-        (id: "fitness-class", title: "Fitness class"),
-        (id: "pool-session", title: "Pool session"),
-        (id: "other-activity", title: "Other activity"),
+    private let newActivityOptions = [
+        (id: "new-gym-session", title: "New gym session"),
+        (id: "new-fitness-class", title: "New fitness class"),
+        (id: "new-pool-session", title: "New pool session"),
+        (id: "new-other-activity", title: "New other activity"),
     ]
 
     var body: some View {
@@ -164,9 +164,21 @@ private struct VenueMembershipEvidenceEditor: View {
 
     private var selectedActivityID: String {
         activityIDOverride
-            ?? venue.bookingHandoffs?.first(where: { $0.identity.membershipID == membership.id })?.identity
-            .activityID
-            ?? "gym-session"
+            ?? savedHandoffs.first?.identity.activityID
+            ?? "new-gym-session"
+    }
+
+    private var savedHandoffs: [VenueBookingHandoff] {
+        venue.bookingHandoffs?.filter { $0.identity.membershipID == membership.id } ?? []
+    }
+
+    private var activityOptions: [(id: String, title: String)] {
+        newActivityOptions + savedHandoffs.map { handoff in
+            (
+                id: handoff.identity.activityID,
+                title: "Saved booking \(handoff.identity.activityID.suffix(6))"
+            )
+        }
     }
 
     private var activityID: Binding<String> {
@@ -223,9 +235,16 @@ private struct VenueMembershipEvidenceEditor: View {
 
     private func offerBooking(sourceURL: URL, bookingURL: URL) {
         do {
+            let activityID: String
+            if selectedActivityID.hasPrefix("new-") {
+                activityID = "\(selectedActivityID)-\(UUID().uuidString)"
+                activityIDOverride = activityID
+            } else {
+                activityID = selectedActivityID
+            }
             let identity = try VenueBookingIdentity(
                 venueID: venue.id,
-                activityID: selectedActivityID,
+                activityID: activityID,
                 membershipID: membership.id
             )
             let handoff = try VenueBookingHandoff(

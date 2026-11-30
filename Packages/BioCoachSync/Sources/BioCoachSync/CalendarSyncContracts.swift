@@ -9,6 +9,15 @@ public enum CalendarPermissionStatus: String, Codable, Equatable, Sendable {
     case authorized
 }
 
+/// Result of checking the event linked to a saved plan.
+/// An absent or unresolvable identifier is ambiguous; only a still-identifiable,
+/// owned canceled event is positive evidence of an external deletion.
+public enum CalendarLinkedEventLookup: Equatable, Sendable {
+    case present(CalendarBusyWindow)
+    case explicitlyDeleted
+    case indeterminate
+}
+
 /// Errors originating from calendar data source interactions.
 public enum CalendarSyncError: Error, LocalizedError, Equatable, Sendable {
     case permissionDenied
@@ -52,8 +61,8 @@ public protocol CalendarDataSourceProtocol: Sendable {
         startDate: Date,
         endDate: Date
     ) async throws -> [CalendarBusyWindow]
-    func fetchEventWindow(eventId: String, calendarId: String, planID: UUID) async throws
-        -> CalendarBusyWindow?
+    func fetchLinkedEvent(eventId: String, calendarId: String, planID: UUID) async throws
+        -> CalendarLinkedEventLookup
 }
 
 /// Writable seam restricted strictly to Bio-Coach-owned calendar blocks.

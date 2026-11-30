@@ -10,6 +10,108 @@ import Testing
 @MainActor
 @Suite("Calendar reconciliation")
 struct CalendarReconciliationTests {
+    @Test("AC-1: A confirmed external deletion records one durable skip without recreating the event")
+    func recordsConfirmedDeletionOnceAndKeepsRecoveryPlanLocal() async throws {
+        let file = FileManager.default.temporaryDirectory
+            .appending(path: "calendar-skip-\(UUID().uuidString).json")
+        defer {
+            do { try FileManager.default.removeItem(at: file) } catch { Issue.record(error) }
+        }
+        let repository = ActivityPlanRepository(file: file)
+        let fixture = try await linkedPlan(repository: repository)
+        let eventId = try #require(fixture.plan.calendarEventId)
+        await fixture.source.externallyDeleteOwnedEvent(eventId: eventId, planID: fixture.plan.id)
+
+        await fixture.planner.connect()
+        let skippedChanges = try await ActivityPlanRepository(file: file).fetchChanges().filter {
+            $0.reason.contains("deleted from Calendar")
+        }
+        #expect(skippedChanges.count == 1)
+        let detached = try #require(try await fixture.planner.repository.fetchAll().first)
+        #expect(detached.id == fixture.plan.id)
+        #expect(detached.calendarEventId == nil)
+        #expect(await fixture.source.ownedEventCount() == 0)
+
+        let availabilityStart = Date(timeIntervalSince1970: 3_000_000_000)
+        let availability = DateInterval(start: availabilityStart, end: availabilityStart + 172_800)
+        let alternatives = fixture.planner.recoveryAlternatives(
+            for: detached,
+            availability: availability,
+            workouts: []
+        )
+        let later = try #require(alternatives.first(where: { $0.kind == .later }))
+        await fixture.planner.applyRecovery(detached, alternative: later)
+        let replanned = try #require(try await ActivityPlanRepository(file: file).fetchAll().first)
+        #expect(replanned.startDate == later.startDate)
+        #expect(replanned.calendarEventId == nil)
+
+        let reopenedPlanner = CalendarPlanner(
+            repository: ActivityPlanRepository(file: file),
+            source: fixture.source
+        )
+        await reopenedPlanner.load()
+        #expect(reopenedPlanner.skippedPlanIDs.contains(fixture.plan.id))
+        #expect(reopenedPlanner.overlapReasons[fixture.plan.id]?.contains("Skipped") == true)
+
+        await fixture.planner.connect()
+        let retriedChanges = try await ActivityPlanRepository(file: file).fetchChanges().filter {
+            $0.reason.contains("deleted from Calendar")
+        }
+        #expect(retriedChanges.count == 1)
+        #expect(await fixture.source.ownedEventCount() == 0)
+    }
+
+    @Test("AC-1: Permission loss does not convert missing visibility into a skip")
+    func revokedPermissionDoesNotRecordSkip() async throws {
+        let fixture = try await linkedPlan()
+        let eventId = try #require(fixture.plan.calendarEventId)
+        await fixture.source.externallyDeleteOwnedEvent(eventId: eventId, planID: fixture.plan.id)
+        await fixture.source.setStatus(.denied)
+
+        await fixture.planner.connect()
+
+        #expect(try await fixture.planner.repository.fetchChanges().isEmpty)
+        #expect(try await fixture.planner.repository.fetchAll().first?.calendarEventId == eventId)
+    }
+
+    @Test("AC-1: A failed linked-event read leaves the plan and skip history unchanged")
+    func failedLinkedEventReadDoesNotRecordSkip() async throws {
+        let fixture = try await linkedPlan()
+        let eventId = try #require(fixture.plan.calendarEventId)
+        await fixture.source.externallyDeleteOwnedEvent(eventId: eventId, planID: fixture.plan.id)
+        await fixture.source.setEventFetchShouldThrowError(true)
+
+        await fixture.planner.connect()
+
+        #expect(try await fixture.planner.repository.fetchChanges().isEmpty)
+        #expect(try await fixture.planner.repository.fetchAll().first?.calendarEventId == eventId)
+    }
+
+    @Test("AC-1: An unresolved linked-event identifier is ambiguous and is not a skip")
+    func ambiguousLinkedEventVisibilityDoesNotRecordSkip() async throws {
+        let fixture = try await linkedPlan()
+        let ambiguous = fixture.plan.withCalendarLink(eventId: "unresolved-event", calendarId: "training")
+        try await fixture.planner.repository.insert(ambiguous)
+
+        await fixture.planner.connect()
+
+        #expect(try await fixture.planner.repository.fetchChanges().isEmpty)
+        #expect(try await fixture.planner.repository.fetchAll().first?.calendarEventId == "unresolved-event")
+    }
+
+    @Test("AC-1: Coach removal does not record an external-deletion skip")
+    func coachRemovalDoesNotRecordSkip() async throws {
+        let fixture = try await linkedPlan()
+
+        await fixture.planner.delete(fixture.plan)
+        await fixture.planner.undo()
+        await fixture.planner.connect()
+
+        #expect(try await fixture.planner.repository.fetchAll().first?.calendarEventId != nil)
+        #expect(try await fixture.planner.repository.fetchChanges().isEmpty)
+        #expect(await fixture.source.ownedEventCount() == 1)
+    }
+
     @Test("AC-1: External moves persist and a later meeting updates the owned event in place")
     func reconcilesExternalMoveAndAdditionalMeeting() async throws {
         let fixture = try await linkedPlan()
@@ -47,7 +149,9 @@ struct CalendarReconciliationTests {
         let meeting: CalendarBusyWindow
     }
 
-    private func linkedPlan() async throws -> Fixture {
+    private func linkedPlan(repository: ActivityPlanRepository =
+        ActivityPlanRepository(file: nil)) async throws -> Fixture
+    {
         let source = InMemoryCalendarDataSource(
             status: .authorized,
             calendars: [CalendarSourceInfo(id: "training", title: "Training")]
@@ -56,7 +160,6 @@ struct CalendarReconciliationTests {
         let plan = PlannedActivityBlock(activityKind: .gym, startDate: start, endDate: start + 3600)
         let eventId = try await source.saveOwnedEvent(for: plan, inCalendarId: "training")
         let linked = plan.withCalendarLink(eventId: eventId, calendarId: "training")
-        let repository = ActivityPlanRepository(file: nil)
         try await repository.insert(linked)
         let planner = CalendarPlanner(repository: repository, source: source)
         await planner.load()

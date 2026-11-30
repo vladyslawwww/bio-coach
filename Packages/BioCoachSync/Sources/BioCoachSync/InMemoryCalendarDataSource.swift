@@ -16,8 +16,10 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
     private var calendars: [CalendarSourceInfo]
     private var busyWindows: [CalendarBusyWindow]
     private var ownedEvents: [String: StoredEvent] = [:]
+    private var explicitlyDeletedEvents: [String: (calendarId: String, planID: UUID)] = [:]
     private var nextEventNumber = 0
     private var shouldThrowError: Bool
+    private var shouldThrowEventFetchError = false
 
     public init(
         status: CalendarPermissionStatus = .authorized,
@@ -52,6 +54,18 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
 
     public func setShouldThrowError(_ flag: Bool) {
         shouldThrowError = flag
+    }
+
+    public func setEventFetchShouldThrowError(_ flag: Bool) {
+        shouldThrowEventFetchError = flag
+    }
+
+    public func externallyDeleteOwnedEvent(eventId: String, planID: UUID) {
+        guard
+            let event = ownedEvents.removeValue(forKey: eventId),
+            event.notes == "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planID.uuidString)"
+        else { return }
+        explicitlyDeletedEvents[eventId] = (event.calendarId, planID)
     }
 
     public func ownedEventCount() -> Int {
@@ -112,28 +126,32 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
         }
     }
 
-    public func fetchEventWindow(
+    public func fetchLinkedEvent(
         eventId: String,
         calendarId: String,
         planID: UUID
-    ) async throws -> CalendarBusyWindow? {
-        if shouldThrowError {
+    ) async throws -> CalendarLinkedEventLookup {
+        if shouldThrowError || shouldThrowEventFetchError {
             throw CalendarSyncError.eventFetchFailed("Simulated event fetch failure")
         }
         guard status == .authorized else { throw CalendarSyncError.permissionDenied }
         let expectedTag = "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planID.uuidString)"
+        if
+            let deleted = explicitlyDeletedEvents[eventId],
+            deleted.calendarId == calendarId, deleted.planID == planID
+        {
+            return .explicitlyDeleted
+        }
         guard
-            let stored = ownedEvents[eventId],
-            stored.calendarId == calendarId,
-            stored.notes == expectedTag
-        else { return nil }
-        return CalendarBusyWindow(
+            let stored = ownedEvents[eventId], stored.calendarId == calendarId,
+            stored.notes == expectedTag else { return .indeterminate }
+        return .present(CalendarBusyWindow(
             id: stored.id,
             calendarId: stored.calendarId,
             title: stored.title,
             startDate: stored.startDate,
             endDate: stored.endDate
-        )
+        ))
     }
 
     public func saveOwnedEvent(

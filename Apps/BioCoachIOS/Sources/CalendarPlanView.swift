@@ -22,6 +22,7 @@ extension AccessibilityID {
     static let calendarRecoveryShorter = "biocoach.calendar.recovery.shorter"
     static let calendarRecoveryLater = "biocoach.calendar.recovery.later"
     static let calendarRecoveryRest = "biocoach.calendar.recovery.rest"
+    static let calendarSkipped = "biocoach.calendar.skipped"
     static let calendarOverlap = "biocoach.calendar.overlap"
     static let calendarOverlapAlternative = "biocoach.calendar.overlap.alternative"
     static let planChangeReason = "biocoach.planChange.reason"

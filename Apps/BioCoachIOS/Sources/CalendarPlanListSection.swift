@@ -18,9 +18,15 @@ struct CalendarPlanListSection: View {
                     Text(plan.startDate, format: .dateTime)
                     Text(planSubtitle(plan)).foregroundStyle(.secondary)
                     if let reason = planner.overlapReasons[plan.id] {
-                        Text(reason)
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier(AccessibilityID.calendarOverlap)
+                        if planner.skippedPlanIDs.contains(plan.id) {
+                            Text(reason)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier(AccessibilityID.calendarSkipped)
+                        } else {
+                            Text(reason)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier(AccessibilityID.calendarOverlap)
+                        }
                     }
                 }
                 if planner.overlappingPlanIDs.contains(plan.id) {

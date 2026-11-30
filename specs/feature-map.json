@@ -2273,6 +2273,7 @@
         "biocoach.calendar.recovery.shorter",
         "biocoach.calendar.recovery.later",
         "biocoach.calendar.recovery.rest",
+        "biocoach.calendar.skipped",
         "biocoach.calendar.overlap",
         "biocoach.calendar.overlap.alternative",
         "biocoach.planChange.reason",
@@ -2425,6 +2426,17 @@
           "expectation": "A newly confirmed meeting moves the linked event in place within the selected availability and explains why."
         },
         {
+          "id": "calendarWorkoutSkipped",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.connect",
+            "biocoach.calendar.recovery",
+            "biocoach.calendar.skipped",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "A positively confirmed external deletion records one skip, keeps the plan available for recovery, and never recreates the deleted event on refresh retry."
+        },
+        {
           "id": "calendarStarterWeekUndone",
           "scenario": null,
           "expectedVisible": [
@@ -2526,6 +2538,20 @@
           "isReverseState": false
         },
         {
+          "id": "refresh-after-confirmed-workout-deletion",
+          "from": "calendarStarterWeekReserved",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarWorkoutSkipped",
+          "isReverseState": false
+        },
+        {
+          "id": "retry-refresh-after-confirmed-workout-deletion",
+          "from": "calendarWorkoutSkipped",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarWorkoutSkipped",
+          "isReverseState": false
+        },
+        {
           "id": "choose-calendar-overlap-alternative",
           "from": "calendarExternalMoveOverlap",
           "action": "tap:biocoach.calendar.overlap.alternative",
@@ -2577,6 +2603,13 @@
         {
           "id": "open-missed-session-recovery",
           "from": "missedSessionRecovery",
+          "action": "tap:biocoach.calendar.recovery",
+          "to": "recoveryChoices",
+          "isReverseState": false
+        },
+        {
+          "id": "open-deleted-workout-recovery",
+          "from": "calendarWorkoutSkipped",
           "action": "tap:biocoach.calendar.recovery",
           "to": "recoveryChoices",
           "isReverseState": false

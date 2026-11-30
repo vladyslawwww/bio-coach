@@ -62,14 +62,31 @@ extension CalendarPlanner {
         for plan in storedPlans {
             guard
                 let eventId = plan.calendarEventId,
-                let calendarId = plan.targetCalendarId,
-                let event = try await source.fetchEventWindow(
-                    eventId: eventId,
-                    calendarId: calendarId,
-                    planID: plan.id
-                ),
-                event.startDate != plan.startDate || event.endDate != plan.endDate
+                let calendarId = plan.targetCalendarId
             else { continue }
+            let lookup = try await source.fetchLinkedEvent(
+                eventId: eventId,
+                calendarId: calendarId,
+                planID: plan.id
+            )
+            if lookup == .explicitlyDeleted {
+                let detached = plan.withCalendarLink(eventId: nil, calendarId: nil)
+                let skip = ActivityPlanChange(
+                    planID: plan.id,
+                    before: plan,
+                    after: detached,
+                    reason: Self.calendarDeletionSkipReason,
+                    changedAt: Date()
+                )
+                _ = try await repository.apply(skip)
+                storedPlans = storedPlans.map { $0.id == plan.id ? detached : $0 }
+                overlapReasons[plan.id] = Self.calendarDeletionSkipReason
+                message = overlapReasons[plan.id] ?? ""
+                continue
+            }
+            guard
+                case let .present(event) = lookup,
+                event.startDate != plan.startDate || event.endDate != plan.endDate else { continue }
             let moved = plan.rescheduled(by: event.startDate.timeIntervalSince(plan.startDate))
             let updated = PlannedActivityBlock(
                 id: moved.id,

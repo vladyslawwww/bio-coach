@@ -18,6 +18,8 @@ extension ActivityPlanRepository: ActivityPlanStoring {}
 
 @MainActor
 final class CalendarPlanner: ObservableObject {
+    static let calendarDeletionSkipReason = "Skipped after the linked workout was deleted from Calendar."
+
     @Published private(set) var calendars: [CalendarSourceInfo] = []
     @Published var selected: Set<String> = []
     @Published var targetCalendarId: String?
@@ -43,6 +45,10 @@ final class CalendarPlanner: ObservableObject {
 
     var needsRepair: Bool {
         writes.repair != nil
+    }
+
+    var skippedPlanIDs: Set<UUID> {
+        Set(changes.filter { $0.reason == Self.calendarDeletionSkipReason }.map(\.planID))
     }
 
     var writableCalendars: [CalendarSourceInfo] {
@@ -120,6 +126,9 @@ final class CalendarPlanner: ObservableObject {
     func reloadPlans() async throws {
         plans = try await repository.fetchAll()
         changes = try await repository.fetchChanges()
+        for change in changes where change.reason == Self.calendarDeletionSkipReason {
+            overlapReasons[change.planID] = change.reason
+        }
     }
 
     func recoveryAlternatives(
@@ -129,11 +138,14 @@ final class CalendarPlanner: ObservableObject {
     ) -> [MissedSessionAlternative] {
         let busy = plans.filter { $0.id != plan.id }
             .map { DateInterval(start: $0.startDate, end: $0.endDate) }
+        let wasSkipped = changes
+            .contains { $0.planID == plan.id && $0.reason == Self.calendarDeletionSkipReason }
+        let recoveryNow = wasSkipped ? max(Date(), plan.endDate) : Date()
         return MissedSessionAlternativePlanner().alternatives(
             for: plan,
             in: availability,
             busy: busy,
-            now: Date(),
+            now: recoveryNow,
             recordedWorkouts: workouts
         )
     }

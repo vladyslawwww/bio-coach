@@ -3,36 +3,8 @@ import BioCoachPersistence
 import BioCoachSync
 
 extension CalendarPlanner {
-    func persistNewPlans(_ plans: [PlannedActivityBlock]) async throws {
-        try await withRollback {
-            for plan in plans {
-                try await repository.insert(plan)
-            }
-        } rollback: { [repository] in
-            for plan in plans {
-                try await repository.delete(id: plan.id)
-            }
-        }
-    }
-
     enum WriteError: Error {
         case stalePlan
-    }
-
-    func withRollback(
-        _ operation: () async throws -> Void,
-        rollback: @escaping () async throws -> Void
-    ) async throws {
-        do {
-            try await operation()
-        } catch {
-            do {
-                try await rollback()
-            } catch {
-                writes.repair = rollback
-            }
-            throw error
-        }
     }
 
     func write(

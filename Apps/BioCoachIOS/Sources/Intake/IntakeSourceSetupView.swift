@@ -7,8 +7,8 @@ struct IntakeSourceSetupView: View {
     let fitatuMissing: Bool
     let onContinueManually: () -> Void
 
-    @State private var isConnectingAppleHealth = false
-    @State private var isConnectingFitatu = false
+    @State var isConnectingAppleHealth = false
+    @State var isConnectingFitatu = false
 
     var body: some View {
         NavigationStack {
@@ -83,28 +83,6 @@ struct IntakeSourceSetupView: View {
             }
             .disabled(isConnectingFitatu)
             .accessibilityIdentifier(AccessibilityID.intakeFitatuConnect)
-        }
-    }
-
-    private func connectAppleHealth() async {
-        isConnectingAppleHealth = true
-        defer { isConnectingAppleHealth = false }
-        do {
-            try await healthStore.reconnect(.appleHealth)
-        } catch {
-            healthStore.bannerMessage = "Couldn’t request Apple Health access. "
-                + "You can retry or continue manually."
-        }
-    }
-
-    private func connectFitatu() async {
-        isConnectingFitatu = true
-        defer { isConnectingFitatu = false }
-        do {
-            try await healthStore.reconnect(.fitatu)
-        } catch {
-            healthStore.bannerMessage = "Couldn’t refresh Fitatu data. "
-                + "You can retry or continue manually."
         }
     }
 }

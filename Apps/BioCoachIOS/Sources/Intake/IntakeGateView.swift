@@ -2,22 +2,31 @@ import BioCoachPersistence
 import SwiftUI
 
 struct IntakeGateView<Content: View>: View {
-    private let profileID: String
-    private let store: IntakeDraftStore
-    private let healthStore: HealthStore?
-    private let requiresSourceSetup: Bool
-    private let content: (StarterWeek?) -> Content
-    private let starterWeekRepository: any StarterWeekRepositoryProtocol
-    private let initialAnswers: [IntakeQuestion: String]
-    private let isOffline: Bool
-    private let startsWithLoadError: Bool
-    @State private var draft: IntakeDraft?
-    @State private var didContinue = false
-    @State private var loadFailed = false
-    @State private var sourceStateLoaded = false
-    @State private var unavailableInsightsMessage: String?
-    @State private var starterWeek: StarterWeek?
-    @State private var starterWeekSaveFailed = false
+    let profileID: String
+    let store: IntakeDraftStore
+    let healthStore: HealthStore?
+    let requiresSourceSetup: Bool
+    let content: (StarterWeek?) -> Content
+    let starterWeekRepository: any StarterWeekRepositoryProtocol
+    let initialAnswers: [IntakeQuestion: String]
+    let isOffline: Bool
+    let startsWithLoadError: Bool
+    @State var draft: IntakeDraft?
+    @State var didContinue = false
+    @State var loadFailed = false
+    @State var sourceStateLoaded = false
+    @State var unavailableInsightsMessage: String?
+    @State var starterWeek: StarterWeek?
+    @State var starterWeekSaveFailed = false
+
+    enum Presentation {
+        case content
+        case checkingSources
+        case sourceSetup(HealthStore?)
+        case intake(IntakeDraft)
+        case loadError
+        case loading
+    }
 
     init(
         profileID: String,
@@ -43,11 +52,12 @@ struct IntakeGateView<Content: View>: View {
 
     var body: some View {
         Group {
-            if didContinue || draft?.hasContinued == true {
+            switch presentation {
+            case .content:
                 content(starterWeek)
-            } else if requiresSourceSetup, !sourceStateLoaded {
+            case .checkingSources:
                 ProgressView("Checking connected sources")
-            } else if requiresSourceSetup, unavailableInsightsMessage == nil, hasMissingSources {
+            case let .sourceSetup(healthStore):
                 if let healthStore {
                     IntakeSourceSetupView(
                         healthStore: healthStore,
@@ -58,7 +68,7 @@ struct IntakeGateView<Content: View>: View {
                         unavailableInsightsMessage = missingInsightsMessage(for: healthStore)
                     }
                 }
-            } else if let draft {
+            case let .intake(draft):
                 IntakeView(
                     draft: draft,
                     profileID: profileID,
@@ -69,7 +79,7 @@ struct IntakeGateView<Content: View>: View {
                 ) { completedDraft in
                     saveStarterWeek(from: completedDraft)
                 }
-            } else if loadFailed {
+            case .loadError:
                 ContentUnavailableView {
                     Label("Intake is unavailable", systemImage: "arrow.clockwise")
                         .accessibilityIdentifier(AccessibilityID.intakeTitle)
@@ -79,7 +89,7 @@ struct IntakeGateView<Content: View>: View {
                     Button("Try Again") { loadDraft(isRetry: true) }
                         .accessibilityIdentifier(AccessibilityID.intakeRetryButton)
                 }
-            } else {
+            case .loading:
                 ProgressView("Loading your saved answers")
             }
         }
@@ -94,65 +104,22 @@ struct IntakeGateView<Content: View>: View {
         }
     }
 
-    private var hasMissingSources: Bool {
-        guard let healthStore else { return false }
-        return !healthStore.authStatus.canQueryHealthData
-            || !healthStore.isConnected(.appleHealth)
-            || !healthStore.isConnected(.fitatu)
-    }
-
-    private func missingInsightsMessage(for healthStore: HealthStore) -> String {
-        var unavailable: [String] = []
-        if !healthStore.authStatus.canQueryHealthData || !healthStore.isConnected(.appleHealth) {
-            unavailable.append("steps, activity, sleep, and heart")
+    private var presentation: Presentation {
+        if didContinue || draft?.hasContinued == true {
+            return .content
         }
-        if !healthStore.isConnected(.fitatu) {
-            unavailable.append("Fitatu nutrition")
+        if requiresSourceSetup, !sourceStateLoaded {
+            return .checkingSources
         }
-        let insights = unavailable.joined(separator: " and ")
-        return "Unavailable until connected: \(insights). "
-            + "Manual answers and core tracking still work; connect sources later in Health."
-    }
-
-    private func loadDraft(isRetry: Bool = false) {
-        Task {
-            do {
-                if startsWithLoadError, !isRetry {
-                    loadFailed = true
-                    return
-                }
-                for (question, answer) in initialAnswers {
-                    try await store.save(answer, for: question, profileID: profileID)
-                }
-                draft = try await store.load(profileID: profileID)
-                if draft?.hasContinued == true {
-                    starterWeek = try await starterWeekRepository.load(profileID: profileID)
-                    if starterWeek == nil, let draft, draft.isComplete {
-                        let generated = try StarterWeekGenerator().generate(answers: draft.answers)
-                        try await starterWeekRepository.save(generated, profileID: profileID)
-                        starterWeek = generated
-                    }
-                }
-                loadFailed = false
-            } catch {
-                loadFailed = true
-            }
+        if requiresSourceSetup, unavailableInsightsMessage == nil, hasMissingSources {
+            return .sourceSetup(healthStore)
         }
-    }
-
-    private func saveStarterWeek(from completedDraft: IntakeDraft) {
-        Task {
-            do {
-                starterWeekSaveFailed = false
-                let generated = try StarterWeekGenerator().generate(answers: completedDraft.answers)
-                try await starterWeekRepository.save(generated, profileID: profileID)
-                try await store.complete(profileID: profileID)
-                starterWeek = generated
-                starterWeekSaveFailed = false
-                didContinue = true
-            } catch {
-                starterWeekSaveFailed = true
-            }
+        if let draft {
+            return .intake(draft)
         }
+        if loadFailed {
+            return .loadError
+        }
+        return .loading
     }
 }

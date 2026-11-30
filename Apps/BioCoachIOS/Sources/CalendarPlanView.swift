@@ -41,16 +41,16 @@ extension AccessibilityID {
 }
 
 struct CalendarPlanView: View {
-    @StateObject private var planner: CalendarPlanner
+    @StateObject var planner: CalendarPlanner
     private let workouts: [WorkoutSession]
-    private let importedActivities: [ImportedActivity]
-    @State private var activityMatches: [ActivityMatch] = []
+    let importedActivities: [ImportedActivity]
+    @State var activityMatches: [ActivityMatch] = []
     private let starterWeek: StarterWeek?
     private let sleep: SleepRecord?
     private let sleepEvidenceDay: Date?
     private let onOpenTraining: () -> Void
-    @State private var start = Date()
-    @State private var end = Date().addingTimeInterval(4 * 3600)
+    @State var start = Date()
+    @State var end = Date().addingTimeInterval(4 * 3600)
     @State private var activity: PlannedActivityKind = .gym
 
     init(
@@ -97,39 +97,26 @@ struct CalendarPlanView: View {
             Text("Activity Planner")
                 .font(.title2.bold())
                 .accessibilityIdentifier(AccessibilityID.calendarTitle)
-            if let starterWeek {
-                StarterWeekSection(week: starterWeek, showsAllSessions: true, onOpenWorkout: onOpenTraining)
-            }
-            calendarsSection
-            if let proposal = planner.routinePauseProposal {
-                Section("Possible calendar disruption") {
-                    Text(proposal.reason)
-                        .accessibilityIdentifier(AccessibilityID.calendarPauseProposal)
-                    LabeledContent(
-                        "From",
-                        value: proposal.startDate.formatted(date: .abbreviated, time: .omitted)
-                    )
-                    LabeledContent(
-                        "Until",
-                        value: proposal.endDate.formatted(date: .abbreviated, time: .omitted)
-                    )
-                    Text("Your routine stays unchanged unless you confirm this date range.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    Button("Pause routine for these dates") {
-                        Task {
-                            await planner.confirmRoutinePause()
-                            NotificationCenter.default.post(
-                                name: .bioCoachRecoveryReminderSettingsChanged,
-                                object: nil
-                            )
-                        }
+            StarterWeekDisplay(week: starterWeek, onOpenWorkout: onOpenTraining)
+            CalendarCalendarAccessSection(
+                planner: planner,
+                start: start,
+                end: end,
+                starterWeek: starterWeek
+            )
+            CalendarRoutinePauseProposalSection(
+                proposal: planner.routinePauseProposal,
+                onConfirm: {
+                    Task {
+                        await planner.confirmRoutinePause()
+                        NotificationCenter.default.post(
+                            name: .bioCoachRecoveryReminderSettingsChanged,
+                            object: nil
+                        )
                     }
-                    .accessibilityIdentifier(AccessibilityID.calendarPauseConfirm)
-                    Button("Keep current routine") { Task { await planner.dismissRoutinePauseProposal() } }
-                        .accessibilityIdentifier(AccessibilityID.calendarPauseDismiss)
-                }
-            }
+                },
+                onDismiss: { Task { await planner.dismissRoutinePauseProposal() } }
+            )
             CalendarWindowPlanningSection(
                 planner: planner,
                 start: $start,
@@ -152,32 +139,12 @@ struct CalendarPlanView: View {
                 activities: importedActivities,
                 matches: $activityMatches
             )
-            if
-                let sleep, sleep.durationHours < SleepWindDownPlanner.defaultSleepGoalHours,
-                let sleepEvidenceDay
-            {
-                Section("Recovery") {
-                    Button("Protect next wind-down") {
-                        let start = sleepEvidenceDay.addingTimeInterval(sleep.bedtimeHour24 * 3600)
-                        let windDown = DateInterval(start: start, duration: 1800)
-                        Task { await planner.protectWindDown(sleep: sleep, during: windDown) }
-                    }
-                    .accessibilityIdentifier(AccessibilityID.protectWindDown)
-                    Text("One short night is a cue to protect sleep. Your prescribed workout stays planned.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            if !planner.changes.isEmpty {
-                Section("Latest plan change") {
-                    ActivityPlanChangeSummary(
-                        changes: planner.changes,
-                        canUndoLatest: planner.canUndoLatestChange
-                    ) { change in
-                        Task { await planner.undoRecovery(change) }
-                    }
-                }
-            }
+            CalendarWindDownSection(sleep: sleep, evidenceDay: sleepEvidenceDay, planner: planner)
+            CalendarLatestChangeSection(
+                changes: planner.changes,
+                canUndoLatest: planner.canUndoLatestChange,
+                onUndo: { change in Task { await planner.undoRecovery(change) } }
+            )
             PlanAdherenceSection(plans: planner.plans, workouts: workouts, matches: activityMatches)
             CoachingTrialReviewSection()
         }
@@ -187,124 +154,16 @@ struct CalendarPlanView: View {
         }
         .onChange(of: planner.selected) { _, selected in
             guard !selected.isEmpty else { return }
-            Task {
-                do {
-                    try await planner.proposeRoutinePauseIfNeeded(in: DateInterval(start: start, end: end))
-                } catch {
-                    await MainActor.run {
-                        planner.message = "Could not check the selected dates for routine disruption."
-                    }
-                }
-            }
+            Task { await checkRoutinePauseForSelectedDates() }
         }
-        .confirmationDialog(
-            "Did you delete this workout from Calendar?",
-            isPresented: Binding(
-                get: { planner.pendingDeletionConfirmation != nil },
-                set: { isPresented in
-                    if !isPresented {
-                        planner.keepUnresolvedCalendarPlan()
-                    }
-                }
-            ),
-            titleVisibility: .visible
-        ) {
-            if let plan = planner.pendingDeletionConfirmation {
-                Button("Record skip", role: .destructive) {
-                    Task { await planner.confirmExternalDeletion(plan) }
-                }
-                .accessibilityIdentifier(AccessibilityID.calendarDeletionConfirm)
-            }
-            Button("Keep plan and recheck later", role: .cancel) {
-                planner.keepUnresolvedCalendarPlan()
-            }
-            .accessibilityIdentifier(AccessibilityID.calendarDeletionKeep)
-        } message: {
-            Text("Bio-Coach could not find the workout. Confirm only if you deleted it.")
-        }
+        .calendarDeletionConfirmation(planner: planner)
         .navigationTitle("Plan activity")
         .task {
-            await planner.load()
-            do {
-                try await planner.proposeRoutinePauseIfNeeded(in: DateInterval(start: start, end: end))
-            } catch {
-                planner.message = "Could not check the selected dates for routine disruption."
-            }
-            activityMatches = await planner.loadActivityMatches()
-            resolveActivityMatches()
+            await loadCalendarPlanner()
         }
         .onChange(of: planner.plans) { resolveActivityMatches() }
         .onChange(of: importedActivities) { resolveActivityMatches() }
         .onChange(of: activityMatches) { _, matches in Task { await planner.saveMatches(matches) } }
-    }
-
-    private var calendarsSection: some View {
-        Section("Calendars") {
-            Button("Connect calendars") {
-                Task { await planner.connect(availability: DateInterval(start: start, end: end)) }
-            }
-            .accessibilityIdentifier(AccessibilityID.calendarConnect)
-            ForEach(planner.calendars) { calendar in
-                Toggle(calendar.title, isOn: selectionBinding(for: calendar.id))
-            }
-            if !planner.writableCalendars.isEmpty {
-                Picker("Target calendar for Bio-Coach events", selection: $planner.targetCalendarId) {
-                    Text("Local only (no export)").tag(String?.none)
-                    ForEach(planner.writableCalendars) { calendar in
-                        Text(calendar.title).tag(Optional(calendar.id))
-                    }
-                }
-                .accessibilityIdentifier(AccessibilityID.calendarTarget)
-            }
-            if planner.canUndoStarterWeek, let starterWeek {
-                Button("Undo starter-week calendar reservations", role: .destructive) {
-                    Task { await planner.undoStarterWeek(starterWeek) }
-                }
-                .accessibilityIdentifier(AccessibilityID.calendarUndoStarterWeek)
-            }
-            if planner.canRetryStarterWeek, let starterWeek, let calendarId = planner.targetCalendarId {
-                Button("Retry starter-week reservations") {
-                    Task { await planner.reserveStarterWeek(starterWeek, in: calendarId) }
-                }
-                .accessibilityIdentifier(AccessibilityID.calendarRetryStarterWeek)
-            }
-            Text(planner.message)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier(AccessibilityID.calendarStatus)
-        }
-    }
-
-    private func selectionBinding(for calendarId: String) -> Binding<Bool> {
-        Binding(
-            get: { planner.selected.contains(calendarId) },
-            set: { isSelected in
-                if isSelected {
-                    planner.selected.insert(calendarId)
-                } else {
-                    planner.selected.remove(calendarId)
-                }
-                planner.clearSuggestion()
-            }
-        )
-    }
-}
-
-private extension CalendarPlanView {
-    func resolveActivityMatches() {
-        let manualConfirmations = activityMatches.filter { $0.source == .manualEntry }
-        let importedMatches = PlannedActivityMatcher().resolve(
-            plans: planner.plans,
-            activities: importedActivities,
-            existingMatches: activityMatches.filter { match in
-                if case .matched = match.outcome {
-                    return true
-                }
-                return false
-            }
-        )
-        activityMatches = importedMatches + manualConfirmations.filter { confirmation in
-            planner.plans.contains(where: { $0.id == confirmation.activityID })
-        }
     }
 }
 

@@ -35,10 +35,12 @@ extension BioCoachIOSApp {
                     )
                     .environmentObject(CoachingTrialController())
                 }
-            case .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
-                 .intakeSourcesMissing, .intakeSourcesDenied:
-                intakeScenarioContent(launchScenario)
-                    .environmentObject(CoachingTrialController())
+            #if DEBUG
+                case .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
+                     .intakeSourcesMissing, .intakeSourcesDenied:
+                    intakeScenarioContent(launchScenario)
+                        .environmentObject(CoachingTrialController())
+            #endif
             default:
                 rootContent()
                     .environmentObject(CoachingTrialController())

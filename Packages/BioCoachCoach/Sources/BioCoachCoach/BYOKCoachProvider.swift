@@ -58,13 +58,17 @@ public enum BYOKPlatform: String, CaseIterable, Sendable {
     }
 }
 
-public struct BYOKCoachProvider: CoachProviderProtocol {
+public struct BYOKCoachProvider: CoachProviderProtocol, ExerciseGenerationProviderProtocol {
     public var backendKind: CoachBackendKind {
         platform.backendKind
     }
 
     public var dataCategories: Set<CoachDataCategory> {
         [.scoreBands]
+    }
+
+    public var exerciseDataCategories: Set<CoachDataCategory> {
+        [.trainingContext]
     }
 
     private let platform: BYOKPlatform
@@ -93,12 +97,38 @@ public struct BYOKCoachProvider: CoachProviderProtocol {
         let text = try platform.responseText(from: result.body)
         return try JSONDecoder().decode(CoachingBriefResponse.self, from: Data(text.utf8))
     }
+
+    public func generateExercise(request: ExerciseGenerationRequest) async throws
+        -> ExerciseGenerationProposal
+    {
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { throw BYOKCoachError.missingKey }
+        guard !key.contains(where: \.isNewline), let url = URL(string: platform.endpoint) else {
+            throw BYOKCoachError.invalidEndpoint
+        }
+        let context = [
+            "Stimulus: \(request.stimulus.rawValue)",
+            "Available equipment: \(request.availableEquipment.joined(separator: ", "))",
+        ].joined(separator: "\n")
+        let result = try await transport.send(CoachHTTPRequest(
+            url: url,
+            headers: platform.headers(apiKey: key),
+            body: platform.exerciseRequestBody(context: context)
+        ))
+        guard (200 ..< 300).contains(result.statusCode) else { throw BYOKCoachError.requestFailed }
+        let text = try platform.responseText(from: result.body)
+        return try JSONDecoder().decode(ExerciseGenerationProposal.self, from: Data(text.utf8))
+    }
 }
 
-public struct OpenAICoachProvider: CoachProviderProtocol {
+public struct OpenAICoachProvider: CoachProviderProtocol, ExerciseGenerationProviderProtocol {
     public let backendKind = CoachBackendKind.byokOpenAI
     public var dataCategories: Set<CoachDataCategory> {
         provider.dataCategories
+    }
+
+    public var exerciseDataCategories: Set<CoachDataCategory> {
+        provider.exerciseDataCategories
     }
 
     private let provider: BYOKCoachProvider
@@ -109,5 +139,11 @@ public struct OpenAICoachProvider: CoachProviderProtocol {
 
     public func generateDailyBrief(request: CoachingBriefRequest) async throws -> CoachingBriefResponse {
         try await provider.generateDailyBrief(request: request)
+    }
+
+    public func generateExercise(request: ExerciseGenerationRequest) async throws
+        -> ExerciseGenerationProposal
+    {
+        try await provider.generateExercise(request: request)
     }
 }

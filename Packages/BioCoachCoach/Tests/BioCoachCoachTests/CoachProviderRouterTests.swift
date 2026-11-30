@@ -30,6 +30,44 @@ private struct RouterTestProvider: CoachProviderProtocol {
     }
 }
 
+private struct ExerciseRouterTestProvider: ExerciseGenerationProviderProtocol {
+    let backendKind: CoachBackendKind
+    let proposal: ExerciseGenerationProposal
+    let shouldFail: Bool
+
+    var exerciseDataCategories: Set<CoachDataCategory> {
+        [.trainingContext]
+    }
+
+    func generateExercise(request: ExerciseGenerationRequest) async throws -> ExerciseGenerationProposal {
+        if shouldFail {
+            throw BYOKCoachError.requestFailed
+        }
+        return proposal
+    }
+}
+
+private func routeExercise(
+    provider: ExerciseRouterTestProvider,
+    request: ExerciseGenerationRequest,
+    allowedCategories: Set<CoachDataCategory>
+) async -> ExerciseGenerationOutcome {
+    await CoachProviderRouter().generateExercise(
+        request: request,
+        selected: provider,
+        alternatives: [],
+        policy: CoachRoutingPolicy(
+            estimatedMaximumCost: 0.01,
+            authorizations: [CoachProviderAuthorization(
+                backendKind: .byokOpenAI,
+                allowedCategories: allowedCategories,
+                maximumRequestCost: 0.02,
+                approvedAsFallback: false
+            )]
+        )
+    )
+}
+
 @Suite("Coach provider routing")
 struct CoachProviderRouterTests {
     private let request = CoachingBriefRequest(
@@ -189,6 +227,68 @@ struct CoachProviderRouterTests {
 
         #expect(outcome.backendKind == nil)
         #expect(outcome.response.headline == "Make time for movement")
+    }
+
+    @Test("AC-1 generates only with training-context permission and rejects unsuitable provider output")
+    func exerciseGenerationRequiresPermissionAndValidFit() async {
+        let request = ExerciseGenerationRequest(stimulus: .pull, availableEquipment: ["Resistance band"])
+        let proposal = ExerciseGenerationProposal(
+            name: "Single-arm band row",
+            primaryMuscle: "Back",
+            secondaryMuscles: ["Biceps"],
+            equipment: ["Resistance band"],
+            cues: ["Pull elbow toward hip"],
+            stimulus: .pull,
+            loadType: .externalLoad,
+            loadEntry: .perSide,
+            loadIncrementKg: 1.25
+        )
+        let provider = ExerciseRouterTestProvider(
+            backendKind: .byokOpenAI,
+            proposal: proposal,
+            shouldFail: false
+        )
+        let denied = await routeExercise(
+            provider: provider,
+            request: request,
+            allowedCategories: [.scoreBands]
+        )
+        let allowed = await routeExercise(
+            provider: provider,
+            request: request,
+            allowedCategories: [.trainingContext]
+        )
+
+        #expect(denied.proposal == nil)
+        #expect(allowed.proposal == proposal)
+        #expect(allowed.proposal?.isSuitable(for: request) == true)
+    }
+
+    @Test("AC-1 demo verification honors preferred sources and omits unverified links")
+    func verifiedDemoSourcePriority() async {
+        let candidate = ExerciseDemoCandidate(
+            exerciseName: "Single-arm band row",
+            youtubeURL: "https://youtu.be/abc123",
+            source: "Coach A"
+        )
+        let verifier = FixtureExerciseDemoVerifier(evidence: [
+            .init(exerciseID: "row-1", source: "Coach A", youtubeURL: "https://youtu.be/abc123"),
+            .init(exerciseID: "row-1", source: "Coach B", youtubeURL: "https://youtube.com/watch?v=other"),
+        ])
+
+        let preferred = await verifier.verifiedDemoURL(
+            for: "row-1",
+            candidates: [candidate],
+            preferredSources: ["Coach B", "Coach A"]
+        )
+        let mismatched = await verifier.verifiedDemoURL(
+            for: "different-exercise",
+            candidates: [candidate],
+            preferredSources: ["Coach A"]
+        )
+
+        #expect(preferred == "https://youtube.com/watch?v=other")
+        #expect(mismatched == nil)
     }
 
     @Test("AC-1 stores revocable authorization independently for each provider")

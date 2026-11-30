@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests.",
+  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests. Exercise generation uses explicit training-context provider permission, local catalog autosave, stable exercise identities, and synthetic demo verification fixtures.",
   "requiredBaselineStates": [
     "empty",
     "populated",
@@ -78,7 +78,8 @@
         "biocoach.planChange.earlier",
         "biocoach.today.recoveryActions",
         "biocoach.today.recoveryOpen",
-        "biocoach.today.recoverySkip"
+        "biocoach.today.recoverySkip",
+        "biocoach.byok.trainingContextPermission"
       ],
       "interactiveIDs": [
         "biocoach.root.coachButton",
@@ -698,7 +699,23 @@
         "biocoach.training.publicSearchBrowser",
         "biocoach.training.venueBookingLink",
         "biocoach.training.venueBookingStatus",
-        "biocoach.training.confirmVenueBookingButton"
+        "biocoach.training.confirmVenueBookingButton",
+        "biocoach.training.exerciseCreateButton",
+        "biocoach.training.exerciseDefinitionName",
+        "biocoach.training.exercisePrimaryMuscle",
+        "biocoach.training.exerciseSecondaryMuscles",
+        "biocoach.training.exerciseEquipment",
+        "biocoach.training.exerciseCues",
+        "biocoach.training.exercisePreferredSources",
+        "biocoach.training.exerciseVerifiedDemo",
+        "biocoach.training.exerciseSuggestionStatus",
+        "biocoach.training.exerciseGenerateButton",
+        "biocoach.training.exerciseSaveButton",
+        "biocoach.training.exerciseSkipButton",
+        "biocoach.training.exerciseUseButton",
+        "biocoach.training.exerciseEditButton",
+        "biocoach.training.exerciseDetails",
+        "biocoach.training.exerciseCalibration"
       ],
       "interactiveIDs": [
         "biocoach.training.startButton",
@@ -748,7 +765,13 @@
         "biocoach.training.evidenceEligibilityPicker",
         "biocoach.training.removeMembershipEvidenceButton",
         "biocoach.training.bookingActivityPicker",
-        "biocoach.training.confirmVenueBookingButton"
+        "biocoach.training.confirmVenueBookingButton",
+        "biocoach.training.exerciseCreateButton",
+        "biocoach.training.exerciseGenerateButton",
+        "biocoach.training.exerciseSaveButton",
+        "biocoach.training.exerciseSkipButton",
+        "biocoach.training.exerciseUseButton",
+        "biocoach.training.exerciseEditButton"
       ],
       "states": [
         {
@@ -869,7 +892,8 @@
             "biocoach.training.venuePicker",
             "biocoach.training.membershipVisitConfirmation",
             "biocoach.training.venueEquipmentSummary",
-            "biocoach.training.machinePicker"
+            "biocoach.training.machinePicker",
+            "biocoach.training.exerciseCreateButton"
           ],
           "expectation": "A trial session records its selected venue, shows configured equipment, and asks for explicit membership coverage confirmation."
         },
@@ -1564,7 +1588,9 @@
           "expectedVisible": [
             "biocoach.training.machinePicker",
             "biocoach.training.machineAlternative",
-            "biocoach.training.machineShowMore"
+            "biocoach.training.machineShowMore",
+            "biocoach.training.exerciseUseButton",
+            "biocoach.training.exerciseEditButton"
           ],
           "expectation": "A venue machine can be selected for a separately calibrated history; occupied-machine alternatives are ranked and reveal additional results on demand."
         },
@@ -1577,6 +1603,46 @@
             "biocoach.training.machinePicker"
           ],
           "expectation": "After three repeated choices at one venue, the learned swap explains its scope and can be undone."
+        },
+        {
+          "id": "exerciseEditor",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.exerciseDefinitionName",
+            "biocoach.training.exercisePrimaryMuscle",
+            "biocoach.training.exerciseSecondaryMuscles",
+            "biocoach.training.exerciseEquipment",
+            "biocoach.training.exerciseCues",
+            "biocoach.training.exercisePreferredSources",
+            "biocoach.training.exerciseGenerateButton",
+            "biocoach.training.exerciseSaveButton",
+            "biocoach.training.exerciseSkipButton",
+            "biocoach.training.exerciseGenerateButton"
+          ],
+          "expectation": "The user can request a structured suggestion through an approved coach, edit the complete metadata, enter manually when offline, or skip back to the workout."
+        },
+        {
+          "id": "exerciseSuggestionSaved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.exerciseDefinitionName",
+            "biocoach.training.exerciseCues",
+            "biocoach.training.exerciseSuggestionStatus",
+            "biocoach.training.exerciseSaveButton",
+            "biocoach.training.exerciseSkipButton"
+          ],
+          "expectation": "A valid synthetic provider result is validated for stimulus and available equipment, autosaved locally, and shown with cues, load details, calibration, and only a matching verified demo when fixture evidence exists."
+        },
+        {
+          "id": "exerciseSelected",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.exerciseField",
+            "biocoach.training.exerciseDetails",
+            "biocoach.training.exerciseCalibration",
+            "biocoach.training.exerciseEditButton"
+          ],
+          "expectation": "Using or editing a saved exercise preserves its stable identity so logged set history remains attached after a rename."
         }
       ],
       "transitions": [
@@ -2915,6 +2981,69 @@
           "from": "machineDefaultUndo",
           "action": "tap:biocoach.training.machinePicker",
           "to": "machineAlternatives",
+          "isReverseState": false
+        },
+        {
+          "id": "create-exercise-when-no-suitable-swap-exists",
+          "from": "activeWithVenue",
+          "action": "tap:biocoach.training.exerciseCreateButton",
+          "to": "exerciseEditor",
+          "isReverseState": false
+        },
+        {
+          "id": "generate-validated-exercise-suggestion",
+          "from": "exerciseEditor",
+          "action": "tap:biocoach.training.exerciseGenerateButton",
+          "to": "exerciseSuggestionSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "save-edited-exercise-to-workout",
+          "from": "exerciseSuggestionSaved",
+          "action": "tap:biocoach.training.exerciseSaveButton",
+          "to": "exerciseSelected",
+          "isReverseState": false
+        },
+        {
+          "id": "skip-exercise-suggestion",
+          "from": "exerciseSuggestionSaved",
+          "action": "tap:biocoach.training.exerciseSkipButton",
+          "to": "activeWithVenue",
+          "isReverseState": true
+        },
+        {
+          "id": "edit-saved-exercise",
+          "from": "exerciseSelected",
+          "action": "tap:biocoach.training.exerciseEditButton",
+          "to": "exerciseEditor",
+          "isReverseState": false
+        },
+        {
+          "id": "save-manual-exercise",
+          "from": "exerciseEditor",
+          "action": "tap:biocoach.training.exerciseSaveButton",
+          "to": "exerciseSelected",
+          "isReverseState": false
+        },
+        {
+          "id": "skip-exercise-editor",
+          "from": "exerciseEditor",
+          "action": "tap:biocoach.training.exerciseSkipButton",
+          "to": "activeWithVenue",
+          "isReverseState": true
+        },
+        {
+          "id": "use-saved-exercise-from-catalog",
+          "from": "machineAlternatives",
+          "action": "tap:biocoach.training.exerciseUseButton",
+          "to": "exerciseSelected",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-saved-exercise-from-catalog",
+          "from": "machineAlternatives",
+          "action": "tap:biocoach.training.exerciseEditButton",
+          "to": "exerciseEditor",
           "isReverseState": false
         }
       ]

@@ -1,3 +1,4 @@
+import BioCoachCoach
 import BioCoachDomain
 import BioCoachPersistence
 import BioCoachSync
@@ -23,6 +24,7 @@ final class TrainingSessionStore: ObservableObject {
     let coordinator: TrainingSessionCoordinator
     private let deletionCoordinator: WorkoutHistoryDeletionCoordinator
     private let healthWorkoutDeleter: any HealthWorkoutDeletionSourceProtocol
+    let demoVerifier: any ExerciseDemoVerificationProtocol
     @Published private(set) var pendingWorkoutDeletionIDs: Set<UUID> = []
 
     init(
@@ -31,7 +33,8 @@ final class TrainingSessionStore: ObservableObject {
         planRepository: (any TrainingPlanRepositoryProtocol)? = nil,
         draftRepository: (any TrainingDraftRepositoryProtocol)? = nil,
         deletionTombstones: (any WorkoutDeletionTombstoneStoreProtocol)? = nil,
-        healthWorkoutDeleter: (any HealthWorkoutDeletionSourceProtocol)? = nil
+        healthWorkoutDeleter: (any HealthWorkoutDeletionSourceProtocol)? = nil,
+        demoVerifier: any ExerciseDemoVerificationProtocol = FixtureExerciseDemoVerifier(evidence: [])
     ) {
         let resolvedRepo = Self.resolveWorkoutRepository(scenario: scenario, override: repository)
         let resolvedPlanRepo = Self.resolvePlanRepository(scenario: scenario, override: planRepository)
@@ -56,6 +59,7 @@ final class TrainingSessionStore: ObservableObject {
             draftRepository: resolvedDraftRepo
         )
         self.healthWorkoutDeleter = resolvedHealthDeleter
+        self.demoVerifier = demoVerifier
         deletionCoordinator = WorkoutHistoryDeletionCoordinator(
             sessions: resolvedRepo,
             tombstones: resolvedTombstones
@@ -220,10 +224,6 @@ final class TrainingSessionStore: ObservableObject {
                 )
             }
         }
-    }
-
-    func updateVenuePreferences(_ preferences: TrainingVenuePreferences) async {
-        await coordinator.updateVenuePreferences(preferences)
     }
 
     func updateDraftVenue(_ venueID: String?) {

@@ -2,7 +2,7 @@ import BioCoachCoach
 import Foundation
 import SwiftUI
 
-private struct BYOKURLSessionTransport: CoachHTTPTransport {
+struct BYOKURLSessionTransport: CoachHTTPTransport {
     func send(_ request: CoachHTTPRequest) async throws -> CoachHTTPResponse {
         guard BYOKPlatform.allCases.contains(where: { $0.endpoint == request.url.absoluteString }) else {
             throw BYOKCoachError.invalidEndpoint
@@ -46,6 +46,7 @@ struct BYOKView: View {
     @State private var platform = BYOKPlatform.openAI
     @State private var authorization: CoachProviderAuthorization?
     @State private var sharesScoreBands = false
+    @State private var sharesTrainingContext = false
     @State private var approvesFallback = false
     @State private var maximumRequestCost = ""
     @State private var estimatedMaximumCost = ""
@@ -63,7 +64,7 @@ struct BYOKView: View {
                     }
                 }
                 Text(
-                    "Your key is stored in Keychain. A request sends only low, medium, or high score buckets "
+                    "Your key is stored in Keychain. Requests send only the information you approve below "
                         + "to \(platform.displayName) and may incur provider charges."
                 )
                 SecureField("API key", text: $key).textInputAutocapitalization(.never)
@@ -77,14 +78,21 @@ struct BYOKView: View {
             Section("Sharing and budget") {
                 Toggle("Share score bands with this provider", isOn: $sharesScoreBands)
                     .accessibilityIdentifier(AccessibilityID.byokScorePermission)
+                Toggle("Share training stimulus and equipment", isOn: $sharesTrainingContext)
+                    .accessibilityIdentifier(AccessibilityID.byokTrainingContextPermission)
+                Text("Exercise suggestions send only the requested movement and available equipment.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 Toggle("Approve this provider as a fallback", isOn: $approvesFallback)
-                    .disabled(!sharesScoreBands)
+                    .disabled(!sharesScoreBands && !sharesTrainingContext)
                     .accessibilityIdentifier(AccessibilityID.byokFallbackPermission)
                 TextField("Maximum cost per request (USD)", text: $maximumRequestCost)
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier(AccessibilityID.byokMaximumCost)
-                Button(sharesScoreBands ? "Save Permission" : "Revoke Permission") { run(saveAuthorization) }
-                    .accessibilityIdentifier(AccessibilityID.byokSavePermission)
+                Button(sharesScoreBands || sharesTrainingContext ? "Save Permission" : "Revoke Permission") {
+                    run(saveAuthorization)
+                }
+                .accessibilityIdentifier(AccessibilityID.byokSavePermission)
                 TextField("Estimated maximum cost for this request (USD)", text: $estimatedMaximumCost)
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier(AccessibilityID.byokRequestEstimate)
@@ -213,12 +221,14 @@ struct BYOKView: View {
             let grant = try await authorizationStore.authorization(for: platform.backendKind)
             authorization = grant
             sharesScoreBands = grant?.allowedCategories.contains(.scoreBands) == true
+            sharesTrainingContext = grant?.allowedCategories.contains(.trainingContext) == true
             approvesFallback = grant?.approvedAsFallback == true
             maximumRequestCost = grant
                 .map { NSDecimalNumber(decimal: $0.maximumRequestCost).stringValue } ?? ""
         } catch {
             authorization = nil
             sharesScoreBands = false
+            sharesTrainingContext = false
             approvesFallback = false
             maximumRequestCost = ""
             status = "Could not read this provider's permission."
@@ -227,7 +237,7 @@ struct BYOKView: View {
 
     private func saveAuthorization() async {
         do {
-            guard sharesScoreBands else {
+            guard sharesScoreBands || sharesTrainingContext else {
                 try await authorizationStore.revoke(for: platform.backendKind)
                 authorization = nil
                 approvesFallback = false
@@ -240,13 +250,16 @@ struct BYOKView: View {
             }
             let grant = CoachProviderAuthorization(
                 backendKind: platform.backendKind,
-                allowedCategories: [.scoreBands],
+                allowedCategories: Set([
+                    sharesScoreBands ? CoachDataCategory.scoreBands : nil,
+                    sharesTrainingContext ? CoachDataCategory.trainingContext : nil,
+                ].compactMap(\.self)),
                 maximumRequestCost: cost,
                 approvedAsFallback: approvesFallback
             )
             try await authorizationStore.save(grant)
             authorization = grant
-            status = "Provider permission saved for score bands."
+            status = "Provider sharing permission saved."
         } catch {
             status = "Could not save this provider's permission."
         }

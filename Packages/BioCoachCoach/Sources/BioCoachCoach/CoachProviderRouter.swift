@@ -7,6 +7,7 @@ public enum CoachDataCategory: String, Codable, Hashable, Sendable {
     case goalNotes
     case gymROI
     case progressPhotos
+    case trainingContext
 }
 
 /// A revocable, provider-specific grant and per-request spending ceiling.
@@ -131,6 +132,59 @@ public struct CoachProviderRouter: Sendable {
             }
             return localOutcome(for: request)
         }
+    }
+
+    /// Routes exercise creation through the same per-provider grant, fallback approval, and budget rules.
+    /// A provider result is returned only when its structure fits the requested stimulus and equipment.
+    public func generateExercise(
+        request: ExerciseGenerationRequest,
+        selected: any ExerciseGenerationProviderProtocol,
+        alternatives: [any ExerciseGenerationProviderProtocol],
+        policy: CoachRoutingPolicy
+    ) async -> ExerciseGenerationOutcome {
+        guard
+            let selectedAuthorization = authorization(for: selected.backendKind, in: policy.authorizations),
+            selectedAuthorization.covers(
+                categories: selected.exerciseDataCategories,
+                estimatedCost: policy.estimatedMaximumCost,
+                requiresFallbackApproval: false
+            )
+        else {
+            return ExerciseGenerationOutcome(backendKind: nil, proposal: nil)
+        }
+
+        do {
+            let proposal = try await selected.generateExercise(request: request)
+            if proposal.isSuitable(for: request) {
+                return ExerciseGenerationOutcome(backendKind: selected.backendKind, proposal: proposal)
+            }
+        } catch {
+            // A failed or unsuitable provider leaves the offline manual-entry path available.
+        }
+
+        for alternative in alternatives where alternative.backendKind != selected.backendKind {
+            guard
+                let fallbackAuthorization = authorization(
+                    for: alternative.backendKind,
+                    in: policy.authorizations
+                ),
+                fallbackAuthorization.covers(
+                    categories: alternative.exerciseDataCategories,
+                    estimatedCost: policy.estimatedMaximumCost,
+                    requiresFallbackApproval: true
+                ),
+                alternative.exerciseDataCategories.isSubset(of: selected.exerciseDataCategories)
+            else { continue }
+            do {
+                let proposal = try await alternative.generateExercise(request: request)
+                if proposal.isSuitable(for: request) {
+                    return ExerciseGenerationOutcome(backendKind: alternative.backendKind, proposal: proposal)
+                }
+            } catch {
+                continue
+            }
+        }
+        return ExerciseGenerationOutcome(backendKind: nil, proposal: nil)
     }
 
     private func authorization(

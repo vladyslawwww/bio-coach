@@ -49,6 +49,21 @@ private actor ControlledTrainingPlanRepository: TrainingPlanRepositoryProtocol {
     }
 }
 
+private func savedBandRowExercise() -> TrainingExerciseDefinition {
+    TrainingExerciseDefinition(
+        id: "saved-band-row",
+        name: "One-arm band row",
+        primaryMuscle: "Back",
+        secondaryMuscles: ["Biceps"],
+        equipment: ["cables"],
+        cues: ["Pull elbow toward hip"],
+        stimulus: .pull,
+        loadType: .externalLoad,
+        loadEntry: .perSide,
+        loadIncrementKg: 1.25
+    )
+}
+
 @Suite("Training session coordinator ROI, persistence, and load coordination")
 @MainActor
 struct TrainingCoordinatorPersistenceTests {
@@ -122,7 +137,9 @@ struct TrainingCoordinatorPersistenceTests {
             defaultVenueID: "usual",
             explorationFrequencySessions: 3,
             suggestsTrials: true,
-            adaptsToVenueEquipment: true
+            adaptsToVenueEquipment: true,
+            exerciseLibrary: [savedBandRowExercise()],
+            preferredDemoSources: ["Coach A", "Coach B"]
         )
     }
 

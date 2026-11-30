@@ -105,6 +105,10 @@ public struct TrainingVenuePreferences: Codable, Equatable, Sendable {
     public var explorationFrequencySessions: Int
     public var suggestsTrials: Bool
     public var adaptsToVenueEquipment: Bool
+    /// Reusable locally saved exercises; optional for older preference snapshots.
+    public var exerciseLibrary: [TrainingExerciseDefinition]?
+    /// User-ranked public demo channels; no link is shown unless its exercise match is verified.
+    public var preferredDemoSources: [String]?
 
     public init(
         memberships: [GymMembershipProfile] = [],
@@ -113,7 +117,9 @@ public struct TrainingVenuePreferences: Codable, Equatable, Sendable {
         defaultVenueID: String? = nil,
         explorationFrequencySessions: Int = 0,
         suggestsTrials: Bool = false,
-        adaptsToVenueEquipment: Bool = true
+        adaptsToVenueEquipment: Bool = true,
+        exerciseLibrary: [TrainingExerciseDefinition]? = nil,
+        preferredDemoSources: [String]? = nil
     ) {
         self.memberships = memberships
         self.venues = venues
@@ -122,6 +128,8 @@ public struct TrainingVenuePreferences: Codable, Equatable, Sendable {
         self.explorationFrequencySessions = max(0, explorationFrequencySessions)
         self.suggestsTrials = suggestsTrials
         self.adaptsToVenueEquipment = adaptsToVenueEquipment
+        self.exerciseLibrary = exerciseLibrary
+        self.preferredDemoSources = preferredDemoSources
     }
 
     /// Returns an optional exploration suggestion without mutating the configured default.

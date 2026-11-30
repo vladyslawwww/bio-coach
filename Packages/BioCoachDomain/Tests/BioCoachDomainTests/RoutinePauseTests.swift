@@ -4,6 +4,19 @@ import Testing
 
 @Suite("Calendar routine pause proposals")
 struct RoutinePauseTests {
+    @Test("A zero-duration pause cannot be proposed")
+    func rejectsEmptyPause() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(throws: DomainValidationError.invalidRoutinePauseRange) {
+            try RoutinePauseProposal(
+                startDate: start,
+                endDate: start,
+                reason: "Holiday",
+                calendarEventIDs: []
+            )
+        }
+    }
+
     @Test("AC-1: A holiday event creates an unconfirmed range suggestion")
     func holidayEventSuggestsButDoesNotApplyPause() throws {
         let start = Date(timeIntervalSince1970: 1_800_000_000)

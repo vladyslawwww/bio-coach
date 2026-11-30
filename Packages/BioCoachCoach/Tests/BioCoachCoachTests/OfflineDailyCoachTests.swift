@@ -103,7 +103,7 @@ struct OfflineDailyCoachTests {
         let missing = coach.brief(scores: scores)
         let corrected = coach.brief(
             scores: scores,
-            sleep: SleepRecord(durationHours: 7.8, bedtimeHour24: 22.5)
+            sleep: SleepRecord(durationHours: 7.5, bedtimeHour24: 22.5)
         )
 
         #expect(missing.headline != "Protect your next wind-down")

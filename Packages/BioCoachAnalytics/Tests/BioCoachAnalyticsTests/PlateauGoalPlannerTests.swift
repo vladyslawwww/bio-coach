@@ -34,6 +34,12 @@ struct PlateauGoalPlannerTests {
         #expect(declining.proposal == nil)
     }
 
+    @Test("A strength trend exactly at the plateau tolerance remains eligible")
+    func includesTrendAtTolerance() {
+        let boundary = review(values: [100, 101, 101, 102, 102, 103], completed: 8, planned: 8, score: 70)
+        #expect(boundary.proposal != nil)
+    }
+
     @Test("AC-1 proposes bounded milestones and approval rejects stale history")
     func proposesWithoutChangingActiveStrategyUntilCurrentApproval() {
         let review = review(

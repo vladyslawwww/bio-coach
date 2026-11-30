@@ -64,6 +64,20 @@ struct CoachIntakeParserTests {
         #expect(parsed.clarification == nil)
     }
 
+    @Test("The parser accepts its maximum water-log quantity")
+    func parsesWaterQuantityAtLimit() {
+        let parsed = CoachIntakeParser.parse(
+            "I logged 20000 ml water",
+            waterRoutine: nil,
+            supplementSchedule: nil,
+            locale: Locale(identifier: "en_US"),
+            now: Date(timeIntervalSince1970: 1_760_000_000)
+        )
+
+        #expect(parsed.customWaterAmountMillilitres == 20000)
+        #expect(parsed.clarification == nil)
+    }
+
     @Test("AC-1: an unclear explicit date is the only requested clarification")
     func asksOnlyForUnclearDate() {
         let parsed = CoachIntakeParser.parse(

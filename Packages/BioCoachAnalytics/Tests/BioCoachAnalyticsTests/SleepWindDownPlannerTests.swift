@@ -3,6 +3,20 @@ import BioCoachDomain
 import Foundation
 import Testing
 
+@Test("Wind-down cannot move a walk into a slot occupied by another commitment")
+func doesNotMoveWalkIntoOccupiedWindow() {
+    let start = Date(timeIntervalSince1970: 1_760_000_000)
+    let windDown = DateInterval(start: start + 12 * 3600, duration: 1800)
+    let existing = PlannedActivityBlock(activityKind: .custom, startDate: start, endDate: windDown.start)
+    let walk = PlannedActivityBlock(activityKind: .walk, startDate: windDown.start, endDate: windDown.end)
+
+    #expect(SleepWindDownPlanner().plan(
+        sleep: SleepRecord(durationHours: 5.5, bedtimeHour24: 22),
+        windDown: windDown,
+        activities: [existing, walk]
+    ) == nil)
+}
+
 @Test("AC-1: Missing or corrected sleep evidence does not create a recovery change")
 func sleepWindDownRequiresCurrentShortNightEvidence() {
     let planner = SleepWindDownPlanner()

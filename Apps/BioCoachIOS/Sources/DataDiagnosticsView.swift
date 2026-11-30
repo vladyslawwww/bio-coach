@@ -14,27 +14,27 @@ private struct HealthDataDiagnosticsPayload: Codable {
 struct DataDiagnosticsView: View {
     let store: HealthStore
     let workouts: [WorkoutSession]
-    @Environment(\.dismiss) private var dismiss
-    @State private var isRefreshing = false
+    @Environment(\.dismiss) var dismiss
+    @State var isRefreshing = false
     @AppStorage(RecoveryReminderNotificationController.discreetPreviewPreferenceKey)
-    private var discreetRecoveryPreviews = false
+    var discreetRecoveryPreviews = false
     @AppStorage(RecoveryReminderNotificationController.enabledPreferenceKey)
-    private var recoveryRemindersEnabled = false
+    var recoveryRemindersEnabled = false
     @AppStorage(RecoveryReminderNotificationController.quietStartPreferenceKey)
-    private var quietStartHour = 22
+    var quietStartHour = 22
     @AppStorage(RecoveryReminderNotificationController.quietEndPreferenceKey)
-    private var quietEndHour = 7
-    @State private var reminderSettingsMessage: String?
+    var quietEndHour = 7
+    @State var reminderSettingsMessage: String?
 
-    private var appleHealthSnapshots: [DailyHealthSnapshot] {
+    var appleHealthSnapshots: [DailyHealthSnapshot] {
         Array(store.importedByDayId.values).sorted { $0.day < $1.day }
     }
 
-    private var fitatuSnapshots: [DailyHealthSnapshot] {
+    var fitatuSnapshots: [DailyHealthSnapshot] {
         store.csvSnapshots.sorted { $0.day < $1.day }
     }
 
-    private var workoutSessions: [WorkoutSession] {
+    var workoutSessions: [WorkoutSession] {
         workouts.sorted { $0.startedAt < $1.startedAt }
     }
 
@@ -74,33 +74,7 @@ struct DataDiagnosticsView: View {
                     )
                     .foregroundStyle(.secondary)
                 }
-                Section("Reminders") {
-                    Toggle("Same-day recovery reminders", isOn: $recoveryRemindersEnabled)
-                        .accessibilityIdentifier(AccessibilityID.recoveryRemindersEnabled)
-                        .onChange(of: recoveryRemindersEnabled) { _, enabled in
-                            Task { await updateReminderAuthorization(enabled: enabled) }
-                        }
-                    Picker("Quiet hours begin", selection: $quietStartHour) {
-                        ForEach(0 ..< 24, id: \.self) { hour in
-                            Text("\(hour):00").tag(hour)
-                        }
-                    }
-                    .accessibilityIdentifier(AccessibilityID.recoveryQuietStart)
-                    Picker("Quiet hours end", selection: $quietEndHour) {
-                        ForEach(0 ..< 24, id: \.self) { hour in
-                            Text("\(hour):00").tag(hour)
-                        }
-                    }
-                    .accessibilityIdentifier(AccessibilityID.recoveryQuietEnd)
-                    Toggle("Discreet recovery previews", isOn: $discreetRecoveryPreviews)
-                        .accessibilityIdentifier(AccessibilityID.recoveryDiscreetPreview)
-                    Text("Discreet previews hide action and health details on the Lock Screen.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if let reminderSettingsMessage {
-                        Text(reminderSettingsMessage).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
+                reminderSection
                 Section("Data Sources") {
                     LabeledContent("Apple Health authorization", value: store.authStatus.rawValue)
                     LabeledContent("Apple Health snapshots", value: "\(appleHealthSnapshots.count)")
@@ -108,26 +82,8 @@ struct DataDiagnosticsView: View {
                     LabeledContent("Merged daily snapshots", value: "\(store.snapshots.count)")
                     LabeledContent("Local Watch/manual workouts", value: "\(workouts.count)")
                 }
-                Section("Fitatu") {
-                    if store.csvSnapshots.isEmpty {
-                        Text("No Fitatu CSV import is stored.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(fitatuSnapshots, id: \.id) { snapshot in
-                            fitatuRow(snapshot)
-                        }
-                    }
-                }
-                Section("Apple Health") {
-                    if appleHealthSnapshots.isEmpty {
-                        Text("No Apple Health snapshots are loaded.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(appleHealthSnapshots, id: \.id) { snapshot in
-                            healthRow(snapshot)
-                        }
-                    }
-                }
+                fitatuSection
+                healthSection
                 Section("Workouts") {
                     if workouts.isEmpty {
                         Text("No local workout sessions are stored.")
@@ -184,7 +140,7 @@ struct DataDiagnosticsView: View {
     }
 
     @MainActor
-    private func updateReminderAuthorization(enabled: Bool) async {
+    func updateReminderAuthorization(enabled: Bool) async {
         guard enabled else {
             NotificationCenter.default.post(name: .bioCoachRecoveryReminderSettingsChanged, object: nil)
             return
@@ -204,7 +160,7 @@ struct DataDiagnosticsView: View {
         }
     }
 
-    private func fitatuRow(_ snapshot: DailyHealthSnapshot) -> some View {
+    func fitatuRow(_ snapshot: DailyHealthSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(snapshot.day.formatted(date: .abbreviated, time: .omitted))
                 .font(.headline)
@@ -221,7 +177,7 @@ struct DataDiagnosticsView: View {
         }
     }
 
-    private func healthRow(_ snapshot: DailyHealthSnapshot) -> some View {
+    func healthRow(_ snapshot: DailyHealthSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(snapshot.day.formatted(date: .abbreviated, time: .omitted))
                 .font(.headline)

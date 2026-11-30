@@ -77,71 +77,7 @@ final class HealthStore {
         syncDraftFromPersistedManual()
     }
 
-    var currentDayStart: Date {
-        calendar.startOfDay(for: now())
-    }
-
-    var currentDayId: String {
-        DailyHealthSnapshot.dayIdentifier(for: currentDayStart, calendar: calendar)
-    }
-
-    var todayManualRecord: DailyHealthSnapshot? {
-        manualByDayId[currentDayId]
-    }
-
-    var nutritionFlex: NutritionDailyTargetFlexAllocation? {
-        guard let nutritionAgreement else { return nil }
-        return NutritionTargetFlexPlanner.allocate(
-            agreement: nutritionAgreement,
-            snapshots: snapshots,
-            reviewedDayIDs: reviewedNutritionDayIDs,
-            lockedTargets: lockedNutritionTargets,
-            today: now(),
-            calendar: calendar
-        )
-    }
-
-    var todayNutritionTarget: NutritionDailyTarget? {
-        nutritionFlex?.targets[currentDayId]
-    }
-
-    var todayNutritionExplanation: String? {
-        guard let allocation = nutritionFlex else { return nil }
-        let remainder = allocation.unallocatedCaloriesKcal
-        let proteinRemainder = allocation.unallocatedProteinGrams
-        guard remainder != 0 || abs(proteinRemainder) > 0.01 else {
-            return allocation.explanations[currentDayId]
-        }
-        return "Within your approved daily bounds, \(abs(remainder)) kcal and " +
-            "\(Int(abs(proteinRemainder).rounded())) g protein remain unallocated this week."
-    }
-
-    var hasSavedManualCheckIn: Bool {
-        todayManualRecord != nil
-    }
-
-    var isShowingRetryBanner: Bool {
-        bannerMessage?.contains("Retry") == true
-    }
-
-    func isConnected(_ source: HealthSource) -> Bool {
-        sourceConnections.isConnected(source)
-    }
-
-    func isDisconnected(_ source: HealthSource) -> Bool {
-        sourceConnections.isDisconnected(source)
-    }
-
     /// Number of retained imported records for a source (not manual check-ins).
-    func retainedCount(for source: HealthSource) -> Int {
-        switch source {
-        case .appleHealth:
-            importedByDayId.count
-        case .fitatu:
-            csvSnapshots.count + fitatuHealthKitByDayId.count
-        }
-    }
-
     func saveCheckIn() async {
         let manualRecord = draft.makeManualSnapshot(id: currentDayId, day: currentDayStart)
         do {
@@ -194,65 +130,5 @@ final class HealthStore {
         } catch {
             bannerMessage = "Failed to restore check-in."
         }
-    }
-
-    func rebuildSnapshots() {
-        let combined = Array(importedByDayId.values) + Array(manualByDayId.values)
-        snapshots = HealthSnapshotMerger().merge(
-            combined + Array(fitatuHealthKitByDayId.values) + csvSnapshots,
-            excludingWorkoutIDs: deletedWorkoutIDs,
-            excludingAppleHealthWorkouts: !hasLoadedWorkoutDeletionTombstones
-        )
-        todaySnapshot = snapshots.first { $0.id == currentDayId }
-    }
-
-    func loadNutritionPlan() async {
-        guard let nutritionRepository else { return }
-        do {
-            nutritionAgreement = try await nutritionRepository.loadTargetAgreement()
-            reviewedNutritionDayIDs = try await nutritionRepository.reviewedDayIDs()
-            lockedNutritionTargets = try await nutritionRepository.lockedTargets()
-        } catch {
-            bannerMessage = "Could not load nutrition review settings."
-        }
-    }
-
-    func saveNutritionAgreement(_ agreement: NutritionTargetAgreement) async {
-        if let nutritionRepository {
-            do {
-                try await nutritionRepository.saveTargetAgreement(agreement)
-            } catch {
-                bannerMessage = "Could not save your weekly nutrition targets."
-                return
-            }
-        }
-        nutritionAgreement = agreement
-    }
-
-    func reviewTodayNutrition() async {
-        let target = todayNutritionTarget
-        if let nutritionRepository {
-            do {
-                reviewedNutritionDayIDs = try await nutritionRepository.reviewDay(
-                    id: currentDayId,
-                    target: target
-                )
-                if let target {
-                    lockedNutritionTargets[currentDayId] = target
-                }
-                return
-            } catch {
-                bannerMessage = "Could not save this nutrition review."
-                return
-            }
-        }
-        reviewedNutritionDayIDs.insert(currentDayId)
-        if let target {
-            lockedNutritionTargets[currentDayId] = target
-        }
-    }
-
-    func syncDraftFromPersistedManual() {
-        draft = HealthCheckInDraft(from: todayManualRecord)
     }
 }

@@ -4668,6 +4668,8 @@
         "biocoach.backup.equipmentPhotos",
         "biocoach.backup.export",
         "biocoach.backup.import",
+        "biocoach.backup.localPreview",
+        "biocoach.backup.importedPreview",
         "biocoach.backup.keepLocal",
         "biocoach.backup.useImported",
         "biocoach.backup.status",
@@ -5277,10 +5279,22 @@
           "scenario": null,
           "expectedVisible": [
             "biocoach.backup.close",
+            "biocoach.backup.localPreview",
+            "biocoach.backup.importedPreview",
             "biocoach.backup.keepLocal",
             "biocoach.backup.useImported"
           ],
           "expectation": "Unaffected records are already merged. A same-record divergence remains local until the user chooses which copy to keep."
+        },
+        {
+          "id": "portableBackupImportPaused",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.backup.close",
+            "biocoach.backup.import",
+            "biocoach.backup.error"
+          ],
+          "expectation": "A failed import keeps its source file for retry; restarting or choosing the same file again skips records already written."
         }
       ],
       "transitions": [
@@ -5876,8 +5890,36 @@
           "id": "select-portable-backup",
           "from": "portableBackupReady",
           "action": "tap:biocoach.backup.import",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "review-portable-backup-divergence",
+          "from": "portableBackupReady",
+          "action": "import:divergent-records",
           "to": "portableBackupConflicts",
           "isReverseState": false
+        },
+        {
+          "id": "portable-backup-import-error",
+          "from": "portableBackupReady",
+          "action": "import:interrupted-or-invalid-file",
+          "to": "portableBackupImportPaused",
+          "isReverseState": false
+        },
+        {
+          "id": "retry-portable-backup-import",
+          "from": "portableBackupImportPaused",
+          "action": "tap:biocoach.backup.import",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "close-portable-backup-import-paused",
+          "from": "portableBackupImportPaused",
+          "action": "tap:biocoach.backup.close",
+          "to": "empty",
+          "isReverseState": true
         },
         {
           "id": "keep-phone-backup-conflict",

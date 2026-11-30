@@ -26,7 +26,11 @@ extension PortableBackupRepository {
     }
 
     public func useImportedVersion(of record: PortableBackup.Record) async throws {
-        if record.category == .plans, !record.id.hasPrefix("starter-week:") {
+        if
+            record.category == .plans,
+            !record.id.hasPrefix("starter-week:"),
+            !record.id.hasPrefix("change:")
+        {
             try await replaceOverlappingPlans(with: record)
             return
         }
@@ -43,6 +47,7 @@ extension PortableBackupRepository {
         for imported in records where
             imported.category == .plans &&
             !imported.id.hasPrefix("starter-week:") &&
+            !imported.id.hasPrefix("change:") &&
             !resolvedIDs.contains(imported.id)
         {
             let plan = try decode(imported, as: PlannedActivityBlock.self)
@@ -57,14 +62,7 @@ extension PortableBackupRepository {
     private func replaceOverlappingPlans(with record: PortableBackup.Record) async throws {
         let imported = try decode(record, as: PlannedActivityBlock.self)
         guard imported.id.uuidString == record.id else { throw PortableBackupError.invalidRecord }
-        let savedPlans = try await plans.fetchAll()
-        for local in savedPlans where
-            local.id != imported.id && local.startDate < imported.endDate && local.endDate > imported
-                .startDate
-        {
-            try await plans.delete(id: local.id)
-        }
-        try await apply(record)
+        try await plans.replaceOverlapping(with: portablePlan(imported))
     }
 
     private func apply(_ record: PortableBackup.Record) async throws {
@@ -109,6 +107,10 @@ extension PortableBackupRepository {
             let snapshot = try decode(record, as: CoachPreferenceSnapshot.self)
             guard snapshot.revision == record.revision else { throw PortableBackupError.invalidRecord }
             try await coachPreferences.restore(snapshot)
+        case "measurement-schedule":
+            try await applyMeasurementSchedule(record)
+        case "venue-settings":
+            try await applyVenueSettings(record)
         default:
             if record.id.hasPrefix("supplement-schedule:") {
                 try await applySupplementSchedule(record)
@@ -118,6 +120,40 @@ extension PortableBackupRepository {
                 throw PortableBackupError.invalidRecord
             }
         }
+    }
+
+    private func applyMeasurementSchedule(_ record: PortableBackup.Record) async throws {
+        let portable = try decode(record, as: PortableMeasurementSchedule.self)
+        guard Set(portable.weekdays).count == portable.weekdays.count else {
+            throw PortableBackupError.invalidRecord
+        }
+        let validated: MeasurementCheckInSchedule
+        do {
+            validated = try MeasurementCheckInSchedule(
+                weekdays: Set(portable.weekdays),
+                minuteOfDay: portable.minuteOfDay,
+                includesProgressPhoto: portable.includesProgressPhoto
+            )
+        } catch {
+            throw PortableBackupError.invalidRecord
+        }
+        try await measurements.saveSchedule(validated)
+    }
+
+    private func applyVenueSettings(_ record: PortableBackup.Record) async throws {
+        let imported = try decode(record, as: PortableTrainingVenueSettings.self)
+        guard imported.explorationFrequencySessions >= 0 else {
+            throw PortableBackupError.invalidRecord
+        }
+        let snapshot = try await trainingPlan.load() ?? emptyTrainingPlan()
+        var preferences = snapshot.venuePreferences ?? TrainingVenuePreferences()
+        preferences.defaultMembershipID = imported.defaultMembershipID
+        preferences.defaultVenueID = imported.defaultVenueID
+        preferences.explorationFrequencySessions = imported.explorationFrequencySessions
+        preferences.suggestsTrials = imported.suggestsTrials
+        preferences.adaptsToVenueEquipment = imported.adaptsToVenueEquipment
+        preferences.preferredDemoSources = imported.preferredDemoSources
+        try await trainingPlan.save(copy(snapshot, venuePreferences: preferences))
     }
 
     private func applySupplementSchedule(_ record: PortableBackup.Record) async throws {
@@ -141,6 +177,28 @@ extension PortableBackupRepository {
             let week = try decode(record, as: StarterWeek.self)
             guard !profileID.isEmpty else { throw PortableBackupError.invalidRecord }
             try await starterWeeks.save(week, profileID: profileID)
+            return
+        }
+        if record.id.hasPrefix("change:") {
+            let change = try decode(record, as: ActivityPlanChange.self)
+            guard
+                record.id == "change:\(change.id.uuidString)",
+                change.before.id == change.planID,
+                change.before.startDate < change.before.endDate,
+                change.after == nil || change.after?.id == change.planID,
+                change.after.map({ $0.startDate < $0.endDate }) ?? true,
+                !change.reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else { throw PortableBackupError.invalidRecord }
+            let portable = ActivityPlanChange(
+                id: change.id,
+                planID: change.planID,
+                before: portablePlan(change.before),
+                after: change.after.map(portablePlan),
+                reason: change.reason,
+                changedAt: change.changedAt,
+                undoesChangeID: change.undoesChangeID
+            )
+            try await plans.mergeImportedChange(portable)
             return
         }
         let imported = try decode(record, as: PlannedActivityBlock.self)
@@ -168,6 +226,8 @@ extension PortableBackupRepository {
             try await applySupplementLog(record)
         } else if record.id.hasPrefix("measurement:") {
             try await applyMeasurement(record)
+        } else if record.id.hasPrefix("measurement-selection:") {
+            try await applyMeasurementSelection(record)
         } else if record.id.hasPrefix("progress-photo:") {
             try await importProgressPhoto(record)
         } else {
@@ -216,6 +276,19 @@ extension PortableBackupRepository {
         ))
     }
 
+    private func applyMeasurementSelection(_ record: PortableBackup.Record) async throws {
+        let selection = try decode(record, as: MeasurementReadingSelection.self)
+        let expectedID = "measurement-selection:\(selection.checkInID.uuidString):\(selection.kind.rawValue)"
+        let snapshot = try await measurements.snapshot()
+        guard
+            record.id == expectedID,
+            snapshot.checkIns.first(where: { $0.id == selection.checkInID })?.readings.contains(where: {
+                $0.id == selection.readingID && $0.kind == selection.kind && $0.source == .manualEntry
+            }) == true
+        else { throw PortableBackupError.invalidRecord }
+        try await measurements.select(selection.readingID, for: selection.checkInID, kind: selection.kind)
+    }
+
     private func importProgressPhoto(_ record: PortableBackup.Record) async throws {
         guard let bytes = record.photos[.progress] else { return }
         let reference = try decode(record, as: PortableProgressPhotoReference.self)
@@ -243,98 +316,5 @@ extension PortableBackupRepository {
             completedAt: checkIn.completedAt
         )
         try await measurements.save(updated)
-    }
-
-    private func importGym(_ record: PortableBackup.Record) async throws {
-        var snapshot = try await trainingPlan.load() ?? emptyTrainingPlan()
-        var preferences = snapshot.venuePreferences ?? TrainingVenuePreferences()
-        if record.id.hasPrefix("membership:") {
-            let membership = try decode(record, as: GymMembershipProfile.self)
-            guard record.id == "membership:\(membership.id)" else { throw PortableBackupError.invalidRecord }
-            preferences.memberships.removeAll { $0.id == membership.id }
-            preferences.memberships.append(membership)
-        } else if record.id.hasPrefix("venue:") {
-            let decodedVenue = try decode(record, as: TrainingVenueProfile.self)
-            guard record.id == "venue:\(decodedVenue.id)" else { throw PortableBackupError.invalidRecord }
-            let venue = TrainingVenueProfile(
-                id: decodedVenue.id,
-                name: decodedVenue.name,
-                equipment: decodedVenue.equipment,
-                equipmentCategory: decodedVenue.equipmentCategory,
-                swapPreferences: decodedVenue.swapPreferences ?? []
-            )
-            preferences.venues.removeAll { $0.id == venue.id }
-            preferences.venues.append(venue)
-        }
-        snapshot = copy(snapshot, venuePreferences: preferences)
-        try await trainingPlan.save(snapshot)
-    }
-
-    private func importMachine(_ record: PortableBackup.Record) async throws {
-        let incoming = try decode(record, as: PortableMachine.self)
-        guard record.id == "\(incoming.venueID):\(incoming.machine.id)" else {
-            throw PortableBackupError.invalidRecord
-        }
-        let machine = GymMachineProfile(
-            id: incoming.machine.id,
-            name: incoming.machine.name,
-            description: incoming.machine.description,
-            exerciseName: incoming.machine.exerciseName,
-            exerciseID: incoming.machine.exerciseID,
-            movementGroup: incoming.machine.movementGroup
-        )
-        let snapshot = try await trainingPlan.load() ?? emptyTrainingPlan()
-        var preferences = snapshot.venuePreferences ?? TrainingVenuePreferences()
-        guard let venueIndex = preferences.venues.firstIndex(where: { $0.id == incoming.venueID })
-        else { throw PortableBackupError.invalidRecord }
-        var venue = preferences.venues[venueIndex]
-        var machines = venue.machines ?? []
-        machines.removeAll { $0.id == machine.id }
-        machines.append(machine)
-        venue.machines = machines
-        preferences.venues[venueIndex] = venue
-        try await trainingPlan.save(copy(snapshot, venuePreferences: preferences))
-    }
-
-    private func importMachinePhoto(_ record: PortableBackup.Record) async throws {
-        guard let data = record.photos[.exercise] else { return }
-        let reference = try decode(record, as: PortableMachinePhotoReference.self)
-        guard record.id == "machine-photo:\(reference.venueID):\(reference.machineID)" else {
-            throw PortableBackupError.invalidRecord
-        }
-        let snapshot = try await trainingPlan.load() ?? emptyTrainingPlan()
-        var preferences = snapshot.venuePreferences ?? TrainingVenuePreferences()
-        guard let venueIndex = preferences.venues.firstIndex(where: { $0.id == reference.venueID })
-        else { throw PortableBackupError.invalidRecord }
-        var venue = preferences.venues[venueIndex]
-        var machines = venue.machines ?? []
-        guard let machineIndex = machines.firstIndex(where: { $0.id == reference.machineID }) else {
-            throw PortableBackupError.invalidRecord
-        }
-        let machine = machines[machineIndex]
-        machines[machineIndex] = GymMachineProfile(
-            id: machine.id,
-            name: machine.name,
-            description: machine.description,
-            exerciseName: machine.exerciseName,
-            exerciseID: machine.exerciseID,
-            movementGroup: machine.movementGroup,
-            photoData: data
-        )
-        venue.machines = machines
-        preferences.venues[venueIndex] = venue
-        try await trainingPlan.save(copy(snapshot, venuePreferences: preferences))
-    }
-
-    private func importExercise(_ record: PortableBackup.Record) async throws {
-        let incoming = try decode(record, as: TrainingExerciseDefinition.self)
-        guard record.id == incoming.id else { throw PortableBackupError.invalidRecord }
-        let snapshot = try await trainingPlan.load() ?? emptyTrainingPlan()
-        var preferences = snapshot.venuePreferences ?? TrainingVenuePreferences()
-        var exercises = preferences.exerciseLibrary ?? []
-        exercises.removeAll { $0.id == incoming.id }
-        exercises.append(incoming)
-        preferences.exerciseLibrary = exercises
-        try await trainingPlan.save(copy(snapshot, venuePreferences: preferences))
     }
 }

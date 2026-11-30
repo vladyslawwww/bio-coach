@@ -167,6 +167,8 @@ enum AccessibilityID {
     static let backupImport = "biocoach.backup.import"
     static let backupKeepLocal = "biocoach.backup.keepLocal"
     static let backupUseImported = "biocoach.backup.useImported"
+    static let backupLocalPreview = "biocoach.backup.localPreview"
+    static let backupImportedPreview = "biocoach.backup.importedPreview"
     static let backupStatus = "biocoach.backup.status"
     static let backupError = "biocoach.backup.error"
 }

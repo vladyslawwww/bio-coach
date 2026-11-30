@@ -44,7 +44,8 @@ private extension PortableBackupRepository {
             try records.append(record("primary", .profile, revision: 0, updatedAt: timestamp, payload: draft))
         }
 
-        if let savedPlan = try await trainingPlan.load() {
+        let trainingSnapshot = try await trainingPlan.load()
+        if let savedPlan = trainingSnapshot {
             let safePlan = copy(savedPlan, venuePreferences: nil)
             try records.append(record(
                 "training-plan",
@@ -52,6 +53,15 @@ private extension PortableBackupRepository {
                 revision: 0,
                 updatedAt: timestamp,
                 payload: safePlan
+            ))
+        }
+        if let preferences = trainingSnapshot?.venuePreferences {
+            try records.append(record(
+                "venue-settings",
+                .settings,
+                revision: 0,
+                updatedAt: timestamp,
+                payload: PortableTrainingVenueSettings(preferences)
             ))
         }
         for value in await userSettings.portableValues() {
@@ -86,7 +96,16 @@ private extension PortableBackupRepository {
                 .plans,
                 revision: Self.revision(plan.createdAt),
                 updatedAt: plan.createdAt,
-                payload: portable(plan)
+                payload: portablePlan(plan)
+            ))
+        }
+        for change in try await plans.fetchChanges() {
+            try records.append(record(
+                "change:\(change.id.uuidString)",
+                .plans,
+                revision: Self.revision(change.changedAt),
+                updatedAt: change.changedAt,
+                payload: portable(change)
             ))
         }
         for session in try await workouts.fetchAll() where isUserCreated(session) {
@@ -164,7 +183,7 @@ private extension PortableBackupRepository {
         includeExercisePhotos: Bool
     ) throws {
         for sourceMachine in venue.machines ?? [] {
-            let machine = portable(sourceMachine)
+            let machine = portableMachine(sourceMachine)
             try records.append(record(
                 "\(venue.id):\(machine.id)",
                 .equipment,
@@ -227,6 +246,15 @@ private extension PortableBackupRepository {
         includeProgressPhotos: Bool
     ) async throws {
         let snapshot = try await measurements.snapshot()
+        if let schedule = snapshot.schedule {
+            try records.append(record(
+                "measurement-schedule",
+                .settings,
+                revision: 0,
+                updatedAt: timestamp,
+                payload: PortableMeasurementSchedule(schedule)
+            ))
+        }
         for checkIn in snapshot.checkIns {
             let readings = checkIn.readings.filter { $0.source == .manualEntry }
             guard
@@ -253,6 +281,28 @@ private extension PortableBackupRepository {
                 try await appendProgressPhotos(checkIn, to: &records, at: timestamp)
             }
         }
+        try appendMeasurementSelections(snapshot, to: &records)
+    }
+
+    func appendMeasurementSelections(
+        _ snapshot: MeasurementCheckInSnapshot,
+        to records: inout [PortableBackup.Record]
+    ) throws {
+        for selection in snapshot.selections {
+            guard
+                let checkIn = snapshot.checkIns.first(where: { $0.id == selection.checkInID }),
+                let reading = checkIn.readings.first(where: {
+                    $0.id == selection.readingID && $0.kind == selection.kind && $0.source == .manualEntry
+                })
+            else { continue }
+            try records.append(record(
+                "measurement-selection:\(selection.checkInID.uuidString):\(selection.kind.rawValue)",
+                .logs,
+                revision: Self.revision(reading.recordedAt),
+                updatedAt: reading.recordedAt,
+                payload: selection
+            ))
+        }
     }
 
     func appendProgressPhotos(
@@ -278,18 +328,15 @@ private extension PortableBackupRepository {
         }
     }
 
-    func portable(_ plan: PlannedActivityBlock) -> PlannedActivityBlock {
-        PlannedActivityBlock(
-            id: plan.id,
-            activityKind: plan.activityKind,
-            startDate: plan.startDate,
-            endDate: plan.endDate,
-            createdAt: plan.createdAt,
-            customCommitmentID: plan.customCommitmentID,
-            customTitle: plan.customTitle,
-            customCriteria: plan.customCriteria,
-            customAvailabilityStartMinute: plan.customAvailabilityStartMinute,
-            customAvailabilityEndMinute: plan.customAvailabilityEndMinute
+    func portable(_ change: ActivityPlanChange) -> ActivityPlanChange {
+        ActivityPlanChange(
+            id: change.id,
+            planID: change.planID,
+            before: portablePlan(change.before),
+            after: change.after.map(portablePlan),
+            reason: change.reason,
+            changedAt: change.changedAt,
+            undoesChangeID: change.undoesChangeID
         )
     }
 
@@ -301,17 +348,6 @@ private extension PortableBackupRepository {
             equipmentCategory: venue.equipmentCategory,
             machines: [],
             swapPreferences: venue.swapPreferences ?? []
-        )
-    }
-
-    func portable(_ machine: GymMachineProfile) -> GymMachineProfile {
-        GymMachineProfile(
-            id: machine.id,
-            name: machine.name,
-            description: machine.description,
-            exerciseName: machine.exerciseName,
-            exerciseID: machine.exerciseID,
-            movementGroup: machine.movementGroup
         )
     }
 

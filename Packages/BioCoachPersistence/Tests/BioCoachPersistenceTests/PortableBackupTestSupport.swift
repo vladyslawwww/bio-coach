@@ -9,16 +9,16 @@ struct PortableBackupTestSupport {
     struct Fixture {
         let session: WorkoutSession
         let activity: PlannedActivityBlock
+        let planChange: ActivityPlanChange
         let starterWeek: StarterWeek
         let waterLog: WaterIntakeLog
+        let supplementLog: SupplementIntakeLog
+        let supplementSchedule: SupplementSchedule
         let photoID: UUID
         let reading: BodyMeasurementReading
-    }
-
-    private struct LogFixture {
-        let waterLog: WaterIntakeLog
-        let photoID: UUID
-        let reading: BodyMeasurementReading
+        let selectedReading: BodyMeasurementReading
+        let measurementSchedule: MeasurementCheckInSchedule
+        let measurementSelection: MeasurementReadingSelection
     }
 
     struct Stores {
@@ -69,191 +69,6 @@ struct PortableBackupTestSupport {
             photos = root.appending(path: "photos", directoryHint: .isDirectory)
             suiteName = "PortableBackupTests.\(UUID().uuidString)"
         }
-    }
-
-    func seedSource(_ source: Stores) async throws -> Fixture {
-        let session = try session(id: fixedID(1), startedAt: day, loadKg: 80)
-        try await source.workouts.upsert(session)
-        try await seedImportedHealthRecord(source)
-        let activity = PlannedActivityBlock(
-            id: fixedID(2),
-            activityKind: .gym,
-            startDate: day + 10000,
-            endDate: day + 13600,
-            calendarEventId: "external-calendar-event-private",
-            targetCalendarId: "external-calendar-private",
-            createdAt: day
-        )
-        try await source.plans.insert(activity)
-        try await source.intake.save("Strength", for: .goals, profileID: "primary")
-        try await seedTrainingPlan(source)
-        let starterWeek = try await seedPlans(source)
-        let logs = try await seedUserLogs(source)
-        try await seedSensitiveSettings(source)
-        return Fixture(
-            session: session,
-            activity: activity,
-            starterWeek: starterWeek,
-            waterLog: logs.waterLog,
-            photoID: logs.photoID,
-            reading: logs.reading
-        )
-    }
-
-    private func seedImportedHealthRecord(_ stores: Stores) async throws {
-        let set = try ExerciseSetLog(
-            exerciseName: "External private row",
-            loadKg: 40,
-            reps: 8,
-            rir: 2,
-            mindMuscleConnection: 3,
-            perceivedTension: 3
-        )
-        let session = WorkoutSession(
-            id: fixedID(8),
-            startedAt: day,
-            durationMinutes: 30,
-            sets: [set],
-            source: .appleHealth
-        )
-        try await stores.workouts.upsert(session)
-    }
-
-    private func seedPlans(_ source: Stores) async throws -> StarterWeek {
-        let week = StarterWeek(sessions: [
-            StarterWeekSession(
-                id: 0,
-                dayLabel: "Monday",
-                focus: "Strength",
-                exerciseName: "Squat",
-                target: TrainingSetTarget(loadKg: 80, reps: 5, sets: 3)
-            ),
-        ])
-        try await source.starterWeeks.save(week, profileID: "primary")
-        _ = try await source.coachPreferences.recordChoice(minuteOfDay: 540)
-        return week
-    }
-
-    private func seedUserLogs(_ source: Stores) async throws -> LogFixture {
-        try await source.wellness.saveWaterRoutine(WaterRoutine(bottleAmountMillilitres: 500))
-        let waterLog = try WaterIntakeLog(
-            id: fixedID(3),
-            amountMillilitres: 500,
-            loggedAt: day,
-            entryKind: .configuredBottle
-        )
-        try await source.wellness.restoreWaterLog(waterLog)
-        let photoID = fixedID(4)
-        let checkInID = fixedID(5)
-        try await source.photos.save(
-            Data([1, 2, 3]),
-            as: ProgressPhotoReference(id: photoID, checkInID: checkInID, capturedAt: day)
-        )
-        let reading = try BodyMeasurementReading(
-            id: fixedID(6),
-            checkInID: checkInID,
-            kind: .weight,
-            value: 70,
-            recordedAt: day,
-            source: .manualEntry
-        )
-        let checkIn = MeasurementCheckIn(
-            id: checkInID,
-            scheduledAt: day,
-            readings: [reading],
-            progressPhotoIDs: [photoID],
-            completedAt: day
-        )
-        try await source.measurements.save(checkIn)
-        return LogFixture(
-            waterLog: waterLog,
-            photoID: photoID,
-            reading: reading
-        )
-    }
-
-    func seedTrainingPlan(_ stores: Stores) async throws {
-        let machine = GymMachineProfile(
-            id: "machine-1",
-            name: "Cable tower",
-            exerciseName: "Cable row",
-            movementGroup: .pull,
-            photoData: Data([7, 8, 9])
-        )
-        let venue = TrainingVenueProfile(id: "gym-1", name: "Local gym", machines: [machine])
-        let exercise = TrainingExerciseDefinition(
-            id: "cable-row",
-            name: "Cable Row",
-            primaryMuscle: "Back",
-            secondaryMuscles: [],
-            equipment: ["Cable"],
-            cues: ["Brace"],
-            stimulus: .pull,
-            loadType: .externalLoad,
-            loadEntry: .total,
-            loadIncrementKg: 2.5
-        )
-        try await stores.trainingPlan.save(trainingSnapshot(
-            preferences: TrainingVenuePreferences(venues: [venue], exerciseLibrary: [exercise])
-        ))
-    }
-
-    func seedSensitiveSettings(_ stores: Stores) async throws {
-        let defaults = try #require(UserDefaults(suiteName: stores.suiteName))
-        defaults.set("provider-secret-value", forKey: "provider.apiKey")
-        defaults.set("permission-grant", forKey: "external.permission")
-        defaults.set(true, forKey: "biocoach.recovery.discreetPreview")
-        defaults.set(22, forKey: "biocoach.recovery.quietStart")
-        try await stores.userSettings.setInteger(540, forKey: "biocoach.calendar.workdayStartMinute")
-    }
-
-    func assertPhotoOptions(withPhotos: Data, withoutPhotos: Data) throws {
-        let withArchive = try PortableBackup.decode(withPhotos)
-        let withoutArchive = try PortableBackup.decode(withoutPhotos)
-        #expect(withArchive.records.contains { $0.photos[.progress] == Data([1, 2, 3]) })
-        #expect(withArchive.records.contains { $0.photos[.exercise] == Data([7, 8, 9]) })
-        #expect(withoutArchive.records.allSatisfy { $0.photos.isEmpty })
-        let text = try #require(String(bytes: withPhotos, encoding: .utf8))
-        #expect(text.contains("provider-secret-value") == false)
-        #expect(text.contains("provider.apiKey") == false)
-        #expect(text.contains("permission-grant") == false)
-        #expect(text.contains("external.permission") == false)
-        #expect(text.contains("authorizationStatus") == false)
-        #expect(text.contains("External private row") == false)
-        #expect(text.contains("external-calendar-event-private") == false)
-        #expect(text.contains("external-calendar-private") == false)
-    }
-
-    func assertReopenedStores(
-        _ stores: Stores,
-        fixture: Fixture,
-        newerLocal: WorkoutSession
-    ) async throws {
-        #expect(try await FileWorkoutSessionRepository(file: stores.workoutFile).fetchAll() == [newerLocal])
-        let reopenedPlans = try await ActivityPlanRepository(file: stores.planFile).fetchAll()
-        #expect(reopenedPlans.first?.id == fixture.activity.id)
-        #expect(reopenedPlans.first?.calendarEventId == nil)
-        #expect(reopenedPlans.first?.targetCalendarId == nil)
-        let draft = try await IntakeDraftStore(file: stores.intakeFile).load(profileID: "primary")
-        #expect(draft.answer(for: .goals) == "Strength")
-        #expect(try await FileStarterWeekRepository(file: stores.starterWeekFile).load(profileID: "primary")
-            == fixture.starterWeek)
-        #expect(try await CoachPreferenceRepository(file: stores.coachPreferencesFile).fetch()
-            .choices == [540])
-        let routine = try await WellnessRoutineRepository(file: stores.wellnessFile).snapshot()
-        #expect(routine.waterLogs == [fixture.waterLog])
-        let measurements = try await MeasurementCheckInRepository(file: stores.measurementFile).snapshot()
-        #expect(measurements.checkIns.first?.readings == [fixture.reading])
-        #expect(measurements.checkIns.first?.progressPhotoIDs == [fixture.photoID])
-        #expect(try await stores.photos.load(fixture.photoID) == Data([1, 2, 3]))
-        let savedPlan = try await FileTrainingPlanRepository(file: stores.trainingPlanFile).load()
-        #expect(savedPlan?.venuePreferences?.venues.first?.machines?.first?.photoData == Data([7, 8, 9]))
-        #expect(await stores.userSettings.integer(forKey: "biocoach.calendar.workdayStartMinute") == 540)
-        let defaults = try #require(UserDefaults(suiteName: stores.suiteName))
-        #expect(defaults.object(forKey: "provider.apiKey") == nil)
-        #expect(defaults.object(forKey: "external.permission") == nil)
-        #expect(defaults.bool(forKey: "biocoach.recovery.discreetPreview"))
-        #expect(defaults.integer(forKey: "biocoach.recovery.quietStart") == 22)
     }
 }
 

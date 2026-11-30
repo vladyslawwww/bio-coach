@@ -87,6 +87,32 @@ extension PortableBackupRepository {
         )
     }
 
+    func portablePlan(_ plan: PlannedActivityBlock) -> PlannedActivityBlock {
+        PlannedActivityBlock(
+            id: plan.id,
+            activityKind: plan.activityKind,
+            startDate: plan.startDate,
+            endDate: plan.endDate,
+            createdAt: plan.createdAt,
+            customCommitmentID: plan.customCommitmentID,
+            customTitle: plan.customTitle,
+            customCriteria: plan.customCriteria,
+            customAvailabilityStartMinute: plan.customAvailabilityStartMinute,
+            customAvailabilityEndMinute: plan.customAvailabilityEndMinute
+        )
+    }
+
+    func portableMachine(_ machine: GymMachineProfile) -> GymMachineProfile {
+        GymMachineProfile(
+            id: machine.id,
+            name: machine.name,
+            description: machine.description,
+            exerciseName: machine.exerciseName,
+            exerciseID: machine.exerciseID,
+            movementGroup: machine.movementGroup
+        )
+    }
+
     func record(
         _ id: String,
         _ category: PortableBackup.Category,
@@ -138,8 +164,17 @@ extension PortableBackupRepository {
             case .gyms: 2
             case .equipment: record.id.hasPrefix("machine-photo:") ? 4 : 3
             case .exercises: 5
-            case .plans: 6
-            case .logs: record.id.hasPrefix("progress-photo:") ? 8 : 7
+            case .plans: record.id.hasPrefix("change:") ? 7 : 6
+            case .logs:
+                if record.id.hasPrefix("measurement-selection:") {
+                    10
+                } else if record.id.hasPrefix("progress-photo:") {
+                    9
+                } else if record.id.hasPrefix("measurement:") {
+                    8
+                } else {
+                    7
+                }
             }
         }
         let leftPriority = priority(left)
@@ -168,4 +203,34 @@ struct PortableProgressPhotoReference: Codable {
     let checkInID: UUID
     let photoID: UUID
     let capturedAt: Date
+}
+
+struct PortableMeasurementSchedule: Codable {
+    let weekdays: [Int]
+    let minuteOfDay: Int
+    let includesProgressPhoto: Bool
+
+    init(_ schedule: MeasurementCheckInSchedule) {
+        weekdays = schedule.weekdays.sorted()
+        minuteOfDay = schedule.minuteOfDay
+        includesProgressPhoto = schedule.includesProgressPhoto
+    }
+}
+
+struct PortableTrainingVenueSettings: Codable {
+    let defaultMembershipID: String?
+    let defaultVenueID: String?
+    let explorationFrequencySessions: Int
+    let suggestsTrials: Bool
+    let adaptsToVenueEquipment: Bool
+    let preferredDemoSources: [String]?
+
+    init(_ preferences: TrainingVenuePreferences) {
+        defaultMembershipID = preferences.defaultMembershipID
+        defaultVenueID = preferences.defaultVenueID
+        explorationFrequencySessions = preferences.explorationFrequencySessions
+        suggestsTrials = preferences.suggestsTrials
+        adaptsToVenueEquipment = preferences.adaptsToVenueEquipment
+        preferredDemoSources = preferences.preferredDemoSources
+    }
 }

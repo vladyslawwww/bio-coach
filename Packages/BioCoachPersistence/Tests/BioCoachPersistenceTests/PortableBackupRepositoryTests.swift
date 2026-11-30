@@ -24,7 +24,20 @@ struct PortableBackupRepositoryTests {
             includeProgressPhotos: false,
             includeExercisePhotos: false
         )
-        try support.assertPhotoOptions(withPhotos: withPhotos, withoutPhotos: withoutPhotos)
+        let progressOnly = try await source.repository.exportData(
+            includeProgressPhotos: true,
+            includeExercisePhotos: false
+        )
+        let equipmentOnly = try await source.repository.exportData(
+            includeProgressPhotos: false,
+            includeExercisePhotos: true
+        )
+        try support.assertPhotoOptions(
+            withPhotos: withPhotos,
+            withoutPhotos: withoutPhotos,
+            progressOnly: progressOnly,
+            equipmentOnly: equipmentOnly
+        )
 
         let newerLocal = try support.session(id: fixture.session.id, startedAt: day + 100, loadKg: 95)
         try await target.workouts.upsert(newerLocal)

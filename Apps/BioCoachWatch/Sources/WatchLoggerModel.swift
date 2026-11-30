@@ -152,6 +152,7 @@ final class WatchLoggerModel {
         case .negativeLoad: "Load can't be negative."
         case .nonPositiveReps: "Reps must be 1 or more."
         case let .outOfRange(field, _, min, max): "\(field) must be \(min)-\(max)."
+        case .invalidNutritionTargetAgreement: "Nutrition targets must be positive and consistent."
         }
     }
 }

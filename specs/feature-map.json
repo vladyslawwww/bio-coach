@@ -2898,6 +2898,18 @@
         "biocoach.health.heartMetric",
         "biocoach.health.nutritionMetric",
         "biocoach.health.fitatuBadge",
+        "biocoach.health.nutritionEvidence",
+        "biocoach.health.nutritionReview",
+        "biocoach.health.nutritionTargets",
+        "biocoach.health.nutritionAdherence",
+        "biocoach.health.nutritionFlexExplanation",
+        "biocoach.health.nutritionApprove",
+        "biocoach.health.weeklyCalories",
+        "biocoach.health.weeklyProtein",
+        "biocoach.health.minimumCalories",
+        "biocoach.health.maximumCalories",
+        "biocoach.health.minimumProtein",
+        "biocoach.health.maximumProtein",
         "biocoach.health.moodStepper",
         "biocoach.health.energyStepper",
         "biocoach.health.stressStepper",
@@ -2915,6 +2927,9 @@
         "biocoach.health.retryButton",
         "biocoach.health.fitatuBadge",
         "biocoach.health.fitatuImportLink",
+        "biocoach.health.nutritionReview",
+        "biocoach.health.nutritionTargets",
+        "biocoach.health.nutritionApprove",
         "biocoach.health.fitatuDone",
         "biocoach.health.fitatuChoose",
         "biocoach.health.confirmRemoveRetained",
@@ -2945,6 +2960,9 @@
         "biocoach.health.undoDeleteButton",
         "biocoach.health.retryButton",
         "biocoach.health.fitatuImportLink",
+        "biocoach.health.nutritionReview",
+        "biocoach.health.nutritionTargets",
+        "biocoach.health.nutritionApprove",
         "biocoach.health.fitatuDone",
         "biocoach.health.disconnect.appleHealth",
         "biocoach.health.disconnect.fitatu",
@@ -3045,6 +3063,9 @@
             "biocoach.health.heartMetric",
             "biocoach.health.nutritionMetric",
             "biocoach.health.fitatuBadge",
+            "biocoach.health.nutritionEvidence",
+            "biocoach.health.nutritionReview",
+            "biocoach.health.nutritionTargets",
             "biocoach.health.moodStepper",
             "biocoach.health.energyStepper",
             "biocoach.health.stressStepper",
@@ -3057,6 +3078,58 @@
             "biocoach.health.saveButton"
           ],
           "expectation": "Populated health metrics display synced steps, energy, sleep, heart rate, Fitatu nutrition badge, and check-in form ready to save."
+        },
+        {
+          "id": "nutritionEvidenceIncomplete",
+          "scenario": "healthNutritionIncomplete",
+          "expectedVisible": [
+            "biocoach.health.nutritionMetric",
+            "biocoach.health.nutritionEvidence",
+            "biocoach.health.nutritionReview",
+            "biocoach.health.nutritionTargets"
+          ],
+          "expectation": "Synthetic partial Fitatu data is labeled incomplete and offers review plus user-approved weekly target controls without showing adherence."
+        },
+        {
+          "id": "nutritionReviewedComplete",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.nutritionAdherence",
+            "biocoach.health.nutritionTargets"
+          ],
+          "expectation": "Reviewing complete synthetic Fitatu evidence reveals calorie and protein comparisons against the active target."
+        },
+        {
+          "id": "nutritionReviewedPartial",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.nutritionEvidence",
+            "biocoach.health.nutritionTargets"
+          ],
+          "expectation": "Reviewing partial evidence records the user's confirmation while keeping calorie and macro adherence unavailable."
+        },
+        {
+          "id": "nutritionTargetAgreement",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.weeklyCalories",
+            "biocoach.health.weeklyProtein",
+            "biocoach.health.minimumCalories",
+            "biocoach.health.maximumCalories",
+            "biocoach.health.minimumProtein",
+            "biocoach.health.maximumProtein",
+            "biocoach.health.nutritionApprove"
+          ],
+          "expectation": "The user explicitly enters and approves weekly goals and daily calorie/protein bounds before any target flex is applied."
+        },
+        {
+          "id": "nutritionTargetsApproved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.health.nutritionTargets",
+            "biocoach.health.nutritionFlexExplanation"
+          ],
+          "expectation": "An approved weekly agreement applies bounded targets prospectively and explains the adjustment and any unallocated difference."
         },
         {
           "id": "checkInSaved",
@@ -3390,6 +3463,62 @@
         }
       ],
       "transitions": [
+        {
+          "id": "review-incomplete-nutrition",
+          "from": "nutritionEvidenceIncomplete",
+          "action": "tap:biocoach.health.nutritionReview",
+          "to": "nutritionReviewedPartial",
+          "isReverseState": false
+        },
+        {
+          "id": "review-complete-nutrition",
+          "from": "populated",
+          "action": "tap:biocoach.health.nutritionReview",
+          "to": "nutritionReviewedComplete",
+          "isReverseState": false
+        },
+        {
+          "id": "open-targets-from-populated",
+          "from": "populated",
+          "action": "tap:biocoach.health.nutritionTargets",
+          "to": "nutritionTargetAgreement",
+          "isReverseState": false
+        },
+        {
+          "id": "open-targets-after-complete-review",
+          "from": "nutritionReviewedComplete",
+          "action": "tap:biocoach.health.nutritionTargets",
+          "to": "nutritionTargetAgreement",
+          "isReverseState": false
+        },
+        {
+          "id": "open-nutrition-targets",
+          "from": "nutritionEvidenceIncomplete",
+          "action": "tap:biocoach.health.nutritionTargets",
+          "to": "nutritionTargetAgreement",
+          "isReverseState": false
+        },
+        {
+          "id": "open-targets-after-review",
+          "from": "nutritionReviewedPartial",
+          "action": "tap:biocoach.health.nutritionTargets",
+          "to": "nutritionTargetAgreement",
+          "isReverseState": false
+        },
+        {
+          "id": "approve-nutrition-targets",
+          "from": "nutritionTargetAgreement",
+          "action": "tap:biocoach.health.nutritionApprove",
+          "to": "nutritionTargetsApproved",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-nutrition-targets",
+          "from": "nutritionTargetsApproved",
+          "action": "tap:biocoach.health.nutritionTargets",
+          "to": "nutritionTargetAgreement",
+          "isReverseState": false
+        },
         {
           "id": "adjust-empty-ratings",
           "from": "empty",

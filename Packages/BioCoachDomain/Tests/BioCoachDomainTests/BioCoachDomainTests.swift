@@ -4,6 +4,22 @@ import Testing
 
 @Suite("BioCoachDomain Invariants")
 struct BioCoachDomainTests {
+    @Test("AC-1 keeps partial nutrition fields distinguishable from reported zero values")
+    func partialNutritionEvidence() {
+        let nutrition = DailyNutrition(
+            caloriesKcal: 0,
+            proteinGrams: 42,
+            carbsGrams: 0,
+            fatGrams: 0,
+            targetCaloriesKcal: 2000,
+            targetProteinGrams: 140,
+            reportedFields: [.protein]
+        )
+
+        #expect(!nutrition.isComplete)
+        #expect(nutrition.reportedFields == [.protein])
+    }
+
     @Test("AC-DOM-1: ExerciseSetLog validates bounds and supports 0kg bodyweight and 1-rep sets")
     func validatesSetLogBoundsAndEdgeCases() throws {
         let bodyweightOneRep = try ExerciseSetLog(

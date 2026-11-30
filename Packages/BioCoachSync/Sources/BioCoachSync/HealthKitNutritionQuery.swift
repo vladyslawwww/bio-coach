@@ -88,8 +88,18 @@ enum HealthKitNutritionQuery {
             fatGrams: fat,
             targetCaloriesKcal: defaultTargetCalories,
             targetProteinGrams: defaultTargetProtein,
-            source: source
+            source: source,
+            reportedFields: Set(samples.map { field(for: $0.kind) })
         )
+    }
+
+    private static func field(for kind: NutritionSampleRecord.NutrientKind) -> NutritionField {
+        switch kind {
+        case .caloriesKcal: .calories
+        case .proteinGrams: .protein
+        case .carbsGrams: .carbohydrates
+        case .fatGrams: .fat
+        }
     }
 
     #if canImport(HealthKit)

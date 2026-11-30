@@ -160,6 +160,7 @@ struct BioCoachIOSApp: App {
              .adhdLowEnergy, .offline, .error, .training, .trainingOffline, .trainingError,
              .calendarPlan, .calendarOffline, .calendarMovementBreaks, .healthEmpty, .healthPopulated,
              .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError,
+             .healthNutritionIncomplete,
              .intakeSourcesMissing, .intakeSourcesDenied, .starterWeek, .starterWeekPlan,
              .calendarStarterWeek, .todayPlannedActivity,
              .missedSessionRecovery, .planChanged, nil:

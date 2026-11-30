@@ -38,6 +38,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case healthPermissionDenied
     case healthOffline
     case healthError
+    case healthNutritionIncomplete
 
     static let fixtureDate = Date(timeIntervalSince1970: 1_760_000_000)
 
@@ -84,6 +85,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .missedSessionRecovery, .planChanged:
             false
         case .healthEmpty, .healthPopulated, .healthPermissionNotDetermined, .healthPermissionDenied,
+             .healthNutritionIncomplete,
              .healthOffline, .healthError:
             true
         }
@@ -116,7 +118,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .calendarMovementBreaks,
              .planChanged,
              .healthEmpty, .healthPopulated, .healthPermissionNotDetermined,
-             .healthPermissionDenied:
+             .healthPermissionDenied, .healthNutritionIncomplete:
             nil
         case .lateBedtimeAlert:
             "A 22:15 wind-down may make tomorrow's workout easier to get to."
@@ -144,7 +146,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
              .missedSessionRecovery,
              .planChanged,
              .healthEmpty, .healthPermissionNotDetermined, .healthPermissionDenied,
-             .healthError:
+             .healthError, .healthNutritionIncomplete:
             []
         case .shortNightWindDown:
             [Self.sampleShortNightSnapshot()]
@@ -160,6 +162,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         switch self {
         case .healthPopulated, .healthPermissionNotDetermined, .healthOffline, .healthError:
             [Self.sampleImportedHealthSnapshot()]
+        case .healthNutritionIncomplete:
+            [Self.sampleIncompleteNutritionSnapshot()]
         default:
             []
         }
@@ -185,6 +189,27 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
             heart: HeartMetrics(restingHeartRateBpm: 54.0, hrvMilliseconds: 65.0),
             hasMeasuredSteps: true,
             hasMeasuredActiveEnergy: true
+        )
+    }
+
+    private static func sampleIncompleteNutritionSnapshot() -> DailyHealthSnapshot {
+        DailyHealthSnapshot(
+            id: fixtureDayId,
+            day: fixtureDayStart,
+            steps: 0,
+            activeEnergyKcal: 0,
+            nutrition: DailyNutrition(
+                caloriesKcal: 1420,
+                proteinGrams: 86,
+                carbsGrams: 0,
+                fatGrams: 0,
+                targetCaloriesKcal: 2100,
+                targetProteinGrams: 145,
+                source: .fitatuViaHealthKit,
+                reportedFields: [.calories, .protein]
+            ),
+            hasMeasuredSteps: false,
+            hasMeasuredActiveEnergy: false
         )
     }
 

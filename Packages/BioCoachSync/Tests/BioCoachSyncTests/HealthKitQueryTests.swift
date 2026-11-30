@@ -169,6 +169,8 @@ struct HealthKitQueryTests {
         #expect(partialFitatu.caloriesKcal == 0)
         #expect(partialFitatu.proteinGrams == 145)
         #expect(partialFitatu.carbsGrams == 210)
+        #expect(partialFitatu.reportedFields == [.protein, .carbohydrates])
+        #expect(!partialFitatu.isComplete)
 
         let mixedSamples = makeMixedNutritionSamples()
         let grouped = HealthKitNutritionQuery.aggregateBySource(from: mixedSamples)

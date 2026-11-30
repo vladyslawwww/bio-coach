@@ -209,6 +209,8 @@ public final class TrainingSessionCoordinator {
             return "Reps must be at least 1."
         case .outOfRange:
             return "Check RIR, MMC, and tension values."
+        case .invalidNutritionTargetAgreement:
+            return "Nutrition targets and daily bounds must be positive and consistent."
         }
     }
 }

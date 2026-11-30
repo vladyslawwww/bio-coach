@@ -15,6 +15,7 @@ struct HealthView: View {
     @State private var showsFitatuImport = false
     @State private var showsSetup = false
     @State private var showsDiagnostics = false
+    @State private var showsNutritionTargets = false
 
     var body: some View {
         NavigationStack {
@@ -39,7 +40,15 @@ struct HealthView: View {
                         statusBannerView(banner: banner)
                     }
 
-                    HealthMetricsView(snapshot: store.todaySnapshot)
+                    HealthMetricsView(
+                        snapshot: store.todaySnapshot,
+                        target: store.todayNutritionTarget,
+                        explanation: store.todayNutritionExplanation,
+                        isReviewed: store.reviewedNutritionDayIDs.contains(store.currentDayId),
+                        onReview: { Task { await store.reviewTodayNutrition() } }
+                    )
+                    Button("Set weekly nutrition targets") { showsNutritionTargets = true }
+                        .accessibilityIdentifier(AccessibilityID.healthNutritionTargets)
                     HealthCheckInView(store: store)
                     Button("Import Fitatu CSV") { showsFitatuImport = true }
                         .accessibilityIdentifier(AccessibilityID.fitatuImportLink)
@@ -70,6 +79,9 @@ struct HealthView: View {
             }
             .sheet(isPresented: $showsDiagnostics) {
                 DataDiagnosticsView(store: store, workouts: workouts)
+            }
+            .sheet(isPresented: $showsNutritionTargets) {
+                NavigationStack { NutritionTargetAgreementView(store: store) }
             }
         }
     }

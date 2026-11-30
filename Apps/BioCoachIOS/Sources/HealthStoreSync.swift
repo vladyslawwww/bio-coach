@@ -6,6 +6,7 @@ extension HealthStore {
         hasLoadedInitialData = true
         await loadSourceConnections()
         await loadFitatuHistory()
+        await loadNutritionPlan()
         authStatus = await dataSource.authorizationStatus()
         await reload()
     }

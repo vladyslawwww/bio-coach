@@ -12,10 +12,10 @@ flowchart TD
         BioCoachTestSupport["BioCoachTestSupport (4 symbols)"]
     end
     subgraph layer_1_domain["Layer 1: domain"]
-        BioCoachDomain["BioCoachDomain (33 symbols)"]
+        BioCoachDomain["BioCoachDomain (36 symbols)"]
     end
     subgraph layer_2_engine["Layer 2: engine"]
-        BioCoachAnalytics["BioCoachAnalytics (10 symbols)"]
+        BioCoachAnalytics["BioCoachAnalytics (12 symbols)"]
         BioCoachPersistence["BioCoachPersistence (37 symbols)"]
         BioCoachSync["BioCoachSync (53 symbols)"]
     end
@@ -59,8 +59,8 @@ flowchart LR
     subgraph core["Implemented Swift 6 packages"]
         BioCoachSync["BioCoachSync: AppleHealthKitDataSource, CalendarDataSourceProtocol, CalendarEventWriterProtocol, CalendarLinkedEventLookup (+49 more)"]
         BioCoachPersistence["BioCoachPersistence: ActivityPlanConflict, ActivityPlanRepository, FileStarterWeekRepository, FileTrainingDraftRepository (+33 more)"]
-        BioCoachDomain["BioCoachDomain: ActivityPlanChange, CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores (+29 more)"]
-        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, MissedSessionAlternative, MissedSessionAlternativePlanner (+6 more)"]
+        BioCoachDomain["BioCoachDomain: ActivityPlanChange, CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores (+32 more)"]
+        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, MissedSessionAlternative, MissedSessionAlternativePlanner (+8 more)"]
         BioCoachCoach["BioCoachCoach: BYOKCoachError, BYOKCoachProvider, BYOKPlatform, CoachBackendKind (+24 more)"]
     end
 
@@ -121,9 +121,9 @@ stateDiagram-v2
 
 | Module | Layer | Internal deps | Public API / App Entrypoint |
 | --- | --- | --- | --- |
-| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `MissedSessionAlternative`, `MissedSessionAlternativePlanner`, `MovementBreakSchedule`, `MovementBreakScheduler`, `PillarScoringEngine`, `PlanAdherence`, `SleepWindDownPlan`, `SleepWindDownPlanner` |
+| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `MissedSessionAlternative`, `MissedSessionAlternativePlanner`, `MovementBreakSchedule`, `MovementBreakScheduler`, `NutritionDailyTargetFlexAllocation`, `NutritionTargetFlexPlanner`, `PillarScoringEngine`, `PlanAdherence`, `SleepWindDownPlan`, `SleepWindDownPlanner` |
 | `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `BYOKCoachError`, `BYOKCoachProvider`, `BYOKPlatform`, `CoachBackendKind`, `CoachDataCategory`, `CoachHTTPRequest`, `CoachHTTPResponse`, `CoachHTTPTransport`, `CoachProviderAuthorization`, `CoachProviderProtocol`, `CoachProviderRouter`, `CoachRoutingOutcome`, `CoachRoutingPolicy`, `CoachingBriefRequest`, `CoachingBriefResponse`, `KeychainCoachAuthorizationStore`, `KeychainSecretStore`, `MacBridgeCoach`, `MacBridgeError`, `MacBridgeResult`, `MacBridgeRunner`, `MacBridgeScoreBands`, `MacBridgeService`, `MacBridgeTransport`, `OfflineDailyCoach`, `OpenAICoachProvider`, `PrivacyRedactor`, `SecretStoreProtocol` |
-| `BioCoachDomain` | `domain` | none | `ActivityPlanChange`, `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DeletedExerciseSet`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `HeartMetrics`, `MoodCheckIn`, `PlannedActivityBlock`, `PlannedActivityKind`, `RestTimer`, `SleepRecord`, `TrainingCoverageGroup`, `TrainingCoveragePlanner`, `TrainingCoveragePrescription`, `TrainingDraftState`, `TrainingEquipment`, `TrainingExercisePlan`, `TrainingExerciseRemainder`, `TrainingOverrideDraft`, `TrainingPlanSnapshot`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
+| `BioCoachDomain` | `domain` | none | `ActivityPlanChange`, `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DeletedExerciseSet`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `HeartMetrics`, `MoodCheckIn`, `NutritionDailyTarget`, `NutritionField`, `NutritionTargetAgreement`, `PlannedActivityBlock`, `PlannedActivityKind`, `RestTimer`, `SleepRecord`, `TrainingCoverageGroup`, `TrainingCoveragePlanner`, `TrainingCoveragePrescription`, `TrainingDraftState`, `TrainingEquipment`, `TrainingExercisePlan`, `TrainingExerciseRemainder`, `TrainingOverrideDraft`, `TrainingPlanSnapshot`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
 | `BioCoachPersistence` | `engine` | BioCoachDomain | `ActivityPlanConflict`, `ActivityPlanRepository`, `FileStarterWeekRepository`, `FileTrainingDraftRepository`, `FileTrainingPlanRepository`, `FileWorkoutDeletionTombstoneRepository`, `FileWorkoutSessionRepository`, `HealthSnapshotEntity`, `HealthSnapshotRepositoryProtocol`, `ImportedHealthSnapshotRepository`, `ImportedNutritionRepository`, `InMemoryHealthSnapshotRepository`, `InMemoryStarterWeekRepository`, `InMemoryTrainingDraftRepository`, `InMemoryTrainingPlanRepository`, `InMemoryWorkoutDeletionTombstoneStore`, `InMemoryWorkoutSessionRepository`, `IntakeDraft`, `IntakeDraftStore`, `IntakeDraftStoreError`, `IntakeQuestion`, `StarterWeek`, `StarterWeekGenerator`, `StarterWeekRepositoryProtocol`, `StarterWeekSession`, `SwiftDataHealthSnapshotRepository`, `TrainingDraftRepositoryProtocol`, `TrainingDraftSnapshot`, `TrainingPlanRepositoryProtocol`, `TrainingScreenMode`, `TrainingSessionCoordinator`, `TrainingSessionState`, `WorkoutDeletionProgress`, `WorkoutDeletionTombstone`, `WorkoutDeletionTombstoneStoreProtocol`, `WorkoutHistoryDeletionCoordinator`, `WorkoutSessionRepositoryProtocol` |

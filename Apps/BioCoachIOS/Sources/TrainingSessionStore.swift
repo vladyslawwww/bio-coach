@@ -34,7 +34,7 @@ final class TrainingSessionStore: ObservableObject {
         draftRepository: (any TrainingDraftRepositoryProtocol)? = nil,
         deletionTombstones: (any WorkoutDeletionTombstoneStoreProtocol)? = nil,
         healthWorkoutDeleter: (any HealthWorkoutDeletionSourceProtocol)? = nil,
-        demoVerifier: (any ExerciseDemoVerificationProtocol)? = nil
+        demoVerifier: any ExerciseDemoVerificationProtocol = FixtureExerciseDemoVerifier(evidence: [])
     ) {
         let resolvedRepo = Self.resolveWorkoutRepository(scenario: scenario, override: repository)
         let resolvedPlanRepo = Self.resolvePlanRepository(scenario: scenario, override: planRepository)
@@ -68,7 +68,7 @@ final class TrainingSessionStore: ObservableObject {
             }
         )
         self.healthWorkoutDeleter = resolvedHealthDeleter
-        self.demoVerifier = demoVerifier ?? Self.defaultDemoVerifier(for: scenario)
+        self.demoVerifier = demoVerifier
         deletionCoordinator = WorkoutHistoryDeletionCoordinator(
             sessions: resolvedRepo,
             tombstones: resolvedTombstones
@@ -81,15 +81,6 @@ final class TrainingSessionStore: ObservableObject {
     var state: TrainingSessionState {
         get { coordinator.state }
         set { coordinator.state = newValue }
-    }
-
-    private static func defaultDemoVerifier(for scenario: AppLaunchScenario)
-        -> any ExerciseDemoVerificationProtocol
-    {
-        if scenario == .empty, AppLaunchScenario.current() == nil {
-            return YouTubeExerciseDemoVerifier()
-        }
-        return FixtureExerciseDemoVerifier(evidence: [])
     }
 
     var currencyCode: String {

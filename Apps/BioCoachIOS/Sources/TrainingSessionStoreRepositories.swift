@@ -1,8 +1,16 @@
+import BioCoachCoach
 import BioCoachDomain
 import BioCoachPersistence
 import BioCoachSync
 
 extension TrainingSessionStore {
+    static func defaultDemoVerifier(for scenario: AppLaunchScenario) -> any ExerciseDemoVerificationProtocol {
+        if scenario == .empty, AppLaunchScenario.current() == nil {
+            return YouTubeExerciseDemoVerifier()
+        }
+        return FixtureExerciseDemoVerifier(evidence: [])
+    }
+
     static func resolveWorkoutRepository(
         scenario: AppLaunchScenario,
         override: (any WorkoutSessionRepositoryProtocol)?

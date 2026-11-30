@@ -53,7 +53,10 @@ struct ContentView: View {
         _scenario = State(initialValue: initialScenario)
         _health = State(initialValue: health)
         _wellness = State(initialValue: WellnessRoutineStore())
-        _trainingStore = StateObject(wrappedValue: TrainingSessionStore(scenario: initialScenario))
+        _trainingStore = StateObject(wrappedValue: TrainingSessionStore(
+            scenario: initialScenario,
+            demoVerifier: TrainingSessionStore.defaultDemoVerifier(for: initialScenario)
+        ))
         _selectedTab = State(initialValue: initialScenario
             .isHealthTab ? 1 :
             ((initialScenario == .starterWeekPlan || initialScenario == .calendarStarterWeek ||

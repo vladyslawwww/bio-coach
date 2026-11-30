@@ -28,6 +28,8 @@ extension BYOKView {
             try await store.deleteSecret(forKey: platform.rawValue)
             key = ""
             brief = nil
+            proposedStarterUpdate = nil
+            starterReviewStatus = nil
             status = "Key removed."
         } catch {
             status = "Could not remove the key."
@@ -36,6 +38,8 @@ extension BYOKView {
 
     func ask() async {
         brief = nil
+        proposedStarterUpdate = nil
+        starterReviewStatus = nil
         do {
             guard let estimate = Decimal(string: estimatedMaximumCost, locale: .current), estimate >= 0 else {
                 status = "Enter a request cost estimate to check the provider budget."
@@ -64,6 +68,9 @@ extension BYOKView {
             status = outcome.backendKind == nil
                 ? "Provider unavailable or not approved. Your local action is shown."
                 : nil
+            if outcome.backendKind != nil {
+                await checkStarterWeek()
+            }
         } catch {
             status = "\(platform.displayName) is unavailable. Your local action is shown."
         }

@@ -23,6 +23,7 @@ struct DailyCoachView: View {
     let request: CoachingBriefRequest?
     let showsSampleData: Bool
     let wellnessStore: WellnessRoutineStore
+    let starterReview: StarterWeekReviewContext?
 
     var body: some View {
         NavigationStack {
@@ -81,7 +82,7 @@ struct DailyCoachView: View {
                 .disabled(isGenerating)
                 if let request, !showsSampleData {
                     NavigationLink("External AI Coaching") {
-                        BYOKView(request: request, offlineBrief: brief)
+                        BYOKView(request: request, offlineBrief: brief, starterReview: starterReview)
                     }
                     NavigationLink("Mac Subscription Bridge") {
                         MacBridgeSettingsView(store: MacBridgeStore(

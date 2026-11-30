@@ -30,7 +30,10 @@ extension DashboardView {
                     )
                 },
                 showsSampleData: scenario != .empty,
-                wellnessStore: wellnessStore
+                wellnessStore: wellnessStore,
+                starterReview: starterWeek?.nextSession.map {
+                    StarterWeekReviewContext(store: trainingStore, starter: $0.recommendation)
+                }
             )
         case .wellness:
             WellnessRoutineView(store: wellnessStore)

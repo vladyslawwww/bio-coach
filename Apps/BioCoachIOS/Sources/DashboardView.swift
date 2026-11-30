@@ -9,6 +9,7 @@ struct DashboardView: View {
     @Binding var selectedTab: Int
     let snapshots: [DailyHealthSnapshot]
     let starterWeek: StarterWeek?
+    let trainingStore: TrainingSessionStore
     let activityPlans: [PlannedActivityBlock]
     let todayPlans: [PlannedActivityBlock]
     let planChanges: [ActivityPlanChange]

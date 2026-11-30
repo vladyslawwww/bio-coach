@@ -6,6 +6,53 @@ import Testing
 @Suite("Offline starter handoff")
 @MainActor
 struct TrainingStarterRecommendationTests {
+    @Test("AC-1 provider return reviews new evidence without saving until approval")
+    func providerReturnReviewsWithoutChangingTheStarter() async throws {
+        let sessions = InMemoryWorkoutSessionRepository()
+        let plans = InMemoryTrainingPlanRepository()
+        let coordinator = coordinator(sessions: sessions, plans: plans, at: 1_760_000_100)
+        let starter = starterRecommendation()
+        await coordinator.loadHistory()
+        coordinator.applyStarterRecommendationIfNeeded(starter)
+        let workout = try makeWorkout()
+        try await sessions.upsert(workout)
+
+        let review = try #require(await coordinator.reviewStarterWeek(starter))
+        #expect(review.recommendation.target == TrainingSetTarget(loadKg: 12, reps: 14, sets: 3))
+        #expect(coordinator.state.recommendation == starter)
+        #expect(try await plans.load() == nil)
+
+        #expect(try await coordinator.keepStarterWeekReview(review, starter: starter))
+        #expect(try await plans.load()?.recommendation == review.recommendation)
+        #expect(coordinator.state.isSuggestionKept)
+        #expect(try await sessions.fetchAll() == [workout])
+    }
+
+    @Test("AC-1 approval rechecks workout changes and respects a training hold")
+    func providerReturnRejectsStaleOrHeldReview() async throws {
+        let sessions = InMemoryWorkoutSessionRepository()
+        let plans = InMemoryTrainingPlanRepository()
+        let coordinator = coordinator(sessions: sessions, plans: plans, at: 1_760_000_100)
+        let starter = starterRecommendation()
+        let workout = try makeWorkout()
+        try await sessions.upsert(workout)
+        let review = try #require(await coordinator.reviewStarterWeek(starter))
+        try await sessions.upsert(WorkoutSession(
+            startedAt: workout.startedAt + 60,
+            durationMinutes: 20,
+            sets: workout.sets
+        ))
+        #expect(try await !coordinator.keepStarterWeekReview(review, starter: starter))
+        #expect(try await plans.load() == nil)
+
+        let paused = TrainingSessionCoordinator(
+            repository: sessions,
+            planRepository: plans,
+            routinePauseIsActive: { _ in true }
+        )
+        #expect(try await paused.reviewStarterWeek(starter) == nil)
+    }
+
     @Test("Logged evidence replaces the starter fallback and the kept suggestion survives reload")
     func loggedEvidenceDrivesSuggestionAfterStarterWeek() async throws {
         let sessions = InMemoryWorkoutSessionRepository()

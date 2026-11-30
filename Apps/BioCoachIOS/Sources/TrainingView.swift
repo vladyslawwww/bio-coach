@@ -10,13 +10,15 @@ struct TrainingView: View {
     private let onWorkoutSaved: () -> Void
 
     init(
+        store: TrainingSessionStore? = nil,
         starterRecommendation: TrainingRecommendation? = nil,
         onWorkoutSaved: @escaping () -> Void = {}
     ) {
         self.onWorkoutSaved = onWorkoutSaved
         self.starterRecommendation = starterRecommendation
-        _store =
-            StateObject(wrappedValue: TrainingSessionStore(scenario: AppLaunchScenario.current() ?? .empty))
+        _store = StateObject(wrappedValue: store ?? TrainingSessionStore(
+            scenario: AppLaunchScenario.current() ?? .empty
+        ))
     }
 
     var body: some View {

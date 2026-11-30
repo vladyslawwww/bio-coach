@@ -17,6 +17,7 @@ struct ContentView: View {
     @State var scenario: AppLaunchScenario
     @State var health: HealthStore
     @State var wellness: WellnessRoutineStore
+    @StateObject var trainingStore: TrainingSessionStore
     @State var workouts: [WorkoutSession] = []
     @State var planChanges: [ActivityPlanChange] = []
     @State var savedPlans: [PlannedActivityBlock] = []
@@ -52,6 +53,7 @@ struct ContentView: View {
         _scenario = State(initialValue: initialScenario)
         _health = State(initialValue: health)
         _wellness = State(initialValue: WellnessRoutineStore())
+        _trainingStore = StateObject(wrappedValue: TrainingSessionStore(scenario: initialScenario))
         _selectedTab = State(initialValue: initialScenario
             .isHealthTab ? 1 :
             ((initialScenario == .starterWeekPlan || initialScenario == .calendarStarterWeek ||

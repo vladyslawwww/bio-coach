@@ -14,6 +14,7 @@ extension ContentView {
                 .tabItem { Label("Health", systemImage: "heart") }
                 .tag(1)
             TrainingView(
+                store: trainingStore,
                 starterRecommendation: starterWeek?.nextSession?.recommendation,
                 onWorkoutSaved: { Task { await refreshWorkouts() } }
             )
@@ -48,6 +49,7 @@ extension ContentView {
             selectedTab: $selectedTab,
             snapshots: snapshots,
             starterWeek: starterWeek,
+            trainingStore: trainingStore,
             activityPlans: savedPlans,
             todayPlans: todaysPlans,
             planChanges: planChanges,

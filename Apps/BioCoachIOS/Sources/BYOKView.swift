@@ -1,4 +1,5 @@
 import BioCoachCoach
+import BioCoachPersistence
 import Foundation
 import SwiftUI
 
@@ -39,6 +40,9 @@ extension BYOKPlatform {
 struct BYOKView: View {
     let request: CoachingBriefRequest
     let offlineBrief: CoachingBriefResponse
+    let starterReview: StarterWeekReviewContext?
+    @State var proposedStarterUpdate: StarterWeekReview?
+    @State var starterReviewStatus: String?
     @State var key = ""
     @State var status: String?
     @State var brief: CoachingBriefResponse?
@@ -111,6 +115,7 @@ struct BYOKView: View {
                     Text(status).foregroundStyle(.secondary)
                 }
             }
+            starterReviewSection
         }
         .navigationTitle("AI Coaching")
         .task { await loadAuthorization() }
@@ -118,6 +123,8 @@ struct BYOKView: View {
             key = ""
             brief = nil
             status = nil
+            proposedStarterUpdate = nil
+            starterReviewStatus = nil
             Task { await loadAuthorization() }
         }
     }

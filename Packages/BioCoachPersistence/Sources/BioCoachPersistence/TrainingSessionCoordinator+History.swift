@@ -100,3 +100,50 @@ public extension TrainingSessionCoordinator {
         return updated.sorted(by: WorkoutSession.chronologicalOrder)
     }
 }
+
+extension TrainingSessionCoordinator {
+    func completeCommittedSession(_ session: WorkoutSession) async {
+        let refreshed = await refreshHistoryAfterCommit(session)
+        state.history = refreshed.history
+        state.refreshNotice = refreshed.notice
+        let lastSet = session.sets.first
+        routinePauseSuppressedRecommendation = await routinePauseIsActive(now())
+        state.recommendation = if routinePauseSuppressedRecommendation {
+            nil
+        } else {
+            TrainingProgressionEngine.recommend(
+                history: refreshed.history,
+                exerciseName: lastSet?.exerciseName,
+                exerciseID: lastSet?.exerciseID,
+                venueID: lastSet?.venueID ?? session.venueID,
+                machineID: lastSet?.machineID,
+                feedback: state.feedback,
+                isMinimumViableSession: session.isMinimumViableSession
+            )
+        }
+        state.isSuggestionKept = false
+        state.isOverriding = false
+        syncOverrideDefaults()
+        state.finishedSession = session
+        state.draft.discard()
+        state.validationMessage = nil
+        suspendedPlan = nil
+        await persistCurrentPlan(lastSessionID: session.id)
+    }
+
+    func refreshHistoryAfterCommit(
+        _ session: WorkoutSession
+    ) async -> (history: [WorkoutSession], notice: String?) {
+        do {
+            return try await (repository.fetchAll(), nil)
+        } catch {
+            logger.error(
+                "Training history refresh failed after save: \(error.localizedDescription, privacy: .public)"
+            )
+            var merged = state.history.filter { $0.id != session.id }
+            merged.append(session)
+            merged.sort(by: WorkoutSession.chronologicalOrder)
+            return (merged, "Session saved, but history could not refresh.")
+        }
+    }
+}

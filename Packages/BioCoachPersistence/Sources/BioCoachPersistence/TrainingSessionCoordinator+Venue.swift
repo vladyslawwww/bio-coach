@@ -1,4 +1,4 @@
-import BioCoachDomain
+public import BioCoachDomain
 
 public extension TrainingSessionCoordinator {
     func updateDraftVenue(_ venueID: String?) {
@@ -101,5 +101,44 @@ public extension TrainingSessionCoordinator {
         } else {
             state.draft.confirmedEligibleMembershipIDs.removeAll { $0 == membershipID }
         }
+    }
+}
+
+public extension TrainingSessionCoordinator {
+    func updateMonthlyFee(_ fee: Double) async {
+        guard !state.isSaving, !state.isLoading else {
+            return
+        }
+        state.monthlyFee = fee.isFinite ? max(0, fee) : 0
+        await persistCurrentPlan(lastSessionID: state.history.last?.id)
+    }
+
+    func updateVenuePreferences(_ preferences: TrainingVenuePreferences) async {
+        guard !state.isSaving, !state.isLoading else { return }
+        state.venuePreferences = preferences
+        if
+            let membership = preferences.memberships
+                .first(where: { $0.id == preferences.defaultMembershipID })
+        {
+            state.monthlyFee = membership.monthlyFee
+        }
+        await persistCurrentPlan(lastSessionID: state.history.last?.id)
+    }
+}
+
+extension TrainingSessionCoordinator {
+    func applyMachineTarget(machine: GymMachineProfile, venueID: String) {
+        let recommendation = TrainingProgressionEngine.recommend(
+            history: state.history,
+            exerciseName: machine.exerciseName,
+            exerciseID: machine.exerciseID,
+            venueID: venueID,
+            machineID: machine.id,
+            feedback: state.feedback,
+            isMinimumViableSession: state.draft.isMinimumViableSession
+        )
+        state.draft.activeTarget = recommendation.target
+        state.draft.loadKg = recommendation.target.loadKg ?? 0
+        state.draft.reps = recommendation.target.reps
     }
 }

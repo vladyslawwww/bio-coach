@@ -615,6 +615,7 @@
         "biocoach.training.venuePicker",
         "biocoach.training.membershipVisitConfirmation",
         "biocoach.training.venueEquipmentSummary",
+        "biocoach.training.venueEquipmentCategoryPicker",
         "biocoach.training.editingBanner",
         "biocoach.training.exerciseField",
         "biocoach.training.loadStepper",
@@ -757,10 +758,12 @@
             "biocoach.training.defaultMembershipPicker",
             "biocoach.training.venueAddButton",
             "biocoach.training.venueEditor",
+            "biocoach.training.venueEquipmentCategoryPicker",
             "biocoach.training.defaultVenuePicker",
             "biocoach.training.trialSuggestionsToggle",
             "biocoach.training.explorationFrequencyStepper",
             "biocoach.training.equipmentAdaptationToggle",
+        "biocoach.training.venueEquipmentCategoryPicker",
             "biocoach.training.venuePreferencesSaveButton"
           ],
           "expectation": "Two memberships and venues can be configured with per-membership eligibility explicitly eligible, ineligible, or unknown."
@@ -1561,14 +1564,14 @@
           "id": "select-default-membership",
           "from": "venuePreferencesReady",
           "action": "tap:biocoach.training.defaultMembershipPicker",
-          "to": "venuePreferences",
+          "to": "venuePreferencesReady",
           "isReverseState": false
         },
         {
           "id": "select-default-venue",
           "from": "venuePreferencesReady",
           "action": "tap:biocoach.training.defaultVenuePicker",
-          "to": "venuePreferences",
+          "to": "venuePreferencesReady",
           "isReverseState": false
         },
         {
@@ -1631,6 +1634,13 @@
           "id": "select-default-venue-after-add",
           "from": "venuePreferencesReady",
           "action": "tap:biocoach.training.defaultVenuePicker",
+          "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "select-venue-equipment-category",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.venueEquipmentCategoryPicker",
           "to": "venuePreferencesReady",
           "isReverseState": false
         },

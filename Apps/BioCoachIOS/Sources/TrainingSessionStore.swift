@@ -200,15 +200,24 @@ final class TrainingSessionStore: ObservableObject {
         coordinator.skipRestTimer()
     }
 
-    func startWorkout(isMinimumViableSession: Bool, venueID: String? = nil) {
+    func startWorkout(
+        isMinimumViableSession: Bool,
+        venueID: String? = nil,
+        recommendation: TrainingRecommendation? = nil
+    ) {
         if coordinator.hasLoadedHistory, !coordinator.state.isLoading {
-            coordinator.startWorkout(isMinimumViableSession: isMinimumViableSession, venueID: venueID)
+            coordinator.startWorkout(
+                isMinimumViableSession: isMinimumViableSession,
+                venueID: venueID,
+                recommendation: recommendation
+            )
         } else {
             Task {
-                await coordinator.startWorkoutWhenReady(isMinimumViableSession: isMinimumViableSession)
-                if let venueID {
-                    coordinator.updateDraftVenue(venueID)
-                }
+                await coordinator.startWorkoutWhenReady(
+                    isMinimumViableSession: isMinimumViableSession,
+                    venueID: venueID,
+                    recommendation: recommendation
+                )
             }
         }
     }

@@ -27,12 +27,14 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public var name: String
     public var equipment: [String]
+    public var equipmentCategory: TrainingEquipment?
     public var eligibilityByMembershipID: [String: VenueMembershipEligibility]
 
     public init(
         id: String,
         name: String,
         equipment: [String] = [],
+        equipmentCategory: TrainingEquipment? = nil,
         eligibilityByMembershipID: [String: VenueMembershipEligibility] = [:]
     ) {
         self.id = id
@@ -40,6 +42,7 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
         self.equipment = equipment
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
+        self.equipmentCategory = equipmentCategory
         self.eligibilityByMembershipID = eligibilityByMembershipID
     }
 }

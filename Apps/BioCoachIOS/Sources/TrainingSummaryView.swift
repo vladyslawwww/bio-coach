@@ -4,7 +4,7 @@ import SwiftUI
 /// Next-session recommendation, override controls, and workout history for the training screen.
 struct TrainingSummaryView: View {
     @ObservedObject var store: TrainingSessionStore
-    @State private var equipment = TrainingEquipment.gym
+    @State private var equipmentOverride: TrainingEquipment?
     @State private var availableMinutes = 30
 
     var body: some View {
@@ -21,7 +21,7 @@ struct TrainingSummaryView: View {
 
     private var coverageSection: some View {
         let plan = TrainingCoveragePlanner.plan(
-            equipment: equipment,
+            equipment: equipmentOverride ?? configuredVenueEquipment,
             availableMinutes: availableMinutes,
             history: store.state.history,
             feedback: store.state.feedback
@@ -33,7 +33,7 @@ struct TrainingSummaryView: View {
             )
             .font(.footnote)
             .foregroundStyle(.secondary)
-            Picker("Equipment", selection: $equipment) {
+            Picker("Equipment", selection: equipmentBinding) {
                 ForEach(TrainingEquipment.allCases) { option in
                     Text(option.title).tag(option)
                 }
@@ -68,6 +68,24 @@ struct TrainingSummaryView: View {
             }
         }
         .accessibilityIdentifier(AccessibilityID.trainingCoverageSection)
+    }
+
+    private var configuredVenueEquipment: TrainingEquipment {
+        guard
+            store.state.venuePreferences.adaptsToVenueEquipment,
+            let defaultVenueID = store.state.venuePreferences.defaultVenueID,
+            let venue = store.state.venuePreferences.venues.first(where: { $0.id == defaultVenueID })
+        else {
+            return .gym
+        }
+        return venue.equipmentCategory ?? .gym
+    }
+
+    private var equipmentBinding: Binding<TrainingEquipment> {
+        Binding(
+            get: { equipmentOverride ?? configuredVenueEquipment },
+            set: { equipmentOverride = $0 }
+        )
     }
 
     private func recommendationSection(_ recommendation: TrainingRecommendation) -> some View {

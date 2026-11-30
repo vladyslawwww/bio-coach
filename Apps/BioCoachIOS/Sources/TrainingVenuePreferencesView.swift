@@ -80,6 +80,13 @@ struct TrainingVenuePreferencesView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     TextField("Venue name", text: $venue.name)
                     TextField("Equipment, separated by commas", text: equipmentBinding($venue))
+                    Picker("Exercise equipment", selection: equipmentCategoryBinding($venue)) {
+                        Text("Unspecified").tag(nil as TrainingEquipment?)
+                        ForEach(TrainingEquipment.allCases) { category in
+                            Text(category.title).tag(Optional(category))
+                        }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.trainingVenueEquipmentCategoryPicker)
                     ForEach(preferences.memberships) { membership in
                         Picker(
                             "\(membership.name.isEmpty ? "Membership" : membership.name) access",
@@ -153,6 +160,15 @@ struct TrainingVenuePreferencesView: View {
         Binding(
             get: { venue.wrappedValue.eligibilityByMembershipID[membershipID] ?? .uncertain },
             set: { venue.wrappedValue.eligibilityByMembershipID[membershipID] = $0 }
+        )
+    }
+
+    private func equipmentCategoryBinding(_ venue: Binding<TrainingVenueProfile>)
+        -> Binding<TrainingEquipment?>
+    {
+        Binding(
+            get: { venue.wrappedValue.equipmentCategory },
+            set: { venue.wrappedValue.equipmentCategory = $0 }
         )
     }
 }

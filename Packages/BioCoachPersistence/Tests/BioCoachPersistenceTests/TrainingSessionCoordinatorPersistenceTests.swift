@@ -107,12 +107,14 @@ struct TrainingCoordinatorPersistenceTests {
                     id: "usual",
                     name: "Usual",
                     equipment: ["rack"],
+                    equipmentCategory: .gym,
                     eligibilityByMembershipID: ["club-a": .eligible, "club-b": .uncertain]
                 ),
                 TrainingVenueProfile(
                     id: "trial",
                     name: "Trial",
                     equipment: ["cables"],
+                    equipmentCategory: .bands,
                     eligibilityByMembershipID: ["club-a": .uncertain, "club-b": .eligible]
                 ),
             ],

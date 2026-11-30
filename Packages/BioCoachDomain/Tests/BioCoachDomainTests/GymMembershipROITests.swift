@@ -186,12 +186,14 @@ struct GymMembershipROITests {
                     id: "usual",
                     name: "Usual",
                     equipment: ["rack"],
+                    equipmentCategory: .gym,
                     eligibilityByMembershipID: ["member-a": .eligible]
                 ),
                 TrainingVenueProfile(
                     id: "trial",
                     name: "Trial",
                     equipment: ["cables"],
+                    equipmentCategory: .bands,
                     eligibilityByMembershipID: ["member-a": .uncertain]
                 ),
             ],
@@ -206,6 +208,7 @@ struct GymMembershipROITests {
 
         #expect(trial.id == "trial")
         #expect(preferences.defaultVenueID == "usual")
+        #expect(trial.equipmentCategory == .bands)
         #expect(preferences.venues.first(where: { $0.id == trial.id })?
             .eligibilityByMembershipID["member-a"] == .uncertain)
     }

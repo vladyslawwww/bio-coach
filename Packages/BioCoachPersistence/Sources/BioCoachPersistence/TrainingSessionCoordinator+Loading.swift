@@ -1,4 +1,4 @@
-import BioCoachDomain
+public import BioCoachDomain
 import Foundation
 import OSLog
 
@@ -49,11 +49,18 @@ public extension TrainingSessionCoordinator {
 
     func startWorkoutWhenReady(
         isMinimumViableSession: Bool,
-        isGymVisit: Bool = true
+        isGymVisit: Bool = true,
+        venueID: String? = nil,
+        recommendation: TrainingRecommendation? = nil
     ) async {
         if !hasLoadedHistory || loadTask != nil {
             await loadHistory()
         }
-        startWorkout(isMinimumViableSession: isMinimumViableSession, isGymVisit: isGymVisit)
+        startWorkout(
+            isMinimumViableSession: isMinimumViableSession,
+            isGymVisit: isGymVisit,
+            venueID: venueID,
+            recommendation: recommendation
+        )
     }
 }

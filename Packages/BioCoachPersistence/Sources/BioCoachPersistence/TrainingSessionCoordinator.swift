@@ -46,23 +46,25 @@ public final class TrainingSessionCoordinator {
     public func startWorkout(
         isMinimumViableSession: Bool,
         isGymVisit: Bool = true,
-        venueID: String? = nil
+        venueID: String? = nil,
+        recommendation: TrainingRecommendation? = nil
     ) {
         guard state.mode != .error, !state.isSaving, !state.isLoading, !state.draft.isActive else {
             return
         }
-        let chosen = state.recommendation
-        if let chosen {
+        let currentRecommendation = state.recommendation
+        if let currentRecommendation {
             suspendedPlan = TrainingPlanSnapshot(
                 lastSessionID: state.history.last?.id,
                 historyRevision: TrainingHistoryRevision.make(for: state.history),
                 feedback: state.feedback,
-                recommendation: chosen,
+                recommendation: currentRecommendation,
                 isSuggestionKept: state.isSuggestionKept,
                 monthlyFee: state.monthlyFee,
                 venuePreferences: state.venuePreferences
             )
         }
+        let chosen = recommendation ?? currentRecommendation
         sessionID = makeID()
         startedAt = now()
         let selectedVenueID = venueID ?? (isGymVisit ? state.venuePreferences.defaultVenueID : nil)

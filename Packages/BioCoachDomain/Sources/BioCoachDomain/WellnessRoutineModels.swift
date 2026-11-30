@@ -262,6 +262,19 @@ public enum RoutinePauseProposalDetector {
     }
 }
 
+/// A durable Coach message receipt keeps local retry and undo identities together.
+public struct WellnessCoachMessageReceipt: Codable, Equatable, Sendable {
+    public let messageID: UUID
+    public let waterLogIDs: [UUID]
+    public let supplementLogIDs: [UUID]
+
+    public init(messageID: UUID, waterLogIDs: [UUID], supplementLogIDs: [UUID]) {
+        self.messageID = messageID
+        self.waterLogIDs = waterLogIDs
+        self.supplementLogIDs = supplementLogIDs
+    }
+}
+
 /// Persisted user settings and history for water and supplement routines.
 public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
     public let waterRoutine: WaterRoutine?
@@ -271,6 +284,8 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
     public let supplementLogs: [SupplementIntakeLog]
     public let pendingPauseProposal: RoutinePauseProposal?
     public let routinePause: RoutinePause?
+    /// Durable chat receipts prevent replaying local intake commands and retain their undo links.
+    public let coachMessageReceipts: [WellnessCoachMessageReceipt]?
 
     public init(
         waterRoutine: WaterRoutine? = nil,
@@ -279,7 +294,8 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
         waterLogs: [WaterIntakeLog] = [],
         supplementLogs: [SupplementIntakeLog] = [],
         pendingPauseProposal: RoutinePauseProposal? = nil,
-        routinePause: RoutinePause? = nil
+        routinePause: RoutinePause? = nil,
+        coachMessageReceipts: [WellnessCoachMessageReceipt]? = nil
     ) {
         self.waterRoutine = waterRoutine
         self.activeSupplementSchedule = activeSupplementSchedule
@@ -288,5 +304,6 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
         self.supplementLogs = supplementLogs
         self.pendingPauseProposal = pendingPauseProposal
         self.routinePause = routinePause
+        self.coachMessageReceipts = coachMessageReceipts
     }
 }

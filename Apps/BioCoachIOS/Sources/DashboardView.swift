@@ -129,7 +129,8 @@ struct DashboardView: View {
                                 userGoalNote: ""
                             )
                         },
-                        showsSampleData: scenario != .empty
+                        showsSampleData: scenario != .empty,
+                        wellnessStore: wellnessStore
                     )
                 case .wellness:
                     WellnessRoutineView(store: wellnessStore)

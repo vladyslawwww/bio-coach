@@ -68,6 +68,36 @@ struct WellnessRoutineRepositoryTests {
         #expect(try await repository.snapshot().supplementLogs == [supplementLog])
     }
 
+    @Test("AC-1: a retried coach message remains idempotent after reopening the local store")
+    func retriesCoachMessageWithoutSuppressingSeparateReports() async throws {
+        let file = FileManager.default.temporaryDirectory
+            .appending(path: "coach-intake-\(UUID().uuidString).json")
+        let repository = WellnessRoutineRepository(file: file)
+        let loggedAt = Date(timeIntervalSince1970: 1_760_000_000)
+        let water = try WaterRoutine(bottleAmountMillilitres: 500)
+        let supplement = try SupplementSchedule(
+            name: "Creatine",
+            amount: "1",
+            unit: "scoop",
+            scheduledMinuteOfDay: 480
+        )
+        try await repository.saveWaterRoutine(water)
+        try await repository.saveSupplementSchedule(supplement)
+        let evidence = try await coachRetryEvidence(file: file, supplement: supplement, at: loggedAt)
+
+        #expect(evidence.first.waterLogs.count == 2)
+        #expect(evidence.first.supplementLogs.count == 1)
+        #expect(evidence.retry.wasAlreadyProcessed)
+        #expect(evidence.retry.waterLogs.count == 2)
+        #expect(evidence.retry.supplementLogs.count == 1)
+        #expect(evidence.separate.waterLogs.count == 2)
+        #expect(evidence.retryAfterUndo.wasAlreadyProcessed)
+        #expect(evidence.retryAfterUndo.waterLogs.count == 1)
+        #expect(evidence.snapshot.waterLogs.count == 3)
+        #expect(evidence.snapshot.supplementLogs.count == 2)
+        try FileManager.default.removeItem(at: file)
+    }
+
     @Test("AC-1: routine cue follows its moved anchor while preserving its offset")
     func movingAnchorMovesRoutineCues() async throws {
         let originalAnchor = Date(timeIntervalSince1970: 1_760_000_000)
@@ -189,4 +219,58 @@ struct WellnessRoutineRepositoryTests {
         try await repository.restoreWaterLog(configured)
         #expect(try await repository.snapshot().waterLogs == [custom, configured])
     }
+}
+
+private struct CoachRetryEvidence {
+    let first: CoachWellnessLogResult
+    let retry: CoachWellnessLogResult
+    let retryAfterUndo: CoachWellnessLogResult
+    let separate: CoachWellnessLogResult
+    let snapshot: WellnessRoutineSnapshot
+}
+
+private func coachRetryEvidence(
+    file: URL,
+    supplement: SupplementSchedule,
+    at loggedAt: Date
+) async throws -> CoachRetryEvidence {
+    let messageID = UUID()
+    let repository = WellnessRoutineRepository(file: file)
+    let first = try await repository.logCoachReportedIntake(
+        messageID: messageID,
+        waterBottleCount: 2,
+        customWaterAmountMillilitres: nil,
+        supplementScheduleID: supplement.id,
+        at: loggedAt
+    )
+    let retry = try await WellnessRoutineRepository(file: file).logCoachReportedIntake(
+        messageID: messageID,
+        waterBottleCount: 2,
+        customWaterAmountMillilitres: nil,
+        supplementScheduleID: supplement.id,
+        at: loggedAt
+    )
+    try await repository.deleteWaterLog(id: first.waterLogs[0].id)
+    let retryAfterUndo = try await WellnessRoutineRepository(file: file).logCoachReportedIntake(
+        messageID: messageID,
+        waterBottleCount: 2,
+        customWaterAmountMillilitres: nil,
+        supplementScheduleID: supplement.id,
+        at: loggedAt
+    )
+    let separate = try await repository.logCoachReportedIntake(
+        messageID: UUID(),
+        waterBottleCount: 2,
+        customWaterAmountMillilitres: nil,
+        supplementScheduleID: supplement.id,
+        at: loggedAt
+    )
+    let snapshot = try await repository.snapshot()
+    return CoachRetryEvidence(
+        first: first,
+        retry: retry,
+        retryAfterUndo: retryAfterUndo,
+        separate: separate,
+        snapshot: snapshot
+    )
 }

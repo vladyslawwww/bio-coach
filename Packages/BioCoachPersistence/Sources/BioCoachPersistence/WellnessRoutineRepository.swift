@@ -11,6 +11,13 @@ public protocol WellnessRoutineRepositoryProtocol: Sendable {
     func logConfiguredWater(at date: Date) async throws -> WaterIntakeLog
     func logCustomWater(amountMillilitres: Int, at date: Date) async throws -> WaterIntakeLog
     func logScheduledSupplement(id: UUID, at date: Date) async throws -> SupplementIntakeLog
+    func logCoachReportedIntake(
+        messageID: UUID,
+        waterBottleCount: Int,
+        customWaterAmountMillilitres: Int?,
+        supplementScheduleID: UUID?,
+        at date: Date
+    ) async throws -> CoachWellnessLogResult
     func updateWaterLog(_ log: WaterIntakeLog) async throws
     func restoreWaterLog(_ log: WaterIntakeLog) async throws
     func deleteWaterLog(id: UUID) async throws
@@ -105,30 +112,6 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             entryKind: .customAmount
         )
         try append(log, to: current)
-        return log
-    }
-
-    public func logScheduledSupplement(id: UUID, at date: Date) throws -> SupplementIntakeLog {
-        let current = try read()
-        guard let schedule = current.activeSupplementSchedule, schedule.id == id else {
-            throw DomainValidationError.supplementScheduleNotConfigured
-        }
-        let log = try SupplementIntakeLog(
-            scheduleID: schedule.id,
-            scheduleName: schedule.name,
-            amount: schedule.amount,
-            unit: schedule.unit,
-            loggedAt: date
-        )
-        try write(WellnessRoutineSnapshot(
-            waterRoutine: current.waterRoutine,
-            activeSupplementSchedule: current.activeSupplementSchedule,
-            pendingProposal: current.pendingProposal,
-            waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs + [log],
-            pendingPauseProposal: current.pendingPauseProposal,
-            routinePause: current.routinePause
-        ))
         return log
     }
 
@@ -277,11 +260,26 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
     }
 
     func write(_ snapshot: WellnessRoutineSnapshot) throws {
+        let existing = try read().coachMessageReceipts ?? []
+        let incoming = snapshot.coachMessageReceipts ?? []
+        let mergedReceipts = existing + incoming.filter { incomingReceipt in
+            !existing.contains(where: { $0.messageID == incomingReceipt.messageID })
+        }
+        let durableSnapshot = WellnessRoutineSnapshot(
+            waterRoutine: snapshot.waterRoutine,
+            activeSupplementSchedule: snapshot.activeSupplementSchedule,
+            pendingProposal: snapshot.pendingProposal,
+            waterLogs: snapshot.waterLogs,
+            supplementLogs: snapshot.supplementLogs,
+            pendingPauseProposal: snapshot.pendingPauseProposal,
+            routinePause: snapshot.routinePause,
+            coachMessageReceipts: mergedReceipts.isEmpty ? nil : mergedReceipts
+        )
         guard let file else {
-            memory = snapshot
+            memory = durableSnapshot
             return
         }
-        try JSONFileStorage.write(snapshot, to: file)
+        try JSONFileStorage.write(durableSnapshot, to: file)
     }
 }
 

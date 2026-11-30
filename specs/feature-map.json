@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests. Exercise generation uses explicit training-context provider permission, local catalog autosave, stable exercise identities, and synthetic demo verification fixtures. Calendar holiday-pause proposals use synthetic events, explicit user confirmation, reversible early resume, and cancellation of queued recovery reminders while paused. Inferred Coach planning preferences are learned only from repeated saved choices, stay provisional until confirmed, rank only slots inside explicit availability, and support saved corrections with revision-checked undo in Coach and Calendar Settings. Inferred Coach planning preferences are learned only from repeated saved choices, stay provisional until confirmed, rank only slots inside explicit availability, and support saved corrections with revision-checked undo in Coach and Calendar Settings.",
+  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests. Exercise generation uses explicit training-context provider permission, local catalog autosave, stable exercise identities, and synthetic demo verification fixtures. Calendar holiday-pause proposals use synthetic events, explicit user confirmation, reversible early resume, and cancellation of queued recovery reminders while paused. Inferred Coach planning preferences are learned only from repeated saved choices, stay provisional until confirmed, rank only slots inside explicit availability, and support saved corrections with revision-checked undo in Coach and Calendar Settings. Coach chat intake parsing and idempotent persistence are covered by synthetic two-bottle, named-supplement, clarification, and retry regressions.",
   "requiredBaselineStates": [
     "empty",
     "populated",
@@ -19,6 +19,10 @@
         "biocoach.root.coachAction",
         "biocoach.root.coachModelStatus",
         "biocoach.root.coachExplainButton",
+        "biocoach.root.coachIntakeMessage",
+        "biocoach.root.coachIntakeSend",
+        "biocoach.root.coachIntakeReply",
+        "biocoach.root.coachIntakeUndo",
         "biocoach.root.closeCoachButton",
         "biocoach.byok.scorePermission",
         "biocoach.byok.fallbackPermission",
@@ -115,6 +119,9 @@
       "interactiveIDs": [
         "biocoach.root.coachButton",
         "biocoach.root.coachExplainButton",
+        "biocoach.root.coachIntakeMessage",
+        "biocoach.root.coachIntakeSend",
+        "biocoach.root.coachIntakeUndo",
         "biocoach.root.closeCoachButton",
         "biocoach.root.quickLogButton",
         "biocoach.root.retryButton",
@@ -256,13 +263,45 @@
           "expectedVisible": [
             "biocoach.root.coachAction",
             "biocoach.root.coachExplainButton",
+            "biocoach.root.coachIntakeMessage",
+            "biocoach.root.coachIntakeSend",
             "biocoach.root.closeCoachButton",
             "biocoach.preference.explanation",
             "biocoach.preference.editor",
             "biocoach.preference.save",
             "biocoach.preference.status"
           ],
-          "expectation": "The local coach offers one action from the available history."
+          "expectation": "The local coach offers one action and accepts deterministic water and configured supplement reports without a live provider."
+        },
+        {
+          "id": "coachIntakeSaved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.coachIntakeReply",
+            "biocoach.root.coachIntakeUndo"
+          ],
+          "expectation": "A synthetic report for two configured bottles and the named scheduled supplement saves both routine types once and offers one undo for all saved entries."
+        },
+        {
+          "id": "coachIntakeClarification",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.coachIntakeMessage",
+            "biocoach.root.coachIntakeSend",
+            "biocoach.root.coachIntakeReply"
+          ],
+          "expectation": "A standalone water report with no quantity asks only for the missing amount and does not save an entry yet."
+        },
+        {
+          "id": "coachIntakePartialSaved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.root.coachIntakeMessage",
+            "biocoach.root.coachIntakeSend",
+            "biocoach.root.coachIntakeReply",
+            "biocoach.root.coachIntakeUndo"
+          ],
+          "expectation": "A mixed report saves its clear named supplement, offers undo, and asks only for the missing water amount."
         },
         {
           "id": "coachModelUnavailable",
@@ -591,6 +630,76 @@
           "from": "dailyCoach",
           "action": "tap:biocoach.root.closeCoachButton",
           "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "type-coach-intake-message",
+          "from": "dailyCoach",
+          "action": "tap:biocoach.root.coachIntakeMessage",
+          "to": "dailyCoach",
+          "isReverseState": false
+        },
+        {
+          "id": "send-coach-intake-report",
+          "from": "dailyCoach",
+          "action": "tap:biocoach.root.coachIntakeSend",
+          "to": "coachIntakeSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "clarify-coach-intake-report",
+          "from": "dailyCoach",
+          "action": "tap:biocoach.root.coachIntakeSend",
+          "to": "coachIntakeClarification",
+          "isReverseState": false
+        },
+        {
+          "id": "save-clear-coach-intake-item",
+          "from": "dailyCoach",
+          "action": "tap:biocoach.root.coachIntakeSend",
+          "to": "coachIntakePartialSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "type-coach-intake-clarification",
+          "from": "coachIntakeClarification",
+          "action": "tap:biocoach.root.coachIntakeMessage",
+          "to": "coachIntakeClarification",
+          "isReverseState": false
+        },
+        {
+          "id": "reply-to-coach-intake-clarification",
+          "from": "coachIntakeClarification",
+          "action": "tap:biocoach.root.coachIntakeSend",
+          "to": "coachIntakeSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "type-coach-intake-partial-clarification",
+          "from": "coachIntakePartialSaved",
+          "action": "tap:biocoach.root.coachIntakeMessage",
+          "to": "coachIntakePartialSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "reply-to-coach-intake-partial-clarification",
+          "from": "coachIntakePartialSaved",
+          "action": "tap:biocoach.root.coachIntakeSend",
+          "to": "coachIntakeSaved",
+          "isReverseState": false
+        },
+        {
+          "id": "undo-coach-intake-report",
+          "from": "coachIntakeSaved",
+          "action": "tap:biocoach.root.coachIntakeUndo",
+          "to": "dailyCoach",
+          "isReverseState": true
+        },
+        {
+          "id": "undo-coach-intake-partial-save",
+          "from": "coachIntakePartialSaved",
+          "action": "tap:biocoach.root.coachIntakeUndo",
+          "to": "dailyCoach",
           "isReverseState": true
         },
         {

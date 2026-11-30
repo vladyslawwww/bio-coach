@@ -31,12 +31,7 @@ extension RecoveryReminderNotificationController {
     }
 
     func schedule(_ delivery: RecoveryReminderDelivery) async throws {
-        let settings = await center.notificationSettings()
-        guard
-            settings.authorizationStatus == .authorized ||
-            settings.authorizationStatus == .provisional ||
-            settings.authorizationStatus == .ephemeral
-        else {
+        guard await notificationsAuthorized() else {
             await cancel(identifier: delivery.identifier)
             throw RecoveryReminderNotificationError.permissionUnavailable
         }
@@ -68,10 +63,7 @@ extension RecoveryReminderNotificationController {
         previousRecommendation: String,
         updatedRecommendation: String
     ) async -> Bool {
-        let settings = await center.notificationSettings()
-        let authorized = settings.authorizationStatus == .authorized ||
-            settings.authorizationStatus == .provisional ||
-            settings.authorizationStatus == .ephemeral
+        let authorized = await notificationsAuthorized()
         let key = "biocoach.weeklyReview.alerted.\(reviewID)"
         let alertedIDs = UserDefaults.standard.bool(forKey: key) ? Set([reviewID]) : []
         let correction = WeeklyReviewCorrection.evaluate(
@@ -112,10 +104,25 @@ extension RecoveryReminderNotificationController {
     }
 
     func hasDelivered(identifier: String, dayID: String) async -> Bool {
-        let notifications = await center.deliveredNotifications()
-        return notifications.contains { notification in
-            notification.request.identifier == identifier &&
-                notification.request.content.userInfo[recoveryReminderDayKey] as? String == dayID
+        await withCheckedContinuation { continuation in
+            center.getDeliveredNotifications { @Sendable notifications in
+                let found = notifications.contains { notification in
+                    notification.request.identifier == identifier &&
+                        notification.request.content.userInfo[recoveryReminderDayKey] as? String == dayID
+                }
+                continuation.resume(returning: found)
+            }
+        }
+    }
+
+    private func notificationsAuthorized() async -> Bool {
+        await withCheckedContinuation { continuation in
+            center.getNotificationSettings { @Sendable settings in
+                let status = settings.authorizationStatus
+                continuation
+                    .resume(returning: status == .authorized || status == .provisional || status ==
+                        .ephemeral)
+            }
         }
     }
 

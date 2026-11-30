@@ -11,6 +11,17 @@ private struct PortableMeasurementSchedulePreview: Decodable {
     let minuteOfDay: Int
 }
 
+private struct PortableDailyCheckInPreview: Decodable {
+    let mood: MoodCheckIn?
+    let sleep: SleepRecord?
+    let nutrition: PortableDailyNutritionPreview?
+}
+
+private struct PortableDailyNutritionPreview: Decodable {
+    let caloriesKcal: Int
+    let proteinGrams: Double
+}
+
 extension PortableBackupViewModel {
     func preview(for record: PortableBackup.Record) -> String {
         switch record.category {
@@ -125,6 +136,9 @@ extension PortableBackupViewModel {
     }
 
     private func logPreview(for record: PortableBackup.Record) -> String {
+        if record.id.hasPrefix("daily-check-in:") {
+            return manualDailyCheckInPreview(record)
+        }
         if
             record.id.hasPrefix("workout:"),
             let workout = decode(record, as: WorkoutSession.self),
@@ -164,9 +178,36 @@ extension PortableBackupViewModel {
                 + String(selection.readingID.uuidString.prefix(8))
         }
         if record.id.hasPrefix("progress-photo:") {
-            return "Progress photo • \(record.photos[.progress]?.count ?? 0) bytes"
+            return progressPhotoPreview(record)
         }
         return "Log details unavailable"
+    }
+
+    private func manualDailyCheckInPreview(_ record: PortableBackup.Record) -> String {
+        guard let checkIn = decode(record, as: PortableDailyCheckInPreview.self) else {
+            return "Daily check-in details unavailable"
+        }
+        return dailyCheckInPreview(checkIn)
+    }
+
+    private func progressPhotoPreview(_ record: PortableBackup.Record) -> String {
+        "Progress photo • \(record.photos[.progress]?.count ?? 0) bytes"
+    }
+
+    private func dailyCheckInPreview(_ checkIn: PortableDailyCheckInPreview) -> String {
+        var details: [String] = []
+        if let mood = checkIn.mood {
+            details.append("Mood \(mood.moodScore)/5 • energy \(mood.energyScore)/5")
+        }
+        if let sleep = checkIn.sleep {
+            details.append("Sleep \(sleep.durationHours.formatted()) h")
+        }
+        if let nutrition = checkIn.nutrition {
+            let summary = "Nutrition \(nutrition.caloriesKcal) kcal • "
+                + "\(nutrition.proteinGrams.formatted()) g protein"
+            details.append(summary)
+        }
+        return details.isEmpty ? "Daily check-in" : details.joined(separator: " • ")
     }
 
     private func decode<Value: Decodable>(_ record: PortableBackup.Record, as type: Value.Type) -> Value? {

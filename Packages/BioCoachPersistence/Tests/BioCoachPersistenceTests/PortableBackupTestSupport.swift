@@ -19,10 +19,12 @@ struct PortableBackupTestSupport {
         let selectedReading: BodyMeasurementReading
         let measurementSchedule: MeasurementCheckInSchedule
         let measurementSelection: MeasurementReadingSelection
+        let manualDailyCheckIn: DailyHealthSnapshot
     }
 
     struct Stores {
         let repository: PortableBackupRepository
+        let healthSnapshots: SwiftDataHealthSnapshotRepository
         let workouts: FileWorkoutSessionRepository
         let plans: ActivityPlanRepository
         let trainingPlan: FileTrainingPlanRepository
@@ -42,6 +44,7 @@ struct PortableBackupTestSupport {
         let coachPreferencesFile: URL
         let wellnessFile: URL
         let measurementFile: URL
+        let healthFile: URL
     }
 
     private struct TestFiles {
@@ -53,6 +56,7 @@ struct PortableBackupTestSupport {
         let coachPreferences: URL
         let wellness: URL
         let measurements: URL
+        let health: URL
         let photos: URL
         let suiteName: String
 
@@ -66,15 +70,61 @@ struct PortableBackupTestSupport {
             coachPreferences = root.appending(path: "coach-preferences.json")
             wellness = root.appending(path: "wellness.json")
             measurements = root.appending(path: "measurements.json")
+            health = root.appending(path: "health-checkins.sqlite")
             photos = root.appending(path: "photos", directoryHint: .isDirectory)
             suiteName = "PortableBackupTests.\(UUID().uuidString)"
         }
+    }
+
+    private struct Repositories {
+        let portableBackup: PortableBackupRepository
+        let healthSnapshots: SwiftDataHealthSnapshotRepository
+        let workouts: FileWorkoutSessionRepository
+        let plans: ActivityPlanRepository
+        let trainingPlan: FileTrainingPlanRepository
+        let starterWeeks: FileStarterWeekRepository
+        let intake: IntakeDraftStore
+        let coachPreferences: CoachPreferenceRepository
+        let wellness: WellnessRoutineRepository
+        let measurements: MeasurementCheckInRepository
+        let photos: LocalProgressPhotoStore
+        let userSettings: PortableUserSettingsStore
     }
 }
 
 extension PortableBackupTestSupport {
     func makeRepository(at root: URL) async throws -> Stores {
         let files = try TestFiles(root: root)
+        let repositories = try await makeRepositories(for: files)
+        return Stores(
+            repository: repositories.portableBackup,
+            healthSnapshots: repositories.healthSnapshots,
+            workouts: repositories.workouts,
+            plans: repositories.plans,
+            trainingPlan: repositories.trainingPlan,
+            starterWeeks: repositories.starterWeeks,
+            intake: repositories.intake,
+            coachPreferences: repositories.coachPreferences,
+            wellness: repositories.wellness,
+            measurements: repositories.measurements,
+            photos: repositories.photos,
+            userSettings: repositories.userSettings,
+            suiteName: files.suiteName,
+            workoutFile: files.workout,
+            planFile: files.plan,
+            trainingPlanFile: files.trainingPlan,
+            starterWeekFile: files.starterWeek,
+            intakeFile: files.intake,
+            coachPreferencesFile: files.coachPreferences,
+            wellnessFile: files.wellness,
+            measurementFile: files.measurements,
+            healthFile: files.health
+        )
+    }
+
+    private func makeRepositories(for files: TestFiles) async throws -> Repositories {
+        let healthContainer = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: files.health)
+        let healthSnapshots = SwiftDataHealthSnapshotRepository(modelContainer: healthContainer)
         let workouts = FileWorkoutSessionRepository(file: files.workout)
         let plans = ActivityPlanRepository(file: files.plan)
         let trainingPlan = FileTrainingPlanRepository(file: files.trainingPlan)
@@ -86,6 +136,7 @@ extension PortableBackupTestSupport {
         let photos = LocalProgressPhotoStore(directory: files.photos)
         let userSettings = PortableUserSettingsStore(suiteName: files.suiteName)
         let repository = PortableBackupRepository(
+            healthSnapshots: healthSnapshots,
             workouts: workouts,
             plans: plans,
             trainingPlan: trainingPlan,
@@ -97,8 +148,9 @@ extension PortableBackupTestSupport {
             progressPhotos: photos,
             userSettings: userSettings
         )
-        return Stores(
-            repository: repository,
+        return Repositories(
+            portableBackup: repository,
+            healthSnapshots: healthSnapshots,
             workouts: workouts,
             plans: plans,
             trainingPlan: trainingPlan,
@@ -108,16 +160,7 @@ extension PortableBackupTestSupport {
             wellness: wellness,
             measurements: measurements,
             photos: photos,
-            userSettings: userSettings,
-            suiteName: files.suiteName,
-            workoutFile: files.workout,
-            planFile: files.plan,
-            trainingPlanFile: files.trainingPlan,
-            starterWeekFile: files.starterWeek,
-            intakeFile: files.intake,
-            coachPreferencesFile: files.coachPreferences,
-            wellnessFile: files.wellness,
-            measurementFile: files.measurements
+            userSettings: userSettings
         )
     }
 

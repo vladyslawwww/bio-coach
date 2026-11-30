@@ -31,6 +31,7 @@ extension PortableBackupTestSupport {
         try await seedTrainingPlan(source)
         let starterWeek = try await seedPlans(source)
         let logs = try await seedUserLogs(source)
+        let manualDailyCheckIn = try await seedManualDailyCheckIn(source)
         try await seedSensitiveSettings(source)
         return Fixture(
             session: session,
@@ -44,7 +45,81 @@ extension PortableBackupTestSupport {
             reading: logs.reading,
             selectedReading: logs.selectedReading,
             measurementSchedule: logs.measurementSchedule,
-            measurementSelection: logs.measurementSelection
+            measurementSelection: logs.measurementSelection,
+            manualDailyCheckIn: manualDailyCheckIn
+        )
+    }
+
+    private func seedManualDailyCheckIn(_ source: Stores) async throws -> DailyHealthSnapshot {
+        let manual = try manualCheckInWithImportedFields()
+        let fitatuOnly = fitatuOnlyDailySnapshot()
+        try await source.healthSnapshots.upsert(manual)
+        try await source.healthSnapshots.upsert(fitatuOnly)
+        return manual
+    }
+
+    private func manualCheckInWithImportedFields() throws -> DailyHealthSnapshot {
+        let importedSet = try ExerciseSetLog(
+            exerciseName: "HealthKit-only row",
+            loadKg: 60,
+            reps: 8,
+            rir: 3,
+            mindMuscleConnection: 3,
+            perceivedTension: 3
+        )
+        let importedWorkout = WorkoutSession(
+            id: fixedID(15),
+            startedAt: day,
+            durationMinutes: 25,
+            sets: [importedSet],
+            source: .appleHealth
+        )
+        let importedActivity = ImportedActivity(
+            id: fixedID(16),
+            activityKind: .gym,
+            startedAt: day,
+            durationMinutes: 25,
+            source: .appleHealth
+        )
+        return DailyHealthSnapshot(
+            id: "2025-10-09",
+            day: day,
+            steps: 8400,
+            activeEnergyKcal: 420,
+            sleep: SleepRecord(durationHours: 7.5, bedtimeHour24: 22.75),
+            nutrition: DailyNutrition(
+                caloriesKcal: 2200,
+                proteinGrams: 150,
+                carbsGrams: 240,
+                fatGrams: 70,
+                targetCaloriesKcal: 2400,
+                targetProteinGrams: 160,
+                source: .manualEntry
+            ),
+            mood: MoodCheckIn(moodScore: 4, energyScore: 3, stressScore: 2),
+            workouts: [importedWorkout],
+            importedActivities: [importedActivity],
+            heart: HeartMetrics(restingHeartRateBpm: 62, hrvMilliseconds: 48),
+            hasMeasuredSteps: true,
+            hasMeasuredActiveEnergy: true
+        )
+    }
+
+    private func fitatuOnlyDailySnapshot() -> DailyHealthSnapshot {
+        DailyHealthSnapshot(
+            id: "2025-10-10",
+            day: day + 86400,
+            steps: 0,
+            activeEnergyKcal: 0,
+            nutrition: DailyNutrition(
+                caloriesKcal: 1800,
+                proteinGrams: 130,
+                carbsGrams: 200,
+                fatGrams: 60,
+                targetCaloriesKcal: 2400,
+                targetProteinGrams: 160,
+                source: .fitatuViaHealthKit
+            )
         )
     }
 

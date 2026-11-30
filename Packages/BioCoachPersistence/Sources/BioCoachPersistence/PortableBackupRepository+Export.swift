@@ -30,11 +30,29 @@ public extension PortableBackupRepository {
             at: timestamp,
             includeProgressPhotos: includeProgressPhotos
         )
+        try await appendManualDailyCheckIns(to: &records)
         return try PortableBackup(records: records)
     }
 }
 
 private extension PortableBackupRepository {
+    func appendManualDailyCheckIns(to records: inout [PortableBackup.Record]) async throws {
+        for snapshot in try await healthSnapshots.fetchAll() {
+            let portableSnapshot = PortableManualDailyCheckIn(snapshot)
+            guard
+                portableSnapshot.mood != nil || portableSnapshot.sleep != nil || portableSnapshot
+                    .nutrition != nil
+            else { continue }
+            try records.append(record(
+                "daily-check-in:\(snapshot.id)",
+                .logs,
+                revision: Self.revision(snapshot.day),
+                updatedAt: snapshot.day,
+                payload: portableSnapshot
+            ))
+        }
+    }
+
     func appendProfileAndSettings(
         to records: inout [PortableBackup.Record],
         at timestamp: Date
@@ -105,7 +123,7 @@ private extension PortableBackupRepository {
                 .plans,
                 revision: Self.revision(change.changedAt),
                 updatedAt: change.changedAt,
-                payload: portable(change)
+                payload: portablePlanChange(change)
             ))
         }
         for session in try await workouts.fetchAll() where isUserCreated(session) {
@@ -156,7 +174,7 @@ private extension PortableBackupRepository {
                 .gyms,
                 revision: 0,
                 updatedAt: timestamp,
-                payload: portable(venue)
+                payload: portableVenue(venue)
             ))
             try appendMachineRecords(
                 venue,
@@ -326,29 +344,6 @@ private extension PortableBackupRepository {
                 photos: [.progress: data]
             ))
         }
-    }
-
-    func portable(_ change: ActivityPlanChange) -> ActivityPlanChange {
-        ActivityPlanChange(
-            id: change.id,
-            planID: change.planID,
-            before: portablePlan(change.before),
-            after: change.after.map(portablePlan),
-            reason: change.reason,
-            changedAt: change.changedAt,
-            undoesChangeID: change.undoesChangeID
-        )
-    }
-
-    func portable(_ venue: TrainingVenueProfile) -> TrainingVenueProfile {
-        TrainingVenueProfile(
-            id: venue.id,
-            name: venue.name,
-            equipment: venue.equipment,
-            equipmentCategory: venue.equipmentCategory,
-            machines: [],
-            swapPreferences: venue.swapPreferences ?? []
-        )
     }
 
     func isUserCreated(_ session: WorkoutSession) -> Bool {

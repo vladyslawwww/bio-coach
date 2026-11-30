@@ -32,9 +32,18 @@ final class PortableBackupViewModel: ObservableObject {
     @Published private(set) var conflicts: [PortableBackup.Conflict] = []
     @Published private(set) var statusMessage: String?
     @Published private(set) var errorMessage: String?
-    private let repository = PortableBackupRepository.local
+    private let repository: PortableBackupRepository
+    private let onImportComplete: () async -> Void
     private let pendingFile = URL.applicationSupportDirectory
         .appending(path: "BioCoach/portable-backup-pending.json")
+
+    init(
+        healthSnapshots: any HealthSnapshotRepositoryProtocol,
+        onImportComplete: @escaping () async -> Void
+    ) {
+        repository = PortableBackupRepository.local(healthSnapshots: healthSnapshots)
+        self.onImportComplete = onImportComplete
+    }
 
     func prepareExport() async {
         do {
@@ -71,6 +80,7 @@ final class PortableBackupViewModel: ObservableObject {
                 do {
                     try await mergePending(backup)
                 } catch {
+                    await onImportComplete()
                     errorMessage = "Import paused. Choose the file again to resume; "
                         + "completed records are safely skipped."
                 }
@@ -91,6 +101,7 @@ final class PortableBackupViewModel: ObservableObject {
             let backup = try PortableBackup.decode(data)
             try await mergePending(backup)
         } catch {
+            await onImportComplete()
             errorMessage = "A previous import paused. Choose the backup file again to resume safely."
         }
     }
@@ -111,8 +122,10 @@ final class PortableBackupViewModel: ObservableObject {
                 try persistPending(data)
                 try await reloadConflicts(from: backup)
             }
+            await onImportComplete()
             errorMessage = nil
         } catch {
+            await onImportComplete()
             errorMessage = "That choice could not be saved. Your local copy is still available."
         }
     }
@@ -129,6 +142,7 @@ final class PortableBackupViewModel: ObservableObject {
             statusMessage = "Review the different edits before choosing a copy. "
                 + "Your phone's copy stays in use until then."
         }
+        await onImportComplete()
         errorMessage = nil
     }
 

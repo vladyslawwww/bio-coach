@@ -3,8 +3,18 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct PortableBackupView: View {
-    @StateObject private var model = PortableBackupViewModel()
+    @StateObject private var model: PortableBackupViewModel
     @Environment(\.dismiss) private var dismiss
+
+    init(
+        healthSnapshots: any HealthSnapshotRepositoryProtocol,
+        onImportComplete: @escaping () async -> Void
+    ) {
+        _model = StateObject(wrappedValue: PortableBackupViewModel(
+            healthSnapshots: healthSnapshots,
+            onImportComplete: onImportComplete
+        ))
+    }
 
     var body: some View {
         List {
@@ -123,7 +133,9 @@ struct PortableBackupView: View {
     }
 
     private func logTitle(for id: String) -> String {
-        if id.hasPrefix("workout:") {
+        if id.hasPrefix("daily-check-in:") {
+            "Daily check-in"
+        } else if id.hasPrefix("workout:") {
             "Workout log"
         } else if id.hasPrefix("water:") {
             "Water log"

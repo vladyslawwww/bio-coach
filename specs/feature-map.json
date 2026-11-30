@@ -5272,7 +5272,7 @@
             "biocoach.backup.export",
             "biocoach.backup.import"
           ],
-          "expectation": "The user can create a versioned local backup, explicitly choose both photo classes, or select a backup file to merge."
+          "expectation": "The user can back up profile answers, settings, daily check-ins, training logs and plans, gyms, equipment, and exercises; both photo classes require separate opt-in; a selected backup merges locally."
         },
         {
           "id": "portableBackupConflicts",

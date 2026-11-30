@@ -218,7 +218,9 @@ extension PortableBackupRepository {
     }
 
     private func applyLog(_ record: PortableBackup.Record) async throws {
-        if record.id.hasPrefix("workout:") {
+        if record.id.hasPrefix("daily-check-in:") {
+            try await applyDailyCheckIn(record)
+        } else if record.id.hasPrefix("workout:") {
             try await applyWorkout(record)
         } else if record.id.hasPrefix("water:") {
             try await applyWaterLog(record)
@@ -233,6 +235,31 @@ extension PortableBackupRepository {
         } else {
             throw PortableBackupError.invalidRecord
         }
+    }
+
+    private func applyDailyCheckIn(_ record: PortableBackup.Record) async throws {
+        let imported = try decode(record, as: PortableManualDailyCheckIn.self)
+        guard
+            record.id == "daily-check-in:\(imported.id)",
+            record.revision == Self.revision(imported.day),
+            imported.mood != nil || imported.sleep != nil || imported.nutrition != nil,
+            imported.nutrition.map({ Set($0.reportedFields).count == $0.reportedFields.count }) ?? true
+        else { throw PortableBackupError.invalidRecord }
+        let manual = DailyHealthSnapshot(
+            id: imported.id,
+            day: imported.day,
+            steps: 0,
+            activeEnergyKcal: 0,
+            sleep: imported.sleep,
+            nutrition: imported.nutrition?.restored(),
+            mood: imported.mood,
+            workouts: [],
+            importedActivities: [],
+            heart: nil,
+            hasMeasuredSteps: false,
+            hasMeasuredActiveEnergy: false
+        )
+        try await healthSnapshots.upsert(manual)
     }
 
     private func applyWorkout(_ record: PortableBackup.Record) async throws {

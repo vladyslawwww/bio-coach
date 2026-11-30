@@ -3,6 +3,7 @@ public import Foundation
 
 /// Adapts the allowlisted portable format to the same local repositories used by iPhone flows.
 public actor PortableBackupRepository {
+    let healthSnapshots: any HealthSnapshotRepositoryProtocol
     let workouts: any WorkoutSessionRepositoryProtocol
     let plans: ActivityPlanRepository
     let trainingPlan: any TrainingPlanRepositoryProtocol
@@ -15,6 +16,7 @@ public actor PortableBackupRepository {
     let userSettings: PortableUserSettingsStore
 
     public init(
+        healthSnapshots: any HealthSnapshotRepositoryProtocol,
         workouts: any WorkoutSessionRepositoryProtocol,
         plans: ActivityPlanRepository,
         trainingPlan: any TrainingPlanRepositoryProtocol,
@@ -26,6 +28,7 @@ public actor PortableBackupRepository {
         progressPhotos: LocalProgressPhotoStore,
         userSettings: PortableUserSettingsStore = .local
     ) {
+        self.healthSnapshots = healthSnapshots
         self.workouts = workouts
         self.plans = plans
         self.trainingPlan = trainingPlan
@@ -38,9 +41,12 @@ public actor PortableBackupRepository {
         self.userSettings = userSettings
     }
 
-    public static var local: PortableBackupRepository {
+    public static func local(
+        healthSnapshots: any HealthSnapshotRepositoryProtocol
+    ) -> PortableBackupRepository {
         let root = URL.applicationSupportDirectory.appending(path: "BioCoach")
         return PortableBackupRepository(
+            healthSnapshots: healthSnapshots,
             workouts: FileWorkoutSessionRepository(file: root.appending(path: "workouts.json")),
             plans: .local,
             trainingPlan: FileTrainingPlanRepository(file: root.appending(path: "training-plan.json")),
@@ -110,6 +116,29 @@ extension PortableBackupRepository {
             exerciseName: machine.exerciseName,
             exerciseID: machine.exerciseID,
             movementGroup: machine.movementGroup
+        )
+    }
+
+    func portablePlanChange(_ change: ActivityPlanChange) -> ActivityPlanChange {
+        ActivityPlanChange(
+            id: change.id,
+            planID: change.planID,
+            before: portablePlan(change.before),
+            after: change.after.map(portablePlan),
+            reason: change.reason,
+            changedAt: change.changedAt,
+            undoesChangeID: change.undoesChangeID
+        )
+    }
+
+    func portableVenue(_ venue: TrainingVenueProfile) -> TrainingVenueProfile {
+        TrainingVenueProfile(
+            id: venue.id,
+            name: venue.name,
+            equipment: venue.equipment,
+            equipmentCategory: venue.equipmentCategory,
+            machines: [],
+            swapPreferences: venue.swapPreferences ?? []
         )
     }
 
@@ -232,5 +261,56 @@ struct PortableTrainingVenueSettings: Codable {
         suggestsTrials = preferences.suggestsTrials
         adaptsToVenueEquipment = preferences.adaptsToVenueEquipment
         preferredDemoSources = preferences.preferredDemoSources
+    }
+}
+
+struct PortableManualDailyCheckIn: Codable, Equatable {
+    let id: String
+    let day: Date
+    let sleep: SleepRecord?
+    let nutrition: PortableManualNutrition?
+    let mood: MoodCheckIn?
+
+    init(_ snapshot: DailyHealthSnapshot) {
+        id = snapshot.id
+        day = snapshot.day
+        sleep = snapshot.sleep
+        nutrition = snapshot.nutrition.flatMap { value in
+            value.source == .manualEntry ? PortableManualNutrition(value) : nil
+        }
+        mood = snapshot.mood
+    }
+}
+
+struct PortableManualNutrition: Codable, Equatable {
+    let caloriesKcal: Int
+    let proteinGrams: Double
+    let carbsGrams: Double
+    let fatGrams: Double
+    let targetCaloriesKcal: Int
+    let targetProteinGrams: Double
+    let reportedFields: [NutritionField]
+
+    init(_ nutrition: DailyNutrition) {
+        caloriesKcal = nutrition.caloriesKcal
+        proteinGrams = nutrition.proteinGrams
+        carbsGrams = nutrition.carbsGrams
+        fatGrams = nutrition.fatGrams
+        targetCaloriesKcal = nutrition.targetCaloriesKcal
+        targetProteinGrams = nutrition.targetProteinGrams
+        reportedFields = nutrition.reportedFields.sorted { $0.rawValue < $1.rawValue }
+    }
+
+    func restored() -> DailyNutrition {
+        DailyNutrition(
+            caloriesKcal: caloriesKcal,
+            proteinGrams: proteinGrams,
+            carbsGrams: carbsGrams,
+            fatGrams: fatGrams,
+            targetCaloriesKcal: targetCaloriesKcal,
+            targetProteinGrams: targetProteinGrams,
+            source: .manualEntry,
+            reportedFields: Set(reportedFields)
+        )
     }
 }

@@ -1,6 +1,12 @@
 import BioCoachPersistence
 
 extension HealthStore {
+    func reloadManualCheckInsAfterPortableImport() async {
+        await loadPersistedManualRecords()
+        rebuildSnapshots()
+        syncDraftFromPersistedManual()
+    }
+
     func loadPersistedManualRecords() async {
         do {
             let stored = try await repository.fetchAll()

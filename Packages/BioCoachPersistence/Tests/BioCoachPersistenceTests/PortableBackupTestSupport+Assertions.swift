@@ -21,6 +21,16 @@ extension PortableBackupTestSupport {
         #expect(progressArchive.records.allSatisfy { $0.photos[.exercise] == nil })
         #expect(equipmentArchive.records.contains { $0.photos[.exercise] == Data([7, 8, 9]) })
         #expect(equipmentArchive.records.allSatisfy { $0.photos[.progress] == nil })
+        #expect(withArchive.records.contains { $0.id == "daily-check-in:2025-10-09" })
+        #expect(withArchive.records.filter { $0.id.hasPrefix("daily-check-in:") }.count == 1)
+        let dailyRecord = try #require(withArchive.records.first { $0.id == "daily-check-in:2025-10-09" })
+        let encodedPayload = try #require(dailyRecord.fields["payload"])
+        let dailyPayload = try #require(Data(base64Encoded: encodedPayload))
+        let dailyText = try #require(String(data: dailyPayload, encoding: .utf8))
+        #expect(dailyText.contains("\"heart\"") == false)
+        #expect(dailyText.contains("\"steps\"") == false)
+        #expect(dailyText.contains("\"workouts\"") == false)
+        #expect(dailyText.contains("\"importedActivities\"") == false)
         let text = try #require(String(bytes: withPhotos, encoding: .utf8))
         #expect(text.contains("provider-secret-value") == false)
         #expect(text.contains("provider.apiKey") == false)
@@ -31,6 +41,8 @@ extension PortableBackupTestSupport {
         #expect(text.contains("external-calendar-event-private") == false)
         #expect(text.contains("external-calendar-private") == false)
         #expect(text.contains("external-reservation-private") == false)
+        #expect(text.contains("HealthKit-only row") == false)
+        #expect(text.contains("fitatuViaHealthKit") == false)
     }
 
     func assertReopenedStores(
@@ -59,6 +71,7 @@ extension PortableBackupTestSupport {
         #expect(routine.supplementLogs == [fixture.supplementLog])
         #expect(routine.activeSupplementSchedule == fixture.supplementSchedule)
         try await assertMeasurementStores(stores, fixture: fixture)
+        try await assertHealthCheckInStore(stores, fixture: fixture)
         try await assertTrainingStores(stores)
         #expect(await stores.userSettings.integer(forKey: "biocoach.calendar.workdayStartMinute") == 540)
         let defaults = try #require(UserDefaults(suiteName: stores.suiteName))
@@ -79,6 +92,23 @@ extension PortableBackupTestSupport {
         #expect(measurements.selectedTrend(for: .weight) == [fixture.selectedReading])
         #expect(measurements.checkIns.first?.progressPhotoIDs == [fixture.photoID])
         #expect(try await stores.photos.load(fixture.photoID) == Data([1, 2, 3]))
+    }
+
+    private func assertHealthCheckInStore(_ stores: Stores, fixture: Fixture) async throws {
+        let container = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: stores.healthFile)
+        let reopened = SwiftDataHealthSnapshotRepository(modelContainer: container)
+        let snapshot = try await reopened.fetch(id: fixture.manualDailyCheckIn.id)
+        #expect(snapshot?.mood == fixture.manualDailyCheckIn.mood)
+        #expect(snapshot?.sleep == fixture.manualDailyCheckIn.sleep)
+        #expect(snapshot?.nutrition == fixture.manualDailyCheckIn.nutrition)
+        #expect(snapshot?.nutrition?.source == .manualEntry)
+        #expect(snapshot?.steps == 0)
+        #expect(snapshot?.activeEnergyKcal == 0)
+        #expect(snapshot?.hasMeasuredSteps == false)
+        #expect(snapshot?.heart == nil)
+        #expect(snapshot?.workouts.isEmpty == true)
+        #expect(snapshot?.importedActivities.isEmpty == true)
+        #expect(try await reopened.fetch(id: "2025-10-10") == nil)
     }
 
     private func assertTrainingStores(_ stores: Stores) async throws {

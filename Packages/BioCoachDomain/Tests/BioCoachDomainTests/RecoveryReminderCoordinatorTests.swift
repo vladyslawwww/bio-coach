@@ -129,6 +129,27 @@ struct RecoveryReminderCoordinatorTests {
             .request(identifier: RecoveryReminderCoordinator.primaryIdentifier) == nil)
     }
 
+    @Test("A follow-up at its fire time is recorded as sent")
+    func followUpAtFireTimeIsNotScheduledAgain() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let (actions, _) = try makeActions(now: now)
+        let harness = makeCoordinator()
+        try await harness.stateStore.save(
+            RecoveryReminderLifecycleState(
+                followUpFireDate: now,
+                followUpSent: false,
+                acknowledged: false
+            ),
+            dayID: "2027-01-15"
+        )
+
+        try await harness.coordinator.reconcile(request(actions: actions, now: now))
+
+        #expect(await harness.scheduler
+            .request(identifier: RecoveryReminderCoordinator.followUpIdentifier) == nil)
+        #expect(try await harness.stateStore.load(dayID: "2027-01-15")?.followUpSent == true)
+    }
+
     @Test("AC-1 opening Today acknowledges the nudge and prevents relaunch duplicates")
     func acknowledgementCancelsPendingRequests() async throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)

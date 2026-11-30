@@ -9,6 +9,7 @@ struct DashboardView: View {
     @Binding var selectedTab: Int
     let snapshots: [DailyHealthSnapshot]
     let starterWeek: StarterWeek?
+    let todayPlans: [PlannedActivityBlock]
     let planChanges: [ActivityPlanChange]
     let canUndoPlanChange: Bool
     let onUndoPlanChange: (ActivityPlanChange) -> Void
@@ -40,6 +41,19 @@ struct DashboardView: View {
                             .accessibilityIdentifier(AccessibilityID.statusBanner)
                     }
                     actionControls
+                    if !todayPlans.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Today's plan").font(.headline)
+                            ForEach(todayPlans) { plan in
+                                Text(todayPlanLabel(plan))
+                                    .accessibilityIdentifier(AccessibilityID.todayPlannedActivity)
+                            }
+                            Button("View plan") { selectedTab = 3 }
+                                .accessibilityIdentifier(AccessibilityID.todayOpenPlan)
+                        }
+                        .padding()
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                    }
                     if !planChanges.isEmpty {
                         ActivityPlanChangeSummary(
                             changes: planChanges,
@@ -97,6 +111,11 @@ struct DashboardView: View {
         snapshots.isEmpty ? nil : PillarScoringEngine().score(window: snapshots)
     }
 
+    private func todayPlanLabel(_ plan: PlannedActivityBlock) -> String {
+        let time = plan.startDate.formatted(date: .omitted, time: .shortened)
+        return "\(plan.activityKind.dashboardTitle) · \(time)"
+    }
+
     @ViewBuilder
     private var actionControls: some View {
         if scenario == .error {
@@ -126,6 +145,16 @@ struct DashboardView: View {
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier(AccessibilityID.quickLogButton)
+        }
+    }
+}
+
+private extension PlannedActivityKind {
+    var dashboardTitle: String {
+        switch self {
+        case .gym: "Gym"
+        case .walk: "Walk"
+        case .minimumViableSession: "Minimum Viable Session"
         }
     }
 }

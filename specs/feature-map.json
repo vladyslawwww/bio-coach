@@ -42,6 +42,8 @@
         "biocoach.root.readiness",
         "biocoach.root.trainingLink",
         "biocoach.root.calendarLink",
+        "biocoach.today.plannedActivity",
+        "biocoach.today.openPlan",
         "biocoach.starterWeek.label",
         "biocoach.starterWeek.start",
         "biocoach.planChange.reason",
@@ -59,6 +61,7 @@
         "biocoach.root.closeInsightsButton",
         "biocoach.root.trainingLink",
         "biocoach.root.calendarLink",
+        "biocoach.today.openPlan",
         "biocoach.starterWeek.start",
         "biocoach.planChange.undo",
         "biocoach.planChange.earlier"
@@ -92,6 +95,23 @@
             "biocoach.root.readiness"
           ],
           "expectation": "Populated daily snapshot renders computed five-pillar Overall Score > 0."
+        },
+        {
+          "id": "todayPlan",
+          "scenario": "todayPlannedActivity",
+          "expectedVisible": [
+            "biocoach.root.title",
+            "biocoach.today.plannedActivity",
+            "biocoach.today.openPlan"
+          ],
+          "expectation": "Today shows a linked plan from local storage at its current scheduled time."
+        },
+        {
+          "id": "todayPlanOpened",
+          "scenario": null,
+          "expectedVisible": [],
+          "expectation": "View plan opens the existing Plan tab.",
+          "isTerminal": true
         },
         {
           "id": "populatedCheckedIn",
@@ -275,6 +295,13 @@
         }
       ],
       "transitions": [
+        {
+          "id": "open-today-plan",
+          "from": "todayPlan",
+          "action": "tap:biocoach.today.openPlan",
+          "to": "todayPlanOpened",
+          "isReverseState": false
+        },
         {
           "id": "open-starter-week-workout",
           "from": "starterWeek",
@@ -2246,6 +2273,8 @@
         "biocoach.calendar.recovery.shorter",
         "biocoach.calendar.recovery.later",
         "biocoach.calendar.recovery.rest",
+        "biocoach.calendar.overlap",
+        "biocoach.calendar.overlap.alternative",
         "biocoach.planChange.reason",
         "biocoach.planChange.undo",
         "biocoach.planChange.earlier"
@@ -2263,6 +2292,7 @@
         "biocoach.calendar.recovery.shorter",
         "biocoach.calendar.recovery.later",
         "biocoach.calendar.recovery.rest",
+        "biocoach.calendar.overlap.alternative",
         "biocoach.planChange.undo"
       ],
       "states": [
@@ -2366,6 +2396,35 @@
           "expectation": "Choosing the synthetic target reserves the saved first week once and offers scoped undo."
         },
         {
+          "id": "calendarExternalMoveOverlap",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.connect",
+            "biocoach.calendar.overlap",
+            "biocoach.calendar.overlap.alternative",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "An externally moved linked workout keeps its new time and explains the overlap with an alternative action."
+        },
+        {
+          "id": "calendarAlternativeMoved",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.connect",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "Choosing an alternative updates the linked event in place within the selected availability."
+        },
+        {
+          "id": "calendarMeetingReplanned",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.calendar.connect",
+            "biocoach.calendar.status"
+          ],
+          "expectation": "A newly confirmed meeting moves the linked event in place within the selected availability and explains why."
+        },
+        {
           "id": "calendarStarterWeekUndone",
           "scenario": null,
           "expectedVisible": [
@@ -2450,6 +2509,41 @@
           "from": "calendarStarterWeekReserved",
           "action": "tap:biocoach.calendar.connect",
           "to": "calendarStarterWeekReserved",
+          "isReverseState": false
+        },
+        {
+          "id": "refresh-after-external-workout-move",
+          "from": "calendarStarterWeekReserved",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarExternalMoveOverlap",
+          "isReverseState": false
+        },
+        {
+          "id": "refresh-after-new-meeting-conflict",
+          "from": "calendarExternalMoveOverlap",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarMeetingReplanned",
+          "isReverseState": false
+        },
+        {
+          "id": "choose-calendar-overlap-alternative",
+          "from": "calendarExternalMoveOverlap",
+          "action": "tap:biocoach.calendar.overlap.alternative",
+          "to": "calendarAlternativeMoved",
+          "isReverseState": false
+        },
+        {
+          "id": "refresh-after-meeting-replan",
+          "from": "calendarMeetingReplanned",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarMeetingReplanned",
+          "isReverseState": false
+        },
+        {
+          "id": "reconnect-after-calendar-alternative",
+          "from": "calendarAlternativeMoved",
+          "action": "tap:biocoach.calendar.connect",
+          "to": "calendarAlternativeMoved",
           "isReverseState": false
         },
         {

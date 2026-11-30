@@ -17,6 +17,17 @@ struct CalendarPlanListSection: View {
                     Text(plan.activityKind.displayTitle).font(.headline)
                     Text(plan.startDate, format: .dateTime)
                     Text(planSubtitle(plan)).foregroundStyle(.secondary)
+                    if let reason = planner.overlapReasons[plan.id] {
+                        Text(reason)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier(AccessibilityID.calendarOverlap)
+                    }
+                }
+                if planner.overlappingPlanIDs.contains(plan.id) {
+                    Button("Find an alternative in this window") {
+                        Task { await planner.findAlternative(for: plan, in: availability) }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.calendarOverlapAlternative)
                 }
                 if plan.activityKind == .gym {
                     Button("Convert to 15-min MVS") {

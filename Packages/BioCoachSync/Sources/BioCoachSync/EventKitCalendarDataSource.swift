@@ -98,6 +98,32 @@
             }
         }
 
+        public func fetchEventWindow(
+            eventId: String,
+            calendarId: String,
+            planID: UUID
+        ) async throws -> CalendarBusyWindow? {
+            let status = await permissionStatus()
+            guard status == .authorized else { throw CalendarSyncError.permissionDenied }
+            guard
+                let event = eventStore.event(withIdentifier: eventId),
+                event.calendar?.calendarIdentifier == calendarId,
+                event.notes == "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planID.uuidString)",
+                event.status != .canceled,
+                event.endDate > event.startDate
+            else {
+                return nil
+            }
+            return CalendarBusyWindow(
+                id: eventId,
+                calendarId: calendarId,
+                title: "Busy",
+                startDate: event.startDate,
+                endDate: event.endDate,
+                isAllDay: event.isAllDay
+            )
+        }
+
         public func saveOwnedEvent(
             for plan: PlannedActivityBlock,
             inCalendarId calendarId: String

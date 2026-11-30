@@ -85,6 +85,8 @@ struct ContentView: View {
                 selectedTab: $selectedTab,
                 snapshots: snapshots,
                 starterWeek: starterWeek,
+                todayPlans: savedPlans
+                    .filter { health.calendar.isDate($0.startDate, inSameDayAs: health.now()) },
                 planChanges: planChanges,
                 canUndoPlanChange: canUndoPlanChange,
                 onUndoPlanChange: undoPlanChange

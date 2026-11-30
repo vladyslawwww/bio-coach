@@ -17,6 +17,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case starterWeek
     case starterWeekPlan
     case calendarStarterWeek
+    case todayPlannedActivity
     case populated
     case lateBedtimeAlert
     case adhdLowEnergy
@@ -74,6 +75,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
              .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan, .calendarStarterWeek,
+             .todayPlannedActivity,
              .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .error,
              .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
              .missedSessionRecovery, .planChanged:
@@ -106,6 +108,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
              .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan, .calendarStarterWeek,
+             .todayPlannedActivity,
              .populated, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
              .planChanged,
              .healthEmpty, .healthPopulated, .healthPermissionNotDetermined,
@@ -129,6 +132,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
              .error, .intakeSourcesMissing, .intakeSourcesDenied,
              .starterWeek, .starterWeekPlan, .calendarStarterWeek,
+             .todayPlannedActivity,
              .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
              .missedSessionRecovery,
              .planChanged,

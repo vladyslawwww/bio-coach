@@ -43,6 +43,13 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
         busyWindows = newWindows
     }
 
+    public func moveOwnedEventExternally(eventId: String, startDate: Date, endDate: Date) {
+        guard var event = ownedEvents[eventId] else { return }
+        event.startDate = startDate
+        event.endDate = max(startDate, endDate)
+        ownedEvents[eventId] = event
+    }
+
     public func setShouldThrowError(_ flag: Bool) {
         shouldThrowError = flag
     }
@@ -103,6 +110,30 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
                 window.endDate >= startDate &&
                 window.startDate <= endDate
         }
+    }
+
+    public func fetchEventWindow(
+        eventId: String,
+        calendarId: String,
+        planID: UUID
+    ) async throws -> CalendarBusyWindow? {
+        if shouldThrowError {
+            throw CalendarSyncError.eventFetchFailed("Simulated event fetch failure")
+        }
+        guard status == .authorized else { throw CalendarSyncError.permissionDenied }
+        let expectedTag = "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planID.uuidString)"
+        guard
+            let stored = ownedEvents[eventId],
+            stored.calendarId == calendarId,
+            stored.notes == expectedTag
+        else { return nil }
+        return CalendarBusyWindow(
+            id: stored.id,
+            calendarId: stored.calendarId,
+            title: stored.title,
+            startDate: stored.startDate,
+            endDate: stored.endDate
+        )
     }
 
     public func saveOwnedEvent(

@@ -52,6 +52,8 @@ public protocol CalendarDataSourceProtocol: Sendable {
         startDate: Date,
         endDate: Date
     ) async throws -> [CalendarBusyWindow]
+    func fetchEventWindow(eventId: String, calendarId: String, planID: UUID) async throws
+        -> CalendarBusyWindow?
 }
 
 /// Writable seam restricted strictly to Bio-Coach-owned calendar blocks.

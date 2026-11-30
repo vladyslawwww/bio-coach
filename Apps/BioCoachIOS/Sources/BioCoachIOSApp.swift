@@ -19,6 +19,18 @@ private struct WatchWorkoutSink: WatchSessionSinkProtocol {
 @main
 struct BioCoachIOSApp: App {
     private static let missedSessionRecoveryRepository = ActivityPlanRepository(file: nil)
+    private static let todayPlanRepository: ActivityPlanRepository = {
+        let start = AppLaunchScenario.fixtureDayStart.addingTimeInterval(3600)
+        let bytes: uuid_t = (54, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+        return ActivityPlanRepository(file: nil, initialPlans: [PlannedActivityBlock(
+            id: UUID(uuid: bytes),
+            activityKind: .gym,
+            startDate: start,
+            endDate: start.addingTimeInterval(3600),
+            createdAt: AppLaunchScenario.fixtureDayStart
+        )])
+    }()
+
     private static let planChangeSummaryRepository: ActivityPlanRepository = {
         let day = AppLaunchScenario.fixtureDayStart
         let idBytes: uuid_t = (52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)
@@ -127,7 +139,7 @@ struct BioCoachIOSApp: App {
              .calendarPlan, .calendarOffline, .healthEmpty, .healthPopulated,
              .healthPermissionNotDetermined, .healthPermissionDenied, .healthOffline, .healthError,
              .intakeSourcesMissing, .intakeSourcesDenied, .starterWeek, .starterWeekPlan,
-             .calendarStarterWeek,
+             .calendarStarterWeek, .todayPlannedActivity,
              .missedSessionRecovery, .planChanged, nil:
             [:]
         }
@@ -154,6 +166,7 @@ struct BioCoachIOSApp: App {
         } else {
             let planRepository: (any ActivityPlanStoring)? = switch launchScenario {
             case .some(.missedSessionRecovery): Self.missedSessionRecoveryRepository
+            case .some(.todayPlannedActivity): Self.todayPlanRepository
             case .some(.planChanged): Self.planChangeSummaryRepository
             case .some(.calendarStarterWeek): ActivityPlanRepository(file: nil)
             default: nil

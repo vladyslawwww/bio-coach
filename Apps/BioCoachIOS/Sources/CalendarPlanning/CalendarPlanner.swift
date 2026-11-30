@@ -24,6 +24,8 @@ final class CalendarPlanner: ObservableObject {
     @Published var message = "Choose calendars or plan manually."
     @Published private(set) var suggestion: DateInterval?
     @Published private(set) var plans: [PlannedActivityBlock] = []
+    @Published var overlappingPlanIDs: Set<UUID> = []
+    @Published var overlapReasons: [UUID: String] = [:]
     @Published private(set) var changes: [ActivityPlanChange] = []
     @Published var undoHistory: [UndoAction] = []
     @Published private(set) var isWriting = false
@@ -59,6 +61,7 @@ final class CalendarPlanner: ObservableObject {
     private let initialPlans: [PlannedActivityBlock]
     let starterWeek: StarterWeek?
     private var searchID: UUID?
+    var conflictsByPlan: [UUID: Set<String>] = [:]
 
     convenience init(
         persists: Bool,
@@ -190,7 +193,7 @@ final class CalendarPlanner: ObservableObject {
         isWriting = false
     }
 
-    func connect() async {
+    func connect(availability: DateInterval? = nil) async {
         do {
             guard try await source.requestAccess() else {
                 resetCalendars(message: "Calendar access is off. You can still plan manually.")
@@ -199,6 +202,10 @@ final class CalendarPlanner: ObservableObject {
             calendars = try await source.fetchCalendars()
             try await reloadPlans()
             reconcileSelections()
+            message = calendars.isEmpty
+                ? "No calendars found. You can plan manually."
+                : "Select calendars to check for conflicts."
+            await reconcileLinkedPlans(in: availability)
             if
                 targetCalendarId == nil,
                 let savedCalendarId = plans.first(where: { $0.reservationKey != nil })?.targetCalendarId,
@@ -206,9 +213,6 @@ final class CalendarPlanner: ObservableObject {
             {
                 targetCalendarId = savedCalendarId
             }
-            message = calendars.isEmpty
-                ? "No calendars found. You can plan manually."
-                : "Select calendars to check for conflicts."
             if let targetCalendarId, let starterWeek {
                 await reserveStarterWeek(starterWeek, in: targetCalendarId)
             }

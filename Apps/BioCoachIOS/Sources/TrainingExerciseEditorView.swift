@@ -8,21 +8,21 @@ struct TrainingExerciseEditorView: View {
     let availableEquipment: [String]
     let existing: TrainingExerciseDefinition?
 
-    @Environment(\.dismiss) private var dismiss
-    @State private var name: String
-    @State private var primaryMuscle: String
-    @State private var secondaryMuscles: String
-    @State private var equipment: String
-    @State private var cues: String
-    @State private var loadType: TrainingExerciseLoadType
-    @State private var loadEntry: TrainingExerciseLoadEntry
-    @State private var loadIncrementKg: Double
-    @State private var preferredSources: String
-    @State private var suggestionStatus: String?
-    @State private var isGenerating = false
-    @State private var exerciseID: String?
-    @State private var verifiedDemoURL: String?
-    @State private var verifiedDemoName: String?
+    @Environment(\.dismiss) var dismiss
+    @State var name: String
+    @State var primaryMuscle: String
+    @State var secondaryMuscles: String
+    @State var equipment: String
+    @State var cues: String
+    @State var loadType: TrainingExerciseLoadType
+    @State var loadEntry: TrainingExerciseLoadEntry
+    @State var loadIncrementKg: Double
+    @State var preferredSources: String
+    @State var suggestionStatus: String?
+    @State var isGenerating = false
+    @State var exerciseID: String?
+    @State var verifiedDemoURL: String?
+    @State var verifiedDemoName: String?
 
     init(
         store: TrainingSessionStore,
@@ -134,68 +134,5 @@ struct TrainingExerciseEditorView: View {
                 }
             }
         }
-    }
-
-    private var definition: TrainingExerciseDefinition {
-        TrainingExerciseDefinition(
-            id: exerciseID ?? "manual-\(UUID().uuidString.lowercased())",
-            name: name,
-            primaryMuscle: primaryMuscle,
-            secondaryMuscles: splitList(secondaryMuscles),
-            equipment: splitList(equipment),
-            cues: cues.split(whereSeparator: \.isNewline).map(String.init),
-            stimulus: stimulus,
-            loadType: loadType,
-            loadEntry: loadEntry,
-            loadIncrementKg: loadType == .bodyweight ? 0 : loadIncrementKg,
-            verifiedDemoURL: verifiedDemoName == name ? verifiedDemoURL : nil
-        )
-    }
-
-    private var isValid: Bool {
-        definition.isSuitable(for: stimulus, availableEquipment: availableEquipment)
-    }
-
-    private var calibrationMessage: String {
-        if loadType == .bodyweight {
-            return "Start with a comfortable bodyweight set and adjust from your RIR."
-        }
-        let increment = loadIncrementKg.formatted(.number.precision(.fractionLength(2)))
-        return "Start at \(increment) kg or the closest available increment, then adjust from your RIR."
-    }
-
-    private func splitList(_ value: String) -> [String] {
-        value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-    }
-
-    @MainActor
-    private func generateSuggestion() async {
-        isGenerating = true
-        defer { isGenerating = false }
-        await store.savePreferredDemoSources(splitList(preferredSources))
-        let request = ExerciseGenerationRequest(stimulus: stimulus, availableEquipment: availableEquipment)
-        guard let proposal = await store.generateExercise(for: request) else {
-            suggestionStatus = store.state.refreshNotice
-            return
-        }
-        exerciseID = proposal.id
-        verifiedDemoURL = proposal.verifiedDemoURL
-        verifiedDemoName = proposal.name
-        name = proposal.name
-        primaryMuscle = proposal.primaryMuscle
-        secondaryMuscles = proposal.secondaryMuscles.joined(separator: ", ")
-        equipment = proposal.equipment.joined(separator: ", ")
-        cues = proposal.cues.joined(separator: "\n")
-        loadType = proposal.loadType
-        loadEntry = proposal.loadEntry
-        loadIncrementKg = proposal.loadIncrementKg
-        suggestionStatus = "Saved locally. Review the equipment, cues, and calibration set before using it."
-    }
-
-    @MainActor
-    private func saveAndUse() async {
-        await store.savePreferredDemoSources(splitList(preferredSources))
-        await store.saveExercise(definition, selectsForWorkout: true)
-        dismiss()
     }
 }

@@ -14,10 +14,10 @@ final class TrainingSessionStore: ObservableObject {
     static let localPlanRepository = FileTrainingPlanRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/training-plan.json")
     )
-    private static let localDraftRepository = FileTrainingDraftRepository(
+    static let localDraftRepository = FileTrainingDraftRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/active-training-draft.json")
     )
-    private static let localDeletionTombstones = FileWorkoutDeletionTombstoneRepository(
+    static let localDeletionTombstones = FileWorkoutDeletionTombstoneRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/deleted-workouts.json")
     )
 
@@ -76,61 +76,6 @@ final class TrainingSessionStore: ObservableObject {
         coordinator.onStateWillChange = { [weak self] in
             self?.objectWillChange.send()
         }
-    }
-
-    private static func resolveWorkoutRepository(
-        scenario: AppLaunchScenario,
-        override: (any WorkoutSessionRepositoryProtocol)?
-    ) -> any WorkoutSessionRepositoryProtocol {
-        if let override {
-            return override
-        }
-        return scenario == .empty ? localRepository : InMemoryWorkoutSessionRepository()
-    }
-
-    private static func resolvePlanRepository(
-        scenario: AppLaunchScenario,
-        override: (any TrainingPlanRepositoryProtocol)?
-    ) -> any TrainingPlanRepositoryProtocol {
-        if let override {
-            return override
-        }
-        return scenario == .empty ? localPlanRepository : InMemoryTrainingPlanRepository()
-    }
-
-    private static func resolveDraftRepository(
-        scenario: AppLaunchScenario,
-        override: (any TrainingDraftRepositoryProtocol)?
-    ) -> any TrainingDraftRepositoryProtocol {
-        if let override {
-            return override
-        }
-        return scenario == .empty ? localDraftRepository : InMemoryTrainingDraftRepository()
-    }
-
-    private static func resolveTombstoneStore(
-        scenario: AppLaunchScenario,
-        override: (any WorkoutDeletionTombstoneStoreProtocol)?
-    ) -> any WorkoutDeletionTombstoneStoreProtocol {
-        if let override {
-            return override
-        }
-        return scenario == .empty ? localDeletionTombstones : InMemoryWorkoutDeletionTombstoneStore()
-    }
-
-    private static func resolveHealthWorkoutDeleter(
-        scenario: AppLaunchScenario,
-        override: (any HealthWorkoutDeletionSourceProtocol)?
-    ) -> any HealthWorkoutDeletionSourceProtocol {
-        if let override {
-            return override
-        }
-        guard scenario == .empty else { return FakeHealthWorkoutDeletionSource() }
-        #if canImport(HealthKit)
-            return AppleHealthKitDataSource()
-        #else
-            return FakeHealthWorkoutDeletionSource()
-        #endif
     }
 
     var state: TrainingSessionState {

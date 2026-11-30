@@ -4,8 +4,8 @@ import SwiftUI
 /// Workout history and monthly gym cost-per-visit summary for the training screen.
 struct TrainingHistoryView: View {
     @ObservedObject var store: TrainingSessionStore
-    @State private var editingSet: HistoricalSetSelection?
-    @State private var deletingSession: WorkoutSession?
+    @State var editingSet: HistoricalSetSelection?
+    @State var deletingSession: WorkoutSession?
 
     var body: some View {
         NavigationLink("Memberships & venues") {
@@ -106,73 +106,9 @@ struct TrainingHistoryView: View {
                 .foregroundStyle(.secondary)
         }
     }
-
-    private var monthlyFeeBinding: Binding<Double> {
-        Binding(
-            get: { store.state.monthlyFee },
-            set: { newFee in
-                Task { await store.updateMonthlyFee(newFee) }
-            }
-        )
-    }
-
-    private var monthlyFeeControl: some View {
-        Stepper(value: monthlyFeeBinding, in: 0 ... 500, step: 10) {
-            LabeledContent("Gym monthly fee") {
-                Text(store.state.monthlyFee.formatted(.currency(code: store.currencyCode)))
-            }
-        }
-        .disabled(store.state.isSaving || store.state.isLoading)
-        .accessibilityIdentifier(AccessibilityID.trainingMonthlyFeeStepper)
-    }
-
-    private func historyRow(_ session: WorkoutSession) -> some View {
-        let sessionKind = session.isMinimumViableSession ? "MVS" : "full session"
-        let location = store.state.venuePreferences.venues.first(where: { $0.id == session.venueID })?.name
-            ?? (session.isGymVisit ? "gym" : "home")
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(session.startedAt.formatted(date: .abbreviated, time: .omitted))
-            let shortened = session.isShortened ? ", shortened" : ""
-            Text("\(session.sets.count) sets, \(sessionKind), \(location)\(shortened)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            ForEach(session.sets) { set in
-                let setVenueID = set.venueID ?? session.venueID
-                let machineName = store.state.venuePreferences.venues
-                    .first(where: { $0.id == setVenueID })?.machines?
-                    .first(where: { $0.id == set.machineID })?.name
-                let machineLabel = machineName.map { " · \($0)" } ?? ""
-                Button(
-                    "Edit \(set.exerciseName)\(machineLabel) · \(set.loadKg.formatted()) kg × \(set.reps)"
-                ) {
-                    editingSet = HistoricalSetSelection(sessionID: session.id, set: set)
-                }
-                .font(.caption)
-                .disabled(store.state.isSaving || store.state.isLoading)
-                .accessibilityIdentifier(AccessibilityID.trainingHistoryEditSetButton)
-            }
-            Button("Delete workout", role: .destructive) {
-                deletingSession = session
-            }
-            .font(.caption)
-            .disabled(store.state.isSaving || store.state.isLoading)
-            .accessibilityIdentifier(AccessibilityID.trainingHistoryDeleteWorkoutButton)
-        }
-    }
-
-    private func membershipROI(_ membership: GymMembershipProfile) -> GymMembershipROI {
-        let now = Date()
-        let period = Calendar.current.dateInterval(of: .month, for: now)
-            ?? DateInterval(start: now, duration: 86400)
-        return GymMembershipROI.from(
-            sessions: store.state.history,
-            membership: membership,
-            period: period
-        )
-    }
 }
 
-private struct HistoricalSetSelection: Identifiable {
+struct HistoricalSetSelection: Identifiable {
     let id: UUID
     let sessionID: UUID
     let set: ExerciseSetLog

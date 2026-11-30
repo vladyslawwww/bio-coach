@@ -3,32 +3,7 @@ import BioCoachDomain
 import SafariServices
 import SwiftUI
 
-struct VenueMembershipLookupPanel: View {
-    @Binding var venue: TrainingVenueProfile
-    let memberships: [GymMembershipProfile]
-    let onPersist: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Look up public access for each configured membership.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Text("Review the official source. Missing or conflicting claims stay uncertain.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            ForEach(memberships) { membership in
-                VenueMembershipEvidenceEditor(
-                    venue: $venue,
-                    membership: membership,
-                    onPersist: onPersist
-                )
-            }
-        }
-        .padding(.vertical, 6)
-    }
-}
-
-private struct VenueMembershipEvidenceEditor: View {
+struct VenueMembershipEvidenceEditor: View {
     @Binding var venue: TrainingVenueProfile
     let membership: GymMembershipProfile
     let onPersist: () -> Void
@@ -40,6 +15,7 @@ private struct VenueMembershipEvidenceEditor: View {
     @State private var isSearchPresented = false
     @State private var statusMessage: String?
     @State private var activityIDOverride: String?
+    @State private var isReadingDirectory = false
 
     private let newActivityOptions = [
         (id: "new-gym-session", title: "New gym session"),
@@ -52,13 +28,18 @@ private struct VenueMembershipEvidenceEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(membership.name.isEmpty ? "Unnamed membership" : membership.name)
                 .font(.subheadline.weight(.semibold))
-            Button("Search public web") { presentPublicSearch() }
-                .disabled(venue.name.isEmpty || membership.name.isEmpty)
-                .accessibilityIdentifier(AccessibilityID.trainingVerifyMembershipsButton)
-            TextField("Official public source URL", text: $sourceURLText)
+            TextField("Official public directory URL", text: $sourceURLText)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .accessibilityIdentifier(AccessibilityID.trainingVenuePublicSourceURL)
+            Button(isReadingDirectory ? "Reading official directory…" : "Read official directory") {
+                readOfficialDirectory()
+            }
+            .disabled(isReadingDirectory || venue.name.isEmpty || membership.name.isEmpty)
+            .accessibilityIdentifier(AccessibilityID.trainingReadOfficialDirectoryButton)
+            Button("Search public web") { presentPublicSearch() }
+                .disabled(venue.name.isEmpty || membership.name.isEmpty)
+                .accessibilityIdentifier(AccessibilityID.trainingVerifyMembershipsButton)
             TextField("Evidence excerpt from that source", text: $excerpt, axis: .vertical)
                 .lineLimit(2 ... 4)
             Picker("What the source supports", selection: $selectedEligibility) {
@@ -85,18 +66,25 @@ private struct VenueMembershipEvidenceEditor: View {
                     .accessibilityIdentifier(AccessibilityID.trainingPublicSearchBrowser)
             }
         }
+        .onAppear {
+            if sourceURLText.isEmpty {
+                sourceURLText = venue.membershipDirectoryURLByMembershipID?[membership.id] ?? ""
+            }
+        }
         .padding(.vertical, 6)
     }
+}
 
-    private var savedEvidence: [VenueMembershipEvidence] {
+private extension VenueMembershipEvidenceEditor {
+    var savedEvidence: [VenueMembershipEvidence] {
         venue.membershipEvidenceByMembershipID?[membership.id] ?? []
     }
 
-    private var assessment: VenueMembershipEvidenceAssessment {
+    var assessment: VenueMembershipEvidenceAssessment {
         venue.membershipEvidenceAssessment(for: membership.id)
     }
 
-    private var evidenceSummary: some View {
+    var evidenceSummary: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text("Access: \(eligibilityLabel(assessment.eligibility))")
                 .accessibilityIdentifier(AccessibilityID.trainingMembershipEligibilityResult)
@@ -115,7 +103,7 @@ private struct VenueMembershipEvidenceEditor: View {
     }
 
     @ViewBuilder
-    private var bookingHandoffSection: some View {
+    var bookingHandoffSection: some View {
         if let url = assessment.trustedBookingURL {
             Picker("Activity", selection: activityID) {
                 ForEach(activityOptions, id: \.id) { option in
@@ -145,12 +133,12 @@ private struct VenueMembershipEvidenceEditor: View {
         }
     }
 
-    private var currentHandoff: VenueBookingHandoff? {
+    var currentHandoff: VenueBookingHandoff? {
         guard let identity = currentIdentity else { return nil }
         return venue.bookingHandoffs?.first { $0.identity == identity }
     }
 
-    private var currentIdentity: VenueBookingIdentity? {
+    var currentIdentity: VenueBookingIdentity? {
         do {
             return try VenueBookingIdentity(
                 venueID: venue.id,
@@ -162,17 +150,17 @@ private struct VenueMembershipEvidenceEditor: View {
         }
     }
 
-    private var selectedActivityID: String {
+    var selectedActivityID: String {
         activityIDOverride
             ?? savedHandoffs.first?.identity.activityID
             ?? "new-gym-session"
     }
 
-    private var savedHandoffs: [VenueBookingHandoff] {
+    var savedHandoffs: [VenueBookingHandoff] {
         venue.bookingHandoffs?.filter { $0.identity.membershipID == membership.id } ?? []
     }
 
-    private var activityOptions: [(id: String, title: String)] {
+    var activityOptions: [(id: String, title: String)] {
         newActivityOptions + savedHandoffs.map { handoff in
             (
                 id: handoff.identity.activityID,
@@ -181,14 +169,14 @@ private struct VenueMembershipEvidenceEditor: View {
         }
     }
 
-    private var activityID: Binding<String> {
+    var activityID: Binding<String> {
         Binding(
             get: { selectedActivityID },
             set: { activityIDOverride = $0 }
         )
     }
 
-    private func presentPublicSearch() {
+    func presentPublicSearch() {
         do {
             searchURL = try PublicVenueSearchURLBuilder.searchURL(
                 venueName: venue.name,
@@ -200,7 +188,85 @@ private struct VenueMembershipEvidenceEditor: View {
         }
     }
 
-    private func saveEvidence() {
+    func readOfficialDirectory() {
+        guard let directoryURL = validatedDirectoryURL() else { return }
+        persistDirectoryURL(directoryURL)
+        isReadingDirectory = true
+        statusMessage = "Reading the configured public directory…"
+        Task { @MainActor in await performDirectoryRead(directoryURL) }
+    }
+
+    func validatedDirectoryURL() -> URL? {
+        let value = sourceURLText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: value) else {
+            statusMessage = "Enter the HTTPS URL of an official public directory."
+            return nil
+        }
+        do {
+            try PublicMembershipDirectoryReader.validateDirectoryURL(url)
+            return url
+        } catch {
+            statusMessage = "Use an official HTTPS directory URL without credentials or query values."
+            return nil
+        }
+    }
+
+    func persistDirectoryURL(_ directoryURL: URL) {
+        var directories = venue.membershipDirectoryURLByMembershipID ?? [:]
+        directories[membership.id] = directoryURL.absoluteString
+        venue.membershipDirectoryURLByMembershipID = directories
+        onPersist()
+    }
+
+    @MainActor
+    func performDirectoryRead(_ directoryURL: URL) async {
+        defer { isReadingDirectory = false }
+        do {
+            let evidence = try await PublicMembershipDirectoryReader().read(
+                directoryURL: directoryURL,
+                venueName: venue.name,
+                membershipName: membership.name
+            )
+            saveDirectoryEvidence(evidence)
+            if evidence.eligibility == .uncertain {
+                statusMessage = "Access is uncertain; page terms did not establish this venue or membership."
+            } else {
+                statusMessage = "Page read and saved with its source and excerpt."
+            }
+        } catch let error as PublicDirectoryReadError {
+            statusMessage = directoryReadFailureMessage(for: error)
+        } catch {
+            statusMessage = "Could not verify this page. Use Search public web or save a source you reviewed."
+        }
+    }
+
+    @MainActor
+    func saveDirectoryEvidence(_ evidence: VenueMembershipEvidence) {
+        var records = venue.membershipEvidenceByMembershipID ?? [:]
+        records[membership.id, default: []].append(evidence)
+        venue.membershipEvidenceByMembershipID = records
+        venue.eligibilityByMembershipID[membership.id] = venue.membershipEvidenceAssessment(
+            for: membership.id
+        ).eligibility
+        excerpt = evidence.excerpt
+        selectedEligibility = evidence.eligibility
+        onPersist()
+    }
+
+    func directoryReadFailureMessage(for error: PublicDirectoryReadError) -> String {
+        switch error {
+        case .privateDestination:
+            "That directory resolves to a private or local destination; it was not read."
+        case .redirectRejected:
+            "The directory redirected. Redirects are not followed; check its official URL."
+        case .responseTooLarge:
+            "The public page exceeds the reading limit. Use Search public web as a fallback."
+        default:
+            "Could not verify this page. Use Search public web or save a source you reviewed."
+        }
+    }
+
+    func saveEvidence() {
         do {
             let source = try requiredHTTPSURL(sourceURLText)
             let booking = try optionalHTTPSURL(bookingURLText)
@@ -227,13 +293,13 @@ private struct VenueMembershipEvidenceEditor: View {
         }
     }
 
-    private func calendarHoldStatusText(_ handoff: VenueBookingHandoff) -> String {
+    func calendarHoldStatusText(_ handoff: VenueBookingHandoff) -> String {
         handoff.status == .confirmedByUser
             ? "Calendar hold saved; booking confirmed by you."
             : "Calendar hold saved; venue booking is still awaiting."
     }
 
-    private func offerBooking(sourceURL: URL, bookingURL: URL) {
+    func offerBooking(sourceURL: URL, bookingURL: URL) {
         do {
             let activityID: String
             if selectedActivityID.hasPrefix("new-") {
@@ -260,7 +326,7 @@ private struct VenueMembershipEvidenceEditor: View {
         }
     }
 
-    private func confirmBooking(_ handoff: VenueBookingHandoff) {
+    func confirmBooking(_ handoff: VenueBookingHandoff) {
         do {
             try venue.saveBookingHandoff(handoff.confirmingByUser())
             onPersist()
@@ -269,11 +335,11 @@ private struct VenueMembershipEvidenceEditor: View {
         }
     }
 
-    private func sourceURL(for bookingURL: URL) -> URL {
+    func sourceURL(for bookingURL: URL) -> URL {
         savedEvidence.first(where: { $0.bookingURL == bookingURL })?.sourceURL ?? bookingURL
     }
 
-    private func eligibilityLabel(_ value: VenueMembershipEligibility) -> String {
+    func eligibilityLabel(_ value: VenueMembershipEligibility) -> String {
         switch value {
         case .eligible: "User-verified eligible"
         case .ineligible: "User-verified not eligible"
@@ -281,14 +347,14 @@ private struct VenueMembershipEvidenceEditor: View {
         }
     }
 
-    private func requiredHTTPSURL(_ value: String) throws -> URL {
+    func requiredHTTPSURL(_ value: String) throws -> URL {
         guard let url = URL(string: value), url.scheme?.lowercased() == "https", url.host != nil else {
             throw DomainValidationError.invalidMembershipEvidence
         }
         return url
     }
 
-    private func optionalHTTPSURL(_ value: String) throws -> URL? {
+    func optionalHTTPSURL(_ value: String) throws -> URL? {
         let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return nil }
         return try requiredHTTPSURL(cleaned)

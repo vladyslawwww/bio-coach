@@ -56,7 +56,7 @@
       "kind": "package",
       "layer": "orchestration",
       "allowedInternalDeps": ["BioCoachDomain", "BioCoachAnalytics"],
-      "allowedExternalImports": ["Foundation", "FoundationNetworking", "Security", "OSLog"],
+      "allowedExternalImports": ["Foundation", "FoundationNetworking", "Darwin", "Glibc", "Security", "OSLog"],
       "requiresUnitTests": true
     },
     "BioCoachIOS": {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests.",
+  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests.",
   "requiredBaselineStates": [
     "empty",
     "populated",
@@ -687,6 +687,7 @@
         "biocoach.training.machineEditor",
         "biocoach.training.machineAddButton",
         "biocoach.training.publicSourceURL",
+        "biocoach.training.readOfficialDirectoryButton",
         "biocoach.training.verifyMembershipsButton",
         "biocoach.training.saveMembershipEvidenceButton",
         "biocoach.training.membershipEligibilityResult",
@@ -741,6 +742,7 @@
         "biocoach.training.machineShowMore",
         "biocoach.training.machineUndoDefault",
         "biocoach.training.machineAddButton",
+        "biocoach.training.readOfficialDirectoryButton",
         "biocoach.training.verifyMembershipsButton",
         "biocoach.training.saveMembershipEvidenceButton",
         "biocoach.training.evidenceEligibilityPicker",
@@ -796,11 +798,12 @@
             "biocoach.training.venuePreferencesSaveButton",
             "biocoach.training.machineAddButton",
             "biocoach.training.publicSourceURL",
+            "biocoach.training.readOfficialDirectoryButton",
             "biocoach.training.verifyMembershipsButton",
             "biocoach.training.evidenceEligibilityPicker",
             "biocoach.training.saveMembershipEvidenceButton"
           ],
-          "expectation": "Two memberships and venues can be configured locally. The public search route uses only venue and membership names; a user-reviewed HTTPS source and excerpt support each eligibility claim."
+          "expectation": "Two memberships and venues can be configured locally. A user-configured official HTTPS directory is read directly with bounded public content and compared locally against venue and membership names; Safari public search remains a fallback. Source excerpts support claims, while missing, conflicting, or unclear claims stay uncertain."
         },
         {
           "id": "publicMembershipSearch",
@@ -816,6 +819,7 @@
           "scenario": null,
           "expectedVisible": [
             "biocoach.training.publicSourceURL",
+            "biocoach.training.readOfficialDirectoryButton",
             "biocoach.training.verifyMembershipsButton",
             "biocoach.training.saveMembershipEvidenceButton",
             "biocoach.training.membershipEligibilityResult",
@@ -827,13 +831,14 @@
             "biocoach.training.venueBookingStatus",
             "biocoach.training.confirmVenueBookingButton"
           ],
-          "expectation": "Two membership results cite public evidence; missing or conflicting claims remain uncertain. A trusted booking link is awaiting booking and does not imply a calendar hold is a confirmed reservation."
+          "expectation": "Two membership results cite direct public source excerpts; missing, conflicting, mismatched venue, or unclear claims remain uncertain. The bounded HTTPS reader rejects redirects and private destinations. Safari public search remains available. A trusted booking link is awaiting booking and does not imply a calendar hold is a confirmed reservation."
         },
         {
           "id": "venueBookingConfirmed",
           "scenario": null,
           "expectedVisible": [
             "biocoach.training.publicSourceURL",
+            "biocoach.training.readOfficialDirectoryButton",
             "biocoach.training.verifyMembershipsButton",
             "biocoach.training.saveMembershipEvidenceButton",
             "biocoach.training.membershipEligibilityResult",
@@ -1671,6 +1676,27 @@
           "from": "venuePreferencesReady",
           "action": "tap:biocoach.training.evidenceEligibilityPicker",
           "to": "venuePreferencesReady",
+          "isReverseState": false
+        },
+        {
+          "id": "read-official-membership-directory",
+          "from": "venuePreferencesReady",
+          "action": "tap:biocoach.training.readOfficialDirectoryButton",
+          "to": "membershipEvidenceResults",
+          "isReverseState": false
+        },
+        {
+          "id": "read-another-membership-directory",
+          "from": "membershipEvidenceResults",
+          "action": "tap:biocoach.training.readOfficialDirectoryButton",
+          "to": "membershipEvidenceResults",
+          "isReverseState": false
+        },
+        {
+          "id": "refresh-confirmed-membership-directory",
+          "from": "venueBookingConfirmed",
+          "action": "tap:biocoach.training.readOfficialDirectoryButton",
+          "to": "venueBookingConfirmed",
           "isReverseState": false
         },
         {

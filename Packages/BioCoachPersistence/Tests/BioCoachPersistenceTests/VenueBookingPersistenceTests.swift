@@ -24,12 +24,22 @@ struct VenueBookingPersistenceTests {
             calendarHoldID: "event-hold-01"
         ).offering()
         let initialPreferences = TrainingVenuePreferences(venues: [
-            TrainingVenueProfile(id: identity.venueID, name: "Gym", bookingHandoffs: [awaiting]),
+            TrainingVenueProfile(
+                id: identity.venueID,
+                name: "Gym",
+                membershipDirectoryURLByMembershipID: [identity
+                    .membershipID: "https://gym.example/access-directory"],
+                bookingHandoffs: [awaiting]
+            ),
         ])
 
         await fixture.save(initialPreferences)
         let reopenedAwaiting = await fixture.loadPreferences()
         let savedAwaiting = try #require(reopenedAwaiting.venues.first?.bookingHandoffs?.first)
+        #expect(
+            reopenedAwaiting.venues.first?.membershipDirectoryURLByMembershipID?[identity.membershipID]
+                == "https://gym.example/access-directory"
+        )
         #expect(savedAwaiting.identity.id == identity.id)
         #expect(savedAwaiting.status == .awaitingBooking)
         #expect(savedAwaiting.calendarHoldID == "event-hold-01")

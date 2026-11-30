@@ -31,6 +31,8 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
     public var eligibilityByMembershipID: [String: VenueMembershipEligibility]
     /// Public sources a user reviewed, grouped by the configured membership ID.
     public var membershipEvidenceByMembershipID: [String: [VenueMembershipEvidence]]?
+    /// User-configured public official directory pages, keyed by membership ID.
+    public var membershipDirectoryURLByMembershipID: [String: String]?
     /// Durable booking handoffs associated with stable venue/activity/membership identities.
     public var bookingHandoffs: [VenueBookingHandoff]?
     /// Stable local equipment identities; optional so older preference files still decode.
@@ -44,6 +46,7 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
         equipmentCategory: TrainingEquipment? = nil,
         eligibilityByMembershipID: [String: VenueMembershipEligibility] = [:],
         membershipEvidenceByMembershipID: [String: [VenueMembershipEvidence]]? = nil,
+        membershipDirectoryURLByMembershipID: [String: String]? = nil,
         bookingHandoffs: [VenueBookingHandoff]? = nil,
         machines: [GymMachineProfile] = [],
         swapPreferences: [GymMachineSwapPreference] = []
@@ -56,6 +59,7 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
         self.equipmentCategory = equipmentCategory
         self.eligibilityByMembershipID = eligibilityByMembershipID
         self.membershipEvidenceByMembershipID = membershipEvidenceByMembershipID
+        self.membershipDirectoryURLByMembershipID = membershipDirectoryURLByMembershipID
         self.bookingHandoffs = bookingHandoffs
         self.machines = machines
         self.swapPreferences = swapPreferences

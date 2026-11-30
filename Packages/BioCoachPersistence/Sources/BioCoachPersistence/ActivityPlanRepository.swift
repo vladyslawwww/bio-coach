@@ -10,7 +10,7 @@ public enum ActivityPlanConflict: Error, Sendable {
 
 /// Local activity storage. The nil-file configuration is isolated to a single test or preview.
 public actor ActivityPlanRepository {
-    private struct Archive: Codable {
+    struct Archive: Codable {
         let plans: [PlannedActivityBlock]
         let changes: [ActivityPlanChange]
         let matches: [ActivityMatch]
@@ -148,7 +148,7 @@ public actor ActivityPlanRepository {
         }
     }
 
-    private func read() throws -> Archive {
+    func read() throws -> Archive {
         guard let file else {
             return Archive(plans: memory, changes: memoryChanges, matches: memoryMatches)
         }
@@ -167,7 +167,7 @@ public actor ActivityPlanRepository {
         }
     }
 
-    private func write(
+    func write(
         _ plans: [PlannedActivityBlock],
         changes: [ActivityPlanChange],
         matches: [ActivityMatch]

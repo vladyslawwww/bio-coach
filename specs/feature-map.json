@@ -4661,7 +4661,19 @@
         "biocoach.measurement.complete",
         "biocoach.measurement.selectReading",
         "biocoach.measurement.photo",
-        "biocoach.measurement.deletePhoto"
+        "biocoach.measurement.deletePhoto",
+        "biocoach.health.backupOpen",
+        "biocoach.backup.close",
+        "biocoach.backup.progressPhotos",
+        "biocoach.backup.equipmentPhotos",
+        "biocoach.backup.export",
+        "biocoach.backup.import",
+        "biocoach.backup.localPreview",
+        "biocoach.backup.importedPreview",
+        "biocoach.backup.keepLocal",
+        "biocoach.backup.useImported",
+        "biocoach.backup.status",
+        "biocoach.backup.error"
       ],
       "interactiveIDs": [
         "biocoach.health.openSetup",
@@ -4703,7 +4715,15 @@
         "biocoach.measurement.skipPhoto",
         "biocoach.measurement.complete",
         "biocoach.measurement.selectReading",
-        "biocoach.measurement.deletePhoto"
+        "biocoach.measurement.deletePhoto",
+        "biocoach.health.backupOpen",
+        "biocoach.backup.close",
+        "biocoach.backup.progressPhotos",
+        "biocoach.backup.equipmentPhotos",
+        "biocoach.backup.export",
+        "biocoach.backup.import",
+        "biocoach.backup.keepLocal",
+        "biocoach.backup.useImported"
       ],
       "states": [
         {
@@ -4728,7 +4748,8 @@
             "biocoach.health.saveButton",
             "biocoach.health.fitatuImportLink",
             "biocoach.health.dataDiagnosticsLink",
-            "biocoach.measurement.open"
+            "biocoach.measurement.open",
+            "biocoach.health.backupOpen"
           ],
           "expectation": "Empty health screen shows missing-data placeholders and manual mood/nutrition inputs with Save Check-In."
         },
@@ -4808,7 +4829,8 @@
             "biocoach.health.proteinField",
             "biocoach.health.carbsField",
             "biocoach.health.fatField",
-            "biocoach.health.saveButton"
+            "biocoach.health.saveButton",
+            "biocoach.health.backupOpen"
           ],
           "expectation": "Populated health metrics display synced steps, energy, sleep, heart rate, Fitatu nutrition badge, and check-in form ready to save."
         },
@@ -4998,7 +5020,8 @@
             "biocoach.health.proteinField",
             "biocoach.health.carbsField",
             "biocoach.health.fatField",
-            "biocoach.health.saveButton"
+            "biocoach.health.saveButton",
+            "biocoach.health.backupOpen"
           ],
           "expectation": "Permission denied banner calmly informs user while allowing manual mood and nutrition check-in capture."
         },
@@ -5075,7 +5098,8 @@
             "biocoach.health.proteinField",
             "biocoach.health.carbsField",
             "biocoach.health.fatField",
-            "biocoach.health.saveButton"
+            "biocoach.health.saveButton",
+            "biocoach.health.backupOpen"
           ],
           "expectation": "Offline mode shows cached imported metrics, Fitatu badge, calm banner, and check-in form ready to save locally."
         },
@@ -5237,6 +5261,40 @@
             "biocoach.measurement.deletePhoto"
           ],
           "expectation": "Saved history shows source-attributed overlapping readings and lets one reading count in each trend; local photos can be compared and deleted."
+        },
+        {
+          "id": "portableBackupReady",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.backup.close",
+            "biocoach.backup.progressPhotos",
+            "biocoach.backup.equipmentPhotos",
+            "biocoach.backup.export",
+            "biocoach.backup.import"
+          ],
+          "expectation": "The user can back up profile answers, settings, daily check-ins, training logs and plans, gyms, equipment, and exercises; both photo classes require separate opt-in; a selected backup merges locally."
+        },
+        {
+          "id": "portableBackupConflicts",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.backup.close",
+            "biocoach.backup.localPreview",
+            "biocoach.backup.importedPreview",
+            "biocoach.backup.keepLocal",
+            "biocoach.backup.useImported"
+          ],
+          "expectation": "Unaffected records are already merged. A same-record divergence remains local until the user chooses which copy to keep."
+        },
+        {
+          "id": "portableBackupImportPaused",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.backup.close",
+            "biocoach.backup.import",
+            "biocoach.backup.error"
+          ],
+          "expectation": "A failed import keeps its source file for retry; restarting or choosing the same file again skips records already written."
         }
       ],
       "transitions": [
@@ -5805,6 +5863,118 @@
           "from": "measurement-history",
           "action": "tap:biocoach.measurement.open",
           "to": "measurement-check-in",
+          "isReverseState": false
+        },
+        {
+          "id": "open-portable-backup-empty",
+          "from": "empty",
+          "action": "tap:biocoach.health.backupOpen",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "open-portable-backup-populated",
+          "from": "populated",
+          "action": "tap:biocoach.health.backupOpen",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "export-portable-backup",
+          "from": "portableBackupReady",
+          "action": "tap:biocoach.backup.export",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "select-portable-backup",
+          "from": "portableBackupReady",
+          "action": "tap:biocoach.backup.import",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "review-portable-backup-divergence",
+          "from": "portableBackupReady",
+          "action": "import:divergent-records",
+          "to": "portableBackupConflicts",
+          "isReverseState": false
+        },
+        {
+          "id": "portable-backup-import-error",
+          "from": "portableBackupReady",
+          "action": "import:interrupted-or-invalid-file",
+          "to": "portableBackupImportPaused",
+          "isReverseState": false
+        },
+        {
+          "id": "retry-portable-backup-import",
+          "from": "portableBackupImportPaused",
+          "action": "tap:biocoach.backup.import",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "close-portable-backup-import-paused",
+          "from": "portableBackupImportPaused",
+          "action": "tap:biocoach.backup.close",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "keep-phone-backup-conflict",
+          "from": "portableBackupConflicts",
+          "action": "tap:biocoach.backup.keepLocal",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "use-imported-backup-conflict",
+          "from": "portableBackupConflicts",
+          "action": "tap:biocoach.backup.useImported",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "close-portable-backup",
+          "from": "portableBackupReady",
+          "action": "tap:biocoach.backup.close",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "close-portable-backup-conflicts",
+          "from": "portableBackupConflicts",
+          "action": "tap:biocoach.backup.close",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "open-portable-backup-offline",
+          "from": "offline",
+          "action": "tap:biocoach.health.backupOpen",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "open-portable-backup-permission-denied",
+          "from": "permissionDenied",
+          "action": "tap:biocoach.health.backupOpen",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "toggle-progress-photo-in-backup",
+          "from": "portableBackupReady",
+          "action": "tap:biocoach.backup.progressPhotos",
+          "to": "portableBackupReady",
+          "isReverseState": false
+        },
+        {
+          "id": "toggle-equipment-photo-in-backup",
+          "from": "portableBackupReady",
+          "action": "tap:biocoach.backup.equipmentPhotos",
+          "to": "portableBackupReady",
           "isReverseState": false
         }
       ]

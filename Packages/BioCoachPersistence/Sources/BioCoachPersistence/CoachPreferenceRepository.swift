@@ -53,6 +53,10 @@ public struct CoachPreferenceUndo: Equatable, Sendable {
     public let previousCorrection: Int?
 }
 
+public enum CoachPreferenceRepositoryError: Error, Sendable {
+    case invalidSnapshot
+}
+
 public actor CoachPreferenceRepository {
     public static let local = CoachPreferenceRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/coach-preferences.json")
@@ -69,6 +73,22 @@ public actor CoachPreferenceRepository {
     public func fetch() throws -> CoachPreferenceSnapshot {
         try loadIfNeeded()
         return state
+    }
+
+    public func restore(_ snapshot: CoachPreferenceSnapshot) throws {
+        guard
+            snapshot.choices.allSatisfy({ (0 ..< 1440).contains($0) }),
+            snapshot.confirmedMinuteOfDay.map({ (0 ..< 1440).contains($0) }) ?? true,
+            snapshot.correctedMinuteOfDay.map({ (0 ..< 1440).contains($0) }) ?? true,
+            snapshot.previousCorrection.map({ (0 ..< 1440).contains($0) }) ?? true,
+            snapshot.revision >= 0,
+            snapshot.undoRevision.map({ $0 <= snapshot.revision }) ?? true
+        else {
+            throw CoachPreferenceRepositoryError.invalidSnapshot
+        }
+        try loadIfNeeded()
+        try persist(snapshot)
+        state = snapshot
     }
 
     @discardableResult

@@ -22,6 +22,7 @@ struct CalendarWindowPlanningSection: View {
                 .accessibilityIdentifier(AccessibilityID.calendarStart)
             DatePicker("Workday ends", selection: $end, displayedComponents: [.date, .hourAndMinute])
                 .accessibilityIdentifier(AccessibilityID.calendarEnd)
+            CoachPreferenceControls(repository: planner.preferenceRepository)
             Button("Schedule walk and standing break") {
                 Task { await planner.scheduleMovementBreaks(in: DateInterval(start: start, end: end)) }
             }

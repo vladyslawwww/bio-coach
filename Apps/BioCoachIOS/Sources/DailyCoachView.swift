@@ -1,4 +1,5 @@
 import BioCoachCoach
+import BioCoachPersistence
 import SwiftUI
 
 #if canImport(FoundationModels)
@@ -36,6 +37,9 @@ struct DailyCoachView: View {
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier(AccessibilityID.coachModelStatus)
                     }
+                }
+                Section("Planning preference") {
+                    CoachPreferenceControls(repository: .local)
                 }
                 Button("Explain on Device") {
                     isGenerating = true

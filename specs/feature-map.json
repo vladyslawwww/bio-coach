@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests. Exercise generation uses explicit training-context provider permission, local catalog autosave, stable exercise identities, and synthetic demo verification fixtures. Calendar holiday-pause proposals use synthetic events, explicit user confirmation, reversible early resume, and cancellation of queued recovery reminders while paused.",
+  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests. Exercise generation uses explicit training-context provider permission, local catalog autosave, stable exercise identities, and synthetic demo verification fixtures. Calendar holiday-pause proposals use synthetic events, explicit user confirmation, reversible early resume, and cancellation of queued recovery reminders while paused. Inferred Coach planning preferences are learned only from repeated saved choices, stay provisional until confirmed, rank only slots inside explicit availability, and support saved corrections with revision-checked undo in Coach and Calendar Settings. Inferred Coach planning preferences are learned only from repeated saved choices, stay provisional until confirmed, rank only slots inside explicit availability, and support saved corrections with revision-checked undo in Coach and Calendar Settings.",
   "requiredBaselineStates": [
     "empty",
     "populated",
@@ -82,7 +82,14 @@
         "biocoach.byok.trainingContextPermission",
         "biocoach.wellness.confirmPause",
         "biocoach.wellness.dismissPause",
-        "biocoach.wellness.endPause"
+        "biocoach.wellness.endPause",
+        "biocoach.preference.savedValue",
+        "biocoach.preference.explanation",
+        "biocoach.preference.confirm",
+        "biocoach.preference.editor",
+        "biocoach.preference.save",
+        "biocoach.preference.undo",
+        "biocoach.preference.status"
       ],
       "interactiveIDs": [
         "biocoach.root.coachButton",
@@ -108,7 +115,9 @@
         "biocoach.today.recoverySkip",
         "biocoach.wellness.confirmPause",
         "biocoach.wellness.dismissPause",
-        "biocoach.wellness.endPause"
+        "biocoach.wellness.endPause",
+        "biocoach.preference.editor",
+        "biocoach.preference.save"
       ],
       "states": [
         {
@@ -256,7 +265,11 @@
           "expectedVisible": [
             "biocoach.root.coachAction",
             "biocoach.root.coachExplainButton",
-            "biocoach.root.closeCoachButton"
+            "biocoach.root.closeCoachButton",
+            "biocoach.preference.explanation",
+            "biocoach.preference.editor",
+            "biocoach.preference.save",
+            "biocoach.preference.status"
           ],
           "expectation": "The local coach offers one action from the available history."
         },
@@ -644,6 +657,27 @@
           "action": "tap:biocoach.wellness.done",
           "to": "empty",
           "isReverseState": true
+        },
+        {
+          "id": "save-coach-preference",
+          "from": "dailyCoach",
+          "action": "tap:biocoach.preference.save",
+          "to": "dailyCoach",
+          "isReverseState": false
+        },
+        {
+          "id": "dailyCoach-preference-editor",
+          "from": "dailyCoach",
+          "action": "tap:biocoach.preference.editor",
+          "to": "dailyCoach",
+          "isReverseState": false
+        },
+        {
+          "id": "dailyCoach-preference-save",
+          "from": "dailyCoach",
+          "action": "tap:biocoach.preference.save",
+          "to": "dailyCoach",
+          "isReverseState": false
         }
       ]
     },
@@ -3138,7 +3172,14 @@
         "biocoach.calendar.activityMatch.corrected",
         "biocoach.calendar.pauseProposal",
         "biocoach.calendar.pauseConfirm",
-        "biocoach.calendar.pauseDismiss"
+        "biocoach.calendar.pauseDismiss",
+        "biocoach.preference.savedValue",
+        "biocoach.preference.explanation",
+        "biocoach.preference.confirm",
+        "biocoach.preference.editor",
+        "biocoach.preference.save",
+        "biocoach.preference.undo",
+        "biocoach.preference.status"
       ],
       "interactiveIDs": [
         "biocoach.starterWeek.start",
@@ -3161,7 +3202,9 @@
         "biocoach.planChange.undo",
         "biocoach.calendar.activityMatch.select",
         "biocoach.calendar.pauseConfirm",
-        "biocoach.calendar.pauseDismiss"
+        "biocoach.calendar.pauseDismiss",
+        "biocoach.preference.editor",
+        "biocoach.preference.save"
       ],
       "states": [
         {
@@ -3171,7 +3214,10 @@
             "biocoach.calendar.title",
             "biocoach.calendar.find",
             "biocoach.calendar.connect",
-            "biocoach.calendar.status"
+            "biocoach.calendar.status",
+            "biocoach.preference.explanation",
+            "biocoach.preference.editor",
+            "biocoach.preference.save"
           ],
           "expectation": "The planner can find a time without calendar access."
         },
@@ -3188,7 +3234,10 @@
           "id": "populated",
           "scenario": null,
           "expectedVisible": [
-            "biocoach.calendar.delete"
+            "biocoach.calendar.delete",
+            "biocoach.preference.explanation",
+            "biocoach.preference.editor",
+            "biocoach.preference.save"
           ],
           "expectation": "A saved plan is shown in the local list."
         },
@@ -3265,7 +3314,10 @@
           "expectedVisible": [
             "biocoach.calendar.title",
             "biocoach.calendar.find",
-            "biocoach.calendar.status"
+            "biocoach.calendar.status",
+            "biocoach.preference.explanation",
+            "biocoach.preference.editor",
+            "biocoach.preference.save"
           ],
           "expectation": "Offline users can still find a local planning window."
         },
@@ -3801,6 +3853,48 @@
           "action": "tap:biocoach.calendar.pauseDismiss",
           "to": "calendarPauseDismissed",
           "isReverseState": true
+        },
+        {
+          "id": "empty-preference-editor",
+          "from": "empty",
+          "action": "tap:biocoach.preference.editor",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "empty-preference-save",
+          "from": "empty",
+          "action": "tap:biocoach.preference.save",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "populated-preference-editor",
+          "from": "populated",
+          "action": "tap:biocoach.preference.editor",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "populated-preference-save",
+          "from": "populated",
+          "action": "tap:biocoach.preference.save",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "offline-preference-editor",
+          "from": "offline",
+          "action": "tap:biocoach.preference.editor",
+          "to": "offline",
+          "isReverseState": false
+        },
+        {
+          "id": "offline-preference-save",
+          "from": "offline",
+          "action": "tap:biocoach.preference.save",
+          "to": "offline",
+          "isReverseState": false
         }
       ]
     },

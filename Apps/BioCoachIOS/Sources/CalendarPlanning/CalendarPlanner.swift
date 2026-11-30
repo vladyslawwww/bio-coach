@@ -67,6 +67,7 @@ final class CalendarPlanner: ObservableObject {
     private static let localWrites = WriteSession()
     let writes: WriteSession
     let repository: any ActivityPlanStoring
+    let preferenceRepository: CoachPreferenceRepository
     let routineRepository: any WellnessRoutineRepositoryProtocol
     let source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     private let initialPlans: [PlannedActivityBlock]
@@ -81,6 +82,7 @@ final class CalendarPlanner: ObservableObject {
         initialPlans: [PlannedActivityBlock] = [],
         starterWeek: StarterWeek? = nil,
         routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil,
+        preferenceRepository: CoachPreferenceRepository = .local,
         source: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil
     ) {
         self.init(
@@ -92,7 +94,8 @@ final class CalendarPlanner: ObservableObject {
             writes: persists ? Self.localWrites : WriteSession(),
             initialPlans: initialPlans,
             starterWeek: starterWeek,
-            routineRepository: routineRepository
+            routineRepository: routineRepository,
+            preferenceRepository: preferenceRepository
         )
     }
 
@@ -103,9 +106,11 @@ final class CalendarPlanner: ObservableObject {
         writes: WriteSession = WriteSession(),
         initialPlans: [PlannedActivityBlock] = [],
         starterWeek: StarterWeek? = nil,
-        routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil
+        routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil,
+        preferenceRepository: CoachPreferenceRepository = .local
     ) {
         self.repository = repository ?? ActivityPlanRepository.local
+        self.preferenceRepository = preferenceRepository
         self.routineRepository = routineRepository ?? WellnessRoutineRepository.local
         self.source = source
         self.writes = writes
@@ -251,11 +256,14 @@ final class CalendarPlanner: ObservableObject {
             guard searchID == id else { return }
             let occupied = busy.map { DateInterval(start: $0.startDate, end: $0.endDate) }
                 + plans.map { DateInterval(start: $0.startDate, end: $0.endDate) }
+            let window = DateInterval(start: start, end: end)
+            let preferenceStart = try await preferredStart(in: window)
             suggestion = CalendarSlotFinder().find(
-                in: DateInterval(start: start, end: end),
+                in: window,
                 busy: occupied,
                 duration: duration,
-                buffer: 600
+                buffer: 600,
+                preferredStart: preferenceStart
             )
             message = suggestion == nil
                 ? "No 15-minute window fits. Try another time."

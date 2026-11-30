@@ -38,6 +38,9 @@ extension CalendarPlanner {
         let calendarId = exportToCalendar ? targetCalendarId : nil
         await write(failureMessage: "Could not save the plan.") {
             try await repository.insert(plan)
+            let components = Calendar.current.dateComponents([.hour, .minute], from: plan.startDate)
+            let minuteOfDay = (components.hour ?? 0) * 60 + (components.minute ?? 0)
+            _ = try await preferenceRepository.recordChoice(minuteOfDay: minuteOfDay)
             clearSuggestion()
             guard let calendarId else { return "Saved plan." }
             return await exportNewPlan(plan, to: calendarId)

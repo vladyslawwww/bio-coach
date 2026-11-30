@@ -24,15 +24,18 @@ public struct RecoveryReminderPlanningState: Sendable {
     public let plans: [PlannedActivityBlock]
     public let planChanges: [ActivityPlanChange]
     public let workouts: [WorkoutSession]
+    public let activityMatches: [ActivityMatch]
 
     public init(
         plans: [PlannedActivityBlock],
         planChanges: [ActivityPlanChange],
-        workouts: [WorkoutSession]
+        workouts: [WorkoutSession],
+        activityMatches: [ActivityMatch] = []
     ) {
         self.plans = plans
         self.planChanges = planChanges
         self.workouts = workouts
+        self.activityMatches = activityMatches
     }
 }
 
@@ -130,11 +133,16 @@ public struct RecoveryReminderActionSource: Sendable {
         let now = input.now
         let plans = input.planning.plans
         let workouts = input.planning.workouts
+        let matchedPlanIDs = Set(input.planning.activityMatches.compactMap { match -> UUID? in
+            guard case let .matched(planID) = match.outcome else { return nil }
+            return planID
+        })
         let availability = DateInterval(start: now, end: dayEnd)
         for plan in plans where isEligibleRecoveryPlan(plan, now: now, calendar: input.calendar) {
             let actionID = "recovery-plan-\(plan.id.uuidString)"
             guard
                 !input.evidence.skippedActionIDs.contains(actionID),
+                !matchedPlanIDs.contains(plan.id),
                 !input.planning.planChanges.contains(where: { $0.planID == plan.id && $0.after == nil }),
                 !hasWorkout(for: plan, in: workouts) else { continue }
             let busy = plans.filter { $0.id != plan.id }.map {

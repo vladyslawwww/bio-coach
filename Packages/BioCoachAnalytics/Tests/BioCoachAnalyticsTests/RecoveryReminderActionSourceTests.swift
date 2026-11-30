@@ -60,6 +60,45 @@ struct RecoveryReminderActionSourceTests {
         #expect(actions.isEmpty)
     }
 
+    @Test("Confirmed imported evidence removes only its matched plan's recovery action")
+    func excludesMatchedActivityFromRecovery() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let matched = plan(id: 1, start: now - 7200, end: now - 3600)
+        let awaitingReview = plan(id: 2, start: now - 3600, end: now - 1800)
+        let matches = [
+            ActivityMatch(
+                id: matched.id,
+                activityID: matched.id,
+                source: .appleHealth,
+                outcome: .matched(planID: matched.id),
+                wasCorrected: true
+            ),
+            ActivityMatch(
+                id: awaitingReview.id,
+                activityID: awaitingReview.id,
+                source: .appleHealth,
+                outcome: .needsReview(
+                    candidatePlanIDs: [awaitingReview.id],
+                    reason: .liftingNeedsSetDetail
+                )
+            ),
+        ]
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let actions = try RecoveryReminderActionSource().actions(for: RecoveryReminderActionSourceInput(
+            now: now,
+            calendar: calendar,
+            evidence: RecoveryReminderEvidenceState(
+                dailyCheckInComplete: true, nutrition: nil, nutritionReviewed: true, skippedActionIDs: []
+            ),
+            planning: RecoveryReminderPlanningState(
+                plans: [matched, awaitingReview], planChanges: [], workouts: [], activityMatches: matches
+            )
+        ))
+
+        #expect(actions.map(\.destination) == [.recoveryPlan(awaitingReview.id)])
+    }
+
     private func planningFixture(now: Date) -> RecoveryReminderPlanningFixture {
         let missed = plan(id: 1, start: now - 7200, end: now - 3600)
         let completed = plan(id: 2, start: now - 14400, end: now - 10800)

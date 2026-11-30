@@ -64,6 +64,9 @@ extension ContentView {
 
     var lifecycleContent: some View {
         reminderInputsContent
+            .onChange(of: activityMatches) { _, _ in
+                Task { await refreshRecoveryReminders() }
+            }
             .onReceive(
                 NotificationCenter.default.publisher(for: .bioCoachRecoveryReminderOpened),
                 perform: handleReminderOpened

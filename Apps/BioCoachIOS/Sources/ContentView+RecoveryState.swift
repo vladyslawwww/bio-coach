@@ -60,9 +60,12 @@ extension ContentView {
         do {
             try await reminderModel.refresh(
                 health: health,
-                plans: savedPlans,
-                planChanges: planChanges,
-                workouts: workouts + snapshots.flatMap(\.workouts),
+                planning: RecoveryReminderPlanningState(
+                    plans: savedPlans,
+                    planChanges: planChanges,
+                    workouts: workouts + snapshots.flatMap(\.workouts),
+                    activityMatches: activityMatches
+                ),
                 preferences: preferences
             )
         } catch {

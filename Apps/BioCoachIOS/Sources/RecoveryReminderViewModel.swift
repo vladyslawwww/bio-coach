@@ -18,9 +18,7 @@ final class RecoveryReminderViewModel {
 
     func refresh(
         health: HealthStore,
-        plans: [PlannedActivityBlock],
-        planChanges: [ActivityPlanChange],
-        workouts: [WorkoutSession],
+        planning: RecoveryReminderPlanningState,
         preferences: RecoveryReminderPreferences
     ) async throws {
         let now = health.now()
@@ -31,11 +29,6 @@ final class RecoveryReminderViewModel {
             nutrition: health.todaySnapshot?.nutrition,
             nutritionReviewed: health.reviewedNutritionDayIDs.contains(dayID),
             skippedActionIDs: skipped
-        )
-        let planning = RecoveryReminderPlanningState(
-            plans: plans,
-            planChanges: planChanges,
-            workouts: workouts
         )
         actions = try RecoveryReminderActionSource().actions(for: RecoveryReminderActionSourceInput(
             now: now,

@@ -23,7 +23,7 @@ extension ContentView {
                 CalendarPlanView(
                     persists: scenario != .missedSessionRecovery,
                     startsOffline: scenario == .missedSessionRecovery,
-                    workouts: snapshots.flatMap(\.workouts),
+                    workouts: workouts + snapshots.flatMap(\.workouts),
                     importedActivities: snapshots.flatMap(\.importedActivities),
                     starterWeek: starterWeek,
                     repository: planRepository,

@@ -100,7 +100,7 @@ struct CalendarPlanListRow: View {
             availability: availability,
             workouts: workouts
         )
-        if !alternatives.isEmpty {
+        if !isConfirmed, !alternatives.isEmpty {
             Menu("Recover missed session") {
                 ForEach(alternatives) { alternative in
                     recoveryChoiceButton(alternative)

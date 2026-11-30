@@ -1,0 +1,70 @@
+import BioCoachAnalytics
+import BioCoachDomain
+import BioCoachPersistence
+import BioCoachSync
+import SwiftUI
+
+extension ContentView {
+    var tabView: some View {
+        TabView(selection: $selectedTab) {
+            todayDashboard
+                .tabItem { Label("Today", systemImage: "gauge") }
+                .tag(0)
+            HealthView(store: health, workouts: workouts, showsCheckIn: $showsCheckIn)
+                .tabItem { Label("Health", systemImage: "heart") }
+                .tag(1)
+            TrainingView(
+                starterRecommendation: starterWeek?.nextSession?.recommendation,
+                onWorkoutSaved: { Task { await refreshWorkouts() } }
+            )
+            .tabItem { Label("Training", systemImage: "dumbbell") }
+            .tag(2)
+            NavigationStack {
+                CalendarPlanView(
+                    persists: scenario != .missedSessionRecovery,
+                    startsOffline: scenario == .missedSessionRecovery,
+                    workouts: snapshots.flatMap(\.workouts),
+                    importedActivities: snapshots.flatMap(\.importedActivities),
+                    starterWeek: starterWeek,
+                    repository: planRepository,
+                    initialPlans: initialActivityPlans,
+                    calendarSource: calendarSource,
+                    sleep: snapshots.compactMap(\.sleep).last,
+                    sleepEvidenceDay: snapshots.last(where: { $0.sleep != nil })?.day,
+                    onOpenTraining: { selectedTab = 2 }
+                )
+            }
+            .tabItem { Label("Plan", systemImage: "calendar") }
+            .tag(3)
+        }
+    }
+
+    var todayDashboard: some View {
+        let todaysPlans = savedPlans.filter {
+            health.calendar.isDate($0.startDate, inSameDayAs: health.now())
+        }
+        return DashboardView(
+            scenario: $scenario,
+            selectedTab: $selectedTab,
+            snapshots: snapshots,
+            starterWeek: starterWeek,
+            activityPlans: savedPlans,
+            todayPlans: todaysPlans,
+            planChanges: planChanges,
+            activityMatches: activityMatches,
+            canUndoPlanChange: canUndoPlanChange,
+            onUndoPlanChange: undoPlanChange,
+            wellnessStore: wellness,
+            recoveryActions: RecoveryReminderActionsPresentation(
+                actions: reminderModel.actions,
+                onOpen: openRecoveryAction,
+                onSkip: skipRecoveryAction
+            ),
+            hasSavedCheckIn: health.hasSavedManualCheckIn,
+            onQuickCheckIn: {
+                selectedTab = 1
+                showsCheckIn = true
+            }
+        )
+    }
+}

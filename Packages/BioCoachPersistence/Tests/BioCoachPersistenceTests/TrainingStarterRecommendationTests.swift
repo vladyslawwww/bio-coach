@@ -53,6 +53,31 @@ struct TrainingStarterRecommendationTests {
         #expect(try await paused.reviewStarterWeek(starter) == nil)
     }
 
+    @Test("AC-1 a finished starter workout keeps its automatic target available for provider review")
+    func finishedStarterWorkoutCanBeReviewed() async throws {
+        let sessions = InMemoryWorkoutSessionRepository()
+        let plans = InMemoryTrainingPlanRepository()
+        let coordinator = coordinator(sessions: sessions, plans: plans, at: 1_760_000_100)
+        let starter = starterRecommendation()
+        await coordinator.loadHistory()
+        coordinator.applyStarterRecommendationIfNeeded(starter)
+        coordinator.startWorkout(isMinimumViableSession: false)
+        coordinator.state.draft.loadKg = 12
+        coordinator.state.draft.reps = 12
+        coordinator.state.draft.rir = 2
+        coordinator.logSet()
+        await coordinator.finishWorkout()
+
+        let automaticPlan = try #require(try await plans.load())
+        #expect(!automaticPlan.isSuggestionKept)
+        let review = try #require(await coordinator.reviewStarterWeek(starter))
+        #expect(review.recommendation.target == TrainingSetTarget(loadKg: 12, reps: 14, sets: 3))
+        #expect(try await plans.load() == automaticPlan)
+
+        #expect(try await coordinator.keepStarterWeekReview(review, starter: starter))
+        #expect(try await coordinator.reviewStarterWeek(starter) == nil)
+    }
+
     @Test("Logged evidence replaces the starter fallback and the kept suggestion survives reload")
     func loggedEvidenceDrivesSuggestionAfterStarterWeek() async throws {
         let sessions = InMemoryWorkoutSessionRepository()

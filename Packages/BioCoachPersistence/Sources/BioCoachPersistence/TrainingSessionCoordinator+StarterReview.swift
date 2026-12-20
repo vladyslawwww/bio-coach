@@ -59,10 +59,10 @@ public extension TrainingSessionCoordinator {
             machineID: set.machineID,
             feedback: saved?.feedback ?? state.feedback
         )
-        let current = saved?.recommendation ?? starter
+        let current = saved?.isSuggestionKept == true ? saved?.recommendation ?? starter : starter
         guard
             current.exerciseName == recommendation.exerciseName,
-            !current.isOverridden,
+            saved?.recommendation?.isOverridden != true,
             current.target != recommendation.target
         else { return nil }
         return StarterWeekReview(recommendation: recommendation, savedPlan: saved, history: history)

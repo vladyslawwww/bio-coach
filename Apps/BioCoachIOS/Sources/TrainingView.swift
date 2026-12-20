@@ -142,51 +142,7 @@ struct TrainingView: View {
                     || store.state.concernDecision == .pause || store.state.concernDecision == .skip
             )
             .accessibilityIdentifier(AccessibilityID.trainingStartMVSButton)
-            if let trialVenue = store.state.venuePreferences.optionalTrialVenue(
-                afterCompletedSessions: store.state.history.count
-            ) {
-                let trialRecommendation: TrainingRecommendation? = if
-                    store.state.venuePreferences.adaptsToVenueEquipment,
-                    let equipment = trialVenue.equipmentCategory
-                {
-                    TrainingCoveragePlanner.plan(
-                        equipment: equipment,
-                        availableMinutes: 30,
-                        history: store.state.history,
-                        feedback: store.state.feedback
-                    ).first?.recommendation
-                } else {
-                    nil
-                }
-                let eligibilityIsUncertain = trialVenue.eligibilityByMembershipID[
-                    store.state.venuePreferences.defaultMembershipID ?? ""
-                ] == .uncertain
-                Button("Try \(trialVenue.name)") {
-                    store.startWorkout(
-                        isMinimumViableSession: false,
-                        venueID: trialVenue.id,
-                        recommendation: trialRecommendation
-                    )
-                }
-                .buttonStyle(.bordered)
-                .disabled(store.state.isSaving || store.state.isLoading)
-                .accessibilityIdentifier(AccessibilityID.trainingTrialVenueButton)
-                Text(eligibilityIsUncertain
-                    ? "Eligibility is uncertain; confirm coverage before counting this visit."
-                    : "Optional venue trial. Your usual venue stays the default.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                VenueTrialEvidence(
-                    venue: trialVenue,
-                    membershipID: store.state.venuePreferences.defaultMembershipID
-                )
-            }
-            if let notice = store.venuePublicEvidenceNotice {
-                Text(notice)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier(AccessibilityID.trainingVenuePublicEvidenceFallback)
-            }
+            TrainingVenueTrialView(store: store)
         }
     }
 }

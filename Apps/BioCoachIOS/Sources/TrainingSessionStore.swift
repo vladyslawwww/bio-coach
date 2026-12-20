@@ -26,6 +26,9 @@ final class TrainingSessionStore: ObservableObject {
     private let healthWorkoutDeleter: any HealthWorkoutDeletionSourceProtocol
     let demoVerifier: any ExerciseDemoVerificationProtocol
     @Published private(set) var pendingWorkoutDeletionIDs: Set<UUID> = []
+    /// FAC-47: labeled fallback when configured official public sources cannot be reached; saved evidence
+    /// unchanged.
+    @Published var venuePublicEvidenceNotice: String?
 
     init(
         scenario: AppLaunchScenario = .training,

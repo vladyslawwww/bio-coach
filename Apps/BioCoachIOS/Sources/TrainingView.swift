@@ -28,7 +28,11 @@ struct TrainingView: View {
                 contentSections
             }
             .navigationTitle("Training")
-            .task { await store.loadHistory(starterRecommendation: starterRecommendation) }
+            .task {
+                await store.loadHistory(starterRecommendation: starterRecommendation)
+                // FAC-47: research configured official public venue sources proactively; no per-call prompt.
+                await store.refreshVenuePublicEvidence()
+            }
             .onReceive(NotificationCenter.default
                 .publisher(for: .bioCoachRecoveryReminderSettingsChanged))
             { _ in
@@ -172,6 +176,16 @@ struct TrainingView: View {
                     : "Optional venue trial. Your usual venue stays the default.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                VenueTrialEvidence(
+                    venue: trialVenue,
+                    membershipID: store.state.venuePreferences.defaultMembershipID
+                )
+            }
+            if let notice = store.venuePublicEvidenceNotice {
+                Text(notice)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier(AccessibilityID.trainingVenuePublicEvidenceFallback)
             }
         }
     }

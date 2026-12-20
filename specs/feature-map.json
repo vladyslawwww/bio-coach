@@ -1035,6 +1035,7 @@
         "biocoach.training.startButton",
         "biocoach.training.startMVSButton",
         "biocoach.training.trialVenueButton",
+        "biocoach.training.venuePublicEvidenceFallback",
         "biocoach.training.activeTarget",
         "biocoach.training.gymVisitToggle",
         "biocoach.training.venuePicker",

@@ -69,6 +69,7 @@ extension AccessibilityID {
     static let trainingVenuePicker = "biocoach.training.venuePicker"
     static let trainingMembershipVisitConfirmation = "biocoach.training.membershipVisitConfirmation"
     static let trainingTrialVenueButton = "biocoach.training.trialVenueButton"
+    static let trainingVenuePublicEvidenceFallback = "biocoach.training.venuePublicEvidenceFallback"
     static let trainingVenueEquipmentSummary = "biocoach.training.venueEquipmentSummary"
     static let trainingVenueEquipmentCategoryPicker = "biocoach.training.venueEquipmentCategoryPicker"
     static let trainingVenuePublicSourceURL = "biocoach.training.publicSourceURL"

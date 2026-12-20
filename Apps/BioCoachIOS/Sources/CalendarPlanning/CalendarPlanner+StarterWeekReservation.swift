@@ -37,7 +37,12 @@ extension CalendarPlanner {
         let calendar: Calendar
     }
 
-    func reserveStarterWeek(_ week: StarterWeek, in calendarId: String, now: Date = Date()) async {
+    func reserveStarterWeek(
+        _ week: StarterWeek,
+        in calendarId: String,
+        now referenceDate: Date? = nil
+    ) async {
+        let now = referenceDate ?? now()
         await write(failureMessage: "Could not reserve the starter week.") {
             guard writableCalendars.contains(where: { $0.id == calendarId }) else {
                 throw CalendarSyncError.calendarNotFound

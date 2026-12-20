@@ -5,6 +5,7 @@ import SwiftUI
 /// Standalone strength training surface: quick start, set capture, history, and next-session target.
 struct TrainingView: View {
     @StateObject private var store: TrainingSessionStore
+    @State private var exerciseEditorRoute: TrainingExerciseEditorRoute?
     @Environment(\.scenePhase) private var scenePhase
     private let starterRecommendation: TrainingRecommendation?
     private let onWorkoutSaved: () -> Void
@@ -34,6 +35,14 @@ struct TrainingView: View {
                 contentSections
             }
             .navigationTitle("Training")
+            .sheet(item: $exerciseEditorRoute) { route in
+                TrainingExerciseEditorView(
+                    store: store,
+                    stimulus: route.stimulus,
+                    availableEquipment: route.availableEquipment,
+                    existing: route.existing
+                )
+            }
             .task {
                 await store.loadHistory(starterRecommendation: starterRecommendation)
                 if AppLaunchScenario.current() == nil {
@@ -77,7 +86,7 @@ struct TrainingView: View {
             offlineSection
         }
         if store.state.draft.isActive {
-            TrainingWorkoutEditorView(store: store)
+            TrainingWorkoutEditorView(store: store, exerciseEditorRoute: $exerciseEditorRoute)
             Section {
                 RestTimerView(
                     timer: store.state.restTimer,

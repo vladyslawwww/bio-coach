@@ -4,10 +4,16 @@ import SwiftUI
 /// Active workout editor, logged set list, and recovery finish controls.
 struct TrainingWorkoutEditorView: View {
     @ObservedObject var store: TrainingSessionStore
+    @Binding var exerciseEditorRoute: TrainingExerciseEditorRoute?
     @State var remainingMinutes = 10
     @State var plannedExerciseNames = ""
 
     var body: some View {
+        Section {
+            editorStatusHeader
+            TrainingVenueSessionControlsView(store: store)
+        }
+        TrainingMachineSelectionView(store: store, exerciseEditorRoute: $exerciseEditorRoute)
         editorSection
         setListSection
         if !store.state.draft.sets.isEmpty {
@@ -18,9 +24,6 @@ struct TrainingWorkoutEditorView: View {
 
     private var editorSection: some View {
         Section {
-            editorStatusHeader
-            TrainingVenueSessionControlsView(store: store)
-            TrainingMachineSelectionView(store: store)
             Toggle("Gym visit", isOn: $store.state.draft.isGymVisit)
                 .disabled(store.state.isSaving)
                 .accessibilityIdentifier(AccessibilityID.trainingGymVisitToggle)

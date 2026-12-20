@@ -42,7 +42,7 @@ extension ContentView {
         let releaseProofNow = scenario.releaseProofReferenceDate
         Task {
             let planner = CalendarPlanner(
-                persists: scenario != .missedSessionRecovery,
+                persists: scenario != .missedSessionRecovery && !scenario.isReleaseProof,
                 startsOffline: scenario == .missedSessionRecovery,
                 repository: planRepository,
                 routineRepository: scenario.isReleaseProof ? WellnessRoutineRepository(file: nil) : nil,

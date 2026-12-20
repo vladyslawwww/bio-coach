@@ -5,21 +5,11 @@ import SwiftUI
 struct TrainingMachineSelectionView: View {
     @ObservedObject var store: TrainingSessionStore
     @State var visibleAlternativeCount = 5
-    @State var exerciseEditorRoute: TrainingExerciseEditorRoute?
+    @Binding var exerciseEditorRoute: TrainingExerciseEditorRoute?
 
     var body: some View {
-        Group {
-            equipmentSection
-            selectedExerciseDetails
-        }
-        .sheet(item: $exerciseEditorRoute) { route in
-            TrainingExerciseEditorView(
-                store: store,
-                stimulus: route.stimulus,
-                availableEquipment: route.availableEquipment,
-                existing: route.existing
-            )
-        }
+        equipmentSection
+        selectedExerciseDetails
     }
 }
 

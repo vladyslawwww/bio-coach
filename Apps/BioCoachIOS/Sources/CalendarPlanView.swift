@@ -168,10 +168,18 @@ struct CalendarPlanView: View {
         .task {
             await loadCalendarPlanner()
         }
-        .onChange(of: planner.plans) { resolveActivityMatches() }
+        .onChange(of: planner.plans) {
+            resolveActivityMatches()
+            onPlanChanges()
+        }
         .onChange(of: planner.changes) { onPlanChanges() }
         .onChange(of: importedActivities) { resolveActivityMatches() }
-        .onChange(of: activityMatches) { _, matches in Task { await planner.saveMatches(matches) } }
+        .onChange(of: activityMatches) { _, matches in
+            Task {
+                await planner.saveMatches(matches)
+                onPlanChanges()
+            }
+        }
     }
 }
 

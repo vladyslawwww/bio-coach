@@ -32,7 +32,13 @@ extension ContentView {
                     calendarSource: calendarSource,
                     sleep: snapshots.compactMap(\.sleep).last,
                     sleepEvidenceDay: snapshots.last(where: { $0.sleep != nil })?.day,
-                    onOpenTraining: { selectedTab = 2 }
+                    onOpenTraining: { selectedTab = 2 },
+                    onPlanChanges: {
+                        Task {
+                            await refreshPlanChanges()
+                            await refreshRecoveryReminders()
+                        }
+                    }
                 )
             }
             .tabItem { Label("Plan", systemImage: "calendar") }

@@ -35,6 +35,7 @@ extension TrainingVenuePreferencesView {
                     }
                     addMachineButton(for: $venue)
                 }
+                .buttonStyle(.borderless)
                 .accessibilityIdentifier(AccessibilityID.trainingVenueEditor)
             }
             .onDelete { preferences.venues.remove(atOffsets: $0) }

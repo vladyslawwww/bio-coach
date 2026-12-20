@@ -49,6 +49,7 @@ struct CalendarPlanView: View {
     private let sleep: SleepRecord?
     private let sleepEvidenceDay: Date?
     private let onOpenTraining: () -> Void
+    private let onPlanChanges: () -> Void
     @State var start = Date()
     @State var end = Date().addingTimeInterval(4 * 3600)
     @State private var activity: PlannedActivityKind = .gym
@@ -68,7 +69,8 @@ struct CalendarPlanView: View {
         initialAvailability: DateInterval? = nil,
         sleep: SleepRecord? = nil,
         sleepEvidenceDay: Date? = nil,
-        onOpenTraining: @escaping () -> Void = {}
+        onOpenTraining: @escaping () -> Void = {},
+        onPlanChanges: @escaping () -> Void = {}
     ) {
         self.workouts = workouts
         self.importedActivities = importedActivities
@@ -76,6 +78,7 @@ struct CalendarPlanView: View {
         self.sleep = sleep
         self.sleepEvidenceDay = sleepEvidenceDay
         self.onOpenTraining = onOpenTraining
+        self.onPlanChanges = onPlanChanges
         _start = State(initialValue: initialAvailability?.start ?? Date())
         _end = State(initialValue: initialAvailability?.end ?? Date().addingTimeInterval(4 * 3600))
         let planner = CalendarPlanner(
@@ -162,6 +165,7 @@ struct CalendarPlanView: View {
             await loadCalendarPlanner()
         }
         .onChange(of: planner.plans) { resolveActivityMatches() }
+        .onChange(of: planner.changes) { onPlanChanges() }
         .onChange(of: importedActivities) { resolveActivityMatches() }
         .onChange(of: activityMatches) { _, matches in Task { await planner.saveMatches(matches) } }
     }

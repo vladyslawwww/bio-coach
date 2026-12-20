@@ -101,10 +101,14 @@ struct CalendarPlanListRow: View {
             workouts: workouts
         )
         if !isConfirmed, !alternatives.isEmpty {
-            Menu("Recover missed session") {
+            Menu {
                 ForEach(alternatives) { alternative in
                     recoveryChoiceButton(alternative)
                 }
+            } label: {
+                Text("Recover missed session")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier(AccessibilityID.calendarRecovery)
         }

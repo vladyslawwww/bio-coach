@@ -19,6 +19,10 @@ extension AppLaunchScenario {
              .healthEmpty, .healthPermissionNotDetermined, .healthPermissionDenied,
              .healthError, .healthNutritionIncomplete:
             []
+        #if DEBUG
+            case .releaseProof:
+                []
+        #endif
         case .shortNightWindDown:
             [Self.sampleShortNightSnapshot()]
         case .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline:
@@ -36,6 +40,10 @@ extension AppLaunchScenario {
             [Self.sampleImportedHealthSnapshot()]
         case .healthNutritionIncomplete:
             [Self.sampleIncompleteNutritionSnapshot()]
+        #if DEBUG
+            case .releaseProof:
+                Self.releaseProofSnapshots
+        #endif
         default:
             []
         }
@@ -84,4 +92,33 @@ extension AppLaunchScenario {
             hasMeasuredActiveEnergy: false
         )
     }
+
+    #if DEBUG
+        static var releaseProofSnapshots: [DailyHealthSnapshot] {
+            (0 ... 6).compactMap { offset in
+                guard let day = fixtureCalendar.date(byAdding: .day, value: offset, to: releaseProofWeekStart)
+                else { return nil }
+                let nutrition = offset == 3 ? nil : DailyNutrition(
+                    caloriesKcal: 2200 + offset * 40,
+                    proteinGrams: 145 + Double(offset * 3),
+                    carbsGrams: 230,
+                    fatGrams: 70,
+                    targetCaloriesKcal: 2400,
+                    targetProteinGrams: 170
+                )
+                return DailyHealthSnapshot(
+                    id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: fixtureCalendar),
+                    day: day,
+                    steps: 7000 + offset * 350,
+                    activeEnergyKcal: 410 + offset * 25,
+                    sleep: SleepRecord(durationHours: 6.8 + Double(offset % 3) * 0.3, bedtimeHour24: 22.8),
+                    nutrition: nutrition,
+                    mood: MoodCheckIn(moodScore: 4, energyScore: offset == 2 ? 2 : 3, stressScore: 2),
+                    heart: HeartMetrics(restingHeartRateBpm: 56, hrvMilliseconds: 61),
+                    hasMeasuredSteps: true,
+                    hasMeasuredActiveEnergy: true
+                )
+            }
+        }
+    #endif
 }

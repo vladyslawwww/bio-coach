@@ -42,6 +42,9 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case healthOffline
     case healthError
     case healthNutritionIncomplete
+    #if DEBUG
+        case releaseProof
+    #endif
 
     static let fixtureDate = Date(timeIntervalSince1970: 1_760_000_000)
 
@@ -92,6 +95,30 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         #endif
     }
 
+    var isReleaseProof: Bool {
+        #if DEBUG
+            self == .releaseProof
+        #else
+            false
+        #endif
+    }
+
+    var releaseProofAvailability: DateInterval? {
+        #if DEBUG
+            isReleaseProof ? Self.releaseProofRecoveryWindow : nil
+        #else
+            nil
+        #endif
+    }
+
+    var releaseProofReferenceDate: Date? {
+        #if DEBUG
+            isReleaseProof ? Self.fixtureDate : nil
+        #else
+            nil
+        #endif
+    }
+
     // Imported HealthKit records staged on the DEBUG fake data source for this scenario.
 }
 
@@ -106,4 +133,63 @@ extension AppLaunchScenario {
             .requestCompleted
         }
     }
+
+    #if DEBUG
+        static var releaseProofWeekStart: Date {
+            fixtureCalendar.dateInterval(of: .weekOfYear, for: fixtureDate)?.start ?? fixtureDayStart
+        }
+
+        static var releaseProofMissedPlan: PlannedActivityBlock {
+            let start = releaseProofWeekStart.addingTimeInterval(24 * 3600 + 8 * 3600)
+            let id: uuid_t = (77, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+            return PlannedActivityBlock(
+                id: UUID(uuid: id),
+                activityKind: .gym,
+                startDate: start,
+                endDate: start.addingTimeInterval(3600),
+                createdAt: releaseProofWeekStart
+            )
+        }
+
+        static var releaseProofConflictedPlan: PlannedActivityBlock {
+            let start = fixtureDate.addingTimeInterval(4 * 3600)
+            let id: uuid_t = (77, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)
+            return PlannedActivityBlock(
+                id: UUID(uuid: id),
+                activityKind: .gym,
+                startDate: start,
+                endDate: start.addingTimeInterval(3600),
+                calendarEventId: "release-proof-gym",
+                targetCalendarId: "release-proof-work",
+                createdAt: releaseProofWeekStart
+            )
+        }
+
+        static var releaseProofConflictWindow: CalendarBusyWindow {
+            let plan = releaseProofConflictedPlan
+            return CalendarBusyWindow(
+                id: "release-proof-meeting",
+                calendarId: "release-proof-work",
+                title: "Synthetic meeting",
+                startDate: plan.startDate.addingTimeInterval(15 * 60),
+                endDate: plan.startDate.addingTimeInterval(45 * 60)
+            )
+        }
+
+        static var releaseProofRecoveryWindow: DateInterval {
+            DateInterval(
+                start: fixtureDate.addingTimeInterval(2 * 3600),
+                end: fixtureDate.addingTimeInterval(8 * 3600)
+            )
+        }
+
+        static var releaseProofCalendarSource: InMemoryCalendarDataSource {
+            InMemoryCalendarDataSource(
+                status: .authorized,
+                calendars: [CalendarSourceInfo(id: "release-proof-work", title: "Synthetic work")],
+                busyWindows: [releaseProofConflictWindow],
+                ownedPlans: [releaseProofConflictedPlan]
+            )
+        }
+    #endif
 }

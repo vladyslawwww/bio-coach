@@ -32,6 +32,12 @@ extension TrainingSessionStore {
             )
         )
         guard let proposal = outcome.proposal else {
+            #if DEBUG
+                if AppLaunchScenario.current() == .releaseProof {
+                    state.refreshNotice = "Synthetic Gemini provider failure. Manual entry remains available."
+                    return nil
+                }
+            #endif
             state.refreshNotice = "No suitable suggestion is available. You can enter an exercise manually."
             return nil
         }
@@ -83,6 +89,18 @@ extension TrainingSessionStore {
     }
 
     private func exerciseProviderConfiguration() async throws -> ExerciseProviderConfiguration {
+        #if DEBUG
+            if AppLaunchScenario.current() == .releaseProof {
+                let provider = ReleaseProofUnavailableExerciseProvider()
+                let authorization = CoachProviderAuthorization(
+                    backendKind: provider.backendKind,
+                    allowedCategories: provider.exerciseDataCategories,
+                    maximumRequestCost: Decimal(1) / 100,
+                    approvedAsFallback: false
+                )
+                return ExerciseProviderConfiguration(providers: [provider], authorizations: [authorization])
+            }
+        #endif
         let secrets = KeychainSecretStore.shared
         let authorizationStore = KeychainCoachAuthorizationStore(secrets: secrets)
         var authorizations: [CoachProviderAuthorization] = []
@@ -107,6 +125,26 @@ private struct ExerciseProviderConfiguration {
     let providers: [any ExerciseGenerationProviderProtocol]
     let authorizations: [CoachProviderAuthorization]
 }
+
+#if DEBUG
+    private struct ReleaseProofUnavailableExerciseProvider: ExerciseGenerationProviderProtocol {
+        var backendKind: CoachBackendKind {
+            .byokGemini
+        }
+
+        var exerciseDataCategories: Set<CoachDataCategory> {
+            [.trainingContext]
+        }
+
+        func generateExercise(request: ExerciseGenerationRequest) async throws -> ExerciseGenerationProposal {
+            throw ReleaseProofProviderFailure.quotaUnavailable
+        }
+    }
+
+    private enum ReleaseProofProviderFailure: Error {
+        case quotaUnavailable
+    }
+#endif
 
 private extension BYOKPlatform {
     var coachBackendKind: CoachBackendKind {

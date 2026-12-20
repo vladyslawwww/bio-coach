@@ -21,7 +21,10 @@ extension WeeklyReviewSection {
     }
 
     var isAmended: Bool {
-        updatedReviewID == reviewID
+        let currentID = AppLaunchScenario.current()?.isReleaseProof == true
+            ? releaseProofUpdatedReviewID
+            : updatedReviewID
+        return currentID == reviewID
     }
 
     var weekSnapshots: [DailyHealthSnapshot] {

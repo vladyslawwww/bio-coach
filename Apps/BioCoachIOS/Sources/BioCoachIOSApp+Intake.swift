@@ -7,12 +7,17 @@ import SwiftUI
         @ViewBuilder
         func intakeScenarioContent(_ scenario: AppLaunchScenario?) -> some View {
             let answers = intakeScenarioAnswers(scenario)
+            let sharedHealthStore: HealthStore? = if scenario == .releaseProof {
+                HealthStore.makeForScenario(.releaseProof)
+            } else if scenario == .intakeSourcesMissing || scenario == .intakeSourcesDenied {
+                HealthStore.makeForScenario(scenario ?? .intake)
+            } else {
+                nil
+            }
             IntakeGateView(
                 profileID: "synthetic-intake-profile",
                 store: IntakeDraftStore(file: nil),
-                healthStore: scenario == .intakeSourcesMissing || scenario == .intakeSourcesDenied
-                    ? HealthStore.makeForScenario(scenario ?? .intake)
-                    : nil,
+                healthStore: sharedHealthStore,
                 requiresSourceSetup: scenario == .intakeSourcesMissing || scenario == .intakeSourcesDenied,
                 starterWeekRepository: InMemoryStarterWeekRepository(),
                 initialAnswers: answers,
@@ -20,10 +25,13 @@ import SwiftUI
                 startsWithLoadError: scenario == .intakeError
             ) { starterWeek in
                 ContentView(
-                    initialScenario: .empty,
-                    health: HealthStore.makeForScenario(.empty),
+                    initialScenario: scenario == .releaseProof ? .releaseProof : .empty,
+                    health: sharedHealthStore ?? HealthStore.makeForScenario(.empty),
                     loadsDeviceWorkouts: false,
-                    starterWeek: starterWeek
+                    starterWeek: starterWeek,
+                    planRepository: scenario == .releaseProof
+                        ? Self.releaseProofPlanRepository
+                        : nil
                 )
             }
         }
@@ -43,6 +51,18 @@ import SwiftUI
                     .sleep: "Schedule varies",
                     .supplements: "None currently",
                     .recurringObstacles: "Getting started can be hard",
+                ]
+            case .releaseProof:
+                [
+                    .goals: "Build strength while maintaining energy",
+                    .schedule: "Two flexible training days, with short backup sessions",
+                    .equipment: "Dumbbells and one unfamiliar machine",
+                    .constraints: "Keep the week adaptable and preserve recovery",
+                    .currentTraining: "Returning to consistent full-body sessions",
+                    .eatingHabits: "Fitatu logs most meals; one day may arrive late",
+                    .sleep: "Usually seven hours, with occasional short nights",
+                    .supplements: "No supplements currently",
+                    .recurringObstacles: "Work meetings can displace a planned session",
                 ]
             case .empty, .intake, .intakeOffline, .intakeError, .populated, .midweekPattern,
                  .lateBedtimeAlert,

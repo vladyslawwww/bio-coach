@@ -85,9 +85,19 @@ struct HealthView: View {
             }
             .sheet(isPresented: $showsFitatuImport) {
                 NavigationStack {
-                    FitatuImportView(onImport: store.importFitatu, onUndoLastImport: { _ in
-                        try await store.undoFitatuImport()
-                    })
+                    #if DEBUG
+                        FitatuImportView(
+                            initialPreview: AppLaunchScenario.current() == .releaseProof
+                                ? AppLaunchScenario.releaseProofFitatuPreview
+                                : nil,
+                            onImport: store.importFitatu,
+                            onUndoLastImport: { _ in try await store.undoFitatuImport() }
+                        )
+                    #else
+                        FitatuImportView(onImport: store.importFitatu, onUndoLastImport: { _ in
+                            try await store.undoFitatuImport()
+                        })
+                    #endif
                 }
             }
             .sheet(isPresented: $showsSetup) {

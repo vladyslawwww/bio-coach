@@ -51,6 +51,9 @@ extension HealthStore {
                 initialImportedSnapshots: scenario.initialSnapshots,
                 initialManualSnapshots: [],
                 initialBannerMessage: scenario.bannerMessage,
+                nutritionRepository: scenario == .releaseProof
+                    ? ImportedNutritionRepository(file: nil)
+                    : nil,
                 sourceConnectionStore: InMemoryHealthSourceConnectionStore(
                     initialState: scenario == .intakeSourcesMissing || scenario == .intakeSourcesDenied
                         ? HealthSourceConnectionState(disconnectedSources: [.fitatu])

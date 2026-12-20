@@ -39,12 +39,16 @@ extension ContentView {
     }
 
     func undoPlanChange(_ change: ActivityPlanChange) {
+        let releaseProofNow = scenario.releaseProofReferenceDate
         Task {
             let planner = CalendarPlanner(
                 persists: scenario != .missedSessionRecovery,
                 startsOffline: scenario == .missedSessionRecovery,
                 repository: planRepository,
-                source: calendarSource
+                routineRepository: scenario.isReleaseProof ? WellnessRoutineRepository(file: nil) : nil,
+                preferenceRepository: scenario.isReleaseProof ? CoachPreferenceRepository(file: nil) : .local,
+                source: calendarSource,
+                now: { releaseProofNow ?? Date() }
             )
             await planner.undoRecovery(change)
             if planner.message != "Undid the latest plan change." {

@@ -20,6 +20,8 @@ final class CoachingTrialController: ObservableObject {
             self.repository = repository
         } else if AppLaunchScenario.current() == .midweekPattern {
             self.repository = InMemoryTrainingPlanRepository()
+        } else if AppLaunchScenario.current()?.isReleaseProof == true {
+            self.repository = InMemoryTrainingPlanRepository()
         } else {
             self.repository = TrainingSessionStore.localPlanRepository
         }

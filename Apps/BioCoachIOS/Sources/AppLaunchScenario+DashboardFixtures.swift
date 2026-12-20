@@ -4,6 +4,23 @@ import BioCoachSync
 import Foundation
 
 extension AppLaunchScenario {
+    #if DEBUG
+        static var releaseProofFitatuPreview: FitatuCSVImportResult? {
+            let csv = """
+            Data;Posiłek;Produkt;Kalorie (kcal);Białko (g);Węglowodany (g);Tłuszcze (g)
+            08.10.2025;Obiad;Ryż z kurczakiem;680;52;74;16
+            """
+            do {
+                return try FitatuCSVParser(
+                    defaultTargetCaloriesKcal: 2400,
+                    defaultTargetProteinGrams: 170
+                ).parse(csv)
+            } catch {
+                return nil
+            }
+        }
+    #endif
+
     static func sampleDashboardSnapshot(lowEnergy: Bool) -> DailyHealthSnapshot {
         DailyHealthSnapshot(
             id: fixtureDayId,

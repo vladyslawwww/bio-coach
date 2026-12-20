@@ -29,6 +29,16 @@ func fitatuImportRoundTrip() async throws {
     #expect(try await reopened.undo() == [original])
 }
 
+@Test("In-memory Fitatu import can be reviewed and safely undone without a file")
+func inMemoryFitatuImportUndo() async throws {
+    let repository = ImportedNutritionRepository(file: nil)
+    let lateEvidence = importedDay(calories: 1800)
+    #expect(try await repository.fetchAll().isEmpty)
+    #expect(try await repository.replace(with: [lateEvidence]) == [lateEvidence])
+    #expect(try await repository.fetchAll() == [lateEvidence])
+    #expect(try await repository.undo().isEmpty)
+}
+
 @Test("Separate removal clears retained Fitatu imports and can be undone; other sources unaffected")
 func removeAllClearsRetainedFitatu() async throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

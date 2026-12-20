@@ -80,6 +80,7 @@ final class CalendarPlanner: ObservableObject {
     let source: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     let initialPlans: [PlannedActivityBlock]
     let starterWeek: StarterWeek?
+    let now: @Sendable () -> Date
     var searchID: UUID?
     var conflictsByPlan: [UUID: Set<String>] = [:]
 
@@ -91,7 +92,8 @@ final class CalendarPlanner: ObservableObject {
         starterWeek: StarterWeek? = nil,
         routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil,
         preferenceRepository: CoachPreferenceRepository = .local,
-        source: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil
+        source: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil,
+        now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.init(
             repository: repository ??
@@ -103,7 +105,8 @@ final class CalendarPlanner: ObservableObject {
             initialPlans: initialPlans,
             starterWeek: starterWeek,
             routineRepository: routineRepository,
-            preferenceRepository: preferenceRepository
+            preferenceRepository: preferenceRepository,
+            now: now
         )
     }
 
@@ -115,7 +118,8 @@ final class CalendarPlanner: ObservableObject {
         initialPlans: [PlannedActivityBlock] = [],
         starterWeek: StarterWeek? = nil,
         routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil,
-        preferenceRepository: CoachPreferenceRepository = .local
+        preferenceRepository: CoachPreferenceRepository = .local,
+        now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.repository = repository ?? ActivityPlanRepository.local
         self.preferenceRepository = preferenceRepository
@@ -124,6 +128,7 @@ final class CalendarPlanner: ObservableObject {
         self.writes = writes
         self.initialPlans = initialPlans
         self.starterWeek = starterWeek
+        self.now = now
         if startsOffline {
             message = "Offline. You can still plan manually."
         }

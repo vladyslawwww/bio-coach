@@ -21,7 +21,8 @@
    - Tap `biocoach.health.deleteButton` -> verify check-in deleted and `biocoach.health.undoDeleteButton` appears.
    - Tap `biocoach.health.undoDeleteButton` -> verify reverse state restores saved check-in.
 4. Launch with `--biocoach-scenario healthError` -> tap `biocoach.health.retryButton` -> verify error banner clears and metrics refresh.
-5. Open `biocoach.health.backupOpen`:
+5. In the DEBUG `releaseProof` week, open Health -> Import Fitatu CSV. The importer opens with one synthetic 08.10.2025 row for the previously incomplete day. Import it and verify the weekly review is marked updated; the import uses the production CSV parser and in-memory nutrition repository.
+6. Open `biocoach.health.backupOpen`:
    - Verify progress photos and equipment photos start off, then export with both off and on. Each saved file contains only the selected photo classes.
    - Import a synthetic archive with a new record, a duplicate, and a divergent same-ID record. Verify the new record is restored, the duplicate appears once, and the phone copy remains usable until either `biocoach.backup.keepLocal` or `biocoach.backup.useImported` is selected.
    - Reimport the same file after closing and reopening the screen. Verify completed records are skipped and any unresolved conflict returns for review.

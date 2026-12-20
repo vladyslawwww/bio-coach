@@ -41,104 +41,118 @@ public actor ImportedNutritionRepository {
         }
     }
 
-    private let file: URL
+    private let file: URL?
+    private var memory = History()
 
-    public init(file: URL) {
+    public init(file: URL?) {
         self.file = file
     }
 
     public func fetchAll() throws -> [DailyHealthSnapshot] {
-        let history = try JSONFileStorage.read(History.self, from: file, default: History())
+        let history = try readHistory()
         return sorted(history.current)
     }
 
     public func replace(with snapshots: [DailyHealthSnapshot]) throws -> [DailyHealthSnapshot] {
-        let history = try JSONFileStorage.read(History.self, from: file, default: History())
+        let history = try readHistory()
         var updated = history.current
         for snapshot in snapshots where snapshot.nutrition?.source == .fitatuImport {
             updated[snapshot.id] = preservingPriorTarget(for: snapshot, prior: updated[snapshot.id])
         }
         if updated != history.current {
-            try JSONFileStorage.write(History(
+            try writeHistory(History(
                 current: updated,
                 previous: history.current,
                 agreement: history.agreement,
                 reviewedDayIDs: history.reviewedDayIDs,
                 lockedTargets: history.lockedTargets
-            ), to: file)
+            ))
         }
         return sorted(updated)
     }
 
     /// Removes all retained Fitatu imports. Separate from disconnecting Fitatu; never removes other sources.
     public func removeAll() throws -> [DailyHealthSnapshot] {
-        let history = try JSONFileStorage.read(History.self, from: file, default: History())
+        let history = try readHistory()
         if history.current.isEmpty {
             return []
         }
-        try JSONFileStorage.write(History(
+        try writeHistory(History(
             current: [:],
             previous: history.current,
             agreement: history.agreement,
             reviewedDayIDs: history.reviewedDayIDs,
             lockedTargets: history.lockedTargets
-        ), to: file)
+        ))
         return []
     }
 
     public func undo() throws -> [DailyHealthSnapshot] {
-        let history = try JSONFileStorage.read(History.self, from: file, default: History())
+        let history = try readHistory()
         guard let previous = history.previous else {
             return sorted(history.current)
         }
-        try JSONFileStorage.write(History(
+        try writeHistory(History(
             current: previous,
             agreement: history.agreement,
             reviewedDayIDs: history.reviewedDayIDs,
             lockedTargets: history.lockedTargets
-        ), to: file)
+        ))
         return sorted(previous)
     }
 
     public func loadTargetAgreement() throws -> NutritionTargetAgreement? {
-        try JSONFileStorage.read(History.self, from: file, default: History()).agreement
+        try readHistory().agreement
     }
 
     public func saveTargetAgreement(_ agreement: NutritionTargetAgreement?) throws {
-        let history = try JSONFileStorage.read(History.self, from: file, default: History())
-        try JSONFileStorage.write(History(
+        let history = try readHistory()
+        try writeHistory(History(
             current: history.current,
             previous: history.previous,
             agreement: agreement,
             reviewedDayIDs: history.reviewedDayIDs,
             lockedTargets: history.lockedTargets
-        ), to: file)
+        ))
     }
 
     public func reviewedDayIDs() throws -> Set<String> {
-        try JSONFileStorage.read(History.self, from: file, default: History()).reviewedDayIDs
+        try readHistory().reviewedDayIDs
     }
 
     public func reviewDay(id: String, target: NutritionDailyTarget? = nil) throws -> Set<String> {
-        let history = try JSONFileStorage.read(History.self, from: file, default: History())
+        let history = try readHistory()
         var reviewed = history.reviewedDayIDs
         reviewed.insert(id)
         var lockedTargets = history.lockedTargets
         if let target {
             lockedTargets[id] = target
         }
-        try JSONFileStorage.write(History(
+        try writeHistory(History(
             current: history.current,
             previous: history.previous,
             agreement: history.agreement,
             reviewedDayIDs: reviewed,
             lockedTargets: lockedTargets
-        ), to: file)
+        ))
         return reviewed
     }
 
     public func lockedTargets() throws -> [String: NutritionDailyTarget] {
-        try JSONFileStorage.read(History.self, from: file, default: History()).lockedTargets
+        try readHistory().lockedTargets
+    }
+
+    private func readHistory() throws -> History {
+        guard let file else { return memory }
+        return try JSONFileStorage.read(History.self, from: file, default: History())
+    }
+
+    private func writeHistory(_ history: History) throws {
+        guard let file else {
+            memory = history
+            return
+        }
+        try JSONFileStorage.write(history, to: file)
     }
 
     private func sorted(_ snapshots: [String: DailyHealthSnapshot]) -> [DailyHealthSnapshot] {

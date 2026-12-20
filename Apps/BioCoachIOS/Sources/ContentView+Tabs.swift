@@ -6,7 +6,8 @@ import SwiftUI
 
 extension ContentView {
     var tabView: some View {
-        TabView(selection: $selectedTab) {
+        let releaseProofNow = scenario.releaseProofReferenceDate
+        return TabView(selection: $selectedTab) {
             todayDashboard
                 .tabItem { Label("Today", systemImage: "gauge") }
                 .tag(0)
@@ -22,14 +23,24 @@ extension ContentView {
             .tag(2)
             NavigationStack {
                 CalendarPlanView(
-                    persists: scenario != .missedSessionRecovery,
+                    persists: scenario != .missedSessionRecovery && !scenario.isReleaseProof,
                     startsOffline: scenario == .missedSessionRecovery,
                     workouts: workouts + snapshots.flatMap(\.workouts),
                     importedActivities: snapshots.flatMap(\.importedActivities),
                     starterWeek: starterWeek,
                     repository: planRepository,
                     initialPlans: initialActivityPlans,
+                    routineRepository: scenario.isReleaseProof
+                        ? WellnessRoutineRepository(file: nil)
+                        : nil,
+                    preferenceRepository: scenario.isReleaseProof
+                        ? CoachPreferenceRepository(file: nil)
+                        : .local,
                     calendarSource: calendarSource,
+                    selectedCalendarIds: scenario.isReleaseProof ? ["release-proof-work"] : [],
+                    initialTargetCalendarId: scenario.isReleaseProof ? "release-proof-work" : nil,
+                    initialAvailability: scenario.releaseProofAvailability,
+                    now: { releaseProofNow ?? Date() },
                     sleep: snapshots.compactMap(\.sleep).last,
                     sleepEvidenceDay: snapshots.last(where: { $0.sleep != nil })?.day,
                     onOpenTraining: { selectedTab = 2 },

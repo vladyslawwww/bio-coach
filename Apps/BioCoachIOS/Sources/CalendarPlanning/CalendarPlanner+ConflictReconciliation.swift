@@ -90,7 +90,7 @@ extension CalendarPlanner {
         let busy = plans.filter { $0.id != plan.id }
             .map { DateInterval(start: $0.startDate, end: $0.endDate) }
         let wasSkipped = skippedPlanIDs.contains(plan.id)
-        let recoveryNow = wasSkipped ? max(Date(), plan.endDate) : Date()
+        let recoveryNow = wasSkipped ? max(now(), plan.endDate) : now()
         return MissedSessionAlternativePlanner().alternatives(
             for: plan,
             in: availability,

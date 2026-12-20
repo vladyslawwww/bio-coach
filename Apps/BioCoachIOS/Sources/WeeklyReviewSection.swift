@@ -14,6 +14,7 @@ struct WeeklyReviewSection: View {
 
     @State private var baselineSnapshots: [DailyHealthSnapshot]?
     @State private var previousRecommendation = ""
+    @State var releaseProofUpdatedReviewID = ""
     @AppStorage("biocoach.weeklyReview.updatedID") var updatedReviewID = ""
 
     let calendar = Calendar.current
@@ -121,14 +122,20 @@ struct WeeklyReviewSection: View {
             }
             let recommendation = action
             if isAmended == false {
-                updatedReviewID = reviewID
+                if AppLaunchScenario.current()?.isReleaseProof == true {
+                    releaseProofUpdatedReviewID = reviewID
+                } else {
+                    updatedReviewID = reviewID
+                }
             }
-            Task { @MainActor in
-                _ = await RecoveryReminderNotificationController.shared.scheduleWeeklyReviewAmendment(
-                    reviewID: reviewID,
-                    previousRecommendation: previousRecommendation,
-                    updatedRecommendation: recommendation
-                )
+            if AppLaunchScenario.current()?.isReleaseProof != true {
+                Task { @MainActor in
+                    _ = await RecoveryReminderNotificationController.shared.scheduleWeeklyReviewAmendment(
+                        reviewID: reviewID,
+                        previousRecommendation: previousRecommendation,
+                        updatedRecommendation: recommendation
+                    )
+                }
             }
             previousRecommendation = recommendation
             self.baselineSnapshots = updatedSnapshots

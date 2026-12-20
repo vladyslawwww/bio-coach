@@ -2,8 +2,33 @@ import BioCoachCoach
 import BioCoachDomain
 import BioCoachPersistence
 import BioCoachSync
+import Foundation
 
 extension TrainingSessionStore {
+    static func initialMode(for scenario: AppLaunchScenario) -> TrainingScreenMode {
+        switch scenario {
+        case .trainingOffline:
+            .offline
+        case .trainingError:
+            .error
+        #if DEBUG
+            case .releaseProof:
+                .live
+        #endif
+        default:
+            .live
+        }
+    }
+
+    static func currentTime(for scenario: AppLaunchScenario) -> @Sendable () -> Date {
+        #if DEBUG
+            if scenario.isReleaseProof {
+                return { AppLaunchScenario.fixtureDate }
+            }
+        #endif
+        return { Date() }
+    }
+
     static func defaultDemoVerifier(for scenario: AppLaunchScenario) -> any ExerciseDemoVerificationProtocol {
         if scenario == .empty, AppLaunchScenario.current() == nil {
             return YouTubeExerciseDemoVerifier()

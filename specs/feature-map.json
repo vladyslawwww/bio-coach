@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests. Exercise generation uses explicit training-context provider permission, local catalog autosave, stable exercise identities, and synthetic demo verification fixtures. Calendar holiday-pause proposals use synthetic events, explicit user confirmation, reversible early resume, and cancellation of queued recovery reminders while paused. Inferred Coach planning preferences are learned only from repeated saved choices, stay provisional until confirmed, rank only slots inside explicit availability, and support saved corrections with revision-checked undo in Coach and Calendar Settings. Coach chat intake parsing and idempotent persistence are covered by synthetic two-bottle, named-supplement, clarification, and retry regressions.",
+  "description": "Machine-readable UI state, flow, and action-sequence map for autonomous UAT reviewer agents (inspired by poteto/verification-skill-example). Verified for zero drift against SwiftUI .accessibilityIdentifier bindings and AppLaunchScenario. Same-day recovery reminder policy is covered with synthetic grouped-action, quiet-hour, follow-up, and discreet-preview regressions. Training public directory reads, search query privacy, source evidence resolution, stable booking persistence, and handoff states are covered by synthetic AC-1 tests. Exercise generation uses explicit training-context provider permission, local catalog autosave, stable exercise identities, and synthetic demo verification fixtures. Calendar holiday-pause proposals use synthetic events, explicit user confirmation, reversible early resume, and cancellation of queued recovery reminders while paused. Inferred Coach planning preferences are learned only from repeated saved choices, stay provisional until confirmed, rank only slots inside explicit availability, and support saved corrections with revision-checked undo in Coach and Calendar Settings. Coach chat intake parsing and idempotent persistence are covered by synthetic two-bottle, named-supplement, clarification, and retry regressions. DEBUG releaseProof starts from completed synthetic intake and retains shared in-memory health, plan, training, calendar, provider, and Fitatu import state through late weekly-review amendment.",
   "requiredBaselineStates": [
     "empty",
     "populated",
@@ -6167,6 +6167,17 @@
           "expectation": "After all topics are answered, the user can review or revise saved answers before continuing."
         },
         {
+          "id": "releaseProofWeek",
+          "scenario": "releaseProof",
+          "expectedVisible": [
+            "biocoach.intake.title",
+            "biocoach.intake.completedTitle",
+            "biocoach.intake.continueButton",
+            "biocoach.intake.editAnswer"
+          ],
+          "expectation": "DEBUG-only continuous proof: Continue reuses one synthetic profile and week across Today, Plan, Training, Health, and the late Fitatu amendment."
+        },
+        {
           "id": "todayOpened",
           "scenario": null,
           "expectedVisible": [],
@@ -6391,6 +6402,20 @@
           "action": "tap:biocoach.intake.editAnswerField",
           "to": "editingEarlierAnswer",
           "isReverseState": false
+        },
+        {
+          "id": "continue-release-proof-week",
+          "from": "releaseProofWeek",
+          "action": "tap:biocoach.intake.continueButton",
+          "to": "todayOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-release-proof-answer",
+          "from": "releaseProofWeek",
+          "action": "tap:biocoach.intake.editAnswer",
+          "to": "editingEarlierAnswer",
+          "isReverseState": true
         }
       ],
       "featureDoc": ".agents/skills/verify-app/references/features/intake.md"

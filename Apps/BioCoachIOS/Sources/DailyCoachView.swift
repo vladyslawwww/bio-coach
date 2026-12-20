@@ -24,6 +24,7 @@ struct DailyCoachView: View {
     let showsSampleData: Bool
     let wellnessStore: WellnessRoutineStore
     let starterReview: StarterWeekReviewContext?
+    let preferenceRepository: CoachPreferenceRepository
 
     var body: some View {
         NavigationStack {
@@ -48,7 +49,7 @@ struct DailyCoachView: View {
                     }
                 }
                 Section("Planning preference") {
-                    CoachPreferenceControls(repository: .local)
+                    CoachPreferenceControls(repository: preferenceRepository)
                 }
                 Section("Log water or a supplement") {
                     Text("Tell me what you had. I only save clear reports from your configured routines.")

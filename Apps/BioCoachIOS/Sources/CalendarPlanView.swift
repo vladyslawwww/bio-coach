@@ -63,10 +63,12 @@ struct CalendarPlanView: View {
         repository: (any ActivityPlanStoring)? = nil,
         initialPlans: [PlannedActivityBlock] = [],
         routineRepository: (any WellnessRoutineRepositoryProtocol)? = nil,
+        preferenceRepository: CoachPreferenceRepository = .local,
         calendarSource: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? = nil,
         selectedCalendarIds: Set<String> = [],
         initialTargetCalendarId: String? = nil,
         initialAvailability: DateInterval? = nil,
+        now: @escaping @Sendable () -> Date = Date.init,
         sleep: SleepRecord? = nil,
         sleepEvidenceDay: Date? = nil,
         onOpenTraining: @escaping () -> Void = {},
@@ -88,7 +90,9 @@ struct CalendarPlanView: View {
             initialPlans: initialPlans,
             starterWeek: starterWeek,
             routineRepository: routineRepository,
-            source: calendarSource
+            preferenceRepository: preferenceRepository,
+            source: calendarSource,
+            now: now
         )
         planner.selected = selectedCalendarIds
         planner.targetCalendarId = initialTargetCalendarId

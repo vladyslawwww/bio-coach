@@ -18,6 +18,10 @@ extension AppLaunchScenario {
              .calendarRoutinePause,
              .missedSessionRecovery, .planChanged:
             false
+        #if DEBUG
+            case .releaseProof:
+                false
+        #endif
         case .healthEmpty, .healthPopulated, .healthPermissionNotDetermined, .healthPermissionDenied,
              .healthNutritionIncomplete,
              .healthOffline, .healthError:
@@ -44,6 +48,10 @@ extension AppLaunchScenario {
              .healthEmpty, .healthPopulated, .healthPermissionNotDetermined,
              .healthPermissionDenied, .healthNutritionIncomplete:
             nil
+        #if DEBUG
+            case .releaseProof:
+                "Synthetic release week. Health, calendar, and coach inputs stay in memory."
+        #endif
         case .lateBedtimeAlert:
             "A 22:15 wind-down may make tomorrow's workout easier to get to."
         case .shortNightWindDown:

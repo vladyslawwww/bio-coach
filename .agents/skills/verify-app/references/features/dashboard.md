@@ -17,6 +17,7 @@
    - Tap `biocoach.root.undoLogButton` -> verify Quick Check-In returns.
    - Launch `--biocoach-scenario error` -> tap `biocoach.root.retryButton` -> verify error banner clears and `biocoach.root.quickLogButton` returns.
    - Launch `--biocoach-scenario todayPlannedActivity` -> verify `biocoach.today.plannedActivity` shows the persisted workout time -> tap `biocoach.today.openPlan`.
+   - Launch `--biocoach-scenario releaseProof` in DEBUG, tap Continue on intake, and verify Today shows the incomplete synthetic week and the in-memory status banner. After recovery and training, return here to review the same week; importing the late Fitatu day updates this review.
 
    - Tap Inspect Data in the populated scenario, verify the empty pattern state, and tap Done. Repeat in the late-bedtime scenario and verify six sample day pairs.
 

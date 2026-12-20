@@ -1,5 +1,6 @@
 import BioCoachCoach
 import BioCoachDomain
+import BioCoachPersistence
 import SwiftUI
 
 extension DashboardView {
@@ -33,7 +34,10 @@ extension DashboardView {
                 wellnessStore: wellnessStore,
                 starterReview: starterWeek?.nextSession.map {
                     StarterWeekReviewContext(store: trainingStore, starter: $0.recommendation)
-                }
+                },
+                preferenceRepository: scenario.isReleaseProof
+                    ? CoachPreferenceRepository(file: nil)
+                    : .local
             )
         case .wellness:
             WellnessRoutineView(store: wellnessStore)

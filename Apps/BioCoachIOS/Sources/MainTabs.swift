@@ -44,15 +44,18 @@ struct ContentView: View {
         self.starterWeek = starterWeek
         self.planRepository = planRepository ?? ActivityPlanRepository.local
         self.initialActivityPlans = initialActivityPlans
-        calendarSource = initialScenario == .calendarStarterWeek
-            ? InMemoryCalendarDataSource(
-                status: .authorized,
-                calendars: [CalendarSourceInfo(id: "synthetic-training", title: "Training")]
-            )
-            : nil
+        #if DEBUG
+            calendarSource = initialScenario.isReleaseProof
+                ? AppLaunchScenario.releaseProofCalendarSource
+                : Self.defaultCalendarSource(for: initialScenario)
+        #else
+            calendarSource = Self.defaultCalendarSource(for: initialScenario)
+        #endif
         _scenario = State(initialValue: initialScenario)
         _health = State(initialValue: health)
-        _wellness = State(initialValue: WellnessRoutineStore())
+        _wellness = State(initialValue: initialScenario.isReleaseProof
+            ? WellnessRoutineStore(repository: WellnessRoutineRepository(file: nil))
+            : WellnessRoutineStore())
         _trainingStore = StateObject(wrappedValue: TrainingSessionStore(
             scenario: initialScenario,
             demoVerifier: TrainingSessionStore.defaultDemoVerifier(for: initialScenario)
@@ -64,9 +67,21 @@ struct ContentView: View {
                     initialScenario == .missedSessionRecovery) ? 3 : 0))
     }
 
+    private static func defaultCalendarSource(
+        for initialScenario: AppLaunchScenario
+    ) -> (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? {
+        initialScenario == .calendarStarterWeek
+            ? InMemoryCalendarDataSource(
+                status: .authorized,
+                calendars: [CalendarSourceInfo(id: "synthetic-training", title: "Training")]
+            )
+            : nil
+    }
+
     var snapshots: [DailyHealthSnapshot] {
-        guard scenario == .empty else { return scenario.initialSnapshots }
-        let trainingDays = workouts.map { session in
+        let currentWorkouts = scenario.isReleaseProof ? trainingStore.state.history : workouts
+        guard scenario == .empty || scenario.isReleaseProof else { return scenario.initialSnapshots }
+        let trainingDays = currentWorkouts.map { session in
             let day = Calendar.current.startOfDay(for: session.startedAt)
             return DailyHealthSnapshot(
                 id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: .current),

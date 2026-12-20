@@ -103,6 +103,16 @@ struct BioCoachIOSApp: App {
         )
     }()
 
+    #if DEBUG
+        static let releaseProofPlanRepository = ActivityPlanRepository(
+            file: nil,
+            initialPlans: [
+                AppLaunchScenario.releaseProofMissedPlan,
+                AppLaunchScenario.releaseProofConflictedPlan,
+            ]
+        )
+    #endif
+
     let launchScenario = AppLaunchScenario.current()
     let watchReceiver = WatchConnectivityReceiver(
         receiver: WatchSessionIngestor(sink: WatchWorkoutSink(repository: TrainingSessionStore
@@ -110,6 +120,12 @@ struct BioCoachIOSApp: App {
     )
 
     init() {
-        RecoveryReminderNotificationController.shared.install()
+        #if DEBUG
+            if launchScenario?.isReleaseProof != true {
+                RecoveryReminderNotificationController.shared.install()
+            }
+        #else
+            RecoveryReminderNotificationController.shared.install()
+        #endif
     }
 }

@@ -37,7 +37,7 @@ extension BioCoachIOSApp {
                 }
             #if DEBUG
                 case .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
-                     .intakeSourcesMissing, .intakeSourcesDenied:
+                     .intakeSourcesMissing, .intakeSourcesDenied, .releaseProof:
                     intakeScenarioContent(launchScenario)
                         .environmentObject(CoachingTrialController())
             #endif

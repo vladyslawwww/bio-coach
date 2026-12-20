@@ -25,11 +25,29 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
         status: CalendarPermissionStatus = .authorized,
         calendars: [CalendarSourceInfo] = [],
         busyWindows: [CalendarBusyWindow] = [],
+        ownedPlans: [PlannedActivityBlock] = [],
         shouldThrowError: Bool = false
     ) {
         self.status = status
         self.calendars = calendars
         self.busyWindows = busyWindows
+        ownedEvents = Dictionary(uniqueKeysWithValues: ownedPlans.compactMap { plan in
+            guard
+                let eventId = plan.calendarEventId,
+                let calendarId = plan.targetCalendarId
+            else { return nil }
+            return (
+                eventId,
+                StoredEvent(
+                    id: eventId,
+                    calendarId: calendarId,
+                    title: plan.calendarEventTitle,
+                    startDate: plan.startDate,
+                    endDate: plan.endDate,
+                    notes: plan.ownershipTag
+                )
+            )
+        })
         self.shouldThrowError = shouldThrowError
     }
 

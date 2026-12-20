@@ -14,7 +14,7 @@ extension CalendarPlanner {
                 before: plan,
                 after: updatedPlan,
                 reason: alternative.reason,
-                changedAt: Date()
+                changedAt: now()
             )
             try await persistRecovery(change, original: plan)
             try await reloadPlans()
@@ -111,7 +111,7 @@ extension CalendarPlanner {
             try await withRollback {
                 _ = try await repository.undo(
                     changeID: change.id,
-                    changedAt: Date(),
+                    changedAt: now(),
                     undoID: UUID(),
                     restoring: change.before
                 )
@@ -121,7 +121,7 @@ extension CalendarPlanner {
         } else {
             _ = try await repository.undo(
                 changeID: change.id,
-                changedAt: Date(),
+                changedAt: now(),
                 undoID: UUID(),
                 restoring: change.before
             )
@@ -137,7 +137,7 @@ extension CalendarPlanner {
         try await withRollback {
             _ = try await repository.undo(
                 changeID: change.id,
-                changedAt: Date(),
+                changedAt: now(),
                 undoID: UUID(),
                 restoring: restored
             )

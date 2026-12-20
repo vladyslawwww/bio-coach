@@ -12,8 +12,8 @@ struct WeeklyReviewSection: View {
     let starterWeek: StarterWeek?
     let openPlan: () -> Void
 
-    @State private var baselineSnapshots: [DailyHealthSnapshot]?
-    @State private var previousRecommendation = ""
+    @State var baselineSnapshots: [DailyHealthSnapshot]?
+    @State var previousRecommendation = ""
     @State var releaseProofUpdatedReviewID = ""
     @AppStorage("biocoach.weeklyReview.updatedID") var updatedReviewID = ""
 
@@ -102,44 +102,7 @@ struct WeeklyReviewSection: View {
             baselineSnapshots = snapshots
             previousRecommendation = action
         }
-        .onChange(of: snapshots) { _, updatedSnapshots in
-            guard
-                let baselineSnapshots,
-                baselineSnapshots.isEmpty == false,
-                updatedSnapshots.contains(where: { updated in
-                    guard
-                        updated.nutrition?.source == .fitatuImport,
-                        updated.day < calendar.startOfDay(for: Date()),
-                        week?.contains(updated.day) == true
-                    else { return false }
-                    return baselineSnapshots.first(where: { $0.id == updated.id })?.nutrition != updated
-                        .nutrition
-                })
-            else {
-                previousRecommendation = action
-                baselineSnapshots = updatedSnapshots
-                return
-            }
-            let recommendation = action
-            if isAmended == false {
-                if AppLaunchScenario.current()?.isReleaseProof == true {
-                    releaseProofUpdatedReviewID = reviewID
-                } else {
-                    updatedReviewID = reviewID
-                }
-            }
-            if AppLaunchScenario.current()?.isReleaseProof != true {
-                Task { @MainActor in
-                    _ = await RecoveryReminderNotificationController.shared.scheduleWeeklyReviewAmendment(
-                        reviewID: reviewID,
-                        previousRecommendation: previousRecommendation,
-                        updatedRecommendation: recommendation
-                    )
-                }
-            }
-            previousRecommendation = recommendation
-            self.baselineSnapshots = updatedSnapshots
-        }
+        .onChange(of: snapshots) { _, updated in handleUpdatedReviewSnapshots(updated) }
     }
 }
 

@@ -89,7 +89,7 @@ extension CalendarPlanner {
         try await withRollback {
             try await source.deleteOwnedEvent(eventId: eventId, planId: plan.id)
         } rollback: { [repository] in
-            _ = try await repository.undo(changeID: change.id, changedAt: Date(), undoID: UUID())
+            try await repository.rollbackUncommittedChange(change)
         }
     }
 

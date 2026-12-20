@@ -127,19 +127,30 @@ struct RecoveryConsistencyTests {
         #expect(await fixture.source.eventWindow(for: restoredEventId)?.startDate == fixture.plan.startDate)
         #expect(await fixture.source.ownedEventCount() == 1)
         #expect(try await fixture.planner.repository.fetchChanges().first == skip)
+        #expect(!fixture.planner.skippedPlanIDs.contains(fixture.plan.id))
+        #expect(fixture.planner.overlapReasons[fixture.plan.id] == nil)
     }
 
     @Test("A failed rest event deletion restores the durable plan")
     func failedRestDeletionRestoresPlan() async throws {
         let fixture = try await linkedRecoveryPlan()
         let eventId = try #require(fixture.plan.calendarEventId)
+        let rest = try restAlternative(for: fixture.plan)
+        try await fixture.planner.applyRecovery(
+            fixture.plan,
+            alternative: shorterAlternative(for: fixture.plan)
+        )
+        let shortened = try #require(fixture.planner.plans.first)
+        let previousChanges = try await fixture.planner.repository.fetchChanges()
         await fixture.source.setShouldThrowError(true)
 
-        try await fixture.planner.applyRecovery(fixture.plan, alternative: restAlternative(for: fixture.plan))
+        await fixture.planner.applyRecovery(shortened, alternative: rest)
 
-        #expect(try await fixture.planner.repository.fetchAll() == [fixture.plan])
+        #expect(try await fixture.planner.repository.fetchAll() == [shortened])
+        #expect(try await fixture.planner.repository.fetchChanges() == previousChanges)
+        #expect(fixture.planner.canUndoLatestChange)
         #expect(await fixture.source.ownedEventCount() == 1)
-        #expect(await fixture.source.eventWindow(for: eventId)?.startDate == fixture.plan.startDate)
+        #expect(await fixture.source.eventWindow(for: eventId)?.startDate == shortened.startDate)
     }
 
     @Test("A rejected rest write remains retryable without repair")

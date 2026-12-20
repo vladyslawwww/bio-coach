@@ -25,8 +25,11 @@ extension CalendarPlanner {
     func reloadPlans() async throws {
         plans = try await repository.fetchAll()
         changes = try await repository.fetchChanges()
-        for change in changes where change.reason == Self.calendarDeletionSkipReason {
-            overlapReasons[change.planID] = change.reason
+        let skipped = skippedPlanIDs
+        overlapReasons = overlapReasons
+            .filter { $0.value != Self.calendarDeletionSkipReason || skipped.contains($0.key) }
+        for id in skipped where overlapReasons[id] == nil {
+            overlapReasons[id] = Self.calendarDeletionSkipReason
         }
     }
 }

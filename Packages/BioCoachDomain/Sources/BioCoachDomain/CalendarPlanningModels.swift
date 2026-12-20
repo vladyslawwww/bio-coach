@@ -63,6 +63,14 @@ public enum PlannedActivityKind: String, Codable, Equatable, Sendable, CaseItera
     case custom
 }
 
+public extension [ActivityPlanChange] {
+    /// Original revisions that have not been undone.
+    var changesStillInEffect: [ActivityPlanChange] {
+        let reversedIDs = Set(compactMap(\.undoesChangeID))
+        return filter { $0.undoesChangeID == nil && !reversedIDs.contains($0.id) }
+    }
+}
+
 /// A durable, explainable plan revision that leaves any recorded workout outcome untouched.
 public struct ActivityPlanChange: Codable, Equatable, Sendable, Identifiable {
     public let id: UUID

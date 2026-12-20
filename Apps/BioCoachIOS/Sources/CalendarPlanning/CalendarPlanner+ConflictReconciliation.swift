@@ -89,8 +89,7 @@ extension CalendarPlanner {
     ) -> [MissedSessionAlternative] {
         let busy = plans.filter { $0.id != plan.id }
             .map { DateInterval(start: $0.startDate, end: $0.endDate) }
-        let wasSkipped = changes
-            .contains { $0.planID == plan.id && $0.reason == Self.calendarDeletionSkipReason }
+        let wasSkipped = skippedPlanIDs.contains(plan.id)
         let recoveryNow = wasSkipped ? max(Date(), plan.endDate) : Date()
         return MissedSessionAlternativePlanner().alternatives(
             for: plan,

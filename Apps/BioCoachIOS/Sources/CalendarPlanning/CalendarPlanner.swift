@@ -13,6 +13,7 @@ protocol ActivityPlanStoring: Sendable {
     func insert(_ plan: PlannedActivityBlock) async throws
     func delete(id: UUID) async throws
     func apply(_ change: ActivityPlanChange) async throws -> ActivityPlanChange
+    func rollbackUncommittedChange(_ change: ActivityPlanChange) async throws
     func undo(changeID: UUID, changedAt: Date, undoID: UUID) async throws -> ActivityPlanChange
     func undo(
         changeID: UUID,
@@ -58,7 +59,8 @@ final class CalendarPlanner: ObservableObject {
     }
 
     var skippedPlanIDs: Set<UUID> {
-        Set(changes.filter { $0.reason == Self.calendarDeletionSkipReason }.map(\.planID))
+        Set(changes.changesStillInEffect.filter { $0.reason == Self.calendarDeletionSkipReason }
+            .map(\.planID))
     }
 
     var writableCalendars: [CalendarSourceInfo] {

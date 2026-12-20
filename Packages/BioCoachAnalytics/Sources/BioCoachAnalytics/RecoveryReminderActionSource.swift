@@ -138,12 +138,14 @@ public struct RecoveryReminderActionSource: Sendable {
             return planID
         })
         let availability = DateInterval(start: now, end: dayEnd)
+        let closedPlanIDs = Set(input.planning.planChanges.changesStillInEffect.filter { $0.after == nil }
+            .map(\.planID))
         for plan in plans where isEligibleRecoveryPlan(plan, now: now, calendar: input.calendar) {
             let actionID = "recovery-plan-\(plan.id.uuidString)"
             guard
                 !input.evidence.skippedActionIDs.contains(actionID),
                 !matchedPlanIDs.contains(plan.id),
-                !input.planning.planChanges.contains(where: { $0.planID == plan.id && $0.after == nil }),
+                !closedPlanIDs.contains(plan.id),
                 !hasWorkout(for: plan, in: workouts) else { continue }
             let busy = plans.filter { $0.id != plan.id }.map {
                 DateInterval(start: $0.startDate, end: $0.endDate)

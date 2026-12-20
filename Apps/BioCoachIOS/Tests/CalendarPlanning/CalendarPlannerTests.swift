@@ -308,6 +308,11 @@ actor FailingPlanStore: ActivityPlanStoring {
         return try await repository.apply(change)
     }
 
+    func rollbackUncommittedChange(_ change: ActivityPlanChange) async throws {
+        try checkWrite()
+        try await repository.rollbackUncommittedChange(change)
+    }
+
     func undo(changeID: UUID, changedAt: Date, undoID: UUID) async throws -> ActivityPlanChange {
         try checkWrite()
         return try await repository.undo(changeID: changeID, changedAt: changedAt, undoID: undoID)

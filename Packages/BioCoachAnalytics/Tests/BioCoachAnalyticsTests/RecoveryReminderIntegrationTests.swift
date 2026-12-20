@@ -144,6 +144,22 @@ struct RecoveryReminderIntegrationTests {
         try await harness.coordinator.reconcile(fixture.request(actions))
         #expect(actions.isEmpty)
         #expect(await harness.scheduler.pendingCount() == 0)
+
+        let undo = ActivityPlanChange(
+            planID: fixture.plan.id,
+            before: fixture.plan,
+            after: fixture.plan,
+            reason: "Restored this workout plan.",
+            changedAt: fixture.now,
+            undoesChangeID: skipped.id
+        )
+        let restored = try fixture.actions(
+            checkInComplete: true,
+            nutritionReviewed: true,
+            planChanges: [skipped, undo]
+        )
+        try await harness.coordinator.reconcile(fixture.request(restored))
+        #expect(restored.map(\.id) == ["recovery-plan-\(fixture.plan.id.uuidString)"])
     }
 
     private func fixture() -> ReminderFixture {

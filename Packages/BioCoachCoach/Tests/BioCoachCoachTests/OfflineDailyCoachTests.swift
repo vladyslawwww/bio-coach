@@ -138,7 +138,7 @@ struct OfflineDailyCoachTests {
             longevity: 80,
             strength: 0,
             consistency: 10,
-            readiness: 70
+            readiness: 40
         )
         let finding = CorrelationFinding(
             id: "sample",

@@ -23,7 +23,7 @@ struct HealthPatternTests {
                 day: day,
                 steps: 0,
                 activeEnergyKcal: 0,
-                sleep: SleepRecord(durationHours: 7, bedtimeHour24: index < 3 ? 24 : 22),
+                sleep: SleepRecord(durationHours: 7, bedtimeHour24: index < 3 ? 24 : 23),
                 nutrition: DailyNutrition(
                     caloriesKcal: 2000,
                     proteinGrams: index < 3 ? 150 : 75,

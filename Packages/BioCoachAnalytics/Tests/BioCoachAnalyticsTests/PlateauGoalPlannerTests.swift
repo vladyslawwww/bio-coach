@@ -43,7 +43,7 @@ struct PlateauGoalPlannerTests {
     @Test("AC-1 proposes bounded milestones and approval rejects stale history")
     func proposesWithoutChangingActiveStrategyUntilCurrentApproval() {
         let review = review(
-            values: [100, 100.2, 100.1, 100.4, 100.1, 100.3],
+            values: [100, 100.2, 100.1, 0, 100.4, 100.1, 100.3],
             completed: 8,
             planned: 8,
             score: 62
@@ -54,6 +54,7 @@ struct PlateauGoalPlannerTests {
         #expect(proposal?.target == 105)
         #expect(proposal?.milestones.map(\.month) == [1, 2, 3])
         #expect(proposal?.evidence.contains("Strength score 62/100") == true)
+        #expect(proposal?.evidence.contains("6 measurements") == true)
         #expect(proposal?.uncertainty.isEmpty == false)
 
         let state = GoalStrategyState(

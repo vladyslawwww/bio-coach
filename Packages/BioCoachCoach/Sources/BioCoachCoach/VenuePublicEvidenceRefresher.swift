@@ -5,8 +5,8 @@ import Foundation
 ///
 /// Only venue name, membership name, and the user-configured public HTTPS directory URL are ever sent.
 /// No health records, calendar details, photos, or other private data leave the device. Manual citations
-/// are preserved; automatic citations are appended, deduplicated, and eligibility is recomputed with the
-/// existing conservative `VenueMembershipEvidenceAssessment`. Sources that cannot be reached produce an
+/// are preserved. A fresh citation replaces the previous automatic citation from the same directory.
+/// Eligibility uses `VenueMembershipEvidenceAssessment`. Sources that cannot be reached produce an
 /// explicit labeled fallback instead of silently upgrading eligibility. Transport and privacy boundaries
 /// are reused from `PublicMembershipDirectoryReader`; no separate transport is introduced.
 public struct VenuePublicEvidenceRefresher: Sendable {
@@ -45,7 +45,7 @@ public struct VenuePublicEvidenceRefresher: Sendable {
                     )
                 )
                 if let evidence = lookup.evidence {
-                    append(evidence, membershipID: membership.id, to: &updatedVenue)
+                    saveCitation(evidence, membershipID: membership.id, to: &updatedVenue)
                 }
             }
             venues.append(updatedVenue)
@@ -84,7 +84,8 @@ public struct VenuePublicEvidenceRefresher: Sendable {
             let evidence = try await reader.read(
                 directoryURL: directoryURL,
                 venueName: venue.name,
-                membershipName: membership.name
+                membershipName: membership.name,
+                isAutomaticDirectoryRefresh: true
             )
             return (.citation(evidence), evidence)
         } catch let error as PublicDirectoryReadError {
@@ -94,15 +95,18 @@ public struct VenuePublicEvidenceRefresher: Sendable {
         }
     }
 
-    private func append(
+    private func saveCitation(
         _ evidence: VenueMembershipEvidence,
         membershipID: String,
         to venue: inout TrainingVenueProfile
     ) {
         var records = venue.membershipEvidenceByMembershipID ?? [:]
-        var list = records[membershipID] ?? []
-        guard !list.contains(evidence) else { return }
+        let previous = records[membershipID] ?? []
+        var list = previous.filter {
+            $0.isAutomaticDirectoryRefresh != true || $0.sourceURL != evidence.sourceURL
+        }
         list.append(evidence)
+        guard list != previous else { return }
         records[membershipID] = list
         venue.membershipEvidenceByMembershipID = records
         venue.eligibilityByMembershipID[membershipID] = VenueMembershipEvidenceAssessment(evidence: list)
@@ -143,8 +147,7 @@ public struct VenuePublicEvidenceLookupOutcome: Sendable, Equatable {
 }
 
 public enum VenuePublicEvidenceLookupResult: Sendable, Equatable {
-    /// A verified or uncertain citation from an official public source; always appended, never replaces saved
-    /// evidence.
+    /// A verified or uncertain citation from an official public source.
     case citation(VenueMembershipEvidence)
     /// Explicit labeled fallback; saved evidence is unchanged and eligibility is not upgraded.
     case fallback(VenuePublicEvidenceFallback)

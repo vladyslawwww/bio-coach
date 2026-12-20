@@ -11,7 +11,8 @@ private struct VenueTrialEvidence: View {
             let evidence = venue.membershipEvidenceByMembershipID?[membershipID],
             let source = evidence.last
         {
-            Link("Membership evidence", destination: source.sourceURL)
+            let host = source.sourceURL.host ?? "Directory"
+            Link("Membership source · \(host)", destination: source.sourceURL)
                 .font(.caption)
         }
     }
@@ -37,9 +38,8 @@ struct TrainingVenueTrialView: View {
             } else {
                 nil
             }
-            let eligibilityIsUncertain = trialVenue.eligibilityByMembershipID[
-                store.state.venuePreferences.defaultMembershipID ?? ""
-            ] == .uncertain
+            let membershipID = store.state.venuePreferences.defaultMembershipID
+            let eligibility = membershipID.map { trialVenue.eligibilityByMembershipID[$0] ?? .uncertain }
             Button("Try \(trialVenue.name)") {
                 store.startWorkout(
                     isMinimumViableSession: false,
@@ -50,14 +50,14 @@ struct TrainingVenueTrialView: View {
             .buttonStyle(.bordered)
             .disabled(store.state.isSaving || store.state.isLoading)
             .accessibilityIdentifier(AccessibilityID.trainingTrialVenueButton)
-            Text(eligibilityIsUncertain
+            Text(eligibility == .uncertain
                 ? "Eligibility is uncertain; confirm coverage before counting this visit."
                 : "Optional venue trial. Your usual venue stays the default.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             VenueTrialEvidence(
                 venue: trialVenue,
-                membershipID: store.state.venuePreferences.defaultMembershipID
+                membershipID: membershipID
             )
         }
         if let notice = store.venuePublicEvidenceNotice {

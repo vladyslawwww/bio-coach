@@ -16,9 +16,15 @@ struct TrainingView: View {
     ) {
         self.onWorkoutSaved = onWorkoutSaved
         self.starterRecommendation = starterRecommendation
-        _store = StateObject(wrappedValue: store ?? TrainingSessionStore(
-            scenario: AppLaunchScenario.current() ?? .empty
-        ))
+        _store = StateObject(wrappedValue: store ?? Self.standaloneStore())
+    }
+
+    private static func standaloneStore() -> TrainingSessionStore {
+        let scenario = AppLaunchScenario.current() ?? .empty
+        return TrainingSessionStore(
+            scenario: scenario,
+            demoVerifier: TrainingSessionStore.defaultDemoVerifier(for: scenario)
+        )
     }
 
     var body: some View {
@@ -30,8 +36,9 @@ struct TrainingView: View {
             .navigationTitle("Training")
             .task {
                 await store.loadHistory(starterRecommendation: starterRecommendation)
-                // FAC-47: research configured official public venue sources proactively; no per-call prompt.
-                await store.refreshVenuePublicEvidence()
+                if AppLaunchScenario.current() == nil {
+                    await store.refreshVenuePublicEvidence()
+                }
             }
             .onReceive(NotificationCenter.default
                 .publisher(for: .bioCoachRecoveryReminderSettingsChanged))

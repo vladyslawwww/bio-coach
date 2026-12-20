@@ -99,6 +99,31 @@ struct VenuePublicEvidenceRefresherTests {
         #expect(venue.eligibilityByMembershipID["pass-a"] == .ineligible)
     }
 
+    @Test("FAC-47: changed directory terms replace the earlier automatic citation")
+    func changedDirectoryTermsReplaceAutomaticCitation() async throws {
+        let directory = try testURL("https://club.example/memberships")
+        let manual = try VenueMembershipEvidence(
+            eligibility: .eligible,
+            sourceURL: directory,
+            excerpt: "Staff confirmed Active Pass access."
+        )
+        let preferences = makePreferences(directoryURL: directory.absoluteString, existingEvidence: [manual])
+        let earlier = await makeRefresher(transport: FixtureDirectoryTransport(.html(
+            "<h1>North Gym</h1><p>Active Pass has no access at this branch.</p>"
+        ))).refresh(preferences: preferences)
+        #expect(earlier.preferences.venues.first?.eligibilityByMembershipID["pass-a"] == .uncertain)
+
+        let updated = await makeRefresher(transport: FixtureDirectoryTransport(.html(
+            "<h1>North Gym</h1><p>Active Pass is accepted at North Gym.</p>"
+        ))).refresh(preferences: earlier.preferences)
+
+        let venue = try #require(updated.preferences.venues.first)
+        let evidence = try #require(venue.membershipEvidenceByMembershipID?["pass-a"])
+        #expect(evidence.count == 2)
+        #expect(evidence.contains(manual))
+        #expect(venue.eligibilityByMembershipID["pass-a"] == .eligible)
+    }
+
     // MARK: - Explicit labeled fallback
 
     @Test("FAC-47: no configured directory is an explicit non-blocking fallback, no request")

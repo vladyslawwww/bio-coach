@@ -1,17 +1,19 @@
 public import Foundation
 
-/// One source the user reviewed for a configured venue and membership claim.
+/// One citation for a configured venue and membership claim.
 public struct VenueMembershipEvidence: Codable, Equatable, Sendable {
     public let eligibility: VenueMembershipEligibility
     public let sourceURL: URL
     public let excerpt: String
     public let bookingURL: URL?
+    public let isAutomaticDirectoryRefresh: Bool?
 
     public init(
         eligibility: VenueMembershipEligibility,
         sourceURL: URL,
         excerpt: String,
-        bookingURL: URL? = nil
+        bookingURL: URL? = nil,
+        isAutomaticDirectoryRefresh: Bool? = nil
     ) throws {
         let cleanedExcerpt = excerpt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard
@@ -32,6 +34,7 @@ public struct VenueMembershipEvidence: Codable, Equatable, Sendable {
         self.sourceURL = sourceURL
         self.excerpt = cleanedExcerpt
         self.bookingURL = bookingURL
+        self.isAutomaticDirectoryRefresh = isAutomaticDirectoryRefresh
     }
 }
 

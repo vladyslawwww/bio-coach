@@ -54,7 +54,8 @@ public struct PublicMembershipDirectoryReader: Sendable {
     public func read(
         directoryURL: URL,
         venueName: String,
-        membershipName: String
+        membershipName: String,
+        isAutomaticDirectoryRefresh: Bool? = nil
     ) async throws -> VenueMembershipEvidence {
         try Self.validateDirectoryURL(directoryURL)
         guard
@@ -89,7 +90,8 @@ public struct PublicMembershipDirectoryReader: Sendable {
         return try VenueMembershipEvidence(
             eligibility: assessment.eligibility,
             sourceURL: directoryURL,
-            excerpt: assessment.excerpt
+            excerpt: assessment.excerpt,
+            isAutomaticDirectoryRefresh: isAutomaticDirectoryRefresh
         )
     }
 

@@ -20,8 +20,9 @@ private struct WatchWorkoutSink: WatchSessionSinkProtocol {
 struct BioCoachIOSApp: App {
     private let launchScenario = AppLaunchScenario.current()
     private let watchReceiver = WatchConnectivityReceiver(
-        receiver: WatchSessionIngestor(sink: WatchWorkoutSink(repository: TrainingSessionStore
-                .localRepository))
+        receiver: WatchSessionIngestor(
+            sink: WatchWorkoutSink(repository: TrainingSessionStore.localRepository)
+        )
     )
 
     var body: some Scene {

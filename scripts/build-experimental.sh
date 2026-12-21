@@ -20,7 +20,7 @@ build_app BioCoachIOS iOS
 build_app BioCoachMacBridge macOS
 
 products="$output/derived/Build/Products"
-xcrun lipo -verify_arch arm64 "$products/Release-iphoneos/BioCoachIOS.app/BioCoachIOS"
+xcrun lipo "$products/Release-iphoneos/BioCoachIOS.app/BioCoachIOS" -verify_arch arm64
 iphone_archive="BioCoachIOS-simulator-$(uname -m).zip"
 mac_archive="BioCoachMacBridge-$(uname -m).zip"
 stage="$(mktemp -d "$output/stage.XXXXXX")"

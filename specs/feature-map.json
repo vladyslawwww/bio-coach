@@ -2786,6 +2786,229 @@
           "isReverseState": true
         }
       ]
+    },
+    {
+      "id": "intake",
+      "name": "Resumable intake",
+      "accessibilityIDs": [
+        "biocoach.intake.title",
+        "biocoach.intake.progress",
+        "biocoach.intake.question",
+        "biocoach.intake.answerField",
+        "biocoach.intake.editAnswerField",
+        "biocoach.intake.editAnswer",
+        "biocoach.intake.saveAnswer",
+        "biocoach.intake.offlineStatus",
+        "biocoach.intake.completedTitle",
+        "biocoach.intake.continueButton",
+        "biocoach.intake.retryButton"
+      ],
+      "interactiveIDs": [
+        "biocoach.intake.answerField",
+        "biocoach.intake.editAnswerField",
+        "biocoach.intake.editAnswer",
+        "biocoach.intake.saveAnswer",
+        "biocoach.intake.continueButton",
+        "biocoach.intake.retryButton"
+      ],
+      "states": [
+        {
+          "id": "empty",
+          "scenario": "intake",
+          "expectedVisible": [
+            "biocoach.intake.title",
+            "biocoach.intake.progress",
+            "biocoach.intake.question",
+            "biocoach.intake.answerField",
+            "biocoach.intake.saveAnswer"
+          ],
+          "expectation": "A fresh synthetic intake opens on its first question with no saved answers."
+        },
+        {
+          "id": "populated",
+          "scenario": "intakePopulated",
+          "expectedVisible": [
+            "biocoach.intake.title",
+            "biocoach.intake.progress",
+            "biocoach.intake.question",
+            "biocoach.intake.answerField",
+            "biocoach.intake.saveAnswer",
+            "biocoach.intake.editAnswer"
+          ],
+          "expectation": "Previously saved synthetic progress resumes on the next unanswered question and keeps the earlier answer editable."
+        },
+        {
+          "id": "offline",
+          "scenario": "intakeOffline",
+          "expectedVisible": [
+            "biocoach.intake.title",
+            "biocoach.intake.offlineStatus",
+            "biocoach.intake.progress",
+            "biocoach.intake.question",
+            "biocoach.intake.answerField",
+            "biocoach.intake.saveAnswer"
+          ],
+          "expectation": "Intake remains available offline and saves answers locally."
+        },
+        {
+          "id": "error",
+          "scenario": "intakeError",
+          "expectedVisible": [
+            "biocoach.intake.title",
+            "biocoach.intake.retryButton"
+          ],
+          "expectation": "A local draft load error offers a retry action."
+        },
+        {
+          "id": "question",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.intake.title",
+            "biocoach.intake.progress",
+            "biocoach.intake.question",
+            "biocoach.intake.answerField",
+            "biocoach.intake.saveAnswer",
+            "biocoach.intake.editAnswer"
+          ],
+          "expectation": "After saving an answer, the next unanswered question opens and earlier answers remain available to revise."
+        },
+        {
+          "id": "editingEarlierAnswer",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.intake.title",
+            "biocoach.intake.editAnswerField",
+            "biocoach.intake.saveAnswer"
+          ],
+          "expectation": "Selecting an earlier answer opens it for editing; saving preserves other answers and returns to the next unanswered question."
+        },
+        {
+          "id": "intakeComplete",
+          "scenario": "intakeComplete",
+          "expectedVisible": [
+            "biocoach.intake.title",
+            "biocoach.intake.completedTitle",
+            "biocoach.intake.continueButton",
+            "biocoach.intake.editAnswer"
+          ],
+          "expectation": "After all topics are answered, the user can review or revise saved answers before continuing."
+        },
+        {
+          "id": "todayOpened",
+          "scenario": null,
+          "expectedVisible": [],
+          "expectation": "Continue opens Today after the user has reviewed the completed intake.",
+          "isTerminal": true
+        }
+      ],
+      "transitions": [
+        {
+          "id": "type-first-answer",
+          "from": "empty",
+          "action": "tap:biocoach.intake.answerField",
+          "to": "empty",
+          "isReverseState": false
+        },
+        {
+          "id": "save-first-answer",
+          "from": "empty",
+          "action": "tap:biocoach.intake.saveAnswer",
+          "to": "question",
+          "isReverseState": false
+        },
+        {
+          "id": "type-next-answer",
+          "from": "question",
+          "action": "tap:biocoach.intake.answerField",
+          "to": "question",
+          "isReverseState": false
+        },
+        {
+          "id": "save-next-answer",
+          "from": "question",
+          "action": "tap:biocoach.intake.saveAnswer",
+          "to": "question",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-saved-answer",
+          "from": "populated",
+          "action": "tap:biocoach.intake.editAnswer",
+          "to": "editingEarlierAnswer",
+          "isReverseState": true
+        },
+        {
+          "id": "save-revised-answer",
+          "from": "editingEarlierAnswer",
+          "action": "tap:biocoach.intake.saveAnswer",
+          "to": "question",
+          "isReverseState": false
+        },
+        {
+          "id": "retry-local-draft",
+          "from": "error",
+          "action": "tap:biocoach.intake.retryButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "type-offline-answer",
+          "from": "offline",
+          "action": "tap:biocoach.intake.answerField",
+          "to": "offline",
+          "isReverseState": false
+        },
+        {
+          "id": "save-offline-answer",
+          "from": "offline",
+          "action": "tap:biocoach.intake.saveAnswer",
+          "to": "question",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-completed-answer",
+          "from": "intakeComplete",
+          "action": "tap:biocoach.intake.editAnswer",
+          "to": "editingEarlierAnswer",
+          "isReverseState": true
+        },
+        {
+          "id": "continue-after-intake",
+          "from": "intakeComplete",
+          "action": "tap:biocoach.intake.continueButton",
+          "to": "todayOpened",
+          "isReverseState": false
+        },
+        {
+          "id": "type-populated-answer",
+          "from": "populated",
+          "action": "tap:biocoach.intake.answerField",
+          "to": "populated",
+          "isReverseState": false
+        },
+        {
+          "id": "save-populated-answer",
+          "from": "populated",
+          "action": "tap:biocoach.intake.saveAnswer",
+          "to": "question",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-from-question",
+          "from": "question",
+          "action": "tap:biocoach.intake.editAnswer",
+          "to": "editingEarlierAnswer",
+          "isReverseState": true
+        },
+        {
+          "id": "type-edit-answer",
+          "from": "editingEarlierAnswer",
+          "action": "tap:biocoach.intake.editAnswerField",
+          "to": "editingEarlierAnswer",
+          "isReverseState": false
+        }
+      ],
+      "featureDoc": ".agents/skills/verify-app/references/features/intake.md"
     }
   ]
 }

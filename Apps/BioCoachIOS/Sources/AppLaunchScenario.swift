@@ -7,6 +7,11 @@ import Foundation
 /// `--biocoach-scenario <id>` in DEBUG builds without affecting production launches.
 enum AppLaunchScenario: String, CaseIterable, Sendable {
     case empty
+    case intake
+    case intakePopulated
+    case intakeOffline
+    case intakeError
+    case intakeComplete
     case populated
     case lateBedtimeAlert
     case adhdLowEnergy
@@ -59,7 +64,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var isHealthTab: Bool {
         switch self {
-        case .empty, .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .error,
+        case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
+             .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .error,
              .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline:
             false
         case .healthEmpty, .healthPopulated, .healthPermissionNotDetermined, .healthPermissionDenied,
@@ -85,7 +91,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var bannerMessage: String? {
         switch self {
-        case .empty, .populated, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
+        case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
+             .populated, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
              .healthEmpty, .healthPopulated, .healthPermissionNotDetermined,
              .healthPermissionDenied:
             nil
@@ -102,7 +109,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var initialSnapshots: [DailyHealthSnapshot] {
         switch self {
-        case .empty, .error, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
+        case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
+             .error, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
              .healthEmpty, .healthPermissionNotDetermined, .healthPermissionDenied,
              .healthError:
             []

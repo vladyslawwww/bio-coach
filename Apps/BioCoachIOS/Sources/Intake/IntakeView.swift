@@ -1,0 +1,122 @@
+import BioCoachPersistence
+import SwiftUI
+
+struct IntakeView: View {
+    @State private var draft: IntakeDraft
+    @State private var selectedQuestion: IntakeQuestion?
+    @State private var answerText = ""
+    @State private var saveFailed = false
+    private let profileID: String
+    private let store: IntakeDraftStore
+    private let isOffline: Bool
+    private let onContinue: () -> Void
+
+    init(
+        draft: IntakeDraft,
+        profileID: String,
+        store: IntakeDraftStore,
+        isOffline: Bool,
+        onContinue: @escaping () -> Void
+    ) {
+        _draft = State(initialValue: draft)
+        self.profileID = profileID
+        self.store = store
+        self.isOffline = isOffline
+        self.onContinue = onContinue
+    }
+
+    private var activeQuestion: IntakeQuestion? {
+        selectedQuestion ?? draft.nextUnansweredQuestion
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("Getting to know you")
+                        .font(.title2)
+                        .accessibilityIdentifier(AccessibilityID.intakeTitle)
+                }
+                if isOffline {
+                    Section {
+                        Label("Saved locally while offline", systemImage: "iphone.and.arrow.right.outward")
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier(AccessibilityID.intakeOfflineStatus)
+                    }
+                }
+                currentStep
+                IntakeAnswersSection(draft: draft, onEdit: edit)
+            }
+            .navigationTitle("Getting to know you")
+            .onAppear(perform: prepareAnswer)
+        }
+    }
+
+    @ViewBuilder
+    private var currentStep: some View {
+        if let question = activeQuestion {
+            IntakeQuestionSection(
+                question: question,
+                isEditing: selectedQuestion != nil,
+                saveFailed: saveFailed,
+                answerText: $answerText
+            ) {
+                save(question)
+            }
+        } else {
+            completionSection
+        }
+    }
+
+    private var completionSection: some View {
+        Section {
+            Label("Your intake is saved", systemImage: "checkmark.circle")
+                .font(.headline)
+                .accessibilityIdentifier(AccessibilityID.intakeCompletedTitle)
+            Text("You can review or change any answer before continuing.")
+                .foregroundStyle(.secondary)
+            Button("Continue to Today", action: complete)
+                .accessibilityIdentifier(AccessibilityID.intakeContinueButton)
+            Text(saveFailed ? "Could not continue. Please try again." : "")
+        }
+    }
+
+    private func edit(_ question: IntakeQuestion) {
+        selectedQuestion = question
+        answerText = draft.answer(for: question) ?? ""
+        saveFailed = false
+    }
+
+    private func complete() {
+        Task {
+            do {
+                try await store.complete(profileID: profileID)
+                onContinue()
+            } catch {
+                saveFailed = true
+            }
+        }
+    }
+
+    private func prepareAnswer() {
+        guard let question = selectedQuestion ?? draft.nextUnansweredQuestion else {
+            answerText = ""
+            return
+        }
+        answerText = draft.answer(for: question) ?? ""
+    }
+
+    private func save(_ question: IntakeQuestion) {
+        Task {
+            do {
+                try await store.save(answerText, for: question, profileID: profileID)
+                draft = try await store.load(profileID: profileID)
+                selectedQuestion = nil
+                saveFailed = false
+                prepareAnswer()
+            } catch {
+                saveFailed = true
+            }
+        }
+    }
+}

@@ -67,6 +67,10 @@ import Testing
             []
         }
 
+        func deleteBioCoachWorkout(id _: UUID, sourceBundleIdentifier _: String) async throws -> Bool {
+            false
+        }
+
         func queryHeartMetrics(start: Date, end _: Date) async -> HeartMetrics? {
             heartResults[start].flatMap(\.self)
         }
@@ -165,6 +169,8 @@ struct HealthKitQueryTests {
         #expect(partialFitatu.caloriesKcal == 0)
         #expect(partialFitatu.proteinGrams == 145)
         #expect(partialFitatu.carbsGrams == 210)
+        #expect(partialFitatu.reportedFields == [.protein, .carbohydrates])
+        #expect(!partialFitatu.isComplete)
 
         let mixedSamples = makeMixedNutritionSamples()
         let grouped = HealthKitNutritionQuery.aggregateBySource(from: mixedSamples)

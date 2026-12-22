@@ -1,0 +1,124 @@
+import BioCoachAnalytics
+import BioCoachDomain
+import Foundation
+import Testing
+
+@Suite("Imported activity matching")
+struct PlannedActivityMatcherTests {
+    private let matcher = PlannedActivityMatcher()
+    private let start = Date(timeIntervalSince1970: 1_780_000_000)
+
+    @Test("AC-1 automatically matches a unique Apple Health walk and carries source evidence into adherence")
+    func matchesUniqueWalk() {
+        let plan = plan(1, kind: .walk)
+        let activity = imported(10, kind: .walk)
+        let matches = matcher.resolve(plans: [plan], activities: [activity])
+        #expect(matches.count == 1)
+        #expect(matches[0].source == .appleHealth)
+        #expect(matches[0].outcome == .matched(planID: plan.id))
+
+        let summary = PlanAdherence.evaluate(
+            plans: [plan], workouts: [], matches: matches, through: start + 7200, calendar: utc
+        )
+        #expect(summary.movement.planned == 1)
+        #expect(summary.movement.completed == 1)
+    }
+
+    @Test("AC-1 asks for review when multiple plans fit and when imported lifting has no set detail")
+    func requestsReview() {
+        let first = plan(1, kind: .walk)
+        let second = plan(1, kind: .walk, id: 2)
+        let walk = matcher.resolve(plans: [first, second], activities: [imported(10, kind: .walk)])
+        #expect(walk[0].outcome == .needsReview(
+            candidatePlanIDs: [first.id, second.id],
+            reason: .ambiguousPlan
+        ))
+
+        let gym = plan(1, kind: .gym)
+        let lifting = matcher.resolve(plans: [gym], activities: [imported(11, kind: .gym)])
+        #expect(lifting[0].outcome == .needsReview(
+            candidatePlanIDs: [gym.id],
+            reason: .liftingNeedsSetDetail
+        ))
+    }
+
+    @Test("AC-1 corrections preserve source and retries or overlapping owned events cannot earn extra credit")
+    func correctionAndDuplicateProtection() throws {
+        let first = plan(1, kind: .walk)
+        let second = plan(1, kind: .walk, id: 2)
+        let activity = imported(10, kind: .walk)
+        let pending = try #require(matcher.resolve(plans: [first, second], activities: [activity]).first)
+        let corrected = try #require(matcher.correct(
+            pending, activity: activity, to: second.id, among: [first, second]
+        ))
+        #expect(corrected.source == .appleHealth)
+        #expect(corrected.wasCorrected)
+        #expect(corrected.outcome == .matched(planID: second.id))
+
+        let retry = imported(10, kind: .walk)
+        let owned = imported(12, kind: .walk, owned: true)
+        let resolved = matcher.resolve(
+            plans: [first, second],
+            activities: [activity, retry, owned],
+            existingMatches: [corrected]
+        )
+        #expect(resolved.count == 2)
+        #expect(resolved.first?.outcome == .matched(planID: second.id))
+        #expect(resolved.last?.outcome == .unmatched)
+        let summary = PlanAdherence.evaluate(
+            plans: [first, second], workouts: [], matches: resolved, through: start + 7200, calendar: utc
+        )
+        #expect(summary.movement.completed == 1)
+    }
+
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }
+
+    private func date(_ hour: Int) -> Date {
+        start.addingTimeInterval(Double(hour) * 3600)
+    }
+
+    private func plan(_ hour: Int, kind: PlannedActivityKind, id: Int = 1) -> PlannedActivityBlock {
+        PlannedActivityBlock(
+            id: identifier("00000000-0000-0000-0000-%012d", id),
+            activityKind: kind,
+            startDate: date(hour),
+            endDate: date(hour + 1)
+        )
+    }
+
+    private func imported(_ id: Int, kind: PlannedActivityKind, owned: Bool = false) -> ImportedActivity {
+        ImportedActivity(
+            id: identifier("10000000-0000-0000-0000-%012d", id),
+            activityKind: kind,
+            startedAt: date(1) + 60,
+            durationMinutes: 60,
+            source: .appleHealth,
+            isBioCoachOwned: owned
+        )
+    }
+
+    private func identifier(_ format: String, _ value: Int) -> UUID {
+        UUID(uuidString: String(format: format, value)) ?? UUID(uuid: (
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+        ))
+    }
+}

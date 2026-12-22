@@ -12,6 +12,7 @@ public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
     public let nutrition: DailyNutrition?
     public let mood: MoodCheckIn?
     public let workouts: [WorkoutSession]
+    public let importedActivities: [ImportedActivity]
     public let heart: HeartMetrics?
 
     public init(
@@ -23,6 +24,7 @@ public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
         nutrition: DailyNutrition? = nil,
         mood: MoodCheckIn? = nil,
         workouts: [WorkoutSession] = [],
+        importedActivities: [ImportedActivity] = [],
         heart: HeartMetrics? = nil,
         hasMeasuredSteps: Bool? = nil,
         hasMeasuredActiveEnergy: Bool? = nil
@@ -39,6 +41,7 @@ public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
         self.nutrition = nutrition
         self.mood = mood
         self.workouts = workouts
+        self.importedActivities = importedActivities
         self.heart = heart
     }
 
@@ -58,6 +61,10 @@ public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
         nutrition = try container.decodeIfPresent(DailyNutrition.self, forKey: .nutrition)
         mood = try container.decodeIfPresent(MoodCheckIn.self, forKey: .mood)
         workouts = try container.decodeIfPresent([WorkoutSession].self, forKey: .workouts) ?? []
+        importedActivities = try container.decodeIfPresent(
+            [ImportedActivity].self,
+            forKey: .importedActivities
+        ) ?? []
         heart = try container.decodeIfPresent(HeartMetrics.self, forKey: .heart)
     }
 

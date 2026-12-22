@@ -1,4 +1,9 @@
 name: BioCoach
+schemes:
+  BioCoachMacBridgeApp:
+    build:
+      targets:
+        BioCoachMacBridge: all
 options:
   bundleIdPrefix: dev.biocoach
   deploymentTarget:

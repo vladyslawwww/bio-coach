@@ -268,7 +268,7 @@ struct CalendarPlannerTests {
     }
 }
 
-private actor FailingPlanStore: ActivityPlanStoring {
+actor FailingPlanStore: ActivityPlanStoring {
     private let repository = ActivityPlanRepository(file: nil)
     private var writesUntilFailure: Int?
 
@@ -280,6 +280,19 @@ private actor FailingPlanStore: ActivityPlanStoring {
         try await repository.fetchAll()
     }
 
+    func fetchChanges() async throws -> [ActivityPlanChange] {
+        try await repository.fetchChanges()
+    }
+
+    func fetchMatches() async throws -> [ActivityMatch] {
+        try await repository.fetchMatches()
+    }
+
+    func saveMatches(_ matches: [ActivityMatch]) async throws {
+        try checkWrite()
+        try await repository.saveMatches(matches)
+    }
+
     func insert(_ plan: PlannedActivityBlock) async throws {
         try checkWrite()
         try await repository.insert(plan)
@@ -288,6 +301,36 @@ private actor FailingPlanStore: ActivityPlanStoring {
     func delete(id: UUID) async throws {
         try checkWrite()
         try await repository.delete(id: id)
+    }
+
+    func apply(_ change: ActivityPlanChange) async throws -> ActivityPlanChange {
+        try checkWrite()
+        return try await repository.apply(change)
+    }
+
+    func rollbackUncommittedChange(_ change: ActivityPlanChange) async throws {
+        try checkWrite()
+        try await repository.rollbackUncommittedChange(change)
+    }
+
+    func undo(changeID: UUID, changedAt: Date, undoID: UUID) async throws -> ActivityPlanChange {
+        try checkWrite()
+        return try await repository.undo(changeID: changeID, changedAt: changedAt, undoID: undoID)
+    }
+
+    func undo(
+        changeID: UUID,
+        changedAt: Date,
+        undoID: UUID,
+        restoring plan: PlannedActivityBlock?
+    ) async throws -> ActivityPlanChange {
+        try checkWrite()
+        return try await repository.undo(
+            changeID: changeID,
+            changedAt: changedAt,
+            undoID: undoID,
+            restoring: plan
+        )
     }
 
     private func checkWrite() throws {

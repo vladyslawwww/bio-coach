@@ -1,8 +1,23 @@
-import BioCoachDomain
+public import BioCoachDomain
 import Foundation
 import OSLog
 
 public extension TrainingSessionCoordinator {
+    /// Uses the offline starter target only before any workout evidence or saved suggestion exists.
+    func applyStarterRecommendationIfNeeded(_ recommendation: TrainingRecommendation) {
+        guard
+            !state.isSaving,
+            !state.isLoading,
+            !state.draft.isActive,
+            state.history.isEmpty,
+            state.recommendation == nil
+        else {
+            return
+        }
+        state.recommendation = recommendation
+        state.isSuggestionKept = false
+    }
+
     func loadHistory() async {
         if let existing = loadTask {
             await existing.value
@@ -19,6 +34,7 @@ public extension TrainingSessionCoordinator {
             }
             do {
                 let fetched = try await repository.fetchAll()
+                restoreActiveDraft()
                 guard !state.isSaving else {
                     return
                 }
@@ -48,11 +64,18 @@ public extension TrainingSessionCoordinator {
 
     func startWorkoutWhenReady(
         isMinimumViableSession: Bool,
-        isGymVisit: Bool = true
+        isGymVisit: Bool = true,
+        venueID: String? = nil,
+        recommendation: TrainingRecommendation? = nil
     ) async {
         if !hasLoadedHistory || loadTask != nil {
             await loadHistory()
         }
-        startWorkout(isMinimumViableSession: isMinimumViableSession, isGymVisit: isGymVisit)
+        startWorkout(
+            isMinimumViableSession: isMinimumViableSession,
+            isGymVisit: isGymVisit,
+            venueID: venueID,
+            recommendation: recommendation
+        )
     }
 }

@@ -4,6 +4,37 @@
     import HealthKit
 
     enum HealthKitWorkoutQuery {
+        static func importedActivities(
+            start: Date,
+            end: Date,
+            store: HKHealthStore,
+            bioCoachBundleIdentifier: String?
+        ) async throws -> [ImportedActivity] {
+            let dates = HKQuery.predicateForSamples(withStart: start, end: end, options: [.strictStartDate])
+            let descriptor = HKSampleQueryDescriptor(
+                predicates: [.workout(dates)],
+                sortDescriptors: [SortDescriptor(\.startDate)]
+            )
+            return try await descriptor.result(for: store).compactMap { workout in
+                let kind: PlannedActivityKind
+                switch workout.workoutActivityType {
+                case .walking: kind = .walk
+                case .traditionalStrengthTraining, .functionalStrengthTraining: kind = .gym
+                default: return nil
+                }
+                return ImportedActivity(
+                    id: workout.uuid,
+                    activityKind: kind,
+                    startedAt: workout.startDate,
+                    durationMinutes: Int((workout.duration / 60).rounded()),
+                    source: .appleHealth,
+                    hasSetDetail: false,
+                    isBioCoachOwned: workout.sourceRevision.source
+                        .bundleIdentifier == bioCoachBundleIdentifier
+                )
+            }
+        }
+
         static func strengthSessions(
             start: Date,
             end: Date,

@@ -173,7 +173,7 @@ struct TrainingSessionCoordinatorTests {
     }
 
     @Test("AC-1: Edit, update, delete, undo, and discard work deterministically")
-    func editUpdateDeleteUndoAndDiscard() throws {
+    func editUpdateDeleteUndoAndDiscard() async throws {
         let coordinator = TrainingSessionCoordinator(now: fixedDate(1_760_000_000))
         coordinator.startWorkout(isMinimumViableSession: false)
         coordinator.state.draft.exerciseName = "Overhead Press"
@@ -201,7 +201,7 @@ struct TrainingSessionCoordinatorTests {
         coordinator.undoDelete()
         #expect(coordinator.state.draft.sets == [updated])
 
-        coordinator.discardWorkout()
+        await coordinator.discardWorkout()
         #expect(!coordinator.state.draft.isActive)
         #expect(coordinator.state.draft.sets.isEmpty)
     }
@@ -228,7 +228,7 @@ struct TrainingSessionCoordinatorTests {
 
         #expect(coordinator.state.isSaving)
 
-        coordinator.discardWorkout()
+        await coordinator.discardWorkout()
         coordinator.deleteSet(initialSet)
         coordinator.editSet(initialSet)
         coordinator.state.draft.reps = 15

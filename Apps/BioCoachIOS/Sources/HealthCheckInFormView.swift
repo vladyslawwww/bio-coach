@@ -4,6 +4,8 @@ extension AccessibilityID {
     static let healthMoodStepper = "biocoach.health.moodStepper"
     static let healthEnergyStepper = "biocoach.health.energyStepper"
     static let healthStressStepper = "biocoach.health.stressStepper"
+    static let healthSleepHoursField = "biocoach.health.sleepHoursField"
+    static let healthSleepBedtimeField = "biocoach.health.sleepBedtimeField"
     static let healthCaloriesField = "biocoach.health.caloriesField"
     static let healthProteinField = "biocoach.health.proteinField"
     static let healthCarbsField = "biocoach.health.carbsField"
@@ -16,9 +18,27 @@ struct HealthCheckInFormView: View {
     var body: some View {
         VStack(spacing: 12) {
             ratingsSection
+            sleepInputsSection
             nutritionInputsSection
         }
         .font(.subheadline)
+    }
+
+    private var sleepInputsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Sleep (optional)")
+                .font(.caption.bold())
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                macroField("Hours slept", text: $draft.sleepHoursText)
+                    .accessibilityIdentifier(AccessibilityID.healthSleepHoursField)
+                macroField("Bedtime hour", text: $draft.sleepBedtimeText)
+                    .accessibilityIdentifier(AccessibilityID.healthSleepBedtimeField)
+            }
+            Text("Enter 0–24 sleep hours and bedtime as 22.5 for 10:30 PM or 24.5 for 12:30 AM.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
     }
 
     private var ratingsSection: some View {

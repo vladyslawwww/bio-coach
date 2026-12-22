@@ -1,3 +1,4 @@
+import BioCoachSync
 import SwiftUI
 
 struct HealthSetupView: View {
@@ -48,6 +49,7 @@ struct HealthSetupView: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(step.content.instructions)
                     stepActions
+                    HealthSourceConnectionsView(store: store)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()

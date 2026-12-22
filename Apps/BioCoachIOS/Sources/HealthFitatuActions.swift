@@ -12,6 +12,7 @@ extension HealthStore {
     }
 
     func importFitatu(_ days: [FitatuDailyNutrition]) async throws {
+        guard sourceConnections.shouldSyncFitatu else { throw HealthSyncError.authorizationDenied }
         guard let nutritionRepository else { throw CocoaError(.fileWriteNoPermission) }
         let snapshots = days.map { $0.asDailyHealthSnapshot(timeZone: calendar.timeZone) }
         csvSnapshots = try await nutritionRepository.replace(with: snapshots)

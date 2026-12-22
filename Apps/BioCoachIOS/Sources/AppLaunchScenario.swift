@@ -12,8 +12,16 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case intakeOffline
     case intakeError
     case intakeComplete
+    case intakeSourcesMissing
+    case intakeSourcesDenied
+    case starterWeek
+    case starterWeekPlan
+    case calendarStarterWeek
+    case todayPlannedActivity
     case populated
+    case midweekPattern
     case lateBedtimeAlert
+    case shortNightWindDown
     case adhdLowEnergy
     case offline
     case error
@@ -21,15 +29,40 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case trainingOffline
     case trainingError
     case calendarPlan
+    case calendarActivityReview
     case calendarOffline
+    case calendarMovementBreaks
+    case calendarRoutinePause
+    case missedSessionRecovery
+    case planChanged
     case healthEmpty
     case healthPopulated
     case healthPermissionNotDetermined
     case healthPermissionDenied
     case healthOffline
     case healthError
+    case healthNutritionIncomplete
+    #if DEBUG
+        case releaseProof
+    #endif
 
     static let fixtureDate = Date(timeIntervalSince1970: 1_760_000_000)
+
+    static let activityReviewPlan = PlannedActivityBlock(
+        id: UUID(uuid: (32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)),
+        activityKind: .gym,
+        startDate: fixtureDayStart.addingTimeInterval(12 * 3600),
+        endDate: fixtureDayStart.addingTimeInterval(13 * 3600)
+    )
+
+    static let activityReviewLifting = ImportedActivity(
+        id: UUID(uuid: (32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)),
+        activityKind: .gym,
+        startedAt: fixtureDayStart.addingTimeInterval(12 * 3600 + 300),
+        durationMinutes: 60,
+        source: .appleHealth,
+        hasSetDetail: false
+    )
 
     static var fixtureCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -62,122 +95,42 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         #endif
     }
 
-    var isHealthTab: Bool {
-        switch self {
-        case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
-             .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline, .error,
-             .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline:
+    var isReleaseProof: Bool {
+        #if DEBUG
+            self == .releaseProof
+        #else
             false
-        case .healthEmpty, .healthPopulated, .healthPermissionNotDetermined, .healthPermissionDenied,
-             .healthOffline, .healthError:
-            true
-        }
+        #endif
     }
 
+    var releaseProofAvailability: DateInterval? {
+        #if DEBUG
+            isReleaseProof ? Self.releaseProofRecoveryWindow : nil
+        #else
+            nil
+        #endif
+    }
+
+    var releaseProofReferenceDate: Date? {
+        #if DEBUG
+            isReleaseProof ? Self.fixtureDate : nil
+        #else
+            nil
+        #endif
+    }
+
+    // Imported HealthKit records staged on the DEBUG fake data source for this scenario.
+}
+
+extension AppLaunchScenario {
     var initialAuthStatus: HealthAuthorizationStatus {
         switch self {
         case .healthPermissionNotDetermined:
             .notDetermined
-        case .healthPermissionDenied:
+        case .healthPermissionDenied, .intakeSourcesDenied:
             .sharingDenied
         default:
             .requestCompleted
         }
-    }
-
-    var simulatesTransientSyncError: Bool {
-        self == .healthError
-    }
-
-    var bannerMessage: String? {
-        switch self {
-        case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
-             .populated, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
-             .healthEmpty, .healthPopulated, .healthPermissionNotDetermined,
-             .healthPermissionDenied:
-            nil
-        case .lateBedtimeAlert:
-            "A 22:15 wind-down may make tomorrow's workout easier to get to."
-        case .adhdLowEnergy:
-            "Low energy day. Protect momentum with a 15-min Minimum Viable Session."
-        case .offline, .healthOffline:
-            "Offline mode active. Deterministic scores and logging work without AI."
-        case .error, .healthError:
-            "HealthKit sync paused. Tap Retry to refresh local snapshots."
-        }
-    }
-
-    var initialSnapshots: [DailyHealthSnapshot] {
-        switch self {
-        case .empty, .intake, .intakePopulated, .intakeOffline, .intakeError, .intakeComplete,
-             .error, .training, .trainingOffline, .trainingError, .calendarPlan, .calendarOffline,
-             .healthEmpty, .healthPermissionNotDetermined, .healthPermissionDenied,
-             .healthError:
-            []
-        case .populated, .lateBedtimeAlert, .adhdLowEnergy, .offline:
-            [Self.sampleDashboardSnapshot(lowEnergy: self == .adhdLowEnergy)]
-        case .healthPopulated, .healthOffline:
-            [Self.sampleImportedHealthSnapshot()]
-        }
-    }
-
-    /// Imported HealthKit records staged on the DEBUG fake data source for this scenario.
-    var stagedHealthKitSnapshots: [DailyHealthSnapshot] {
-        switch self {
-        case .healthPopulated, .healthPermissionNotDetermined, .healthOffline, .healthError:
-            [Self.sampleImportedHealthSnapshot()]
-        default:
-            []
-        }
-    }
-
-    static func sampleImportedHealthSnapshot() -> DailyHealthSnapshot {
-        DailyHealthSnapshot(
-            id: fixtureDayId,
-            day: fixtureDayStart,
-            steps: 9200,
-            activeEnergyKcal: 590,
-            sleep: SleepRecord(durationHours: 7.8, bedtimeHour24: 22.4),
-            nutrition: DailyNutrition(
-                caloriesKcal: 2350,
-                proteinGrams: 168,
-                carbsGrams: 245,
-                fatGrams: 72,
-                targetCaloriesKcal: 2400,
-                targetProteinGrams: 170,
-                source: .fitatuViaHealthKit
-            ),
-            mood: nil,
-            heart: HeartMetrics(restingHeartRateBpm: 54.0, hrvMilliseconds: 65.0),
-            hasMeasuredSteps: true,
-            hasMeasuredActiveEnergy: true
-        )
-    }
-
-    private static func sampleDashboardSnapshot(lowEnergy: Bool) -> DailyHealthSnapshot {
-        DailyHealthSnapshot(
-            id: fixtureDayId,
-            day: fixtureDayStart,
-            steps: lowEnergy ? 4200 : 9200,
-            activeEnergyKcal: lowEnergy ? 280 : 590,
-            sleep: SleepRecord(durationHours: lowEnergy ? 5.8 : 7.8, bedtimeHour24: lowEnergy ? 24.0 : 22.4),
-            nutrition: DailyNutrition(
-                caloriesKcal: 2350,
-                proteinGrams: 168,
-                carbsGrams: 245,
-                fatGrams: 72,
-                targetCaloriesKcal: 2400,
-                targetProteinGrams: 170,
-                source: .fitatuViaHealthKit
-            ),
-            mood: MoodCheckIn(
-                moodScore: lowEnergy ? 2 : 4,
-                energyScore: lowEnergy ? 2 : 4,
-                stressScore: lowEnergy ? 4 : 2
-            ),
-            heart: HeartMetrics(restingHeartRateBpm: 54.0, hrvMilliseconds: 65.0),
-            hasMeasuredSteps: true,
-            hasMeasuredActiveEnergy: true
-        )
     }
 }

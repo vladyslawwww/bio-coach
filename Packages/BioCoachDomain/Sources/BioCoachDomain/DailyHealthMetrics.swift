@@ -1,3 +1,5 @@
+public import Foundation
+
 /// Daily nutrition totals typically synchronized from Fitatu via Apple HealthKit.
 public struct DailyNutrition: Codable, Equatable, Sendable {
     public let caloriesKcal: Int
@@ -7,6 +9,12 @@ public struct DailyNutrition: Codable, Equatable, Sendable {
     public let targetCaloriesKcal: Int
     public let targetProteinGrams: Double
     public let source: DataSourceKind
+    public let reportedFields: Set<NutritionField>
+
+    private enum CodingKeys: String, CodingKey {
+        case caloriesKcal, proteinGrams, carbsGrams, fatGrams
+        case targetCaloriesKcal, targetProteinGrams, source, reportedFields
+    }
 
     public init(
         caloriesKcal: Int,
@@ -15,7 +23,8 @@ public struct DailyNutrition: Codable, Equatable, Sendable {
         fatGrams: Double,
         targetCaloriesKcal: Int,
         targetProteinGrams: Double,
-        source: DataSourceKind = .fitatuViaHealthKit
+        source: DataSourceKind = .fitatuViaHealthKit,
+        reportedFields: Set<NutritionField> = Set(NutritionField.allCases)
     ) {
         self.caloriesKcal = max(0, caloriesKcal)
         self.proteinGrams = max(0, proteinGrams)
@@ -24,6 +33,88 @@ public struct DailyNutrition: Codable, Equatable, Sendable {
         self.targetCaloriesKcal = max(1, targetCaloriesKcal)
         self.targetProteinGrams = max(1, targetProteinGrams)
         self.source = source
+        self.reportedFields = reportedFields
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        caloriesKcal = try max(0, values.decode(Int.self, forKey: .caloriesKcal))
+        proteinGrams = try max(0, values.decode(Double.self, forKey: .proteinGrams))
+        carbsGrams = try max(0, values.decode(Double.self, forKey: .carbsGrams))
+        fatGrams = try max(0, values.decode(Double.self, forKey: .fatGrams))
+        targetCaloriesKcal = try max(1, values.decode(Int.self, forKey: .targetCaloriesKcal))
+        targetProteinGrams = try max(1, values.decode(Double.self, forKey: .targetProteinGrams))
+        source = try values.decode(DataSourceKind.self, forKey: .source)
+        reportedFields = try values.decodeIfPresent(Set<NutritionField>.self, forKey: .reportedFields)
+            ?? Set(NutritionField.allCases)
+    }
+
+    public var isComplete: Bool {
+        reportedFields.count == NutritionField.allCases.count
+    }
+}
+
+public enum NutritionField: String, Codable, CaseIterable, Sendable {
+    case calories
+    case protein
+    case carbohydrates
+    case fat
+}
+
+/// A target entered and approved by the user for one calendar week.
+public struct NutritionTargetAgreement: Codable, Equatable, Sendable {
+    public let weekStart: Date
+    public let weeklyCaloriesKcal: Int
+    public let weeklyProteinGrams: Double
+    public let minimumDailyTarget: NutritionDailyTarget
+    public let maximumDailyTarget: NutritionDailyTarget
+
+    private enum CodingKeys: String, CodingKey {
+        case weekStart, weeklyCaloriesKcal, weeklyProteinGrams, minimumDailyTarget, maximumDailyTarget
+    }
+
+    public init(
+        weekStart: Date,
+        weeklyCaloriesKcal: Int,
+        weeklyProteinGrams: Double,
+        minimumDailyTarget: NutritionDailyTarget,
+        maximumDailyTarget: NutritionDailyTarget
+    ) throws {
+        guard
+            weeklyCaloriesKcal > 0, weeklyProteinGrams.isFinite, weeklyProteinGrams > 0,
+            minimumDailyTarget.caloriesKcal > 0,
+            minimumDailyTarget.proteinGrams.isFinite, minimumDailyTarget.proteinGrams > 0,
+            maximumDailyTarget.caloriesKcal >= minimumDailyTarget.caloriesKcal,
+            maximumDailyTarget.proteinGrams >= minimumDailyTarget.proteinGrams
+        else {
+            throw DomainValidationError.invalidNutritionTargetAgreement
+        }
+        self.weekStart = weekStart
+        self.weeklyCaloriesKcal = weeklyCaloriesKcal
+        self.weeklyProteinGrams = weeklyProteinGrams
+        self.minimumDailyTarget = minimumDailyTarget
+        self.maximumDailyTarget = maximumDailyTarget
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            weekStart: values.decode(Date.self, forKey: .weekStart),
+            weeklyCaloriesKcal: values.decode(Int.self, forKey: .weeklyCaloriesKcal),
+            weeklyProteinGrams: values.decode(Double.self, forKey: .weeklyProteinGrams),
+            minimumDailyTarget: values.decode(NutritionDailyTarget.self, forKey: .minimumDailyTarget),
+            maximumDailyTarget: values.decode(NutritionDailyTarget.self, forKey: .maximumDailyTarget)
+        )
+    }
+}
+
+public struct NutritionDailyTarget: Codable, Equatable, Sendable {
+    public let caloriesKcal: Int
+    public let proteinGrams: Double
+
+    public init(caloriesKcal: Int, proteinGrams: Double) {
+        self.caloriesKcal = caloriesKcal
+        self.proteinGrams = proteinGrams
     }
 }
 

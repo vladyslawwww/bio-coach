@@ -83,15 +83,6 @@
       "computerUse": false,
       "orchestrator": false
     },
-    "openrouter/z-ai/glm-5.3:free": {
-      "provider": "opencode",
-      "lab": "z-ai",
-      "tier": 4,
-      "quotaClass": "free-cloud",
-      "vision": false,
-      "computerUse": false,
-      "orchestrator": false
-    },
     "opencode/flint-v1.1-free": {
       "provider": "opencode",
       "lab": "recursive",
@@ -170,7 +161,6 @@
         "omlx/Qwen3.8-Flash-Next-oQ3e-mtp",
         "omlx/Ornith-1.5-35B-A3B-MLX-4bit",
         "opencode/deepseek-v4.1-flash-free",
-        "openrouter/z-ai/glm-5.3:free",
         "opencode/flint-v1.1-free",
         "opencode/flint-40b-free",
         "groq/openai/gpt-oss-120b"

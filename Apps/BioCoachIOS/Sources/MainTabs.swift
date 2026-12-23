@@ -78,9 +78,9 @@ struct ContentView: View {
         .onChange(of: widgetSnapshot) { _, snapshot in
             TodayWidgetSync.publish(snapshot)
         }
-        .onReceive(NotificationCenter.default
-            .publisher(for: UIApplication.significantTimeChangeNotification))
-        { _ in
+        .onReceive(
+            NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+        ) { _ in
             TodayWidgetSync.publish(widgetSnapshot, refreshTimeline: true)
         }
         .onReceive(

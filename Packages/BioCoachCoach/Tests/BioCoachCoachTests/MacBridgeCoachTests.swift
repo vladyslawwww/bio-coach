@@ -33,7 +33,7 @@ struct MacBridgeCoachTests {
     }
 
     @Test("AC-1 insecure endpoints and malformed tokens are rejected before any request")
-    func unsafePairing() async throws {
+    func unsafePairing() async {
         let transport = BridgeTransport()
         let coach = MacBridgeCoach(secrets: CoachTestSecretStore(), transport: transport)
         for endpoint in [

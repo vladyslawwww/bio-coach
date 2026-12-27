@@ -42,13 +42,22 @@ struct HealthCheckInFormView: View {
     }
 
     private var ratingsSection: some View {
-        VStack(spacing: 8) {
-            Stepper("Mood: \(draft.mood)/5", value: $draft.mood, in: 1 ... 5)
-                .accessibilityIdentifier(AccessibilityID.healthMoodStepper)
-            Stepper("Energy: \(draft.energy)/5", value: $draft.energy, in: 1 ... 5)
-                .accessibilityIdentifier(AccessibilityID.healthEnergyStepper)
-            Stepper("Stress: \(draft.stress)/5", value: $draft.stress, in: 1 ... 5)
-                .accessibilityIdentifier(AccessibilityID.healthStressStepper)
+        VStack(spacing: BioSpacing.sm) {
+            BioMoodPicker(
+                title: "Mood",
+                selection: $draft.mood
+            )
+            .accessibilityIdentifier(AccessibilityID.healthMoodStepper)
+            BioMoodPicker(
+                title: "Energy",
+                selection: $draft.energy
+            )
+            .accessibilityIdentifier(AccessibilityID.healthEnergyStepper)
+            BioMoodPicker(
+                title: "Stress",
+                selection: $draft.stress
+            )
+            .accessibilityIdentifier(AccessibilityID.healthStressStepper)
         }
     }
 

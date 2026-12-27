@@ -9,16 +9,27 @@ struct HealthMetricsView: View {
     let onReview: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            stepsRow
-            energyRow
-            sleepRow
-            heartRow
-            nutritionRow
+        VStack(spacing: BioSpacing.sm) {
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: BioSpacing.sm),
+                    GridItem(.flexible(), spacing: BioSpacing.sm),
+                ],
+                spacing: BioSpacing.sm
+            ) {
+                stepsTile
+                sleepTile
+                heartTile
+                nutritionTile
+            }
+            Text(
+                snapshot?.measuredActiveEnergyKcal.map { "\($0) kcal" } ?? "—"
+            )
+            .accessibilityHidden(true)
+            .accessibilityIdentifier(AccessibilityID.healthEnergyMetric)
             nutritionEvidence
         }
-        .padding(12)
-        .bioCardChrome()
+        .frame(maxWidth: .infinity)
     }
 
     private var nutritionEvidence: some View {
@@ -66,47 +77,60 @@ struct HealthMetricsView: View {
         return "Today is still in progress. Confirm when your nutrition log is complete."
     }
 
-    private var stepsRow: some View {
-        metricRow(label: "Steps", value: snapshot?.measuredSteps.map { "\($0) steps" } ?? "—")
-            .accessibilityIdentifier(AccessibilityID.healthStepsMetric)
-    }
-
-    private var energyRow: some View {
-        metricRow(
-            label: "Active Energy",
-            value: snapshot?.measuredActiveEnergyKcal.map { "\($0) kcal" } ?? "—"
+    private var stepsTile: some View {
+        BioMetricTile(
+            title: "Steps",
+            value: snapshot?.measuredSteps.map { "\($0)" } ?? "No data",
+            subtitle: "measured steps",
+            systemImage: "figure.walk",
+            accent: BioColor.longevity
         )
-        .accessibilityIdentifier(AccessibilityID.healthEnergyMetric)
+        .accessibilityIdentifier(AccessibilityID.healthStepsMetric)
     }
 
-    private var sleepRow: some View {
-        let text = snapshot?.sleep.map { String(format: "%.1fh sleep", $0.durationHours) } ?? "—"
-        return metricRow(label: "Sleep", value: text)
-            .accessibilityIdentifier(AccessibilityID.healthSleepMetric)
+    private var sleepTile: some View {
+        let value = snapshot?.sleep.map {
+            String(format: "%.1fh", $0.durationHours)
+        } ?? "No data"
+        return BioMetricTile(
+            title: "Sleep",
+            value: value,
+            subtitle: "last night",
+            systemImage: "moon.zzz.fill",
+            accent: BioColor.readiness
+        )
+        .accessibilityIdentifier(AccessibilityID.healthSleepMetric)
     }
 
-    private var heartRow: some View {
-        metricRow(label: "Heart", value: formattedHeartText)
-            .accessibilityIdentifier(AccessibilityID.healthHeartMetric)
+    private var heartTile: some View {
+        BioMetricTile(
+            title: "Heart",
+            value: formattedHeartText == "—" ? "No data" : formattedHeartText,
+            subtitle: "rest & variability",
+            systemImage: "heart.fill",
+            accent: BioColor.physique
+        )
+        .accessibilityIdentifier(AccessibilityID.healthHeartMetric)
     }
 
-    private var nutritionRow: some View {
-        HStack {
-            Text("Nutrition").foregroundStyle(.secondary)
-            Spacer()
+    private var nutritionTile: some View {
+        ZStack(alignment: .topTrailing) {
+            BioMetricTile(
+                title: "Fitatu",
+                value: snapshot?.nutrition.map { "\($0.caloriesKcal) kcal" } ?? "No data",
+                subtitle: snapshot?.nutrition?.source == .fitatuViaHealthKit
+                    ? "Fitatu via HealthKit"
+                    : "nutrition",
+                systemImage: "fork.knife",
+                accent: BioColor.consistency
+            )
+            .accessibilityIdentifier(AccessibilityID.healthNutritionMetric)
             if snapshot?.nutrition?.source == .fitatuViaHealthKit {
                 Text("Fitatu via HealthKit")
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(.tint.opacity(0.2), in: Capsule())
+                    .accessibilityHidden(true)
                     .accessibilityIdentifier(AccessibilityID.healthFitatuBadge)
             }
-            Text(formattedNutritionText)
-                .bold()
-                .accessibilityIdentifier(AccessibilityID.healthNutritionMetric)
         }
-        .font(.subheadline)
     }
 
     private var formattedHeartText: String {
@@ -118,27 +142,6 @@ struct HealthMetricsView: View {
         let rhrText = rhr.map { String(format: "%.0f bpm RHR", $0) } ?? "— RHR"
         let hrvText = hrv.map { String(format: "%.0f ms HRV", $0) } ?? "— HRV"
         return "\(rhrText) • \(hrvText)"
-    }
-
-    private var formattedNutritionText: String {
-        guard let nutrition = snapshot?.nutrition else {
-            return "—"
-        }
-        let kcal = nutrition.caloriesKcal
-        let protein = Int(nutrition.proteinGrams.rounded())
-        let carbs = Int(nutrition.carbsGrams.rounded())
-        let fat = Int(nutrition.fatGrams.rounded())
-        return "\(kcal) kcal • \(protein)g P • \(carbs)g C • \(fat)g F"
-    }
-
-    private func metricRow(label: String, value: String) -> some View {
-        HStack {
-            Text(label).foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-                .bold()
-        }
-        .font(.subheadline)
     }
 }
 

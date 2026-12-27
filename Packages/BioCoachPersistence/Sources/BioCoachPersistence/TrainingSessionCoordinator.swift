@@ -87,6 +87,7 @@ public final class TrainingSessionCoordinator {
             applying: chosen
         )
         applyLearnedMachineDefault()
+        state.finishedPlannedSession = nil
         state.finishedSession = nil
         state.recommendation = nil
         state.isSuggestionKept = false
@@ -95,5 +96,39 @@ public final class TrainingSessionCoordinator {
         state.refreshNotice = nil
     }
 
-    // Keeps captured sets and proposes the highest-priority unfinished work that fits.
+    public func startPlannedWorkout(
+        day: MesocycleDay,
+        context: PlannedMesocycleSession,
+        isMinimumViableSession: Bool,
+        isGymVisit: Bool = true,
+        weeklyCompletedSets: [MuscleGroup: Double] = [:],
+        remainingDays: [MesocycleDay] = []
+    ) {
+        guard !state.draft.isActive else { return }
+        startWorkout(isMinimumViableSession: isMinimumViableSession, isGymVisit: isGymVisit)
+        guard state.draft.isActive else { return }
+        state.draft.start(
+            plannedDay: day,
+            context: context,
+            isMinimumViableSession: isMinimumViableSession,
+            isGymVisit: state.draft.isGymVisit,
+            weeklyCompletedSets: weeklyCompletedSets,
+            remainingDays: remainingDays
+        )
+        applyLearnedMachineDefault()
+    }
+
+    public func selectCatalogExercise(_ definition: ExerciseDefinition) {
+        guard state.draft.isActive, !state.isSaving else { return }
+        state.draft.selectCatalogExercise(definition)
+        if state.draft.editingSetID == nil {
+            applyLearnedMachineDefault()
+        }
+    }
+
+    public func applyPlannedSlot(_ slot: PlannedExerciseSlot) {
+        guard state.draft.isActive, !state.isSaving, state.draft.editingSetID == nil else { return }
+        state.draft.applyPlannedSlot(slot)
+        applyLearnedMachineDefault()
+    }
 }

@@ -101,6 +101,13 @@ private struct SetFormView: View {
             )
             .accessibilityIdentifier("biocoach.watch.rir")
 
+            Picker("Technique", selection: $model.form.technique) {
+                ForEach(SetTechnique.allCases) { item in
+                    Text(item.displayName).tag(item)
+                }
+            }
+            .accessibilityIdentifier("biocoach.watch.technique")
+
             RatingRow(
                 title: "MMC",
                 value: model.form.mindMuscleConnection,

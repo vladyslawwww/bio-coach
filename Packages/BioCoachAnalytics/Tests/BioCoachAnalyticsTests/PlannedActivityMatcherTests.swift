@@ -143,4 +143,51 @@ struct PlannedActivityMatcherTests {
             0
         ))
     }
+
+    @Test func ambiguousPlanIDsHaveStableOrder() {
+        let first = plan(1, kind: .walk, id: 1)
+        let second = plan(1, kind: .walk, id: 2)
+        let matches = matcher.resolve(plans: [second, first], activities: [imported(10, kind: .walk)])
+        #expect(matches.map(\.outcome) == [
+            .needsReview(candidatePlanIDs: [first.id, second.id], reason: .ambiguousPlan),
+        ])
+    }
+
+    @Test func activityStartingAtPlanEndIsOutsideThePlan() {
+        let scheduled = plan(1, kind: .walk)
+        let activity = ImportedActivity(
+            id: identifier("10000000-0000-0000-0000-%012d", 92),
+            activityKind: .walk,
+            startedAt: scheduled.endDate,
+            durationMinutes: 60,
+            source: .appleHealth,
+            isBioCoachOwned: false
+        )
+        let matches = matcher.resolve(plans: [scheduled], activities: [activity])
+        #expect(matches.allSatisfy { $0.outcome != .matched(planID: scheduled.id) })
+    }
+
+    @Test func nonAppleHealthOverlapDoesNotMakeAppleHealthWalkAmbiguous() {
+        let walkPlan = plan(1, kind: .walk)
+        let healthWalk = imported(20, kind: .walk)
+        let manualWalk = ImportedActivity(
+            id: identifier("10000000-0000-0000-0000-%012d", 21),
+            activityKind: .walk,
+            startedAt: date(1) + 60,
+            durationMinutes: 60,
+            source: .manualEntry,
+            isBioCoachOwned: false
+        )
+        let matches = matcher.resolve(plans: [walkPlan], activities: [healthWalk, manualWalk])
+        #expect(matches.first { $0.activityID == healthWalk.id }?.outcome == .matched(planID: walkPlan.id))
+
+        let competingHealthWalk = imported(22, kind: .walk)
+        let competingMatches = matcher.resolve(
+            plans: [walkPlan],
+            activities: [healthWalk, competingHealthWalk]
+        )
+        #expect(competingMatches.allSatisfy {
+            $0.outcome == .needsReview(candidatePlanIDs: [walkPlan.id], reason: .ambiguousPlan)
+        })
+    }
 }

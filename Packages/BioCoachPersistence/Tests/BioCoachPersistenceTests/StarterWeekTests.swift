@@ -45,6 +45,32 @@ struct StarterWeekTests {
         try FileManager.default.removeItem(at: directory)
     }
 
+    @Test("Duration minutes in schedule text are not parsed as weekly session count")
+    func ignoresDurationMinutesWhenCountingSessions() throws {
+        let shortSessions = try StarterWeekGenerator().generate(answers: answers(
+            goals: "Energy & consistency",
+            schedule: "Short 20-min sessions",
+            equipment: "Dumbbells at home",
+            constraints: "Busy workdays"
+        ))
+        let decimalHours = try StarterWeekGenerator().generate(answers: answers(
+            goals: "Build strength",
+            schedule: "1.5 hours, 3 days per week",
+            equipment: "Commercial gym",
+            constraints: "Busy workdays"
+        ))
+        let minuteRange = try StarterWeekGenerator().generate(answers: answers(
+            goals: "Build strength",
+            schedule: "45\u{2013}60 minutes, 3 days per week",
+            equipment: "Commercial gym",
+            constraints: "Busy workdays"
+        ))
+
+        #expect(shortSessions.sessions.count == 2)
+        #expect(decimalHours.sessions.count == 3)
+        #expect(minuteRange.sessions.count == 3)
+    }
+
     private func answers(
         goals: String,
         schedule: String,

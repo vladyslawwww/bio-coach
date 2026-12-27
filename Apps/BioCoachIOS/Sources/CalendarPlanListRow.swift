@@ -18,40 +18,24 @@ struct CalendarPlanListRow: View {
             Text(plan.startDate, format: .dateTime)
             Text(planSubtitle).foregroundStyle(.secondary)
             overlapMessage
-        }
-        customCommitmentAction
-        overlapAction
-        minimumSessionAction
-        recoveryAction
-        Button("Move +30 min") {
-            Task { await planner.reschedule(plan, by: 1800) }
-        }
-        .accessibilityIdentifier("biocoach.customCommitment.reschedule")
-        Button("Delete plan", role: .destructive) { Task { await planner.delete(plan) } }
+            customCommitmentAction
+            overlapAction
+            minimumSessionAction
+            recoveryAction
+            Button("Move +30 min") {
+                Task { await planner.reschedule(plan, by: 1800) }
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("biocoach.customCommitment.reschedule")
+            Button("Delete plan", role: .destructive) {
+                Task { await planner.delete(plan) }
+            }
+            .buttonStyle(.borderless)
             .accessibilityIdentifier(AccessibilityID.calendarDelete)
-    }
-
-    @ViewBuilder
-    private var planTitle: some View {
-        switch plan.activityKind {
-        case .walk:
-            Text(plan.activityKind.displayTitle).font(.headline)
-                .accessibilityIdentifier(AccessibilityID.calendarPlannedWalk)
-        case .standingBreak:
-            Text(plan.activityKind.displayTitle).font(.headline)
-                .accessibilityIdentifier(AccessibilityID.calendarPlannedStandingBreak)
-        case .gym, .conditioning, .minimumViableSession:
-            Text(plan.activityKind.displayTitle).font(.headline)
-                .accessibilityIdentifier("biocoach.calendar.plannedActivity")
-        case .custom:
-            Text(plan.customTitle ?? "Custom commitment").font(.headline)
-                .accessibilityIdentifier("biocoach.customCommitment.occurrence")
         }
-    }
-
-    private var planSubtitle: String {
-        let base = "\(plan.durationMinutes) min"
-        return plan.calendarEventId == nil ? "\(base) · Local" : "\(base) · Calendar event"
+        .padding(BioSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bioCardChrome(radius: BioRadius.card, tint: planTint)
     }
 
     private var overlapMessage: some View {
@@ -69,6 +53,7 @@ struct CalendarPlanListRow: View {
                     .accessibilityIdentifier("biocoach.customCommitment.confirmed")
             } else {
                 Button("Confirm complete", action: confirm)
+                    .buttonStyle(.borderless)
                     .accessibilityIdentifier("biocoach.customCommitment.confirm")
             }
         }
@@ -80,6 +65,7 @@ struct CalendarPlanListRow: View {
             Button("Find an alternative in this window") {
                 Task { await planner.findAlternative(for: plan, in: availability) }
             }
+            .buttonStyle(.borderless)
             .accessibilityIdentifier(AccessibilityID.calendarOverlapAlternative)
         }
     }
@@ -90,6 +76,7 @@ struct CalendarPlanListRow: View {
             Button("Convert to 15-min MVS") {
                 Task { await planner.convertToMVS(plan) }
             }
+            .buttonStyle(.borderless)
         }
     }
 
@@ -110,6 +97,7 @@ struct CalendarPlanListRow: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
+            .buttonStyle(.borderless)
             .accessibilityIdentifier(AccessibilityID.calendarRecovery)
         }
     }
@@ -137,12 +125,15 @@ struct CalendarPlanListRow: View {
         switch alternative.kind {
         case .shorter:
             Button(recoveryTitle(alternative), action: action)
+                .buttonStyle(.borderless)
                 .accessibilityIdentifier(AccessibilityID.calendarRecoveryShorter)
         case .later:
             Button(recoveryTitle(alternative), action: action)
+                .buttonStyle(.borderless)
                 .accessibilityIdentifier(AccessibilityID.calendarRecoveryLater)
         case .rest:
             Button(recoveryTitle(alternative), action: action)
+                .buttonStyle(.borderless)
                 .accessibilityIdentifier(AccessibilityID.calendarRecoveryRest)
         }
     }
@@ -160,7 +151,7 @@ struct CalendarPlanListRow: View {
     }
 }
 
-private extension PlannedActivityKind {
+extension PlannedActivityKind {
     var displayTitle: String {
         switch self {
         case .gym: "Gym"

@@ -7,6 +7,7 @@ import SwiftUI
 extension ContentView {
     private var widgetLifecycleContent: some View {
         tabView
+            .environment(\.bioSensorySafe, sensorySafeMode)
             .onOpenURL(perform: openTodayWidgetLink)
             .task {
                 await health.loadOnAppear()

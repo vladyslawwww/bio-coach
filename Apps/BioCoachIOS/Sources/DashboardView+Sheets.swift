@@ -13,7 +13,9 @@ extension DashboardView {
                 findings: findings,
                 snapshots: snapshots,
                 plans: activityPlans,
-                strengthScore: scores?.strength ?? 0
+                strengthScore: scores?.strength ?? 0,
+                selectedPillar: selectedPillar,
+                scores: scores
             )
         case .coach:
             DailyCoachView(

@@ -180,6 +180,8 @@ struct PublicDirectoryReaderTests {
         let blockedAddresses = [
             "127.0.0.1",
             "169.254.1.2",
+            "172.16.0.1",
+            "172.31.255.254",
             "192.168.1.4",
             "203.0.113.10",
             "::1",

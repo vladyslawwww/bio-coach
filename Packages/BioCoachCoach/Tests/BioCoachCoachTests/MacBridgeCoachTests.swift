@@ -114,6 +114,33 @@ struct MacBridgeCoachTests {
         ))
     }
 
+    @Test("AC-3 accepts a valid JSON response at the 16 KiB limit and rejects larger payloads")
+    func responseSizeLimitBoundary() async throws {
+        let encoded = try JSONEncoder().encode(Self.suggestion)
+        let limit = 16384
+        let exactBody = encoded + Data(repeating: 0x20, count: limit - encoded.count)
+        let exactCoach = MacBridgeCoach(
+            secrets: CoachTestSecretStore(),
+            transport: BridgeTransport(rawBody: exactBody)
+        )
+        try await exactCoach.pair(endpoint: "https://first.example.com", token: Self.firstToken)
+        #expect(
+            await exactCoach.suggestion(for: context, local: local, shareScoreBands: true)
+                == .suggestion(Self.suggestion)
+        )
+
+        let oversizedBody = exactBody + Data([0x20])
+        let oversizedCoach = MacBridgeCoach(
+            secrets: CoachTestSecretStore(),
+            transport: BridgeTransport(rawBody: oversizedBody)
+        )
+        try await oversizedCoach.pair(endpoint: "https://first.example.com", token: Self.firstToken)
+        #expect(
+            await oversizedCoach.suggestion(for: context, local: local, shareScoreBands: true)
+                == .local(local, .unavailable)
+        )
+    }
+
     enum Failure: CaseIterable {
         case unauthorized, forbidden, network, timeout, bridgeError, invalidBrief
     }
@@ -153,9 +180,11 @@ struct MacBridgeCoachTests {
         private(set) var request: URLRequest?
 
         private let failure: Failure?
+        private let rawBody: Data?
 
-        init(failure: Failure? = nil) {
+        init(failure: Failure? = nil, rawBody: Data? = nil) {
             self.failure = failure
+            self.rawBody = rawBody
         }
 
         func send(_ request: URLRequest) throws -> (body: Data, statusCode: Int) {
@@ -165,6 +194,9 @@ struct MacBridgeCoachTests {
             guard authorized else { return (Data(), 401) }
             if request.url?.path == "/pair" {
                 return (Data(), 204)
+            }
+            if let rawBody {
+                return (rawBody, 200)
             }
             switch failure {
             case .unauthorized: return (Data(), 401)

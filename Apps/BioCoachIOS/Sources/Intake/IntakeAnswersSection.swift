@@ -14,11 +14,15 @@ struct IntakeAnswersSection: View {
 
     var body: some View {
         if !answeredQuestions.isEmpty {
-            Section("Your answers") {
+            VStack(alignment: .leading, spacing: BioSpacing.sm) {
+                Text("Your answers")
+                    .font(.headline)
                 ForEach(answeredQuestions) { question in
                     answerButton(for: question)
                 }
             }
+            .padding(BioSpacing.md)
+            .bioCardChrome()
         }
     }
 

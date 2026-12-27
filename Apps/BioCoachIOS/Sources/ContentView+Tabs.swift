@@ -11,9 +11,14 @@ extension ContentView {
             todayDashboard
                 .tabItem { Label("Today", systemImage: "gauge") }
                 .tag(0)
-            HealthView(store: health, workouts: workouts, showsCheckIn: $showsCheckIn)
-                .tabItem { Label("Health", systemImage: "heart") }
-                .tag(1)
+            HealthView(
+                store: health,
+                workouts: workouts,
+                historySnapshots: snapshots,
+                showsCheckIn: $showsCheckIn
+            )
+            .tabItem { Label("Health", systemImage: "heart") }
+            .tag(1)
             TrainingView(
                 store: trainingStore,
                 starterRecommendation: starterWeek?.nextSession?.recommendation,
@@ -55,6 +60,7 @@ extension ContentView {
             .tabItem { Label("Plan", systemImage: "calendar") }
             .tag(3)
         }
+        .tint(BioColor.strength)
     }
 
     var todayDashboard: some View {

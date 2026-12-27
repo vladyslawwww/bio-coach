@@ -55,7 +55,7 @@ struct StarterWeekSection: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            .bioCardChrome()
         }
     }
 }

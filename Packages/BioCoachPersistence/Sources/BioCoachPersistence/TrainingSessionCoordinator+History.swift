@@ -124,6 +124,7 @@ extension TrainingSessionCoordinator {
         state.isSuggestionKept = false
         state.isOverriding = false
         syncOverrideDefaults()
+        state.finishedPlannedSession = state.draft.plannedSession
         state.finishedSession = session
         state.draft.discard()
         state.validationMessage = nil

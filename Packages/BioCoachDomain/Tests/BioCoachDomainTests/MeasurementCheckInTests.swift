@@ -71,4 +71,21 @@ struct MeasurementCheckInTests {
             try snapshot.select(UUID(), for: checkInID, kind: .weight)
         }
     }
+
+    @Test func zeroBodyMassIsInvalid() {
+        #expect(throws: DomainValidationError.invalidBodyMeasurement) {
+            try BodyMassSample(
+                id: UUID(),
+                weightKg: 0,
+                recordedAt: Date(timeIntervalSince1970: 0),
+                source: .appleHealth
+            )
+        }
+    }
+
+    @Test func measurementUnitsMatchTheirKinds() {
+        #expect(BodyMeasurementKind.weight.unit == "kg")
+        #expect(BodyMeasurementKind.waist.unit == "cm")
+        #expect(BodyMeasurementKind.hip.unit == "cm")
+    }
 }

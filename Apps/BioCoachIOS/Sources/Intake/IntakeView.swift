@@ -3,14 +3,14 @@ import SwiftUI
 
 struct IntakeView: View {
     @State private var draft: IntakeDraft
-    @State private var selectedQuestion: IntakeQuestion?
-    @State private var answerText = ""
-    @State private var saveFailed = false
-    @Binding private var continuationFailed: Bool
+    @State var selectedQuestion: IntakeQuestion?
+    @State var answerText = ""
+    @State var saveFailed = false
+    @Binding var continuationFailed: Bool
     private let profileID: String
     private let store: IntakeDraftStore
-    private let isOffline: Bool
-    private let unavailableInsightsMessage: String?
+    let isOffline: Bool
+    let unavailableInsightsMessage: String?
     private let onContinue: (IntakeDraft) -> Void
 
     init(
@@ -31,69 +31,26 @@ struct IntakeView: View {
         self.onContinue = onContinue
     }
 
-    private var activeQuestion: IntakeQuestion? {
+    var activeQuestion: IntakeQuestion? {
         selectedQuestion ?? draft.nextUnansweredQuestion
     }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Text("Getting to know you")
-                        .font(.title2)
-                        .accessibilityIdentifier(AccessibilityID.intakeTitle)
+            ScrollView {
+                VStack(alignment: .leading, spacing: BioSpacing.lg) {
+                    intakeHeaderAndBanners
+                    currentStep
+                    IntakeAnswersSection(draft: draft, onEdit: edit)
                 }
-                if isOffline {
-                    Section {
-                        Label("Saved locally while offline", systemImage: "iphone.and.arrow.right.outward")
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier(AccessibilityID.intakeOfflineStatus)
-                    }
-                }
-                if let unavailableInsightsMessage {
-                    Section {
-                        Label("Some insights are unavailable", systemImage: "info.circle")
-                            .font(.headline)
-                            .accessibilityIdentifier(AccessibilityID.intakeUnavailableInsights)
-                        Text(unavailableInsightsMessage)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                currentStep
-                IntakeAnswersSection(draft: draft, onEdit: edit)
+                .frame(maxWidth: 560, alignment: .leading)
+                .padding()
+                .frame(maxWidth: .infinity)
             }
-            .navigationTitle("Getting to know you")
+            .bioCanvasBackground()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
             .onAppear(perform: prepareAnswer)
-        }
-    }
-
-    @ViewBuilder
-    private var currentStep: some View {
-        if let question = activeQuestion {
-            IntakeQuestionSection(
-                question: question,
-                isEditing: selectedQuestion != nil,
-                saveFailed: saveFailed,
-                answerText: $answerText
-            ) {
-                save(question)
-            }
-        } else {
-            completionSection
-        }
-    }
-
-    private var completionSection: some View {
-        Section {
-            Label("Your intake is saved", systemImage: "checkmark.circle")
-                .font(.headline)
-                .accessibilityIdentifier(AccessibilityID.intakeCompletedTitle)
-            Text("You can review or change any answer before continuing.")
-                .foregroundStyle(.secondary)
-            Button("Continue to Today", action: complete)
-                .accessibilityIdentifier(AccessibilityID.intakeContinueButton)
-            Text(saveFailed || continuationFailed ? "Could not save your starter week. Please try again." :
-                "")
         }
     }
 
@@ -103,7 +60,7 @@ struct IntakeView: View {
         saveFailed = false
     }
 
-    private func complete() {
+    func complete() {
         onContinue(draft)
     }
 
@@ -115,7 +72,7 @@ struct IntakeView: View {
         answerText = draft.answer(for: question) ?? ""
     }
 
-    private func save(_ question: IntakeQuestion) {
+    func save(_ question: IntakeQuestion) {
         Task {
             do {
                 try await store.save(answerText, for: question, profileID: profileID)

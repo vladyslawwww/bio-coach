@@ -28,7 +28,7 @@ struct RecoveryReminderActionsSection: View {
                 }
             }
             .padding()
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            .bioCardChrome()
             .accessibilityIdentifier(AccessibilityID.todayRecoveryActions)
         }
     }

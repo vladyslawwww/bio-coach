@@ -22,7 +22,15 @@ struct DashboardView: View {
     let onQuickCheckIn: () -> Void
 
     @State var activeSheet: DashboardSheet?
+    @State var selectedPillar: BioPillar?
     @State var lowEnergyQuestionAnswered = false
+    @State var weeklyReviewExpanded = true
+    @State var coachingExpanded = false
+    @State var planChangesExpanded = false
+    @State var weeklyReviewTracker = WeeklyReviewAmendmentTracker()
+    @AppStorage("biocoach.weeklyReview.updatedID") var persistedWeeklyReviewUpdatedID = ""
+    @AppStorage(SensorySafePreference.storageKey) var sensorySafeMode = false
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @EnvironmentObject var trialController: CoachingTrialController
 
     enum DashboardSheet: String, Identifiable {
@@ -35,78 +43,41 @@ struct DashboardView: View {
         }
     }
 
+    var isWeeklyReviewAmended: Bool {
+        let reviewID = WeeklyReviewAmendmentTracker.reviewID(
+            for: snapshots,
+            calendar: .current
+        )
+        return weeklyReviewTracker.isAmended(
+            reviewID: reviewID,
+            persistedUpdatedReviewID: persistedWeeklyReviewUpdatedID
+        )
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("Bio-Coach")
-                        .font(.largeTitle.bold())
-                        .accessibilityIdentifier(AccessibilityID.rootTitle)
-                    if let banner = scenario.bannerMessage {
-                        Text(banner)
-                            .font(.callout)
-                            .padding(12)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-                            .accessibilityIdentifier(AccessibilityID.statusBanner)
-                    }
-                    actionControls
-                    if shouldAskLowEnergyQuestion {
-                        lowEnergyQuestion
-                    }
-                    wellnessQuickActions
-                    RecoveryReminderActionsSection(presentation: recoveryActions)
-                    WeeklyReviewSection(
-                        snapshots: snapshots,
-                        plans: activityPlans,
-                        planChanges: planChanges,
-                        matches: activityMatches,
-                        starterWeek: starterWeek
-                    ) { selectedTab = 3 }
-                    if !todayPlans.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Today's plan").font(.headline)
-                            ForEach(todayPlans) { plan in
-                                todayPlanText(plan)
-                            }
-                            Button("View plan") { selectedTab = 3 }
-                                .accessibilityIdentifier(AccessibilityID.todayOpenPlan)
-                        }
-                        .padding()
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    if !planChanges.isEmpty {
-                        ActivityPlanChangeSummary(
-                            changes: planChanges,
-                            canUndoLatest: canUndoPlanChange,
-                            onUndo: onUndoPlanChange
-                        )
-                        .padding()
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    if let starterWeek {
-                        StarterWeekSection(week: starterWeek) { selectedTab = 2 }
-                    }
-                    Button("Strength Training") { selectedTab = 2 }
-                        .accessibilityIdentifier(AccessibilityID.trainingLink)
-                    Button("Plan an Activity") { selectedTab = 3 }
-                        .accessibilityIdentifier(AccessibilityID.calendarLink)
-                    Button("Daily Coach") { activeSheet = .coach }
-                        .accessibilityIdentifier(AccessibilityID.coachButton)
-                    CoachingTrialPanel(
-                        controller: trialController,
-                        findings: findings,
-                        weekdayOverride: scenario == .midweekPattern ? 4 : nil
-                    )
-                    DashboardScoreView(scores: scores, showsSampleData: scenario != .empty) {
-                        activeSheet = .insights
-                    }
-                }
-                .frame(maxWidth: 560, alignment: .leading)
-                .padding()
-                .frame(maxWidth: .infinity)
+                dashboardContent
             }
+            .bioCanvasBackground()
             .sheet(item: $activeSheet, content: sheetContent)
             .task { await wellnessStore.refresh() }
+            .onAppear {
+                weeklyReviewTracker.syncBaseline(
+                    snapshots: snapshots,
+                    plans: activityPlans
+                )
+            }
+            .onChange(of: snapshots) { _, updated in
+                let amended = weeklyReviewTracker.handleUpdatedSnapshots(
+                    updated,
+                    plans: activityPlans,
+                    persistedUpdatedReviewID: &persistedWeeklyReviewUpdatedID
+                )
+                if amended {
+                    weeklyReviewExpanded = true
+                }
+            }
         }
     }
 }

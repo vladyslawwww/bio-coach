@@ -10,6 +10,8 @@ struct WeeklyReviewSection: View {
     let planChanges: [ActivityPlanChange]
     var matches: [ActivityMatch] = []
     let starterWeek: StarterWeek?
+    var externalIsAmended = false
+    var observesSnapshots = true
     let openPlan: () -> Void
 
     @State var baselineSnapshots: [DailyHealthSnapshot]?
@@ -21,7 +23,7 @@ struct WeeklyReviewSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Weekly review").font(.headline)
-            if isAmended {
+            if isAmended || externalIsAmended {
                 Text("Updated after late Fitatu evidence.")
                     .font(.footnote.bold())
             }
@@ -96,13 +98,17 @@ struct WeeklyReviewSection: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        .bioCardChrome()
         .accessibilityIdentifier(AccessibilityID.weeklyReview)
         .onAppear {
+            guard observesSnapshots else { return }
             baselineSnapshots = snapshots
             previousRecommendation = action
         }
-        .onChange(of: snapshots) { _, updated in handleUpdatedReviewSnapshots(updated) }
+        .onChange(of: snapshots) { _, updated in
+            guard observesSnapshots else { return }
+            handleUpdatedReviewSnapshots(updated)
+        }
     }
 }
 

@@ -74,17 +74,12 @@ struct TrainingHistoricalSetEditorView: View {
 
     private func save() {
         do {
-            let revised = try ExerciseSetLog(
-                id: original.id,
+            let revised = try original.revising(
                 exerciseName: exerciseName,
-                exerciseID: original.exerciseID,
-                machineID: original.machineID,
-                venueID: original.venueID,
                 loadKg: loadKg,
                 reps: reps,
                 rir: rir,
-                mindMuscleConnection: mmc,
-                perceivedTension: tension
+                ratings: (mmc, tension)
             )
             Task {
                 if await store.editHistoricalSet(sessionID: sessionID, set: revised) {

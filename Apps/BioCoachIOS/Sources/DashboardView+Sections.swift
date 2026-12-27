@@ -5,36 +5,105 @@ import SwiftUI
 
 extension DashboardView {
     var wellnessQuickActions: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Water & supplements").font(.headline)
-            HStack {
-                Button("Log water") {
-                    if wellnessStore.snapshot.waterRoutine == nil {
-                        activeSheet = .wellness
-                    } else {
-                        Task { await wellnessStore.logWater(at: Date()) }
-                    }
+        BioSurfaceCard {
+            HStack(spacing: BioSpacing.xs) {
+                Image(systemName: "drop.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .bioIconBadge(color: BioColor.longevity, size: 30)
+                Text("Water & supplements")
+                    .font(.headline)
+            }
+            HStack(spacing: BioSpacing.sm) {
+                Button(action: logWaterAction) {
+                    Label("Log water", systemImage: "drop.fill")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.longevity))
                 .accessibilityIdentifier(AccessibilityID.wellnessWaterQuickLog)
-                Button("Log supplement") {
-                    if wellnessStore.snapshot.activeSupplementSchedule == nil {
-                        activeSheet = .wellness
-                    } else {
-                        Task { await wellnessStore.logSupplement(at: Date()) }
-                    }
+                Button(action: logSupplementAction) {
+                    Label("Supplement", systemImage: "capsule.fill")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(BioSecondaryButtonStyle(accent: BioColor.physique))
                 .accessibilityIdentifier(AccessibilityID.wellnessSupplementQuickLog)
             }
             Button("Edit water & supplement routines") { activeSheet = .wellness }
+                .font(.subheadline)
                 .accessibilityIdentifier(AccessibilityID.wellnessEditRoutines)
             if let status = wellnessStore.status {
                 Text(status).font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .padding()
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    var glanceTileGrid: some View {
+        let columns = dynamicTypeSize.isAccessibilitySize
+            ? [GridItem(.flexible())]
+            : [
+                GridItem(.flexible(), spacing: BioSpacing.sm),
+                GridItem(.flexible(), spacing: BioSpacing.sm),
+            ]
+        return LazyVGrid(columns: columns, spacing: BioSpacing.sm) {
+            Button(action: logWaterAction) {
+                BioMetricTile(
+                    title: "Hydration",
+                    value: wellnessStore.snapshot.waterRoutine == nil ? "Not set" : "Ready",
+                    subtitle: wellnessStore.snapshot.waterRoutine == nil
+                        ? "Set bottle size"
+                        : "Tap to log water",
+                    systemImage: "drop.fill",
+                    accent: BioColor.longevity
+                )
+            }
+            .buttonStyle(.plain)
+            Button(action: logSupplementAction) {
+                BioMetricTile(
+                    title: "Supplements",
+                    value: wellnessStore.snapshot.activeSupplementSchedule == nil ? "Not set" : "Ready",
+                    subtitle: wellnessStore.snapshot.activeSupplementSchedule == nil
+                        ? "Add schedule"
+                        : "Tap to log dose",
+                    systemImage: "capsule.fill",
+                    accent: BioColor.physique
+                )
+            }
+            .buttonStyle(.plain)
+            Button { selectedTab = 3 } label: {
+                BioMetricTile(
+                    title: "Next plan",
+                    value: todayPlans.first.map(\.activityKind.dashboardTitle) ?? "Open day",
+                    subtitle: todayPlans.first.map(todayPlanLabel) ?? "Schedule a block",
+                    systemImage: "calendar",
+                    accent: BioColor.strength
+                )
+            }
+            .buttonStyle(.plain)
+            Button { selectedTab = 1 } label: {
+                BioMetricTile(
+                    title: "Recovery",
+                    value: recoveryActions.actions
+                        .isEmpty ? "Steady" : "\(recoveryActions.actions.count) cue",
+                    subtitle: recoveryActions.actions.isEmpty ? "No pending cues" : "Open recovery cue",
+                    systemImage: "moon.zzz.fill",
+                    accent: BioColor.readiness
+                )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func logWaterAction() {
+        if wellnessStore.snapshot.waterRoutine == nil {
+            activeSheet = .wellness
+        } else {
+            Task { await wellnessStore.logWater(at: Date()) }
+        }
+    }
+
+    private func logSupplementAction() {
+        if wellnessStore.snapshot.activeSupplementSchedule == nil {
+            activeSheet = .wellness
+        } else {
+            Task { await wellnessStore.logSupplement(at: Date()) }
+        }
     }
 
     var shouldAskLowEnergyQuestion: Bool {
@@ -53,7 +122,7 @@ extension DashboardView {
     }
 
     var lowEnergyQuestion: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        BioSurfaceCard(tint: BioColor.readiness) {
             Text("Does your energy make today's planned training feel uncertain?")
                 .font(.headline)
                 .accessibilityIdentifier(AccessibilityID.todayLowEnergyQuestion)
@@ -61,14 +130,14 @@ extension DashboardView {
                 lowEnergyQuestionAnswered = true
                 selectedTab = 2
             }
+            .buttonStyle(.borderedProminent)
             .accessibilityIdentifier(AccessibilityID.todayReviewTrainingPlan)
             Button("No, keep it as planned") {
                 lowEnergyQuestionAnswered = true
             }
+            .buttonStyle(.bordered)
             .accessibilityIdentifier(AccessibilityID.todayKeepTrainingPlan)
         }
-        .padding()
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
     }
 
     func todayPlanLabel(_ plan: PlannedActivityBlock) -> String {
@@ -100,23 +169,28 @@ extension DashboardView {
     @ViewBuilder
     var actionControls: some View {
         if scenario == .error {
-            Button("Retry Sync") {
+            Button {
                 scenario = .populated
+            } label: {
+                Label("Retry Sync", systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.physique))
             .accessibilityIdentifier(AccessibilityID.retryButton)
         } else if hasSavedCheckIn {
-            Text("Checked in today")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            Button("Edit Check-In", action: onQuickCheckIn)
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AccessibilityID.quickLogButton)
+            Label("Checked in today", systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(BioColor.longevity)
+            Button(action: onQuickCheckIn) {
+                Label("Edit Check-In", systemImage: "slider.horizontal.3")
+            }
+            .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.longevity))
+            .accessibilityIdentifier(AccessibilityID.quickLogButton)
         } else {
-            Button("Quick Check-In", action: onQuickCheckIn)
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier(AccessibilityID.quickLogButton)
+            Button(action: onQuickCheckIn) {
+                Label("Quick Check-In", systemImage: "sun.max.fill")
+            }
+            .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.physique))
+            .accessibilityIdentifier(AccessibilityID.quickLogButton)
         }
     }
 }

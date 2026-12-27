@@ -56,4 +56,12 @@ struct ConditioningScheduleTests {
         #expect(activityWins.reason.contains("higher priority"))
         #expect(liftWinsTie.winner == .plannedLift)
     }
+
+    @Test func conditioningUsesTheEarliestAvailableWindow() throws {
+        let goal = try ConditioningGoal(sessionsPerWeek: 1, durationMinutes: 30).approved()
+        let early = DateInterval(start: Date(timeIntervalSince1970: 10000), duration: 1800)
+        let late = DateInterval(start: early.end, duration: 1800)
+        #expect(ConditioningSchedulePlanner
+            .schedule(goal: goal, availability: [late, early], occupied: []) == [early])
+    }
 }

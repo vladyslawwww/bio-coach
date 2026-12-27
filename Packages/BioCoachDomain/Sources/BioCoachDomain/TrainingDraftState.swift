@@ -1,53 +1,5 @@
 public import Foundation
 
-/// Editable target values while overriding a next-session recommendation.
-public struct TrainingOverrideDraft: Codable, Equatable, Sendable {
-    public var loadKg: Double
-    public var reps: Int
-    public var sets: Int
-
-    public init(loadKg: Double = 0, reps: Int = 8, sets: Int = 3) {
-        self.loadKg = loadKg.isFinite ? max(0, loadKg) : 0
-        self.reps = max(1, reps)
-        self.sets = max(1, sets)
-    }
-}
-
-/// Removed set snapshot enabling deterministic one-tap undo before finishing a workout.
-public struct DeletedExerciseSet: Codable, Equatable, Sendable {
-    public let set: ExerciseSetLog
-    public let index: Int
-
-    public init(set: ExerciseSetLog, index: Int) {
-        self.set = set
-        self.index = max(0, index)
-    }
-}
-
-/// One unfinished exercise in the active session plan.
-public struct TrainingExercisePlan: Codable, Equatable, Sendable {
-    public let exerciseName: String
-    public let target: TrainingSetTarget
-    public let minutesPerSet: Int
-
-    public init(exerciseName: String, target: TrainingSetTarget, minutesPerSet: Int = 3) {
-        self.exerciseName = exerciseName.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.target = target
-        self.minutesPerSet = max(1, minutesPerSet)
-    }
-}
-
-/// A planned exercise portion that fits the remaining time.
-public struct TrainingExerciseRemainder: Codable, Equatable, Sendable {
-    public let exerciseName: String
-    public let sets: Int
-
-    public init(exerciseName: String, sets: Int) {
-        self.exerciseName = exerciseName
-        self.sets = max(0, sets)
-    }
-}
-
 /// Pure, deterministic state machine for an in-progress strength training workout draft.
 public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var isActive: Bool
@@ -69,16 +21,26 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var mindMuscleConnection: Int
     public var perceivedTension: Int
     public var activeTarget: TrainingSetTarget?
+    public var technique: SetTechnique
+    public var muscleGroup: MuscleGroup?
+    public var activeSlotID: String?
+    public var plannedSession: PlannedMesocycleSession?
+    public var plannedDay: MesocycleDay?
     public var isShortened: Bool
     public var remainingTimeMinutes: Int?
     public var revisedRemainder: [TrainingExerciseRemainder]
 
-    private enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey {
         case isActive, isMinimumViableSession, isGymVisit, venueID, confirmedEligibleMembershipIDs
         case sets, editingSetID, deletedSet
         case exerciseName, exerciseID, machineID, swapOriginMachineID, swapOriginExerciseID, loadKg, reps,
              rir,
              mindMuscleConnection, perceivedTension, activeTarget
+        case technique
+        case muscleGroup
+        case activeSlotID
+        case plannedSession
+        case plannedDay
         case isShortened, remainingTimeMinutes, revisedRemainder
     }
 
@@ -102,6 +64,11 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         mindMuscleConnection: Int = 3,
         perceivedTension: Int = 3,
         activeTarget: TrainingSetTarget? = nil,
+        technique: SetTechnique = .straight,
+        muscleGroup: MuscleGroup? = nil,
+        activeSlotID: String? = nil,
+        plannedSession: PlannedMesocycleSession? = nil,
+        plannedDay: MesocycleDay? = nil,
         isShortened: Bool = false,
         remainingTimeMinutes: Int? = nil,
         revisedRemainder: [TrainingExerciseRemainder] = []
@@ -125,45 +92,13 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         self.mindMuscleConnection = mindMuscleConnection
         self.perceivedTension = perceivedTension
         self.activeTarget = activeTarget
+        self.technique = technique
+        self.muscleGroup = muscleGroup
+        self.activeSlotID = activeSlotID
+        self.plannedSession = plannedSession
+        self.plannedDay = plannedDay
         self.isShortened = isShortened
         self.remainingTimeMinutes = remainingTimeMinutes.map { max(0, $0) }
         self.revisedRemainder = revisedRemainder
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        isActive = try container.decodeIfPresent(Bool.self, forKey: .isActive) ?? false
-        isMinimumViableSession = try container
-            .decodeIfPresent(Bool.self, forKey: .isMinimumViableSession) ?? false
-        isGymVisit = try container.decodeIfPresent(Bool.self, forKey: .isGymVisit) ?? true
-        venueID = try container.decodeIfPresent(String.self, forKey: .venueID)
-        confirmedEligibleMembershipIDs = try container.decodeIfPresent(
-            [String].self,
-            forKey: .confirmedEligibleMembershipIDs
-        ) ?? []
-        sets = try container.decodeIfPresent([ExerciseSetLog].self, forKey: .sets) ?? []
-        editingSetID = try container.decodeIfPresent(UUID.self, forKey: .editingSetID)
-        deletedSet = try container.decodeIfPresent(DeletedExerciseSet.self, forKey: .deletedSet)
-        exerciseName = try container.decodeIfPresent(String.self, forKey: .exerciseName) ?? "Back Squat"
-        exerciseID = try container.decodeIfPresent(String.self, forKey: .exerciseID)
-        machineID = try container.decodeIfPresent(String.self, forKey: .machineID)
-        swapOriginMachineID = try container.decodeIfPresent(String.self, forKey: .swapOriginMachineID)
-        swapOriginExerciseID = try container.decodeIfPresent(String.self, forKey: .swapOriginExerciseID)
-        loadKg = try container.decodeIfPresent(Double.self, forKey: .loadKg) ?? 60
-        reps = try container.decodeIfPresent(Int.self, forKey: .reps) ?? 8
-        rir = try container.decodeIfPresent(Int.self, forKey: .rir) ?? 2
-        mindMuscleConnection = try container.decodeIfPresent(Int.self, forKey: .mindMuscleConnection) ?? 3
-        perceivedTension = try container.decodeIfPresent(Int.self, forKey: .perceivedTension) ?? 3
-        activeTarget = try container.decodeIfPresent(TrainingSetTarget.self, forKey: .activeTarget)
-        isShortened = try container.decodeIfPresent(Bool.self, forKey: .isShortened) ?? false
-        remainingTimeMinutes = try container.decodeIfPresent(Int.self, forKey: .remainingTimeMinutes)
-        revisedRemainder = try container.decodeIfPresent(
-            [TrainingExerciseRemainder].self,
-            forKey: .revisedRemainder
-        ) ?? []
-    }
-
-    public var canUndoDelete: Bool {
-        deletedSet != nil
     }
 }

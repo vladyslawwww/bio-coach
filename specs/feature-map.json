@@ -48,6 +48,8 @@
         "biocoach.root.strength",
         "biocoach.root.consistency",
         "biocoach.root.readiness",
+        "biocoach.settings.sensorySafeMode",
+        "biocoach.today.minimumViableSession",
         "biocoach.root.trainingLink",
         "biocoach.root.calendarLink",
         "biocoach.today.plannedActivity",
@@ -1150,7 +1152,26 @@
         "biocoach.training.concernPainOption",
         "biocoach.training.concernIllnessOption",
         "biocoach.training.concernConfirmChoice",
-        "biocoach.training.concernCancelChoice"
+        "biocoach.training.concernCancelChoice",
+        "biocoach.training.mesoCard",
+        "biocoach.training.mesoBuilderButton",
+        "biocoach.training.volumeLandmarksButton",
+        "biocoach.training.startPlannedButton",
+        "biocoach.training.advanceWeekButton",
+        "biocoach.training.mesoSaveButton",
+        "biocoach.training.mesoCancelButton",
+        "biocoach.training.mesoClearButton",
+        "biocoach.training.volumeDoneButton",
+        "biocoach.training.exercisePickerButton",
+        "biocoach.training.exerciseSelectButton",
+        "biocoach.training.exerciseCancelButton",
+        "biocoach.training.plateCalcButton",
+        "biocoach.training.plateCalcDoneButton",
+        "biocoach.training.techniquePicker",
+        "biocoach.training.pumpStepper",
+        "biocoach.training.jointPainStepper",
+        "biocoach.training.workloadStepper",
+        "biocoach.training.mesoRestartButton"
       ],
       "interactiveIDs": [
         "biocoach.training.startButton",
@@ -1215,7 +1236,21 @@
         "biocoach.training.concernPainOption",
         "biocoach.training.concernIllnessOption",
         "biocoach.training.concernConfirmChoice",
-        "biocoach.training.concernCancelChoice"
+        "biocoach.training.concernCancelChoice",
+        "biocoach.training.mesoBuilderButton",
+        "biocoach.training.volumeLandmarksButton",
+        "biocoach.training.startPlannedButton",
+        "biocoach.training.advanceWeekButton",
+        "biocoach.training.mesoSaveButton",
+        "biocoach.training.mesoCancelButton",
+        "biocoach.training.mesoClearButton",
+        "biocoach.training.volumeDoneButton",
+        "biocoach.training.exercisePickerButton",
+        "biocoach.training.exerciseSelectButton",
+        "biocoach.training.exerciseCancelButton",
+        "biocoach.training.plateCalcButton",
+        "biocoach.training.plateCalcDoneButton",
+        "biocoach.training.mesoRestartButton"
       ],
       "states": [
         {
@@ -1230,7 +1265,10 @@
             "biocoach.training.usePrescriptionButton",
             "biocoach.training.startButton",
             "biocoach.training.startMVSButton",
-            "biocoach.training.venuePreferencesLink"
+            "biocoach.training.venuePreferencesLink",
+            "biocoach.training.mesoCard",
+            "biocoach.training.mesoBuilderButton",
+            "biocoach.training.volumeLandmarksButton"
           ],
           "expectation": "No workout in progress and no history. Full workout and MVS quick starts are one tap away."
         },
@@ -1356,7 +1394,10 @@
             "biocoach.training.logSetButton",
             "biocoach.training.discardButton",
             "biocoach.training.restRemaining",
-            "biocoach.training.restStart"
+            "biocoach.training.restStart",
+            "biocoach.training.techniquePicker",
+            "biocoach.training.exercisePickerButton",
+            "biocoach.training.plateCalcButton"
           ],
           "expectation": "Full workout editor accepts gym-visit flag, load, reps, RIR, MMC, and tension; after dismissal and full relaunch, those values and the rest countdown resume from persisted state and deadline."
         },
@@ -1388,7 +1429,10 @@
             "biocoach.training.discardButton",
             "biocoach.training.remainingMinutesStepper",
             "biocoach.training.remainingExercisesField",
-            "biocoach.training.shortenButton"
+            "biocoach.training.shortenButton",
+            "biocoach.training.pumpStepper",
+            "biocoach.training.jointPainStepper",
+            "biocoach.training.workloadStepper"
           ],
           "expectation": "A logged set from an untargeted workout can be revised, removed, finished, or discarded back to empty."
         },
@@ -1455,7 +1499,10 @@
             "biocoach.training.startButton",
             "biocoach.training.startMVSButton",
             "biocoach.training.history.editSetButton",
-            "biocoach.training.history.deleteWorkoutButton"
+            "biocoach.training.history.deleteWorkoutButton",
+            "biocoach.training.mesoCard",
+            "biocoach.training.mesoBuilderButton",
+            "biocoach.training.volumeLandmarksButton"
           ],
           "expectation": "Finished gym workout persists to history, shows the monthly fee control and cost per visit, and presents an explainable next-session target."
         },
@@ -2161,6 +2208,112 @@
           ],
           "expectation": "Skipping does not change recorded training history.",
           "isTerminal": true
+        },
+        {
+          "id": "mesoBuilder",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.mesoSaveButton",
+            "biocoach.training.mesoCancelButton"
+          ],
+          "expectation": "Meso Builder lets the user pick a science-based split, length, and focus muscle or cancel cleanly."
+        },
+        {
+          "id": "mesoActive",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.mesoCard",
+            "biocoach.training.startPlannedButton",
+            "biocoach.training.advanceWeekButton",
+            "biocoach.training.mesoBuilderButton",
+            "biocoach.training.volumeLandmarksButton",
+            "biocoach.training.startButton",
+            "biocoach.training.startMVSButton"
+          ],
+          "expectation": "Active mesocycle card shows current week, target RIR, next planned day, advance week, edit block, and volume landmarks."
+        },
+        {
+          "id": "mesoBuilderEditing",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.mesoSaveButton",
+            "biocoach.training.mesoClearButton",
+            "biocoach.training.mesoCancelButton",
+            "biocoach.training.mesoRestartButton"
+          ],
+          "expectation": "Editing an existing mesocycle exposes Save, Clear (reverse state), and Cancel."
+        },
+        {
+          "id": "exercisePicker",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.exerciseSelectButton",
+            "biocoach.training.exerciseCancelButton"
+          ],
+          "expectation": "Searchable SFR Exercise Catalog ranks joint-safe swaps and returns selected lift to the active editor."
+        },
+        {
+          "id": "plateCalculator",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.plateCalcDoneButton"
+          ],
+          "expectation": "Plate Calculator sheet shows per-side barbell loading and 3-set warm-up ramp."
+        },
+        {
+          "id": "volumeLandmarksEmpty",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.volumeDoneButton"
+          ],
+          "expectation": "Volume Landmarks sheet opened without an active block renders numeric MV/MEV/MAV/MRV and returns to empty."
+        },
+        {
+          "id": "volumeLandmarksActive",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.volumeDoneButton"
+          ],
+          "expectation": "Volume Landmarks sheet opened from an active block renders numeric MV/MEV/MAV/MRV and returns to mesoActive."
+        },
+        {
+          "id": "volumeLandmarksPopulated",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.volumeDoneButton"
+          ],
+          "expectation": "Volume Landmarks opened from populated history without a block returns to populated."
+        },
+        {
+          "id": "mesoBuilderPopulated",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.mesoSaveButton",
+            "biocoach.training.mesoCancelButton"
+          ],
+          "expectation": "Meso Builder opened from populated history saves a block or cancels back to populated."
+        },
+        {
+          "id": "mesoCompleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.title",
+            "biocoach.training.mesoCard",
+            "biocoach.training.mesoBuilderButton",
+            "biocoach.training.volumeLandmarksButton",
+            "biocoach.training.startButton",
+            "biocoach.training.startMVSButton"
+          ],
+          "expectation": "Completed mesocycle shows Block Complete, Next Block, Volume Landmarks, and standalone quick starts."
+        },
+        {
+          "id": "volumeLandmarksCompleted",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.volumeDoneButton"
+          ],
+          "expectation": "Volume Landmarks opened from a completed block returns cleanly to mesoCompleted."
         }
       ],
       "transitions": [
@@ -3653,6 +3806,230 @@
           "from": "trainingConcernConfirmPause",
           "action": "tap:biocoach.training.concernConfirmChoice",
           "to": "trainingConcernPaused",
+          "isReverseState": false
+        },
+        {
+          "id": "open-meso-builder",
+          "from": "empty",
+          "action": "tap:biocoach.training.mesoBuilderButton",
+          "to": "mesoBuilder",
+          "isReverseState": false
+        },
+        {
+          "id": "save-mesocycle",
+          "from": "mesoBuilder",
+          "action": "tap:biocoach.training.mesoSaveButton",
+          "to": "mesoActive",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-meso-builder",
+          "from": "mesoBuilder",
+          "action": "tap:biocoach.training.mesoCancelButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "start-planned-from-meso",
+          "from": "mesoActive",
+          "action": "tap:biocoach.training.startPlannedButton",
+          "to": "active",
+          "isReverseState": false
+        },
+        {
+          "id": "advance-meso-week",
+          "from": "mesoActive",
+          "action": "tap:biocoach.training.advanceWeekButton",
+          "to": "mesoActive",
+          "isReverseState": false
+        },
+        {
+          "id": "edit-active-meso",
+          "from": "mesoActive",
+          "action": "tap:biocoach.training.mesoBuilderButton",
+          "to": "mesoBuilderEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "start-full-from-meso",
+          "from": "mesoActive",
+          "action": "tap:biocoach.training.startButton",
+          "to": "active",
+          "isReverseState": false
+        },
+        {
+          "id": "start-mvs-from-meso",
+          "from": "mesoActive",
+          "action": "tap:biocoach.training.startMVSButton",
+          "to": "activeMVS",
+          "isReverseState": false
+        },
+        {
+          "id": "save-edited-meso",
+          "from": "mesoBuilderEditing",
+          "action": "tap:biocoach.training.mesoSaveButton",
+          "to": "mesoActive",
+          "isReverseState": false
+        },
+        {
+          "id": "clear-active-meso",
+          "from": "mesoBuilderEditing",
+          "action": "tap:biocoach.training.mesoClearButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "cancel-edited-meso",
+          "from": "mesoBuilderEditing",
+          "action": "tap:biocoach.training.mesoCancelButton",
+          "to": "mesoActive",
+          "isReverseState": true
+        },
+        {
+          "id": "open-exercise-picker",
+          "from": "active",
+          "action": "tap:biocoach.training.exercisePickerButton",
+          "to": "exercisePicker",
+          "isReverseState": false
+        },
+        {
+          "id": "select-catalog-exercise",
+          "from": "exercisePicker",
+          "action": "tap:biocoach.training.exerciseSelectButton",
+          "to": "active",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-exercise-picker",
+          "from": "exercisePicker",
+          "action": "tap:biocoach.training.exerciseCancelButton",
+          "to": "active",
+          "isReverseState": true
+        },
+        {
+          "id": "open-plate-calculator",
+          "from": "active",
+          "action": "tap:biocoach.training.plateCalcButton",
+          "to": "plateCalculator",
+          "isReverseState": false
+        },
+        {
+          "id": "close-plate-calculator",
+          "from": "plateCalculator",
+          "action": "tap:biocoach.training.plateCalcDoneButton",
+          "to": "active",
+          "isReverseState": true
+        },
+        {
+          "id": "open-volume-empty",
+          "from": "empty",
+          "action": "tap:biocoach.training.volumeLandmarksButton",
+          "to": "volumeLandmarksEmpty",
+          "isReverseState": false
+        },
+        {
+          "id": "close-volume-empty",
+          "from": "volumeLandmarksEmpty",
+          "action": "tap:biocoach.training.volumeDoneButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "open-volume-from-meso",
+          "from": "mesoActive",
+          "action": "tap:biocoach.training.volumeLandmarksButton",
+          "to": "volumeLandmarksActive",
+          "isReverseState": false
+        },
+        {
+          "id": "close-volume-active",
+          "from": "volumeLandmarksActive",
+          "action": "tap:biocoach.training.volumeDoneButton",
+          "to": "mesoActive",
+          "isReverseState": true
+        },
+        {
+          "id": "restart-edited-meso",
+          "from": "mesoBuilderEditing",
+          "action": "tap:biocoach.training.mesoRestartButton",
+          "to": "mesoActive",
+          "isReverseState": false
+        },
+        {
+          "id": "open-volume-populated",
+          "from": "populated",
+          "action": "tap:biocoach.training.volumeLandmarksButton",
+          "to": "volumeLandmarksPopulated",
+          "isReverseState": false
+        },
+        {
+          "id": "close-volume-populated",
+          "from": "volumeLandmarksPopulated",
+          "action": "tap:biocoach.training.volumeDoneButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "open-meso-builder-populated",
+          "from": "populated",
+          "action": "tap:biocoach.training.mesoBuilderButton",
+          "to": "mesoBuilderPopulated",
+          "isReverseState": false
+        },
+        {
+          "id": "save-meso-populated",
+          "from": "mesoBuilderPopulated",
+          "action": "tap:biocoach.training.mesoSaveButton",
+          "to": "mesoActive",
+          "isReverseState": false
+        },
+        {
+          "id": "cancel-meso-populated",
+          "from": "mesoBuilderPopulated",
+          "action": "tap:biocoach.training.mesoCancelButton",
+          "to": "populated",
+          "isReverseState": true
+        },
+        {
+          "id": "complete-meso-block",
+          "from": "mesoActive",
+          "action": "tap:biocoach.training.advanceWeekButton",
+          "to": "mesoCompleted",
+          "isReverseState": false
+        },
+        {
+          "id": "open-volume-completed",
+          "from": "mesoCompleted",
+          "action": "tap:biocoach.training.volumeLandmarksButton",
+          "to": "volumeLandmarksCompleted",
+          "isReverseState": false
+        },
+        {
+          "id": "close-volume-completed",
+          "from": "volumeLandmarksCompleted",
+          "action": "tap:biocoach.training.volumeDoneButton",
+          "to": "mesoCompleted",
+          "isReverseState": true
+        },
+        {
+          "id": "start-next-block-from-completed",
+          "from": "mesoCompleted",
+          "action": "tap:biocoach.training.mesoBuilderButton",
+          "to": "mesoBuilderEditing",
+          "isReverseState": false
+        },
+        {
+          "id": "start-full-from-completed",
+          "from": "mesoCompleted",
+          "action": "tap:biocoach.training.startButton",
+          "to": "active",
+          "isReverseState": false
+        },
+        {
+          "id": "start-mvs-from-completed",
+          "from": "mesoCompleted",
+          "action": "tap:biocoach.training.startMVSButton",
+          "to": "activeMVS",
           "isReverseState": false
         }
       ]

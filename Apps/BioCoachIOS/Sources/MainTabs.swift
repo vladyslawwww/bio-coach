@@ -14,6 +14,8 @@ struct ContentView: View {
     var quietEndHour = 7
     @AppStorage(RecoveryReminderNotificationController.discreetPreviewPreferenceKey)
     var discreetRecoveryPreviews = false
+    @AppStorage(SensorySafePreference.storageKey)
+    var sensorySafeMode = false
     @State var scenario: AppLaunchScenario
     @State var health: HealthStore
     @State var wellness: WellnessRoutineStore

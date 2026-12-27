@@ -73,26 +73,23 @@ struct TrainingWorkoutEditorView: View {
         }
         .disabled(store.state.isSaving)
         .accessibilityIdentifier(AccessibilityID.trainingRepsStepper)
-        Stepper(value: $store.state.draft.rir, in: 0 ... 10) {
-            LabeledContent("RIR") {
-                Text("\(store.state.draft.rir)")
-            }
-        }
-        .disabled(store.state.isSaving)
+        chipRow(
+            title: "RIR",
+            values: Array(0 ... 10),
+            selection: $store.state.draft.rir
+        )
         .accessibilityIdentifier(AccessibilityID.trainingRIRStepper)
-        Stepper(value: $store.state.draft.mindMuscleConnection, in: 1 ... 5) {
-            LabeledContent("MMC") {
-                Text("\(store.state.draft.mindMuscleConnection)/5")
-            }
-        }
-        .disabled(store.state.isSaving)
+        chipRow(
+            title: "MMC",
+            values: Array(1 ... 5),
+            selection: $store.state.draft.mindMuscleConnection
+        )
         .accessibilityIdentifier(AccessibilityID.trainingMMCStepper)
-        Stepper(value: $store.state.draft.perceivedTension, in: 1 ... 5) {
-            LabeledContent("Tension") {
-                Text("\(store.state.draft.perceivedTension)/5")
-            }
-        }
-        .disabled(store.state.isSaving)
+        chipRow(
+            title: "Tension",
+            values: Array(1 ... 5),
+            selection: $store.state.draft.perceivedTension
+        )
         .accessibilityIdentifier(AccessibilityID.trainingTensionStepper)
     }
 
@@ -115,6 +112,44 @@ struct TrainingWorkoutEditorView: View {
         }
         .disabled(store.state.isSaving)
         .accessibilityIdentifier(AccessibilityID.trainingDiscardButton)
+    }
+
+    private func chipRow(
+        title: String,
+        values: [Int],
+        selection: Binding<Int>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: BioSpacing.xs) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            LazyVGrid(
+                columns: Array(
+                    repeating: GridItem(.flexible(), spacing: BioSpacing.xs),
+                    count: min(values.count, 6)
+                ),
+                spacing: BioSpacing.xs
+            ) {
+                ForEach(values, id: \.self) { value in
+                    Button {
+                        selection.wrappedValue = value
+                    } label: {
+                        Text("\(value)")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 36)
+                            .foregroundStyle(selection.wrappedValue == value ? .primary : .secondary)
+                            .bioCardChrome(
+                                radius: BioRadius.chip,
+                                tint: selection.wrappedValue == value ? BioColor.consistency : nil,
+                                sunken: selection.wrappedValue != value
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.state.isSaving)
+                }
+            }
+        }
     }
 
     private func activeTargetSummary(_ target: TrainingSetTarget) -> String {

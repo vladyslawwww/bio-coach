@@ -26,9 +26,20 @@ struct RestTimerView: View {
             let remaining = timer?.remaining(at: context.date) ?? 0
             VStack(spacing: 12) {
                 Text("Rest timer").font(.headline)
-                Text(Duration.seconds(remaining.rounded(.up)).formatted(.time(pattern: .minuteSecond)))
-                    .font(.title.monospacedDigit())
-                    .accessibilityIdentifier(AccessibilityID.restRemaining)
+                ZStack {
+                    Gauge(value: Double(remaining), in: 0 ... 90) {
+                        Text("Rest")
+                    } currentValueLabel: {
+                        Text(
+                            Duration.seconds(remaining.rounded(.up))
+                                .formatted(.time(pattern: .minuteSecond))
+                        )
+                    }
+                    .gaugeStyle(.accessoryCircular)
+                    .tint(BioColor.readiness)
+                }
+                .frame(width: 140, height: 140)
+                .accessibilityIdentifier(AccessibilityID.restRemaining)
                 HStack {
                     if timer == nil {
                         Button("Start", action: start)

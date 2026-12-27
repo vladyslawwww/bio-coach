@@ -116,7 +116,7 @@ private struct ImportedActivityMatchRow: View {
                 guard case let .matched(planID) = match.outcome else { return selected }
                 return planID
             },
-            set: applyCorrection
+            set: { applyCorrection(to: $0) }
         )
     }
 

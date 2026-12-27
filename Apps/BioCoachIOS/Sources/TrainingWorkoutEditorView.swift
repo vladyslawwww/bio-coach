@@ -1,14 +1,44 @@
 import BioCoachDomain
 import SwiftUI
 
-/// Active workout editor, logged set list, and recovery finish controls.
+/// Active workout editor, planned mesocycle slots, SFR tools, and set capture controls.
 struct TrainingWorkoutEditorView: View {
     @ObservedObject var store: TrainingSessionStore
+    @ObservedObject var hypertrophy: HypertrophyStore
+    let onOpenExercisePicker: () -> Void
+    let onOpenPlateCalculator: () -> Void
 
     var body: some View {
+        if let plannedDay = store.state.draft.plannedDay {
+            plannedSlotsSection(plannedDay)
+        }
         editorSection
-        setListSection
-        finishSection
+        TrainingBiofeedbackSection(store: store, hypertrophy: hypertrophy)
+    }
+
+    private func plannedSlotsSection(_ day: MesocycleDay) -> some View {
+        Section(day.title) {
+            ForEach(day.slots) { slot in
+                Button {
+                    store.applyPlannedSlot(slot)
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(slot.exerciseName)
+                                .font(.subheadline.bold())
+                            Text(slotSummary(slot))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if store.state.draft.exerciseName == slot.exerciseName {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var editorSection: some View {
@@ -21,8 +51,29 @@ struct TrainingWorkoutEditorView: View {
                 .textInputAutocapitalization(.words)
                 .disabled(store.state.isSaving)
                 .accessibilityIdentifier(AccessibilityID.trainingExerciseField)
+            exerciseToolsRow
+            Picker("Set technique", selection: $store.state.draft.technique) {
+                ForEach(SetTechnique.allCases) { technique in
+                    Text(technique.displayName).tag(technique)
+                }
+            }
+            .disabled(store.state.isSaving)
+            .accessibilityIdentifier(AccessibilityID.trainingTechniquePicker)
             setMetricSteppers
             editorActionButtons
+        }
+    }
+
+    private var exerciseToolsRow: some View {
+        HStack(spacing: 12) {
+            Button("Catalog / Swap", action: onOpenExercisePicker)
+                .buttonStyle(.bordered)
+                .disabled(store.state.isSaving)
+                .accessibilityIdentifier(AccessibilityID.trainingExercisePickerButton)
+            Button("Plates & Warm-up", action: onOpenPlateCalculator)
+                .buttonStyle(.bordered)
+                .disabled(store.state.isSaving)
+                .accessibilityIdentifier(AccessibilityID.trainingPlateCalcButton)
         }
     }
 
@@ -107,70 +158,8 @@ struct TrainingWorkoutEditorView: View {
         .accessibilityIdentifier(AccessibilityID.trainingDiscardButton)
     }
 
-    private var setListSection: some View {
-        Section("Logged sets") {
-            ForEach(store.state.draft.sets) { set in
-                setRow(set)
-            }
-            if store.state.canUndoDelete {
-                Button("Undo Remove") {
-                    store.undoDelete()
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingUndoDeleteButton)
-            }
-        }
-    }
-
-    private func setRow(_ set: ExerciseSetLog) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("\(set.exerciseName) \(set.loadKg, specifier: "%.1f") kg x \(set.reps) @ \(set.rir) RIR")
-            Text("MMC \(set.mindMuscleConnection)/5, tension \(set.perceivedTension)/5")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 16) {
-                Button("Edit") {
-                    store.editSet(set)
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingEditSetButton)
-                Button("Delete", role: .destructive) {
-                    store.deleteSet(set)
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingDeleteSetButton)
-            }
-        }
-        .accessibilityIdentifier(AccessibilityID.trainingSetRow)
-    }
-
-    @ViewBuilder
-    private var finishSection: some View {
-        if !store.state.draft.sets.isEmpty {
-            Section("Recovery check") {
-                Stepper(value: $store.state.soreness, in: 1 ... 5) {
-                    LabeledContent("Soreness") {
-                        Text("\(store.state.soreness)/5")
-                    }
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingSorenessStepper)
-                Stepper(value: $store.state.energy, in: 1 ... 5) {
-                    LabeledContent("Energy") {
-                        Text("\(store.state.energy)/5")
-                    }
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingEnergyStepper)
-                Button(store.state.isSaving ? "Saving..." : "Finish Workout") {
-                    Task { await store.finishWorkout() }
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingFinishButton)
-            }
-        }
+    private func slotSummary(_ slot: PlannedExerciseSlot) -> String {
+        "\(slot.targetSets) sets · \(slot.minReps)-\(slot.maxReps) reps · \(slot.targetRIR) RIR"
     }
 
     private func activeTargetSummary(_ target: TrainingSetTarget) -> String {

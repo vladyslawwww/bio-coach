@@ -26,33 +26,17 @@ public actor InMemoryTrainingPlanRepository: TrainingPlanRepositoryProtocol {
 
 /// Atomically persists the latest training plan snapshot on this device.
 public actor FileTrainingPlanRepository: TrainingPlanRepositoryProtocol {
-    private let file: URL
+    private let store: AtomicJSONFileStore<TrainingPlanSnapshot>
 
     public init(file: URL) {
-        self.file = file
+        store = AtomicJSONFileStore(file: file)
     }
 
     public func save(_ plan: TrainingPlanSnapshot?) throws {
-        guard let plan else {
-            if FileManager.default.fileExists(atPath: file.path) {
-                try FileManager.default.removeItem(at: file)
-            }
-            return
-        }
-        let data = try JSONEncoder().encode(plan)
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try store.write(plan)
     }
 
     public func load() throws -> TrainingPlanSnapshot? {
-        do {
-            let data = try Data(contentsOf: file)
-            return try JSONDecoder().decode(TrainingPlanSnapshot.self, from: data)
-        } catch CocoaError.fileReadNoSuchFile {
-            return nil
-        }
+        try store.read()
     }
 }

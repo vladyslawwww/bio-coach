@@ -1,15 +1,22 @@
+import BioCoachDomain
 import BioCoachPersistence
 import SwiftUI
 
-/// Standalone strength training surface: quick start, set capture, history, and next-session target.
+/// Standalone strength training surface: mesocycle block, set capture, volume landmarks, and progression.
 struct TrainingView: View {
     @StateObject private var store: TrainingSessionStore
+    @StateObject private var hypertrophy: HypertrophyStore
+    @State private var showMesoBuilder = false
+    @State private var showVolumeLandmarks = false
+    @State private var showExercisePicker = false
+    @State private var showPlateCalculator = false
     private let onWorkoutSaved: () -> Void
 
     init(onWorkoutSaved: @escaping () -> Void = {}) {
+        let scenario = AppLaunchScenario.current() ?? .empty
         self.onWorkoutSaved = onWorkoutSaved
-        _store =
-            StateObject(wrappedValue: TrainingSessionStore(scenario: AppLaunchScenario.current() ?? .empty))
+        _store = StateObject(wrappedValue: TrainingSessionStore(scenario: scenario))
+        _hypertrophy = StateObject(wrappedValue: HypertrophyStore(scenario: scenario))
     }
 
     var body: some View {
@@ -19,12 +26,27 @@ struct TrainingView: View {
                 contentSections
             }
             .navigationTitle("Training")
-            .task { await store.loadHistory() }
+            .task {
+                await store.loadHistory()
+                await hypertrophy.load()
+            }
             .onChange(of: store.state.finishedSession?.id) { _, id in
-                if id != nil {
+                guard id != nil, let finished = store.state.finishedSession else {
+                    return
+                }
+                Task {
+                    await hypertrophy.recordSessionBiofeedback(
+                        session: finished,
+                        history: store.state.history,
+                        soreness: store.state.soreness
+                    )
                     onWorkoutSaved()
                 }
             }
+            .sheet(isPresented: $showMesoBuilder) { mesoBuilderSheet }
+            .sheet(isPresented: $showVolumeLandmarks) { volumeSheet }
+            .sheet(isPresented: $showExercisePicker) { exercisePickerSheet }
+            .sheet(isPresented: $showPlateCalculator) { plateCalculatorSheet }
         }
     }
 
@@ -43,14 +65,80 @@ struct TrainingView: View {
             offlineSection
         }
         if store.state.draft.isActive {
-            TrainingWorkoutEditorView(store: store)
+            TrainingWorkoutEditorView(
+                store: store,
+                hypertrophy: hypertrophy,
+                onOpenExercisePicker: { showExercisePicker = true },
+                onOpenPlateCalculator: { showPlateCalculator = true }
+            )
             Section { RestTimerView() }
         } else {
             if !store.state.isOverriding {
                 startSection
+                HypertrophyMesocycleSection(
+                    hypertrophy: hypertrophy,
+                    isBusy: store.state.isSaving || store.state.isLoading,
+                    onStartPlanned: { day in
+                        store.startPlannedWorkout(day: day, isMinimumViableSession: false)
+                    },
+                    onOpenBuilder: { showMesoBuilder = true },
+                    onOpenVolume: { showVolumeLandmarks = true },
+                    onAdvanceWeek: {
+                        Task { await hypertrophy.advanceWeek(sessions: store.state.history) }
+                    }
+                )
             }
             TrainingSummaryView(store: store)
         }
+    }
+
+    private var mesoBuilderSheet: some View {
+        MesoBuilderSheet(
+            existingPlan: hypertrophy.mesocycle,
+            onSave: { template, weeks, focus in
+                Task {
+                    await hypertrophy.saveNewMesocycle(
+                        template: template,
+                        totalWeeks: weeks,
+                        focusMuscle: focus
+                    )
+                    showMesoBuilder = false
+                }
+            },
+            onClear: {
+                Task {
+                    await hypertrophy.clearMesocycle()
+                    showMesoBuilder = false
+                }
+            },
+            onCancel: { showMesoBuilder = false }
+        )
+    }
+
+    private var volumeSheet: some View {
+        VolumeLandmarksView(
+            report: hypertrophy.weeklyReport(sessions: store.state.history),
+            onDone: { showVolumeLandmarks = false }
+        )
+    }
+
+    private var exercisePickerSheet: some View {
+        ExercisePickerSheet(
+            currentExerciseName: store.state.draft.exerciseName,
+            jointPainFlagged: hypertrophy.jointPain >= 3,
+            onSelect: { definition in
+                store.selectCatalogExercise(definition)
+                showExercisePicker = false
+            },
+            onCancel: { showExercisePicker = false }
+        )
+    }
+
+    private var plateCalculatorSheet: some View {
+        PlateCalculatorSheet(
+            workingLoadKg: store.state.draft.loadKg,
+            onDone: { showPlateCalculator = false }
+        )
     }
 
     private var titleSection: some View {
@@ -97,7 +185,11 @@ struct TrainingView: View {
             .disabled(store.state.isSaving || store.state.isLoading)
             .accessibilityIdentifier(AccessibilityID.trainingStartButton)
             Button("Start 15-min MVS") {
-                store.startWorkout(isMinimumViableSession: true)
+                if let nextDay = hypertrophy.mesocycle?.nextDay {
+                    store.startPlannedWorkout(day: nextDay, isMinimumViableSession: true)
+                } else {
+                    store.startWorkout(isMinimumViableSession: true)
+                }
             }
             .buttonStyle(.bordered)
             .controlSize(.large)

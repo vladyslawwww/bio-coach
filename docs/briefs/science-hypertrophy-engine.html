@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Clean-room science-based hypertrophy training engine for Bio-Coach combining RP volume landmarks, MacroFactor smart progressions, Alpha Progression SFR, and AuDHD Minimum Viable Sessions.">
+  <title>Bio-Coach: Science-Based Hypertrophy Engine</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #111827;
+      --muted: #4b5563;
+      --card: #f8fafc;
+      --border: #e2e8f0;
+      --accent: #0a84ff;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+      --code: #f1f5f9;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0d10;
+        --fg: #f3f4f6;
+        --muted: #9ca3af;
+        --card: #151921;
+        --border: #252b36;
+        --accent: #409cff;
+        --green: #4ade80;
+        --amber: #fbbf24;
+        --red: #f87171;
+        --code: #1e2430;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.55;
+      padding: 24px 16px 56px;
+    }
+    main { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.85rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+    h2 { font-size: 1.25rem; margin: 28px 0 12px; letter-spacing: -0.01em; }
+    h3 { font-size: 1.02rem; margin: 0 0 6px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 22px; }
+    .pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--code);
+      border: 1px solid var(--border);
+      color: var(--fg);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 16px;
+    }
+    .card p { font-size: 0.92rem; margin: 0; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; margin: 12px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--card); font-weight: 600; color: var(--fg); }
+    td { color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    .tag-g { color: var(--green); font-weight: 600; }
+    .tag-a { color: var(--amber); font-weight: 600; }
+    .tag-r { color: var(--red); font-weight: 600; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      background: var(--code);
+      padding: 2px 5px;
+      border-radius: 5px;
+      color: var(--fg);
+    }
+    .flow {
+      display: grid;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .step {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .num {
+      flex: 0 0 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: grid;
+      place-items: center;
+    }
+    .step strong { display: block; color: var(--fg); margin-bottom: 2px; }
+    .step span { font-size: 0.9rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Bio-Coach: Science-Based Hypertrophy Engine</h1>
+    <p>Clean-room native Apple ecosystem implementation combining published hypertrophy science (RP volume landmarks, MacroFactor smart progression, Alpha Progression SFR, JuggernautAI fatigue rules) with AuDHD zero-shame execution. Tracks Issue #91.</p>
+    <div class="pill-row">
+      <span class="pill">100% Offline Swift 6</span>
+      <span class="pill">Deterministic Math</span>
+      <span class="pill">MEV / MAV / MRV</span>
+      <span class="pill">RIR Wave Mesocycles</span>
+      <span class="pill">SFR Catalog (50+ Lifts)</span>
+      <span class="pill">AuDHD MVS Compression</span>
+    </div>
+
+    <h2>1. Clean-Room Competitive Capability Matrix</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Reference App Pattern</th>
+            <th>Bio-Coach Implementation</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Volume Landmarks</strong></td>
+            <td>RP Hypertrophy (MV, MEV, MAV, MRV per muscle)</td>
+            <td><code>VolumeLandmarks</code> + <code>HypertrophyVolumeEngine</code> counting direct (1.0) and fractional indirect (0.5) sets per week with Swift Charts bands.</td>
+          </tr>
+          <tr>
+            <td><strong>Mesocycle RIR Wave</strong></td>
+            <td>RP Hypertrophy (4-8 wk accumulation + deload)</td>
+            <td><code>MesocycleEngine</code> ramps target RIR from 3 down to 0, then auto-prescribes a deload week at MV and 4 RIR.</td>
+          </tr>
+          <tr>
+            <td><strong>Biofeedback Autoregulation</strong></td>
+            <td>RP Hypertrophy + JuggernautAI</td>
+            <td><code>MesocycleAutoregulationEngine</code> converts per-muscle soreness, pump, joint pain, and workload (1-4) into deterministic set deltas (-1 to +2), joint-pain swaps, and early deloads.</td>
+          </tr>
+          <tr>
+            <td><strong>Smart Progression &amp; Techniques</strong></td>
+            <td>MacroFactor Workouts + Alpha Progression</td>
+            <td>Equipment-aware load steps (barbell 2.5 kg, dumbbell 2.0 kg, cable/micro 1.25 kg) plus <code>SetTechnique</code> (straight, myo-rep, drop set, lengthened partial, rest-pause).</td>
+          </tr>
+          <tr>
+            <td><strong>SFR Library &amp; Plate Math</strong></td>
+            <td>Alpha Progression + RP + Hevy</td>
+            <td><code>ExerciseCatalog</code> (50+ movements ranked by SFR and joint stress) plus deterministic <code>PlateCalculator</code> with warm-up ramps.</td>
+          </tr>
+          <tr>
+            <td><strong>AuDHD Momentum</strong></td>
+            <td>Unique to Bio-Coach</td>
+            <td>15-min MVS compresses today's mesocycle session to top-SFR priority sets (2 sets each) to protect MV with zero shame or streak loss.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>2. Weekly Autoregulation Loop</h2>
+    <div class="flow">
+      <div class="step">
+        <div class="num">1</div>
+        <div>
+          <strong>Build or Resume a Mesocycle</strong>
+          <span>Pick Full Body 3x, Upper/Lower 4x, Upper/Lower + Arms 5x, PPL 6x, or ADHD 3-Day MVS. Target RIR ramps automatically across weeks 1 to N-1, ending with a deload week.</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="num">2</div>
+        <div>
+          <strong>Execute with Zero Gym-Floor Friction</strong>
+          <span>One tap starts today's planned day or compresses it into a 15-min MVS. Built-in Exercise Picker ranks SFR swaps; Plate Calculator gives exact per-side loading and warm-up sets.</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="num">3</div>
+        <div>
+          <strong>Submit Per-Muscle Biofeedback</strong>
+          <span>Rate soreness, pump, joint pain, and workload (1-4). High joint pain (>=3) triggers an immediate lower-stress SFR swap recommendation; excess MRV triggers an early deload.</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="num">4</div>
+        <div>
+          <strong>Inspect Landmarks on Demand</strong>
+          <span>Default screen stays calm and 2-tap. Hyperfocus disclosure reveals Swift Charts weekly direct + fractional working sets against MV, MEV, MAV, and MRV for every muscle group.</span>
+        </div>
+      </div>
+    </div>
+
+    <h2>3. Architecture Alignment (monorepo.json DAG)</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>BioCoachDomain</h3>
+        <p>Pure Swift 6 value types: <code>MuscleGroup</code>, <code>VolumeLandmarks</code>, <code>SetTechnique</code>, <code>ExerciseCatalog</code>, <code>PlateCalculator</code>, <code>MesocycleEngine</code>, <code>MesocycleAutoregulationEngine</code>.</p>
+      </div>
+      <div class="card">
+        <h3>BioCoachAnalytics</h3>
+        <p>Pure deterministic <code>HypertrophyVolumeEngine</code> calculating weekly direct + fractional effective volume, landmark zone status, and stimulus-to-fatigue summaries.</p>
+      </div>
+      <div class="card">
+        <h3>BioCoachPersistence</h3>
+        <p>On-device <code>FileMesocycleRepository</code> and <code>InMemoryMesocycleRepository</code> integrated cleanly with <code>TrainingSessionCoordinator</code>.</p>
+      </div>
+      <div class="card">
+        <h3>iOS &amp; Apple Watch</h3>
+        <p>Native SwiftUI Training tab sheets (Meso Builder, Volume Landmarks chart, SFR Exercise Picker, Plate Calculator) and Watch catalog/technique logging.</p>
+      </div>
+    </div>
+
+    <h2>4. Volume Zone Color Semantics</h2>
+    <div class="grid">
+      <div class="card">
+        <h3 class="tag-a">Below MEV (MV)</h3>
+        <p>Maintains existing tissue. Useful during deloads or high-friction ADHD MVS weeks.</p>
+      </div>
+      <div class="card">
+        <h3 class="tag-g">Productive (MEV to MAV)</h3>
+        <p>Primary hypertrophy zone. Autoregulation adds 1-2 sets when pump is solid and soreness/workload stay low.</p>
+      </div>
+      <div class="card">
+        <h3 class="tag-r">Approaching / Over MRV</h3>
+        <p>Recovery ceiling reached. Hold sets, trim fatigue, or trigger a scheduled deload week.</p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

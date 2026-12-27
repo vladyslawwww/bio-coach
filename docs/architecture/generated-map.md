@@ -12,11 +12,11 @@ flowchart TD
         BioCoachTestSupport["BioCoachTestSupport (4 symbols)"]
     end
     subgraph layer_1_domain["Layer 1: domain"]
-        BioCoachDomain["BioCoachDomain (26 symbols)"]
+        BioCoachDomain["BioCoachDomain (45 symbols)"]
     end
     subgraph layer_2_engine["Layer 2: engine"]
-        BioCoachAnalytics["BioCoachAnalytics (4 symbols)"]
-        BioCoachPersistence["BioCoachPersistence (16 symbols)"]
+        BioCoachAnalytics["BioCoachAnalytics (8 symbols)"]
+        BioCoachPersistence["BioCoachPersistence (19 symbols)"]
         BioCoachSync["BioCoachSync (43 symbols)"]
     end
     subgraph layer_3_orchestration["Layer 3: orchestration"]
@@ -58,9 +58,9 @@ flowchart LR
 
     subgraph core["Implemented Swift 6 packages"]
         BioCoachSync["BioCoachSync: AppleHealthKitDataSource, CalendarDataSourceProtocol, CalendarEventWriterProtocol, CalendarPermissionStatus (+39 more)"]
-        BioCoachPersistence["BioCoachPersistence: ActivityPlanConflict, ActivityPlanRepository, FileTrainingPlanRepository, FileWorkoutSessionRepository (+12 more)"]
-        BioCoachDomain["BioCoachDomain: CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores, CorrelationFinding (+22 more)"]
-        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, PillarScoringEngine, PlanAdherence"]
+        BioCoachPersistence["BioCoachPersistence: ActivityPlanConflict, ActivityPlanRepository, FileMesocycleRepository, FileTrainingPlanRepository (+15 more)"]
+        BioCoachDomain["BioCoachDomain: CalendarBusyWindow, CalendarSourceInfo, CoachPillarScores, CorrelationFinding (+41 more)"]
+        BioCoachAnalytics["BioCoachAnalytics: CalendarSlotFinder, CausalityCorrelationEngine, HypertrophyVolumeEngine, HypertrophyWeeklyReport (+4 more)"]
         BioCoachCoach["BioCoachCoach: BYOKCoachError, BYOKCoachProvider, BYOKPlatform, CoachBackendKind (+18 more)"]
     end
 
@@ -121,12 +121,12 @@ stateDiagram-v2
 
 | Module | Layer | Internal deps | Public API / App Entrypoint |
 | --- | --- | --- | --- |
-| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `PillarScoringEngine`, `PlanAdherence` |
+| `BioCoachAnalytics` | `engine` | BioCoachDomain | `CalendarSlotFinder`, `CausalityCorrelationEngine`, `HypertrophyVolumeEngine`, `HypertrophyWeeklyReport`, `MuscleVolumeSummary`, `PillarScoringEngine`, `PlanAdherence`, `VolumeZone` |
 | `BioCoachCoach` | `orchestration` | BioCoachDomain, BioCoachAnalytics | `BYOKCoachError`, `BYOKCoachProvider`, `BYOKPlatform`, `CoachBackendKind`, `CoachHTTPRequest`, `CoachHTTPResponse`, `CoachHTTPTransport`, `CoachProviderProtocol`, `CoachingBriefRequest`, `CoachingBriefResponse`, `KeychainSecretStore`, `MacBridgeCoach`, `MacBridgeError`, `MacBridgeResult`, `MacBridgeRunner`, `MacBridgeScoreBands`, `MacBridgeService`, `MacBridgeTransport`, `OfflineDailyCoach`, `OpenAICoachProvider`, `PrivacyRedactor`, `SecretStoreProtocol` |
-| `BioCoachDomain` | `domain` | none | `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DeletedExerciseSet`, `DomainValidationError`, `ExerciseSetLog`, `GymMembershipROI`, `HeartMetrics`, `MoodCheckIn`, `PlannedActivityBlock`, `PlannedActivityKind`, `RestTimer`, `SleepRecord`, `TrainingDraftState`, `TrainingOverrideDraft`, `TrainingPlanSnapshot`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `WorkoutSession` |
+| `BioCoachDomain` | `domain` | none | `CalendarBusyWindow`, `CalendarSourceInfo`, `CoachPillarScores`, `CorrelationFinding`, `DailyHealthSnapshot`, `DailyNutrition`, `DataSourceKind`, `DeletedExerciseSet`, `DomainValidationError`, `EquipmentKind`, `ExerciseCatalog`, `ExerciseDefinition`, `ExerciseSetLog`, `GymMembershipROI`, `HeartMetrics`, `JointStressTier`, `MesocycleAutoregulationEngine`, `MesocycleDay`, `MesocycleEngine`, `MesocyclePlan`, `MesocycleSplitTemplate`, `MesocycleWeekAdjustment`, `MoodCheckIn`, `MuscleBiofeedback`, `MuscleGroup`, `PlannedActivityBlock`, `PlannedActivityKind`, `PlannedExerciseSlot`, `PlateCalculator`, `PlateCount`, `PlateLoadout`, `RestTimer`, `SetTechnique`, `SleepRecord`, `TrainingDraftState`, `TrainingOverrideDraft`, `TrainingPlanSnapshot`, `TrainingProgressionAction`, `TrainingProgressionEngine`, `TrainingRecommendation`, `TrainingRecoveryFeedback`, `TrainingSetTarget`, `VolumeLandmarks`, `WarmupSetTarget`, `WorkoutSession` |
 | `BioCoachIOS` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachSync, BioCoachCoach, BioCoachPersistence | `BioCoachIOSApp` |
 | `BioCoachMacBridge` | `apps` | BioCoachDomain, BioCoachAnalytics, BioCoachCoach | `BioCoachMacBridgeApp` |
-| `BioCoachPersistence` | `engine` | BioCoachDomain | `ActivityPlanConflict`, `ActivityPlanRepository`, `FileTrainingPlanRepository`, `FileWorkoutSessionRepository`, `HealthSnapshotEntity`, `HealthSnapshotRepositoryProtocol`, `ImportedNutritionRepository`, `InMemoryHealthSnapshotRepository`, `InMemoryTrainingPlanRepository`, `InMemoryWorkoutSessionRepository`, `SwiftDataHealthSnapshotRepository`, `TrainingPlanRepositoryProtocol`, `TrainingScreenMode`, `TrainingSessionCoordinator`, `TrainingSessionState`, `WorkoutSessionRepositoryProtocol` |
+| `BioCoachPersistence` | `engine` | BioCoachDomain | `ActivityPlanConflict`, `ActivityPlanRepository`, `FileMesocycleRepository`, `FileTrainingPlanRepository`, `FileWorkoutSessionRepository`, `HealthSnapshotEntity`, `HealthSnapshotRepositoryProtocol`, `ImportedNutritionRepository`, `InMemoryHealthSnapshotRepository`, `InMemoryMesocycleRepository`, `InMemoryTrainingPlanRepository`, `InMemoryWorkoutSessionRepository`, `MesocycleRepositoryProtocol`, `SwiftDataHealthSnapshotRepository`, `TrainingPlanRepositoryProtocol`, `TrainingScreenMode`, `TrainingSessionCoordinator`, `TrainingSessionState`, `WorkoutSessionRepositoryProtocol` |
 | `BioCoachSync` | `engine` | BioCoachDomain | `AppleHealthKitDataSource`, `CalendarDataSourceProtocol`, `CalendarEventWriterProtocol`, `CalendarPermissionStatus`, `CalendarSyncError`, `EventKitCalendarDataSource`, `FakeHealthKitDataSource`, `FileWatchPendingStore`, `FitatuCSVGranularity`, `FitatuCSVImportResult`, `FitatuCSVParser`, `FitatuCSVParserError`, `FitatuCSVRejectedRow`, `FitatuCSVRejectionReason`, `FitatuDailyNutrition`, `HealthAuthorizationStatus`, `HealthDataSourceProtocol`, `HealthSnapshotMerger`, `HealthSyncError`, `InMemoryCalendarDataSource`, `InMemoryWatchPendingStore`, `InMemoryWatchSessionSink`, `WatchCaptureError`, `WatchConnectivityReceiver`, `WatchConnectivityTransport`, `WatchFlushReport`, `WatchOutboxEntry`, `WatchOutboxState`, `WatchPendingStoreProtocol`, `WatchReceiveReceipt`, `WatchReceiveStatus`, `WatchSessionDraft`, `WatchSessionEnvelope`, `WatchSessionIngestor`, `WatchSessionOutbox`, `WatchSessionReceiving`, `WatchSessionRecorder`, `WatchSessionSinkProtocol`, `WatchSessionTransportProtocol`, `WatchSetFormState`, `WatchSetInput`, `WatchTransferError`, `WatchTransferOutcome` |
 | `BioCoachTestSupport` | `test-support` | none | `PropertyFailure`, `SeededGenerator`, `checkProperty`, `shrinkInt` |
 | `BioCoachWatch` | `apps` | BioCoachDomain, BioCoachSync | `BioCoachWatchApp` |

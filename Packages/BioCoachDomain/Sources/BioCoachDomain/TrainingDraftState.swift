@@ -38,7 +38,10 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var rir: Int
     public var mindMuscleConnection: Int
     public var perceivedTension: Int
+    public var technique: SetTechnique
+    public var muscleGroup: MuscleGroup?
     public var activeTarget: TrainingSetTarget?
+    public var plannedDay: MesocycleDay?
 
     public init(
         isActive: Bool = false,
@@ -53,7 +56,10 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         rir: Int = 2,
         mindMuscleConnection: Int = 3,
         perceivedTension: Int = 3,
-        activeTarget: TrainingSetTarget? = nil
+        technique: SetTechnique = .straight,
+        muscleGroup: MuscleGroup? = nil,
+        activeTarget: TrainingSetTarget? = nil,
+        plannedDay: MesocycleDay? = nil
     ) {
         self.isActive = isActive
         self.isMinimumViableSession = isMinimumViableSession
@@ -67,7 +73,10 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         self.rir = rir
         self.mindMuscleConnection = mindMuscleConnection
         self.perceivedTension = perceivedTension
+        self.technique = technique
+        self.muscleGroup = muscleGroup
         self.activeTarget = activeTarget
+        self.plannedDay = plannedDay
     }
 
     public var canUndoDelete: Bool {
@@ -98,9 +107,42 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         activeTarget = chosenRecommendation.target
     }
 
+    /// Starts a workout from a mesocycle day (optionally compressed into a 15-min MVS).
+    public mutating func start(
+        plannedDay day: MesocycleDay,
+        isMinimumViableSession: Bool,
+        isGymVisit: Bool = true
+    ) {
+        let effectiveDay = isMinimumViableSession ? MesocycleEngine.compressForMVS(day: day) : day
+        start(isMinimumViableSession: isMinimumViableSession, isGymVisit: isGymVisit, applying: nil)
+        plannedDay = effectiveDay
+        guard let firstSlot = effectiveDay.slots.first else {
+            return
+        }
+        applyPlannedSlot(firstSlot)
+    }
+
+    /// Loads one planned mesocycle slot into the active set editor.
+    public mutating func applyPlannedSlot(_ slot: PlannedExerciseSlot) {
+        exerciseName = slot.exerciseName
+        muscleGroup = slot.primaryMuscle
+        reps = slot.minReps
+        rir = slot.targetRIR
+        technique = slot.preferredTechnique
+        activeTarget = TrainingSetTarget(loadKg: nil, reps: slot.minReps, sets: slot.targetSets)
+    }
+
+    /// Applies a catalog exercise selection (e.g., from the SFR picker or substitution sheet).
+    public mutating func selectCatalogExercise(_ definition: ExerciseDefinition) {
+        exerciseName = definition.name
+        muscleGroup = definition.primaryMuscle
+        reps = definition.minReps
+    }
+
     /// Logs a new set or updates the currently edited set in place.
     public mutating func logSet(newID: UUID) throws {
         let id = editingSetID ?? newID
+        let resolvedMuscle = muscleGroup ?? ExerciseCatalog.match(name: exerciseName)?.primaryMuscle
         let set = try ExerciseSetLog(
             id: id,
             exerciseName: exerciseName,
@@ -108,7 +150,9 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
             reps: reps,
             rir: rir,
             mindMuscleConnection: mindMuscleConnection,
-            perceivedTension: perceivedTension
+            perceivedTension: perceivedTension,
+            technique: technique,
+            muscleGroup: resolvedMuscle
         )
         if let index = sets.firstIndex(where: { $0.id == id }) {
             sets[index] = set
@@ -127,6 +171,8 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         rir = set.rir
         mindMuscleConnection = set.mindMuscleConnection
         perceivedTension = set.perceivedTension
+        technique = set.technique
+        muscleGroup = set.muscleGroup
         editingSetID = set.id
     }
 
@@ -159,5 +205,8 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         editingSetID = nil
         deletedSet = nil
         activeTarget = nil
+        plannedDay = nil
+        technique = .straight
+        muscleGroup = nil
     }
 }

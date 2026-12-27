@@ -81,6 +81,18 @@ final class TrainingSessionStore: ObservableObject {
         }
     }
 
+    func startPlannedWorkout(day: MesocycleDay, isMinimumViableSession: Bool) {
+        coordinator.startPlannedWorkout(day: day, isMinimumViableSession: isMinimumViableSession)
+    }
+
+    func selectCatalogExercise(_ definition: ExerciseDefinition) {
+        coordinator.state.draft.selectCatalogExercise(definition)
+    }
+
+    func applyPlannedSlot(_ slot: PlannedExerciseSlot) {
+        coordinator.state.draft.applyPlannedSlot(slot)
+    }
+
     func logSet() {
         coordinator.logSet()
     }

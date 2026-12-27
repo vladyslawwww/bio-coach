@@ -71,6 +71,29 @@ public final class TrainingSessionCoordinator {
         state.refreshNotice = nil
     }
 
+    public func startPlannedWorkout(
+        day: MesocycleDay,
+        isMinimumViableSession: Bool,
+        isGymVisit: Bool = true
+    ) {
+        guard state.mode != .error, !state.isSaving, !state.isLoading, !state.draft.isActive else {
+            return
+        }
+        sessionID = makeID()
+        startedAt = now()
+        state.draft.start(
+            plannedDay: day,
+            isMinimumViableSession: isMinimumViableSession,
+            isGymVisit: isGymVisit
+        )
+        state.finishedSession = nil
+        state.recommendation = nil
+        state.isSuggestionKept = false
+        state.isOverriding = false
+        state.validationMessage = nil
+        state.refreshNotice = nil
+    }
+
     public func logSet() {
         guard !state.isSaving else {
             return

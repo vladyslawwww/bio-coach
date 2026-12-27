@@ -12,14 +12,14 @@ enum WatchSyncState: Equatable {
 @MainActor
 @Observable
 final class WatchLoggerModel {
-    static let exerciseNames = [
+    static let exerciseNames: [String] = [
         "Bench Press",
         "Squat",
         "Deadlift",
         "Overhead Press",
         "Barbell Row",
         "Pull-up",
-    ]
+    ] + ExerciseCatalog.all.prefix(16).map(\.name)
 
     private let services: WatchServices
 

@@ -21,3 +21,7 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **BYO-Sub / BYOK** | `CoachBackendKind` | Bring Your Own Subscription or API Key: on-device Apple Foundation Models, user-provided LLM API keys stored in Keychain, or `BioCoachMacBridge`. |
 | **Mac Bridge** | `Apps/BioCoachMacBridge` | Optional macOS menu bar companion exposing local CLI agent subscriptions (`claude`, `codex`) over LAN or Tailscale to the iPhone app. |
 | **Vertical Slice** | GitHub label `type:slice` | Smallest independently testable end-to-end feature increment (domain + behavioral tests + adapter/UI) completable by one agent session. |
+| **Volume Landmarks** | `VolumeLandmarks` (`mv`, `mev`, `mav`, `mrv`) | Weekly hard-set thresholds per muscle group: Maintenance Volume (MV), Minimum Effective Volume (MEV), Maximum Adaptive Volume (MAV), and Maximum Recoverable Volume (MRV). |
+| **Mesocycle** | `MesocyclePlan` | Multi-week hypertrophy block (4 to 8 weeks) ramping target RIR from 3 down to 0 across accumulation weeks, followed by a deload week. |
+| **SFR** | `ExerciseDefinition.stimulusToFatigueRatio` | Stimulus-to-Fatigue Ratio (1 to 5) measuring hypertrophy yield relative to systemic and joint fatigue for smart exercise selection and swaps. |
+| **Set Technique** | `SetTechnique` | Hypertrophy execution modifier on `ExerciseSetLog` (`straight`, `myoRep`, `myoRepMatch`, `dropSet`, `lengthenedPartial`, `restPause`). |

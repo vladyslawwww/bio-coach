@@ -19,6 +19,7 @@ public struct WatchSetInput: Equatable, Sendable {
     public let rir: Int
     public let mindMuscleConnection: Int
     public let perceivedTension: Int
+    public let technique: SetTechnique
 
     public init(
         exerciseName: String,
@@ -26,7 +27,8 @@ public struct WatchSetInput: Equatable, Sendable {
         reps: Int,
         rir: Int,
         mindMuscleConnection: Int,
-        perceivedTension: Int
+        perceivedTension: Int,
+        technique: SetTechnique = .straight
     ) {
         self.exerciseName = exerciseName
         self.loadKg = loadKg
@@ -34,6 +36,7 @@ public struct WatchSetInput: Equatable, Sendable {
         self.rir = rir
         self.mindMuscleConnection = mindMuscleConnection
         self.perceivedTension = perceivedTension
+        self.technique = technique
     }
 
     func makeSet(id: UUID) throws -> ExerciseSetLog {
@@ -44,7 +47,8 @@ public struct WatchSetInput: Equatable, Sendable {
             reps: reps,
             rir: rir,
             mindMuscleConnection: mindMuscleConnection,
-            perceivedTension: perceivedTension
+            perceivedTension: perceivedTension,
+            technique: technique
         )
     }
 }
@@ -181,6 +185,7 @@ public struct WatchSetFormState: Equatable, Sendable {
     public private(set) var rir: Int
     public private(set) var mindMuscleConnection: Int
     public private(set) var perceivedTension: Int
+    public var technique: SetTechnique
 
     public init(
         exerciseName: String = "Bench Press",
@@ -188,7 +193,8 @@ public struct WatchSetFormState: Equatable, Sendable {
         reps: Int = 8,
         rir: Int = 2,
         mindMuscleConnection: Int = 3,
-        perceivedTension: Int = 3
+        perceivedTension: Int = 3,
+        technique: SetTechnique = .straight
     ) {
         self.exerciseName = exerciseName
         self.loadKg = Self.clampLoad(loadKg)
@@ -196,6 +202,7 @@ public struct WatchSetFormState: Equatable, Sendable {
         self.rir = min(max(rir, 0), 10)
         self.mindMuscleConnection = min(max(mindMuscleConnection, 1), 5)
         self.perceivedTension = min(max(perceivedTension, 1), 5)
+        self.technique = technique
     }
 
     public init(editing set: ExerciseSetLog) {
@@ -205,7 +212,8 @@ public struct WatchSetFormState: Equatable, Sendable {
             reps: set.reps,
             rir: set.rir,
             mindMuscleConnection: set.mindMuscleConnection,
-            perceivedTension: set.perceivedTension
+            perceivedTension: set.perceivedTension,
+            technique: set.technique
         )
     }
 
@@ -240,7 +248,8 @@ public struct WatchSetFormState: Equatable, Sendable {
             reps: reps,
             rir: rir,
             mindMuscleConnection: mindMuscleConnection,
-            perceivedTension: perceivedTension
+            perceivedTension: perceivedTension,
+            technique: technique
         )
     }
 

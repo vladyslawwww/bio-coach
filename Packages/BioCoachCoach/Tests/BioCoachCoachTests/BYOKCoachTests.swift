@@ -126,7 +126,7 @@ struct BYOKCoachTests {
     }
 
     @Test("AC-3 rejects a missing key before transport")
-    func missingKey() async throws {
+    func missingKey() async {
         let transport = FakeTransport()
         let provider = OpenAICoachProvider(apiKey: " ", transport: transport)
         let request = CoachingBriefRequest(
@@ -148,7 +148,7 @@ struct BYOKCoachTests {
     }
 
     @Test("AC-3 reports provider failures")
-    func providerFailure() async throws {
+    func providerFailure() async {
         let provider = OpenAICoachProvider(apiKey: "key", transport: FakeTransport(status: 429))
         let request = CoachingBriefRequest(
             scores: CoachPillarScores(

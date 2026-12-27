@@ -36,9 +36,9 @@ final class FitatuImportController: ObservableObject {
         }
     }
 
-    func confirmImport(using handler: @escaping @MainActor ([FitatuDailyNutrition]) async throws
-        -> Void) async
-    {
+    func confirmImport(
+        using handler: @escaping @MainActor ([FitatuDailyNutrition]) async throws -> Void
+    ) async {
         guard let preview, !preview.days.isEmpty, !isImporting else {
             return
         }
@@ -57,9 +57,9 @@ final class FitatuImportController: ObservableObject {
         }
     }
 
-    func undoLastImport(using handler: @escaping @MainActor ([FitatuDailyNutrition]) async throws
-        -> Void) async
-    {
+    func undoLastImport(
+        using handler: @escaping @MainActor ([FitatuDailyNutrition]) async throws -> Void
+    ) async {
         guard !lastImportedDays.isEmpty, !isImporting else {
             return
         }

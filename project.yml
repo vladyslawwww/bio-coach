@@ -32,6 +32,7 @@ targets:
   BioCoachIOS:
     type: application
     platform: iOS
+    scheme: {}
     sources:
       - path: Apps/BioCoachIOS/Sources
       - path: Apps/BioCoachIOS/RestTimerShared
@@ -113,6 +114,7 @@ targets:
   BioCoachWatch:
     type: application
     platform: watchOS
+    scheme: {}
     sources:
       - path: Apps/BioCoachWatch/Sources
     settings:
@@ -134,6 +136,7 @@ targets:
   BioCoachMacBridge:
     type: application
     platform: macOS
+    scheme: {}
     sources:
       - path: Apps/BioCoachMacBridge/Sources
     settings:

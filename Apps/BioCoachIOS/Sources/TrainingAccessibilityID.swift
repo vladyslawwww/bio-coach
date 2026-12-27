@@ -43,6 +43,7 @@ extension AccessibilityID {
     static let trainingStartPlannedButton = "biocoach.training.startPlannedButton"
     static let trainingAdvanceWeekButton = "biocoach.training.advanceWeekButton"
     static let trainingMesoSaveButton = "biocoach.training.mesoSaveButton"
+    static let trainingMesoRestartButton = "biocoach.training.mesoRestartButton"
     static let trainingMesoCancelButton = "biocoach.training.mesoCancelButton"
     static let trainingMesoClearButton = "biocoach.training.mesoClearButton"
     static let trainingVolumeDoneButton = "biocoach.training.volumeDoneButton"

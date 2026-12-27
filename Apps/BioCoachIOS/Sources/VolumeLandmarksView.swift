@@ -73,7 +73,7 @@ struct VolumeLandmarksView: View {
     }
 
     private func landmarkCaption(_ lm: VolumeLandmarks) -> String {
-        "MEV \(lm.mev) · MAV \(lm.mavLow)-\(lm.mavHigh) · MRV \(lm.mrv)"
+        "MV \(lm.mv) · MEV \(lm.mev) · MAV \(lm.mavLow)-\(lm.mavHigh) · MRV \(lm.mrv)"
     }
 
     private func color(for zone: VolumeZone) -> Color {

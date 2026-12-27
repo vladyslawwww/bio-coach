@@ -19,6 +19,10 @@ struct TrainingView: View {
         _hypertrophy = StateObject(wrappedValue: HypertrophyStore(scenario: scenario))
     }
 
+    private var isBusy: Bool {
+        store.state.isSaving || store.state.isLoading || hypertrophy.isPersisting
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -30,6 +34,11 @@ struct TrainingView: View {
                 await store.loadHistory()
                 await hypertrophy.load()
             }
+            .onChange(of: store.state.draft.isActive) { oldValue, newValue in
+                if oldValue, !newValue, store.state.finishedSession == nil {
+                    hypertrophy.clearActivePlannedSession()
+                }
+            }
             .onChange(of: store.state.finishedSession?.id) { _, id in
                 guard id != nil, let finished = store.state.finishedSession else {
                     return
@@ -38,15 +47,19 @@ struct TrainingView: View {
                     await hypertrophy.recordSessionBiofeedback(
                         session: finished,
                         history: store.state.history,
-                        soreness: store.state.soreness
+                        fallbackSoreness: store.state.soreness
                     )
                     onWorkoutSaved()
                 }
             }
-            .sheet(isPresented: $showMesoBuilder) { mesoBuilderSheet }
-            .sheet(isPresented: $showVolumeLandmarks) { volumeSheet }
-            .sheet(isPresented: $showExercisePicker) { exercisePickerSheet }
-            .sheet(isPresented: $showPlateCalculator) { plateCalculatorSheet }
+            .modifier(TrainingSheetsModifier(
+                store: store,
+                hypertrophy: hypertrophy,
+                showMesoBuilder: $showMesoBuilder,
+                showVolumeLandmarks: $showVolumeLandmarks,
+                showExercisePicker: $showExercisePicker,
+                showPlateCalculator: $showPlateCalculator
+            ))
         }
     }
 
@@ -77,68 +90,20 @@ struct TrainingView: View {
                 startSection
                 HypertrophyMesocycleSection(
                     hypertrophy: hypertrophy,
-                    isBusy: store.state.isSaving || store.state.isLoading,
+                    isBusy: isBusy,
                     onStartPlanned: { day in
+                        hypertrophy.beginPlannedSession(day: day)
                         store.startPlannedWorkout(day: day, isMinimumViableSession: false)
                     },
                     onOpenBuilder: { showMesoBuilder = true },
                     onOpenVolume: { showVolumeLandmarks = true },
                     onAdvanceWeek: {
-                        Task { await hypertrophy.advanceWeek(sessions: store.state.history) }
+                        Task { _ = await hypertrophy.advanceWeek() }
                     }
                 )
             }
             TrainingSummaryView(store: store)
         }
-    }
-
-    private var mesoBuilderSheet: some View {
-        MesoBuilderSheet(
-            existingPlan: hypertrophy.mesocycle,
-            onSave: { template, weeks, focus in
-                Task {
-                    await hypertrophy.saveNewMesocycle(
-                        template: template,
-                        totalWeeks: weeks,
-                        focusMuscle: focus
-                    )
-                    showMesoBuilder = false
-                }
-            },
-            onClear: {
-                Task {
-                    await hypertrophy.clearMesocycle()
-                    showMesoBuilder = false
-                }
-            },
-            onCancel: { showMesoBuilder = false }
-        )
-    }
-
-    private var volumeSheet: some View {
-        VolumeLandmarksView(
-            report: hypertrophy.weeklyReport(sessions: store.state.history),
-            onDone: { showVolumeLandmarks = false }
-        )
-    }
-
-    private var exercisePickerSheet: some View {
-        ExercisePickerSheet(
-            currentExerciseName: store.state.draft.exerciseName,
-            jointPainFlagged: hypertrophy.jointPain >= 3,
-            onSelect: { definition in
-                store.selectCatalogExercise(definition)
-                showExercisePicker = false
-            },
-            onCancel: { showExercisePicker = false }
-        )
-    }
-
-    private var plateCalculatorSheet: some View {
-        PlateCalculatorSheet(
-            workingLoadKg: store.state.draft.loadKg,
-            onDone: { showPlateCalculator = false }
-        )
     }
 
     private var titleSection: some View {
@@ -178,23 +143,37 @@ struct TrainingView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Button("Start Workout") {
+                hypertrophy.clearActivePlannedSession()
                 store.startWorkout(isMinimumViableSession: false)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(store.state.isSaving || store.state.isLoading)
+            .disabled(isBusy)
             .accessibilityIdentifier(AccessibilityID.trainingStartButton)
             Button("Start 15-min MVS") {
-                if let nextDay = hypertrophy.mesocycle?.nextDay {
-                    store.startPlannedWorkout(day: nextDay, isMinimumViableSession: true)
-                } else {
-                    store.startWorkout(isMinimumViableSession: true)
-                }
+                startMVSWorkout()
             }
             .buttonStyle(.bordered)
             .controlSize(.large)
-            .disabled(store.state.isSaving || store.state.isLoading)
+            .disabled(isBusy)
             .accessibilityIdentifier(AccessibilityID.trainingStartMVSButton)
+        }
+    }
+
+    private func startMVSWorkout() {
+        if let plan = hypertrophy.mesocycle, !plan.isCompleted, let nextDay = plan.nextDay {
+            let report = hypertrophy.weeklyReport(sessions: store.state.history)
+            let remaining = Array(plan.days.dropFirst(plan.nextDayIndex))
+            hypertrophy.beginPlannedSession(day: nextDay)
+            store.startPlannedWorkout(
+                day: nextDay,
+                isMinimumViableSession: true,
+                weeklyCompletedSets: report.effectiveSetsByMuscle,
+                remainingDays: remaining
+            )
+        } else {
+            hypertrophy.clearActivePlannedSession()
+            store.startWorkout(isMinimumViableSession: true)
         }
     }
 }

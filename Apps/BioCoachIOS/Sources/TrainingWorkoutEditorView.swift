@@ -98,11 +98,17 @@ struct TrainingWorkoutEditorView: View {
         }
     }
 
+    private var activeLoadStepKg: Double {
+        let step = ExerciseCatalog.match(name: store.state.draft.exerciseName)?
+            .equipment.defaultLoadStepKg ?? 2.5
+        return step > 0 ? step : 2.5
+    }
+
     @ViewBuilder
     private var setMetricSteppers: some View {
-        Stepper(value: $store.state.draft.loadKg, in: 0 ... 400, step: 2.5) {
+        Stepper(value: $store.state.draft.loadKg, in: 0 ... 400, step: activeLoadStepKg) {
             LabeledContent("Load") {
-                Text("\(store.state.draft.loadKg, specifier: "%.1f") kg")
+                Text("\(store.state.draft.loadKg, specifier: "%.2g") kg")
             }
         }
         .disabled(store.state.isSaving)

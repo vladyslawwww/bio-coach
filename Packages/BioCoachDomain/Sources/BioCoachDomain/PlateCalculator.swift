@@ -52,7 +52,7 @@ public enum PlateCalculator {
     public static let standardBarKg: Double = 20.0
     public static let standardPlatesKg: [Double] = [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25]
 
-    /// Computes exact plates per side for a target barbell load.
+    /// Computes closest-achievable per-side plates for a target barbell load.
     public static func calculate(
         targetLoadKg: Double,
         barWeightKg: Double = standardBarKg,
@@ -69,21 +69,12 @@ public enum PlateCalculator {
                 remainderKg: 0
             )
         }
-        let sortedPlates = availablePlatesKg
-            .filter { $0.isFinite && $0 > 0 }
-            .sorted(by: >)
-        var remainingPerSide = (safeTarget - safeBar) / 2.0
-        var counts: [PlateCount] = []
-        for plate in sortedPlates {
-            let qty = Int((remainingPerSide + 1e-6) / plate)
-            if qty > 0 {
-                counts.append(PlateCount(weightKg: plate, countPerSide: qty))
-                remainingPerSide -= Double(qty) * plate
-            }
-        }
+        let sortedPlates = Array(Set(availablePlatesKg.filter { $0.isFinite && $0 > 0 })).sorted(by: >)
+        let neededPerSide = (safeTarget - safeBar) / 2.0
+        let counts = solvePerSide(neededKg: neededPerSide, sortedPlates: sortedPlates)
         let loadedPerSide = counts.reduce(0.0) { $0 + ($1.weightKg * Double($1.countPerSide)) }
-        let achievable = roundQuarter(safeBar + (loadedPerSide * 2.0))
-        let remainder = roundQuarter(max(0, safeTarget - achievable))
+        let achievable = roundHundredth(safeBar + (loadedPerSide * 2.0))
+        let remainder = roundHundredth(max(0, safeTarget - achievable))
         return PlateLoadout(
             targetLoadKg: safeTarget,
             achievableLoadKg: achievable,
@@ -123,7 +114,7 @@ public enum PlateCalculator {
         return results
     }
 
-    private static func roundQuarter(_ value: Double) -> Double {
-        (value * 4.0).rounded() / 4.0
+    private static func roundHundredth(_ value: Double) -> Double {
+        (value * 100.0).rounded() / 100.0
     }
 }

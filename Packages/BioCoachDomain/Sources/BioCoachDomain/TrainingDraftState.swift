@@ -42,6 +42,27 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var muscleGroup: MuscleGroup?
     public var activeTarget: TrainingSetTarget?
     public var plannedDay: MesocycleDay?
+    public var activeSlotID: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case isActive
+        case isMinimumViableSession
+        case isGymVisit
+        case sets
+        case editingSetID
+        case deletedSet
+        case exerciseName
+        case loadKg
+        case reps
+        case rir
+        case mindMuscleConnection
+        case perceivedTension
+        case technique
+        case muscleGroup
+        case activeTarget
+        case plannedDay
+        case activeSlotID
+    }
 
     public init(
         isActive: Bool = false,
@@ -59,7 +80,8 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         technique: SetTechnique = .straight,
         muscleGroup: MuscleGroup? = nil,
         activeTarget: TrainingSetTarget? = nil,
-        plannedDay: MesocycleDay? = nil
+        plannedDay: MesocycleDay? = nil,
+        activeSlotID: String? = nil
     ) {
         self.isActive = isActive
         self.isMinimumViableSession = isMinimumViableSession
@@ -77,136 +99,33 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         self.muscleGroup = muscleGroup
         self.activeTarget = activeTarget
         self.plannedDay = plannedDay
+        self.activeSlotID = activeSlotID
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            isActive: container.decode(Bool.self, forKey: .isActive),
+            isMinimumViableSession: container.decode(Bool.self, forKey: .isMinimumViableSession),
+            isGymVisit: container.decodeIfPresent(Bool.self, forKey: .isGymVisit) ?? true,
+            sets: container.decode([ExerciseSetLog].self, forKey: .sets),
+            editingSetID: container.decodeIfPresent(UUID.self, forKey: .editingSetID),
+            deletedSet: container.decodeIfPresent(DeletedExerciseSet.self, forKey: .deletedSet),
+            exerciseName: container.decode(String.self, forKey: .exerciseName),
+            loadKg: container.decode(Double.self, forKey: .loadKg),
+            reps: container.decode(Int.self, forKey: .reps),
+            rir: container.decode(Int.self, forKey: .rir),
+            mindMuscleConnection: container.decode(Int.self, forKey: .mindMuscleConnection),
+            perceivedTension: container.decode(Int.self, forKey: .perceivedTension),
+            technique: container.decodeIfPresent(SetTechnique.self, forKey: .technique) ?? .straight,
+            muscleGroup: container.decodeIfPresent(MuscleGroup.self, forKey: .muscleGroup),
+            activeTarget: container.decodeIfPresent(TrainingSetTarget.self, forKey: .activeTarget),
+            plannedDay: container.decodeIfPresent(MesocycleDay.self, forKey: .plannedDay),
+            activeSlotID: container.decodeIfPresent(String.self, forKey: .activeSlotID)
+        )
     }
 
     public var canUndoDelete: Bool {
         deletedSet != nil
-    }
-
-    /// Starts a workout and applies a chosen recommendation's exercise, load, reps, and set target.
-    public mutating func start(
-        isMinimumViableSession: Bool,
-        isGymVisit: Bool = true,
-        applying chosenRecommendation: TrainingRecommendation?
-    ) {
-        sets = []
-        editingSetID = nil
-        deletedSet = nil
-        self.isMinimumViableSession = isMinimumViableSession
-        self.isGymVisit = isGymVisit
-        isActive = true
-        guard let chosenRecommendation else {
-            activeTarget = nil
-            return
-        }
-        exerciseName = chosenRecommendation.exerciseName
-        if let suggestedLoad = chosenRecommendation.target.loadKg {
-            loadKg = suggestedLoad
-        }
-        reps = chosenRecommendation.target.reps
-        activeTarget = chosenRecommendation.target
-    }
-
-    /// Starts a workout from a mesocycle day (optionally compressed into a 15-min MVS).
-    public mutating func start(
-        plannedDay day: MesocycleDay,
-        isMinimumViableSession: Bool,
-        isGymVisit: Bool = true
-    ) {
-        let effectiveDay = isMinimumViableSession ? MesocycleEngine.compressForMVS(day: day) : day
-        start(isMinimumViableSession: isMinimumViableSession, isGymVisit: isGymVisit, applying: nil)
-        plannedDay = effectiveDay
-        guard let firstSlot = effectiveDay.slots.first else {
-            return
-        }
-        applyPlannedSlot(firstSlot)
-    }
-
-    /// Loads one planned mesocycle slot into the active set editor.
-    public mutating func applyPlannedSlot(_ slot: PlannedExerciseSlot) {
-        exerciseName = slot.exerciseName
-        muscleGroup = slot.primaryMuscle
-        reps = slot.minReps
-        rir = slot.targetRIR
-        technique = slot.preferredTechnique
-        activeTarget = TrainingSetTarget(loadKg: nil, reps: slot.minReps, sets: slot.targetSets)
-    }
-
-    /// Applies a catalog exercise selection (e.g., from the SFR picker or substitution sheet).
-    public mutating func selectCatalogExercise(_ definition: ExerciseDefinition) {
-        exerciseName = definition.name
-        muscleGroup = definition.primaryMuscle
-        reps = definition.minReps
-    }
-
-    /// Logs a new set or updates the currently edited set in place.
-    public mutating func logSet(newID: UUID) throws {
-        let id = editingSetID ?? newID
-        let resolvedMuscle = muscleGroup ?? ExerciseCatalog.match(name: exerciseName)?.primaryMuscle
-        let set = try ExerciseSetLog(
-            id: id,
-            exerciseName: exerciseName,
-            loadKg: loadKg,
-            reps: reps,
-            rir: rir,
-            mindMuscleConnection: mindMuscleConnection,
-            perceivedTension: perceivedTension,
-            technique: technique,
-            muscleGroup: resolvedMuscle
-        )
-        if let index = sets.firstIndex(where: { $0.id == id }) {
-            sets[index] = set
-        } else {
-            sets.append(set)
-        }
-        editingSetID = nil
-        isActive = true
-    }
-
-    /// Preloads an existing logged set into the editor without removing it from the logged list.
-    public mutating func beginEditing(_ set: ExerciseSetLog) {
-        exerciseName = set.exerciseName
-        loadKg = set.loadKg
-        reps = set.reps
-        rir = set.rir
-        mindMuscleConnection = set.mindMuscleConnection
-        perceivedTension = set.perceivedTension
-        technique = set.technique
-        muscleGroup = set.muscleGroup
-        editingSetID = set.id
-    }
-
-    /// Removes a logged set and stores it for reversible one-tap undo.
-    public mutating func deleteSet(id: UUID) {
-        guard let index = sets.firstIndex(where: { $0.id == id }) else {
-            return
-        }
-        let removed = sets.remove(at: index)
-        deletedSet = DeletedExerciseSet(set: removed, index: index)
-        if editingSetID == id {
-            editingSetID = nil
-        }
-    }
-
-    /// Restores the last removed set at its previous position.
-    public mutating func undoDelete() {
-        guard let deletedSet else {
-            return
-        }
-        sets.insert(deletedSet.set, at: min(deletedSet.index, sets.count))
-        self.deletedSet = nil
-    }
-
-    /// Clears the active workout draft without altering saved history.
-    public mutating func discard() {
-        isActive = false
-        isGymVisit = true
-        sets = []
-        editingSetID = nil
-        deletedSet = nil
-        activeTarget = nil
-        plannedDay = nil
-        technique = .straight
-        muscleGroup = nil
     }
 }

@@ -66,43 +66,4 @@ public enum MesocycleEngine {
             earlyDeloadTriggered: false
         )
     }
-
-    /// Compresses a planned day into a 15-minute ADHD Minimum Viable Session preserving MV.
-    public static func compressForMVS(
-        day: MesocycleDay,
-        maxExercises: Int = defaultMVSMaxExercises
-    ) -> MesocycleDay {
-        let limit = max(1, maxExercises)
-        let ordered = day.slots.sorted { lhs, rhs in
-            if lhs.priority != rhs.priority {
-                return lhs.priority < rhs.priority
-            }
-            let lhsSFR = ExerciseCatalog.find(id: lhs.exerciseID)?.stimulusToFatigueRatio ?? 3
-            let rhsSFR = ExerciseCatalog.find(id: rhs.exerciseID)?.stimulusToFatigueRatio ?? 3
-            if lhsSFR != rhsSFR {
-                return lhsSFR > rhsSFR
-            }
-            return lhs.id < rhs.id
-        }
-        let compressed = ordered.prefix(limit).map { slot in
-            PlannedExerciseSlot(
-                id: slot.id,
-                exerciseID: slot.exerciseID,
-                exerciseName: slot.exerciseName,
-                primaryMuscle: slot.primaryMuscle,
-                targetSets: min(slot.targetSets, defaultMVSSetsPerExercise),
-                minReps: slot.minReps,
-                maxReps: slot.maxReps,
-                targetRIR: slot.targetRIR,
-                priority: slot.priority,
-                preferredTechnique: slot.preferredTechnique
-            )
-        }
-        return MesocycleDay(
-            id: day.id,
-            dayIndex: day.dayIndex,
-            title: "\(day.title) (15-min MVS)",
-            slots: compressed
-        )
-    }
 }

@@ -28,6 +28,20 @@ struct PlateCalculatorTests {
         )
         #expect(unachievable.achievableLoadKg == 60.0)
         #expect(unachievable.remainderKg == 1.0)
+
+        // Custom non-canonical denominations [4, 3] reach 32 kg exactly via two 3 kg plates per side.
+        let custom = PlateCalculator.calculate(
+            targetLoadKg: 32.0,
+            barWeightKg: 20.0,
+            availablePlatesKg: [4.0, 3.0]
+        )
+        #expect(custom.achievableLoadKg == 32.0)
+        #expect(custom.remainderKg == 0)
+        #expect(custom.platesPerSide == [PlateCount(weightKg: 3.0, countPerSide: 2)])
+
+        // Huge target values stay safe from integer overflow.
+        let huge = PlateCalculator.calculate(targetLoadKg: 1e30, barWeightKg: 20.0)
+        #expect(huge.achievableLoadKg >= 20.0)
     }
 
     @Test("FAC-5: Warm-up ramp produces ascending low-fatigue sets below working load")

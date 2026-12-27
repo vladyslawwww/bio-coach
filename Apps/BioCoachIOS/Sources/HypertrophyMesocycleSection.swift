@@ -12,10 +12,20 @@ struct HypertrophyMesocycleSection: View {
 
     var body: some View {
         Section("Hypertrophy block") {
+            if let error = hypertrophy.persistenceError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
             if let plan = hypertrophy.mesocycle {
                 activePlanCard(plan)
             } else {
                 emptyPlanCard
+            }
+            if hypertrophy.earlyDeloadRecommended {
+                Text("Fatigue or MRV threshold reached across this microcycle. Early deload recommended.")
+                    .font(.caption.bold())
+                    .foregroundStyle(.orange)
             }
             if !hypertrophy.latestAdjustments.isEmpty {
                 adjustmentsCallout
@@ -50,9 +60,13 @@ struct HypertrophyMesocycleSection: View {
                 Spacer()
                 Text(weekBadge(plan))
                     .font(.caption.bold())
-                    .foregroundStyle(plan.isDeloadWeek ? Color.orange : Color.accentColor)
+                    .foregroundStyle(plan.isDeloadWeek || plan.isCompleted ? Color.orange : Color.accentColor)
             }
-            if let nextDay = plan.nextDay {
+            if plan.isCompleted {
+                Text("Mesocycle finished. Review volume landmarks and start your next block.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else if let nextDay = plan.nextDay {
                 Text("Next: \(nextDay.title) (\(nextDay.slots.count) lifts, \(nextDay.totalTargetSets) sets)")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -65,11 +79,13 @@ struct HypertrophyMesocycleSection: View {
                 .accessibilityIdentifier(AccessibilityID.trainingStartPlannedButton)
             }
             HStack(spacing: 10) {
-                Button("Next Wk", action: onAdvanceWeek)
-                    .buttonStyle(.bordered)
-                    .disabled(isBusy)
-                    .accessibilityIdentifier(AccessibilityID.trainingAdvanceWeekButton)
-                Button("Edit Block", action: onOpenBuilder)
+                if !plan.isCompleted {
+                    Button(hypertrophy.earlyDeloadRecommended ? "Deload" : "Next Wk", action: onAdvanceWeek)
+                        .buttonStyle(.bordered)
+                        .disabled(isBusy)
+                        .accessibilityIdentifier(AccessibilityID.trainingAdvanceWeekButton)
+                }
+                Button(plan.isCompleted ? "Next Block" : "Edit Block", action: onOpenBuilder)
                     .buttonStyle(.bordered)
                     .disabled(isBusy)
                     .accessibilityIdentifier(AccessibilityID.trainingMesoBuilderButton)
@@ -99,6 +115,9 @@ struct HypertrophyMesocycleSection: View {
     }
 
     private func weekBadge(_ plan: MesocyclePlan) -> String {
+        if plan.isCompleted {
+            return "Block Complete"
+        }
         if plan.isDeloadWeek {
             return "Deload · \(plan.targetRIR) RIR"
         }

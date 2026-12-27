@@ -102,6 +102,25 @@ public struct MesocyclePlan: Identifiable, Codable, Equatable, Sendable {
     public let days: [MesocycleDay]
     public let createdAt: Date
     public let earlyDeloadTriggered: Bool
+    /// Saved accumulation targets before an early deload so post-deload weeks resume cleanly.
+    public let preDeloadDays: [MesocycleDay]?
+    /// True once the final scheduled deload week has been completed.
+    public let isCompleted: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case template
+        case totalWeeks
+        case currentWeek
+        case nextDayIndex
+        case focusMuscles
+        case days
+        case createdAt
+        case earlyDeloadTriggered
+        case preDeloadDays
+        case isCompleted
+    }
 
     public init(
         id: UUID = UUID(),
@@ -113,7 +132,9 @@ public struct MesocyclePlan: Identifiable, Codable, Equatable, Sendable {
         focusMuscles: [MuscleGroup] = [],
         days: [MesocycleDay],
         createdAt: Date,
-        earlyDeloadTriggered: Bool = false
+        earlyDeloadTriggered: Bool = false,
+        preDeloadDays: [MesocycleDay]? = nil,
+        isCompleted: Bool = false
     ) {
         let clampedTotal = min(max(totalWeeks, 4), 8)
         let clampedWeek = min(max(currentWeek, 1), clampedTotal)
@@ -127,6 +148,27 @@ public struct MesocyclePlan: Identifiable, Codable, Equatable, Sendable {
         self.days = days
         self.createdAt = createdAt
         self.earlyDeloadTriggered = earlyDeloadTriggered
+        self.preDeloadDays = preDeloadDays
+        self.isCompleted = isCompleted
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            id: container.decode(UUID.self, forKey: .id),
+            name: container.decode(String.self, forKey: .name),
+            template: container.decode(MesocycleSplitTemplate.self, forKey: .template),
+            totalWeeks: container.decode(Int.self, forKey: .totalWeeks),
+            currentWeek: container.decode(Int.self, forKey: .currentWeek),
+            nextDayIndex: container.decode(Int.self, forKey: .nextDayIndex),
+            focusMuscles: container.decode([MuscleGroup].self, forKey: .focusMuscles),
+            days: container.decode([MesocycleDay].self, forKey: .days),
+            createdAt: container.decode(Date.self, forKey: .createdAt),
+            earlyDeloadTriggered: container
+                .decodeIfPresent(Bool.self, forKey: .earlyDeloadTriggered) ?? false,
+            preDeloadDays: container.decodeIfPresent([MesocycleDay].self, forKey: .preDeloadDays),
+            isCompleted: container.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
+        )
     }
 
     public var isDeloadWeek: Bool {
@@ -146,55 +188,5 @@ public struct MesocyclePlan: Identifiable, Codable, Equatable, Sendable {
             return days.first
         }
         return days[nextDayIndex]
-    }
-}
-
-/// Post-session per-muscle biofeedback ratings (1 to 4 scale) driving weekly volume autoregulation.
-public struct MuscleBiofeedback: Codable, Equatable, Sendable {
-    public let muscleGroup: MuscleGroup
-    /// 1 = never sore, 2 = healed in time, 3 = healed right before session, 4 = still sore.
-    public let soreness: Int
-    /// 1 = no pump, 2 = mild pump, 3 = strong pump, 4 = skin-splitting pump.
-    public let pump: Int
-    /// 1 = none, 2 = mild discomfort, 3 = moderate pain (swap), 4 = sharp pain (swap + deload).
-    public let jointPain: Int
-    /// 1 = easy, 2 = sweet spot, 3 = hard, 4 = pushed past limit.
-    public let workload: Int
-
-    public init(
-        muscleGroup: MuscleGroup,
-        soreness: Int,
-        pump: Int,
-        jointPain: Int,
-        workload: Int
-    ) {
-        self.muscleGroup = muscleGroup
-        self.soreness = min(max(soreness, 1), 4)
-        self.pump = min(max(pump, 1), 4)
-        self.jointPain = min(max(jointPain, 1), 4)
-        self.workload = min(max(workload, 1), 4)
-    }
-}
-
-/// Deterministic autoregulation output for one muscle group heading into the next microcycle.
-public struct MesocycleWeekAdjustment: Codable, Equatable, Sendable {
-    public let muscleGroup: MuscleGroup
-    public let setDelta: Int
-    public let recommendsSwap: Bool
-    public let recommendsDeload: Bool
-    public let rationale: String
-
-    public init(
-        muscleGroup: MuscleGroup,
-        setDelta: Int,
-        recommendsSwap: Bool,
-        recommendsDeload: Bool,
-        rationale: String
-    ) {
-        self.muscleGroup = muscleGroup
-        self.setDelta = min(max(setDelta, -2), 2)
-        self.recommendsSwap = recommendsSwap
-        self.recommendsDeload = recommendsDeload
-        self.rationale = rationale
     }
 }

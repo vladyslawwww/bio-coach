@@ -46,14 +46,16 @@ struct HypertrophyVolumeEngineTests {
         #expect(report.totalHardSets == 3)
         #expect(report.averageStimulusQuality > 0.85)
         #expect(report.musclesOverMRV.isEmpty)
-        // Direct chest: 1.0 (straight) + 1.25 (myoRep) = 2.25 -> 2.3
-        #expect(byMuscle[.chest]?.directSets == 2.3)
+        // Exact direct chest: 1.0 + 1.0 = 2.0 (technique-weighted reported separately as 2.25).
+        #expect(byMuscle[.chest]?.directSets == 2.0)
+        #expect(byMuscle[.chest]?.techniqueWeightedSets == 2.25)
         #expect(byMuscle[.chest]?.averageRIR == 3.0)
         #expect((byMuscle[.chest]?.averageStimulusQuality ?? 0) > 0.8)
-        // Triceps gets 1.0 direct + 1.1 indirect = 2.1 effective sets.
+        // Triceps gets exact 1.0 direct + 1.0 indirect (2 x 0.5) = 2.0 effective sets.
         #expect(byMuscle[.triceps]?.directSets == 1.0)
-        #expect(byMuscle[.triceps]?.indirectSets == 1.1)
-        #expect(byMuscle[.triceps]?.effectiveSets == 2.1)
+        #expect(byMuscle[.triceps]?.indirectSets == 1.0)
+        #expect(byMuscle[.triceps]?.effectiveSets == 2.0)
+        #expect(byMuscle[.triceps]?.techniqueWeightedSets == 2.13)
         #expect(byMuscle[.calves]?.averageStimulusQuality == 0)
         #expect(byMuscle[.calves]?.averageRIR == 0)
         #expect(byMuscle[.chest]?.zone == .belowMV)
@@ -66,7 +68,11 @@ struct HypertrophyVolumeEngineTests {
         let session = try WorkoutSession(
             startedAt: referenceDate.addingTimeInterval(-3600),
             durationMinutes: 30,
-            sets: [makePressSet(rir: 2, technique: .straight), makePressSet(rir: 1, technique: .myoRep)]
+            sets: [
+                makePressSet(rir: 2, technique: .straight),
+                makePressSet(rir: 1, technique: .myoRep),
+                makePressSet(rir: 1, technique: .straight),
+            ]
         )
         let overReport = HypertrophyVolumeEngine.summarize(
             sessions: [session],

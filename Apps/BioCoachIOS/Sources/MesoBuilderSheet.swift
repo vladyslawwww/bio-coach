@@ -1,10 +1,12 @@
 import BioCoachDomain
 import SwiftUI
 
-/// Native SwiftUI sheet for creating, updating, or clearing a science-based hypertrophy mesocycle.
+/// Native SwiftUI sheet for creating, updating, restarting, or clearing a hypertrophy mesocycle.
 struct MesoBuilderSheet: View {
     let existingPlan: MesocyclePlan?
-    let onSave: (MesocycleSplitTemplate, Int, MuscleGroup?) -> Void
+    let isPersisting: Bool
+    let errorMessage: String?
+    let onSave: (MesocycleSplitTemplate, Int, MuscleGroup?, Bool) -> Void
     let onClear: () -> Void
     let onCancel: () -> Void
 
@@ -14,11 +16,15 @@ struct MesoBuilderSheet: View {
 
     init(
         existingPlan: MesocyclePlan?,
-        onSave: @escaping (MesocycleSplitTemplate, Int, MuscleGroup?) -> Void,
+        isPersisting: Bool = false,
+        errorMessage: String? = nil,
+        onSave: @escaping (MesocycleSplitTemplate, Int, MuscleGroup?, Bool) -> Void,
         onClear: @escaping () -> Void,
         onCancel: @escaping () -> Void
     ) {
         self.existingPlan = existingPlan
+        self.isPersisting = isPersisting
+        self.errorMessage = errorMessage
         self.onSave = onSave
         self.onClear = onClear
         self.onCancel = onCancel
@@ -30,6 +36,13 @@ struct MesoBuilderSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                }
                 splitSection
                 progressionSection
                 actionsSection
@@ -38,6 +51,7 @@ struct MesoBuilderSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", action: onCancel)
+                        .disabled(isPersisting)
                         .accessibilityIdentifier(AccessibilityID.trainingMesoCancelButton)
                 }
             }
@@ -51,17 +65,20 @@ struct MesoBuilderSheet: View {
                     Text(item.displayName).tag(item)
                 }
             }
+            .disabled(isPersisting)
             Stepper(value: $totalWeeks, in: 4 ... 8) {
                 LabeledContent("Length") {
                     Text("\(totalWeeks) weeks (incl. deload)")
                 }
             }
+            .disabled(isPersisting)
             Picker("Specialization focus", selection: $focusMuscle) {
                 Text("Balanced (None)").tag(MuscleGroup?.none)
                 ForEach(MuscleGroup.allCases) { muscle in
                     Text(muscle.displayName).tag(Optional(muscle))
                 }
             }
+            .disabled(isPersisting)
         }
     }
 
@@ -78,15 +95,23 @@ struct MesoBuilderSheet: View {
 
     private var actionsSection: some View {
         Section {
-            Button("Save Mesocycle") {
-                onSave(template, totalWeeks, focusMuscle)
+            Button(isPersisting ? "Saving..." : "Save Mesocycle") {
+                onSave(template, totalWeeks, focusMuscle, false)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
+            .disabled(isPersisting)
             .accessibilityIdentifier(AccessibilityID.trainingMesoSaveButton)
 
             if existingPlan != nil {
+                Button("Restart at Week 1") {
+                    onSave(template, totalWeeks, focusMuscle, true)
+                }
+                .disabled(isPersisting)
+                .accessibilityIdentifier(AccessibilityID.trainingMesoRestartButton)
+
                 Button("Clear Mesocycle", role: .destructive, action: onClear)
+                    .disabled(isPersisting)
                     .accessibilityIdentifier(AccessibilityID.trainingMesoClearButton)
             }
         }

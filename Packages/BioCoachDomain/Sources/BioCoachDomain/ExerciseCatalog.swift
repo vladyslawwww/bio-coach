@@ -13,7 +13,17 @@ public enum ExerciseCatalog {
         all.first { $0.id == id }
     }
 
-    /// Case-insensitive exact or partial name lookup.
+    private static let legacyAliases: [String: String] = [
+        "bench press": "flat_bb_bench",
+        "squat": "back_squat",
+        "deadlift": "romanian_deadlift",
+        "overhead press": "seated_db_ohp",
+        "barbell row": "barbell_bent_row",
+        "pull-up": "pull_up",
+        "pullup": "pull_up",
+    ]
+
+    /// Case-insensitive exact, alias, or partial name lookup.
     public static func match(name: String) -> ExerciseDefinition? {
         let query = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !query.isEmpty else {
@@ -21,6 +31,9 @@ public enum ExerciseCatalog {
         }
         if let exact = all.first(where: { $0.name.lowercased() == query }) {
             return exact
+        }
+        if let aliasID = legacyAliases[query], let aliased = find(id: aliasID) {
+            return aliased
         }
         return all.first {
             $0.name.lowercased().contains(query) || query.contains($0.name.lowercased())

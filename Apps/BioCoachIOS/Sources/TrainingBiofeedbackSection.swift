@@ -1,7 +1,7 @@
 import BioCoachDomain
 import SwiftUI
 
-/// Logged set rows and RP post-session biofeedback finish section for an active workout.
+/// Logged set rows and RP post-session biofeedback finish section.
 struct TrainingBiofeedbackSection: View {
     @ObservedObject var store: TrainingSessionStore
     @ObservedObject var hypertrophy: HypertrophyStore
@@ -33,16 +33,12 @@ struct TrainingBiofeedbackSection: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack(spacing: 16) {
-                Button("Edit") {
-                    store.editSet(set)
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingEditSetButton)
-                Button("Delete", role: .destructive) {
-                    store.deleteSet(set)
-                }
-                .disabled(store.state.isSaving)
-                .accessibilityIdentifier(AccessibilityID.trainingDeleteSetButton)
+                Button("Edit") { store.editSet(set) }
+                    .disabled(store.state.isSaving)
+                    .accessibilityIdentifier(AccessibilityID.trainingEditSetButton)
+                Button("Delete", role: .destructive) { store.deleteSet(set) }
+                    .disabled(store.state.isSaving)
+                    .accessibilityIdentifier(AccessibilityID.trainingDeleteSetButton)
             }
         }
         .accessibilityIdentifier(AccessibilityID.trainingSetRow)
@@ -51,9 +47,27 @@ struct TrainingBiofeedbackSection: View {
     @ViewBuilder
     private var finishSection: some View {
         if !store.state.draft.sets.isEmpty {
+            let muscles = hypertrophy.trainedMuscles(in: store.state.draft.sets)
             Section("Recovery & RP biofeedback") {
-                recoverySteppers
-                if hypertrophy.jointPain >= 3 {
+                Stepper(value: $store.state.soreness, in: 1 ... 5) {
+                    LabeledContent("Soreness") { Text("\(store.state.soreness)/5") }
+                }
+                .disabled(store.state.isSaving)
+                .accessibilityIdentifier(AccessibilityID.trainingSorenessStepper)
+                Stepper(value: $store.state.energy, in: 1 ... 5) {
+                    LabeledContent("Energy") { Text("\(store.state.energy)/5") }
+                }
+                .disabled(store.state.isSaving)
+                .accessibilityIdentifier(AccessibilityID.trainingEnergyStepper)
+                if let active = hypertrophy.activeFeedbackMuscle(for: store.state.draft.sets) {
+                    MuscleBiofeedbackSteppersView(
+                        hypertrophy: hypertrophy,
+                        muscles: muscles,
+                        activeMuscle: active,
+                        isDisabled: store.state.isSaving
+                    )
+                }
+                if hypertrophy.hasElevatedJointPain {
                     Text("Joint pain noted. Tap Catalog / Swap above for a low-stress alternative.")
                         .font(.caption)
                         .foregroundStyle(.orange)
@@ -69,37 +83,7 @@ struct TrainingBiofeedbackSection: View {
         }
     }
 
-    @ViewBuilder
-    private var recoverySteppers: some View {
-        Stepper(value: $store.state.soreness, in: 1 ... 5) {
-            LabeledContent("Soreness") { Text("\(store.state.soreness)/5") }
-        }
-        .disabled(store.state.isSaving)
-        .accessibilityIdentifier(AccessibilityID.trainingSorenessStepper)
-        Stepper(value: $store.state.energy, in: 1 ... 5) {
-            LabeledContent("Energy") { Text("\(store.state.energy)/5") }
-        }
-        .disabled(store.state.isSaving)
-        .accessibilityIdentifier(AccessibilityID.trainingEnergyStepper)
-        Stepper(value: $hypertrophy.pump, in: 1 ... 4) {
-            LabeledContent("Pump") { Text("\(hypertrophy.pump)/4") }
-        }
-        .disabled(store.state.isSaving)
-        .accessibilityIdentifier(AccessibilityID.trainingPumpStepper)
-        Stepper(value: $hypertrophy.jointPain, in: 1 ... 4) {
-            LabeledContent("Joint pain") { Text("\(hypertrophy.jointPain)/4") }
-        }
-        .disabled(store.state.isSaving)
-        .accessibilityIdentifier(AccessibilityID.trainingJointPainStepper)
-        Stepper(value: $hypertrophy.workload, in: 1 ... 4) {
-            LabeledContent("Workload") { Text("\(hypertrophy.workload)/4") }
-        }
-        .disabled(store.state.isSaving)
-        .accessibilityIdentifier(AccessibilityID.trainingWorkloadStepper)
-    }
-
     private func setDetailText(_ set: ExerciseSetLog) -> String {
-        let name = set.technique.displayName
-        return "\(name) · MMC \(set.mindMuscleConnection)/5 · tension \(set.perceivedTension)/5"
+        "\(set.technique.displayName) · MMC \(set.mindMuscleConnection)/5 · tension \(set.perceivedTension)/5"
     }
 }

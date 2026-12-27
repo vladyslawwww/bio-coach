@@ -81,8 +81,18 @@ final class TrainingSessionStore: ObservableObject {
         }
     }
 
-    func startPlannedWorkout(day: MesocycleDay, isMinimumViableSession: Bool) {
-        coordinator.startPlannedWorkout(day: day, isMinimumViableSession: isMinimumViableSession)
+    func startPlannedWorkout(
+        day: MesocycleDay,
+        isMinimumViableSession: Bool,
+        weeklyCompletedSets: [MuscleGroup: Double] = [:],
+        remainingDays: [MesocycleDay] = []
+    ) {
+        coordinator.startPlannedWorkout(
+            day: day,
+            isMinimumViableSession: isMinimumViableSession,
+            weeklyCompletedSets: weeklyCompletedSets,
+            remainingDays: remainingDays
+        )
     }
 
     func selectCatalogExercise(_ definition: ExerciseDefinition) {

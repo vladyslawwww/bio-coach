@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public extension MesocycleEngine {
     /// Advances the active day cursor after finishing one planned session.
@@ -17,33 +17,86 @@ public extension MesocycleEngine {
             focusMuscles: plan.focusMuscles,
             days: plan.days,
             createdAt: plan.createdAt,
-            earlyDeloadTriggered: plan.earlyDeloadTriggered
+            earlyDeloadTriggered: plan.earlyDeloadTriggered,
+            preDeloadDays: plan.preDeloadDays,
+            isCompleted: plan.isCompleted
         )
     }
 
-    /// Advances to the next week, applying RP biofeedback set deltas or deload slashing.
+    /// Updates block settings while preserving week and day progress when keeping the same split.
+    static func updateSettings(
+        plan: MesocyclePlan,
+        template: MesocycleSplitTemplate,
+        totalWeeks: Int,
+        focusMuscles: [MuscleGroup],
+        createdAt: Date
+    ) -> MesocyclePlan {
+        guard plan.template == template else {
+            return buildPlan(
+                template: template,
+                totalWeeks: totalWeeks,
+                focusMuscles: focusMuscles,
+                createdAt: createdAt,
+                id: plan.id
+            )
+        }
+        let clampedTotal = min(max(totalWeeks, 4), 8)
+        let preservedWeek = min(plan.currentWeek, clampedTotal)
+        let nextRIR = targetRIR(
+            week: preservedWeek,
+            totalWeeks: clampedTotal,
+            isEarlyDeload: plan.earlyDeloadTriggered
+        )
+        let updatedDays = applyTargetRIR(nextRIR, to: plan.days, isDeload: preservedWeek >= clampedTotal)
+        return MesocyclePlan(
+            id: plan.id,
+            name: plan.name,
+            template: plan.template,
+            totalWeeks: clampedTotal,
+            currentWeek: preservedWeek,
+            nextDayIndex: plan.nextDayIndex,
+            focusMuscles: focusMuscles,
+            days: updatedDays,
+            createdAt: plan.createdAt,
+            earlyDeloadTriggered: plan.earlyDeloadTriggered,
+            preDeloadDays: plan.preDeloadDays,
+            isCompleted: false
+        )
+    }
+
+    /// Advances to the next week, distributing each muscle's weekly set delta once within MEV-MRV.
     static func advanceWeek(
         plan: MesocyclePlan,
         adjustments: [MesocycleWeekAdjustment],
         triggerEarlyDeload: Bool = false
     ) -> MesocyclePlan {
-        let nextWeek = plan.currentWeek >= plan.totalWeeks ? 1 : plan.currentWeek + 1
-        let isFreshBlock = nextWeek == 1
-        let earlyDeload = !isFreshBlock && triggerEarlyDeload
-        let isDeload = earlyDeload || nextWeek >= plan.totalWeeks
+        if plan.currentWeek >= plan.totalWeeks, !plan.earlyDeloadTriggered {
+            return MesocyclePlan(
+                id: plan.id,
+                name: plan.name,
+                template: plan.template,
+                totalWeeks: plan.totalWeeks,
+                currentWeek: plan.totalWeeks,
+                nextDayIndex: 0,
+                focusMuscles: plan.focusMuscles,
+                days: plan.days,
+                createdAt: plan.createdAt,
+                earlyDeloadTriggered: false,
+                preDeloadDays: nil,
+                isCompleted: true
+            )
+        }
+        let nextWeek = min(plan.currentWeek + 1, plan.totalWeeks)
+        let isScheduledDeload = nextWeek >= plan.totalWeeks
+        let earlyDeload = !isScheduledDeload && triggerEarlyDeload
+        let isDeload = earlyDeload || isScheduledDeload
         let nextRIR = targetRIR(week: nextWeek, totalWeeks: plan.totalWeeks, isEarlyDeload: earlyDeload)
-        let deltaMap = Dictionary(uniqueKeysWithValues: adjustments.map { ($0.muscleGroup, $0.setDelta) })
-        let updatedDays = plan.days.map { day in
-            let updatedSlots = day.slots.map { slot in
-                updatedSlot(
-                    slot,
-                    isFreshBlock: isFreshBlock,
-                    isDeload: isDeload,
-                    nextRIR: nextRIR,
-                    delta: deltaMap[slot.primaryMuscle] ?? 0
-                )
-            }
-            return MesocycleDay(id: day.id, dayIndex: day.dayIndex, title: day.title, slots: updatedSlots)
+        let sourceDays = plan.earlyDeloadTriggered ? (plan.preDeloadDays ?? plan.days) : plan.days
+        let savedPreDeload = earlyDeload ? sourceDays : nil
+        let adjustedDays: [MesocycleDay] = if isDeload {
+            slashedForDeload(days: sourceDays, targetRIR: nextRIR)
+        } else {
+            distributeWeeklyDeltas(adjustments, across: sourceDays, targetRIR: nextRIR)
         }
         return MesocyclePlan(
             id: plan.id,
@@ -53,9 +106,11 @@ public extension MesocycleEngine {
             currentWeek: nextWeek,
             nextDayIndex: 0,
             focusMuscles: plan.focusMuscles,
-            days: updatedDays,
+            days: adjustedDays,
             createdAt: plan.createdAt,
-            earlyDeloadTriggered: earlyDeload
+            earlyDeloadTriggered: earlyDeload,
+            preDeloadDays: savedPreDeload,
+            isCompleted: false
         )
     }
 
@@ -99,35 +154,9 @@ public extension MesocycleEngine {
             focusMuscles: plan.focusMuscles,
             days: updatedDays,
             createdAt: plan.createdAt,
-            earlyDeloadTriggered: plan.earlyDeloadTriggered
-        )
-    }
-
-    private static func updatedSlot(
-        _ slot: PlannedExerciseSlot,
-        isFreshBlock: Bool,
-        isDeload: Bool,
-        nextRIR: Int,
-        delta: Int
-    ) -> PlannedExerciseSlot {
-        let nextSets: Int = if isDeload {
-            max(1, slot.targetSets / 2)
-        } else if isFreshBlock {
-            min(max(slot.targetSets, 2), 3)
-        } else {
-            min(max(slot.targetSets + delta, 1), 6)
-        }
-        return PlannedExerciseSlot(
-            id: slot.id,
-            exerciseID: slot.exerciseID,
-            exerciseName: slot.exerciseName,
-            primaryMuscle: slot.primaryMuscle,
-            targetSets: nextSets,
-            minReps: slot.minReps,
-            maxReps: slot.maxReps,
-            targetRIR: nextRIR,
-            priority: slot.priority,
-            preferredTechnique: isDeload ? .straight : slot.preferredTechnique
+            earlyDeloadTriggered: plan.earlyDeloadTriggered,
+            preDeloadDays: plan.preDeloadDays,
+            isCompleted: plan.isCompleted
         )
     }
 }

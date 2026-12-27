@@ -74,7 +74,9 @@ public final class TrainingSessionCoordinator {
     public func startPlannedWorkout(
         day: MesocycleDay,
         isMinimumViableSession: Bool,
-        isGymVisit: Bool = true
+        isGymVisit: Bool = true,
+        weeklyCompletedSets: [MuscleGroup: Double] = [:],
+        remainingDays: [MesocycleDay] = []
     ) {
         guard state.mode != .error, !state.isSaving, !state.isLoading, !state.draft.isActive else {
             return
@@ -84,7 +86,9 @@ public final class TrainingSessionCoordinator {
         state.draft.start(
             plannedDay: day,
             isMinimumViableSession: isMinimumViableSession,
-            isGymVisit: isGymVisit
+            isGymVisit: isGymVisit,
+            weeklyCompletedSets: weeklyCompletedSets,
+            remainingDays: remainingDays
         )
         state.finishedSession = nil
         state.recommendation = nil

@@ -30,7 +30,52 @@ struct ExerciseCatalogTests {
         )
         #expect(dbSwaps.first?.equipment == .dumbbell)
         #expect(ExerciseCatalog.match(name: "   ") == nil)
+        #expect(ExerciseCatalog.match(name: "Bench Press")?.id == "flat_bb_bench")
+        #expect(ExerciseCatalog.match(name: "Squat")?.id == "back_squat")
+        #expect(ExerciseCatalog.match(name: "Pull-up")?.id == "pull_up")
         #expect(ExerciseCatalog.search(query: "hack", muscle: .quads, equipment: .machine).count == 1)
+    }
+
+    @Test("FAC-1 & FAC-4: Renaming a planned lift resolves the new muscle and updates the active slot")
+    func draftRenameAndSlotSubstitution() throws {
+        let plan = MesocycleEngine.buildPlan(
+            template: .upperLower4x,
+            createdAt: Date(timeIntervalSince1970: 1_760_000_000)
+        )
+        var draft = TrainingDraftState()
+        draft.start(plannedDay: plan.days[0], isMinimumViableSession: false)
+        #expect(draft.muscleGroup == .chest)
+
+        // Renaming to Back Squat must never keep stale .chest muscleGroup.
+        draft.exerciseName = "Back Squat"
+        try draft.logSet(newID: UUID())
+        #expect(draft.sets.first?.muscleGroup == .quads)
+
+        // Substituting via catalog updates the planned day slot in place.
+        let swap = try #require(ExerciseCatalog.find(id: "machine_chest_press"))
+        draft.selectCatalogExercise(swap)
+        #expect(draft.plannedDay?.slots.first?.exerciseName == "Machine Chest Press")
+    }
+
+    @Test("FAC-5: Legacy TrainingDraftState JSON decodes without technique or plannedDay")
+    func legacyDraftDecodingCompatibility() throws {
+        let legacyDraftJSON = """
+        {
+          "isActive": true,
+          "isMinimumViableSession": false,
+          "sets": [],
+          "exerciseName": "Back Squat",
+          "loadKg": 80.0,
+          "reps": 8,
+          "rir": 2,
+          "mindMuscleConnection": 4,
+          "perceivedTension": 4
+        }
+        """
+        let decoded = try JSONDecoder().decode(TrainingDraftState.self, from: Data(legacyDraftJSON.utf8))
+        #expect(decoded.technique == .straight)
+        #expect(decoded.isGymVisit)
+        #expect(decoded.plannedDay == nil)
     }
 
     @Test("FAC-5: ExerciseSetLog decodes legacy JSON without technique or muscleGroup")

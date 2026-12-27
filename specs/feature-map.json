@@ -412,7 +412,8 @@
         "biocoach.training.techniquePicker",
         "biocoach.training.pumpStepper",
         "biocoach.training.jointPainStepper",
-        "biocoach.training.workloadStepper"
+        "biocoach.training.workloadStepper",
+        "biocoach.training.mesoRestartButton"
       ],
       "interactiveIDs": [
         "biocoach.training.startButton",
@@ -443,7 +444,8 @@
         "biocoach.training.exerciseSelectButton",
         "biocoach.training.exerciseCancelButton",
         "biocoach.training.plateCalcButton",
-        "biocoach.training.plateCalcDoneButton"
+        "biocoach.training.plateCalcDoneButton",
+        "biocoach.training.mesoRestartButton"
       ],
       "states": [
         {
@@ -1106,17 +1108,10 @@
           "expectedVisible": [
             "biocoach.training.mesoSaveButton",
             "biocoach.training.mesoClearButton",
-            "biocoach.training.mesoCancelButton"
+            "biocoach.training.mesoCancelButton",
+            "biocoach.training.mesoRestartButton"
           ],
           "expectation": "Editing an existing mesocycle exposes Save, Clear (reverse state), and Cancel."
-        },
-        {
-          "id": "volumeLandmarks",
-          "scenario": null,
-          "expectedVisible": [
-            "biocoach.training.volumeDoneButton"
-          ],
-          "expectation": "Volume Landmarks sheet renders Swift Charts weekly direct plus fractional sets against MV, MEV, MAV, and MRV."
         },
         {
           "id": "exercisePicker",
@@ -1134,6 +1129,22 @@
             "biocoach.training.plateCalcDoneButton"
           ],
           "expectation": "Plate Calculator sheet shows per-side barbell loading and 3-set warm-up ramp."
+        },
+        {
+          "id": "volumeLandmarksEmpty",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.volumeDoneButton"
+          ],
+          "expectation": "Volume Landmarks sheet opened without an active block renders numeric MV/MEV/MAV/MRV and returns to empty."
+        },
+        {
+          "id": "volumeLandmarksActive",
+          "scenario": null,
+          "expectedVisible": [
+            "biocoach.training.volumeDoneButton"
+          ],
+          "expectation": "Volume Landmarks sheet opened from an active block renders numeric MV/MEV/MAV/MRV and returns to mesoActive."
         }
       ],
       "transitions": [
@@ -2013,13 +2024,6 @@
           "isReverseState": false
         },
         {
-          "id": "open-volume-empty",
-          "from": "empty",
-          "action": "tap:biocoach.training.volumeLandmarksButton",
-          "to": "volumeLandmarks",
-          "isReverseState": false
-        },
-        {
           "id": "save-mesocycle",
           "from": "mesoBuilder",
           "action": "tap:biocoach.training.mesoSaveButton",
@@ -2052,13 +2056,6 @@
           "from": "mesoActive",
           "action": "tap:biocoach.training.mesoBuilderButton",
           "to": "mesoBuilderEditing",
-          "isReverseState": false
-        },
-        {
-          "id": "open-volume-from-meso",
-          "from": "mesoActive",
-          "action": "tap:biocoach.training.volumeLandmarksButton",
-          "to": "volumeLandmarks",
           "isReverseState": false
         },
         {
@@ -2097,13 +2094,6 @@
           "isReverseState": true
         },
         {
-          "id": "close-volume-landmarks",
-          "from": "volumeLandmarks",
-          "action": "tap:biocoach.training.volumeDoneButton",
-          "to": "empty",
-          "isReverseState": true
-        },
-        {
           "id": "open-exercise-picker",
           "from": "active",
           "action": "tap:biocoach.training.exercisePickerButton",
@@ -2137,6 +2127,41 @@
           "action": "tap:biocoach.training.plateCalcDoneButton",
           "to": "active",
           "isReverseState": true
+        },
+        {
+          "id": "open-volume-empty",
+          "from": "empty",
+          "action": "tap:biocoach.training.volumeLandmarksButton",
+          "to": "volumeLandmarksEmpty",
+          "isReverseState": false
+        },
+        {
+          "id": "close-volume-empty",
+          "from": "volumeLandmarksEmpty",
+          "action": "tap:biocoach.training.volumeDoneButton",
+          "to": "empty",
+          "isReverseState": true
+        },
+        {
+          "id": "open-volume-from-meso",
+          "from": "mesoActive",
+          "action": "tap:biocoach.training.volumeLandmarksButton",
+          "to": "volumeLandmarksActive",
+          "isReverseState": false
+        },
+        {
+          "id": "close-volume-active",
+          "from": "volumeLandmarksActive",
+          "action": "tap:biocoach.training.volumeDoneButton",
+          "to": "mesoActive",
+          "isReverseState": true
+        },
+        {
+          "id": "restart-edited-meso",
+          "from": "mesoBuilderEditing",
+          "action": "tap:biocoach.training.mesoRestartButton",
+          "to": "mesoActive",
+          "isReverseState": false
         }
       ]
     },

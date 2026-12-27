@@ -48,8 +48,11 @@ public struct StarterWeekGenerator: Sendable {
     }
 
     private func sessionCount(in schedule: String) -> Int {
+        if let explicit = explicitDayCount(in: schedule) {
+            return min(max(explicit, 1), 4)
+        }
         let strippedDurations = schedule.replacingOccurrences(
-            of: #"\b\d+\s*-?\s*(?:min(?:ute)?s?|hr|hour(?:s)?)\b"#,
+            of: #"\b\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?\s*-?\s*(?:min(?:ute)?s?|hr|hour(?:s)?)\b"#,
             with: "",
             options: .regularExpression
         )
@@ -70,6 +73,22 @@ public struct StarterWeekGenerator: Sendable {
             return 1
         }
         return 2
+    }
+
+    private func explicitDayCount(in schedule: String) -> Int? {
+        let pattern = #"\b(\d+)\s*(?:days?|sessions?|workouts?|times?|x)\b"#
+        guard
+            let regex = try? // Static regex literal verified by unit tests.
+            NSRegularExpression(pattern: pattern),
+            let match = regex.firstMatch(
+                in: schedule,
+                range: NSRange(schedule.startIndex..., in: schedule)
+            ),
+            let range = Range(match.range(at: 1), in: schedule)
+        else {
+            return nil
+        }
+        return Int(schedule[range])
     }
 
     private func exerciseChoices(equipment: String, goal: String, constraint: String) -> [String] {

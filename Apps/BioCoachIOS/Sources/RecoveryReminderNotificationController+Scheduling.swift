@@ -71,8 +71,12 @@ extension RecoveryReminderNotificationController {
         previousRecommendation: String,
         updatedRecommendation: String
     ) async -> Bool {
-        let authorized = await notificationsAuthorized()
         let key = "biocoach.weeklyReview.alerted.\(reviewID)"
+        guard !inFlightWeeklyReviewAlerts.contains(reviewID), !UserDefaults.standard.bool(forKey: key) else {
+            return false
+        }
+        inFlightWeeklyReviewAlerts.insert(reviewID)
+        let authorized = await notificationsAuthorized()
         let alertedIDs = UserDefaults.standard.bool(forKey: key) ? Set([reviewID]) : []
         let correction = WeeklyReviewCorrection.evaluate(
             reviewID: reviewID,
@@ -84,7 +88,10 @@ extension RecoveryReminderNotificationController {
                 previouslyAlertedReviewIDs: alertedIDs
             )
         )
-        guard correction.shouldAlert else { return false }
+        guard correction.shouldAlert else {
+            inFlightWeeklyReviewAlerts.remove(reviewID)
+            return false
+        }
 
         let content = UNMutableNotificationContent()
         content.title = "Your weekly review changed"
@@ -100,8 +107,10 @@ extension RecoveryReminderNotificationController {
                 trigger: nil
             ))
             UserDefaults.standard.set(true, forKey: key)
+            inFlightWeeklyReviewAlerts.remove(reviewID)
             return true
         } catch {
+            inFlightWeeklyReviewAlerts.remove(reviewID)
             return false
         }
     }

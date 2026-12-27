@@ -97,6 +97,7 @@ struct CalendarPlanListRow: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
+            .buttonStyle(.borderless)
             .accessibilityIdentifier(AccessibilityID.calendarRecovery)
         }
     }
@@ -124,12 +125,15 @@ struct CalendarPlanListRow: View {
         switch alternative.kind {
         case .shorter:
             Button(recoveryTitle(alternative), action: action)
+                .buttonStyle(.borderless)
                 .accessibilityIdentifier(AccessibilityID.calendarRecoveryShorter)
         case .later:
             Button(recoveryTitle(alternative), action: action)
+                .buttonStyle(.borderless)
                 .accessibilityIdentifier(AccessibilityID.calendarRecoveryLater)
         case .rest:
             Button(recoveryTitle(alternative), action: action)
+                .buttonStyle(.borderless)
                 .accessibilityIdentifier(AccessibilityID.calendarRecoveryRest)
         }
     }

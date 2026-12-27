@@ -18,13 +18,13 @@ struct HypertrophyMesocycleSection: View {
                     Text(error)
                         .font(.caption)
                         .foregroundStyle(BioColor.physique)
-                    if hypertrophy.pendingCompletion != nil {
-                        Button("Retry saving session progress") {
-                            Task { await hypertrophy.retryPendingCompletion() }
-                        }
-                        .buttonStyle(BioSecondaryButtonStyle(accent: BioColor.physique))
-                        .disabled(isBusy)
+                }
+                if hypertrophy.pendingCompletion != nil {
+                    Button("Retry saving session progress") {
+                        Task { await hypertrophy.retryPendingCompletion() }
                     }
+                    .buttonStyle(BioSecondaryButtonStyle(accent: BioColor.physique))
+                    .disabled(isBusy)
                 }
                 if let plan = hypertrophy.mesocycle {
                     activePlanContent(plan)

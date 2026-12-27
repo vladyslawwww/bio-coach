@@ -27,11 +27,16 @@ extension PlateCalculator {
         }
         let divisor = rawPlates.reduce(rawPlates[0].mg) { gcd($0, $1.mg) }
         let reducedTarget = targetMg / divisor
-        if reducedTarget > maxDPStates {
-            return greedySolve(neededKg: neededKg, sortedPlates: sortedPlates)
-        }
         let reducedPlates = rawPlates.map { (kg: $0.kg, units: $0.mg / divisor) }
-        let counts = dynamicProgrammingSolve(targetUnits: reducedTarget, plateUnits: reducedPlates)
+        let counts = reducedTarget <= maxDPStates
+            ? dynamicProgrammingSolve(targetUnits: reducedTarget, plateUnits: reducedPlates)
+            : boundedSparseSolve(
+                targetUnits: reducedTarget,
+                plateUnits: reducedPlates,
+                maxStates: maxDPStates,
+                neededKg: neededKg,
+                sortedPlates: sortedPlates
+            )
         // Rounded gram units can understate the physical weight of custom plates.
         let physicalKg = counts.reduce(0.0) { $0 + $1.weightKg * Double($1.countPerSide) }
         if barKg + 2 * physicalKg <= targetKg {
@@ -71,7 +76,7 @@ extension PlateCalculator {
         }
     }
 
-    private static func greedySolve(neededKg: Double, sortedPlates: [Double]) -> [PlateCount] {
+    static func greedySolve(neededKg: Double, sortedPlates: [Double]) -> [PlateCount] {
         var remaining = neededKg
         var counts: [PlateCount] = []
         let maxCount = Double(Int.max / 4)

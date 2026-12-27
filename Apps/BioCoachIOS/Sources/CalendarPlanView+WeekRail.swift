@@ -53,7 +53,7 @@ extension CalendarPlanView {
             VStack(spacing: 4) {
                 Text(day.formatted(.dateTime.weekday(.narrow)))
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(isSelected ? selectedForeground.opacity(0.85) : .secondary)
+                    .foregroundStyle(isSelected ? selectedForeground : .secondary)
                 Text(day.formatted(.dateTime.day()))
                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                     .monospacedDigit()

@@ -114,4 +114,13 @@ struct PlateCalculatorTests {
         #expect(result.achievableLoadKg == 22)
         #expect(result.platesPerSide == [PlateCount(weightKg: 0.5, countPerSide: 2)])
     }
+
+    @Test func sparseSolverPreservesExactLoadAboveDenseDPCap() {
+        let result = PlateCalculator.calculate(targetLoadKg: 222.054, availablePlatesKg: [10, 9.003])
+        #expect(abs(result.achievableLoadKg - 222.054) < 1e-6)
+        #expect(result.platesPerSide == [
+            PlateCount(weightKg: 10, countPerSide: 2),
+            PlateCount(weightKg: 9.003, countPerSide: 9),
+        ])
+    }
 }

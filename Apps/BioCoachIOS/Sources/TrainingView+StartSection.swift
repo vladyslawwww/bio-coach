@@ -91,6 +91,7 @@ extension TrainingView {
             || store.state.isSaving
             || store.state.isLoading
             || hypertrophy.isPersisting
+            || hypertrophy.pendingCompletion != nil
     }
 
     func startMVSWorkout() {

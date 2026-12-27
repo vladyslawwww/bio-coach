@@ -36,6 +36,7 @@ final class RecoveryReminderNotificationController: NSObject, RecoveryReminderSc
     static let snoozeActionIdentifier = "biocoach.recovery.snooze"
 
     let center = UNUserNotificationCenter.current()
+    var inFlightWeeklyReviewAlerts: Set<String> = []
 }
 
 actor UserDefaultsRecoveryReminderStateStore: RecoveryReminderStateStoring {

@@ -62,7 +62,10 @@ extension TrainingExerciseEditorView {
     @MainActor
     func saveAndUse() async {
         await store.savePreferredDemoSources(splitList(preferredSources))
-        await store.saveExercise(definition, selectsForWorkout: true)
+        guard await store.saveExercise(definition, selectsForWorkout: true) else {
+            suggestionStatus = store.state.refreshNotice
+            return
+        }
         dismiss()
     }
 }

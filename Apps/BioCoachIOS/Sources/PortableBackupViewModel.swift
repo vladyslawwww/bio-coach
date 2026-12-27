@@ -24,6 +24,9 @@ struct PortableBackupDocument: FileDocument {
 
 @MainActor
 final class PortableBackupViewModel: ObservableObject {
+    static let importCompleteMessage = "Import complete. Local data and new records are ready. "
+        + "Reconnect Apple Health, Fitatu, Calendar, and AI providers on this device if needed."
+
     @Published var includeProgressPhotos = false
     @Published var includeEquipmentPhotos = false
     @Published var isImporting = false

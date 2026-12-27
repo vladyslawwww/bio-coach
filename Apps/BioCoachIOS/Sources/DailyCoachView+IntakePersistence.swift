@@ -16,12 +16,16 @@ extension DailyCoachView {
             supplementScheduleID: parsed.supplementScheduleID,
             at: parsed.loggedAt
         ) else {
-            intakeMessage = message
+            if intakeMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                intakeMessage = message
+            }
             intakeReplies.append("I couldn't save that report. Please try again.")
             return false
         }
         pendingIntakeMessageID = nil
-        intakeMessage = ""
+        if intakeMessage.trimmingCharacters(in: .whitespacesAndNewlines) == message {
+            intakeMessage = ""
+        }
         if result.wasAlreadyProcessed {
             canUndoIntake = !result.waterLogs.isEmpty || !result.supplementLogs.isEmpty
             let undoCopy = canUndoIntake ? " You can undo these entries." : ""

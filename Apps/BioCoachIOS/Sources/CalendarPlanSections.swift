@@ -56,9 +56,10 @@ struct CalendarWindDownSection: View {
         {
             Section("Recovery") {
                 Button("Protect next wind-down") {
-                    let targetHour = sleep.bedtimeHour24 >= 24 ? 22.5 : sleep.bedtimeHour24
-                    let start = evidenceDay.addingTimeInterval(targetHour * 3600)
-                    let windDown = DateInterval(start: start, duration: 1800)
+                    let windDown = SleepWindDownPlanner.nextWindDownInterval(
+                        for: sleep,
+                        referenceDate: max(evidenceDay, planner.now())
+                    )
                     Task { await planner.protectWindDown(sleep: sleep, during: windDown) }
                 }
                 .accessibilityIdentifier(AccessibilityID.protectWindDown)

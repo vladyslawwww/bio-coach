@@ -10,7 +10,7 @@ extension PortableBackupViewModel {
             if remaining.isEmpty {
                 conflicts = []
                 try removePending()
-                statusMessage = "Import complete."
+                statusMessage = Self.importCompleteMessage
             } else {
                 let backup = try PortableBackup(records: remaining.map(\.imported))
                 let data = try backup.encoded(includeProfilePhotos: true, includeExercisePhotos: true)

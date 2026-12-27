@@ -54,7 +54,7 @@ private struct ImportedActivityMatchRow: View {
                     planPicker(
                         label: "Choose planned activity",
                         selectedPlanID: nil,
-                        candidates: plans.filter { candidatePlanIDs.contains($0.id) }
+                        candidates: validCandidates(from: plans.filter { candidatePlanIDs.contains($0.id) })
                     )
                 }
             case .unmatched:
@@ -77,11 +77,17 @@ private struct ImportedActivityMatchRow: View {
     }
 
     private var compatiblePlans: [PlannedActivityBlock] {
-        plans.filter { plan in
-            if activity.activityKind == .gym {
-                return plan.activityKind == .gym || plan.activityKind == .minimumViableSession
+        validCandidates(from: plans)
+    }
+
+    private func validCandidates(from sourcePlans: [PlannedActivityBlock]) -> [PlannedActivityBlock] {
+        let matcher = PlannedActivityMatcher()
+        return sourcePlans.filter { plan in
+            if case let .matched(currentID) = match.outcome, currentID == plan.id {
+                return true
             }
-            return plan.activityKind == activity.activityKind
+            guard !isCreditedElsewhere(plan.id) else { return false }
+            return matcher.correct(match, activity: activity, to: plan.id, among: plans) != nil
         }
     }
 

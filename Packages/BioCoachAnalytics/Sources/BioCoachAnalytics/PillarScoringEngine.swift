@@ -26,7 +26,7 @@ public struct PillarScoringEngine: Sendable {
     }
 
     private func calculatePhysiqueScore(_ snapshots: [DailyHealthSnapshot]) -> Int {
-        let nutritionDays = snapshots.compactMap(\.nutrition)
+        let nutritionDays = snapshots.compactMap(\.nutrition).filter(\.isComplete)
         let proteinAdherence: Double = if nutritionDays.isEmpty {
             0.5
         } else {

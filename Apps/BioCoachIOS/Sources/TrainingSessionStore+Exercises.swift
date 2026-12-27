@@ -41,6 +41,13 @@ extension TrainingSessionStore {
             state.refreshNotice = "No suitable suggestion is available. You can enter an exercise manually."
             return nil
         }
+        return await persistGeneratedProposal(proposal, for: request)
+    }
+
+    private func persistGeneratedProposal(
+        _ proposal: ExerciseGenerationProposal,
+        for request: ExerciseGenerationRequest
+    ) async -> TrainingExerciseDefinition? {
         let exerciseID = "generated-\(UUID().uuidString.lowercased())"
         let verificationID = TrainingExerciseIdentity.id(for: proposal.name)
         let demoURL = await demoVerifier.verifiedDemoURL(
@@ -49,28 +56,49 @@ extension TrainingSessionStore {
             preferredSources: state.venuePreferences.preferredDemoSources ?? []
         )
         let exercise = proposal.definition(id: exerciseID, verifiedDemoURL: demoURL)
-        await saveExercise(exercise, selectsForWorkout: false)
-        state.refreshNotice = "Suggestion saved. Review its cues and choose a calibration load."
+        _ = await saveExercise(exercise, selectsForWorkout: false)
         let saved = state.venuePreferences.exerciseLibrary ?? []
-        return matchingSavedExercise(for: exercise, in: saved) ?? exercise
+        guard
+            let resolved = matchingSavedExercise(for: exercise, in: saved),
+            resolved.isSuitable(for: request.stimulus, availableEquipment: request.availableEquipment)
+        else {
+            state.refreshNotice = "An existing exercise uses that name with different equipment. "
+                + "Enter a custom exercise manually."
+            return nil
+        }
+        state.refreshNotice = "Suggestion saved. Review its cues and choose a calibration load."
+        return resolved
     }
 
-    func saveExercise(_ exercise: TrainingExerciseDefinition, selectsForWorkout: Bool) async {
+    @discardableResult
+    func saveExercise(_ exercise: TrainingExerciseDefinition, selectsForWorkout: Bool) async -> Bool {
         var library = TrainingExerciseLibrary(exercises: state.venuePreferences.exerciseLibrary ?? [])
         library.save(exercise)
+        guard
+            let persisted = library.exercises.first(where: { $0.id == exercise.id }),
+            persisted == exercise
+        else {
+            state.refreshNotice = "An exercise with that name already exists. Choose a different name."
+            return false
+        }
         var preferences = state.venuePreferences
         preferences.exerciseLibrary = library.exercises
-        if selectsForWorkout, let saved = matchingSavedExercise(for: exercise, in: library.exercises) {
-            state.draft.exerciseName = saved.name
-            state.draft.exerciseID = saved.id
-            state.draft.machineID = nil
-            state.draft.swapOriginMachineID = nil
-            state.draft.swapOriginExerciseID = nil
-            state.draft.loadKg = saved.loadType == .bodyweight ? 0 : saved.loadIncrementKg
-            state.draft.reps = 10
-            state.draft.activeTarget = nil
+        if selectsForWorkout {
+            applyExerciseToDraft(persisted)
         }
         await coordinator.updateVenuePreferences(preferences)
+        return true
+    }
+
+    private func applyExerciseToDraft(_ saved: TrainingExerciseDefinition) {
+        state.draft.exerciseName = saved.name
+        state.draft.exerciseID = saved.id
+        state.draft.machineID = nil
+        state.draft.swapOriginMachineID = nil
+        state.draft.swapOriginExerciseID = nil
+        state.draft.loadKg = saved.loadType == .bodyweight ? 0 : saved.loadIncrementKg
+        state.draft.reps = 10
+        state.draft.activeTarget = nil
     }
 
     private func matchingSavedExercise(

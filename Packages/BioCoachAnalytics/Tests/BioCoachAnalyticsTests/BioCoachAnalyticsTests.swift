@@ -181,4 +181,28 @@ struct BioCoachAnalyticsTests {
         #expect(scores.longevity == 55)
         #expect(scores.consistency == 0)
     }
+
+    @Test("AC-1 (#58): Incomplete Fitatu nutrition does not alter Physique score")
+    func excludesIncompleteNutritionFromPhysiqueScore() {
+        let day = Date(timeIntervalSince1970: 1_760_000_000)
+        let partial = DailyHealthSnapshot(
+            id: "2026-11-30",
+            day: day,
+            steps: 0,
+            activeEnergyKcal: 0,
+            nutrition: DailyNutrition(
+                caloriesKcal: 400,
+                proteinGrams: 180,
+                carbsGrams: 20,
+                fatGrams: 10,
+                targetCaloriesKcal: 2400,
+                targetProteinGrams: 170,
+                reportedFields: [.protein]
+            )
+        )
+        let scores = PillarScoringEngine().score(window: [partial])
+
+        // Incomplete nutrition falls back to 0.5 baseline protein adherence -> 0.5 * 55 = 28
+        #expect(scores.physique == 28)
+    }
 }

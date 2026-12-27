@@ -13,7 +13,8 @@ extension CalendarPlanner {
                 sleep: sleep,
                 windDown: windDown,
                 activities: currentPlans,
-                busy: externalBusy
+                busy: externalBusy,
+                earliestStart: now()
             ) else {
                 return "No safe move fits this wind-down. Your plans stay unchanged."
             }
@@ -29,20 +30,12 @@ extension CalendarPlanner {
     }
 
     private func windDownBusyWindows(for windDown: DateInterval) async throws -> [DateInterval] {
-        let calendarIds: Set<String>
-        if !selected.isEmpty {
-            calendarIds = selected
-        } else {
-            do {
-                calendarIds = try await Set(source.fetchCalendars().map(\.id))
-            } catch CalendarSyncError.permissionDenied {
-                return []
-            }
-        }
-        guard !calendarIds.isEmpty else { return [] }
+        guard !selected.isEmpty else { return [] }
+        let start = max(now(), windDown.start.addingTimeInterval(-12 * 3600))
+        guard start < windDown.end else { return [] }
         return try await source.fetchBusyWindows(
-            calendarIds: calendarIds,
-            startDate: windDown.start.addingTimeInterval(-12 * 3600),
+            calendarIds: selected,
+            startDate: start,
             endDate: windDown.end
         ).map { DateInterval(start: $0.startDate, end: $0.endDate) }
     }

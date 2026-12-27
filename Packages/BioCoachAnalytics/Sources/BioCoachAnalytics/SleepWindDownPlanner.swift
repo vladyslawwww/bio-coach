@@ -27,11 +27,28 @@ public struct SleepWindDownPlanner: Sendable {
         self.sleepGoalHours = max(0, sleepGoalHours)
     }
 
+    public static func nextWindDownInterval(
+        for sleep: SleepRecord,
+        referenceDate: Date,
+        calendar: Calendar = .current
+    ) -> DateInterval {
+        let dayStart = calendar.startOfDay(for: referenceDate)
+        let targetHour = sleep.bedtimeHour24 >= 24 ? 22.5 : sleep.bedtimeHour24
+        var start = dayStart.addingTimeInterval(targetHour * 3600)
+        if start <= referenceDate {
+            let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart)
+                ?? dayStart.addingTimeInterval(86400)
+            start = nextDay.addingTimeInterval(targetHour * 3600)
+        }
+        return DateInterval(start: start, duration: 1800)
+    }
+
     public func plan(
         sleep: SleepRecord?,
         windDown: DateInterval,
         activities: [PlannedActivityBlock],
-        busy: [DateInterval] = []
+        busy: [DateInterval] = [],
+        earliestStart: Date? = nil
     ) -> SleepWindDownPlan? {
         guard let sleep, sleep.durationHours < sleepGoalHours else { return nil }
 
@@ -42,10 +59,10 @@ public struct SleepWindDownPlanner: Sendable {
             !conflicting.contains(where: { $0.id == activity.id })
         }.map { DateInterval(start: $0.startDate, end: $0.endDate) } + busy
         var moved: [PlannedActivityBlock] = []
-        let available = DateInterval(
-            start: windDown.start.addingTimeInterval(-12 * 3600),
-            end: windDown.start
-        )
+        let lookbackStart = windDown.start.addingTimeInterval(-12 * 3600)
+        let windowStart = earliestStart.map { max($0, lookbackStart) } ?? lookbackStart
+        guard windowStart < windDown.start else { return nil }
+        let available = DateInterval(start: windowStart, end: windDown.start)
 
         for activity in conflicting.sorted(by: { $0.startDate < $1.startDate }) {
             let duration = activity.endDate.timeIntervalSince(activity.startDate)

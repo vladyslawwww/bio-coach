@@ -22,11 +22,15 @@ extension DailyCoachView {
             if canUndoIntake {
                 Button("Undo saved entries", role: .cancel) {
                     Task {
+                        guard !isSendingIntake else { return }
+                        isSendingIntake = true
+                        defer { isSendingIntake = false }
                         if await wellnessStore.undoCoachReport() {
                             canUndoIntake = false
                         }
                     }
                 }
+                .disabled(isSendingIntake)
                 .accessibilityIdentifier(AccessibilityID.coachIntakeUndo)
             }
         }

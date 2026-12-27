@@ -33,12 +33,12 @@ struct WeeklyReviewEvidenceSummary {
 
     init(snapshots: [DailyHealthSnapshot], dailyStepGoal: Int) {
         proteinTargetDays = snapshots.filter { snapshot in
-            guard let nutrition = snapshot.nutrition else { return false }
+            guard let nutrition = snapshot.nutrition, nutrition.isComplete else { return false }
             return nutrition.proteinGrams >= nutrition.targetProteinGrams
         }.count
-        stepGoalDays = snapshots.filter { $0.steps >= dailyStepGoal }.count
+        stepGoalDays = snapshots.filter { ($0.measuredSteps ?? 0) >= dailyStepGoal }.count
         hardSets = snapshots.flatMap(\.workouts).flatMap(\.sets).filter { $0.rir <= 3 }.count
-        activeDays = snapshots.filter { $0.steps >= dailyStepGoal / 2 }.count
+        activeDays = snapshots.filter { ($0.measuredSteps ?? 0) >= dailyStepGoal / 2 }.count
         checkInDays = snapshots.filter { $0.mood != nil }.count
         sleepDays = snapshots.filter { $0.sleep != nil }.count
     }

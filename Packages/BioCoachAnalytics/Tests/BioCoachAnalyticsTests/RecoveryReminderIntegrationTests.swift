@@ -162,6 +162,48 @@ struct RecoveryReminderIntegrationTests {
         #expect(restored.map(\.id) == ["recovery-plan-\(fixture.plan.id.uuidString)"])
     }
 
+    @Test("AC-1 (#68): Evidence resolved during a routine pause stays suppressed on resume")
+    func routinePauseEndSuppressesEvidenceResolvedDuringPause() async throws {
+        let fixture = fixture()
+        let harness = makeHarness()
+        let initialActions = try fixture.actions()
+        try await harness.coordinator.reconcile(fixture.request(initialActions))
+        #expect(await harness.scheduler.pendingCount() == 2)
+
+        let pausedRequest = RecoveryReminderReconciliation(
+            dayID: "2027-01-15",
+            actions: initialActions,
+            timing: RecoveryReminderTiming(
+                now: fixture.now.addingTimeInterval(60),
+                quietHours: nil,
+                snoozedUntil: nil,
+                calendar: fixture.calendar
+            ),
+            discreetPreview: false,
+            routinePauseIsActive: true
+        )
+        try await harness.coordinator.reconcile(pausedRequest)
+        #expect(await harness.scheduler.pendingCount() == 0)
+
+        let skipped = ActivityPlanChange(
+            planID: fixture.plan.id,
+            before: fixture.plan,
+            after: nil,
+            reason: "Recorded this workout as skipped.",
+            changedAt: fixture.now.addingTimeInterval(90)
+        )
+        let resumedActions = try fixture.actions(
+            checkInComplete: true,
+            nutritionReviewed: true,
+            planChanges: [skipped]
+        )
+        try await harness.coordinator.reconcile(
+            fixture.request(resumedActions, now: fixture.now.addingTimeInterval(120))
+        )
+        #expect(resumedActions.isEmpty)
+        #expect(await harness.scheduler.pendingCount() == 0)
+    }
+
     private func fixture() -> ReminderFixture {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current

@@ -15,6 +15,7 @@ final class WellnessRoutineStore {
     var coachWaterLogsToUndo: [WaterIntakeLog] = []
     var coachSupplementLogsToUndo: [SupplementIntakeLog] = []
     var canUndoCoachReport = false
+    var isUpdatingCoachReport = false
 
     init(repository: any WellnessRoutineRepositoryProtocol = WellnessRoutineRepository.local) {
         self.repository = repository

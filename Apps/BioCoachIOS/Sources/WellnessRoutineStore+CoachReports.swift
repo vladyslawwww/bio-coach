@@ -10,6 +10,9 @@ extension WellnessRoutineStore {
         supplementScheduleID: UUID?,
         at date: Date
     ) async -> CoachWellnessLogResult? {
+        guard !isUpdatingCoachReport else { return nil }
+        isUpdatingCoachReport = true
+        defer { isUpdatingCoachReport = false }
         do {
             let result = try await repository.logCoachReportedIntake(
                 messageID: messageID,
@@ -40,12 +43,16 @@ extension WellnessRoutineStore {
 
     @discardableResult
     func undoCoachReport() async -> Bool {
-        guard canUndoCoachReport else { return false }
+        guard !isUpdatingCoachReport, canUndoCoachReport else { return false }
+        isUpdatingCoachReport = true
+        defer { isUpdatingCoachReport = false }
+        let waterToDelete = coachWaterLogsToUndo
+        let supplementsToDelete = coachSupplementLogsToUndo
         do {
-            for log in coachWaterLogsToUndo {
+            for log in waterToDelete {
                 try await repository.deleteWaterLog(id: log.id)
             }
-            for log in coachSupplementLogsToUndo {
+            for log in supplementsToDelete {
                 try await repository.deleteSupplementLog(id: log.id)
             }
             coachWaterLogsToUndo = []

@@ -64,8 +64,7 @@ extension PortableBackupViewModel {
         conflicts = try await repository.merge(backup)
         if conflicts.isEmpty {
             try removePending()
-            statusMessage = "Import complete. Local data and new records are ready. "
-                + "Reconnect Apple Health, Fitatu, Calendar, and AI providers on this device if needed."
+            statusMessage = Self.importCompleteMessage
         } else {
             let conflictBackup = try PortableBackup(records: conflicts.map(\.imported))
             let data = try conflictBackup.encoded(includeProfilePhotos: true, includeExercisePhotos: true)

@@ -83,7 +83,11 @@ extension TrainingVenuePreferencesView {
 
     func persistVenuePreferences() {
         let snapshot = preferences
-        Task { await store.updateVenuePreferences(snapshot) }
+        Task {
+            if await !store.updateVenuePreferences(snapshot) {
+                saveError = "A previous save is still finishing. Tap Save preferences to save your changes."
+            }
+        }
     }
 
     func equipmentBinding(_ venue: Binding<TrainingVenueProfile>) -> Binding<String> {

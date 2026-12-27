@@ -4,7 +4,8 @@ import Foundation
 
 @MainActor
 extension TrainingSessionStore {
-    func updateVenuePreferences(_ preferences: TrainingVenuePreferences) async {
+    @discardableResult
+    func updateVenuePreferences(_ preferences: TrainingVenuePreferences) async -> Bool {
         await coordinator.updateVenuePreferences(preferences)
     }
 

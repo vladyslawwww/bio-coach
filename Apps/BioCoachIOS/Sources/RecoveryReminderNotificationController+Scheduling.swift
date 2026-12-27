@@ -72,27 +72,30 @@ extension RecoveryReminderNotificationController {
         updatedRecommendation: String
     ) async -> Bool {
         let key = "biocoach.weeklyReview.alerted.\(reviewID)"
-        guard !inFlightWeeklyReviewAlerts.contains(reviewID), !UserDefaults.standard.bool(forKey: key) else {
+        guard
+            shouldAlertWeeklyReview(
+                reviewID: reviewID,
+                previous: previousRecommendation,
+                updated: updatedRecommendation,
+                authorized: true,
+                key: key
+            ),
+            !inFlightWeeklyReviewAlerts.contains(reviewID)
+        else {
             return false
         }
         inFlightWeeklyReviewAlerts.insert(reviewID)
+        defer { inFlightWeeklyReviewAlerts.remove(reviewID) }
         let authorized = await notificationsAuthorized()
-        let alertedIDs = UserDefaults.standard.bool(forKey: key) ? Set([reviewID]) : []
-        let correction = WeeklyReviewCorrection.evaluate(
+        guard shouldAlertWeeklyReview(
             reviewID: reviewID,
-            previousRecommendation: previousRecommendation,
-            updatedRecommendation: updatedRecommendation,
-            context: WeeklyReviewCorrection.Context(
-                hasLateFitatuEvidence: true,
-                notificationsAuthorized: authorized,
-                previouslyAlertedReviewIDs: alertedIDs
-            )
-        )
-        guard correction.shouldAlert else {
-            inFlightWeeklyReviewAlerts.remove(reviewID)
+            previous: previousRecommendation,
+            updated: updatedRecommendation,
+            authorized: authorized,
+            key: key
+        ) else {
             return false
         }
-
         let content = UNMutableNotificationContent()
         content.title = "Your weekly review changed"
         let discreet = UserDefaults.standard.bool(forKey: Self.discreetPreviewPreferenceKey)
@@ -107,12 +110,30 @@ extension RecoveryReminderNotificationController {
                 trigger: nil
             ))
             UserDefaults.standard.set(true, forKey: key)
-            inFlightWeeklyReviewAlerts.remove(reviewID)
             return true
         } catch {
-            inFlightWeeklyReviewAlerts.remove(reviewID)
             return false
         }
+    }
+
+    private func shouldAlertWeeklyReview(
+        reviewID: String,
+        previous: String,
+        updated: String,
+        authorized: Bool,
+        key: String
+    ) -> Bool {
+        let alertedIDs = UserDefaults.standard.bool(forKey: key) ? Set([reviewID]) : []
+        return WeeklyReviewCorrection.evaluate(
+            reviewID: reviewID,
+            previousRecommendation: previous,
+            updatedRecommendation: updated,
+            context: WeeklyReviewCorrection.Context(
+                hasLateFitatuEvidence: true,
+                notificationsAuthorized: authorized,
+                previouslyAlertedReviewIDs: alertedIDs
+            )
+        ).shouldAlert
     }
 
     private func enqueue(_ request: UNNotificationRequest) async throws {

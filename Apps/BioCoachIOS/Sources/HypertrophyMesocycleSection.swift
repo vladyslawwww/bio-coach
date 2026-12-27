@@ -24,7 +24,7 @@ struct HypertrophyMesocycleSection: View {
                         Task { await hypertrophy.retryPendingCompletion() }
                     }
                     .buttonStyle(BioSecondaryButtonStyle(accent: BioColor.physique))
-                    .disabled(isBusy)
+                    .disabled(hypertrophy.isPersisting)
                 }
                 if let plan = hypertrophy.mesocycle {
                     activePlanContent(plan)

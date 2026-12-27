@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Standalone strength training surface: quick start, set capture, history, and next-session target.
 struct TrainingView: View {
-    @StateObject private var store: TrainingSessionStore
+    @StateObject var store: TrainingSessionStore
     @State private var exerciseEditorRoute: TrainingExerciseEditorRoute?
     @Environment(\.scenePhase) private var scenePhase
     private let starterRecommendation: TrainingRecommendation?
@@ -130,43 +130,6 @@ struct TrainingView: View {
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier(AccessibilityID.trainingRetryButton)
-        }
-    }
-
-    private var startSection: some View {
-        Section {
-            BioHeroActionCard(
-                eyebrow: "Choose your session",
-                title: "Build strength or keep momentum",
-                subtitle: "Full workout for depth. A 15-minute Minimum Viable Session for low-friction days.",
-                artwork: .strengthSession
-            ) {
-                VStack(spacing: BioSpacing.sm) {
-                    Button("Start Full Workout") {
-                        store.startWorkout(isMinimumViableSession: false)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .frame(maxWidth: .infinity)
-                    .disabled(
-                        store.state.isSaving || store.state.isLoading || store.state.pendingConcern != nil
-                            || store.state.concernDecision == .pause || store.state.concernDecision == .skip
-                    )
-                    .accessibilityIdentifier(AccessibilityID.trainingStartButton)
-                    Button("Start 15-min MVS") {
-                        store.startWorkout(isMinimumViableSession: true)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .frame(maxWidth: .infinity)
-                    .disabled(
-                        store.state.isSaving || store.state.isLoading || store.state.pendingConcern != nil
-                            || store.state.concernDecision == .pause || store.state.concernDecision == .skip
-                    )
-                    .accessibilityIdentifier(AccessibilityID.trainingStartMVSButton)
-                }
-            }
-            TrainingVenueTrialView(store: store)
         }
     }
 }

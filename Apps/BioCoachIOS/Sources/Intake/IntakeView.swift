@@ -3,10 +3,10 @@ import SwiftUI
 
 struct IntakeView: View {
     @State private var draft: IntakeDraft
-    @State private var selectedQuestion: IntakeQuestion?
-    @State private var answerText = ""
-    @State private var saveFailed = false
-    @Binding private var continuationFailed: Bool
+    @State var selectedQuestion: IntakeQuestion?
+    @State var answerText = ""
+    @State var saveFailed = false
+    @Binding var continuationFailed: Bool
     private let profileID: String
     private let store: IntakeDraftStore
     private let isOffline: Bool
@@ -31,7 +31,7 @@ struct IntakeView: View {
         self.onContinue = onContinue
     }
 
-    private var activeQuestion: IntakeQuestion? {
+    var activeQuestion: IntakeQuestion? {
         selectedQuestion ?? draft.nextUnansweredQuestion
     }
 
@@ -76,43 +76,13 @@ struct IntakeView: View {
         }
     }
 
-    @ViewBuilder
-    private var currentStep: some View {
-        if let question = activeQuestion {
-            IntakeQuestionSection(
-                question: question,
-                isEditing: selectedQuestion != nil,
-                saveFailed: saveFailed,
-                answerText: $answerText
-            ) {
-                save(question)
-            }
-        } else {
-            completionSection
-        }
-    }
-
-    private var completionSection: some View {
-        Section {
-            Label("Your intake is saved", systemImage: "checkmark.circle")
-                .font(.headline)
-                .accessibilityIdentifier(AccessibilityID.intakeCompletedTitle)
-            Text("You can review or change any answer before continuing.")
-                .foregroundStyle(.secondary)
-            Button("Continue to Today", action: complete)
-                .accessibilityIdentifier(AccessibilityID.intakeContinueButton)
-            Text(saveFailed || continuationFailed ? "Could not save your starter week. Please try again." :
-                "")
-        }
-    }
-
     private func edit(_ question: IntakeQuestion) {
         selectedQuestion = question
         answerText = draft.answer(for: question) ?? ""
         saveFailed = false
     }
 
-    private func complete() {
+    func complete() {
         onContinue(draft)
     }
 
@@ -124,7 +94,7 @@ struct IntakeView: View {
         answerText = draft.answer(for: question) ?? ""
     }
 
-    private func save(_ question: IntakeQuestion) {
+    func save(_ question: IntakeQuestion) {
         Task {
             do {
                 try await store.save(answerText, for: question, profileID: profileID)

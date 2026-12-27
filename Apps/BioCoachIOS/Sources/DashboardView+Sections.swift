@@ -4,6 +4,39 @@ import BioCoachDomain
 import SwiftUI
 
 extension DashboardView {
+    var wellnessQuickActions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Water & supplements").font(.headline)
+            HStack {
+                Button("Log water") {
+                    if wellnessStore.snapshot.waterRoutine == nil {
+                        activeSheet = .wellness
+                    } else {
+                        Task { await wellnessStore.logWater(at: Date()) }
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier(AccessibilityID.wellnessWaterQuickLog)
+                Button("Log supplement") {
+                    if wellnessStore.snapshot.activeSupplementSchedule == nil {
+                        activeSheet = .wellness
+                    } else {
+                        Task { await wellnessStore.logSupplement(at: Date()) }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier(AccessibilityID.wellnessSupplementQuickLog)
+            }
+            Button("Edit water & supplement routines") { activeSheet = .wellness }
+                .accessibilityIdentifier(AccessibilityID.wellnessEditRoutines)
+            if let status = wellnessStore.status {
+                Text(status).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding()
+        .bioCardChrome()
+    }
+
     var glanceTileGrid: some View {
         LazyVGrid(
             columns: [
@@ -41,39 +74,6 @@ extension DashboardView {
                 accent: BioColor.readiness
             )
         }
-    }
-
-    var wellnessQuickActions: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Water & supplements").font(.headline)
-            HStack {
-                Button("Log water") {
-                    if wellnessStore.snapshot.waterRoutine == nil {
-                        activeSheet = .wellness
-                    } else {
-                        Task { await wellnessStore.logWater(at: Date()) }
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier(AccessibilityID.wellnessWaterQuickLog)
-                Button("Log supplement") {
-                    if wellnessStore.snapshot.activeSupplementSchedule == nil {
-                        activeSheet = .wellness
-                    } else {
-                        Task { await wellnessStore.logSupplement(at: Date()) }
-                    }
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AccessibilityID.wellnessSupplementQuickLog)
-            }
-            Button("Edit water & supplement routines") { activeSheet = .wellness }
-                .accessibilityIdentifier(AccessibilityID.wellnessEditRoutines)
-            if let status = wellnessStore.status {
-                Text(status).font(.footnote).foregroundStyle(.secondary)
-            }
-        }
-        .padding()
-        .bioCardChrome()
     }
 
     var shouldAskLowEnergyQuestion: Bool {
@@ -148,7 +148,6 @@ extension DashboardView {
             Text("Checked in today")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-
             Button("Edit Check-In", action: onQuickCheckIn)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier(AccessibilityID.quickLogButton)

@@ -104,34 +104,7 @@ struct CalendarPlanView: View {
             Text("Activity Planner")
                 .font(.title2.bold())
                 .accessibilityIdentifier(AccessibilityID.calendarTitle)
-            Section("This week") {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: BioSpacing.sm) {
-                        ForEach(0 ..< 7, id: \.self) { offset in
-                            let date = Calendar.current.date(
-                                byAdding: .day,
-                                value: offset,
-                                to: Calendar.current.startOfDay(for: start)
-                            ) ?? start
-                            VStack(spacing: 4) {
-                                Text(date.formatted(.dateTime.weekday(.narrow)))
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                Text(date.formatted(.dateTime.day()))
-                                    .font(.headline)
-                            }
-                            .frame(width: 44, height: 58)
-                            .bioCardChrome(
-                                radius: BioRadius.chip,
-                                tint: Calendar.current.isDate(date, inSameDayAs: start)
-                                    ? BioColor.strength
-                                    : nil,
-                                sunken: !Calendar.current.isDate(date, inSameDayAs: start)
-                            )
-                        }
-                    }
-                }
-            }
+            weekRail
             StarterWeekDisplay(week: starterWeek, onOpenWorkout: onOpenTraining)
             CalendarCalendarAccessSection(
                 planner: planner,

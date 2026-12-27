@@ -1,4 +1,4 @@
-# ADR-0009: Calm Kinetic Editorial Design System
+# ADR-0010: Calm Kinetic Editorial Design System
 
 - **Status:** Accepted
 - **Date:** 2026-12-27

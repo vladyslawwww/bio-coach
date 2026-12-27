@@ -25,9 +25,13 @@ extension HealthMetricsView {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier(AccessibilityID.healthNutritionEvidence)
                 if !isReviewed {
-                    Button("Review today's nutrition") { onReview() }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier(AccessibilityID.healthNutritionReview)
+                    Button {
+                        onReview()
+                    } label: {
+                        Label("Review today's nutrition", systemImage: "checkmark.circle")
+                    }
+                    .buttonStyle(BioSecondaryButtonStyle(accent: BioColor.consistency))
+                    .accessibilityIdentifier(AccessibilityID.healthNutritionReview)
                 }
             }
             if let explanation {

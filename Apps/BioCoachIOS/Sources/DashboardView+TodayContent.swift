@@ -36,31 +36,9 @@ extension DashboardView {
         }
         .padding(.horizontal)
         .padding(.top, BioSpacing.sm)
-        .padding(.bottom, 32)
+        .padding(.bottom, 36)
         .frame(maxWidth: 560, alignment: .leading)
         .frame(maxWidth: .infinity)
-    }
-
-    private var dashboardHeader: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Good to see you")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Text("Today")
-                    .font(.largeTitle.bold())
-            }
-            Spacer()
-            Toggle(isOn: $sensorySafeMode) {
-                Image(systemName: sensorySafeMode ? "leaf.fill" : "leaf")
-                    .foregroundStyle(BioColor.longevity)
-            }
-            .toggleStyle(.button)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel("Sensory Safe Mode")
-            .accessibilityIdentifier("biocoach.settings.sensorySafeMode")
-        }
-        .accessibilityIdentifier(AccessibilityID.rootTitle)
     }
 
     @ViewBuilder
@@ -72,28 +50,6 @@ extension DashboardView {
                 accent: BioColor.strength
             )
             .accessibilityIdentifier(AccessibilityID.statusBanner)
-        }
-    }
-
-    private var dailyHero: some View {
-        BioHeroActionCard(
-            eyebrow: hasSavedCheckIn ? "Checked in" : "Daily momentum",
-            title: hasSavedCheckIn ? "Your check-in is saved" : "Start with one small win",
-            subtitle: hasSavedCheckIn
-                ? "You can edit today's check-in whenever you need."
-                : "A quick check-in takes less than a minute.",
-            artwork: .morningFocus
-        ) {
-            VStack(alignment: .leading, spacing: BioSpacing.sm) {
-                actionControls
-                Button {
-                    selectedTab = 2
-                } label: {
-                    Label("Open Minimum Viable Session", systemImage: "bolt.heart.fill")
-                }
-                .buttonStyle(BioSecondaryButtonStyle(accent: BioColor.strength))
-                .accessibilityIdentifier("biocoach.today.minimumViableSession")
-            }
         }
     }
 
@@ -134,7 +90,7 @@ extension DashboardView {
                         .font(.subheadline)
                 }
                 Button("View plan") { selectedTab = 3 }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(BioSecondaryButtonStyle(accent: BioColor.strength))
                     .accessibilityIdentifier(AccessibilityID.todayOpenPlan)
             }
         }
@@ -165,8 +121,9 @@ extension DashboardView {
                 StarterWeekSection(week: starterWeek) { selectedTab = 2 }
             }
             BioSurfaceCard {
-                Text("Quick navigation")
-                    .font(.caption.weight(.semibold))
+                Text("EXPLORE")
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(1.0)
                     .foregroundStyle(.secondary)
                 quickNavRow(
                     title: "Strength Training",
@@ -202,7 +159,7 @@ extension DashboardView {
             HStack(spacing: BioSpacing.sm) {
                 Image(systemName: systemImage)
                     .font(.subheadline.weight(.semibold))
-                    .bioIconBadge(color: accent, size: 32)
+                    .bioIconBadge(color: accent, size: 34)
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
@@ -211,7 +168,7 @@ extension DashboardView {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
-            .frame(minHeight: 40)
+            .frame(minHeight: 42)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

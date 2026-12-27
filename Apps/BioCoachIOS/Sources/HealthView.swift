@@ -11,6 +11,7 @@ extension AccessibilityID {
 struct HealthView: View {
     let store: HealthStore
     let workouts: [WorkoutSession]
+    var historySnapshots: [DailyHealthSnapshot] = []
     @Binding var showsCheckIn: Bool
     @State var showsFitatuImport = false
     @State var showsSetup = false
@@ -36,7 +37,9 @@ struct HealthView: View {
 
                     HealthMetricsView(
                         snapshot: store.todaySnapshot,
-                        history: store.snapshots,
+                        history: historySnapshots.count >= store.snapshots.count
+                            ? historySnapshots
+                            : store.snapshots,
                         target: store.todayNutritionTarget,
                         explanation: store.todayNutritionExplanation,
                         isReviewed: store.reviewedNutritionDayIDs.contains(store.currentDayId),
@@ -47,7 +50,9 @@ struct HealthView: View {
 
                     toolsAndRecordsCard
                 }
-                .padding()
+                .padding(.horizontal)
+                .padding(.top, BioSpacing.sm)
+                .padding(.bottom, 36)
                 .frame(maxWidth: 560, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }

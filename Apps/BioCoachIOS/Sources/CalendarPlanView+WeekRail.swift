@@ -2,20 +2,44 @@ import BioCoachDomain
 import SwiftUI
 
 extension CalendarPlanView {
+    var planHeaderSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("WEEKLY SCHEDULE")
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(1.1)
+                    .foregroundStyle(.secondary)
+                Text("Plan")
+                    .font(.largeTitle.bold())
+                    .accessibilityIdentifier(AccessibilityID.calendarTitle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
+            .listRowBackground(Color.clear)
+        }
+    }
+
     var weekRail: some View {
         let calendar = Calendar.current
         let weekStart = calendar.dateInterval(of: .weekOfYear, for: start)?.start
             ?? calendar.startOfDay(for: start)
-        return Section("This week") {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: BioSpacing.sm) {
+        return Section {
+            VStack(alignment: .leading, spacing: BioSpacing.sm) {
+                Text("THIS WEEK")
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(1.0)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
                     ForEach(0 ..< 7, id: \.self) { offset in
                         let day = calendar.date(byAdding: .day, value: offset, to: weekStart) ?? start
                         weekDayButton(day, calendar: calendar)
                     }
                 }
-                .padding(.vertical, 2)
             }
+            .padding(BioSpacing.md)
+            .bioCardChrome(radius: BioRadius.card)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
         }
     }
 
@@ -27,21 +51,19 @@ extension CalendarPlanView {
         } label: {
             VStack(spacing: 4) {
                 Text(day.formatted(.dateTime.weekday(.narrow)))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(isSelected ? BioColor.strength : .secondary)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
                 Text(day.formatted(.dateTime.day()))
-                    .font(.system(.headline, design: .rounded, weight: .bold))
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
                     .monospacedDigit()
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(isSelected ? .white : .primary)
                 Circle()
-                    .fill(dotColor ?? .clear)
-                    .frame(width: 6, height: 6)
+                    .fill(isSelected ? .white : (dotColor ?? .clear))
+                    .frame(width: 5, height: 5)
             }
-            .frame(minWidth: 46, minHeight: 64)
-            .bioCardChrome(
-                radius: BioRadius.chip,
-                tint: isSelected ? BioColor.strength : nil,
-                sunken: !isSelected
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(
+                Capsule().fill(isSelected ? BioColor.strength : BioColor.surfaceSunken)
             )
         }
         .buttonStyle(.plain)

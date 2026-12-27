@@ -3,6 +3,35 @@ import SwiftUI
 
 extension IntakeView {
     @ViewBuilder
+    var intakeHeaderAndBanners: some View {
+        BioHeroActionCard(
+            eyebrow: "Starter week setup",
+            title: "Getting to know you",
+            subtitle: "A few choices help Bio-Coach build a realistic plan.",
+            artwork: .onboardingWelcome
+        ) {
+            EmptyView()
+        }
+        .accessibilityIdentifier(AccessibilityID.intakeTitle)
+        if isOffline {
+            BioStatusBanner(
+                message: "Saved locally while offline",
+                systemImage: "iphone.and.arrow.right.outward",
+                accent: BioColor.longevity
+            )
+            .accessibilityIdentifier(AccessibilityID.intakeOfflineStatus)
+        }
+        if let unavailableInsightsMessage {
+            BioStatusBanner(
+                message: "Some insights are unavailable: \(unavailableInsightsMessage)",
+                systemImage: "info.circle",
+                accent: BioColor.consistency
+            )
+            .accessibilityIdentifier(AccessibilityID.intakeUnavailableInsights)
+        }
+    }
+
+    @ViewBuilder
     var currentStep: some View {
         if let question = activeQuestion {
             IntakeQuestionSection(

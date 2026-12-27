@@ -4,13 +4,17 @@ import SwiftUI
 /// Active workout editor, logged set list, and recovery finish controls.
 struct TrainingWorkoutEditorView: View {
     @ObservedObject var store: TrainingSessionStore
+    @ObservedObject var hypertrophy: HypertrophyStore
+    let onOpenExercisePicker: () -> Void
+    let onOpenPlateCalculator: () -> Void
+
     @Binding var exerciseEditorRoute: TrainingExerciseEditorRoute?
     @State var remainingMinutes = 10
     @State var plannedExerciseNames = ""
     @State private var logFeedbackTick = 0
-    @State private var chipFeedbackTick = 0
-    @Environment(\.bioSensorySafe) private var sensorySafe
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State var chipFeedbackTick = 0
+    @Environment(\.bioSensorySafe) var sensorySafe
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
         Section {
@@ -18,12 +22,14 @@ struct TrainingWorkoutEditorView: View {
             TrainingVenueSessionControlsView(store: store)
         }
         TrainingMachineSelectionView(store: store, exerciseEditorRoute: $exerciseEditorRoute)
+        if let plannedDay = store.state.draft.plannedDay {
+            plannedSlotsSection(plannedDay)
+        }
         editorSection
-        setListSection
         if !store.state.draft.sets.isEmpty {
             shortenSection
         }
-        finishSection
+        TrainingBiofeedbackSection(store: store, hypertrophy: hypertrophy)
     }
 
     private var editorSection: some View {
@@ -36,6 +42,14 @@ struct TrainingWorkoutEditorView: View {
                 .textInputAutocapitalization(.words)
                 .disabled(store.state.isSaving)
                 .accessibilityIdentifier(AccessibilityID.trainingExerciseField)
+            exerciseToolsRow
+            Picker("Set technique", selection: $store.state.draft.technique) {
+                ForEach(SetTechnique.allCases) { technique in
+                    Text(technique.displayName).tag(technique)
+                }
+            }
+            .disabled(store.state.isSaving)
+            .accessibilityIdentifier(AccessibilityID.trainingTechniquePicker)
             setMetricSteppers
             editorActionButtons
         }
@@ -51,7 +65,7 @@ struct TrainingWorkoutEditorView: View {
         HStack(spacing: BioSpacing.sm) {
             Image(systemName: "dumbbell.fill")
                 .font(.subheadline.weight(.semibold))
-                .bioIconBadge(color: BioColor.strength, size: 36)
+                .bioIconBadge(color: BioColor.strength, size: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(
                     store.state.draft.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -62,7 +76,7 @@ struct TrainingWorkoutEditorView: View {
                 Text(
                     store.state.draft.isMinimumViableSession
                         ? "15-min MVS · quick capture"
-                        : "Working set · <=2 taps"
+                        : "Working set · 2-tap capture"
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -78,24 +92,30 @@ struct TrainingWorkoutEditorView: View {
                 .foregroundStyle(BioColor.consistency)
         }
         if let target = store.state.draft.activeTarget {
-            Text(activeTargetSummary(target))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Label(activeTargetSummary(target), systemImage: "scope")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(BioColor.strength)
                 .accessibilityIdentifier(AccessibilityID.trainingActiveTarget)
         }
         if store.state.draft.editingSetID != nil {
-            Text("Editing logged set")
+            Label("Editing logged set", systemImage: "pencil")
                 .font(.caption.bold())
                 .foregroundStyle(BioColor.strength)
                 .accessibilityIdentifier(AccessibilityID.trainingEditingBanner)
         }
     }
 
+    private var activeLoadStepKg: Double {
+        let step = ExerciseCatalog.match(name: store.state.draft.exerciseName)?
+            .equipment.defaultLoadStepKg ?? 2.5
+        return step > 0 ? step : 2.5
+    }
+
     @ViewBuilder
     private var setMetricSteppers: some View {
-        Stepper(value: $store.state.draft.loadKg, in: 0 ... 400, step: 2.5) {
+        Stepper(value: $store.state.draft.loadKg, in: 0 ... 400, step: activeLoadStepKg) {
             LabeledContent("Load") {
-                Text("\(store.state.draft.loadKg, specifier: "%.1f") kg")
+                Text("\(store.state.draft.loadKg.formatted(.number.precision(.fractionLength(0 ... 2)))) kg")
                     .font(.system(.title3, design: .rounded, weight: .bold))
                     .monospacedDigit()
             }
@@ -111,21 +131,21 @@ struct TrainingWorkoutEditorView: View {
         }
         .disabled(store.state.isSaving)
         .accessibilityIdentifier(AccessibilityID.trainingRepsStepper)
-        chipRow(
+        scrollableChipRow(
             title: "RIR",
             values: Array(0 ... 10),
             accent: BioColor.physique,
             selection: $store.state.draft.rir
         )
         .accessibilityIdentifier(AccessibilityID.trainingRIRStepper)
-        chipRow(
+        fixedChipRow(
             title: "MMC",
             values: Array(1 ... 5),
             accent: BioColor.strength,
             selection: $store.state.draft.mindMuscleConnection
         )
         .accessibilityIdentifier(AccessibilityID.trainingMMCStepper)
-        chipRow(
+        fixedChipRow(
             title: "Tension",
             values: Array(1 ... 5),
             accent: BioColor.readiness,
@@ -142,19 +162,18 @@ struct TrainingWorkoutEditorView: View {
                 logFeedbackTick += 1
             }
         } label: {
-            Text(store.state.draft.editingSetID == nil ? "Log Set" : "Update Set")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
+            Label(
+                store.state.draft.editingSetID == nil ? "Log Set" : "Update Set",
+                systemImage: "checkmark.circle.fill"
+            )
         }
-        .buttonStyle(.borderedProminent)
-        .tint(BioColor.strength)
-        .controlSize(.large)
+        .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.strength))
         .disabled(store.state.isSaving)
         .accessibilityIdentifier(AccessibilityID.trainingLogSetButton)
         if let message = store.state.validationMessage {
             Text(message)
                 .font(.footnote)
-                .foregroundStyle(.red)
+                .foregroundStyle(BioColor.physique)
         }
         Button("Discard Workout", role: .destructive) {
             Task { await store.discardWorkout() }
@@ -163,68 +182,8 @@ struct TrainingWorkoutEditorView: View {
         .accessibilityIdentifier(AccessibilityID.trainingDiscardButton)
     }
 
-    private func chipRow(
-        title: String,
-        values: [Int],
-        accent: Color,
-        selection: Binding<Int>
-    ) -> some View {
-        VStack(alignment: .leading, spacing: BioSpacing.xs) {
-            HStack {
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text("\(selection.wrappedValue)")
-                    .font(.system(.caption, design: .rounded, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(accent)
-            }
-            LazyVGrid(
-                columns: Array(
-                    repeating: GridItem(.flexible(), spacing: BioSpacing.xs),
-                    count: min(values.count, 6)
-                ),
-                spacing: BioSpacing.xs
-            ) {
-                ForEach(values, id: \.self) { value in
-                    chipButton(title: title, value: value, accent: accent, selection: selection)
-                }
-            }
-        }
-    }
-
-    private func chipButton(
-        title: String,
-        value: Int,
-        accent: Color,
-        selection: Binding<Int>
-    ) -> some View {
-        let isSelected = selection.wrappedValue == value
-        return Button {
-            let animation = BioMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion)
-            withAnimation(animation) {
-                selection.wrappedValue = value
-            }
-            if !sensorySafe {
-                chipFeedbackTick += 1
-            }
-        } label: {
-            Text("\(value)")
-                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                .monospacedDigit()
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .foregroundStyle(isSelected ? accent : .secondary)
-                .bioCardChrome(
-                    radius: BioRadius.chip,
-                    tint: isSelected ? accent : nil,
-                    sunken: !isSelected
-                )
-        }
-        .buttonStyle(.plain)
-        .disabled(store.state.isSaving)
-        .accessibilityLabel("\(title) \(value)")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    private func slotSummary(_ slot: PlannedExerciseSlot) -> String {
+        "\(slot.targetSets) sets · \(slot.minReps)-\(slot.maxReps) reps · \(slot.targetRIR) RIR"
     }
 
     private func activeTargetSummary(_ target: TrainingSetTarget) -> String {

@@ -8,6 +8,10 @@ public extension TrainingDraftState {
         venueID: String? = nil,
         applying chosenRecommendation: TrainingRecommendation?
     ) {
+        plannedDay = nil
+        activeSlotID = nil
+        technique = .straight
+        muscleGroup = nil
         sets = []
         machineID = nil
         swapOriginMachineID = nil
@@ -46,7 +50,9 @@ public extension TrainingDraftState {
             reps: reps,
             rir: rir,
             mindMuscleConnection: mindMuscleConnection,
-            perceivedTension: perceivedTension
+            perceivedTension: perceivedTension,
+            technique: technique,
+            muscleGroup: ExerciseCatalog.match(name: exerciseName)?.primaryMuscle
         )
         if let index = sets.firstIndex(where: { $0.id == id }) {
             sets[index] = set
@@ -69,6 +75,8 @@ public extension TrainingDraftState {
         rir = set.rir
         mindMuscleConnection = set.mindMuscleConnection
         perceivedTension = set.perceivedTension
+        technique = set.technique
+        muscleGroup = set.muscleGroup
         editingSetID = set.id
     }
 }

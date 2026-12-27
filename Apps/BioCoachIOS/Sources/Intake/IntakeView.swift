@@ -9,8 +9,8 @@ struct IntakeView: View {
     @Binding var continuationFailed: Bool
     private let profileID: String
     private let store: IntakeDraftStore
-    private let isOffline: Bool
-    private let unavailableInsightsMessage: String?
+    let isOffline: Bool
+    let unavailableInsightsMessage: String?
     private let onContinue: (IntakeDraft) -> Void
 
     init(
@@ -39,31 +39,7 @@ struct IntakeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: BioSpacing.lg) {
-                    BioHeroActionCard(
-                        eyebrow: "Starter week setup",
-                        title: "Getting to know you",
-                        subtitle: "A few choices help Bio-Coach build a realistic plan.",
-                        artwork: .onboardingWelcome
-                    ) {
-                        EmptyView()
-                    }
-                    .accessibilityIdentifier(AccessibilityID.intakeTitle)
-                    if isOffline {
-                        BioStatusBanner(
-                            message: "Saved locally while offline",
-                            systemImage: "iphone.and.arrow.right.outward",
-                            accent: BioColor.longevity
-                        )
-                        .accessibilityIdentifier(AccessibilityID.intakeOfflineStatus)
-                    }
-                    if let unavailableInsightsMessage {
-                        BioStatusBanner(
-                            message: "Some insights are unavailable: \(unavailableInsightsMessage)",
-                            systemImage: "info.circle",
-                            accent: BioColor.consistency
-                        )
-                        .accessibilityIdentifier(AccessibilityID.intakeUnavailableInsights)
-                    }
+                    intakeHeaderAndBanners
                     currentStep
                     IntakeAnswersSection(draft: draft, onEdit: edit)
                 }
@@ -72,7 +48,8 @@ struct IntakeView: View {
                 .frame(maxWidth: .infinity)
             }
             .bioCanvasBackground()
-            .navigationTitle("Getting to know you")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
             .onAppear(perform: prepareAnswer)
         }
     }

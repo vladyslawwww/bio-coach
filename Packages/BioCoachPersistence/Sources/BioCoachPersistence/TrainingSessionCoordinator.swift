@@ -95,5 +95,22 @@ public final class TrainingSessionCoordinator {
         state.refreshNotice = nil
     }
 
-    // Keeps captured sets and proposes the highest-priority unfinished work that fits.
+    public func startPlannedWorkout(
+        day: MesocycleDay,
+        isMinimumViableSession: Bool,
+        isGymVisit: Bool = true,
+        weeklyCompletedSets: [MuscleGroup: Double] = [:],
+        remainingDays: [MesocycleDay] = []
+    ) {
+        guard !state.draft.isActive else { return }
+        startWorkout(isMinimumViableSession: isMinimumViableSession, isGymVisit: isGymVisit)
+        guard state.draft.isActive else { return }
+        state.draft.start(
+            plannedDay: day,
+            isMinimumViableSession: isMinimumViableSession,
+            isGymVisit: isGymVisit,
+            weeklyCompletedSets: weeklyCompletedSets,
+            remainingDays: remainingDays
+        )
+    }
 }

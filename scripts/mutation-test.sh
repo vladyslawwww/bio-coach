@@ -101,6 +101,10 @@ for rel_path in target_files:
             continue
         for old, new in MUTATIONS:
             if old in line:
+                # Probe order direction in sorting closures. Including equality there only
+                # violates the comparator contract and often leaves observable order intact.
+                if old == " < " and any(token in stripped for token in (".sorted", ".min(by:", ".max(by:")):
+                    new = " > "
                 mutated = line.replace(old, new, 1)
                 if mutated != line:
                     candidates.append((abs_path, idx, old.strip(), new.strip(), mutated))

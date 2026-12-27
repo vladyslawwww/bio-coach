@@ -30,3 +30,30 @@ import Testing
     let merged = HealthSnapshotMerger().merge([snapshot])
     #expect(merged.first?.workouts == [separate, local])
 }
+
+@Test func importedActivitiesAreDeduplicatedAndOrderedByID() {
+    let day = Date(timeIntervalSince1970: 1_760_000_000)
+    let first = ImportedActivity(
+        id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)),
+        activityKind: .walk,
+        startedAt: day,
+        durationMinutes: 30,
+        source: .appleHealth
+    )
+    let second = ImportedActivity(
+        id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)),
+        activityKind: .walk,
+        startedAt: day,
+        durationMinutes: 20,
+        source: .appleHealth
+    )
+    let snapshot = DailyHealthSnapshot(
+        id: "synthetic",
+        day: day,
+        steps: 100,
+        activeEnergyKcal: 20,
+        importedActivities: [second, first, second]
+    )
+
+    #expect(HealthSnapshotMerger().merge([snapshot]).first?.importedActivities == [first, second])
+}

@@ -35,30 +35,32 @@ struct BioMetricTile: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BioSpacing.xs) {
+        VStack(alignment: .leading, spacing: BioSpacing.sm) {
             HStack(alignment: .center, spacing: BioSpacing.xs) {
                 Image(systemName: systemImage)
                     .font(.caption.weight(.semibold))
-                    .bioIconBadge(color: accent, size: 28)
-                Text(title)
-                    .font(.caption.weight(.semibold))
+                    .bioIconBadge(color: accent, size: 30)
+                Text(title.uppercased())
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(0.8)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .lineLimit(2)
             }
-            Text(value)
-                .font(.system(.title3, design: .rounded, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-                .lineLimit(3)
-                .minimumScaleFactor(0.85)
-            if let subtitle {
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .lineLimit(3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(value)
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(2)
+                }
             }
             if sparkline.count >= 2 {
                 Chart(sparkline) { point in
@@ -66,22 +68,30 @@ struct BioMetricTile: View {
                         x: .value("Day", point.index),
                         y: .value("Value", point.value)
                     )
-                    .foregroundStyle(accent.opacity(0.16))
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [accent.opacity(0.28), accent.opacity(0.02)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
                     LineMark(
                         x: .value("Day", point.index),
                         y: .value("Value", point.value)
                     )
+                    .interpolationMethod(.catmullRom)
                     .foregroundStyle(accent)
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .lineStyle(StrokeStyle(lineWidth: 2.25, lineCap: .round))
                 }
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
-                .frame(height: 28)
+                .frame(height: 34)
                 .accessibilityHidden(true)
             }
         }
         .padding(BioSpacing.md)
-        .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .topLeading)
         .bioCardChrome(radius: BioRadius.card)
     }
 }

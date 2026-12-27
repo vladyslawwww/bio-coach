@@ -12,14 +12,19 @@ enum WatchSyncState: Equatable {
 @MainActor
 @Observable
 final class WatchLoggerModel {
-    static let exerciseNames = [
-        "Bench Press",
-        "Squat",
-        "Deadlift",
-        "Overhead Press",
-        "Barbell Row",
-        "Pull-up",
-    ]
+    static let exerciseNames: [String] = {
+        let legacy = [
+            "Bench Press",
+            "Squat",
+            "Deadlift",
+            "Overhead Press",
+            "Barbell Row",
+            "Pull-up",
+        ]
+        let seen = Set(legacy.map { $0.lowercased() })
+        let catalogNames = ExerciseCatalog.all.map(\.name).filter { !seen.contains($0.lowercased()) }
+        return legacy + catalogNames
+    }()
 
     private let services: WatchServices
 

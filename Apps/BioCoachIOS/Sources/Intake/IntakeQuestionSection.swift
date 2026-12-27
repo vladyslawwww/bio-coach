@@ -18,22 +18,25 @@ struct IntakeQuestionSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: BioSpacing.md) {
             progressRail
-            Text(progressText)
-                .font(.caption.weight(.semibold))
+            Text(progressText.uppercased())
+                .font(.system(size: 11, weight: .semibold))
+                .tracking(1.0)
                 .foregroundStyle(BioColor.readiness)
                 .accessibilityIdentifier(AccessibilityID.intakeProgress)
             Text(question.prompt)
                 .font(.title3.bold())
                 .accessibilityIdentifier(AccessibilityID.intakeQuestion)
-            quickChoiceChips
+            quickChoiceList
             answerField
-            Button(isEditing ? "Save answer" : "Save and continue", action: onSave)
-                .disabled(answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .buttonStyle(.borderedProminent)
-                .tint(BioColor.readiness)
-                .controlSize(.large)
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier(AccessibilityID.intakeSaveAnswer)
+            Button(action: onSave) {
+                Label(
+                    isEditing ? "Save answer" : "Save and continue",
+                    systemImage: "arrow.right"
+                )
+            }
+            .disabled(answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.readiness))
+            .accessibilityIdentifier(AccessibilityID.intakeSaveAnswer)
             if saveFailed {
                 Text("Your answer could not be saved. Please try again.")
                     .font(.footnote)
@@ -54,7 +57,7 @@ struct IntakeQuestionSection: View {
                     .fill(
                         idx <= questionIndex
                             ? BioColor.readiness
-                            : BioColor.slateMist.opacity(0.24)
+                            : BioColor.slateMist.opacity(0.20)
                     )
                     .frame(height: 5)
             }
@@ -66,28 +69,37 @@ struct IntakeQuestionSection: View {
         .accessibilityHidden(true)
     }
 
-    private var quickChoiceChips: some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 120), spacing: BioSpacing.xs)],
-            spacing: BioSpacing.xs
-        ) {
+    private var quickChoiceList: some View {
+        VStack(spacing: BioSpacing.xs) {
             ForEach(question.quickChoices, id: \.self) { choice in
                 let isSelected = answerText == choice
                 Button {
-                    answerText = choice
+                    let animation = BioMotion.snappy(
+                        sensorySafe: sensorySafe,
+                        reduceMotion: reduceMotion
+                    )
+                    withAnimation(animation) {
+                        answerText = choice
+                    }
                 } label: {
-                    Text(choice)
-                        .font(.caption.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                        .padding(.horizontal, BioSpacing.xs)
-                        .padding(.vertical, 6)
-                        .foregroundStyle(isSelected ? BioColor.readiness : .primary)
-                        .bioCardChrome(
-                            radius: BioRadius.chip,
-                            tint: isSelected ? BioColor.readiness : nil,
-                            sunken: !isSelected
-                        )
+                    HStack(spacing: BioSpacing.sm) {
+                        Text(choice)
+                            .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? BioColor.readiness : .primary)
+                            .multilineTextAlignment(.leading)
+                        Spacer()
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .font(.body)
+                            .foregroundStyle(isSelected ? BioColor.readiness : BioColor.slateMist)
+                    }
+                    .padding(.horizontal, BioSpacing.md)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    .bioCardChrome(
+                        radius: BioRadius.chip,
+                        tint: isSelected ? BioColor.readiness : nil,
+                        sunken: !isSelected
+                    )
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -98,15 +110,16 @@ struct IntakeQuestionSection: View {
     private var answerField: some View {
         Group {
             if isEditing {
-                TextField("Your answer", text: $answerText, axis: .vertical)
-                    .lineLimit(3 ... 6)
+                TextField("Or write your own answer...", text: $answerText, axis: .vertical)
+                    .lineLimit(2 ... 5)
                     .accessibilityIdentifier(AccessibilityID.intakeEditAnswerField)
             } else {
-                TextField("Your answer", text: $answerText, axis: .vertical)
-                    .lineLimit(3 ... 6)
+                TextField("Or write your own answer...", text: $answerText, axis: .vertical)
+                    .lineLimit(2 ... 5)
                     .accessibilityIdentifier(AccessibilityID.intakeAnswerField)
             }
         }
+        .font(.subheadline)
         .padding(BioSpacing.sm)
         .bioCardChrome(radius: BioRadius.chip, sunken: true)
     }

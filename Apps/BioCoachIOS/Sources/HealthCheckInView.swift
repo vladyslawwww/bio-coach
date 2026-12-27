@@ -11,14 +11,24 @@ struct HealthCheckInView: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("Daily Check-In")
-                .font(.headline)
+        VStack(alignment: .leading, spacing: BioSpacing.md) {
+            HStack(spacing: BioSpacing.sm) {
+                Image(systemName: "heart.text.square.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .bioIconBadge(color: BioColor.longevity, size: 32)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Daily Check-In")
+                        .font(.headline)
+                    Text("2-tap mood, energy & stress")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             contentSection
             actionButtons
         }
-        .padding(12)
-        .frame(maxWidth: .infinity)
+        .padding(BioSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .bioCardChrome()
         .sensoryFeedback(.success, trigger: saveFeedbackTick) { _, _ in
             !sensorySafe
@@ -89,16 +99,17 @@ struct HealthCheckInView: View {
     }
 
     private var saveButton: some View {
-        Button("Save Check-In") {
+        Button {
             Task {
                 await store.saveCheckIn()
                 if !sensorySafe, store.hasSavedManualCheckIn {
                     saveFeedbackTick += 1
                 }
             }
+        } label: {
+            Label("Save Check-In", systemImage: "checkmark.circle.fill")
         }
-        .buttonStyle(.borderedProminent)
-        .frame(maxWidth: .infinity)
+        .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.longevity))
         .accessibilityIdentifier(AccessibilityID.healthSaveButton)
     }
 }

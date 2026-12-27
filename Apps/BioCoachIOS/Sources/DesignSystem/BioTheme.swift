@@ -73,9 +73,9 @@ enum BioSpacing {
 
 enum BioRadius {
     static let chip: CGFloat = 12
-    static let button: CGFloat = 14
-    static let card: CGFloat = 20
-    static let hero: CGFloat = 24
+    static let button: CGFloat = 15
+    static let card: CGFloat = 22
+    static let hero: CGFloat = 26
 }
 
 enum BioMotion {
@@ -98,80 +98,6 @@ extension EnvironmentValues {
     @Entry var bioSensorySafe = false
 }
 
-struct BioPrimaryButtonStyle: ButtonStyle {
-    let accent: Color
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.bioSensorySafe) private var sensorySafe
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(accent: Color = BioColor.strength) {
-        self.accent = accent
-    }
-
-    func makeBody(configuration: Configuration) -> some View {
-        let activeFill = isEnabled ? accent : BioColor.slateMist.opacity(0.45)
-        configuration.label
-            .font(.headline)
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .padding(.horizontal, BioSpacing.md)
-            .background {
-                RoundedRectangle(cornerRadius: BioRadius.button, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [activeFill, activeFill.opacity(0.86)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-            }
-            .scaleEffect(
-                configuration.isPressed && !sensorySafe && !reduceMotion ? 0.98 : 1.0
-            )
-            .opacity(configuration.isPressed ? 0.92 : 1.0)
-            .animation(
-                BioMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion),
-                value: configuration.isPressed
-            )
-    }
-}
-
-struct BioSecondaryButtonStyle: ButtonStyle {
-    let accent: Color
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.bioSensorySafe) private var sensorySafe
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(accent: Color = BioColor.strength) {
-        self.accent = accent
-    }
-
-    func makeBody(configuration: Configuration) -> some View {
-        let tint = isEnabled ? accent : BioColor.slateMist
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(tint)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .padding(.horizontal, BioSpacing.md)
-            .background {
-                RoundedRectangle(cornerRadius: BioRadius.button, style: .continuous)
-                    .fill(tint.opacity(0.10))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: BioRadius.button, style: .continuous)
-                    .strokeBorder(tint.opacity(0.28), lineWidth: 1)
-            }
-            .scaleEffect(
-                configuration.isPressed && !sensorySafe && !reduceMotion ? 0.985 : 1.0
-            )
-            .opacity(configuration.isPressed ? 0.88 : 1.0)
-            .animation(
-                BioMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion),
-                value: configuration.isPressed
-            )
-    }
-}
-
 private struct BioCardChromeModifier: ViewModifier {
     let radius: CGFloat
     let tint: Color?
@@ -180,6 +106,7 @@ private struct BioCardChromeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let baseFill = sunken ? BioColor.surfaceSunken : BioColor.surfaceCard
+        let useHairline = colorScheme == .dark || tint != nil
         content
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -187,30 +114,26 @@ private struct BioCardChromeModifier: ViewModifier {
                     .overlay {
                         if let tint {
                             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [tint.opacity(0.08), tint.opacity(0.02)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
+                                .fill(tint.opacity(colorScheme == .dark ? 0.09 : 0.045))
                         }
                     }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(
-                        tint?.opacity(0.22) ?? BioColor.strokeSubtle,
-                        lineWidth: 0.75
-                    )
+                if useHairline, !sunken {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(
+                            tint?.opacity(0.18) ?? BioColor.strokeSubtle,
+                            lineWidth: 0.5
+                        )
+                }
             }
             .shadow(
-                color: sunken
+                color: sunken || colorScheme == .dark
                     ? .clear
-                    : Color.black.opacity(colorScheme == .dark ? 0.24 : 0.045),
-                radius: sunken ? 0 : 12,
+                    : Color.black.opacity(0.055),
+                radius: sunken || colorScheme == .dark ? 0 : 16,
                 x: 0,
-                y: sunken ? 0 : 4
+                y: sunken || colorScheme == .dark ? 0 : 6
             )
     }
 }
@@ -238,5 +161,18 @@ extension View {
                     .fill(color.opacity(0.14))
             )
             .foregroundStyle(color)
+    }
+
+    @ViewBuilder
+    func bioFloatingGlassPill() -> some View {
+        if #available(iOS 26.0, *) {
+            padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: Capsule())
+        }
     }
 }

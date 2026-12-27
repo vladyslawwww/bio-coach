@@ -17,8 +17,8 @@ extension ContentView {
                 historySnapshots: snapshots,
                 showsCheckIn: $showsCheckIn
             )
-                .tabItem { Label("Health", systemImage: "heart") }
-                .tag(1)
+            .tabItem { Label("Health", systemImage: "heart") }
+            .tag(1)
             TrainingView(
                 store: trainingStore,
                 starterRecommendation: starterWeek?.nextSession?.recommendation,

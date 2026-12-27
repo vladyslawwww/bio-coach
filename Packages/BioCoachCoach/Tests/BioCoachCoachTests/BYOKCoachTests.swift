@@ -147,6 +147,16 @@ struct BYOKCoachTests {
         #expect(await transport.captured().isEmpty)
     }
 
+    @Test func exerciseGenerationRequiresAKeyBeforeSending() async {
+        let transport = FakeTransport()
+        let provider = OpenAICoachProvider(apiKey: " ", transport: transport)
+        let request = ExerciseGenerationRequest(stimulus: .pull, availableEquipment: [])
+        await #expect(throws: BYOKCoachError.missingKey) {
+            try await provider.generateExercise(request: request)
+        }
+        #expect(await transport.captured().isEmpty)
+    }
+
     @Test("AC-3 reports provider failures")
     func providerFailure() async {
         let provider = OpenAICoachProvider(apiKey: "key", transport: FakeTransport(status: 429))

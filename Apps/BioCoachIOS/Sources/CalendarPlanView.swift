@@ -102,9 +102,7 @@ struct CalendarPlanView: View {
 
     var body: some View {
         Form {
-            Text("Activity Planner")
-                .font(.title2.bold())
-                .accessibilityIdentifier(AccessibilityID.calendarTitle)
+            planHeaderSection
             weekRail
             StarterWeekDisplay(week: starterWeek, onOpenWorkout: onOpenTraining)
             CalendarCalendarAccessSection(
@@ -161,7 +159,8 @@ struct CalendarPlanView: View {
             Task { await checkRoutinePauseForSelectedDates() }
         }
         .calendarDeletionConfirmation(planner: planner)
-        .navigationTitle("Plan activity")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
         .task {
             await loadCalendarPlanner()
         }

@@ -42,31 +42,11 @@ extension DashboardView {
                 GridItem(.flexible(), spacing: BioSpacing.sm),
             ]
         return LazyVGrid(columns: columns, spacing: BioSpacing.sm) {
-            Button(action: logWaterAction) {
-                BioMetricTile(
-                    title: "Hydration",
-                    value: wellnessStore.snapshot.waterRoutine == nil ? "Not set" : "Ready",
-                    subtitle: "Tap to log water",
-                    systemImage: "drop.fill",
-                    accent: BioColor.longevity
-                )
-            }
-            .buttonStyle(.plain)
-            Button(action: logSupplementAction) {
-                BioMetricTile(
-                    title: "Supplements",
-                    value: wellnessStore.snapshot.activeSupplementSchedule == nil ? "Not set" : "Ready",
-                    subtitle: "Tap to log dose",
-                    systemImage: "capsule.fill",
-                    accent: BioColor.physique
-                )
-            }
-            .buttonStyle(.plain)
             Button { selectedTab = 3 } label: {
                 BioMetricTile(
                     title: "Next plan",
-                    value: todayPlans.first.map(\.activityKind.dashboardTitle) ?? "Open",
-                    subtitle: todayPlans.first.map(todayPlanLabel) ?? "Tap to schedule",
+                    value: todayPlans.first.map(\.activityKind.dashboardTitle) ?? "Open day",
+                    subtitle: todayPlans.first.map(todayPlanLabel) ?? "Schedule a block",
                     systemImage: "calendar",
                     accent: BioColor.strength
                 )
@@ -75,8 +55,9 @@ extension DashboardView {
             Button { selectedTab = 1 } label: {
                 BioMetricTile(
                     title: "Recovery",
-                    value: recoveryActions.actions.isEmpty ? "Clear" : "Reminder",
-                    subtitle: "Gentle nudge",
+                    value: recoveryActions.actions
+                        .isEmpty ? "Steady" : "\(recoveryActions.actions.count) cue",
+                    subtitle: recoveryActions.actions.isEmpty ? "No pending cues" : "Open recovery cue",
                     systemImage: "moon.zzz.fill",
                     accent: BioColor.readiness
                 )

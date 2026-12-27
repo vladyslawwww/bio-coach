@@ -136,3 +136,27 @@ final class TrainingSessionStore: ObservableObject {
         await coordinator.retry()
     }
 }
+
+extension TrainingSessionStore {
+    func startPlannedWorkout(
+        day: MesocycleDay,
+        isMinimumViableSession: Bool,
+        weeklyCompletedSets: [MuscleGroup: Double] = [:],
+        remainingDays: [MesocycleDay] = []
+    ) {
+        coordinator.startPlannedWorkout(
+            day: day,
+            isMinimumViableSession: isMinimumViableSession,
+            weeklyCompletedSets: weeklyCompletedSets,
+            remainingDays: remainingDays
+        )
+    }
+
+    func selectCatalogExercise(_ definition: ExerciseDefinition) {
+        coordinator.state.draft.selectCatalogExercise(definition)
+    }
+
+    func applyPlannedSlot(_ slot: PlannedExerciseSlot) {
+        coordinator.state.draft.applyPlannedSlot(slot)
+    }
+}

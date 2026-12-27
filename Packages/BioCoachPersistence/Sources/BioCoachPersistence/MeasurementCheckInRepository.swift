@@ -1,0 +1,132 @@
+public import BioCoachDomain
+public import Foundation
+
+public protocol MeasurementCheckInStoring: Sendable {
+    func snapshot() async throws -> MeasurementCheckInSnapshot
+    func saveSchedule(_ schedule: MeasurementCheckInSchedule) async throws
+    func save(_ checkIn: MeasurementCheckIn) async throws
+    func select(_ readingID: UUID, for checkInID: UUID, kind: BodyMeasurementKind) async throws
+    func removePhoto(_ photoID: UUID, from checkInID: UUID) async throws
+}
+
+/// Local archive for check-in metadata. Photo bytes are kept by LocalProgressPhotoStore, never here.
+public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
+    private struct Archive: Codable {
+        var snapshot = MeasurementCheckInSnapshot()
+    }
+
+    private let file: URL?
+    private var memory = MeasurementCheckInSnapshot()
+
+    public init(file: URL?) {
+        self.file = file
+    }
+
+    public static var local: MeasurementCheckInRepository {
+        MeasurementCheckInRepository(
+            file: URL.applicationSupportDirectory.appending(path: "BioCoach/measurement-check-ins.json")
+        )
+    }
+
+    public func snapshot() throws -> MeasurementCheckInSnapshot {
+        try read()
+    }
+
+    public func saveSchedule(_ schedule: MeasurementCheckInSchedule) throws {
+        let current = try read()
+        try write(MeasurementCheckInSnapshot(
+            schedule: schedule,
+            checkIns: current.checkIns,
+            selections: current.selections
+        ))
+    }
+
+    public func save(_ checkIn: MeasurementCheckIn) throws {
+        let current = try read()
+        let retained = current.checkIns.filter { $0.id != checkIn.id }
+        try write(MeasurementCheckInSnapshot(
+            schedule: current.schedule,
+            checkIns: retained + [checkIn],
+            selections: current.selections
+        ))
+    }
+
+    public func select(_ readingID: UUID, for checkInID: UUID, kind: BodyMeasurementKind) throws {
+        try write(read().select(readingID, for: checkInID, kind: kind))
+    }
+
+    public func removePhoto(_ photoID: UUID, from checkInID: UUID) throws {
+        let current = try read()
+        let updated = current.checkIns.map { checkIn in
+            guard checkIn.id == checkInID else { return checkIn }
+            return MeasurementCheckIn(
+                id: checkIn.id,
+                scheduledAt: checkIn.scheduledAt,
+                readings: checkIn.readings,
+                progressPhotoIDs: checkIn.progressPhotoIDs.filter { $0 != photoID },
+                skippedPhoto: checkIn.skippedPhoto,
+                completedAt: checkIn.completedAt
+            )
+        }
+        try write(MeasurementCheckInSnapshot(
+            schedule: current.schedule,
+            checkIns: updated,
+            selections: current.selections
+        ))
+    }
+
+    private func read() throws -> MeasurementCheckInSnapshot {
+        guard let file else { return memory }
+        return try JSONFileStorage.read(Archive.self, from: file, default: Archive()).snapshot
+    }
+
+    private func write(_ snapshot: MeasurementCheckInSnapshot) throws {
+        guard let file else { memory = snapshot; return }
+        try JSONFileStorage.write(Archive(snapshot: snapshot), to: file)
+    }
+}
+
+/// Stores image bytes in a backup-excluded application-support directory, outside synced records.
+public actor LocalProgressPhotoStore {
+    private let directory: URL
+    private let fileManager: FileManager
+
+    public init(directory: URL, fileManager: FileManager = .default) {
+        self.directory = directory
+        self.fileManager = fileManager
+    }
+
+    public static var local: LocalProgressPhotoStore {
+        LocalProgressPhotoStore(directory: URL.applicationSupportDirectory
+            .appending(path: "BioCoach/PrivateProgressPhotos", directoryHint: .isDirectory))
+    }
+
+    public func save(_ data: Data, as photo: ProgressPhotoReference) throws {
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        var directoryValues = URLResourceValues()
+        directoryValues.isExcludedFromBackup = true
+        var protectedDirectory = directory
+        try protectedDirectory.setResourceValues(directoryValues)
+        let destination = fileURL(for: photo.id)
+        try data.write(to: destination, options: .atomic)
+        var fileValues = URLResourceValues()
+        fileValues.isExcludedFromBackup = true
+        var protectedFile = destination
+        try protectedFile.setResourceValues(fileValues)
+    }
+
+    public func load(_ id: UUID) throws -> Data {
+        try Data(contentsOf: fileURL(for: id))
+    }
+
+    public func delete(_ id: UUID) throws {
+        let file = fileURL(for: id)
+        if fileManager.fileExists(atPath: file.path) {
+            try fileManager.removeItem(at: file)
+        }
+    }
+
+    private func fileURL(for id: UUID) -> URL {
+        directory.appending(path: "\(id.uuidString).photo")
+    }
+}

@@ -1,4 +1,5 @@
 import BioCoachCoach
+import BioCoachPersistence
 import SwiftUI
 
 #if canImport(FoundationModels)
@@ -9,11 +10,23 @@ struct DailyCoachView: View {
     @Environment(\.dismiss) private var dismiss
     @State var generatedExplanation: String?
     @State var modelStatus: String?
-    @State private var isGenerating = false
+    @State var isGenerating = false
+    @State var intakeMessage = ""
+    @State var intakeDraftRevision = 0
+    @State var intakeReplies: [String] = []
+    @State var canUndoIntake = false
+    @State var isSendingIntake = false
+    @State var pendingIntakeMessageID: UUID?
+    @State var awaitingWaterAmount = false
+    @State var awaitingSupplementName = false
+    @State var pendingDateMessage: String?
 
     let brief: CoachingBriefResponse
     let request: CoachingBriefRequest?
     let showsSampleData: Bool
+    let wellnessStore: WellnessRoutineStore
+    let starterReview: StarterWeekReviewContext?
+    let preferenceRepository: CoachPreferenceRepository
 
     var body: some View {
         NavigationStack {
@@ -37,6 +50,10 @@ struct DailyCoachView: View {
                             .accessibilityIdentifier(AccessibilityID.coachModelStatus)
                     }
                 }
+                Section("Planning preference") {
+                    CoachPreferenceControls(repository: preferenceRepository)
+                }
+                intakeLoggingSection
                 Button("Explain on Device") {
                     isGenerating = true
                     Task { await requestExplanation() }
@@ -45,7 +62,7 @@ struct DailyCoachView: View {
                 .disabled(isGenerating)
                 if let request, !showsSampleData {
                     NavigationLink("External AI Coaching") {
-                        BYOKView(request: request, offlineBrief: brief)
+                        BYOKView(request: request, offlineBrief: brief, starterReview: starterReview)
                     }
                     NavigationLink("Mac Subscription Bridge") {
                         MacBridgeSettingsView(store: MacBridgeStore(
@@ -69,27 +86,6 @@ struct DailyCoachView: View {
         }
     }
 
-    private func requestExplanation() async {
-        defer { isGenerating = false }
-        modelStatus = nil
-        #if canImport(FoundationModels)
-            if #available(iOS 26, *), await explainUsingFoundationModels() {
-                return
-            }
-        #endif
-        modelStatus = "On-device explanations need Apple Intelligence. Your next action is above."
-    }
-
     #if canImport(FoundationModels)
-        @available(iOS 26, *)
-        private func explainUsingFoundationModels() async -> Bool {
-            switch SystemLanguageModel.default.availability {
-            case .available:
-                await explainOnDevice()
-            case let .unavailable(reason):
-                modelStatus = reason.bioCoachStatusMessage
-            }
-            return true
-        }
     #endif
 }

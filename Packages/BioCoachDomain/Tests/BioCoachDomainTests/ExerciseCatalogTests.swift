@@ -34,6 +34,8 @@ struct ExerciseCatalogTests {
         #expect(ExerciseCatalog.match(name: "Squat")?.id == "back_squat")
         #expect(ExerciseCatalog.match(name: "Pull-up")?.id == "pull_up")
         #expect(ExerciseCatalog.search(query: "hack", muscle: .quads, equipment: .machine).count == 1)
+        #expect(ExerciseCatalog.search(query: "hack", muscle: .quads, equipment: .dumbbell).isEmpty)
+        #expect(ExerciseCatalog.search(query: "hack", muscle: .chest, equipment: .machine).isEmpty)
     }
 
     @Test("FAC-1 & FAC-4: Renaming a planned lift resolves the new muscle and updates the active slot")

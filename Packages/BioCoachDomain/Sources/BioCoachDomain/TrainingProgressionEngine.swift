@@ -16,19 +16,32 @@ public enum TrainingProgressionEngine {
     public static func recommend(
         history: [WorkoutSession],
         exerciseName: String? = nil,
+        exerciseID: String? = nil,
+        venueID: String? = nil,
+        machineID: String? = nil,
         feedback: TrainingRecoveryFeedback = .neutral,
         isMinimumViableSession: Bool = false
     ) -> TrainingRecommendation {
         let sessions = history.sorted(by: WorkoutSession.chronologicalOrder)
         let name = resolvedExerciseName(sessions: sessions, preferred: exerciseName)
+        let resolvedExerciseID = exerciseID ?? TrainingExerciseIdentity.id(for: name)
+        let matches: (ExerciseSetLog, String?) -> Bool = { set, sessionVenueID in
+            let matchesExercise = set.exerciseID.map { $0 == resolvedExerciseID }
+                ??
+                (TrainingExerciseIdentity.id(for: set.exerciseName) == TrainingExerciseIdentity
+                    .id(for: name))
+            return matchesExercise
+                && (venueID == nil || (set.venueID ?? sessionVenueID) == venueID)
+                && (machineID == nil || set.machineID == machineID)
+        }
         let matching = sessions.filter { session in
-            session.sets.contains { $0.exerciseName == name }
+            session.sets.contains { matches($0, session.venueID) }
         }
         let baseSets = isMinimumViableSession ? minimumViableSetCount : workingSetCount
         guard let latestSession = matching.last else {
             return calibrationRecommendation(exerciseName: name, sets: baseSets)
         }
-        let matchingSets = latestSession.sets.filter { $0.exerciseName == name }
+        let matchingSets = latestSession.sets.filter { matches($0, latestSession.venueID) }
         guard let lastSet = matchingSets.last else {
             return calibrationRecommendation(exerciseName: name, sets: baseSets)
         }

@@ -49,13 +49,12 @@ public extension MesocycleEngine {
             totalWeeks: clampedTotal,
             isEarlyDeload: !enteringScheduledDeload && plan.earlyDeloadTriggered
         )
-        let baseDays = (wasDeloading && !enteringScheduledDeload)
-            ? (plan.preDeloadDays ?? plan.days)
-            : plan.days
+        let keepsDeload = enteringScheduledDeload || plan.earlyDeloadTriggered
+        let baseDays = wasDeloading && !keepsDeload ? (plan.preDeloadDays ?? plan.days) : plan.days
         let updatedDays: [MesocycleDay] = if enteringScheduledDeload, !wasDeloading {
-            slashedForDeload(days: baseDays, targetRIR: nextRIR)
+            slashedForDeload(days: plan.days, targetRIR: nextRIR)
         } else {
-            applyTargetRIR(nextRIR, to: baseDays, isDeload: enteringScheduledDeload)
+            applyTargetRIR(nextRIR, to: baseDays, isDeload: keepsDeload)
         }
         let savedPreDeload: [MesocycleDay]? = if enteringScheduledDeload {
             wasDeloading ? plan.preDeloadDays : plan.days

@@ -70,7 +70,6 @@ extension HypertrophyStore {
                 workload: 2
             )
         }
-        mergeMicrocycleFeedback(entries, weeklySets: report.effectiveSetsByMuscle)
         let context = activePlannedContext
         clearActivePlannedSession()
         if let context {
@@ -78,13 +77,17 @@ extension HypertrophyStore {
                 guard
                     let plan = current,
                     context.planID == plan.id,
+                    context.template == plan.template,
                     context.week == plan.currentWeek,
                     context.dayIndex == plan.nextDayIndex
                 else {
                     return (current, false)
                 }
+                self.mergeMicrocycleFeedback(entries, weeklySets: report.effectiveSetsByMuscle)
                 return (MesocycleEngine.advanceDay(in: plan), false)
             }
+        } else {
+            mergeMicrocycleFeedback(entries, weeklySets: report.effectiveSetsByMuscle)
         }
     }
 

@@ -1,3 +1,4 @@
+import BioCoachAnalytics
 import BioCoachDomain
 import BioCoachPersistence
 import BioCoachSync
@@ -21,11 +22,25 @@ final class HealthStore {
     let now: @Sendable () -> Date
 
     var importedByDayId: [String: DailyHealthSnapshot]
+    var fitatuHealthKitByDayId: [String: DailyHealthSnapshot] = [:]
     var manualByDayId: [String: DailyHealthSnapshot]
     let nutritionRepository: ImportedNutritionRepository?
+    let importedHealthRepository: ImportedHealthSnapshotRepository?
     var csvSnapshots: [DailyHealthSnapshot] = []
+    var nutritionAgreement: NutritionTargetAgreement?
+    var reviewedNutritionDayIDs: Set<String> = []
+    var lockedNutritionTargets: [String: NutritionDailyTarget] = [:]
     var hasLoadedInitialData = false
     private var deletedManualBackup: DailyHealthSnapshot?
+    var healthFetchGeneration = HealthSyncGeneration()
+    var removingHealthSources: Set<HealthSource> = []
+
+    /// App-level source connection state. Disconnecting stops new sync; retained records are preserved.
+    var sourceConnections: HealthSourceConnectionState
+    let sourceConnectionStore: any HealthSourceConnectionStoreProtocol
+    let workoutDeletionTombstones: (any WorkoutDeletionTombstoneStoreProtocol)?
+    var deletedWorkoutIDs: Set<UUID> = []
+    var hasLoadedWorkoutDeletionTombstones: Bool
 
     init(
         dataSource: any HealthDataSourceProtocol,
@@ -36,42 +51,33 @@ final class HealthStore {
         initialImportedSnapshots: [DailyHealthSnapshot] = [],
         initialManualSnapshots: [DailyHealthSnapshot] = [],
         initialBannerMessage: String? = nil,
-        nutritionRepository: ImportedNutritionRepository? = nil
+        nutritionRepository: ImportedNutritionRepository? = nil,
+        importedHealthRepository: ImportedHealthSnapshotRepository? = nil,
+        sourceConnectionStore: any HealthSourceConnectionStoreProtocol =
+            InMemoryHealthSourceConnectionStore(),
+        initialSourceConnections: HealthSourceConnectionState = .connected,
+        workoutDeletionTombstones: (any WorkoutDeletionTombstoneStoreProtocol)? = nil
     ) {
         self.dataSource = dataSource
         self.repository = repository
         self.calendar = calendar
         self.now = now
         self.nutritionRepository = nutritionRepository
+        self.importedHealthRepository = importedHealthRepository
         authStatus = initialAuthStatus
         bannerMessage = initialBannerMessage
         importedByDayId = Dictionary(uniqueKeysWithValues: initialImportedSnapshots.map { ($0.id, $0) })
         manualByDayId = Dictionary(uniqueKeysWithValues: initialManualSnapshots.map { ($0.id, $0) })
+        self.sourceConnectionStore = sourceConnectionStore
+        sourceConnections = initialSourceConnections
+        self.workoutDeletionTombstones = workoutDeletionTombstones
+        hasLoadedWorkoutDeletionTombstones = workoutDeletionTombstones == nil
         draft = HealthCheckInDraft()
         rebuildSnapshots()
         syncDraftFromPersistedManual()
     }
 
-    var currentDayStart: Date {
-        calendar.startOfDay(for: now())
-    }
-
-    var currentDayId: String {
-        DailyHealthSnapshot.dayIdentifier(for: currentDayStart, calendar: calendar)
-    }
-
-    var todayManualRecord: DailyHealthSnapshot? {
-        manualByDayId[currentDayId]
-    }
-
-    var hasSavedManualCheckIn: Bool {
-        todayManualRecord != nil
-    }
-
-    var isShowingRetryBanner: Bool {
-        bannerMessage?.contains("Retry") == true
-    }
-
+    /// Number of retained imported records for a source (not manual check-ins).
     func saveCheckIn() async {
         let manualRecord = draft.makeManualSnapshot(id: currentDayId, day: currentDayStart)
         do {
@@ -124,15 +130,5 @@ final class HealthStore {
         } catch {
             bannerMessage = "Failed to restore check-in."
         }
-    }
-
-    func rebuildSnapshots() {
-        let combined = Array(importedByDayId.values) + Array(manualByDayId.values)
-        snapshots = HealthSnapshotMerger().merge(combined + csvSnapshots)
-        todaySnapshot = snapshots.first { $0.id == currentDayId }
-    }
-
-    func syncDraftFromPersistedManual() {
-        draft = HealthCheckInDraft(from: todayManualRecord)
     }
 }

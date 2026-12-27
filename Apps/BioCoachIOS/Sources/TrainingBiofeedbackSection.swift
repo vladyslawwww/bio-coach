@@ -27,8 +27,17 @@ struct TrainingBiofeedbackSection: View {
     }
 
     private func setRow(_ set: ExerciseSetLog) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("\(set.exerciseName) \(set.loadKg, specifier: "%.1f") kg x \(set.reps) @ \(set.rir) RIR")
+        let machineName = store.state.venuePreferences.venues
+            .first(where: { $0.id == (set.venueID ?? store.state.draft.venueID) })?
+            .machines?.first(where: { $0.id == set.machineID })?.name
+        return VStack(alignment: .leading, spacing: 6) {
+            let load = set.loadKg.formatted(.number.precision(.fractionLength(0 ... 2)))
+            Text(
+                "\(set.exerciseName) \(load) kg x \(set.reps) @ \(set.rir) RIR"
+            )
+            if let machineName {
+                Text(machineName).font(.caption).foregroundStyle(.secondary)
+            }
             Text(setDetailText(set))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -40,6 +49,7 @@ struct TrainingBiofeedbackSection: View {
                     .disabled(store.state.isSaving)
                     .accessibilityIdentifier(AccessibilityID.trainingDeleteSetButton)
             }
+            .buttonStyle(.borderless)
         }
         .accessibilityIdentifier(AccessibilityID.trainingSetRow)
     }
@@ -72,8 +82,11 @@ struct TrainingBiofeedbackSection: View {
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
-                Button(store.state.isSaving ? "Saving..." : "Finish Workout") {
+                Button {
                     Task { await store.finishWorkout() }
+                } label: {
+                    Text(store.state.isSaving ? "Saving..." : "Finish Workout").frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)

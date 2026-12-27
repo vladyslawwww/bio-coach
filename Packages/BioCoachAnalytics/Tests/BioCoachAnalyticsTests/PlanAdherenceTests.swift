@@ -7,6 +7,28 @@ import Testing
 struct PlanAdherenceTests {
     private let day = Date(timeIntervalSince1970: 0)
 
+    @Test("AC-1: Weekly review keeps the plan version that was in force at its cutoff")
+    func historicalPlanVersion() {
+        let cutoff = date(10)
+        let original = plan(8)
+        let edited = original.rescheduled(by: 86400)
+        let change = ActivityPlanChange(
+            planID: original.id,
+            before: original,
+            after: edited,
+            reason: "The saved time changed.",
+            changedAt: date(12)
+        )
+
+        let result = PlanAdherence.plansInForce(
+            currentPlans: [edited],
+            changes: [change],
+            through: cutoff
+        )
+
+        #expect(result == [original])
+    }
+
     @Test("AC-3 counts elapsed strength plans and only workouts starting in their window")
     func elapsedPlans() {
         let plans = [plan(8), plan(10, kind: .minimumViableSession), plan(12, kind: .walk), plan(21)]
@@ -19,6 +41,68 @@ struct PlanAdherenceTests {
         #expect(summary.total.planned == 2)
         #expect(summary.total.completed == 1)
         #expect(summary.pattern == nil)
+    }
+
+    @Test("AC-1: Walks and standing breaks are not counted as completed strength sessions")
+    func movementBreaksStayOutsideStrengthAdherence() {
+        let summary = PlanAdherence.evaluate(
+            plans: [plan(8, kind: .walk), plan(9, kind: .standingBreak), plan(10)],
+            workouts: [workout(8), workout(9)],
+            through: date(20),
+            calendar: utc
+        )
+
+        #expect(summary.total.planned == 1)
+        #expect(summary.total.completed == 0)
+    }
+
+    @Test("Conditioning contributes to movement adherence without counting as a lift")
+    func conditioningIsMovementNotStrength() {
+        let summary = PlanAdherence.evaluate(
+            plans: [plan(8, kind: .conditioning)],
+            workouts: [],
+            through: date(10),
+            calendar: utc
+        )
+
+        #expect(summary.total.planned == 0)
+        #expect(summary.movement.planned == 1)
+        #expect(summary.movement.completed == 0)
+    }
+
+    @Test("AC-1: Apple Health lifting without set detail requires a confirmed match")
+    func importedLiftingNeedsConfirmation() {
+        let strengthPlan = plan(8)
+        let importedWorkout = WorkoutSession(
+            startedAt: date(8),
+            durationMinutes: 60,
+            sets: [],
+            source: .appleHealth
+        )
+        let withoutConfirmation = PlanAdherence.evaluate(
+            plans: [strengthPlan],
+            workouts: [importedWorkout],
+            through: date(10),
+            calendar: utc
+        )
+        #expect(withoutConfirmation.total.completed == 0)
+
+        let activityID = UUID(uuid: (48, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+        let confirmed = ActivityMatch(
+            id: activityID,
+            activityID: activityID,
+            source: .appleHealth,
+            outcome: .matched(planID: strengthPlan.id),
+            wasCorrected: true
+        )
+        let afterConfirmation = PlanAdherence.evaluate(
+            plans: [strengthPlan],
+            workouts: [importedWorkout],
+            matches: [confirmed],
+            through: date(10),
+            calendar: utc
+        )
+        #expect(afterConfirmation.total.completed == 1)
     }
 
     @Test("AC-3 counts a plan completed exactly at the reporting cutoff")
@@ -67,6 +151,51 @@ struct PlanAdherenceTests {
         )
         #expect(summary.total.planned == 2)
         #expect(summary.total.completed == 1)
+    }
+
+    @Test("AC-1 offers only rest when neither a full nor shorter session fits")
+    func missedSessionHasRestWhenNoSlotFits() {
+        let missed = plan(8)
+        let options = MissedSessionAlternativePlanner().alternatives(
+            for: missed,
+            in: DateInterval(start: date(20), end: date(20) + 600),
+            busy: [],
+            now: date(20)
+        )
+
+        #expect(options.map(\.kind) == [.rest])
+        #expect(options.first?.reason.contains("fit") == true)
+    }
+
+    @Test("AC-1 offers saved shorter and later options inside the supplied window")
+    func missedSessionOptionsRespectAvailability() {
+        let missed = plan(8)
+        let options = MissedSessionAlternativePlanner().alternatives(
+            for: missed,
+            in: DateInterval(start: date(20), end: date(23)),
+            busy: [DateInterval(start: date(20), end: date(20) + 1800)],
+            now: date(20)
+        )
+
+        #expect(options.map(\.kind) == [.shorter, .later, .rest])
+        #expect(options[0].startDate == date(20) + 2400)
+        #expect(options[0].durationMinutes == 15)
+        #expect(options[1].startDate == date(20) + 2400)
+        #expect(options[1].durationMinutes == 60)
+    }
+
+    @Test("AC-1 does not offer recovery for a plan with a recorded workout outcome")
+    func recordedOutcomeIsNotReplanned() {
+        let missed = plan(8)
+        let options = MissedSessionAlternativePlanner().alternatives(
+            for: missed,
+            in: DateInterval(start: date(20), end: date(23)),
+            busy: [],
+            now: date(20),
+            recordedWorkouts: [workout(8)]
+        )
+
+        #expect(options.isEmpty)
     }
 
     private var utc: Calendar {

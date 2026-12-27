@@ -87,6 +87,20 @@ jobs:
       - name: Install Brewfile tooling
         run: brew bundle --file=Brewfile
 
+      - name: Install pinned SwiftFormat
+        run: |
+          swiftformat_dir="$RUNNER_TEMP/swiftformat-0.64.7"
+          mkdir -p "$swiftformat_dir"
+          cd "$swiftformat_dir"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
+            --output swiftformat.zip \
+            https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.7/swiftformat.zip
+          echo 'e82e224325cbd3403fc7b68caf6c917926dc106de3af875fca4b87e3c4634038  swiftformat.zip' \
+            | shasum -a 256 --check
+          unzip -q swiftformat.zip swiftformat
+          test "$(./swiftformat --version)" = 0.64.7
+          echo "$swiftformat_dir" >> "$GITHUB_PATH"
+
       - name: SwiftFormat & SwiftLint strict
         run: |
           ./scripts/format.sh --check
@@ -107,6 +121,7 @@ jobs:
         run: |
           ./scripts/gen-xcode.sh
           xcodebuild \
+            -quiet \
             -project BioCoach.xcodeproj \
             -scheme BioCoachIOS \
             -destination 'generic/platform=iOS Simulator' \

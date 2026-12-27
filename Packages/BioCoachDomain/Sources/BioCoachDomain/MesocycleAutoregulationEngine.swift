@@ -44,15 +44,24 @@ public enum MesocycleAutoregulationEngine {
             )
         }
         if entry.jointPain == 3 {
+            let needsDeload = requiresDeload(entry, currentSets: currentSets, landmarks: landmarks)
             return MesocycleWeekAdjustment(
                 muscleGroup: entry.muscleGroup,
-                setDelta: 0,
+                setDelta: needsDeload ? -1 : 0,
                 recommendsSwap: true,
-                recommendsDeload: false,
-                rationale: "Moderate joint pain reported. Hold sets and swap to a higher-SFR option."
+                recommendsDeload: needsDeload,
+                rationale: needsDeload
+                    ? "Swap to a low-stress movement and deload for accumulated fatigue."
+                    : "Moderate joint pain reported. Hold sets and swap to a higher-SFR option."
             )
         }
         return evaluateRecoveryAndVolume(entry, currentSets: currentSets, landmarks: landmarks)
+    }
+
+    private static func requiresDeload(
+        _ entry: MuscleBiofeedback, currentSets: Double, landmarks: VolumeLandmarks
+    ) -> Bool {
+        currentSets >= Double(landmarks.mrv) || (entry.soreness >= 4 && entry.workload >= 4)
     }
 
     private static func evaluateRecoveryAndVolume(
@@ -60,8 +69,7 @@ public enum MesocycleAutoregulationEngine {
         currentSets: Double,
         landmarks: VolumeLandmarks
     ) -> MesocycleWeekAdjustment {
-        let hitMRV = currentSets >= Double(landmarks.mrv)
-        if hitMRV || (entry.soreness >= 4 && entry.workload >= 4) {
+        if requiresDeload(entry, currentSets: currentSets, landmarks: landmarks) {
             return adjustment(
                 entry.muscleGroup,
                 delta: -1,

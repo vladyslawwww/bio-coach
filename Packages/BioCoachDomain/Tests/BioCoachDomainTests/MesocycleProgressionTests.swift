@@ -102,4 +102,25 @@ struct MesocycleProgressionTests {
         #expect(swapped.days[0].slots[0].exerciseID == "incline_db_press")
         #expect(swapped.days[0].slots[0].targetSets == original.targetSets)
     }
+
+    @Test func editingAnEarlyDeloadKeepsItsReducedVolume() {
+        let block = MesocycleEngine.buildPlan(template: .fullBody3x, totalWeeks: 5, createdAt: fixedDate)
+        let earlyDeload = MesocycleEngine.advanceWeek(plan: block, adjustments: [], triggerEarlyDeload: true)
+        let edited = MesocycleEngine.updateSettings(
+            plan: earlyDeload,
+            template: earlyDeload.template,
+            totalWeeks: earlyDeload.totalWeeks,
+            focusMuscles: earlyDeload.focusMuscles,
+            createdAt: earlyDeload.createdAt
+        )
+        #expect(edited.isDeloadWeek)
+        #expect(edited.days.map(\.totalTargetSets) == earlyDeload.days.map(\.totalTargetSets))
+        #expect(edited.preDeloadDays == earlyDeload.preDeloadDays)
+    }
+
+    @Test func fiveDaySplitNamesTheAdditionalArmsDay() {
+        let split = MesocycleSplitTemplate.upperLowerArms5x
+        #expect(split.displayName == "Upper / Lower + Arms 5x")
+        #expect(split.daysPerWeek == 5)
+    }
 }

@@ -86,4 +86,17 @@ struct PlateCalculatorTests {
         let lightRamp = PlateCalculator.warmupRamp(workingLoadKg: 30.0)
         #expect(lightRamp.first?.loadKg == 20.0)
     }
+
+    @Test("FAC-5: Rounded custom plates cannot exceed the requested physical load")
+    func fractionalGramPlate() {
+        let result = PlateCalculator.calculate(targetLoadKg: 22, availablePlatesKg: [1.0004, 0.5])
+        #expect(result.platesPerSide == [PlateCount(weightKg: 0.5, countPerSide: 2)])
+        #expect(result.achievableLoadKg == 22)
+    }
+
+    @Test func exactLoadWithCoprimePlateWeights() {
+        let result = PlateCalculator.calculate(targetLoadKg: 62, availablePlatesKg: [4.001, 3])
+        #expect(result.platesPerSide == [PlateCount(weightKg: 3, countPerSide: 7)])
+        #expect(result.achievableLoadKg == 62)
+    }
 }

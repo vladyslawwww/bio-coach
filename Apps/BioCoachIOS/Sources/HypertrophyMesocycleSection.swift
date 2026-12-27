@@ -57,6 +57,7 @@ struct HypertrophyMesocycleSection: View {
             HStack {
                 Text(plan.name)
                     .font(.headline)
+                    .accessibilityIdentifier(AccessibilityID.trainingMesoCard)
                 Spacer()
                 Text(weekBadge(plan))
                     .font(.caption.bold())
@@ -95,7 +96,6 @@ struct HypertrophyMesocycleSection: View {
                     .accessibilityIdentifier(AccessibilityID.trainingVolumeLandmarksButton)
             }
         }
-        .accessibilityIdentifier(AccessibilityID.trainingMesoCard)
     }
 
     private var adjustmentsCallout: some View {

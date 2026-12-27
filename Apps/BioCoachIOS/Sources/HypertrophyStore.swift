@@ -9,6 +9,7 @@ import SwiftUI
 @MainActor
 final class HypertrophyStore: ObservableObject {
     struct PlannedSessionContext: Equatable {
+        let template: MesocycleSplitTemplate
         let planID: UUID
         let week: Int
         let dayIndex: Int
@@ -62,6 +63,7 @@ final class HypertrophyStore: ObservableObject {
             return
         }
         activePlannedContext = PlannedSessionContext(
+            template: plan.template,
             planID: plan.id,
             week: plan.currentWeek,
             dayIndex: day.dayIndex
@@ -116,16 +118,14 @@ final class HypertrophyStore: ObservableObject {
 
     @discardableResult
     func advanceWeek(now: Date = Date()) async -> Bool {
-        let adjustments = latestAdjustments
-        let deloadFlag = earlyDeloadRecommended
         let advanced = await enqueuePlanMutation { current in
             guard let plan = current else {
                 return (nil, false)
             }
             let next = MesocycleEngine.advanceWeek(
                 plan: plan,
-                adjustments: adjustments,
-                triggerEarlyDeload: deloadFlag
+                adjustments: self.latestAdjustments,
+                triggerEarlyDeload: self.earlyDeloadRecommended
             )
             return (next, true)
         }
@@ -167,11 +167,11 @@ final class HypertrophyStore: ObservableObject {
             let result = transform(mesocycle)
             do {
                 try await repository.save(result.plan)
-                mesocycle = result.plan
                 persistenceError = nil
                 if result.resetFeedback {
                     resetMicrocycleFeedback()
                 }
+                mesocycle = result.plan
                 outcome = true
             } catch {
                 logger.error("Mesocycle save failed: \(error.localizedDescription, privacy: .public)")

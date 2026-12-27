@@ -2,25 +2,37 @@ import BioCoachDomain
 import BioCoachPersistence
 import SwiftUI
 
-/// Standalone strength training surface: mesocycle block, set capture, volume landmarks, and progression.
+/// Standalone strength training surface: quick start, set capture, history, and next-session target.
 struct TrainingView: View {
-    @StateObject private var store: TrainingSessionStore
+    @StateObject var store: TrainingSessionStore
     @StateObject private var hypertrophy: HypertrophyStore
     @State private var showMesoBuilder = false
     @State private var showVolumeLandmarks = false
     @State private var showExercisePicker = false
     @State private var showPlateCalculator = false
+    @State private var exerciseEditorRoute: TrainingExerciseEditorRoute?
+    @Environment(\.scenePhase) private var scenePhase
+    private let starterRecommendation: TrainingRecommendation?
     private let onWorkoutSaved: () -> Void
 
-    init(onWorkoutSaved: @escaping () -> Void = {}) {
-        let scenario = AppLaunchScenario.current() ?? .empty
+    init(
+        store: TrainingSessionStore? = nil,
+        starterRecommendation: TrainingRecommendation? = nil,
+        onWorkoutSaved: @escaping () -> Void = {}
+    ) {
         self.onWorkoutSaved = onWorkoutSaved
-        _store = StateObject(wrappedValue: TrainingSessionStore(scenario: scenario))
-        _hypertrophy = StateObject(wrappedValue: HypertrophyStore(scenario: scenario))
+        self.starterRecommendation = starterRecommendation
+        _hypertrophy =
+            StateObject(wrappedValue: HypertrophyStore(scenario: AppLaunchScenario.current() ?? .empty))
+        _store = StateObject(wrappedValue: store ?? Self.standaloneStore())
     }
 
-    private var isBusy: Bool {
-        store.state.isSaving || store.state.isLoading || hypertrophy.isPersisting
+    private static func standaloneStore() -> TrainingSessionStore {
+        let scenario = AppLaunchScenario.current() ?? .empty
+        return TrainingSessionStore(
+            scenario: scenario,
+            demoVerifier: TrainingSessionStore.defaultDemoVerifier(for: scenario)
+        )
     }
 
     var body: some View {
@@ -30,9 +42,34 @@ struct TrainingView: View {
                 contentSections
             }
             .navigationTitle("Training")
+            .sheet(item: $exerciseEditorRoute) { route in
+                TrainingExerciseEditorView(
+                    store: store,
+                    stimulus: route.stimulus,
+                    availableEquipment: route.availableEquipment,
+                    existing: route.existing
+                )
+            }
             .task {
-                await store.loadHistory()
                 await hypertrophy.load()
+                await store.loadHistory(starterRecommendation: starterRecommendation)
+                if AppLaunchScenario.current() == nil {
+                    await store.refreshVenuePublicEvidence()
+                }
+            }
+            .onReceive(NotificationCenter.default
+                .publisher(for: .bioCoachRecoveryReminderSettingsChanged))
+            { _ in
+                Task { await store.refreshRecommendation() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await store.refreshRecommendation() }
+            }
+            .onReceive(NotificationCenter.default
+                .publisher(for: UIApplication.significantTimeChangeNotification))
+            { _ in
+                Task { await store.refreshRecommendation() }
             }
             .onChange(of: store.state.draft.isActive) { oldValue, newValue in
                 if oldValue, !newValue, store.state.finishedSession == nil {
@@ -82,9 +119,16 @@ struct TrainingView: View {
                 store: store,
                 hypertrophy: hypertrophy,
                 onOpenExercisePicker: { showExercisePicker = true },
-                onOpenPlateCalculator: { showPlateCalculator = true }
+                onOpenPlateCalculator: { showPlateCalculator = true },
+                exerciseEditorRoute: $exerciseEditorRoute
             )
-            Section { RestTimerView() }
+            Section {
+                RestTimerView(
+                    timer: store.state.restTimer,
+                    start: { store.startRestTimer(duration: 90) },
+                    skip: { store.skipRestTimer() }
+                )
+            }
         } else {
             if !store.state.isOverriding {
                 startSection
@@ -106,61 +150,13 @@ struct TrainingView: View {
         }
     }
 
-    private var titleSection: some View {
-        Section {
-            Text("Strength Training")
-                .font(.title2.bold())
-                .accessibilityIdentifier(AccessibilityID.trainingTitle)
-        }
+    private var isBusy: Bool {
+        store.state.pendingConcern != nil || store.state.concernDecision == .pause || store.state
+            .concernDecision == .skip || store.state.isSaving || store.state.isLoading || hypertrophy
+            .isPersisting
     }
 
-    private var offlineSection: some View {
-        Section {
-            Text("Offline mode. Logging and the deterministic next-session target still work.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier(AccessibilityID.trainingOfflineBanner)
-        }
-    }
-
-    private var errorSection: some View {
-        Section {
-            Text("Training history could not load. Your logged sets stay on this device.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier(AccessibilityID.trainingErrorBanner)
-            Button("Retry") {
-                Task { await store.retry() }
-            }
-            .buttonStyle(.borderedProminent)
-            .accessibilityIdentifier(AccessibilityID.trainingRetryButton)
-        }
-    }
-
-    private var startSection: some View {
-        Section {
-            Text("Start full or keep momentum with a 15-minute Minimum Viable Session.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Button("Start Workout") {
-                hypertrophy.clearActivePlannedSession()
-                store.startWorkout(isMinimumViableSession: false)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(isBusy)
-            .accessibilityIdentifier(AccessibilityID.trainingStartButton)
-            Button("Start 15-min MVS") {
-                startMVSWorkout()
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .disabled(isBusy)
-            .accessibilityIdentifier(AccessibilityID.trainingStartMVSButton)
-        }
-    }
-
-    private func startMVSWorkout() {
+    func startMVSWorkout() {
         if let plan = hypertrophy.mesocycle, !plan.isCompleted, let nextDay = plan.nextDay {
             let report = hypertrophy.weeklyReport(sessions: store.state.history)
             let remaining = Array(plan.days.dropFirst(plan.nextDayIndex))

@@ -132,7 +132,7 @@ struct HypertrophyEngineTests {
             MuscleBiofeedback(muscleGroup: .sideDelts, soreness: 2, pump: 3, jointPain: 3, workload: 2),
             MuscleBiofeedback(muscleGroup: .biceps, soreness: 2, pump: 3, jointPain: 1, workload: 2),
             MuscleBiofeedback(muscleGroup: .triceps, soreness: 2, pump: 2, jointPain: 4, workload: 2),
-            MuscleBiofeedback(muscleGroup: .backLats, soreness: 4, pump: 2, jointPain: 1, workload: 4),
+            MuscleBiofeedback(muscleGroup: .backLats, soreness: 4, pump: 2, jointPain: 3, workload: 4),
             MuscleBiofeedback(muscleGroup: .calves, soreness: 1, pump: 3, jointPain: 1, workload: 1),
             MuscleBiofeedback(muscleGroup: .abs, soreness: 3, pump: 3, jointPain: 1, workload: 2),
         ]

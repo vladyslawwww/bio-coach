@@ -111,8 +111,25 @@ struct WorkoutSessionRepositoryTests {
 
         let writer = FileTrainingPlanRepository(file: file)
         try await writer.save(snapshot)
+        let trial = CoachingTrial(
+            findingID: "late-bedtime-rir",
+            rationale: "Sleep timing aligned with lower next-day RIR across six day pairs.",
+            change: "Try the suggested wind-down before a strength session.",
+            successMeasure: "Compare the observed effect after one week.",
+            baselineEffect: 1.2,
+            baselineSampleSize: 6,
+            startedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            reviewDate: Date(timeIntervalSince1970: 1_760_604_800)
+        )
+        try await writer.saveCoachingTrial(trial)
         let reopened = FileTrainingPlanRepository(file: file)
-        #expect(try await reopened.load() == snapshot)
+        let loaded = try #require(await reopened.load())
+        #expect(loaded.coachingTrial == trial)
+        #expect(loaded.lastSessionID == snapshot.lastSessionID)
+        #expect(loaded.monthlyFee == snapshot.monthlyFee)
+
+        try await reopened.save(snapshot)
+        #expect(try await reopened.load()?.coachingTrial == trial)
 
         try await reopened.save(nil)
         #expect(try await FileTrainingPlanRepository(file: file).load() == nil)

@@ -10,12 +10,15 @@ extension AccessibilityID {
 }
 
 struct RestTimerView: View {
-    let duration: TimeInterval
-    @State private var timer: RestTimer?
+    let timer: RestTimer?
+    let start: () -> Void
+    let skip: () -> Void
     @State private var activityTask: Task<Void, Never>?
 
-    init(duration: TimeInterval = 90) {
-        self.duration = duration
+    init(timer: RestTimer?, start: @escaping () -> Void, skip: @escaping () -> Void) {
+        self.timer = timer
+        self.start = start
+        self.skip = skip
     }
 
     var body: some View {
@@ -28,32 +31,31 @@ struct RestTimerView: View {
                     .accessibilityIdentifier(AccessibilityID.restRemaining)
                 HStack {
                     if timer == nil {
-                        Button("Start") { start() }
+                        Button("Start", action: start)
                             .accessibilityIdentifier(AccessibilityID.restStart)
                     } else {
-                        Button("Skip") { skip() }
+                        Button("Skip", action: skip)
                             .accessibilityIdentifier(AccessibilityID.restSkip)
-                        Button("Restart") { start() }
+                        Button("Restart", action: start)
                             .accessibilityIdentifier(AccessibilityID.restRestart)
                     }
                 }
                 .buttonStyle(.bordered)
             }
         }
+        .onChange(of: timer?.deadline, initial: true) { _, deadline in
+            updateActivity(deadline: deadline)
+        }
     }
 
-    private func start() {
-        let next = RestTimer.started(duration: duration, at: .now)
-        timer = next
+    private func updateActivity(deadline: Date?) {
         let previous = activityTask
         activityTask = Task {
             await previous?.value
             for activity in Activity<RestActivity>.activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
-            guard
-                ActivityAuthorizationInfo().areActivitiesEnabled,
-                let deadline = next.deadline else { return }
+            guard let deadline, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
             do {
                 _ = try Activity.request(
                     attributes: RestActivity(),
@@ -64,17 +66,6 @@ struct RestTimerView: View {
                 )
             } catch {
                 // The in-app timer remains available if the system declines the activity.
-            }
-        }
-    }
-
-    private func skip() {
-        timer = nil
-        let previous = activityTask
-        activityTask = Task {
-            await previous?.value
-            for activity in Activity<RestActivity>.activities {
-                await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
     }

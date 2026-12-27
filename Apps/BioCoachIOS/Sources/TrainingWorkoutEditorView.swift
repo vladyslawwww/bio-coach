@@ -1,18 +1,30 @@
 import BioCoachDomain
 import SwiftUI
 
-/// Active workout editor, planned mesocycle slots, SFR tools, and set capture controls.
+/// Active workout editor, logged set list, and recovery finish controls.
 struct TrainingWorkoutEditorView: View {
     @ObservedObject var store: TrainingSessionStore
     @ObservedObject var hypertrophy: HypertrophyStore
     let onOpenExercisePicker: () -> Void
     let onOpenPlateCalculator: () -> Void
 
+    @Binding var exerciseEditorRoute: TrainingExerciseEditorRoute?
+    @State var remainingMinutes = 10
+    @State var plannedExerciseNames = ""
+
     var body: some View {
+        Section {
+            editorStatusHeader
+            TrainingVenueSessionControlsView(store: store)
+        }
+        TrainingMachineSelectionView(store: store, exerciseEditorRoute: $exerciseEditorRoute)
         if let plannedDay = store.state.draft.plannedDay {
             plannedSlotsSection(plannedDay)
         }
         editorSection
+        if !store.state.draft.sets.isEmpty {
+            shortenSection
+        }
         TrainingBiofeedbackSection(store: store, hypertrophy: hypertrophy)
     }
 
@@ -43,7 +55,6 @@ struct TrainingWorkoutEditorView: View {
 
     private var editorSection: some View {
         Section {
-            editorStatusHeader
             Toggle("Gym visit", isOn: $store.state.draft.isGymVisit)
                 .disabled(store.state.isSaving)
                 .accessibilityIdentifier(AccessibilityID.trainingGymVisitToggle)
@@ -145,8 +156,11 @@ struct TrainingWorkoutEditorView: View {
 
     @ViewBuilder
     private var editorActionButtons: some View {
-        Button(store.state.draft.editingSetID == nil ? "Log Set" : "Update Set") {
+        Button {
             store.logSet()
+        } label: {
+            Text(store.state.draft.editingSetID == nil ? "Log Set" : "Update Set").frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
@@ -159,7 +173,7 @@ struct TrainingWorkoutEditorView: View {
                 .foregroundStyle(.red)
         }
         Button("Discard Workout", role: .destructive) {
-            store.discardWorkout()
+            Task { await store.discardWorkout() }
         }
         .disabled(store.state.isSaving)
         .accessibilityIdentifier(AccessibilityID.trainingDiscardButton)

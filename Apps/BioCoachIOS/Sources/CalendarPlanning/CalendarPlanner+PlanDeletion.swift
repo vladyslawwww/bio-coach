@@ -1,43 +1,14 @@
+import BioCoachAnalytics
 import BioCoachDomain
 import BioCoachPersistence
 import BioCoachSync
 import Foundation
 
 extension CalendarPlanner {
-    func save(activity: PlannedActivityKind, exportToCalendar: Bool = false) async {
-        guard let suggestion else { return }
-        let kind = suggestion.duration == 900 && activity == .gym ? .minimumViableSession : activity
-        let plan = PlannedActivityBlock(
-            activityKind: kind,
-            startDate: suggestion.start,
-            endDate: suggestion.end,
-            createdAt: Date()
-        )
-        let calendarId = exportToCalendar ? targetCalendarId : nil
-        await write(failureMessage: "Could not save the plan.") {
-            try await repository.insert(plan)
-            clearSuggestion()
-            guard let calendarId else { return "Saved plan." }
-            return await exportNewPlan(plan, to: calendarId)
-        }
-    }
-
-    func convertToMVS(_ plan: PlannedActivityBlock) async {
-        guard plan.activityKind == .gym else { return }
-        await edit(
-            plan,
-            to: plan.convertedToMVS(),
-            success: "Converted to a 15-minute Minimum Viable Session."
-        )
-    }
-
-    func reschedule(_ plan: PlannedActivityBlock, by offset: TimeInterval) async {
-        await edit(plan, to: plan.rescheduled(by: offset), success: "Rescheduled plan.")
-    }
-
     func delete(_ plan: PlannedActivityBlock) async {
         await write(failureMessage: "Could not delete the plan.") {
             try await requireCurrent(plan)
+            dismissDeletionConfirmation(for: plan.id)
             if plan.calendarEventId != nil, plan.targetCalendarId == nil {
                 throw CalendarSyncError.calendarNotFound
             }
@@ -80,15 +51,6 @@ extension CalendarPlanner {
     func requireCurrent(_ plan: PlannedActivityBlock) async throws {
         guard try await repository.fetchAll().first(where: { $0.id == plan.id }) == plan else {
             throw WriteError.stalePlan
-        }
-    }
-
-    private func edit(_ before: PlannedActivityBlock, to after: PlannedActivityBlock, success: String) async {
-        guard before != after else { return }
-        await write(failureMessage: "Could not change the plan.") {
-            try await replace(before, with: after)
-            undoHistory.append(.edit(before: before, after: after))
-            return success
         }
     }
 }

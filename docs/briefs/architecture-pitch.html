@@ -132,30 +132,36 @@
     </div>
 
     <h2>2. Quota-smart model hierarchy</h2>
+    <p>Canonical routing chains live in <code>specs/model-hierarchy.json</code> via <code>./scripts/model-router.sh</code>.</p>
     <table>
       <thead>
-        <tr><th>Role</th><th>Primary models</th><th>Fallback chain</th></tr>
+        <tr><th>Role</th><th>Preferred models</th><th>Fallback chain</th></tr>
       </thead>
       <tbody>
         <tr>
-          <td><strong>Spec, Slicing, Vision</strong></td>
+          <td><strong>Spec, Slicing, Vision, Orchestrator, Council</strong></td>
           <td><code>gemini-4-neon</code>, <code>gpt-6.2-sol</code>, <code>claude-opus-5-5</code></td>
           <td><code>gemini-helium</code>, <code>claude-sonnet-5-5</code>, <code>gpt-6.1-terra</code></td>
         </tr>
         <tr>
           <td><strong>Cross-Lab Reviewer &amp; UAT</strong></td>
-          <td>Higher or equal tier, never same model, different lab preferred</td>
-          <td><code>claude-opus-5-5</code> / <code>gpt-6.2-sol</code> / <code>gemini-4-neon</code></td>
+          <td><code>claude-opus-5-5</code>, <code>gpt-6.2-sol</code>, <code>gemini-4-neon</code> (higher or equal tier, never same model, different lab preferred)</td>
+          <td><code>gemini-helium</code>, <code>claude-sonnet-5-5</code>, <code>gpt-6.1-terra</code></td>
         </tr>
         <tr>
           <td><strong>Tiny Slice (size:xs)</strong></td>
-          <td>Local Mac MLX <code>Inkling-2-Mini</code>, free <code>deepseek-v4.1-flash-free</code></td>
-          <td><code>flint-v1.1-free</code>, <code>flint-40b-free</code>, <code>gpt-6-luna</code>, <code>gemini-helium</code></td>
+          <td>Local Mac MLX <code>omlx/Inkling-2-Mini-oQ4e-mtp</code>, <code>omlx/Qwen3.8-Flash-Next-oQ3e-mtp</code>, <code>omlx/Ornith-1.5-35B-A3B-MLX-4bit</code>; free cloud <code>opencode/deepseek-v4.1-flash-free</code>, <code>opencode/flint-v1.1-free</code>, <code>opencode/flint-40b-free</code>, <code>groq/openai/gpt-oss-120b</code></td>
+          <td><code>gpt-6-luna</code>, <code>gemini-helium</code>, <code>claude-sonnet-5-5</code></td>
         </tr>
         <tr>
-          <td><strong>Small / Med Slice</strong></td>
-          <td><code>gpt-6-luna</code>, <code>gemini-helium</code>, <code>claude-sonnet-5-5</code></td>
-          <td><code>gpt-6.2-sol</code>, <code>gemini-4-neon</code></td>
+          <td><strong>Small Slice (size:s)</strong></td>
+          <td><code>gpt-6-luna</code>, <code>gemini-helium</code>, <code>opencode/deepseek-v4.1-flash-free</code></td>
+          <td><code>claude-sonnet-5-5</code>, <code>gpt-6.1-terra</code>, <code>gemini-4-neon</code>, <code>gpt-6.2-sol</code></td>
+        </tr>
+        <tr>
+          <td><strong>Medium Slice (size:m)</strong></td>
+          <td><code>gemini-helium</code>, <code>claude-sonnet-5-5</code>, <code>gpt-6.2-sol</code>, <code>gemini-4-neon</code></td>
+          <td><code>claude-opus-5-5</code>, <code>gpt-6.1-terra</code>, <code>gpt-6-luna</code></td>
         </tr>
       </tbody>
     </table>

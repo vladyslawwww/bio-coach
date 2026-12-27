@@ -85,7 +85,7 @@ extension TrainingVenuePreferencesView {
         let snapshot = preferences
         Task {
             if await !store.updateVenuePreferences(snapshot) {
-                saveError = "A previous save is still finishing. Tap Save preferences to save your changes."
+                saveError = "Your latest venue change could not be saved yet. Tap Save preferences to retry."
             }
         }
     }

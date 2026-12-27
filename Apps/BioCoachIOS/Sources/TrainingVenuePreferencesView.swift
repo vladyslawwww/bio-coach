@@ -17,8 +17,11 @@ struct TrainingVenuePreferencesView: View {
     var body: some View {
         Form {
             membershipSection
+                .disabled(isSavingPreferences)
             venueSection
+                .disabled(isSavingPreferences)
             preferenceSection
+                .disabled(isSavingPreferences)
             Section {
                 Button("Save preferences") {
                     Task { await saveAndDismiss() }
@@ -42,8 +45,13 @@ struct TrainingVenuePreferencesView: View {
         guard !isSavingPreferences else { return }
         isSavingPreferences = true
         defer { isSavingPreferences = false }
-        guard await store.updateVenuePreferences(preferences) else {
+        let snapshot = preferences
+        guard await store.updateVenuePreferences(snapshot) else {
             saveError = "Your preferences could not be saved yet. Try again."
+            return
+        }
+        guard preferences == snapshot else {
+            saveError = "Your draft changed while saving. Tap Save preferences to save your latest edits."
             return
         }
         saveError = nil

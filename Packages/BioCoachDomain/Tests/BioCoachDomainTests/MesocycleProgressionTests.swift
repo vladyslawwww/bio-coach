@@ -143,4 +143,16 @@ struct MesocycleProgressionTests {
         )
         #expect(compressed.slots.map(\.id) == [priority.id])
     }
+
+    @Test func advanceDayCyclesForwardThroughEveryDayInPlan() {
+        let day0 = MesocycleEngine.buildPlan(template: .fullBody3x, totalWeeks: 4, createdAt: fixedDate)
+        let day1 = MesocycleEngine.advanceDay(in: day0)
+        let day2 = MesocycleEngine.advanceDay(in: day1)
+        let wrapped = MesocycleEngine.advanceDay(in: day2)
+
+        #expect(day0.nextDayIndex == 0)
+        #expect(day1.nextDayIndex == 1)
+        #expect(day2.nextDayIndex == 2)
+        #expect(wrapped.nextDayIndex == 0)
+    }
 }

@@ -155,4 +155,26 @@ struct TrainingExerciseLibraryTests {
         #expect(recommendation.basedOnSessionCount == 1)
         #expect(recommendation.target.loadKg == 12.5)
     }
+
+    @Test func editingCuesWithoutRenamingPreservesVerifiedDemoURL() {
+        let demoURL = "https://example.com/row-demo"
+        let exercise = TrainingExerciseDefinition(
+            id: "custom-row-demo",
+            name: "Single-arm band row",
+            primaryMuscle: "Back",
+            secondaryMuscles: [],
+            equipment: ["Resistance band"],
+            cues: ["Pull elbow toward hip"],
+            stimulus: .pull,
+            loadType: .externalLoad,
+            loadEntry: .perSide,
+            loadIncrementKg: 1,
+            verifiedDemoURL: demoURL
+        )
+        let editedCues = exercise.editing(cues: ["Pause at ribcage"])
+        let renamed = exercise.editing(name: "One arm band row")
+
+        #expect(editedCues.verifiedDemoURL == demoURL)
+        #expect(renamed.verifiedDemoURL == nil)
+    }
 }

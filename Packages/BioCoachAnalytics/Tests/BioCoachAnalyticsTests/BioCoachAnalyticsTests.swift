@@ -152,4 +152,57 @@ struct BioCoachAnalyticsTests {
         #expect(finding != nil)
         #expect(finding?.effectDelta == 0.20)
     }
+
+    @Test("AC-1 (#56): Unmeasured steps and standing breaks do not count toward step scores")
+    func excludesUnmeasuredStepsFromStepScoring() {
+        let day = Date(timeIntervalSince1970: 1_760_000_000)
+        let unmeasured = DailyHealthSnapshot(
+            id: "2026-11-29",
+            day: day,
+            steps: 9000,
+            activeEnergyKcal: 0,
+            sleep: SleepRecord(durationHours: 7.5, bedtimeHour24: 22.5),
+            importedActivities: [
+                ImportedActivity(
+                    id: UUID(uuid: (56, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)),
+                    activityKind: .standingBreak,
+                    startedAt: day.addingTimeInterval(10 * 3600),
+                    durationMinutes: 10,
+                    source: .appleHealth
+                ),
+            ],
+            hasMeasuredSteps: false
+        )
+        let engine = PillarScoringEngine(dailyStepGoal: 8000, targetWorkoutsPerWeek: 2)
+        let scores = engine.score(window: [unmeasured])
+
+        // Longevity: 0*45 (no eligible measured steps) + 1.0*55 (sleep) = 55
+        // Consistency: 0 workouts + 0 active measured step days = 0
+        #expect(scores.longevity == 55)
+        #expect(scores.consistency == 0)
+    }
+
+    @Test("AC-1 (#58): Incomplete Fitatu nutrition does not alter Physique score")
+    func excludesIncompleteNutritionFromPhysiqueScore() {
+        let day = Date(timeIntervalSince1970: 1_760_000_000)
+        let partial = DailyHealthSnapshot(
+            id: "2026-11-30",
+            day: day,
+            steps: 0,
+            activeEnergyKcal: 0,
+            nutrition: DailyNutrition(
+                caloriesKcal: 400,
+                proteinGrams: 180,
+                carbsGrams: 20,
+                fatGrams: 10,
+                targetCaloriesKcal: 2400,
+                targetProteinGrams: 170,
+                reportedFields: [.protein]
+            )
+        )
+        let scores = PillarScoringEngine().score(window: [partial])
+
+        // Incomplete nutrition falls back to 0.5 baseline protein adherence -> 0.5 * 55 = 28
+        #expect(scores.physique == 28)
+    }
 }

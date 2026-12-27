@@ -1,0 +1,90 @@
+public import BioCoachDomain
+public import Foundation
+
+/// Local-first persistence contract for water and supplement routines.
+public protocol WellnessRoutineRepositoryProtocol: Sendable {
+    func snapshot() async throws -> WellnessRoutineSnapshot
+    func saveWaterRoutine(_ routine: WaterRoutine?) async throws
+    func moveRoutineAnchor(id: String, to time: Date) async throws
+    func saveSupplementSchedule(_ schedule: SupplementSchedule?) async throws
+    func deleteSupplementSchedule(id: UUID) async throws
+    func logConfiguredWater(at date: Date) async throws -> WaterIntakeLog
+    func logCustomWater(amountMillilitres: Int, at date: Date) async throws -> WaterIntakeLog
+    func logScheduledSupplement(id: UUID, at date: Date) async throws -> SupplementIntakeLog
+    func logCoachReportedIntake(
+        messageID: UUID,
+        waterBottleCount: Int,
+        customWaterAmountMillilitres: Int?,
+        supplementScheduleID: UUID?,
+        at date: Date
+    ) async throws -> CoachWellnessLogResult
+    func updateWaterLog(_ log: WaterIntakeLog) async throws
+    func restoreWaterLog(_ log: WaterIntakeLog) async throws
+    func deleteWaterLog(id: UUID) async throws
+    func updateSupplementLog(_ log: SupplementIntakeLog) async throws
+    func restoreSupplementLog(_ log: SupplementIntakeLog) async throws
+    func deleteSupplementLog(id: UUID) async throws
+    func propose(_ proposal: SupplementChangeProposal) async throws
+    func approveProposal(id: UUID) async throws
+    func rejectProposal(id: UUID) async throws
+    func proposePause(_ proposal: RoutinePauseProposal) async throws
+    func confirmPauseProposal(id: UUID) async throws
+    func dismissPauseProposal(id: UUID) async throws
+    func endPause(at date: Date) async throws
+}
+
+/// An actor-backed routine archive. Passing `nil` as the file keeps state in memory for tests/previews.
+public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
+    private let file: URL?
+    private var memory = WellnessRoutineSnapshot()
+
+    public init(file: URL?) {
+        self.file = file
+    }
+
+    public static var local: WellnessRoutineRepository {
+        WellnessRoutineRepository(
+            file: URL.applicationSupportDirectory.appending(path: "BioCoach/wellness-routines.json")
+        )
+    }
+
+    public func snapshot() throws -> WellnessRoutineSnapshot {
+        try read()
+    }
+
+    func read() throws -> WellnessRoutineSnapshot {
+        guard let file else { return memory }
+        do {
+            return try JSONDecoder().decode(WellnessRoutineSnapshot.self, from: Data(contentsOf: file))
+        } catch CocoaError.fileReadNoSuchFile {
+            return WellnessRoutineSnapshot()
+        }
+    }
+
+    func write(_ snapshot: WellnessRoutineSnapshot) throws {
+        let current = try read()
+        let existing = current.coachMessageReceipts ?? []
+        let incoming = snapshot.coachMessageReceipts ?? []
+        let existingDismissals = current.dismissedSupplementProposalKeys ?? []
+        let incomingDismissals = snapshot.dismissedSupplementProposalKeys ?? []
+        let mergedReceipts = existing + incoming.filter { incomingReceipt in
+            !existing.contains(where: { $0.messageID == incomingReceipt.messageID })
+        }
+        let durableSnapshot = WellnessRoutineSnapshot(
+            waterRoutine: snapshot.waterRoutine,
+            activeSupplementSchedule: snapshot.activeSupplementSchedule,
+            pendingProposal: snapshot.pendingProposal,
+            waterLogs: snapshot.waterLogs,
+            supplementLogs: snapshot.supplementLogs,
+            pendingPauseProposal: snapshot.pendingPauseProposal,
+            routinePause: snapshot.routinePause,
+            coachMessageReceipts: mergedReceipts.isEmpty ? nil : mergedReceipts,
+            dismissedSupplementProposalKeys: Array(Set(existingDismissals + incomingDismissals)).sorted()
+        )
+        guard let file else {
+            memory = durableSnapshot
+            return
+        }
+        try JSONFileStorage.write(durableSnapshot, to: file)
+    }
+}

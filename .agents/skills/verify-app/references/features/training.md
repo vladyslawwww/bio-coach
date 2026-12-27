@@ -20,6 +20,10 @@
 4. Set soreness to 4 or energy to 2, tap `biocoach.training.finishButton`, and verify the target lowers volume while the explanation names the recovery signal.
 5. Tap `biocoach.training.overrideButton`, change load, tap `biocoach.training.applyOverrideButton`, and verify the card marks the target as overridden while the original reasoning stays visible.
 6. Launch `--biocoach-scenario trainingError`, tap `biocoach.training.retryButton`, and verify the banner clears.
+7. In the DEBUG `releaseProof` week:
+   - Open Training, start a workout, and select the synthetic gym machine. Goblet Squat has no machine-specific history; verify its calibration guidance.
+   - Open "Create an exercise option" and tap "Suggest with approved coach". Verify the synthetic Gemini failure leaves manual exercise entry available, then close the editor.
+   - Return to Goblet Squat, log a calibration set, tap "Show revised remainder", then Finish Workout. Verify the saved session is shortened and appears in the same synthetic weekly review.
 
 ## What usually lies
 - A finish action that drops logged sets when persistence fails instead of keeping the draft.

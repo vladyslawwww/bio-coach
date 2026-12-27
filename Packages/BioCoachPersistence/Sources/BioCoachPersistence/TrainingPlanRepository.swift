@@ -5,18 +5,34 @@ public import Foundation
 public protocol TrainingPlanRepositoryProtocol: Sendable {
     func save(_ plan: TrainingPlanSnapshot?) async throws
     func load() async throws -> TrainingPlanSnapshot?
+    func saveCoachingTrial(_ trial: CoachingTrial) async throws
 }
 
 /// Deterministic in-memory training plan store for tests, previews, and scenarios.
 public actor InMemoryTrainingPlanRepository: TrainingPlanRepositoryProtocol {
-    private var snapshot: TrainingPlanSnapshot?
+    var snapshot: TrainingPlanSnapshot?
 
     public init(initial: TrainingPlanSnapshot? = nil) {
         snapshot = initial
     }
 
     public func save(_ plan: TrainingPlanSnapshot?) async throws {
-        snapshot = plan
+        guard let plan else { snapshot = nil; return }
+        snapshot = TrainingPlanSnapshot(
+            lastSessionID: plan.lastSessionID,
+            historyRevision: plan.historyRevision,
+            feedback: plan.feedback,
+            recommendation: plan.recommendation,
+            isSuggestionKept: plan.isSuggestionKept,
+            monthlyFee: plan.monthlyFee,
+            venuePreferences: plan.venuePreferences,
+            pendingConcern: plan.pendingConcern,
+            concernDecision: plan.concernDecision,
+            concernDecisionDate: plan.concernDecisionDate,
+            coachingTrial: plan.coachingTrial ?? snapshot?.coachingTrial,
+            goalConfiguration: plan.goalConfiguration ?? snapshot?.goalConfiguration,
+            goalStrategyState: plan.goalStrategyState ?? snapshot?.goalStrategyState
+        )
     }
 
     public func load() async throws -> TrainingPlanSnapshot? {
@@ -39,7 +55,23 @@ public actor FileTrainingPlanRepository: TrainingPlanRepositoryProtocol {
             }
             return
         }
-        let data = try JSONEncoder().encode(plan)
+        let current = try load()
+        let saved = TrainingPlanSnapshot(
+            lastSessionID: plan.lastSessionID,
+            historyRevision: plan.historyRevision,
+            feedback: plan.feedback,
+            recommendation: plan.recommendation,
+            isSuggestionKept: plan.isSuggestionKept,
+            monthlyFee: plan.monthlyFee,
+            venuePreferences: plan.venuePreferences,
+            pendingConcern: plan.pendingConcern,
+            concernDecision: plan.concernDecision,
+            concernDecisionDate: plan.concernDecisionDate,
+            coachingTrial: plan.coachingTrial ?? current?.coachingTrial,
+            goalConfiguration: plan.goalConfiguration ?? current?.goalConfiguration,
+            goalStrategyState: plan.goalStrategyState ?? current?.goalStrategyState
+        )
+        let data = try JSONEncoder().encode(saved)
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(),
             withIntermediateDirectories: true

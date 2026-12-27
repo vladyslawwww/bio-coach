@@ -4,6 +4,27 @@ import Testing
 
 @Suite("Training draft state transitions")
 struct TrainingDraftStateTests {
+    @Test(
+        "AC-1: a starter prescription without a load opens without a prefilled weight",
+        arguments: [60.0, 82.5]
+    )
+    func startWithoutPrescribedLoad(previousLoad: Double) {
+        var draft = TrainingDraftState(loadKg: previousLoad)
+        let recommendation = TrainingRecommendation(
+            exerciseName: "Goblet Squat",
+            action: .calibrate,
+            target: TrainingSetTarget(loadKg: nil, reps: 8, sets: 2),
+            explanation: "Establish a baseline.",
+            basedOnSessionCount: 0
+        )
+
+        draft.start(isMinimumViableSession: false, applying: recommendation)
+
+        #expect(draft.exerciseName == "Goblet Squat")
+        #expect(draft.loadKg == 0)
+        #expect(draft.activeTarget?.loadKg == nil)
+    }
+
     @Test("AC-3: starting with a chosen recommendation preloads exercise, load, reps, and set target")
     func startAppliesRecommendationTarget() {
         var draft = TrainingDraftState()

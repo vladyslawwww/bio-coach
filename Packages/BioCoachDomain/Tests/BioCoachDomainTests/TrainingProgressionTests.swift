@@ -4,6 +4,14 @@ import Testing
 
 @Suite("Training progression and gym ROI")
 struct TrainingProgressionTests {
+    @Test("AC-1: low energy asks a focused question only when training is planned")
+    func asksOnlyWhenLowEnergyCanAffectTraining() {
+        #expect(TrainingRecoveryFeedback.shouldAskPlanQuestion(energyScore: 2, hasPlannedTraining: true))
+        #expect(!TrainingRecoveryFeedback.shouldAskPlanQuestion(energyScore: 3, hasPlannedTraining: true))
+        #expect(!TrainingRecoveryFeedback.shouldAskPlanQuestion(energyScore: 1, hasPlannedTraining: false))
+        #expect(!TrainingRecoveryFeedback.shouldAskPlanQuestion(energyScore: nil, hasPlannedTraining: true))
+    }
+
     private func session(
         id: UUID = UUID(),
         day: TimeInterval,

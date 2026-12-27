@@ -1,8 +1,9 @@
 import BioCoachCoach
+import BioCoachPersistence
 import Foundation
 import SwiftUI
 
-private struct BYOKURLSessionTransport: CoachHTTPTransport {
+struct BYOKURLSessionTransport: CoachHTTPTransport {
     func send(_ request: CoachHTTPRequest) async throws -> CoachHTTPResponse {
         guard BYOKPlatform.allCases.contains(where: { $0.endpoint == request.url.absoluteString }) else {
             throw BYOKCoachError.invalidEndpoint
@@ -26,7 +27,7 @@ private struct BYOKURLSessionTransport: CoachHTTPTransport {
     }
 }
 
-private extension BYOKPlatform {
+extension BYOKPlatform {
     var displayName: String {
         switch self {
         case .openAI: "OpenAI"
@@ -39,12 +40,24 @@ private extension BYOKPlatform {
 struct BYOKView: View {
     let request: CoachingBriefRequest
     let offlineBrief: CoachingBriefResponse
-    @State private var key = ""
-    @State private var status: String?
-    @State private var brief: CoachingBriefResponse?
-    @State private var busy = false
-    @State private var platform = BYOKPlatform.openAI
-    private let store = KeychainSecretStore.shared
+    let starterReview: StarterWeekReviewContext?
+    @State var proposedStarterUpdate: StarterWeekReview?
+    @State var starterReviewStatus: String?
+    @State var key = ""
+    @State var status: String?
+    @State var brief: CoachingBriefResponse?
+    @State var busy = false
+    @State var platform = BYOKPlatform.openAI
+    @State var authorization: CoachProviderAuthorization?
+    @State var sharesScoreBands = false
+    @State var sharesTrainingContext = false
+    @State var approvesFallback = false
+    @State var maximumRequestCost = ""
+    @State var estimatedMaximumCost = ""
+    let store = KeychainSecretStore.shared
+    var authorizationStore: KeychainCoachAuthorizationStore {
+        KeychainCoachAuthorizationStore(secrets: store)
+    }
 
     var body: some View {
         Form {
@@ -55,7 +68,7 @@ struct BYOKView: View {
                     }
                 }
                 Text(
-                    "Your key is stored in Keychain. A request sends only low, medium, or high score buckets "
+                    "Your key is stored in Keychain. Requests send only the information you approve below "
                         + "to \(platform.displayName) and may incur provider charges."
                 )
                 SecureField("API key", text: $key).textInputAutocapitalization(.never)
@@ -66,6 +79,35 @@ struct BYOKView: View {
                 Button("Ask \(platform.displayName)") { run(ask) }
             }
             .disabled(busy)
+            Section("Sharing and budget") {
+                Toggle("Share score bands with this provider", isOn: $sharesScoreBands)
+                    .accessibilityIdentifier(AccessibilityID.byokScorePermission)
+                Toggle("Share training stimulus and equipment", isOn: $sharesTrainingContext)
+                    .accessibilityIdentifier(AccessibilityID.byokTrainingContextPermission)
+                Text("Exercise suggestions send only the requested movement and available equipment.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Toggle("Approve this provider as a fallback", isOn: $approvesFallback)
+                    .disabled(!sharesScoreBands && !sharesTrainingContext)
+                    .accessibilityIdentifier(AccessibilityID.byokFallbackPermission)
+                TextField("Maximum cost per request (USD)", text: $maximumRequestCost)
+                    .keyboardType(.decimalPad)
+                    .accessibilityIdentifier(AccessibilityID.byokMaximumCost)
+                Button(sharesScoreBands || sharesTrainingContext ? "Save Permission" : "Revoke Permission") {
+                    run(saveAuthorization)
+                }
+                .accessibilityIdentifier(AccessibilityID.byokSavePermission)
+                TextField("Estimated maximum cost for this request (USD)", text: $estimatedMaximumCost)
+                    .keyboardType(.decimalPad)
+                    .accessibilityIdentifier(AccessibilityID.byokRequestEstimate)
+                Text(
+                    "Enter a conservative estimate; provider billing can differ. Fallback shares score bands "
+                        + "only when its permission and ceiling cover the estimate."
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+            .disabled(busy)
             Section("Coaching") {
                 Text((brief ?? offlineBrief).oneNextAction).font(.headline)
                 Text((brief ?? offlineBrief).explanation)
@@ -73,62 +115,27 @@ struct BYOKView: View {
                     Text(status).foregroundStyle(.secondary)
                 }
             }
+            starterReviewSection
         }
         .navigationTitle("AI Coaching")
+        .task { await loadAuthorization() }
         .onChange(of: platform) {
             key = ""
             brief = nil
             status = nil
+            proposedStarterUpdate = nil
+            starterReviewStatus = nil
+            Task { await loadAuthorization() }
         }
     }
+}
 
-    private func run(_ operation: @escaping @MainActor () async -> Void) {
-        busy = true
-        Task {
-            defer { busy = false }
-            await operation()
-        }
-    }
-
-    private func save() async {
-        do {
-            try await store.saveSecret(
-                key.trimmingCharacters(in: .whitespacesAndNewlines),
-                forKey: platform.rawValue
-            )
-            key = ""
-            status = "Key saved."
-        } catch {
-            status = "Could not save the key."
-        }
-    }
-
-    private func remove() async {
-        do {
-            try await store.deleteSecret(forKey: platform.rawValue)
-            key = ""
-            brief = nil
-            status = "Key removed."
-        } catch {
-            status = "Could not remove the key."
-        }
-    }
-
-    private func ask() async {
-        brief = nil
-        do {
-            guard let savedKey = try await store.readSecret(forKey: platform.rawValue) else {
-                status = "Save a \(platform.displayName) API key to ask."
-                return
-            }
-            brief = try await BYOKCoachProvider(
-                platform: platform,
-                apiKey: savedKey,
-                transport: BYOKURLSessionTransport()
-            ).generateDailyBrief(request: request)
-            status = nil
-        } catch {
-            status = "\(platform.displayName) is unavailable. Your local action is shown."
+extension BYOKPlatform {
+    var backendKind: CoachBackendKind {
+        switch self {
+        case .openAI: .byokOpenAI
+        case .anthropic: .byokAnthropic
+        case .gemini: .byokGemini
         }
     }
 }

@@ -6,6 +6,8 @@ struct HealthCheckInDraft: Equatable, Sendable {
     var mood: Int = 4
     var energy: Int = 4
     var stress: Int = 2
+    var sleepHoursText: String = ""
+    var sleepBedtimeText: String = ""
     var caloriesText: String = ""
     var proteinText: String = ""
     var carbsText: String = ""
@@ -18,6 +20,8 @@ struct HealthCheckInDraft: Equatable, Sendable {
         mood: Int = 4,
         energy: Int = 4,
         stress: Int = 2,
+        sleepHoursText: String = "",
+        sleepBedtimeText: String = "",
         caloriesText: String = "",
         proteinText: String = "",
         carbsText: String = "",
@@ -26,6 +30,8 @@ struct HealthCheckInDraft: Equatable, Sendable {
         self.mood = mood
         self.energy = energy
         self.stress = stress
+        self.sleepHoursText = sleepHoursText
+        self.sleepBedtimeText = sleepBedtimeText
         self.caloriesText = caloriesText
         self.proteinText = proteinText
         self.carbsText = carbsText
@@ -44,6 +50,8 @@ struct HealthCheckInDraft: Equatable, Sendable {
             mood: manualSnapshot.mood?.moodScore ?? 4,
             energy: manualSnapshot.mood?.energyScore ?? 4,
             stress: manualSnapshot.mood?.stressScore ?? 2,
+            sleepHoursText: manualSnapshot.sleep.map { Self.formatMacro($0.durationHours) } ?? "",
+            sleepBedtimeText: manualSnapshot.sleep.map { Self.formatMacro($0.bedtimeHour24) } ?? "",
             caloriesText: manualNutrition.map { "\($0.caloriesKcal)" } ?? "",
             proteinText: manualNutrition.map { Self.formatMacro($0.proteinGrams) } ?? "",
             carbsText: manualNutrition.map { Self.formatMacro($0.carbsGrams) } ?? "",
@@ -72,13 +80,25 @@ struct HealthCheckInDraft: Equatable, Sendable {
         )
     }
 
+    func makeManualSleep() -> SleepRecord? {
+        guard
+            let hours = Double(sleepHoursText.trimmingCharacters(in: .whitespacesAndNewlines)),
+            let bedtime = Double(sleepBedtimeText.trimmingCharacters(in: .whitespacesAndNewlines)),
+            hours.isFinite,
+            bedtime.isFinite,
+            (0 ... 24).contains(hours),
+            (0 ... 48).contains(bedtime)
+        else { return nil }
+        return SleepRecord(durationHours: hours, bedtimeHour24: bedtime)
+    }
+
     func makeManualSnapshot(id: String, day: Date) -> DailyHealthSnapshot {
         DailyHealthSnapshot(
             id: id,
             day: day,
             steps: 0,
             activeEnergyKcal: 0,
-            sleep: nil,
+            sleep: makeManualSleep(),
             nutrition: makeManualNutrition(),
             mood: MoodCheckIn(moodScore: mood, energyScore: energy, stressScore: stress),
             workouts: [],

@@ -5,7 +5,7 @@ import SwiftUI
 /// Standalone strength training surface: quick start, set capture, history, and next-session target.
 struct TrainingView: View {
     @StateObject var store: TrainingSessionStore
-    @StateObject private var hypertrophy: HypertrophyStore
+    @StateObject var hypertrophy: HypertrophyStore
     @State private var showMesoBuilder = false
     @State private var showVolumeLandmarks = false
     @State private var showExercisePicker = false
@@ -73,18 +73,20 @@ struct TrainingView: View {
             }
             .onChange(of: store.state.draft.isActive) { oldValue, newValue in
                 if oldValue, !newValue, store.state.finishedSession == nil {
-                    hypertrophy.clearActivePlannedSession()
+                    hypertrophy.clearSessionFeedback()
                 }
             }
             .onChange(of: store.state.finishedSession?.id) { _, id in
                 guard id != nil, let finished = store.state.finishedSession else {
                     return
                 }
+                let context = store.state.finishedPlannedSession
                 Task {
                     await hypertrophy.recordSessionBiofeedback(
                         session: finished,
                         history: store.state.history,
-                        fallbackSoreness: store.state.soreness
+                        fallbackSoreness: store.state.soreness,
+                        context: context
                     )
                     onWorkoutSaved()
                 }
@@ -136,8 +138,12 @@ struct TrainingView: View {
                     hypertrophy: hypertrophy,
                     isBusy: isBusy,
                     onStartPlanned: { day in
-                        hypertrophy.beginPlannedSession(day: day)
-                        store.startPlannedWorkout(day: day, isMinimumViableSession: false)
+                        guard let plan = hypertrophy.mesocycle, !isBusy else { return }
+                        store.startPlannedWorkout(
+                            day: day,
+                            context: PlannedMesocycleSession(plan: plan, day: day),
+                            isMinimumViableSession: false
+                        )
                     },
                     onOpenBuilder: { showMesoBuilder = true },
                     onOpenVolume: { showVolumeLandmarks = true },
@@ -150,26 +156,9 @@ struct TrainingView: View {
         }
     }
 
-    private var isBusy: Bool {
+    var isBusy: Bool {
         store.state.pendingConcern != nil || store.state.concernDecision == .pause || store.state
             .concernDecision == .skip || store.state.isSaving || store.state.isLoading || hypertrophy
             .isPersisting
-    }
-
-    func startMVSWorkout() {
-        if let plan = hypertrophy.mesocycle, !plan.isCompleted, let nextDay = plan.nextDay {
-            let report = hypertrophy.weeklyReport(sessions: store.state.history)
-            let remaining = Array(plan.days.dropFirst(plan.nextDayIndex))
-            hypertrophy.beginPlannedSession(day: nextDay)
-            store.startPlannedWorkout(
-                day: nextDay,
-                isMinimumViableSession: true,
-                weeklyCompletedSets: report.effectiveSetsByMuscle,
-                remainingDays: remaining
-            )
-        } else {
-            hypertrophy.clearActivePlannedSession()
-            store.startWorkout(isMinimumViableSession: true)
-        }
     }
 }

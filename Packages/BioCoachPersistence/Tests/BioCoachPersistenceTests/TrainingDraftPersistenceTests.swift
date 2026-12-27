@@ -91,4 +91,32 @@ struct TrainingDraftPersistenceTests {
         #expect(reopened.state.draft.revisedRemainder.map(\.exerciseName) == ["Bench Press", "Row"])
         #expect(reopened.state.draft.revisedRemainder.map(\.sets) == [2, 1])
     }
+
+    @Test("FAC-2: a restored planned workout still commits against its original block day")
+    func restoredPlannedContextReachesCompletion() async throws {
+        let file = FileManager.default.temporaryDirectory
+            .appending(path: "biocoach-planned-training-\(UUID().uuidString).json")
+        let start = Date(timeIntervalSince1970: 1_760_000_000)
+        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, createdAt: start)
+        let day = try #require(plan.nextDay)
+        let context = PlannedMesocycleSession(plan: plan, day: day)
+        let first = TrainingSessionCoordinator(
+            draftRepository: FileTrainingDraftRepository(file: file), now: { start }
+        )
+        first.startPlannedWorkout(day: day, context: context, isMinimumViableSession: false)
+        first.logSet()
+
+        let reopened = TrainingSessionCoordinator(
+            draftRepository: FileTrainingDraftRepository(file: file), now: { start }
+        )
+        await reopened.loadHistory()
+        #expect(reopened.state.draft.plannedSession == context)
+        await reopened.finishWorkout()
+
+        let finishedContext = try #require(reopened.state.finishedPlannedSession)
+        #expect(reopened.state.finishedSession?.sets.count == 1)
+        #expect(!reopened.state.draft.isActive)
+        #expect(finishedContext.matches(plan))
+        #expect(!finishedContext.matches(MesocycleEngine.advanceDay(in: plan)))
+    }
 }

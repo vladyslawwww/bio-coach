@@ -8,13 +8,6 @@ import SwiftUI
 /// Coordinates serialized transactional mesocycle persistence, microcycle biofeedback, and volume reports.
 @MainActor
 final class HypertrophyStore: ObservableObject {
-    struct PlannedSessionContext: Equatable {
-        let template: MesocycleSplitTemplate
-        let planID: UUID
-        let week: Int
-        let dayIndex: Int
-    }
-
     static let localRepository = FileMesocycleRepository(
         file: URL.applicationSupportDirectory.appending(path: "BioCoach/mesocycle.json")
     )
@@ -27,7 +20,6 @@ final class HypertrophyStore: ObservableObject {
     @Published var selectedFeedbackMuscle: MuscleGroup?
     @Published var sessionFeedback: [MuscleGroup: MuscleBiofeedback] = [:]
 
-    private(set) var activePlannedContext: PlannedSessionContext?
     var microcycleFeedback: [MuscleGroup: MuscleBiofeedback] = [:]
     private var pendingMutationCount = 0
     private var lastMutationTask: Task<Void, Never>?
@@ -57,21 +49,7 @@ final class HypertrophyStore: ObservableObject {
         }
     }
 
-    func beginPlannedSession(day: MesocycleDay) {
-        guard let plan = mesocycle else {
-            activePlannedContext = nil
-            return
-        }
-        activePlannedContext = PlannedSessionContext(
-            template: plan.template,
-            planID: plan.id,
-            week: plan.currentWeek,
-            dayIndex: day.dayIndex
-        )
-    }
-
-    func clearActivePlannedSession() {
-        activePlannedContext = nil
+    func clearSessionFeedback() {
         sessionFeedback = [:]
         selectedFeedbackMuscle = nil
     }
@@ -111,7 +89,7 @@ final class HypertrophyStore: ObservableObject {
     func clearMesocycle() async -> Bool {
         let cleared = await enqueuePlanMutation { _ in (nil, true) }
         if cleared {
-            clearActivePlannedSession()
+            clearSessionFeedback()
         }
         return cleared
     }
@@ -130,19 +108,23 @@ final class HypertrophyStore: ObservableObject {
             return (next, true)
         }
         if advanced {
-            clearActivePlannedSession()
+            clearSessionFeedback()
         }
         return advanced
     }
 
-    func swapPlannedExercise(dayIndex: Int, slotID: String, replacement: ExerciseDefinition) async {
+    func swapPlannedExercise(
+        context: PlannedMesocycleSession,
+        slotID: String,
+        replacement: ExerciseDefinition
+    ) async {
         _ = await enqueuePlanMutation { current in
-            guard let plan = current else {
-                return (nil, false)
+            guard let plan = current, context.matches(plan) else {
+                return (current, false)
             }
             let updated = MesocycleEngine.swapExercise(
                 in: plan,
-                dayIndex: dayIndex,
+                dayIndex: context.dayIndex,
                 slotID: slotID,
                 replacement: replacement
             )

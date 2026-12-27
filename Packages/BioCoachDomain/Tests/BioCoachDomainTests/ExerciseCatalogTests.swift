@@ -126,4 +126,28 @@ struct ExerciseCatalogTests {
             #expect(landmarks.mavHigh <= landmarks.mrv)
         }
     }
+
+    @Test func revisingHistoricalSetKeepsTechniqueAndCustomMuscle() throws {
+        let original = try ExerciseSetLog(
+            exerciseName: "Custom row variation",
+            loadKg: 30,
+            reps: 12,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 3,
+            technique: .dropSet,
+            muscleGroup: .upperBack
+        )
+        let edited = try original.revising(
+            exerciseName: original.exerciseName,
+            loadKg: 32,
+            reps: 11,
+            rir: 1,
+            ratings: (4, 3)
+        )
+        #expect(edited.id == original.id)
+        #expect(edited.loadKg == 32)
+        #expect(edited.technique == .dropSet)
+        #expect(edited.muscleGroup == .upperBack)
+    }
 }

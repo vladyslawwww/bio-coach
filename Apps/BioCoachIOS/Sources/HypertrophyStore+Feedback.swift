@@ -53,6 +53,7 @@ extension HypertrophyStore {
         session: WorkoutSession,
         history: [WorkoutSession],
         fallbackSoreness: Int,
+        context: PlannedMesocycleSession?,
         now: Date = Date()
     ) async {
         let report = HypertrophyVolumeEngine.summarize(sessions: history, referenceDate: now)
@@ -70,16 +71,12 @@ extension HypertrophyStore {
                 workload: 2
             )
         }
-        let context = activePlannedContext
-        clearActivePlannedSession()
+        clearSessionFeedback()
         if let context {
             _ = await enqueuePlanMutation { current in
                 guard
                     let plan = current,
-                    context.planID == plan.id,
-                    context.template == plan.template,
-                    context.week == plan.currentWeek,
-                    context.dayIndex == plan.nextDayIndex
+                    context.matches(plan)
                 else {
                     return (current, false)
                 }

@@ -2,9 +2,10 @@ import Foundation
 
 extension PlateCalculator {
     private static let milliScale = 1000.0
-    private static let maxDPStates = Int(maxSupportedLoadKg * milliScale / 2)
+    private static let maxDPStates = 100_000
 
-    static func solvePerSide(neededKg: Double, sortedPlates: [Double]) -> [PlateCount] {
+    static func solvePerSide(targetKg: Double, barKg: Double, sortedPlates: [Double]) -> [PlateCount] {
+        let neededKg = (targetKg - barKg) / 2
         guard !sortedPlates.isEmpty, neededKg.isFinite, neededKg > 0 else {
             return []
         }
@@ -15,7 +16,7 @@ extension PlateCalculator {
         }
         let targetMg = Int(scaledTarget)
         let rawPlates = sortedPlates.compactMap { plate -> (kg: Double, mg: Int)? in
-            let scaled = (plate * milliScale).rounded()
+            let scaled = (plate * milliScale - 1e-8).rounded(.up)
             guard scaled >= 1, scaled < maxMilligrams else { return nil }
             let mg = Int(scaled)
             guard mg <= targetMg else { return nil }
@@ -33,7 +34,10 @@ extension PlateCalculator {
         let counts = dynamicProgrammingSolve(targetUnits: reducedTarget, plateUnits: reducedPlates)
         // Rounded gram units can understate the physical weight of custom plates.
         let physicalKg = counts.reduce(0.0) { $0 + $1.weightKg * Double($1.countPerSide) }
-        return physicalKg <= neededKg ? counts : greedySolve(neededKg: neededKg, sortedPlates: sortedPlates)
+        if barKg + 2 * physicalKg <= targetKg {
+            return counts
+        }
+        return greedySolve(neededKg: neededKg, sortedPlates: sortedPlates)
     }
 
     private static func dynamicProgrammingSolve(

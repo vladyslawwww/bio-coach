@@ -72,8 +72,7 @@ public enum PlateCalculator {
         }
         let cappedTarget = min(safeTarget, maxSupportedLoadKg)
         let sortedPlates = Array(Set(availablePlatesKg.filter { $0.isFinite && $0 > 0 })).sorted(by: >)
-        let neededPerSide = (cappedTarget - safeBar) / 2.0
-        let counts = solvePerSide(neededKg: neededPerSide, sortedPlates: sortedPlates)
+        let counts = solvePerSide(targetKg: cappedTarget, barKg: safeBar, sortedPlates: sortedPlates)
         let loadedPerSide = counts.reduce(0.0) { $0 + ($1.weightKg * Double($1.countPerSide)) }
         let rawAchievable = safeBar + (loadedPerSide * 2.0)
         let achievable = rawAchievable.isFinite ? min(rawAchievable, safeTarget) : safeBar

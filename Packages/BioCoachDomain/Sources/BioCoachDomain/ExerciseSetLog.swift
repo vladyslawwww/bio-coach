@@ -109,6 +109,30 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
         )
     }
 
+    /// Revises values on a logged set while retaining its technique and source equipment.
+    public func revising(
+        exerciseName: String,
+        loadKg: Double,
+        reps: Int,
+        rir: Int,
+        ratings: (mindMuscleConnection: Int, perceivedTension: Int)
+    ) throws -> Self {
+        try Self(
+            id: id,
+            exerciseName: exerciseName,
+            exerciseID: exerciseID,
+            machineID: machineID,
+            venueID: venueID,
+            loadKg: loadKg,
+            reps: reps,
+            rir: rir,
+            mindMuscleConnection: ratings.mindMuscleConnection,
+            perceivedTension: ratings.perceivedTension,
+            technique: technique,
+            muscleGroup: ExerciseCatalog.match(name: exerciseName)?.primaryMuscle ?? muscleGroup
+        )
+    }
+
     /// Hypertrophy stimulus quality (0.0...1.0) favoring 0...3 RIR with high MMC and tension.
     public var stimulusQuality: Double {
         let rirFactor = rir <= 3 ? 1.0 : max(0.2, 1.0 - Double(rir - 3) * 0.25)

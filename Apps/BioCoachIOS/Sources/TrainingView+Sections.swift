@@ -43,22 +43,34 @@ extension TrainingView {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(
-                store.state.isSaving || store.state.isLoading || store.state.pendingConcern != nil
-                    || store.state.concernDecision == .pause || store.state.concernDecision == .skip
-            )
+            .disabled(isBusy)
             .accessibilityIdentifier(AccessibilityID.trainingStartButton)
             Button("Start 15-min MVS") {
                 startMVSWorkout()
             }
             .buttonStyle(.bordered)
             .controlSize(.large)
-            .disabled(
-                store.state.isSaving || store.state.isLoading || store.state.pendingConcern != nil
-                    || store.state.concernDecision == .pause || store.state.concernDecision == .skip
-            )
+            .disabled(isBusy)
             .accessibilityIdentifier(AccessibilityID.trainingStartMVSButton)
             TrainingVenueTrialView(store: store)
+        }
+    }
+
+    func startMVSWorkout() {
+        guard !isBusy else { return }
+        if let plan = hypertrophy.mesocycle, !plan.isCompleted, let nextDay = plan.nextDay {
+            let report = hypertrophy.weeklyReport(sessions: store.state.history)
+            let remaining = Array(plan.days.dropFirst(plan.nextDayIndex))
+            store.startPlannedWorkout(
+                day: nextDay,
+                context: PlannedMesocycleSession(plan: plan, day: nextDay),
+                isMinimumViableSession: true,
+                weeklyCompletedSets: report.effectiveSetsByMuscle,
+                remainingDays: remaining
+            )
+        } else {
+            hypertrophy.clearSessionFeedback()
+            store.startWorkout(isMinimumViableSession: true)
         }
     }
 }

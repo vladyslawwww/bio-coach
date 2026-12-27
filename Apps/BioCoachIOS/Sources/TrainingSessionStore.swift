@@ -140,12 +140,14 @@ final class TrainingSessionStore: ObservableObject {
 extension TrainingSessionStore {
     func startPlannedWorkout(
         day: MesocycleDay,
+        context: PlannedMesocycleSession,
         isMinimumViableSession: Bool,
         weeklyCompletedSets: [MuscleGroup: Double] = [:],
         remainingDays: [MesocycleDay] = []
     ) {
         coordinator.startPlannedWorkout(
             day: day,
+            context: context,
             isMinimumViableSession: isMinimumViableSession,
             weeklyCompletedSets: weeklyCompletedSets,
             remainingDays: remainingDays
@@ -153,10 +155,10 @@ extension TrainingSessionStore {
     }
 
     func selectCatalogExercise(_ definition: ExerciseDefinition) {
-        coordinator.state.draft.selectCatalogExercise(definition)
+        coordinator.selectCatalogExercise(definition)
     }
 
     func applyPlannedSlot(_ slot: PlannedExerciseSlot) {
-        coordinator.state.draft.applyPlannedSlot(slot)
+        coordinator.applyPlannedSlot(slot)
     }
 }

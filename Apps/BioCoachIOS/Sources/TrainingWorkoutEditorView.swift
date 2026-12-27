@@ -49,6 +49,7 @@ struct TrainingWorkoutEditorView: View {
                         }
                     }
                 }
+                .disabled(store.state.isSaving || store.state.draft.editingSetID != nil)
             }
         }
     }

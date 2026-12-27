@@ -8,6 +8,7 @@ public extension TrainingDraftState {
         venueID: String? = nil,
         applying chosenRecommendation: TrainingRecommendation?
     ) {
+        plannedSession = nil
         plannedDay = nil
         activeSlotID = nil
         technique = .straight

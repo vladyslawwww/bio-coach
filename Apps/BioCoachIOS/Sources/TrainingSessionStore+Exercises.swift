@@ -51,8 +51,8 @@ extension TrainingSessionStore {
         let exercise = proposal.definition(id: exerciseID, verifiedDemoURL: demoURL)
         await saveExercise(exercise, selectsForWorkout: false)
         state.refreshNotice = "Suggestion saved. Review its cues and choose a calibration load."
-        return state.venuePreferences.exerciseLibrary?.first(where: { $0.id == exercise.id })
-            ?? exercise
+        let saved = state.venuePreferences.exerciseLibrary ?? []
+        return matchingSavedExercise(for: exercise, in: saved) ?? exercise
     }
 
     func saveExercise(_ exercise: TrainingExerciseDefinition, selectsForWorkout: Bool) async {
@@ -60,24 +60,27 @@ extension TrainingSessionStore {
         library.save(exercise)
         var preferences = state.venuePreferences
         preferences.exerciseLibrary = library.exercises
-        if selectsForWorkout {
-            let saved = library.exercises.first(where: { $0.id == exercise.id })
-                ?? library.exercises.first(where: {
-                    TrainingExerciseIdentity.id(for: $0.name)
-                        == TrainingExerciseIdentity.id(for: exercise.name)
-                })
-            if let saved {
-                state.draft.exerciseName = saved.name
-                state.draft.exerciseID = saved.id
-                state.draft.machineID = nil
-                state.draft.swapOriginMachineID = nil
-                state.draft.swapOriginExerciseID = nil
-                state.draft.loadKg = saved.loadType == .bodyweight ? 0 : saved.loadIncrementKg
-                state.draft.reps = 10
-                state.draft.activeTarget = nil
-            }
+        if selectsForWorkout, let saved = matchingSavedExercise(for: exercise, in: library.exercises) {
+            state.draft.exerciseName = saved.name
+            state.draft.exerciseID = saved.id
+            state.draft.machineID = nil
+            state.draft.swapOriginMachineID = nil
+            state.draft.swapOriginExerciseID = nil
+            state.draft.loadKg = saved.loadType == .bodyweight ? 0 : saved.loadIncrementKg
+            state.draft.reps = 10
+            state.draft.activeTarget = nil
         }
         await coordinator.updateVenuePreferences(preferences)
+    }
+
+    private func matchingSavedExercise(
+        for exercise: TrainingExerciseDefinition,
+        in exercises: [TrainingExerciseDefinition]
+    ) -> TrainingExerciseDefinition? {
+        exercises.first(where: { $0.id == exercise.id })
+            ?? exercises.first(where: {
+                TrainingExerciseIdentity.id(for: $0.name) == TrainingExerciseIdentity.id(for: exercise.name)
+            })
     }
 
     func savePreferredDemoSources(_ sources: [String]) async {

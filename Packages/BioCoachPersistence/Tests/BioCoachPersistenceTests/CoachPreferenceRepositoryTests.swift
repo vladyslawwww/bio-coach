@@ -14,10 +14,13 @@ struct CoachPreferenceRepositoryTests {
         #expect(inferred.inferredMinuteOfDay == 600)
         #expect(inferred.confirmedMinuteOfDay == nil)
 
-        guard let undo = try await store.correct(minuteOfDay: 660) else { return }
+        let undo = try #require(try await store.correct(minuteOfDay: 660))
         #expect(try await store.fetch().preferredMinuteOfDay == 660)
-        _ = try await store.recordChoice(minuteOfDay: 720)
+        let secondUndo = try #require(try await store.correct(minuteOfDay: 720))
+        #expect(try await store.fetch().preferredMinuteOfDay == 720)
         #expect(try await store.undo(undo) == false)
+        #expect(try await store.fetch().preferredMinuteOfDay == 720)
+        #expect(try await store.undo(secondUndo) == true)
         #expect(try await store.fetch().preferredMinuteOfDay == 660)
     }
 

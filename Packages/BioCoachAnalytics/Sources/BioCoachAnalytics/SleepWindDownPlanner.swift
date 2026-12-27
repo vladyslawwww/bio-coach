@@ -30,7 +30,8 @@ public struct SleepWindDownPlanner: Sendable {
     public func plan(
         sleep: SleepRecord?,
         windDown: DateInterval,
-        activities: [PlannedActivityBlock]
+        activities: [PlannedActivityBlock],
+        busy: [DateInterval] = []
     ) -> SleepWindDownPlan? {
         guard let sleep, sleep.durationHours < sleepGoalHours else { return nil }
 
@@ -39,7 +40,7 @@ public struct SleepWindDownPlanner: Sendable {
         }
         var occupied = activities.filter { activity in
             !conflicting.contains(where: { $0.id == activity.id })
-        }.map { DateInterval(start: $0.startDate, end: $0.endDate) }
+        }.map { DateInterval(start: $0.startDate, end: $0.endDate) } + busy
         var moved: [PlannedActivityBlock] = []
         let available = DateInterval(
             start: windDown.start.addingTimeInterval(-12 * 3600),

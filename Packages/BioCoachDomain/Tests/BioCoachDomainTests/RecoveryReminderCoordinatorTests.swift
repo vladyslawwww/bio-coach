@@ -185,7 +185,11 @@ struct RecoveryReminderCoordinatorTests {
         ))
 
         #expect(await harness.scheduler.pendingCount() == 0)
-        #expect(try await harness.coordinator.reconcile(request(actions: actions, now: now + 120)) != nil)
+        // Freshly invalidated evidence after pause ends keeps stale queued actions suppressed.
+        #expect(try await harness.coordinator.reconcile(request(actions: [], now: now + 120)) == nil)
+        #expect(await harness.scheduler.pendingCount() == 0)
+        // Freshly valid actions after pause ends schedule normally.
+        #expect(try await harness.coordinator.reconcile(request(actions: actions, now: now + 180)) != nil)
     }
 
     private func makeActions(now: Date) throws

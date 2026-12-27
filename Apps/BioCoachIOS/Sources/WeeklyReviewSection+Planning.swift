@@ -22,13 +22,13 @@ extension WeeklyReviewSection {
     }
 
     var missingEvidence: [String] {
-        let nutritionDays = weekSnapshots.filter { $0.nutrition != nil }.count
+        let nutritionDays = weekSnapshots.filter { $0.nutrition?.isComplete == true }.count
         let moodDays = weekSnapshots.filter { $0.mood != nil }.count
         return [
             "Nutrition: \(max(0, 7 - nutritionDays)) days missing",
             "Sleep: \(max(0, 7 - evidence.sleepDays)) days missing",
             "Check-ins: \(max(0, 7 - moodDays)) days missing",
-            "Steps: \(7 - weekSnapshots.filter(\.hasMeasuredSteps).count) days unmeasured",
+            "Steps: \(max(0, 7 - weekSnapshots.filter(\.hasMeasuredSteps).count)) days unmeasured",
         ]
     }
 
@@ -39,14 +39,15 @@ extension WeeklyReviewSection {
     }
 
     var adherence: PlanAdherence {
-        let matches = PlannedActivityMatcher().resolve(
+        let resolvedMatches = PlannedActivityMatcher().resolve(
             plans: thisWeekPlans,
-            activities: weekSnapshots.flatMap(\.importedActivities)
+            activities: weekSnapshots.flatMap(\.importedActivities),
+            existingMatches: matches
         )
         return PlanAdherence.evaluate(
             plans: thisWeekPlans,
             workouts: workouts,
-            matches: matches,
+            matches: resolvedMatches,
             through: week?.end ?? Date(),
             calendar: calendar
         )

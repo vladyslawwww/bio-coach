@@ -123,13 +123,13 @@ public struct TrainingExerciseLibrary: Codable, Equatable, Sendable {
 
     public mutating func save(_ exercise: TrainingExerciseDefinition) {
         guard !exercise.id.isEmpty, !exercise.name.isEmpty else { return }
+        let duplicateName = TrainingExerciseDefinition.normalized(exercise.name)
+        let conflictsWithOther = exercises.contains {
+            $0.id != exercise.id && TrainingExerciseDefinition.normalized($0.name) == duplicateName
+        }
+        guard !conflictsWithOther else { return }
         if let index = exercises.firstIndex(where: { $0.id == exercise.id }) {
             exercises[index] = exercise
-            return
-        }
-        let duplicateName = TrainingExerciseDefinition.normalized(exercise.name)
-        guard !exercises.contains(where: { TrainingExerciseDefinition.normalized($0.name) == duplicateName })
-        else {
             return
         }
         exercises.append(exercise)

@@ -90,7 +90,7 @@ extension RecoveryReminderNotificationController {
         content.title = "Your weekly review changed"
         let discreet = UserDefaults.standard.bool(forKey: Self.discreetPreviewPreferenceKey)
         content.body = discreet
-            ? "Late Fitatu evidence updated your weekly review."
+            ? "New data updated your weekly review."
             : "Late Fitatu data changed your next action: \(updatedRecommendation)"
         content.threadIdentifier = "biocoach.weeklyReview"
         do {

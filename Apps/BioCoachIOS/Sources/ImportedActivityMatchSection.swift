@@ -23,6 +23,7 @@ struct ImportedActivityMatchSection: View {
                     ImportedActivityMatchRow(
                         plans: plans,
                         activity: activity,
+                        allMatches: matches,
                         match: $matches[index]
                     )
                 }
@@ -34,6 +35,7 @@ struct ImportedActivityMatchSection: View {
 private struct ImportedActivityMatchRow: View {
     let plans: [PlannedActivityBlock]
     let activity: ImportedActivity
+    let allMatches: [ActivityMatch]
     @Binding var match: ActivityMatch
 
     var body: some View {
@@ -108,11 +110,28 @@ private struct ImportedActivityMatchRow: View {
                 guard case let .matched(planID) = match.outcome else { return selected }
                 return planID
             },
-            set: { planID in
-                guard let planID else { return }
-                match = match.corrected(to: planID)
-            }
+            set: applyCorrection
         )
+    }
+
+    private func applyCorrection(to planID: UUID?) {
+        guard
+            let planID,
+            !isCreditedElsewhere(planID),
+            let corrected = PlannedActivityMatcher().correct(
+                match,
+                activity: activity,
+                to: planID,
+                among: plans
+            )
+        else { return }
+        match = corrected
+    }
+
+    private func isCreditedElsewhere(_ planID: UUID) -> Bool {
+        allMatches.contains { other in
+            other.id != match.id && other.outcome == .matched(planID: planID)
+        }
     }
 
     private func reviewText(_ reason: ActivityMatchOutcome.ReviewReason) -> String {

@@ -22,23 +22,35 @@ struct TrainingDraftPersistenceTests {
         first.state.draft.rir = 1
         first.state.draft.mindMuscleConnection = 4
         first.state.draft.perceivedTension = 5
+        first.logSet()
         first.startRestTimer(duration: 90)
 
-        let reopened = TrainingSessionCoordinator(
+        let reopenedBeforeExpiry = TrainingSessionCoordinator(
             draftRepository: FileTrainingDraftRepository(file: file),
             now: { start.addingTimeInterval(50) }
         )
-        await reopened.loadHistory()
+        await reopenedBeforeExpiry.loadHistory()
 
-        #expect(reopened.state.draft.isActive)
-        #expect(reopened.state.draft.exerciseName == "Incline Press")
-        #expect(reopened.state.draft.loadKg == 42.5)
-        #expect(reopened.state.draft.reps == 11)
-        #expect(reopened.state.draft.rir == 1)
-        #expect(reopened.state.draft.mindMuscleConnection == 4)
-        #expect(reopened.state.draft.perceivedTension == 5)
-        #expect(reopened.state.restTimer?.remaining(at: start.addingTimeInterval(50)) == 40)
-        #expect(reopened.state.restTimer?.remaining(at: start.addingTimeInterval(91)) == 0)
+        #expect(reopenedBeforeExpiry.state.draft.isActive)
+        #expect(reopenedBeforeExpiry.state.draft.exerciseName == "Incline Press")
+        #expect(reopenedBeforeExpiry.state.draft.sets.count == 1)
+        let restoredSet = reopenedBeforeExpiry.state.draft.sets.first
+        #expect(restoredSet?.loadKg == 42.5)
+        #expect(restoredSet?.reps == 11)
+        #expect(restoredSet?.rir == 1)
+        #expect(restoredSet?.mindMuscleConnection == 4)
+        #expect(restoredSet?.perceivedTension == 5)
+        #expect(reopenedBeforeExpiry.state.restTimer?.remaining(at: start.addingTimeInterval(50)) == 40)
+
+        let reopenedAfterExpiry = TrainingSessionCoordinator(
+            draftRepository: FileTrainingDraftRepository(file: file),
+            now: { start.addingTimeInterval(91) }
+        )
+        await reopenedAfterExpiry.loadHistory()
+
+        #expect(reopenedAfterExpiry.state.draft.isActive)
+        #expect(reopenedAfterExpiry.state.draft.sets.count == 1)
+        #expect(reopenedAfterExpiry.state.restTimer?.remaining(at: start.addingTimeInterval(91)) == 0)
     }
 
     @Test("AC-1: shortened remainder and completed working sets survive reopening")

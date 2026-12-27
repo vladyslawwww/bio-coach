@@ -47,6 +47,7 @@ struct CoachIntakeParserTests {
 
         #expect(parsed.handled)
         #expect(parsed.waterBottleCount == 0)
+        #expect(parsed.supplementScheduleID == schedule.id)
         #expect(parsed.clarification == "How much water should I log?")
     }
 

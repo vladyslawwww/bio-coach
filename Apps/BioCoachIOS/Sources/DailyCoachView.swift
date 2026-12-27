@@ -14,6 +14,7 @@ struct DailyCoachView: View {
     @State var intakeMessage = ""
     @State var intakeReplies: [String] = []
     @State var canUndoIntake = false
+    @State var isSendingIntake = false
     @State var pendingIntakeMessageID: UUID?
     @State var awaitingWaterAmount = false
     @State var awaitingSupplementName = false
@@ -51,30 +52,7 @@ struct DailyCoachView: View {
                 Section("Planning preference") {
                     CoachPreferenceControls(repository: preferenceRepository)
                 }
-                Section("Log water or a supplement") {
-                    Text("Tell me what you had. I only save clear reports from your configured routines.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    TextField("For example: 2 bottles and Creatine", text: $intakeMessage, axis: .vertical)
-                        .lineLimit(1 ... 3)
-                        .accessibilityIdentifier(AccessibilityID.coachIntakeMessage)
-                    Button("Send") { Task { await sendIntakeMessage() } }
-                        .disabled(intakeMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier(AccessibilityID.coachIntakeSend)
-                    ForEach(Array(intakeReplies.enumerated()), id: \.offset) { _, reply in
-                        Text(reply)
-                            .accessibilityIdentifier(AccessibilityID.coachIntakeReply)
-                    }
-                    if canUndoIntake {
-                        Button("Undo saved entries", role: .cancel) {
-                            Task {
-                                await wellnessStore.undoCoachReport()
-                                canUndoIntake = false
-                            }
-                        }
-                        .accessibilityIdentifier(AccessibilityID.coachIntakeUndo)
-                    }
-                }
+                intakeLoggingSection
                 Button("Explain on Device") {
                     isGenerating = true
                     Task { await requestExplanation() }

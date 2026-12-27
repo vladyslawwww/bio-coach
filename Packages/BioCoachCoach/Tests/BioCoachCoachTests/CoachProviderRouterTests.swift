@@ -264,6 +264,33 @@ struct CoachProviderRouterTests {
         #expect(allowed.proposal?.isSuitable(for: request) == true)
     }
 
+    @Test("AC-1 rejects unsuitable generated exercise proposals even with training-context permission")
+    func exerciseGenerationRejectsUnsuitableOutput() async {
+        let request = ExerciseGenerationRequest(stimulus: .pull, availableEquipment: ["Resistance band"])
+        let unsuitableProvider = ExerciseRouterTestProvider(
+            backendKind: .byokOpenAI,
+            proposal: ExerciseGenerationProposal(
+                name: "Barbell bench press",
+                primaryMuscle: "Chest",
+                secondaryMuscles: ["Triceps"],
+                equipment: ["Barbell"],
+                cues: ["Lower to chest"],
+                stimulus: .push,
+                loadType: .externalLoad,
+                loadEntry: .total,
+                loadIncrementKg: 2.5
+            ),
+            shouldFail: false
+        )
+        let unsuitable = await routeExercise(
+            provider: unsuitableProvider,
+            request: request,
+            allowedCategories: [.trainingContext]
+        )
+
+        #expect(unsuitable.proposal == nil)
+    }
+
     @Test("AC-1 demo verification honors preferred sources and omits unverified links")
     func verifiedDemoSourcePriority() async {
         let candidate = ExerciseDemoCandidate(

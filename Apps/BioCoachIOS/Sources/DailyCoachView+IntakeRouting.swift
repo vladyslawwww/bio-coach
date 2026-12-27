@@ -4,8 +4,11 @@ import Foundation
 
 extension DailyCoachView {
     func sendIntakeMessage() async {
+        guard !isSendingIntake else { return }
         let message = intakeMessage.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty else { return }
+        isSendingIntake = true
+        defer { isSendingIntake = false }
         let messageID = pendingIntakeMessageID ?? UUID()
         pendingIntakeMessageID = messageID
         let parsed = CoachIntakeParser.parse(

@@ -80,6 +80,40 @@ struct TrainingExerciseLibraryTests {
         #expect(library.exercises[0].name == "One arm band row")
     }
 
+    @Test("AC-1 editing an exercise cannot rename it onto another exercise's name")
+    func editingCannotCreateDuplicateName() {
+        let first = TrainingExerciseDefinition(
+            id: "custom-row-1",
+            name: "One arm band row",
+            primaryMuscle: "Back",
+            secondaryMuscles: [],
+            equipment: ["Resistance band"],
+            cues: ["Pull elbow toward hip"],
+            stimulus: .pull,
+            loadType: .externalLoad,
+            loadEntry: .perSide,
+            loadIncrementKg: 1
+        )
+        let second = TrainingExerciseDefinition(
+            id: "custom-row-2",
+            name: "Seated cable row",
+            primaryMuscle: "Back",
+            secondaryMuscles: [],
+            equipment: ["Cable"],
+            cues: ["Keep chest tall"],
+            stimulus: .pull,
+            loadType: .externalLoad,
+            loadEntry: .total,
+            loadIncrementKg: 2.5
+        )
+        var library = TrainingExerciseLibrary(exercises: [first, second])
+
+        library.save(second.editing(name: "one arm band row"))
+
+        #expect(library.exercises.count == 2)
+        #expect(library.exercises.first(where: { $0.id == second.id })?.name == "Seated cable row")
+    }
+
     @Test("AC-1 renaming a saved exercise leaves its logged history available by stable ID")
     func renamedExerciseRetainsHistory() throws {
         let exercise = TrainingExerciseDefinition(

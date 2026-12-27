@@ -38,8 +38,9 @@ extension WellnessRoutineStore {
         }
     }
 
-    func undoCoachReport() async {
-        guard canUndoCoachReport else { return }
+    @discardableResult
+    func undoCoachReport() async -> Bool {
+        guard canUndoCoachReport else { return false }
         do {
             for log in coachWaterLogsToUndo {
                 try await repository.deleteWaterLog(id: log.id)
@@ -52,8 +53,10 @@ extension WellnessRoutineStore {
             canUndoCoachReport = false
             await refresh()
             status = "Coach report undone."
+            return true
         } catch {
             status = "Could not undo the Coach report."
+            return false
         }
     }
 }

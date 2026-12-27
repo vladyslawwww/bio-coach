@@ -45,17 +45,20 @@ struct HealthCheckInFormView: View {
         VStack(spacing: BioSpacing.sm) {
             BioMoodPicker(
                 title: "Mood",
-                selection: $draft.mood
+                selection: $draft.mood,
+                options: BioMoodOption.moodScale
             )
             .accessibilityIdentifier(AccessibilityID.healthMoodStepper)
             BioMoodPicker(
                 title: "Energy",
-                selection: $draft.energy
+                selection: $draft.energy,
+                options: BioMoodOption.energyScale
             )
             .accessibilityIdentifier(AccessibilityID.healthEnergyStepper)
             BioMoodPicker(
                 title: "Stress",
-                selection: $draft.stress
+                selection: $draft.stress,
+                options: BioMoodOption.stressScale
             )
             .accessibilityIdentifier(AccessibilityID.healthStressStepper)
         }

@@ -34,6 +34,8 @@ struct TrainingView: View {
                 titleSection
                 contentSections
             }
+            .scrollContentBackground(.hidden)
+            .bioCanvasBackground()
             .navigationTitle("Training")
             .sheet(item: $exerciseEditorRoute) { route in
                 TrainingExerciseEditorView(

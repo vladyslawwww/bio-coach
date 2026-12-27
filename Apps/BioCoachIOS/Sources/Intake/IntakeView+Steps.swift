@@ -19,19 +19,25 @@ extension IntakeView {
     }
 
     var completionSection: some View {
-        Section {
-            Label("Your intake is saved", systemImage: "checkmark.circle")
+        BioSurfaceCard(tint: BioColor.longevity) {
+            Label("Your intake is saved", systemImage: "checkmark.circle.fill")
                 .font(.headline)
+                .foregroundStyle(BioColor.longevity)
                 .accessibilityIdentifier(AccessibilityID.intakeCompletedTitle)
             Text("You can review or change any answer before continuing.")
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button("Continue to Today", action: complete)
+                .buttonStyle(.borderedProminent)
+                .tint(BioColor.longevity)
+                .controlSize(.large)
+                .frame(maxWidth: .infinity)
                 .accessibilityIdentifier(AccessibilityID.intakeContinueButton)
-            Text(
-                saveFailed || continuationFailed
-                    ? "Could not save your starter week. Please try again."
-                    : ""
-            )
+            if saveFailed || continuationFailed {
+                Text("Could not save your starter week. Please try again.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

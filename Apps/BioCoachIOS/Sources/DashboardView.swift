@@ -22,11 +22,15 @@ struct DashboardView: View {
     let onQuickCheckIn: () -> Void
 
     @State var activeSheet: DashboardSheet?
+    @State var selectedPillar: BioPillar?
     @State var lowEnergyQuestionAnswered = false
     @State var weeklyReviewExpanded = false
     @State var coachingExpanded = false
     @State var planChangesExpanded = false
+    @State var weeklyReviewTracker = WeeklyReviewAmendmentTracker()
+    @AppStorage("biocoach.weeklyReview.updatedID") var persistedWeeklyReviewUpdatedID = ""
     @AppStorage(SensorySafePreference.storageKey) var sensorySafeMode = false
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @EnvironmentObject var trialController: CoachingTrialController
 
     enum DashboardSheet: String, Identifiable {
@@ -39,13 +43,41 @@ struct DashboardView: View {
         }
     }
 
+    var isWeeklyReviewAmended: Bool {
+        let reviewID = WeeklyReviewAmendmentTracker.reviewID(
+            for: snapshots,
+            calendar: .current
+        )
+        return weeklyReviewTracker.isAmended(
+            reviewID: reviewID,
+            persistedUpdatedReviewID: persistedWeeklyReviewUpdatedID
+        )
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 dashboardContent
             }
+            .bioCanvasBackground()
             .sheet(item: $activeSheet, content: sheetContent)
             .task { await wellnessStore.refresh() }
+            .onAppear {
+                weeklyReviewTracker.syncBaseline(
+                    snapshots: snapshots,
+                    plans: activityPlans
+                )
+            }
+            .onChange(of: snapshots) { _, updated in
+                let amended = weeklyReviewTracker.handleUpdatedSnapshots(
+                    updated,
+                    plans: activityPlans,
+                    persistedUpdatedReviewID: &persistedWeeklyReviewUpdatedID
+                )
+                if amended {
+                    weeklyReviewExpanded = true
+                }
+            }
         }
     }
 }

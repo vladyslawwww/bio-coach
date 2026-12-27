@@ -13,17 +13,30 @@ extension DashboardView {
                 lowEnergyQuestion
             }
             RecoveryReminderActionsSection(presentation: recoveryActions)
-            DashboardScoreView(scores: scores, showsSampleData: scenario != .empty) {
-                activeSheet = .insights
-            }
+            DashboardScoreView(
+                scores: scores,
+                snapshots: snapshots,
+                showsSampleData: scenario != .empty,
+                onSelectPillar: { pillar in
+                    selectedPillar = pillar
+                    activeSheet = .insights
+                },
+                inspect: {
+                    selectedPillar = nil
+                    activeSheet = .insights
+                }
+            )
             glanceTileGrid
+            wellnessQuickActions
             weeklyReviewDisclosure
             todaysPlanDisclosure
             planChangesDisclosure
             starterWeekAndLinks
             coachingDisclosure
         }
-        .padding()
+        .padding(.horizontal)
+        .padding(.top, BioSpacing.sm)
+        .padding(.bottom, 32)
         .frame(maxWidth: 560, alignment: .leading)
         .frame(maxWidth: .infinity)
     }
@@ -67,7 +80,7 @@ extension DashboardView {
             eyebrow: hasSavedCheckIn ? "Checked in" : "Daily momentum",
             title: hasSavedCheckIn ? "Your check-in is saved" : "Start with one small win",
             subtitle: hasSavedCheckIn
-                ? "You can edit today’s check-in whenever you need."
+                ? "You can edit today's check-in whenever you need."
                 : "A quick check-in takes less than a minute.",
             artwork: .morningFocus
         ) {
@@ -77,9 +90,8 @@ extension DashboardView {
                     selectedTab = 2
                 } label: {
                     Label("Open Minimum Viable Session", systemImage: "bolt.heart.fill")
-                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(BioSecondaryButtonStyle(accent: BioColor.strength))
                 .accessibilityIdentifier("biocoach.today.minimumViableSession")
             }
         }
@@ -88,7 +100,9 @@ extension DashboardView {
     private var weeklyReviewDisclosure: some View {
         BioDisclosureCard(
             title: "Weekly review",
-            subtitle: "Patterns and the next useful adjustment",
+            subtitle: isWeeklyReviewAmended
+                ? "Updated after late Fitatu evidence."
+                : "Patterns and the next useful adjustment",
             systemImage: "calendar.badge.clock",
             accent: BioColor.strength,
             isExpanded: $weeklyReviewExpanded
@@ -98,7 +112,8 @@ extension DashboardView {
                 plans: activityPlans,
                 planChanges: planChanges,
                 matches: activityMatches,
-                starterWeek: starterWeek
+                starterWeek: starterWeek,
+                externalIsAmended: isWeeklyReviewAmended
             ) { selectedTab = 3 }
         }
     }
@@ -106,12 +121,20 @@ extension DashboardView {
     @ViewBuilder
     private var todaysPlanDisclosure: some View {
         if !todayPlans.isEmpty {
-            VStack(alignment: .leading, spacing: BioSpacing.sm) {
-                Text("Today's plan").font(.headline)
+            BioSurfaceCard(tint: BioColor.strength) {
+                HStack(spacing: BioSpacing.xs) {
+                    Image(systemName: "calendar")
+                        .font(.subheadline.weight(.semibold))
+                        .bioIconBadge(color: BioColor.strength, size: 30)
+                    Text("Today's plan")
+                        .font(.headline)
+                }
                 ForEach(todayPlans) { plan in
                     todayPlanText(plan)
+                        .font(.subheadline)
                 }
                 Button("View plan") { selectedTab = 3 }
+                    .buttonStyle(.bordered)
                     .accessibilityIdentifier(AccessibilityID.todayOpenPlan)
             }
         }
@@ -141,13 +164,57 @@ extension DashboardView {
             if let starterWeek {
                 StarterWeekSection(week: starterWeek) { selectedTab = 2 }
             }
-            Button("Strength Training") { selectedTab = 2 }
-                .accessibilityIdentifier(AccessibilityID.trainingLink)
-            Button("Plan an Activity") { selectedTab = 3 }
-                .accessibilityIdentifier(AccessibilityID.calendarLink)
-            Button("Daily Coach") { activeSheet = .coach }
-                .accessibilityIdentifier(AccessibilityID.coachButton)
+            BioSurfaceCard {
+                Text("Quick navigation")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                quickNavRow(
+                    title: "Strength Training",
+                    systemImage: "dumbbell.fill",
+                    accent: BioColor.strength
+                ) { selectedTab = 2 }
+                    .accessibilityIdentifier(AccessibilityID.trainingLink)
+                Divider()
+                quickNavRow(
+                    title: "Plan an Activity",
+                    systemImage: "calendar.badge.plus",
+                    accent: BioColor.longevity
+                ) { selectedTab = 3 }
+                    .accessibilityIdentifier(AccessibilityID.calendarLink)
+                Divider()
+                quickNavRow(
+                    title: "Daily Coach",
+                    systemImage: "sparkles",
+                    accent: BioColor.readiness
+                ) { activeSheet = .coach }
+                    .accessibilityIdentifier(AccessibilityID.coachButton)
+            }
         }
+    }
+
+    private func quickNavRow(
+        title: String,
+        systemImage: String,
+        accent: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: BioSpacing.sm) {
+                Image(systemName: systemImage)
+                    .font(.subheadline.weight(.semibold))
+                    .bioIconBadge(color: accent, size: 32)
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var coachingDisclosure: some View {

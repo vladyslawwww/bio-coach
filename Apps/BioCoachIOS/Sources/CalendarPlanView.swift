@@ -42,17 +42,18 @@ extension AccessibilityID {
 
 struct CalendarPlanView: View {
     @StateObject var planner: CalendarPlanner
-    private let workouts: [WorkoutSession]
+    let workouts: [WorkoutSession]
     let importedActivities: [ImportedActivity]
     @State var activityMatches: [ActivityMatch] = []
     private let starterWeek: StarterWeek?
-    private let sleep: SleepRecord?
-    private let sleepEvidenceDay: Date?
+    let sleep: SleepRecord?
+    let sleepEvidenceDay: Date?
     private let onOpenTraining: () -> Void
     private let onPlanChanges: () -> Void
     @State var start = Date()
     @State var end = Date().addingTimeInterval(4 * 3600)
     @State private var activity: PlannedActivityKind = .gym
+    @State var detailsExpanded = false
 
     init(
         persists: Bool = true,
@@ -147,15 +148,10 @@ struct CalendarPlanView: View {
                 activities: importedActivities,
                 matches: $activityMatches
             )
-            CalendarWindDownSection(sleep: sleep, evidenceDay: sleepEvidenceDay, planner: planner)
-            CalendarLatestChangeSection(
-                changes: planner.changes,
-                canUndoLatest: planner.canUndoLatestChange,
-                onUndo: { change in Task { await planner.undoRecovery(change) } }
-            )
-            PlanAdherenceSection(plans: planner.plans, workouts: workouts, matches: activityMatches)
-            CoachingTrialReviewSection()
+            secondaryPlannerSections
         }
+        .scrollContentBackground(.hidden)
+        .bioCanvasBackground()
         .onChange(of: planner.targetCalendarId) { _, calendarId in
             guard let calendarId, let starterWeek else { return }
             Task { await planner.reserveStarterWeek(starterWeek, in: calendarId) }

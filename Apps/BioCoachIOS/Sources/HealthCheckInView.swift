@@ -2,6 +2,8 @@ import SwiftUI
 
 struct HealthCheckInView: View {
     @Bindable var store: HealthStore
+    @Environment(\.bioSensorySafe) private var sensorySafe
+    @State private var saveFeedbackTick = 0
 
     private var showsEditableForm: Bool {
         !store.isDeleted
@@ -18,6 +20,9 @@ struct HealthCheckInView: View {
         .padding(12)
         .frame(maxWidth: .infinity)
         .bioCardChrome()
+        .sensoryFeedback(.success, trigger: saveFeedbackTick) { _, _ in
+            !sensorySafe
+        }
     }
 
     @ViewBuilder
@@ -85,9 +90,15 @@ struct HealthCheckInView: View {
 
     private var saveButton: some View {
         Button("Save Check-In") {
-            Task { await store.saveCheckIn() }
+            Task {
+                await store.saveCheckIn()
+                if !sensorySafe, store.hasSavedManualCheckIn {
+                    saveFeedbackTick += 1
+                }
+            }
         }
         .buttonStyle(.borderedProminent)
+        .frame(maxWidth: .infinity)
         .accessibilityIdentifier(AccessibilityID.healthSaveButton)
     }
 }

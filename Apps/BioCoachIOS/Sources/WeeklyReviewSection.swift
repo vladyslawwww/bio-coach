@@ -10,6 +10,7 @@ struct WeeklyReviewSection: View {
     let planChanges: [ActivityPlanChange]
     var matches: [ActivityMatch] = []
     let starterWeek: StarterWeek?
+    var externalIsAmended = false
     let openPlan: () -> Void
 
     @State var baselineSnapshots: [DailyHealthSnapshot]?
@@ -21,7 +22,7 @@ struct WeeklyReviewSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Weekly review").font(.headline)
-            if isAmended {
+            if isAmended || externalIsAmended {
                 Text("Updated after late Fitatu evidence.")
                     .font(.footnote.bold())
             }

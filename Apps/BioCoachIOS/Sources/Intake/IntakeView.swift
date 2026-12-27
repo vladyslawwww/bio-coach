@@ -71,6 +71,7 @@ struct IntakeView: View {
                 .padding()
                 .frame(maxWidth: .infinity)
             }
+            .bioCanvasBackground()
             .navigationTitle("Getting to know you")
             .onAppear(perform: prepareAnswer)
         }

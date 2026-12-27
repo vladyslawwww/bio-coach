@@ -15,41 +15,21 @@ struct BioScoreArc: View {
     }
 
     var body: some View {
+        let lineWidth = max(4.5, size * 0.11)
         ZStack {
-            Canvas { context, canvasSize in
-                let lineWidth = max(4.5, canvasSize.width * 0.11)
-                let rect = CGRect(origin: .zero, size: canvasSize)
-                    .insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
-                let center = CGPoint(x: rect.midX, y: rect.midY)
-                let radius = min(rect.width, rect.height) / 2
-                var track = Path()
-                track.addArc(
-                    center: center,
-                    radius: radius,
-                    startAngle: .degrees(-90),
-                    endAngle: .degrees(270),
-                    clockwise: false
-                )
-                context.stroke(
-                    track,
-                    with: .color(BioColor.slateMist.opacity(0.22)),
+            Circle()
+                .stroke(
+                    BioColor.slateMist.opacity(0.22),
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
-                if animatedProgress > 0 {
-                    var progressPath = Path()
-                    progressPath.addArc(
-                        center: center,
-                        radius: radius,
-                        startAngle: .degrees(-90),
-                        endAngle: .degrees(-90 + 360 * animatedProgress),
-                        clockwise: false
-                    )
-                    context.stroke(
-                        progressPath,
-                        with: .color(color),
+            if score != nil {
+                Circle()
+                    .trim(from: 0, to: animatedProgress)
+                    .stroke(
+                        color,
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                     )
-                }
+                    .rotationEffect(.degrees(-90))
             }
             if let score {
                 Text("\(score)")
@@ -57,11 +37,16 @@ struct BioScoreArc: View {
                     .monospacedDigit()
                     .foregroundStyle(.primary)
             } else {
-                Text("--")
-                    .font(.system(size: size * 0.24, weight: .semibold, design: .rounded))
+                Text("No data")
+                    .font(.system(size: max(8, size * 0.16), weight: .semibold, design: .rounded))
                     .foregroundStyle(BioColor.slateMist)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                    .padding(.horizontal, 4)
             }
         }
+        .padding(lineWidth / 2)
         .frame(width: size, height: size)
         .onAppear { syncProgress() }
         .onChange(of: score) { _, _ in syncProgress() }

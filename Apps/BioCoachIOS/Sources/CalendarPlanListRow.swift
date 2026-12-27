@@ -30,9 +30,8 @@ struct CalendarPlanListRow: View {
                 Task { await planner.delete(plan) }
             }
             .accessibilityIdentifier(AccessibilityID.calendarDelete)
-            .tint(planTint)
         }
-        .padding(.horizontal, BioSpacing.sm)
+        .padding(BioSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
         .bioCardChrome(radius: BioRadius.card, tint: planTint)
     }

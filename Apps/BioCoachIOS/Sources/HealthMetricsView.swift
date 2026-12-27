@@ -3,78 +3,52 @@ import SwiftUI
 
 struct HealthMetricsView: View {
     let snapshot: DailyHealthSnapshot?
+    var history: [DailyHealthSnapshot] = []
     let target: NutritionDailyTarget?
     let explanation: String?
     let isReviewed: Bool
     let onReview: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        VStack(spacing: BioSpacing.sm) {
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: BioSpacing.sm),
-                    GridItem(.flexible(), spacing: BioSpacing.sm),
-                ],
-                spacing: BioSpacing.sm
-            ) {
+        let columns = dynamicTypeSize.isAccessibilitySize
+            ? [GridItem(.flexible())]
+            : [
+                GridItem(.flexible(), spacing: BioSpacing.sm),
+                GridItem(.flexible(), spacing: BioSpacing.sm),
+            ]
+        VStack(alignment: .leading, spacing: BioSpacing.sm) {
+            LazyVGrid(columns: columns, spacing: BioSpacing.sm) {
                 stepsTile
                 sleepTile
                 heartTile
                 nutritionTile
             }
-            Text(
-                snapshot?.measuredActiveEnergyKcal.map { "\($0) kcal" } ?? "—"
-            )
-            .accessibilityHidden(true)
-            .accessibilityIdentifier(AccessibilityID.healthEnergyMetric)
-            nutritionEvidence
+            activeEnergyBar
+            nutritionEvidenceCard
         }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var nutritionEvidence: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if isReviewed, snapshot?.nutrition?.isComplete == true {
-                if let nutrition = snapshot?.nutrition {
-                    let caloriesTarget = target?.caloriesKcal ?? nutrition.targetCaloriesKcal
-                    let proteinTarget = target?.proteinGrams ?? nutrition.targetProteinGrams
-                    Text("Reviewed: \(nutrition.caloriesKcal)/\(caloriesTarget) kcal · " +
-                        "\(Int(nutrition.proteinGrams.rounded()))/\(Int(proteinTarget.rounded())) g protein")
-                        .accessibilityIdentifier(AccessibilityID.healthNutritionAdherence)
-                }
-            } else {
-                Text(evidenceStatus)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier(AccessibilityID.healthNutritionEvidence)
-                if !isReviewed {
-                    Button("Review today’s nutrition") { onReview() }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier(AccessibilityID.healthNutritionReview)
-                }
-            }
-            if let explanation {
-                Text(explanation)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier(AccessibilityID.healthNutritionFlexExplanation)
-            }
-        }
-        .font(.subheadline)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var evidenceStatus: String {
-        guard let nutrition = snapshot?.nutrition else {
-            return "Nutrition evidence is incomplete. Fitatu data may still arrive."
+    private var activeEnergyBar: some View {
+        HStack(spacing: BioSpacing.sm) {
+            Image(systemName: "flame.fill")
+                .font(.caption.weight(.semibold))
+                .bioIconBadge(color: BioColor.physique, size: 28)
+            Text("Active energy")
+                .font(.subheadline.weight(.semibold))
+            Spacer()
+            Text(snapshot?.measuredActiveEnergyKcal.map { "\($0) kcal" } ?? "No data")
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
         }
-        if !nutrition.isComplete {
-            let missing = NutritionField.allCases.filter { !nutrition.reportedFields.contains($0) }
-                .map(\.displayName).joined(separator: ", ")
-            return isReviewed
-                ? "Reviewed with missing fields: \(missing). Adherence is unavailable."
-                : "Incomplete Fitatu evidence: missing \(missing)."
-        }
-        return "Today is still in progress. Confirm when your nutrition log is complete."
+        .padding(.horizontal, BioSpacing.md)
+        .padding(.vertical, BioSpacing.sm)
+        .bioCardChrome(radius: BioRadius.chip)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(AccessibilityID.healthEnergyMetric)
     }
 
     private var stepsTile: some View {
@@ -83,7 +57,8 @@ struct HealthMetricsView: View {
             value: snapshot?.measuredSteps.map { "\($0)" } ?? "No data",
             subtitle: "measured steps",
             systemImage: "figure.walk",
-            accent: BioColor.longevity
+            accent: BioColor.longevity,
+            sparkline: sparklineSeries { $0.measuredSteps.map(Double.init) }
         )
         .accessibilityIdentifier(AccessibilityID.healthStepsMetric)
     }
@@ -97,7 +72,8 @@ struct HealthMetricsView: View {
             value: value,
             subtitle: "last night",
             systemImage: "moon.zzz.fill",
-            accent: BioColor.readiness
+            accent: BioColor.readiness,
+            sparkline: sparklineSeries { $0.sleep?.durationHours }
         )
         .accessibilityIdentifier(AccessibilityID.healthSleepMetric)
     }
@@ -108,50 +84,21 @@ struct HealthMetricsView: View {
             value: formattedHeartText == "—" ? "No data" : formattedHeartText,
             subtitle: "rest & variability",
             systemImage: "heart.fill",
-            accent: BioColor.physique
+            accent: BioColor.physique,
+            sparkline: sparklineSeries { $0.hrvMilliseconds ?? $0.restingHeartRateBpm }
         )
         .accessibilityIdentifier(AccessibilityID.healthHeartMetric)
     }
 
     private var nutritionTile: some View {
-        ZStack(alignment: .topTrailing) {
-            BioMetricTile(
-                title: "Fitatu",
-                value: snapshot?.nutrition.map { "\($0.caloriesKcal) kcal" } ?? "No data",
-                subtitle: snapshot?.nutrition?.source == .fitatuViaHealthKit
-                    ? "Fitatu via HealthKit"
-                    : "nutrition",
-                systemImage: "fork.knife",
-                accent: BioColor.consistency
-            )
-            .accessibilityIdentifier(AccessibilityID.healthNutritionMetric)
-            if snapshot?.nutrition?.source == .fitatuViaHealthKit {
-                Text("Fitatu via HealthKit")
-                    .accessibilityHidden(true)
-                    .accessibilityIdentifier(AccessibilityID.healthFitatuBadge)
-            }
-        }
-    }
-
-    private var formattedHeartText: String {
-        let rhr = snapshot?.restingHeartRateBpm
-        let hrv = snapshot?.hrvMilliseconds
-        guard rhr != nil || hrv != nil else {
-            return "—"
-        }
-        let rhrText = rhr.map { String(format: "%.0f bpm RHR", $0) } ?? "— RHR"
-        let hrvText = hrv.map { String(format: "%.0f ms HRV", $0) } ?? "— HRV"
-        return "\(rhrText) • \(hrvText)"
-    }
-}
-
-private extension NutritionField {
-    var displayName: String {
-        switch self {
-        case .calories: "calories"
-        case .protein: "protein"
-        case .carbohydrates: "carbs"
-        case .fat: "fat"
-        }
+        BioMetricTile(
+            title: "Nutrition",
+            value: snapshot?.nutrition.map { "\($0.caloriesKcal) kcal" } ?? "No data",
+            subtitle: nutritionMacroSummary,
+            systemImage: "fork.knife",
+            accent: BioColor.consistency,
+            sparkline: sparklineSeries { $0.nutrition.map { Double($0.caloriesKcal) } }
+        )
+        .accessibilityIdentifier(AccessibilityID.healthNutritionMetric)
     }
 }

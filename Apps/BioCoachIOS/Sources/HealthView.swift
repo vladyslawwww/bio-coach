@@ -12,16 +12,16 @@ struct HealthView: View {
     let store: HealthStore
     let workouts: [WorkoutSession]
     @Binding var showsCheckIn: Bool
-    @State private var showsFitatuImport = false
-    @State private var showsSetup = false
-    @State private var showsDiagnostics = false
-    @State private var showsNutritionTargets = false
-    @State private var showsMeasurements = false
+    @State var showsFitatuImport = false
+    @State var showsSetup = false
+    @State var showsDiagnostics = false
+    @State var showsNutritionTargets = false
+    @State var showsMeasurements = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: BioSpacing.lg) {
                     Text("Health")
                         .font(.largeTitle.bold())
                         .accessibilityIdentifier(AccessibilityID.healthTitle)
@@ -30,42 +30,28 @@ struct HealthView: View {
                         deniedBanner
                     }
 
-                    Button("Apple Health and Fitatu Setup") { showsSetup = true }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("biocoach.health.openSetup")
-                    Button("View My Data Diagnostics") { showsDiagnostics = true }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier(AccessibilityID.dataDiagnosticsLink)
-                    NavigationLink("Portable Backup") {
-                        PortableBackupView(healthSnapshots: store.repository) {
-                            await store.reloadManualCheckInsAfterPortableImport()
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier(AccessibilityID.backupOpen)
-                    Button("Measurements and progress photos") { showsMeasurements = true }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier(AccessibilityID.measurementOpen)
-
                     if let banner = store.bannerMessage {
                         statusBannerView(banner: banner)
                     }
 
                     HealthMetricsView(
                         snapshot: store.todaySnapshot,
+                        history: store.snapshots,
                         target: store.todayNutritionTarget,
                         explanation: store.todayNutritionExplanation,
                         isReviewed: store.reviewedNutritionDayIDs.contains(store.currentDayId),
                         onReview: { Task { await store.reviewTodayNutrition() } }
                     )
-                    Button("Set weekly nutrition targets") { showsNutritionTargets = true }
-                        .accessibilityIdentifier(AccessibilityID.healthNutritionTargets)
+
                     HealthCheckInView(store: store)
-                    Button("Import Fitatu CSV") { showsFitatuImport = true }
-                        .accessibilityIdentifier(AccessibilityID.fitatuImportLink)
+
+                    toolsAndRecordsCard
                 }
                 .padding()
+                .frame(maxWidth: 560, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
+            .bioCanvasBackground()
             .refreshable { await store.reload() }
             .onChange(of: showsCheckIn) { _, isShowing in
                 if isShowing, store.hasSavedManualCheckIn {
@@ -80,6 +66,7 @@ struct HealthView: View {
                     HealthCheckInView(store: store)
                         .padding()
                 }
+                .bioCanvasBackground()
                 .navigationTitle("Daily Check-In")
                 .navigationBarTitleDisplayMode(.inline)
             }
@@ -114,19 +101,18 @@ struct HealthView: View {
     }
 
     private var deniedBanner: some View {
-        Text("Health access is limited. You can record daily check-ins manually below.")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .padding(12)
-            .bioCardChrome()
-            .accessibilityIdentifier(AccessibilityID.healthPermissionBanner)
+        BioStatusBanner(
+            message: "Health access is limited. You can record daily check-ins manually below.",
+            systemImage: "hand.raised.fill",
+            accent: BioColor.consistency
+        )
+        .accessibilityIdentifier(AccessibilityID.healthPermissionBanner)
     }
 
     private func statusBannerView(banner: String) -> some View {
-        VStack(spacing: 8) {
+        BioSurfaceCard(tint: BioColor.strength) {
             Text(banner)
                 .font(.callout)
-                .multilineTextAlignment(.center)
                 .accessibilityIdentifier(AccessibilityID.healthStatusBanner)
             if banner.contains("Retry") {
                 Button("Retry Sync") {
@@ -136,8 +122,5 @@ struct HealthView: View {
                 .accessibilityIdentifier(AccessibilityID.healthRetryButton)
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity)
-        .bioCardChrome()
     }
 }

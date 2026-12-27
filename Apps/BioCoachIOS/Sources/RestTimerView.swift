@@ -14,6 +14,8 @@ struct RestTimerView: View {
     let start: () -> Void
     let skip: () -> Void
     @State private var activityTask: Task<Void, Never>?
+    @Environment(\.bioSensorySafe) private var sensorySafe
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(timer: RestTimer?, start: @escaping () -> Void, skip: @escaping () -> Void) {
         self.timer = timer
@@ -24,23 +26,40 @@ struct RestTimerView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let remaining = timer?.remaining(at: context.date) ?? 0
-            VStack(spacing: 12) {
-                Text("Rest timer").font(.headline)
+            let total = max(timer?.duration ?? 90, 1)
+            let progress = min(max(remaining / total, 0), 1)
+            VStack(spacing: BioSpacing.sm) {
+                Text("Rest timer")
+                    .font(.headline)
                 ZStack {
-                    Gauge(value: Double(remaining), in: 0 ... 90) {
-                        Text("Rest")
-                    } currentValueLabel: {
-                        Text(
-                            Duration.seconds(remaining.rounded(.up))
-                                .formatted(.time(pattern: .minuteSecond))
+                    Circle()
+                        .stroke(
+                            BioColor.slateMist.opacity(0.22),
+                            style: StrokeStyle(lineWidth: 10, lineCap: .round)
                         )
-                    }
-                    .gaugeStyle(.accessoryCircular)
-                    .tint(BioColor.readiness)
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(
+                            BioColor.readiness,
+                            style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .animation(
+                            BioMotion.calm(sensorySafe: sensorySafe, reduceMotion: reduceMotion),
+                            value: progress
+                        )
+                    Text(
+                        Duration.seconds(remaining.rounded(.up))
+                            .formatted(.time(pattern: .minuteSecond))
+                    )
+                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .monospacedDigit()
                 }
-                .frame(width: 140, height: 140)
+                .padding(6)
+                .frame(width: 136, height: 136)
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(AccessibilityID.restRemaining)
-                HStack {
+                HStack(spacing: BioSpacing.sm) {
                     if timer == nil {
                         Button("Start", action: start)
                             .accessibilityIdentifier(AccessibilityID.restStart)
@@ -53,6 +72,8 @@ struct RestTimerView: View {
                 }
                 .buttonStyle(.bordered)
             }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, BioSpacing.xs)
         }
         .onChange(of: timer?.deadline, initial: true) { _, deadline in
             updateActivity(deadline: deadline)

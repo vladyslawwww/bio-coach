@@ -73,7 +73,8 @@ enum BioSpacing {
 
 enum BioRadius {
     static let chip: CGFloat = 12
-    static let card: CGFloat = 18
+    static let button: CGFloat = 14
+    static let card: CGFloat = 20
     static let hero: CGFloat = 24
 }
 
@@ -94,13 +95,88 @@ enum SensorySafePreference {
 }
 
 extension EnvironmentValues {
-    @Entry var bioSensorySafe: Bool = false
+    @Entry var bioSensorySafe = false
+}
+
+struct BioPrimaryButtonStyle: ButtonStyle {
+    let accent: Color
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.bioSensorySafe) private var sensorySafe
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(accent: Color = BioColor.strength) {
+        self.accent = accent
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        let activeFill = isEnabled ? accent : BioColor.slateMist.opacity(0.45)
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .padding(.horizontal, BioSpacing.md)
+            .background {
+                RoundedRectangle(cornerRadius: BioRadius.button, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [activeFill, activeFill.opacity(0.86)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+            }
+            .scaleEffect(
+                configuration.isPressed && !sensorySafe && !reduceMotion ? 0.98 : 1.0
+            )
+            .opacity(configuration.isPressed ? 0.92 : 1.0)
+            .animation(
+                BioMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion),
+                value: configuration.isPressed
+            )
+    }
+}
+
+struct BioSecondaryButtonStyle: ButtonStyle {
+    let accent: Color
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.bioSensorySafe) private var sensorySafe
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(accent: Color = BioColor.strength) {
+        self.accent = accent
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        let tint = isEnabled ? accent : BioColor.slateMist
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(tint)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .padding(.horizontal, BioSpacing.md)
+            .background {
+                RoundedRectangle(cornerRadius: BioRadius.button, style: .continuous)
+                    .fill(tint.opacity(0.10))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: BioRadius.button, style: .continuous)
+                    .strokeBorder(tint.opacity(0.28), lineWidth: 1)
+            }
+            .scaleEffect(
+                configuration.isPressed && !sensorySafe && !reduceMotion ? 0.985 : 1.0
+            )
+            .opacity(configuration.isPressed ? 0.88 : 1.0)
+            .animation(
+                BioMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion),
+                value: configuration.isPressed
+            )
+    }
 }
 
 private struct BioCardChromeModifier: ViewModifier {
     let radius: CGFloat
     let tint: Color?
     let sunken: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         let baseFill = sunken ? BioColor.surfaceSunken : BioColor.surfaceCard
@@ -111,17 +187,31 @@ private struct BioCardChromeModifier: ViewModifier {
                     .overlay {
                         if let tint {
                             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                                .fill(tint.opacity(0.06))
+                                .fill(
+                                    LinearGradient(
+                                        colors: [tint.opacity(0.08), tint.opacity(0.02)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
                         }
                     }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(
-                        tint?.opacity(0.24) ?? BioColor.strokeSubtle,
+                        tint?.opacity(0.22) ?? BioColor.strokeSubtle,
                         lineWidth: 0.75
                     )
             }
+            .shadow(
+                color: sunken
+                    ? .clear
+                    : Color.black.opacity(colorScheme == .dark ? 0.24 : 0.045),
+                radius: sunken ? 0 : 12,
+                x: 0,
+                y: sunken ? 0 : 4
+            )
     }
 }
 
@@ -144,7 +234,7 @@ extension View {
     ) -> some View {
         frame(width: size, height: size)
             .background(
-                RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
                     .fill(color.opacity(0.14))
             )
             .foregroundStyle(color)

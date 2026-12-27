@@ -36,26 +36,29 @@ struct BioMetricTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: BioSpacing.xs) {
-            HStack(spacing: BioSpacing.xs) {
+            HStack(alignment: .center, spacing: BioSpacing.xs) {
                 Image(systemName: systemImage)
                     .font(.caption.weight(.semibold))
                     .bioIconBadge(color: accent, size: 28)
                 Text(title)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(2)
             }
             Text(value)
                 .font(.system(.title3, design: .rounded, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(3)
                 .minimumScaleFactor(0.85)
             if let subtitle {
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(3)
             }
             if sparkline.count >= 2 {
                 Chart(sparkline) { point in

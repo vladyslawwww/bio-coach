@@ -18,17 +18,31 @@ struct CalendarPlanListRow: View {
             Text(plan.startDate, format: .dateTime)
             Text(planSubtitle).foregroundStyle(.secondary)
             overlapMessage
-        }
-        customCommitmentAction
-        overlapAction
-        minimumSessionAction
-        recoveryAction
-        Button("Move +30 min") {
-            Task { await planner.reschedule(plan, by: 1800) }
-        }
-        .accessibilityIdentifier("biocoach.customCommitment.reschedule")
-        Button("Delete plan", role: .destructive) { Task { await planner.delete(plan) } }
+            customCommitmentAction
+            overlapAction
+            minimumSessionAction
+            recoveryAction
+            Button("Move +30 min") {
+                Task { await planner.reschedule(plan, by: 1800) }
+            }
+            .accessibilityIdentifier("biocoach.customCommitment.reschedule")
+            Button("Delete plan", role: .destructive) {
+                Task { await planner.delete(plan) }
+            }
             .accessibilityIdentifier(AccessibilityID.calendarDelete)
+            .tint(planTint)
+        }
+        .padding(.horizontal, BioSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bioCardChrome(radius: BioRadius.card, tint: planTint)
+    }
+
+    private var planTint: Color {
+        switch plan.activityKind {
+        case .gym, .minimumViableSession: BioColor.strength
+        case .walk, .conditioning, .standingBreak: BioColor.longevity
+        case .custom: BioColor.readiness
+        }
     }
 
     @ViewBuilder

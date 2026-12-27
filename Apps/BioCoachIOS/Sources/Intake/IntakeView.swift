@@ -37,30 +37,39 @@ struct IntakeView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Text("Getting to know you")
-                        .font(.title2)
-                        .accessibilityIdentifier(AccessibilityID.intakeTitle)
-                }
-                if isOffline {
-                    Section {
-                        Label("Saved locally while offline", systemImage: "iphone.and.arrow.right.outward")
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier(AccessibilityID.intakeOfflineStatus)
+            ScrollView {
+                VStack(alignment: .leading, spacing: BioSpacing.lg) {
+                    BioHeroActionCard(
+                        eyebrow: "Starter week setup",
+                        title: "Getting to know you",
+                        subtitle: "A few choices help Bio-Coach build a realistic plan.",
+                        artwork: .onboardingWelcome
+                    ) {
+                        EmptyView()
                     }
-                }
-                if let unavailableInsightsMessage {
-                    Section {
-                        Label("Some insights are unavailable", systemImage: "info.circle")
-                            .font(.headline)
-                            .accessibilityIdentifier(AccessibilityID.intakeUnavailableInsights)
-                        Text(unavailableInsightsMessage)
-                            .foregroundStyle(.secondary)
+                    .accessibilityIdentifier(AccessibilityID.intakeTitle)
+                    if isOffline {
+                        BioStatusBanner(
+                            message: "Saved locally while offline",
+                            systemImage: "iphone.and.arrow.right.outward",
+                            accent: BioColor.longevity
+                        )
+                        .accessibilityIdentifier(AccessibilityID.intakeOfflineStatus)
                     }
+                    if let unavailableInsightsMessage {
+                        BioStatusBanner(
+                            message: "Some insights are unavailable: \(unavailableInsightsMessage)",
+                            systemImage: "info.circle",
+                            accent: BioColor.consistency
+                        )
+                        .accessibilityIdentifier(AccessibilityID.intakeUnavailableInsights)
+                    }
+                    currentStep
+                    IntakeAnswersSection(draft: draft, onEdit: edit)
                 }
-                currentStep
-                IntakeAnswersSection(draft: draft, onEdit: edit)
+                .frame(maxWidth: 560, alignment: .leading)
+                .padding()
+                .frame(maxWidth: .infinity)
             }
             .navigationTitle("Getting to know you")
             .onAppear(perform: prepareAnswer)

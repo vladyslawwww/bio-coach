@@ -35,6 +35,7 @@ targets:
     scheme: {}
     sources:
       - path: Apps/BioCoachIOS/Sources
+      - path: Apps/BioCoachIOS/Resources
       - path: Apps/BioCoachIOS/RestTimerShared
       - path: Apps/BioCoachIOS/WidgetShared
     settings:

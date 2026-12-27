@@ -96,7 +96,7 @@ struct WeeklyReviewSection: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        .bioCardChrome()
         .accessibilityIdentifier(AccessibilityID.weeklyReview)
         .onAppear {
             baselineSnapshots = snapshots

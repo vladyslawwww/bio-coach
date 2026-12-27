@@ -24,3 +24,4 @@ Skip ADRs for routine vertical slices, UI polish, bug fixes, test additions, or 
 | [ADR-0006](ADR-0006-zero-human-code-review-autonomous-pipeline.md) | Zero-human-code-review autonomous delivery and adversarial cross-model verification | Accepted |
 | [ADR-0007](ADR-0007-model-hierarchy-and-quota-routing.md) | Tiered model hierarchy, quota-aware routing, and automated fallback | Accepted |
 | [ADR-0008](ADR-0008-on-device-health-storage.md) | On-device health storage | Accepted |
+| [ADR-0009](ADR-0009-calm-kinetic-editorial-design-system.md) | Calm Kinetic Editorial design system and Layer 1 UI guards | Accepted |

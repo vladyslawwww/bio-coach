@@ -48,6 +48,8 @@
         "biocoach.root.strength",
         "biocoach.root.consistency",
         "biocoach.root.readiness",
+        "biocoach.settings.sensorySafeMode",
+        "biocoach.today.minimumViableSession",
         "biocoach.root.trainingLink",
         "biocoach.root.calendarLink",
         "biocoach.today.plannedActivity",

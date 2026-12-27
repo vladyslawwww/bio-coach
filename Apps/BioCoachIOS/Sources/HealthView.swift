@@ -118,7 +118,7 @@ struct HealthView: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .padding(12)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            .bioCardChrome()
             .accessibilityIdentifier(AccessibilityID.healthPermissionBanner)
     }
 
@@ -138,6 +138,6 @@ struct HealthView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        .bioCardChrome()
     }
 }

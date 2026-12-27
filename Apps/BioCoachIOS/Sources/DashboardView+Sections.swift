@@ -4,6 +4,45 @@ import BioCoachDomain
 import SwiftUI
 
 extension DashboardView {
+    var glanceTileGrid: some View {
+        LazyVGrid(
+            columns: [
+                GridItem(.flexible(), spacing: BioSpacing.sm),
+                GridItem(.flexible(), spacing: BioSpacing.sm),
+            ],
+            spacing: BioSpacing.sm
+        ) {
+            BioMetricTile(
+                title: "Hydration",
+                value: wellnessStore.snapshot.waterRoutine == nil ? "Not set" : "Routine ready",
+                subtitle: "Water",
+                systemImage: "drop.fill",
+                accent: BioColor.longevity
+            )
+            BioMetricTile(
+                title: "Supplements",
+                value: wellnessStore.snapshot.activeSupplementSchedule == nil ? "Not set" : "Routine ready",
+                subtitle: "Daily routine",
+                systemImage: "capsule.fill",
+                accent: BioColor.physique
+            )
+            BioMetricTile(
+                title: "Next plan",
+                value: todayPlans.first.map(\.activityKind.dashboardTitle) ?? "Open",
+                subtitle: todayPlans.first.map(todayPlanLabel),
+                systemImage: "calendar",
+                accent: BioColor.strength
+            )
+            BioMetricTile(
+                title: "Recovery",
+                value: recoveryActions.actions.isEmpty ? "Clear" : "Reminder",
+                subtitle: "Gentle nudge",
+                systemImage: "moon.zzz.fill",
+                accent: BioColor.readiness
+            )
+        }
+    }
+
     var wellnessQuickActions: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Water & supplements").font(.headline)
@@ -34,7 +73,7 @@ extension DashboardView {
             }
         }
         .padding()
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        .bioCardChrome()
     }
 
     var shouldAskLowEnergyQuestion: Bool {
@@ -68,7 +107,7 @@ extension DashboardView {
             .accessibilityIdentifier(AccessibilityID.todayKeepTrainingPlan)
         }
         .padding()
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        .bioCardChrome()
     }
 
     func todayPlanLabel(_ plan: PlannedActivityBlock) -> String {

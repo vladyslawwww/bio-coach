@@ -219,3 +219,27 @@ custom_rules:
     regex: "Color\\(\\s*red:"
     message: "Follow Apple HIG: use semantic SwiftUI colors (.primary, .secondary, .tint, system colors) so Dark Mode and High Contrast work automatically."
     severity: error
+
+  no_raw_quaternary_card_chrome:
+    name: "Use BioCoachDesignSystem cards instead of raw .quaternary backgrounds"
+    included: "Apps/.*/Sources/.*\\.swift$"
+    excluded: "Apps/.*/Sources/DesignSystem/.*"
+    regex: "\\.background\\(\\s*\\.quaternary"
+    message: "Use BioSurfaceCard or .bioCardChrome() from DesignSystem instead of raw .quaternary backgrounds."
+    severity: error
+
+  no_system_gray_literals_in_apps:
+    name: "Use BioColor Asset Catalog surface tokens instead of Color(.systemGray*)"
+    included: "Apps/.*/Sources/.*\\.swift$"
+    excluded: "Apps/.*/Sources/DesignSystem/.*"
+    regex: "Color\\(\\.systemGray"
+    message: "Use BioColor tokens from DesignTokens.xcassets instead of raw Color(.systemGray*)."
+    severity: error
+
+  no_adhoc_rounded_rectangle_chrome:
+    name: "Use BioCoachDesignSystem card modifiers instead of ad-hoc RoundedRectangle chrome"
+    included: "Apps/.*/Sources/.*\\.swift$"
+    excluded: "Apps/.*/Sources/DesignSystem/.*"
+    regex: "RoundedRectangle\\(cornerRadius:"
+    message: "Use BioSurfaceCard, BioHeroActionCard, or .bioCardChrome() from DesignSystem instead of ad-hoc RoundedRectangle(cornerRadius:) chrome."
+    severity: error

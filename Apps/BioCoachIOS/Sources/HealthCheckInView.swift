@@ -17,7 +17,7 @@ struct HealthCheckInView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        .bioCardChrome()
     }
 
     @ViewBuilder

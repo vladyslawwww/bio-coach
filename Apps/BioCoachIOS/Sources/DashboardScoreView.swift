@@ -7,49 +7,64 @@ struct DashboardScoreView: View {
     let inspect: () -> Void
 
     var body: some View {
-        if let scores {
+        VStack(alignment: .leading, spacing: BioSpacing.sm) {
             if showsSampleData {
                 Text("Sample data")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            summary(scores)
-        } else {
-            Text("No health and training history yet")
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier(AccessibilityID.overallScore)
-        }
-    }
-
-    private func summary(_ scores: CoachPillarScores) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Overall Score: \(scores.overall)")
-                .font(.title2.bold())
-                .accessibilityIdentifier(AccessibilityID.overallScore)
-            scoreGauge("Physique", value: scores.physique)
-                .accessibilityIdentifier(AccessibilityID.physique)
-            scoreGauge("Longevity", value: scores.longevity)
-                .accessibilityIdentifier(AccessibilityID.longevity)
-            scoreGauge("Strength", value: scores.strength)
-                .accessibilityIdentifier(AccessibilityID.strength)
-            scoreGauge("Consistency", value: scores.consistency)
-                .accessibilityIdentifier(AccessibilityID.consistency)
-            scoreGauge("Readiness & Mind", value: scores.readiness)
-                .accessibilityIdentifier(AccessibilityID.readiness)
+            HStack {
+                Text("Five pillars")
+                    .font(.headline)
+                Spacer()
+                if let scores {
+                    Text("Overall \(scores.overall)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(BioColor.strength)
+                }
+            }
+            BioPillarRingStrip(items: ringItems, onSelect: { _ in inspect() })
+            if scores == nil {
+                Text("No health and training history yet")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             Button("Inspect Data", action: inspect)
                 .accessibilityIdentifier(AccessibilityID.inspectButton)
         }
-        .padding()
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
+        .padding(BioSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bioCardChrome()
+        .accessibilityIdentifier(AccessibilityID.overallScore)
     }
 
-    private func scoreGauge(_ title: LocalizedStringKey, value: Int) -> some View {
-        Gauge(value: Double(value), in: 0 ... 100) {
-            Text(title)
-        } currentValueLabel: {
-            Text(value, format: .number)
-        }
-        .gaugeStyle(.accessoryLinearCapacity)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    private var ringItems: [BioPillarScoreItem] {
+        [
+            BioPillarScoreItem(
+                pillar: .physique,
+                score: scores?.physique,
+                accessibilityIdentifier: AccessibilityID.physique
+            ),
+            BioPillarScoreItem(
+                pillar: .longevity,
+                score: scores?.longevity,
+                accessibilityIdentifier: AccessibilityID.longevity
+            ),
+            BioPillarScoreItem(
+                pillar: .strength,
+                score: scores?.strength,
+                accessibilityIdentifier: AccessibilityID.strength
+            ),
+            BioPillarScoreItem(
+                pillar: .consistency,
+                score: scores?.consistency,
+                accessibilityIdentifier: AccessibilityID.consistency
+            ),
+            BioPillarScoreItem(
+                pillar: .readiness,
+                score: scores?.readiness,
+                accessibilityIdentifier: AccessibilityID.readiness
+            ),
+        ]
     }
 }

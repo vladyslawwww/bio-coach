@@ -23,6 +23,10 @@ struct DashboardView: View {
 
     @State var activeSheet: DashboardSheet?
     @State var lowEnergyQuestionAnswered = false
+    @State var weeklyReviewExpanded = false
+    @State var coachingExpanded = false
+    @State var planChangesExpanded = false
+    @AppStorage(SensorySafePreference.storageKey) var sensorySafeMode = false
     @EnvironmentObject var trialController: CoachingTrialController
 
     enum DashboardSheet: String, Identifiable {
@@ -38,32 +42,79 @@ struct DashboardView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("Bio-Coach")
-                        .font(.largeTitle.bold())
-                        .accessibilityIdentifier(AccessibilityID.rootTitle)
-                    if let banner = scenario.bannerMessage {
-                        Text(banner)
-                            .font(.callout)
-                            .padding(12)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-                            .accessibilityIdentifier(AccessibilityID.statusBanner)
+                VStack(alignment: .leading, spacing: BioSpacing.lg) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Good to see you")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Text("Today")
+                                .font(.largeTitle.bold())
+                        }
+                        Spacer()
+                        Toggle(isOn: $sensorySafeMode) {
+                            Image(systemName: sensorySafeMode ? "leaf.fill" : "leaf")
+                                .foregroundStyle(BioColor.longevity)
+                        }
+                        .toggleStyle(.button)
+                        .buttonBorderShape(.circle)
+                        .accessibilityLabel("Sensory Safe Mode")
+                        .accessibilityIdentifier("biocoach.settings.sensorySafeMode")
                     }
-                    actionControls
+                    .accessibilityIdentifier(AccessibilityID.rootTitle)
+                    if let banner = scenario.bannerMessage {
+                        BioStatusBanner(
+                            message: banner,
+                            systemImage: "info.circle.fill",
+                            accent: BioColor.strength
+                        )
+                        .accessibilityIdentifier(AccessibilityID.statusBanner)
+                    }
+                    BioHeroActionCard(
+                        eyebrow: hasSavedCheckIn ? "Checked in" : "Daily momentum",
+                        title: hasSavedCheckIn ? "Your check-in is saved" : "Start with one small win",
+                        subtitle: hasSavedCheckIn
+                            ? "You can edit today’s check-in whenever you need."
+                            : "A quick check-in takes less than a minute.",
+                        artwork: .morningFocus
+                    ) {
+                        VStack(alignment: .leading, spacing: BioSpacing.sm) {
+                            actionControls
+                            Button {
+                                selectedTab = 2
+                            } label: {
+                                Label("Open Minimum Viable Session", systemImage: "bolt.heart.fill")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("biocoach.today.minimumViableSession")
+                        }
+                    }
                     if shouldAskLowEnergyQuestion {
                         lowEnergyQuestion
                     }
-                    wellnessQuickActions
                     RecoveryReminderActionsSection(presentation: recoveryActions)
-                    WeeklyReviewSection(
-                        snapshots: snapshots,
-                        plans: activityPlans,
-                        planChanges: planChanges,
-                        matches: activityMatches,
-                        starterWeek: starterWeek
-                    ) { selectedTab = 3 }
+                    DashboardScoreView(scores: scores, showsSampleData: scenario != .empty) {
+                        activeSheet = .insights
+                    }
+                    glanceTileGrid
+                    BioDisclosureCard(
+                        title: "Weekly review",
+                        subtitle: "Patterns and the next useful adjustment",
+                        systemImage: "calendar.badge.clock",
+                        accent: BioColor.strength,
+                        isExpanded: $weeklyReviewExpanded
+                    ) {
+                        WeeklyReviewSection(
+                            snapshots: snapshots,
+                            plans: activityPlans,
+                            planChanges: planChanges,
+                            matches: activityMatches,
+                            starterWeek: starterWeek
+                        ) { selectedTab = 3 }
+                    }
                     if !todayPlans.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: BioSpacing.sm) {
                             Text("Today's plan").font(.headline)
                             ForEach(todayPlans) { plan in
                                 todayPlanText(plan)
@@ -71,17 +122,21 @@ struct DashboardView: View {
                             Button("View plan") { selectedTab = 3 }
                                 .accessibilityIdentifier(AccessibilityID.todayOpenPlan)
                         }
-                        .padding()
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
                     }
                     if !planChanges.isEmpty {
-                        ActivityPlanChangeSummary(
-                            changes: planChanges,
-                            canUndoLatest: canUndoPlanChange,
-                            onUndo: onUndoPlanChange
-                        )
-                        .padding()
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                        BioDisclosureCard(
+                            title: "Plan changes",
+                            subtitle: "Review what changed and undo if needed",
+                            systemImage: "arrow.uturn.backward",
+                            accent: BioColor.consistency,
+                            isExpanded: $planChangesExpanded
+                        ) {
+                            ActivityPlanChangeSummary(
+                                changes: planChanges,
+                                canUndoLatest: canUndoPlanChange,
+                                onUndo: onUndoPlanChange
+                            )
+                        }
                     }
                     if let starterWeek {
                         StarterWeekSection(week: starterWeek) { selectedTab = 2 }
@@ -92,13 +147,18 @@ struct DashboardView: View {
                         .accessibilityIdentifier(AccessibilityID.calendarLink)
                     Button("Daily Coach") { activeSheet = .coach }
                         .accessibilityIdentifier(AccessibilityID.coachButton)
-                    CoachingTrialPanel(
-                        controller: trialController,
-                        findings: findings,
-                        weekdayOverride: scenario == .midweekPattern ? 4 : nil
-                    )
-                    DashboardScoreView(scores: scores, showsSampleData: scenario != .empty) {
-                        activeSheet = .insights
+                    BioDisclosureCard(
+                        title: "Coaching trial",
+                        subtitle: "Try a focused prompt without clutter",
+                        systemImage: "sparkles",
+                        accent: BioColor.readiness,
+                        isExpanded: $coachingExpanded
+                    ) {
+                        CoachingTrialPanel(
+                            controller: trialController,
+                            findings: findings,
+                            weekdayOverride: scenario == .midweekPattern ? 4 : nil
+                        )
                     }
                 }
                 .frame(maxWidth: 560, alignment: .leading)

@@ -84,7 +84,8 @@ public extension TrainingSessionCoordinator {
 extension TrainingSessionCoordinator {}
 
 extension TrainingSessionCoordinator {
-    func persistCurrentPlan(lastSessionID: UUID?) async {
+    @discardableResult
+    func persistCurrentPlan(lastSessionID: UUID?) async -> Bool {
         let snapshot = TrainingPlanSnapshot(
             lastSessionID: lastSessionID,
             historyRevision: TrainingHistoryRevision.make(for: state.history),
@@ -99,8 +100,10 @@ extension TrainingSessionCoordinator {
         )
         do {
             try await planRepository.save(snapshot)
+            return true
         } catch {
             logger.error("Training plan save failed: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 

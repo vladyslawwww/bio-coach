@@ -83,10 +83,13 @@ extension TrainingSessionStore {
         }
         var preferences = state.venuePreferences
         preferences.exerciseLibrary = library.exercises
+        guard await coordinator.updateVenuePreferences(preferences) else {
+            state.refreshNotice = "This exercise could not be saved. Try again."
+            return false
+        }
         if selectsForWorkout {
             applyExerciseToDraft(persisted)
         }
-        await coordinator.updateVenuePreferences(preferences)
         return true
     }
 

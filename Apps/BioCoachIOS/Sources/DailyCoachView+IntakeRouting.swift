@@ -7,6 +7,7 @@ extension DailyCoachView {
         guard !isSendingIntake else { return }
         let message = intakeMessage.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty else { return }
+        let draftRevision = intakeDraftRevision
         isSendingIntake = true
         defer { isSendingIntake = false }
         let messageID = pendingIntakeMessageID ?? UUID()
@@ -28,16 +29,17 @@ extension DailyCoachView {
                 parsed,
                 labels: savedLabels,
                 messageID: messageID,
-                message: message
+                message: message,
+                draftRevision: draftRevision
             )
             guard saved else { return }
         }
         if savedLabels.isEmpty {
-            intakeMessage = ""
+            clearDraftIfUnchanged(revision: draftRevision)
             pendingIntakeMessageID = nil
         }
         if parsed.dateNeedsClarification {
-            intakeMessage = ""
+            clearDraftIfUnchanged(revision: draftRevision)
         }
         updateClarificationState(parsed, originalMessage: message)
     }

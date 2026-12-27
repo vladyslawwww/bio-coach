@@ -11,9 +11,11 @@ import Testing
 @MainActor
 @Suite("Sleep wind-down calendar integration")
 struct SleepWindDownIntegrationTests {
-    @Test("AC-1 (#57): protectWindDown avoids selected meetings, stays in future, preserves workout, undoes")
+    @Test("AC-1 (#57): protectWindDown avoids selected meetings, skips past free slot, preserves workout")
     func protectWindDownAvoidsMeetingsStaysInFutureAndUndoes() async throws {
         let dayStart = Date(timeIntervalSince1970: 1_800_000_000)
+        // Lookback starts at +10:00, now is +10:30 (leaving 10:00..10:30 free in the past!),
+        // and meeting occupies +11:00..+12:00.
         let now = dayStart.addingTimeInterval(10.5 * 3600)
         let windDown = DateInterval(start: dayStart.addingTimeInterval(22 * 3600), duration: 1800)
         let fixture = makeFixture(dayStart: dayStart, now: now, windDown: windDown)
@@ -41,28 +43,57 @@ struct SleepWindDownIntegrationTests {
         #expect(restored.first(where: { $0.id == fixture.walk.id }) == fixture.walk)
     }
 
-    @Test("AC-1 (#57): nextWindDownInterval targets upcoming evening for post-midnight or stale sleep")
-    func nextWindDownIntervalTargetsUpcomingEvening() {
+    @Test("AC-1 (#57): empty calendar selection never reads unselected calendars")
+    func emptyCalendarSelectionSkipsBusyWindowRead() async throws {
+        let dayStart = Date(timeIntervalSince1970: 1_800_000_000)
+        let now = dayStart.addingTimeInterval(10.5 * 3600)
+        let windDown = DateInterval(start: dayStart.addingTimeInterval(22 * 3600), duration: 1800)
+        let fixture = makeFixture(dayStart: dayStart, now: now, windDown: windDown, failBusyReads: true)
+        await fixture.planner.load()
+        fixture.planner.selected = []
+
+        let shortNight = SleepRecord(durationHours: 5.5, bedtimeHour24: 22.5)
+        await fixture.planner.protectWindDown(sleep: shortNight, during: windDown)
+
+        let updated = try await fixture.repository.fetchAll()
+        let movedWalk = try #require(updated.first(where: { $0.id == fixture.walk.id }))
+        #expect(movedWalk.startDate >= now)
+        #expect(movedWalk.endDate <= windDown.start)
+    }
+
+    @Test("AC-1 (#57): nextWindDownInterval preserves 22:30 wall-clock across Warsaw DST transitions")
+    func nextWindDownIntervalPreservesWallClockAcrossDST() throws {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
-        let dayStart = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
-        let lateEvening = dayStart.addingTimeInterval(23 * 3600)
-        let postMidnightSleep = SleepRecord(durationHours: 5.5, bedtimeHour24: 24.5)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Warsaw"))
+        let sleep = SleepRecord(durationHours: 5.5, bedtimeHour24: 24.5)
 
-        let morningInterval = SleepWindDownPlanner.nextWindDownInterval(
-            for: postMidnightSleep,
-            referenceDate: dayStart.addingTimeInterval(9 * 3600),
-            calendar: calendar
-        )
-        let afterWindDownInterval = SleepWindDownPlanner.nextWindDownInterval(
-            for: postMidnightSleep,
-            referenceDate: lateEvening,
-            calendar: calendar
-        )
+        let springMorning = try #require(calendar.date(from: DateComponents(
+            year: 2026, month: 3, day: 29, hour: 9, minute: 0
+        )))
+        let fallMorning = try #require(calendar.date(from: DateComponents(
+            year: 2026, month: 10, day: 25, hour: 9, minute: 0
+        )))
+        let lateEvening = try #require(calendar.date(from: DateComponents(
+            year: 2026, month: 10, day: 25, hour: 23, minute: 0
+        )))
 
-        #expect(morningInterval.start == dayStart.addingTimeInterval(22.5 * 3600))
-        #expect(afterWindDownInterval.start == dayStart.addingTimeInterval((24 + 22.5) * 3600))
-        #expect(afterWindDownInterval.start > lateEvening)
+        let springStart = SleepWindDownPlanner.nextWindDownInterval(
+            for: sleep, referenceDate: springMorning, calendar: calendar
+        ).start
+        let fallStart = SleepWindDownPlanner.nextWindDownInterval(
+            for: sleep, referenceDate: fallMorning, calendar: calendar
+        ).start
+        let nextDayStart = SleepWindDownPlanner.nextWindDownInterval(
+            for: sleep, referenceDate: lateEvening, calendar: calendar
+        ).start
+
+        let springParts = calendar.dateComponents([.day, .hour, .minute], from: springStart)
+        let fallParts = calendar.dateComponents([.day, .hour, .minute], from: fallStart)
+        let nextParts = calendar.dateComponents([.day, .hour, .minute], from: nextDayStart)
+
+        #expect(springParts.day == 29 && springParts.hour == 22 && springParts.minute == 30)
+        #expect(fallParts.day == 25 && fallParts.hour == 22 && fallParts.minute == 30)
+        #expect(nextParts.day == 26 && nextParts.hour == 22 && nextParts.minute == 30)
     }
 
     private struct WindDownFixture {
@@ -73,14 +104,19 @@ struct SleepWindDownIntegrationTests {
         let meeting: CalendarBusyWindow
     }
 
-    private func makeFixture(dayStart: Date, now: Date, windDown: DateInterval) -> WindDownFixture {
+    private func makeFixture(
+        dayStart: Date,
+        now: Date,
+        windDown: DateInterval,
+        failBusyReads: Bool = false
+    ) -> WindDownFixture {
         let walk = PlannedActivityBlock(
             id: UUID(uuid: (57, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)),
             activityKind: .walk,
             startDate: windDown.start.addingTimeInterval(300),
             endDate: windDown.start.addingTimeInterval(1200),
-            calendarEventId: "evt-walk-57",
-            targetCalendarId: "cal-work",
+            calendarEventId: failBusyReads ? nil : "evt-walk-57",
+            targetCalendarId: failBusyReads ? nil : "cal-work",
             createdAt: dayStart
         )
         let gym = PlannedActivityBlock(
@@ -96,15 +132,16 @@ struct SleepWindDownIntegrationTests {
             id: "meeting-57",
             calendarId: "cal-work",
             title: "Team Sync",
-            startDate: dayStart.addingTimeInterval(10 * 3600),
-            endDate: dayStart.addingTimeInterval(11.5 * 3600)
+            startDate: dayStart.addingTimeInterval(11 * 3600),
+            endDate: dayStart.addingTimeInterval(12 * 3600)
         )
         let repository = ActivityPlanRepository(file: nil, initialPlans: [walk, gym])
         let source = InMemoryCalendarDataSource(
             status: .authorized,
             calendars: [CalendarSourceInfo(id: "cal-work", title: "Work")],
             busyWindows: [meeting],
-            ownedPlans: [walk, gym]
+            ownedPlans: [walk, gym],
+            shouldThrowError: failBusyReads
         )
         return WindDownFixture(
             planner: CalendarPlanner(repository: repository, source: source, now: { now }),

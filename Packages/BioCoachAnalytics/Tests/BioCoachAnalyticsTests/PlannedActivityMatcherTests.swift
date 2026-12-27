@@ -101,6 +101,28 @@ struct PlannedActivityMatcherTests {
         )
     }
 
+    @Test("AC-1 (#62): imported walk starting at exact plan start boundary matches")
+    func matchesWalkAtExactStartBoundary() {
+        let walkPlan = PlannedActivityBlock(
+            id: identifier("00000000-0000-0000-0000-%012d", 91),
+            activityKind: .walk,
+            startDate: date(1),
+            endDate: date(2)
+        )
+        let exactStartWalk = ImportedActivity(
+            id: identifier("10000000-0000-0000-0000-%012d", 91),
+            activityKind: .walk,
+            startedAt: walkPlan.startDate,
+            durationMinutes: walkPlan.durationMinutes,
+            source: .appleHealth
+        )
+
+        let matches = PlannedActivityMatcher().resolve(plans: [walkPlan], activities: [exactStartWalk])
+
+        #expect(matches.count == 1)
+        #expect(matches.first?.outcome == ActivityMatchOutcome.matched(planID: walkPlan.id))
+    }
+
     private func identifier(_ format: String, _ value: Int) -> UUID {
         UUID(uuidString: String(format: format, value)) ?? UUID(uuid: (
             0,

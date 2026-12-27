@@ -39,12 +39,7 @@ extension WeeklyReviewSection {
     }
 
     var adherence: PlanAdherence {
-        let preservedMatches = matches.filter { match in
-            if case .matched = match.outcome {
-                return true
-            }
-            return match.wasCorrected
-        }
+        let preservedMatches = matches.filter(\.wasCorrected)
         let resolvedMatches = PlannedActivityMatcher().resolve(
             plans: thisWeekPlans,
             activities: weekSnapshots.flatMap(\.importedActivities),

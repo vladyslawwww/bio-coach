@@ -12,6 +12,7 @@ struct DailyCoachView: View {
     @State var modelStatus: String?
     @State var isGenerating = false
     @State var intakeMessage = ""
+    @State var intakeDraftRevision = 0
     @State var intakeReplies: [String] = []
     @State var canUndoIntake = false
     @State var isSendingIntake = false

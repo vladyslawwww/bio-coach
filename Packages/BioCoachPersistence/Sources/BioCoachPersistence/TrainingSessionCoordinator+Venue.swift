@@ -113,8 +113,11 @@ public extension TrainingSessionCoordinator {
         await persistCurrentPlan(lastSessionID: state.history.last?.id)
     }
 
-    func updateVenuePreferences(_ preferences: TrainingVenuePreferences) async {
-        guard !state.isSaving, !state.isLoading else { return }
+    @discardableResult
+    func updateVenuePreferences(_ preferences: TrainingVenuePreferences) async -> Bool {
+        guard !state.isSaving, !state.isLoading else { return false }
+        let previousPreferences = state.venuePreferences
+        let previousMonthlyFee = state.monthlyFee
         state.venuePreferences = preferences
         if
             let membership = preferences.memberships
@@ -122,7 +125,12 @@ public extension TrainingSessionCoordinator {
         {
             state.monthlyFee = membership.monthlyFee
         }
-        await persistCurrentPlan(lastSessionID: state.history.last?.id)
+        guard await persistCurrentPlan(lastSessionID: state.history.last?.id) else {
+            state.venuePreferences = previousPreferences
+            state.monthlyFee = previousMonthlyFee
+            return false
+        }
+        return true
     }
 }
 

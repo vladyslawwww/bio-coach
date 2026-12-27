@@ -34,11 +34,23 @@ public struct SleepWindDownPlanner: Sendable {
     ) -> DateInterval {
         let dayStart = calendar.startOfDay(for: referenceDate)
         let targetHour = sleep.bedtimeHour24 >= 24 ? 22.5 : sleep.bedtimeHour24
-        var start = dayStart.addingTimeInterval(targetHour * 3600)
+        let wholeHour = Int(targetHour.rounded(.towardZero))
+        let minutes = Int(((targetHour - Double(wholeHour)) * 60).rounded())
+        var start = calendar.date(
+            bySettingHour: wholeHour,
+            minute: minutes,
+            second: 0,
+            of: dayStart
+        ) ?? dayStart.addingTimeInterval(targetHour * 3600)
         if start <= referenceDate {
             let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart)
                 ?? dayStart.addingTimeInterval(86400)
-            start = nextDay.addingTimeInterval(targetHour * 3600)
+            start = calendar.date(
+                bySettingHour: wholeHour,
+                minute: minutes,
+                second: 0,
+                of: nextDay
+            ) ?? nextDay.addingTimeInterval(targetHour * 3600)
         }
         return DateInterval(start: start, duration: 1800)
     }

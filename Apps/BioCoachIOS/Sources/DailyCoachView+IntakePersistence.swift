@@ -7,7 +7,8 @@ extension DailyCoachView {
         _ parsed: CoachIntakeParseResult,
         labels: [String],
         messageID: UUID,
-        message: String
+        message: String,
+        draftRevision: Int
     ) async -> Bool {
         guard let result = await wellnessStore.logCoachReport(
             messageID: messageID,
@@ -16,16 +17,14 @@ extension DailyCoachView {
             supplementScheduleID: parsed.supplementScheduleID,
             at: parsed.loggedAt
         ) else {
-            if intakeMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if intakeDraftRevision == draftRevision {
                 intakeMessage = message
             }
             intakeReplies.append("I couldn't save that report. Please try again.")
             return false
         }
         pendingIntakeMessageID = nil
-        if intakeMessage.trimmingCharacters(in: .whitespacesAndNewlines) == message {
-            intakeMessage = ""
-        }
+        clearDraftIfUnchanged(revision: draftRevision)
         if result.wasAlreadyProcessed {
             canUndoIntake = !result.waterLogs.isEmpty || !result.supplementLogs.isEmpty
             let undoCopy = canUndoIntake ? " You can undo these entries." : ""
@@ -35,6 +34,12 @@ extension DailyCoachView {
             intakeReplies.append("Saved \(labels.joined(separator: " and ")). You can undo these entries.")
         }
         return true
+    }
+
+    func clearDraftIfUnchanged(revision: Int) {
+        if intakeDraftRevision == revision {
+            intakeMessage = ""
+        }
     }
 
     func handleUnsupportedMessage() {

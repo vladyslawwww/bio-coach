@@ -8,6 +8,7 @@ extension DailyCoachView {
                 .foregroundStyle(.secondary)
             TextField("For example: 2 bottles and Creatine", text: $intakeMessage, axis: .vertical)
                 .lineLimit(1 ... 3)
+                .onChange(of: intakeMessage) { intakeDraftRevision += 1 }
                 .accessibilityIdentifier(AccessibilityID.coachIntakeMessage)
             Button("Send") { Task { await sendIntakeMessage() } }
                 .disabled(

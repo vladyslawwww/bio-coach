@@ -181,6 +181,7 @@ struct PublicDirectoryReaderTests {
             "127.0.0.1",
             "169.254.1.2",
             "192.168.1.4",
+            "203.0.113.10",
             "::1",
             "fd00::1",
             "fe80::1",
@@ -199,6 +200,19 @@ struct PublicDirectoryReaderTests {
             }
             #expect(await transport.lastRequestedURL() == nil)
         }
+
+        let public203Reader = PublicMembershipDirectoryReader(
+            resolver: FixturePublicHostResolver(addresses: ["203.1.2.3"]),
+            transport: FixtureDirectoryTransport(.html(
+                "<h1>North Gym</h1><p>Pass is accepted at North Gym locations.</p>"
+            ))
+        )
+        let allowed = try await public203Reader.read(
+            directoryURL: url,
+            venueName: "North Gym",
+            membershipName: "Pass"
+        )
+        #expect(allowed.eligibility == .eligible)
     }
 
     private func makeReader(_ html: String, finalURL: URL? = nil) -> PublicMembershipDirectoryReader {

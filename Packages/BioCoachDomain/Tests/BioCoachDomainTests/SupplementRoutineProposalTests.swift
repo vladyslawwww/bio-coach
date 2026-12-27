@@ -22,7 +22,7 @@ struct SupplementRoutineProposalTests {
                 scheduleName: schedule.name,
                 amount: schedule.amount,
                 unit: schedule.unit,
-                loggedAt: date(day: day, hour: 10, calendar: calendar)
+                loggedAt: date(day: day, hour: 10, minute: 30, calendar: calendar)
             )
         }
 
@@ -33,7 +33,7 @@ struct SupplementRoutineProposalTests {
             calendar: calendar
         )
 
-        #expect(proposal?.proposedSchedule.scheduledMinuteOfDay == 10 * 60)
+        #expect(proposal?.proposedSchedule.scheduledMinuteOfDay == 10 * 60 + 30)
         #expect(proposal?.currentScheduleID == schedule.id)
         #expect(proposal?.evidenceLogIDs == logs.map(\.id))
         #expect(proposal?.reason.contains("logs") == true)
@@ -99,7 +99,13 @@ struct SupplementRoutineProposalTests {
         ) == nil)
     }
 
-    private func date(day: Int, hour: Int, calendar: Calendar) -> Date {
-        calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour)) ?? .distantPast
+    private func date(day: Int, hour: Int, minute: Int = 0, calendar: Calendar) -> Date {
+        calendar.date(from: DateComponents(
+            year: 2026,
+            month: 3,
+            day: day,
+            hour: hour,
+            minute: minute
+        )) ?? .distantPast
     }
 }

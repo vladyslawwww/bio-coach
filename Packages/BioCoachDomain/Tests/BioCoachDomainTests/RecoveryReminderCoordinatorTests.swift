@@ -192,6 +192,28 @@ struct RecoveryReminderCoordinatorTests {
         #expect(try await harness.coordinator.reconcile(request(actions: actions, now: now + 180)) != nil)
     }
 
+    @Test("AC-1 (#61): snoozed reminder whose usefulness ends exactly at fireDate is dropped")
+    func dropsActionExpiringExactlyAtSnoozedFireDate() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let snoozedUntil = now.addingTimeInterval(1800)
+        let action = try RecoveryReminderAction(
+            id: "boundary-action",
+            title: "Log check-in",
+            priority: 1,
+            usefulUntil: snoozedUntil
+        )
+
+        let schedule = RecoveryReminderPolicy.schedule(
+            actions: [action],
+            now: now,
+            quietHours: nil,
+            snoozedUntil: snoozedUntil,
+            calendar: Calendar(identifier: .gregorian)
+        )
+
+        #expect(schedule == nil)
+    }
+
     private func makeActions(now: Date) throws
         -> (all: [RecoveryReminderAction], evidence: RecoveryReminderAction)
     {

@@ -122,6 +122,28 @@ struct ExerciseDemoVerifierTests {
 
         #expect(result == nil)
     }
+
+    @Test("AC-4: accepts an exact 120-character verified source name")
+    func acceptsSourceNameAtExactMaxLength() async {
+        let maxLengthSource = String(repeating: "A", count: 120)
+        let transport = DemoMetadataFixtureTransport(responses: [
+            "abcdefghijk": #"{"title":"Single-arm band row","author_name":"\#(maxLengthSource)"}"#,
+        ])
+        let verifier = YouTubeExerciseDemoVerifier(transport: transport)
+        let candidate = ExerciseDemoCandidate(
+            exerciseName: "Single-arm band row",
+            youtubeURL: "https://youtu.be/abcdefghijk",
+            source: maxLengthSource
+        )
+
+        let result = await verifier.verifiedDemoURL(
+            for: "single-arm-band-row",
+            candidates: [candidate],
+            preferredSources: [maxLengthSource]
+        )
+
+        #expect(result == "https://www.youtube.com/watch?v=abcdefghijk")
+    }
 }
 
 private actor DemoMetadataFixtureTransport: YouTubeMetadataHTTPTransport {

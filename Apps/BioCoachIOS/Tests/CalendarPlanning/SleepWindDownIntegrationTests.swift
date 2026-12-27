@@ -15,7 +15,7 @@ struct SleepWindDownIntegrationTests {
     func protectWindDownAvoidsMeetingsStaysInFutureAndUndoes() async throws {
         let dayStart = Date(timeIntervalSince1970: 1_800_000_000)
         // Lookback starts at +10:00, now is +10:30 (leaving 10:00..10:30 free in the past!),
-        // and meeting occupies +11:00..+12:00.
+        // and meeting occupies +10:30..+11:30 so ignoring meetings would place the walk at 10:30.
         let now = dayStart.addingTimeInterval(10.5 * 3600)
         let windDown = DateInterval(start: dayStart.addingTimeInterval(22 * 3600), duration: 1800)
         let fixture = makeFixture(dayStart: dayStart, now: now, windDown: windDown)
@@ -94,6 +94,13 @@ struct SleepWindDownIntegrationTests {
         #expect(springParts.day == 29 && springParts.hour == 22 && springParts.minute == 30)
         #expect(fallParts.day == 25 && fallParts.hour == 22 && fallParts.minute == 30)
         #expect(nextParts.day == 26 && nextParts.hour == 22 && nextParts.minute == 30)
+
+        let carrySleep = SleepRecord(durationHours: 5.5, bedtimeHour24: 22.999)
+        let carryStart = SleepWindDownPlanner.nextWindDownInterval(
+            for: carrySleep, referenceDate: springMorning, calendar: calendar
+        ).start
+        let carryParts = calendar.dateComponents([.day, .hour, .minute], from: carryStart)
+        #expect(carryParts.day == 29 && carryParts.hour == 23 && carryParts.minute == 0)
     }
 
     private struct WindDownFixture {
@@ -132,8 +139,8 @@ struct SleepWindDownIntegrationTests {
             id: "meeting-57",
             calendarId: "cal-work",
             title: "Team Sync",
-            startDate: dayStart.addingTimeInterval(11 * 3600),
-            endDate: dayStart.addingTimeInterval(12 * 3600)
+            startDate: dayStart.addingTimeInterval(10.5 * 3600),
+            endDate: dayStart.addingTimeInterval(11.5 * 3600)
         )
         let repository = ActivityPlanRepository(file: nil, initialPlans: [walk, gym])
         let source = InMemoryCalendarDataSource(

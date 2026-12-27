@@ -136,4 +136,77 @@ struct GymMachineCoordinatorTests {
         #expect(savedMachine == machineProfile)
         try FileManager.default.removeItem(at: directory)
     }
+
+    @Test("AC-1 (#67): venue preference saves serialize so failures never revert newer writes")
+    func serializesVenuePreferenceSaves() async {
+        let planRepository = SuspendingTrainingPlanRepository()
+        let coordinator = TrainingSessionCoordinator(
+            repository: InMemoryWorkoutSessionRepository(),
+            planRepository: planRepository
+        )
+        let first = TrainingVenuePreferences(venues: [TrainingVenueProfile(id: "gym-a", name: "First")])
+        let second = TrainingVenuePreferences(venues: [TrainingVenueProfile(id: "gym-b", name: "Second")])
+
+        let firstTask = Task { await coordinator.updateVenuePreferences(first) }
+        await planRepository.waitForSuspendedSave()
+
+        let concurrentResult = await coordinator.updateVenuePreferences(second)
+        #expect(concurrentResult == false)
+
+        await planRepository.resumeSave(succeeding: false)
+        let firstResult = await firstTask.value
+        #expect(firstResult == false)
+        #expect(coordinator.state.venuePreferences == TrainingVenuePreferences())
+
+        let nextResult = await coordinator.updateVenuePreferences(second)
+        #expect(nextResult == true)
+        #expect(coordinator.state.venuePreferences == second)
+    }
+}
+
+private actor SuspendingTrainingPlanRepository: TrainingPlanRepositoryProtocol {
+    private var snapshot: TrainingPlanSnapshot?
+    private var saveContinuation: CheckedContinuation<Bool, Never>?
+    private var waiterContinuation: CheckedContinuation<Void, Never>?
+    private var shouldSuspendNext = true
+
+    func load() async throws -> TrainingPlanSnapshot? {
+        snapshot
+    }
+
+    func save(_ snapshot: TrainingPlanSnapshot?) async throws {
+        if shouldSuspendNext {
+            shouldSuspendNext = false
+            let succeeded = await withCheckedContinuation { (continuation: CheckedContinuation<
+                Bool,
+                Never
+            >) in
+                saveContinuation = continuation
+                waiterContinuation?.resume()
+                waiterContinuation = nil
+            }
+            if !succeeded {
+                throw NSError(domain: "BioCoachTest", code: 1)
+            }
+        }
+        self.snapshot = snapshot
+    }
+
+    func clear() async throws {
+        snapshot = nil
+    }
+
+    func waitForSuspendedSave() async {
+        if saveContinuation != nil {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            waiterContinuation = continuation
+        }
+    }
+
+    func resumeSave(succeeding: Bool) {
+        saveContinuation?.resume(returning: succeeding)
+        saveContinuation = nil
+    }
 }

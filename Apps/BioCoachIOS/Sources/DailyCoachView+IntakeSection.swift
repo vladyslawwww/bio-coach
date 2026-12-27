@@ -6,10 +6,19 @@ extension DailyCoachView {
             Text("Tell me what you had. I only save clear reports from your configured routines.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            TextField("For example: 2 bottles and Creatine", text: $intakeMessage, axis: .vertical)
-                .lineLimit(1 ... 3)
-                .onChange(of: intakeMessage) { intakeDraftRevision += 1 }
-                .accessibilityIdentifier(AccessibilityID.coachIntakeMessage)
+            TextField(
+                "For example: 2 bottles and Creatine",
+                text: Binding(
+                    get: { intakeMessage },
+                    set: { newValue in
+                        intakeMessage = newValue
+                        intakeDraftRevision += 1
+                    }
+                ),
+                axis: .vertical
+            )
+            .lineLimit(1 ... 3)
+            .accessibilityIdentifier(AccessibilityID.coachIntakeMessage)
             Button("Send") { Task { await sendIntakeMessage() } }
                 .disabled(
                     isSendingIntake ||

@@ -116,6 +116,8 @@ public extension TrainingSessionCoordinator {
     @discardableResult
     func updateVenuePreferences(_ preferences: TrainingVenuePreferences) async -> Bool {
         guard !state.isSaving, !state.isLoading else { return false }
+        state.isSaving = true
+        defer { state.isSaving = false }
         let previousPreferences = state.venuePreferences
         let previousMonthlyFee = state.monthlyFee
         state.venuePreferences = preferences

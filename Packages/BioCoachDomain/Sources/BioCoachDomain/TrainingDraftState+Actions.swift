@@ -63,12 +63,12 @@ public extension TrainingDraftState {
         activeTarget = TrainingSetTarget(loadKg: nil, reps: slot.minReps, sets: slot.targetSets)
     }
 
-    /// Applies a catalog exercise selection and updates the active planned slot when substituting.
+    /// Applies a catalog exercise selection and updates the active planned slot when not editing a past set.
     mutating func selectCatalogExercise(_ definition: ExerciseDefinition) {
         exerciseName = definition.name
         muscleGroup = definition.primaryMuscle
         reps = definition.minReps
-        guard let day = plannedDay, let slotID = activeSlotID else {
+        guard editingSetID == nil, let day = plannedDay, let slotID = activeSlotID else {
             return
         }
         let updatedSlots = day.slots.map { slot -> PlannedExerciseSlot in

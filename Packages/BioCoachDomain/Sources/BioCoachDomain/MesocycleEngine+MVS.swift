@@ -81,22 +81,19 @@ public extension MesocycleEngine {
     }
 
     private static func mvsUrgency(
-        done: Double,
+        done _: Double,
         deficit: Int,
         future: Int,
         mv: Double,
         weekly: Bool
     ) -> Int {
         guard weekly else { return 1 }
-        if done == 0, future == 0, mv > 0 {
+        if deficit > 0, future == 0, mv > 0 {
             return 0
         }
-        if deficit > 0, future == 0 {
+        if deficit > 0 {
             return 1
         }
-        if deficit > 0 {
-            return 2
-        }
-        return 3
+        return 2
     }
 }

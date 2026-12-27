@@ -84,11 +84,13 @@ extension MesocycleEngine {
         }
         let landmarks = adjustment.muscleGroup.defaultLandmarks
         let currentTotal = positions.reduce(0) { $0 + slotsByDay[$1.day][$1.slot].targetSets }
-        let floor = adjustment.setDelta < 0 ? max(positions.count, landmarks.mv) : landmarks.mev
-        let desired = min(max(currentTotal + adjustment.setDelta, floor), landmarks.mrv)
+        let minFloor = max(positions.count, min(currentTotal, landmarks.mv))
+        let desired = adjustment.setDelta > 0
+            ? min(currentTotal + adjustment.setDelta, max(currentTotal, landmarks.mrv))
+            : max(currentTotal + adjustment.setDelta, minFloor)
         var remaining = desired - currentTotal
         while remaining != 0 {
-            let step = remaining > 0 ? 1 : -1
+            let step = remaining.signum()
             guard let target = nextSlotToAdjust(positions: positions, step: step, in: slotsByDay) else {
                 break
             }

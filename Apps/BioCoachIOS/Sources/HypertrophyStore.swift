@@ -5,7 +5,7 @@ import Foundation
 import OSLog
 import SwiftUI
 
-/// Coordinates transactional mesocycle persistence, per-muscle microcycle biofeedback, and volume reports.
+/// Coordinates serialized transactional mesocycle persistence, microcycle biofeedback, and volume reports.
 @MainActor
 final class HypertrophyStore: ObservableObject {
     struct PlannedSessionContext: Equatable {
@@ -19,15 +19,17 @@ final class HypertrophyStore: ObservableObject {
     )
 
     @Published private(set) var mesocycle: MesocyclePlan?
-    @Published private(set) var latestAdjustments: [MesocycleWeekAdjustment] = []
-    @Published private(set) var earlyDeloadRecommended = false
+    @Published var latestAdjustments: [MesocycleWeekAdjustment] = []
+    @Published var earlyDeloadRecommended = false
     @Published private(set) var isPersisting = false
     @Published var persistenceError: String?
     @Published var selectedFeedbackMuscle: MuscleGroup?
     @Published var sessionFeedback: [MuscleGroup: MuscleBiofeedback] = [:]
 
     private(set) var activePlannedContext: PlannedSessionContext?
-    private var microcycleFeedback: [MuscleGroup: MuscleBiofeedback] = [:]
+    var microcycleFeedback: [MuscleGroup: MuscleBiofeedback] = [:]
+    private var pendingMutationCount = 0
+    private var lastMutationTask: Task<Void, Never>?
     private let repository: any MesocycleRepositoryProtocol
     private let logger = Logger(subsystem: "dev.biocoach.ios", category: "hypertrophy")
 
@@ -80,115 +82,107 @@ final class HypertrophyStore: ObservableObject {
         restart: Bool = false,
         now: Date = Date()
     ) async -> Bool {
-        guard !isPersisting else {
-            return false
-        }
         let focus = focusMuscle.map { [$0] } ?? []
-        let candidate: MesocyclePlan = if let existing = mesocycle, !restart, !existing.isCompleted {
-            MesocycleEngine.updateSettings(
-                plan: existing,
-                template: template,
-                totalWeeks: totalWeeks,
-                focusMuscles: focus,
-                createdAt: now
-            )
-        } else {
-            MesocycleEngine.buildPlan(
-                template: template,
-                totalWeeks: totalWeeks,
-                focusMuscles: focus,
-                createdAt: now
-            )
+        return await enqueuePlanMutation { current in
+            let next: MesocyclePlan = if let existing = current, !restart, !existing.isCompleted {
+                MesocycleEngine.updateSettings(
+                    plan: existing,
+                    template: template,
+                    totalWeeks: totalWeeks,
+                    focusMuscles: focus,
+                    createdAt: now
+                )
+            } else {
+                MesocycleEngine.buildPlan(
+                    template: template,
+                    totalWeeks: totalWeeks,
+                    focusMuscles: focus,
+                    createdAt: now
+                )
+            }
+            let blockReset = restart || current?.template != template || (current?.isCompleted ?? true)
+            return (next, blockReset)
         }
-        guard await commitPlan(candidate) else {
-            return false
-        }
-        if restart || mesocycle?.template != template {
-            microcycleFeedback = [:]
-            latestAdjustments = []
-            earlyDeloadRecommended = false
-        }
-        return true
     }
 
     @discardableResult
     func clearMesocycle() async -> Bool {
-        guard !isPersisting, await commitPlan(nil) else {
-            return false
+        let cleared = await enqueuePlanMutation { _ in (nil, true) }
+        if cleared {
+            clearActivePlannedSession()
         }
-        microcycleFeedback = [:]
-        latestAdjustments = []
-        earlyDeloadRecommended = false
-        clearActivePlannedSession()
-        return true
+        return cleared
     }
 
     @discardableResult
     func advanceWeek(now: Date = Date()) async -> Bool {
-        guard !isPersisting, let plan = mesocycle else {
-            return false
+        let adjustments = latestAdjustments
+        let deloadFlag = earlyDeloadRecommended
+        let advanced = await enqueuePlanMutation { current in
+            guard let plan = current else {
+                return (nil, false)
+            }
+            let next = MesocycleEngine.advanceWeek(
+                plan: plan,
+                adjustments: adjustments,
+                triggerEarlyDeload: deloadFlag
+            )
+            return (next, true)
         }
-        let nextPlan = MesocycleEngine.advanceWeek(
-            plan: plan,
-            adjustments: latestAdjustments,
-            triggerEarlyDeload: earlyDeloadRecommended
-        )
-        guard await commitPlan(nextPlan) else {
-            return false
+        if advanced {
+            clearActivePlannedSession()
         }
-        microcycleFeedback = [:]
-        latestAdjustments = []
-        earlyDeloadRecommended = false
-        clearActivePlannedSession()
-        return true
+        return advanced
     }
 
     func swapPlannedExercise(dayIndex: Int, slotID: String, replacement: ExerciseDefinition) async {
-        guard !isPersisting, let plan = mesocycle else {
-            return
+        _ = await enqueuePlanMutation { current in
+            guard let plan = current else {
+                return (nil, false)
+            }
+            let updated = MesocycleEngine.swapExercise(
+                in: plan,
+                dayIndex: dayIndex,
+                slotID: slotID,
+                replacement: replacement
+            )
+            return (updated, false)
         }
-        let updated = MesocycleEngine.swapExercise(
-            in: plan,
-            dayIndex: dayIndex,
-            slotID: slotID,
-            replacement: replacement
-        )
-        _ = await commitPlan(updated)
     }
 
     func weeklyReport(sessions: [WorkoutSession], now: Date = Date()) -> HypertrophyWeeklyReport {
         HypertrophyVolumeEngine.summarize(sessions: sessions, referenceDate: now)
     }
 
-    func commitPlan(_ candidate: MesocyclePlan?) async -> Bool {
+    /// Serializes every repository write against the latest committed `mesocycle` to avoid lost updates.
+    func enqueuePlanMutation(
+        _ transform: @escaping @MainActor (MesocyclePlan?) -> (plan: MesocyclePlan?, resetFeedback: Bool)
+    ) async -> Bool {
+        pendingMutationCount += 1
         isPersisting = true
-        defer { isPersisting = false }
-        do {
-            try await repository.save(candidate)
-            mesocycle = candidate
-            persistenceError = nil
-            return true
-        } catch {
-            logger.error("Mesocycle save failed: \(error.localizedDescription, privacy: .public)")
-            persistenceError = "Could not save mesocycle changes. Previous block kept."
-            return false
+        let previous = lastMutationTask
+        var outcome = false
+        let currentTask = Task { @MainActor in
+            await previous?.value
+            let result = transform(mesocycle)
+            do {
+                try await repository.save(result.plan)
+                mesocycle = result.plan
+                persistenceError = nil
+                if result.resetFeedback {
+                    resetMicrocycleFeedback()
+                }
+                outcome = true
+            } catch {
+                logger.error("Mesocycle save failed: \(error.localizedDescription, privacy: .public)")
+                persistenceError = "Could not save mesocycle changes. Previous block kept."
+                outcome = false
+            }
+            pendingMutationCount = max(0, pendingMutationCount - 1)
+            isPersisting = pendingMutationCount > 0
         }
-    }
-
-    func mergeMicrocycleFeedback(
-        _ entries: [MuscleBiofeedback],
-        weeklySets: [MuscleGroup: Double]
-    ) {
-        for entry in entries {
-            microcycleFeedback[entry.muscleGroup] = entry
-        }
-        let ordered = microcycleFeedback.values.sorted { $0.muscleGroup.rawValue < $1.muscleGroup.rawValue }
-        latestAdjustments = MesocycleAutoregulationEngine.evaluate(
-            feedback: ordered,
-            weeklySetsByMuscle: weeklySets
-        )
-        earlyDeloadRecommended = MesocycleAutoregulationEngine.shouldTriggerEarlyDeload(
-            adjustments: latestAdjustments
-        )
+        lastMutationTask = currentTask
+        await currentTask.value
+        return outcome
     }
 }

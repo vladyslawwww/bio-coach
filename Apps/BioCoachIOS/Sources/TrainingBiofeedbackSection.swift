@@ -77,7 +77,8 @@ struct TrainingBiofeedbackSection: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(store.state.isSaving)
+                .frame(maxWidth: .infinity)
+                .disabled(store.state.isSaving || hypertrophy.isPersisting)
                 .accessibilityIdentifier(AccessibilityID.trainingFinishButton)
             }
         }

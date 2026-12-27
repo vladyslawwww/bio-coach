@@ -61,6 +61,16 @@ struct HypertrophyEngineTests {
         }
         // Calves only appear on Day 2 in Full Body 3x; MVS must preserve them instead of dropping to 0.
         #expect((completed[.calves] ?? 0) >= 2)
+
+        // Even with 1 calf set logged against MV 6, Day 2 (last calf day) must keep calves at 2 sets.
+        let partialDay2 = MesocycleEngine.compressForMVS(
+            day: plan.days[1],
+            weeklyCompletedSets: [.calves: 1, .chest: 2],
+            remainingDays: [plan.days[1], plan.days[2]],
+            maxExercises: 3
+        )
+        let calfSlot = partialDay2.slots.first { $0.primaryMuscle == .calves }
+        #expect(calfSlot?.targetSets == 2)
     }
 
     @Test("FAC-6: MVS compression breaks priority ties by higher SFR then ID")
@@ -179,72 +189,5 @@ struct HypertrophyEngineTests {
             weeklySetsByMuscle: [.chest: 12]
         )
         #expect(atMAVLow.first?.setDelta == 1)
-    }
-
-    @Test("FAC-2 & FAC-3: Weekly delta distributes once, early deload restores, final deload completes")
-    func advanceWeekDistributionAndLifecycle() {
-        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, totalWeeks: 4, createdAt: fixedDate)
-        let chestBefore = plan.days.flatMap(\.slots)
-            .filter { $0.primaryMuscle == .chest }
-            .reduce(0) { $0 + $1.targetSets }
-        let addTwoChest = [MesocycleWeekAdjustment(
-            muscleGroup: .chest,
-            setDelta: 2,
-            recommendsSwap: false,
-            recommendsDeload: false,
-            rationale: "Add 2 weekly sets."
-        )]
-        let weekTwo = MesocycleEngine.advanceWeek(plan: plan, adjustments: addTwoChest)
-        let chestAfter = weekTwo.days.flatMap(\.slots)
-            .filter { $0.primaryMuscle == .chest }
-            .reduce(0) { $0 + $1.targetSets }
-        #expect(weekTwo.currentWeek == 2)
-        #expect(chestAfter == chestBefore + 2)
-
-        // Editing same template preserves week and day progress.
-        let progressedDay = MesocycleEngine.advanceDay(in: weekTwo)
-        let edited = MesocycleEngine.updateSettings(
-            plan: progressedDay,
-            template: .upperLower4x,
-            totalWeeks: 5,
-            focusMuscles: [.sideDelts],
-            createdAt: fixedDate
-        )
-        #expect(edited.currentWeek == 2)
-        #expect(edited.nextDayIndex == 1)
-
-        // Early deload slashes sets, then advancing restores pre-deload accumulation targets.
-        let earlyDeload = MesocycleEngine.advanceWeek(
-            plan: edited,
-            adjustments: [],
-            triggerEarlyDeload: true
-        )
-        #expect(earlyDeload.isDeloadWeek && earlyDeload.targetRIR == 4 && earlyDeload.preDeloadDays != nil)
-
-        let weekFour = MesocycleEngine.advanceWeek(plan: earlyDeload, adjustments: [])
-        let chestRestored = weekFour.days.flatMap(\.slots)
-            .filter { $0.primaryMuscle == .chest }
-            .reduce(0) { $0 + $1.targetSets }
-        #expect(chestRestored == chestAfter)
-
-        let scheduledDeload = MesocycleEngine.advanceWeek(plan: weekFour, adjustments: [])
-        #expect(scheduledDeload.currentWeek == 5 && scheduledDeload.isDeloadWeek && !scheduledDeload
-            .isCompleted)
-        #expect(MesocycleEngine.advanceWeek(plan: scheduledDeload, adjustments: []).isCompleted)
-    }
-
-    @Test("FAC-4: Swapping an exercise updates only the target slot")
-    func swapExercisePreservesSetsAndRIR() throws {
-        let plan = MesocycleEngine.buildPlan(template: .adhdMVS3x, totalWeeks: 4, createdAt: fixedDate)
-        let original = plan.days[0].slots[0]
-        let replacement = try #require(ExerciseCatalog.find(id: "incline_db_press"))
-        let swapped = MesocycleEngine.swapExercise(
-            in: plan,
-            dayIndex: 0,
-            slotID: original.id,
-            replacement: replacement
-        )
-        #expect(swapped.days[0].slots[0].exerciseID == "incline_db_press")
-        #expect(swapped.days[0].slots[0].targetSets == original.targetSets)
     }
 }

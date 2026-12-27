@@ -71,16 +71,53 @@ extension HypertrophyStore {
             )
         }
         mergeMicrocycleFeedback(entries, weeklySets: report.effectiveSetsByMuscle)
-        if
-            let plan = mesocycle,
-            let context = activePlannedContext,
-            context.planID == plan.id,
-            context.week == plan.currentWeek,
-            context.dayIndex == plan.nextDayIndex
-        {
-            let advanced = MesocycleEngine.advanceDay(in: plan)
-            _ = await commitPlan(advanced)
-        }
+        let context = activePlannedContext
         clearActivePlannedSession()
+        if let context {
+            _ = await enqueuePlanMutation { current in
+                guard
+                    let plan = current,
+                    context.planID == plan.id,
+                    context.week == plan.currentWeek,
+                    context.dayIndex == plan.nextDayIndex
+                else {
+                    return (current, false)
+                }
+                return (MesocycleEngine.advanceDay(in: plan), false)
+            }
+        }
+    }
+
+    func mergeMicrocycleFeedback(
+        _ entries: [MuscleBiofeedback],
+        weeklySets: [MuscleGroup: Double]
+    ) {
+        for entry in entries {
+            if let existing = microcycleFeedback[entry.muscleGroup] {
+                microcycleFeedback[entry.muscleGroup] = MuscleBiofeedback(
+                    muscleGroup: entry.muscleGroup,
+                    soreness: max(existing.soreness, entry.soreness),
+                    pump: min(existing.pump, entry.pump),
+                    jointPain: max(existing.jointPain, entry.jointPain),
+                    workload: max(existing.workload, entry.workload)
+                )
+            } else {
+                microcycleFeedback[entry.muscleGroup] = entry
+            }
+        }
+        let ordered = microcycleFeedback.values.sorted { $0.muscleGroup.rawValue < $1.muscleGroup.rawValue }
+        latestAdjustments = MesocycleAutoregulationEngine.evaluate(
+            feedback: ordered,
+            weeklySetsByMuscle: weeklySets
+        )
+        earlyDeloadRecommended = MesocycleAutoregulationEngine.shouldTriggerEarlyDeload(
+            adjustments: latestAdjustments
+        )
+    }
+
+    func resetMicrocycleFeedback() {
+        microcycleFeedback = [:]
+        latestAdjustments = []
+        earlyDeloadRecommended = false
     }
 }

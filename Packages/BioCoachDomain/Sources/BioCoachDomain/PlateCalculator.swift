@@ -47,18 +47,19 @@ public struct WarmupSetTarget: Codable, Equatable, Sendable {
     }
 }
 
-/// Pure barbell plate breakdown and warm-up ramp calculator.
+/// Pure barbell plate breakdown and warm-up ramp calculator (exact to 1 g / 0.001 kg).
 public enum PlateCalculator {
     public static let standardBarKg: Double = 20.0
     public static let standardPlatesKg: [Double] = [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25]
+    public static let maxSupportedLoadKg: Double = 10000.0
 
-    /// Computes closest-achievable per-side plates for a target barbell load.
+    /// Computes closest-achievable per-side plates without exceeding `targetLoadKg`.
     public static func calculate(
         targetLoadKg: Double,
         barWeightKg: Double = standardBarKg,
         availablePlatesKg: [Double] = standardPlatesKg
     ) -> PlateLoadout {
-        let safeBar = barWeightKg.isFinite ? max(0, barWeightKg) : standardBarKg
+        let safeBar = barWeightKg.isFinite ? min(max(0, barWeightKg), maxSupportedLoadKg) : standardBarKg
         let safeTarget = targetLoadKg.isFinite ? max(0, targetLoadKg) : 0
         guard safeTarget > safeBar else {
             return PlateLoadout(
@@ -69,18 +70,20 @@ public enum PlateCalculator {
                 remainderKg: 0
             )
         }
+        let cappedTarget = min(safeTarget, maxSupportedLoadKg)
         let sortedPlates = Array(Set(availablePlatesKg.filter { $0.isFinite && $0 > 0 })).sorted(by: >)
-        let neededPerSide = (safeTarget - safeBar) / 2.0
+        let neededPerSide = (cappedTarget - safeBar) / 2.0
         let counts = solvePerSide(neededKg: neededPerSide, sortedPlates: sortedPlates)
         let loadedPerSide = counts.reduce(0.0) { $0 + ($1.weightKg * Double($1.countPerSide)) }
-        let achievable = roundHundredth(safeBar + (loadedPerSide * 2.0))
-        let remainder = roundHundredth(max(0, safeTarget - achievable))
+        let rawAchievable = safeBar + (loadedPerSide * 2.0)
+        let achievable = rawAchievable.isFinite ? min(rawAchievable, safeTarget) : safeBar
+        let remainder = max(0, safeTarget - achievable)
         return PlateLoadout(
             targetLoadKg: safeTarget,
             achievableLoadKg: achievable,
             barWeightKg: safeBar,
             platesPerSide: counts,
-            remainderKg: remainder
+            remainderKg: remainder < 1e-9 ? 0 : remainder
         )
     }
 
@@ -90,7 +93,7 @@ public enum PlateCalculator {
         barWeightKg: Double = standardBarKg,
         availablePlatesKg: [Double] = standardPlatesKg
     ) -> [WarmupSetTarget] {
-        let safeBar = barWeightKg.isFinite ? max(0, barWeightKg) : standardBarKg
+        let safeBar = barWeightKg.isFinite ? min(max(0, barWeightKg), maxSupportedLoadKg) : standardBarKg
         guard workingLoadKg.isFinite, workingLoadKg > safeBar else {
             return []
         }
@@ -112,9 +115,5 @@ public enum PlateCalculator {
             }
         }
         return results
-    }
-
-    private static func roundHundredth(_ value: Double) -> Double {
-        (value * 100.0).rounded() / 100.0
     }
 }

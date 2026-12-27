@@ -55,6 +55,15 @@ struct ExerciseCatalogTests {
         let swap = try #require(ExerciseCatalog.find(id: "machine_chest_press"))
         draft.selectCatalogExercise(swap)
         #expect(draft.plannedDay?.slots.first?.exerciseName == "Machine Chest Press")
+
+        // Editing a previously logged set must not overwrite a different active planned slot.
+        let loggedSet = try #require(draft.sets.first)
+        draft.applyPlannedSlot(plan.days[0].slots[1])
+        draft.beginEditing(loggedSet)
+        let legPress = try #require(ExerciseCatalog.find(id: "leg_press"))
+        draft.selectCatalogExercise(legPress)
+        #expect(draft.exerciseName == "45-Degree Leg Press")
+        #expect(draft.plannedDay?.slots[1].exerciseName == plan.days[0].slots[1].exerciseName)
     }
 
     @Test("FAC-5: Legacy TrainingDraftState JSON decodes without technique or plannedDay")

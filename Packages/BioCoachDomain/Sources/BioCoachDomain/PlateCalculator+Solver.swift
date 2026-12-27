@@ -1,27 +1,36 @@
 import Foundation
 
 extension PlateCalculator {
-    private static let unitScale = 20.0
-    private static let maxDPUnits = 10000
+    private static let milliScale = 1000.0
+    private static let maxDPStates = 20000
 
     static func solvePerSide(neededKg: Double, sortedPlates: [Double]) -> [PlateCount] {
-        guard !sortedPlates.isEmpty else {
+        guard !sortedPlates.isEmpty, neededKg.isFinite, neededKg > 0 else {
             return []
         }
-        let targetUnitsDouble = (neededKg * unitScale).rounded(.down)
-        if targetUnitsDouble > Double(maxDPUnits) {
+        let maxMilligrams = Double(Int.max / 4)
+        let scaledTarget = (neededKg * milliScale + 1e-6).rounded(.down)
+        guard scaledTarget >= 1, scaledTarget < maxMilligrams else {
             return greedySolve(neededKg: neededKg, sortedPlates: sortedPlates)
         }
-        let targetUnits = Int(targetUnitsDouble)
-        let plateUnits = sortedPlates.compactMap { plate -> (kg: Double, units: Int)? in
-            let scaled = (plate * unitScale).rounded()
-            guard scaled >= 1, scaled <= Double(targetUnits) else { return nil }
-            return (plate, Int(scaled))
+        let targetMg = Int(scaledTarget)
+        let rawPlates = sortedPlates.compactMap { plate -> (kg: Double, mg: Int)? in
+            let scaled = (plate * milliScale).rounded()
+            guard scaled >= 1, scaled < maxMilligrams else { return nil }
+            let mg = Int(scaled)
+            guard mg <= targetMg else { return nil }
+            return (plate, mg)
         }
-        guard !plateUnits.isEmpty else {
+        guard !rawPlates.isEmpty else {
             return []
         }
-        return dynamicProgrammingSolve(targetUnits: targetUnits, plateUnits: plateUnits)
+        let divisor = rawPlates.reduce(rawPlates[0].mg) { gcd($0, $1.mg) }
+        let reducedTarget = targetMg / divisor
+        if reducedTarget > maxDPStates {
+            return greedySolve(neededKg: neededKg, sortedPlates: sortedPlates)
+        }
+        let reducedPlates = rawPlates.map { (kg: $0.kg, units: $0.mg / divisor) }
+        return dynamicProgrammingSolve(targetUnits: reducedTarget, plateUnits: reducedPlates)
     }
 
     private static func dynamicProgrammingSolve(
@@ -58,13 +67,27 @@ extension PlateCalculator {
     private static func greedySolve(neededKg: Double, sortedPlates: [Double]) -> [PlateCount] {
         var remaining = neededKg
         var counts: [PlateCount] = []
+        let maxCount = Double(Int.max / 4)
         for plate in sortedPlates {
-            let ratio = ((remaining + 1e-6) / plate).rounded(.down)
-            guard ratio >= 1, ratio < Double(Int.max) else { continue }
+            let ratio = ((remaining + 1e-9) / plate).rounded(.down)
+            guard ratio >= 1, ratio < maxCount else { continue }
             let qty = Int(ratio)
+            let contribution = Double(qty) * plate
+            guard contribution.isFinite, contribution <= remaining + 1e-9 else { continue }
             counts.append(PlateCount(weightKg: plate, countPerSide: qty))
-            remaining -= Double(qty) * plate
+            remaining = max(0, remaining - contribution)
         }
         return counts
+    }
+
+    private static func gcd(_ lhs: Int, _ rhs: Int) -> Int {
+        var first = abs(lhs)
+        var second = abs(rhs)
+        while second != 0 {
+            let rem = first % second
+            first = second
+            second = rem
+        }
+        return max(1, first)
     }
 }

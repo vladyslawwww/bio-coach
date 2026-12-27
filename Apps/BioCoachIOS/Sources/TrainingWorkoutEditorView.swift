@@ -68,7 +68,7 @@ struct TrainingWorkoutEditorView: View {
         HStack(spacing: 12) {
             Button("Catalog / Swap", action: onOpenExercisePicker)
                 .buttonStyle(.bordered)
-                .disabled(store.state.isSaving)
+                .disabled(store.state.isSaving || hypertrophy.isPersisting)
                 .accessibilityIdentifier(AccessibilityID.trainingExercisePickerButton)
             Button("Plates & Warm-up", action: onOpenPlateCalculator)
                 .buttonStyle(.bordered)
@@ -108,7 +108,7 @@ struct TrainingWorkoutEditorView: View {
     private var setMetricSteppers: some View {
         Stepper(value: $store.state.draft.loadKg, in: 0 ... 400, step: activeLoadStepKg) {
             LabeledContent("Load") {
-                Text("\(store.state.draft.loadKg, specifier: "%.2g") kg")
+                Text("\(store.state.draft.loadKg.formatted(.number.precision(.fractionLength(0 ... 2)))) kg")
             }
         }
         .disabled(store.state.isSaving)
@@ -150,6 +150,7 @@ struct TrainingWorkoutEditorView: View {
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
+        .frame(maxWidth: .infinity)
         .disabled(store.state.isSaving)
         .accessibilityIdentifier(AccessibilityID.trainingLogSetButton)
         if let message = store.state.validationMessage {

@@ -1,0 +1,105 @@
+import BioCoachDomain
+import Foundation
+import Testing
+
+@Suite("Mesocycle week progression, deload, and exercise swap")
+struct MesocycleProgressionTests {
+    private let fixedDate = Date(timeIntervalSince1970: 1_760_000_000)
+
+    @Test("FAC-2 & FAC-3: Shortening into deload slashes sets and positive delta never overshoots")
+    func shortenIntoDeloadAndExactPositiveDelta() {
+        let fb = MesocycleEngine.buildPlan(template: .fullBody3x, totalWeeks: 5, createdAt: fixedDate)
+        let calfDelta = [MesocycleWeekAdjustment(
+            muscleGroup: .calves,
+            setDelta: 2,
+            recommendsSwap: false,
+            recommendsDeload: false,
+            rationale: "Add 2 sets."
+        )]
+        let wk2 = MesocycleEngine.advanceWeek(plan: fb, adjustments: calfDelta)
+        let calfSets = wk2.days.flatMap(\.slots)
+            .filter { $0.primaryMuscle == .calves }
+            .reduce(0) { $0 + $1.targetSets }
+        #expect(calfSets == 5)
+
+        let wk3 = MesocycleEngine.advanceWeek(plan: wk2, adjustments: [])
+        let wk4 = MesocycleEngine.advanceWeek(plan: wk3, adjustments: [])
+        let shortened = MesocycleEngine.updateSettings(
+            plan: wk4,
+            template: .fullBody3x,
+            totalWeeks: 4,
+            focusMuscles: [],
+            createdAt: fixedDate
+        )
+        #expect(shortened.isDeloadWeek)
+        #expect(shortened.targetRIR == 4)
+        #expect(shortened.nextDayIndex == 0)
+        // Day 2 had 5 calf sets (slashed to 2) + four 3-set slots (slashed to 1 each) = 6 total deload sets.
+        #expect(shortened.days.map(\.totalTargetSets) == [5, 6, 5])
+    }
+
+    @Test("FAC-2 & FAC-3: Weekly delta distributes once, early deload restores, final deload completes")
+    func advanceWeekDistributionAndLifecycle() {
+        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, totalWeeks: 4, createdAt: fixedDate)
+        let chestBefore = plan.days.flatMap(\.slots)
+            .filter { $0.primaryMuscle == .chest }
+            .reduce(0) { $0 + $1.targetSets }
+        let addTwoChest = [MesocycleWeekAdjustment(
+            muscleGroup: .chest,
+            setDelta: 2,
+            recommendsSwap: false,
+            recommendsDeload: false,
+            rationale: "Add 2 weekly sets."
+        )]
+        let weekTwo = MesocycleEngine.advanceWeek(plan: plan, adjustments: addTwoChest)
+        let chestAfter = weekTwo.days.flatMap(\.slots)
+            .filter { $0.primaryMuscle == .chest }
+            .reduce(0) { $0 + $1.targetSets }
+        #expect(weekTwo.currentWeek == 2)
+        #expect(chestAfter == chestBefore + 2)
+
+        let progressedDay = MesocycleEngine.advanceDay(in: weekTwo)
+        let edited = MesocycleEngine.updateSettings(
+            plan: progressedDay,
+            template: .upperLower4x,
+            totalWeeks: 5,
+            focusMuscles: [.sideDelts],
+            createdAt: fixedDate
+        )
+        #expect(edited.currentWeek == 2)
+        #expect(edited.nextDayIndex == 1)
+
+        let earlyDeload = MesocycleEngine.advanceWeek(
+            plan: edited,
+            adjustments: [],
+            triggerEarlyDeload: true
+        )
+        #expect(earlyDeload.isDeloadWeek && earlyDeload.targetRIR == 4 && earlyDeload.preDeloadDays != nil)
+
+        let weekFour = MesocycleEngine.advanceWeek(plan: earlyDeload, adjustments: [])
+        let chestRestored = weekFour.days.flatMap(\.slots)
+            .filter { $0.primaryMuscle == .chest }
+            .reduce(0) { $0 + $1.targetSets }
+        #expect(chestRestored == chestAfter)
+
+        let scheduledDeload = MesocycleEngine.advanceWeek(plan: weekFour, adjustments: [])
+        #expect(scheduledDeload.currentWeek == 5 && scheduledDeload.isDeloadWeek && !scheduledDeload
+            .isCompleted)
+        #expect(MesocycleEngine.advanceWeek(plan: scheduledDeload, adjustments: []).isCompleted)
+    }
+
+    @Test("FAC-4: Swapping an exercise updates only the target slot")
+    func swapExercisePreservesSetsAndRIR() throws {
+        let plan = MesocycleEngine.buildPlan(template: .adhdMVS3x, totalWeeks: 4, createdAt: fixedDate)
+        let original = plan.days[0].slots[0]
+        let replacement = try #require(ExerciseCatalog.find(id: "incline_db_press"))
+        let swapped = MesocycleEngine.swapExercise(
+            in: plan,
+            dayIndex: 0,
+            slotID: original.id,
+            replacement: replacement
+        )
+        #expect(swapped.days[0].slots[0].exerciseID == "incline_db_press")
+        #expect(swapped.days[0].slots[0].targetSets == original.targetSets)
+    }
+}

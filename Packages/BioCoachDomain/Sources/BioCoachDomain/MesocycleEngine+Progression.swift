@@ -42,24 +42,38 @@ public extension MesocycleEngine {
         }
         let clampedTotal = min(max(totalWeeks, 4), 8)
         let preservedWeek = min(plan.currentWeek, clampedTotal)
+        let enteringScheduledDeload = preservedWeek >= clampedTotal
+        let wasDeloading = plan.isDeloadWeek
         let nextRIR = targetRIR(
             week: preservedWeek,
             totalWeeks: clampedTotal,
-            isEarlyDeload: plan.earlyDeloadTriggered
+            isEarlyDeload: !enteringScheduledDeload && plan.earlyDeloadTriggered
         )
-        let updatedDays = applyTargetRIR(nextRIR, to: plan.days, isDeload: preservedWeek >= clampedTotal)
+        let baseDays = (wasDeloading && !enteringScheduledDeload)
+            ? (plan.preDeloadDays ?? plan.days)
+            : plan.days
+        let updatedDays: [MesocycleDay] = if enteringScheduledDeload, !wasDeloading {
+            slashedForDeload(days: baseDays, targetRIR: nextRIR)
+        } else {
+            applyTargetRIR(nextRIR, to: baseDays, isDeload: enteringScheduledDeload)
+        }
+        let savedPreDeload: [MesocycleDay]? = if enteringScheduledDeload {
+            wasDeloading ? plan.preDeloadDays : plan.days
+        } else {
+            plan.earlyDeloadTriggered ? plan.preDeloadDays : nil
+        }
         return MesocyclePlan(
             id: plan.id,
             name: plan.name,
             template: plan.template,
             totalWeeks: clampedTotal,
             currentWeek: preservedWeek,
-            nextDayIndex: plan.nextDayIndex,
+            nextDayIndex: (enteringScheduledDeload && !wasDeloading) ? 0 : plan.nextDayIndex,
             focusMuscles: focusMuscles,
             days: updatedDays,
             createdAt: plan.createdAt,
-            earlyDeloadTriggered: plan.earlyDeloadTriggered,
-            preDeloadDays: plan.preDeloadDays,
+            earlyDeloadTriggered: !enteringScheduledDeload && plan.earlyDeloadTriggered,
+            preDeloadDays: savedPreDeload,
             isCompleted: false
         )
     }

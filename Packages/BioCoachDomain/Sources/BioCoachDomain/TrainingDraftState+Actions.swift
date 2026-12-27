@@ -2,6 +2,7 @@ public extension TrainingDraftState {
     /// Starts a workout from a mesocycle day (optionally compressed into a 15-min MVS).
     mutating func start(
         plannedDay day: MesocycleDay,
+        context: PlannedMesocycleSession? = nil,
         isMinimumViableSession: Bool,
         isGymVisit: Bool = true,
         weeklyCompletedSets: [MuscleGroup: Double] = [:],
@@ -20,6 +21,7 @@ public extension TrainingDraftState {
             venueID: venueID,
             applying: nil
         )
+        plannedSession = context
         plannedDay = effectiveDay
         guard let firstSlot = effectiveDay.slots.first else {
             return
@@ -29,6 +31,8 @@ public extension TrainingDraftState {
 
     /// Loads one planned mesocycle slot into the active set editor.
     mutating func applyPlannedSlot(_ slot: PlannedExerciseSlot) {
+        swapOriginMachineID = nil
+        swapOriginExerciseID = nil
         activeSlotID = slot.id
         exerciseName = slot.exerciseName
         machineID = nil
@@ -42,6 +46,8 @@ public extension TrainingDraftState {
 
     /// Applies a catalog exercise selection and updates the active planned slot when not editing a past set.
     mutating func selectCatalogExercise(_ definition: ExerciseDefinition) {
+        swapOriginMachineID = nil
+        swapOriginExerciseID = nil
         exerciseName = definition.name
         machineID = nil
         exerciseID = TrainingExerciseIdentity.id(for: exerciseName)

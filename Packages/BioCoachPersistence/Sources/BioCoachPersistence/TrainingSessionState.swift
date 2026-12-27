@@ -15,6 +15,7 @@ public struct TrainingSessionState: Equatable, Sendable {
     public var restTimer: RestTimer?
     public var history: [WorkoutSession]
     public var finishedSession: WorkoutSession?
+    public var finishedPlannedSession: PlannedMesocycleSession?
     public var recommendation: TrainingRecommendation?
     public var overrideDraft: TrainingOverrideDraft
     public var isOverriding: Bool

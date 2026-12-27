@@ -135,7 +135,7 @@ private extension IntakeQuestion {
         case .goals:
             ["Build muscle & strength", "Body recomposition", "Energy & consistency"]
         case .schedule:
-            ["3 days · 45 min", "4 days · 60 min", "Short 20-min sessions"]
+            ["3 days · 45 min", "4 days · 60 min", "2 days · 20-min MVS"]
         case .equipment:
             ["Commercial gym", "Dumbbells at home", "Bodyweight only"]
         case .constraints:

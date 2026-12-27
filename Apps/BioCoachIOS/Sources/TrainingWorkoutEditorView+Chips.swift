@@ -26,6 +26,7 @@ extension TrainingWorkoutEditorView {
                         }
                     }
                 }
+                .disabled(store.state.draft.editingSetID != nil || store.state.isSaving)
             }
         }
     }
@@ -118,6 +119,7 @@ extension TrainingWorkoutEditorView {
         selection: Binding<Int>
     ) -> some View {
         let isSelected = selection.wrappedValue == value
+        let selectedLabel: Color = colorScheme == .dark ? BioColor.canvasPrimary : .white
         return Button {
             let animation = BioMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion)
             withAnimation(animation) {
@@ -131,7 +133,7 @@ extension TrainingWorkoutEditorView {
                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                 .monospacedDigit()
                 .frame(minWidth: minWidth, maxWidth: minWidth == nil ? .infinity : nil, minHeight: 44)
-                .foregroundStyle(isSelected ? .white : .primary)
+                .foregroundStyle(isSelected ? selectedLabel : .primary)
                 .background(
                     Capsule().fill(isSelected ? accent : BioColor.surfaceSunken)
                 )

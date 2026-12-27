@@ -76,18 +76,20 @@ struct TrainingView: View {
             }
             .onChange(of: store.state.draft.isActive) { oldValue, newValue in
                 if oldValue, !newValue, store.state.finishedSession == nil {
-                    hypertrophy.clearActivePlannedSession()
+                    hypertrophy.clearSessionFeedback()
                 }
             }
             .onChange(of: store.state.finishedSession?.id) { _, id in
                 guard id != nil, let finished = store.state.finishedSession else {
                     return
                 }
+                let context = store.state.finishedPlannedSession
                 Task {
                     await hypertrophy.recordSessionBiofeedback(
                         session: finished,
                         history: store.state.history,
-                        fallbackSoreness: store.state.soreness
+                        fallbackSoreness: store.state.soreness,
+                        context: context
                     )
                     onWorkoutSaved()
                 }
@@ -139,8 +141,12 @@ struct TrainingView: View {
                     hypertrophy: hypertrophy,
                     isBusy: isBusy,
                     onStartPlanned: { day in
-                        hypertrophy.beginPlannedSession(day: day)
-                        store.startPlannedWorkout(day: day, isMinimumViableSession: false)
+                        guard let plan = hypertrophy.mesocycle, !isBusy else { return }
+                        store.startPlannedWorkout(
+                            day: day,
+                            context: PlannedMesocycleSession(plan: plan, day: day),
+                            isMinimumViableSession: false
+                        )
                     },
                     onOpenBuilder: { showMesoBuilder = true },
                     onOpenVolume: { showVolumeLandmarks = true },

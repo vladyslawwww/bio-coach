@@ -54,6 +54,7 @@ struct CalendarPlanView: View {
     @State var end = Date().addingTimeInterval(4 * 3600)
     @State private var activity: PlannedActivityKind = .gym
     @State var detailsExpanded = false
+    @Environment(\.colorScheme) var colorScheme
 
     init(
         persists: Bool = true,

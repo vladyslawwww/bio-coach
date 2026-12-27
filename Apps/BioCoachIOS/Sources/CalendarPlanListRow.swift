@@ -25,10 +25,12 @@ struct CalendarPlanListRow: View {
             Button("Move +30 min") {
                 Task { await planner.reschedule(plan, by: 1800) }
             }
+            .buttonStyle(.borderless)
             .accessibilityIdentifier("biocoach.customCommitment.reschedule")
             Button("Delete plan", role: .destructive) {
                 Task { await planner.delete(plan) }
             }
+            .buttonStyle(.borderless)
             .accessibilityIdentifier(AccessibilityID.calendarDelete)
         }
         .padding(BioSpacing.md)
@@ -51,6 +53,7 @@ struct CalendarPlanListRow: View {
                     .accessibilityIdentifier("biocoach.customCommitment.confirmed")
             } else {
                 Button("Confirm complete", action: confirm)
+                    .buttonStyle(.borderless)
                     .accessibilityIdentifier("biocoach.customCommitment.confirm")
             }
         }
@@ -62,6 +65,7 @@ struct CalendarPlanListRow: View {
             Button("Find an alternative in this window") {
                 Task { await planner.findAlternative(for: plan, in: availability) }
             }
+            .buttonStyle(.borderless)
             .accessibilityIdentifier(AccessibilityID.calendarOverlapAlternative)
         }
     }
@@ -72,6 +76,7 @@ struct CalendarPlanListRow: View {
             Button("Convert to 15-min MVS") {
                 Task { await planner.convertToMVS(plan) }
             }
+            .buttonStyle(.borderless)
         }
     }
 

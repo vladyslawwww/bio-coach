@@ -79,13 +79,17 @@ struct HealthMetricsView: View {
     }
 
     private var heartTile: some View {
-        BioMetricTile(
+        let hrvSeries = sparklineSeries { $0.hrvMilliseconds }
+        let heartSparkline = hrvSeries.count >= 2
+            ? hrvSeries
+            : sparklineSeries { $0.restingHeartRateBpm }
+        return BioMetricTile(
             title: "Heart",
             value: formattedHeartText == "—" ? "No data" : formattedHeartText,
             subtitle: "rest & variability",
             systemImage: "heart.fill",
             accent: BioColor.physique,
-            sparkline: sparklineSeries { $0.hrvMilliseconds ?? $0.restingHeartRateBpm }
+            sparkline: heartSparkline
         )
         .accessibilityIdentifier(AccessibilityID.healthHeartMetric)
     }

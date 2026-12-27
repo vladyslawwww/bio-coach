@@ -15,6 +15,7 @@ struct TrainingWorkoutEditorView: View {
     @State var chipFeedbackTick = 0
     @Environment(\.bioSensorySafe) var sensorySafe
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.colorScheme) var colorScheme
 
     var body: some View {
         Section {

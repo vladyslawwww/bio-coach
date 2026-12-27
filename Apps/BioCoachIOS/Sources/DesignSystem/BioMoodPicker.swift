@@ -142,21 +142,23 @@ struct BioMoodPicker: View {
         let button = Button {
             select(option)
         } label: {
-            HStack(spacing: BioSpacing.sm) {
+            HStack(spacing: BioSpacing.md) {
                 Image(systemName: option.systemImage)
-                    .font(.body.weight(.semibold))
-                    .bioIconBadge(color: isSelected ? option.accent : BioColor.slateMist, size: 32)
+                    .font(.callout.weight(.semibold))
+                    .bioIconBadge(color: isSelected ? option.accent : BioColor.slateMist, size: 34)
+                    .layoutPriority(1)
                 Text("\(option.score) · \(option.label)")
                     .font(.body.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(.primary)
-                Spacer()
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(option.accent)
                 }
             }
             .padding(BioSpacing.sm)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .bioCardChrome(
                 radius: BioRadius.chip,
                 tint: isSelected ? option.accent : nil,

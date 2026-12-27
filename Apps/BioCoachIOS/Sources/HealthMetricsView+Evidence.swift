@@ -59,10 +59,13 @@ extension HealthMetricsView {
 
     var nutritionMacroSummary: String {
         guard let nutrition = snapshot?.nutrition else { return "No macro log" }
-        let protein = Int(nutrition.proteinGrams.rounded())
-        let carbs = Int(nutrition.carbsGrams.rounded())
-        let fat = Int(nutrition.fatGrams.rounded())
-        return "P \(protein)g · C \(carbs)g · F \(fat)g"
+        let protein = nutrition.reportedFields.contains(.protein)
+            ? "\(Int(nutrition.proteinGrams.rounded()))g" : "—"
+        let carbs = nutrition.reportedFields.contains(.carbohydrates)
+            ? "\(Int(nutrition.carbsGrams.rounded()))g" : "—"
+        let fat = nutrition.reportedFields.contains(.fat)
+            ? "\(Int(nutrition.fatGrams.rounded()))g" : "—"
+        return "P \(protein) · C \(carbs) · F \(fat)"
     }
 
     var formattedHeartText: String {

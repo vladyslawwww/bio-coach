@@ -42,6 +42,30 @@ extension DashboardView {
                 GridItem(.flexible(), spacing: BioSpacing.sm),
             ]
         return LazyVGrid(columns: columns, spacing: BioSpacing.sm) {
+            Button(action: logWaterAction) {
+                BioMetricTile(
+                    title: "Hydration",
+                    value: wellnessStore.snapshot.waterRoutine == nil ? "Not set" : "Ready",
+                    subtitle: wellnessStore.snapshot.waterRoutine == nil
+                        ? "Set bottle size"
+                        : "Tap to log water",
+                    systemImage: "drop.fill",
+                    accent: BioColor.longevity
+                )
+            }
+            .buttonStyle(.plain)
+            Button(action: logSupplementAction) {
+                BioMetricTile(
+                    title: "Supplements",
+                    value: wellnessStore.snapshot.activeSupplementSchedule == nil ? "Not set" : "Ready",
+                    subtitle: wellnessStore.snapshot.activeSupplementSchedule == nil
+                        ? "Add schedule"
+                        : "Tap to log dose",
+                    systemImage: "capsule.fill",
+                    accent: BioColor.physique
+                )
+            }
+            .buttonStyle(.plain)
             Button { selectedTab = 3 } label: {
                 BioMetricTile(
                     title: "Next plan",

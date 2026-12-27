@@ -90,25 +90,21 @@ struct DashboardInsightsView: View {
 
     private func pillarScoreText(for pillar: BioPillar) -> String {
         guard let scores else { return "No data" }
+        let hasSets = snapshots.contains { $0.workouts.contains { !$0.sets.isEmpty } }
         let value: Int? = switch pillar {
         case .physique:
-            snapshots.contains { !$0.workouts.isEmpty || $0.nutrition?.isComplete == true }
+            (hasSets || snapshots.contains { $0.nutrition?.isComplete == true })
                 ? scores.physique : nil
         case .longevity:
-            snapshots.contains {
-                $0.sleep != nil || $0.measuredSteps != nil || $0.restingHeartRateBpm != nil || $0
-                    .hrvMilliseconds != nil
-            } ? scores.longevity : nil
+            snapshots.contains { $0.sleep != nil || $0.measuredSteps != nil }
+                ? scores.longevity : nil
         case .strength:
-            snapshots.contains { !$0.workouts.isEmpty } ? scores.strength : nil
+            hasSets ? scores.strength : nil
         case .consistency:
-            snapshots.contains { !$0.workouts.isEmpty || $0.measuredSteps != nil || $0.mood != nil }
+            snapshots.contains { !$0.workouts.isEmpty || $0.measuredSteps != nil }
                 ? scores.consistency : nil
         case .readiness:
-            snapshots.contains {
-                $0.mood != nil || $0.sleep != nil || $0.restingHeartRateBpm != nil || $0
-                    .hrvMilliseconds != nil
-            } ? scores.readiness : nil
+            snapshots.contains { $0.mood != nil } ? scores.readiness : nil
         }
         return value.map { "\($0) / 100" } ?? "No data"
     }
@@ -116,15 +112,15 @@ struct DashboardInsightsView: View {
     private func pillarExplanation(for pillar: BioPillar) -> String {
         switch pillar {
         case .physique:
-            "Combines completed strength sessions with complete protein and calorie logs."
+            "Combines logged working sets with complete protein and calorie logs."
         case .longevity:
-            "Reflects measured daily steps, sleep duration, resting heart rate, and HRV."
+            "Reflects measured daily steps and recorded sleep duration."
         case .strength:
-            "Tracks logged working sets, target RIR effort, and progressive load across sessions."
+            "Tracks logged working sets, stimulus quality, and hard-set effort (RIR <= 3)."
         case .consistency:
-            "Rewards steady workouts, active days, and check-ins without streak resets."
+            "Rewards completed training sessions and active step days without streak resets."
         case .readiness:
-            "Blends your sleep quality, heart recovery signals, mood, energy, and stress."
+            "Blends your daily check-in mood, energy, and stress ratings."
         }
     }
 }

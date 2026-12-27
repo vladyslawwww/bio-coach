@@ -62,14 +62,15 @@ struct TrainingSheetsModifier: ViewModifier {
             currentExerciseName: store.state.draft.exerciseName,
             jointPainFlagged: hypertrophy.hasElevatedJointPain,
             onSelect: { definition in
+                guard !store.state.isSaving, !hypertrophy.isPersisting else { return }
                 let isEditingLoggedSet = store.state.draft.editingSetID != nil
-                let plannedDayIndex = store.state.draft.plannedDay?.dayIndex
+                let context = store.state.draft.plannedSession
                 let slotID = store.state.draft.activeSlotID
                 store.selectCatalogExercise(definition)
-                if !isEditingLoggedSet, let dayIndex = plannedDayIndex, let slotID {
+                if !isEditingLoggedSet, let context, let slotID {
                     Task {
                         await hypertrophy.swapPlannedExercise(
-                            dayIndex: dayIndex,
+                            context: context,
                             slotID: slotID,
                             replacement: definition
                         )

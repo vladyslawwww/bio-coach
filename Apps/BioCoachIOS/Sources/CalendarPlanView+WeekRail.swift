@@ -46,19 +46,20 @@ extension CalendarPlanView {
     private func weekDayButton(_ day: Date, calendar: Calendar) -> some View {
         let isSelected = calendar.isDate(day, inSameDayAs: start)
         let dotColor = dotAccent(for: day, calendar: calendar)
+        let selectedForeground: Color = colorScheme == .dark ? BioColor.canvasPrimary : .white
         return Button {
             selectWeekDay(day, calendar: calendar)
         } label: {
             VStack(spacing: 4) {
                 Text(day.formatted(.dateTime.weekday(.narrow)))
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
+                    .foregroundStyle(isSelected ? selectedForeground.opacity(0.85) : .secondary)
                 Text(day.formatted(.dateTime.day()))
                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                     .monospacedDigit()
-                    .foregroundStyle(isSelected ? .white : .primary)
+                    .foregroundStyle(isSelected ? selectedForeground : .primary)
                 Circle()
-                    .fill(isSelected ? .white : (dotColor ?? .clear))
+                    .fill(dotColor.map { isSelected ? selectedForeground : $0 } ?? .clear)
                     .frame(width: 5, height: 5)
             }
             .frame(maxWidth: .infinity, minHeight: 58)
@@ -72,7 +73,7 @@ extension CalendarPlanView {
     }
 
     private func selectWeekDay(_ day: Date, calendar: Calendar) {
-        let duration = max(end.timeIntervalSince(start), 3600)
+        let duration = max(end.timeIntervalSince(start), 60)
         let timeComponents = calendar.dateComponents([.hour, .minute], from: start)
         let dayStart = calendar.startOfDay(for: day)
         let newStart = calendar.date(

@@ -24,7 +24,7 @@ struct DashboardView: View {
     @State var activeSheet: DashboardSheet?
     @State var selectedPillar: BioPillar?
     @State var lowEnergyQuestionAnswered = false
-    @State var weeklyReviewExpanded = false
+    @State var weeklyReviewExpanded = true
     @State var coachingExpanded = false
     @State var planChangesExpanded = false
     @State var weeklyReviewTracker = WeeklyReviewAmendmentTracker()

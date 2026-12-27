@@ -57,29 +57,24 @@ struct DashboardScoreView: View {
         .accessibilityIdentifier(AccessibilityID.overallScore)
     }
 
-    private var hasWorkouts: Bool {
-        snapshots.contains { !$0.workouts.isEmpty }
+    private var hasStrengthSets: Bool {
+        snapshots.contains { $0.workouts.contains { !$0.sets.isEmpty } }
     }
 
     private var hasPhysiqueEvidence: Bool {
-        hasWorkouts || snapshots.contains { $0.nutrition?.isComplete == true }
+        hasStrengthSets || snapshots.contains { $0.nutrition?.isComplete == true }
     }
 
     private var hasLongevityEvidence: Bool {
-        snapshots.contains {
-            $0.sleep != nil || $0.measuredSteps != nil || $0.restingHeartRateBpm != nil || $0
-                .hrvMilliseconds != nil
-        }
+        snapshots.contains { $0.sleep != nil || $0.measuredSteps != nil }
     }
 
     private var hasConsistencyEvidence: Bool {
-        hasWorkouts || snapshots.contains { $0.measuredSteps != nil || $0.mood != nil }
+        snapshots.contains { !$0.workouts.isEmpty || $0.measuredSteps != nil }
     }
 
     private var hasReadinessEvidence: Bool {
-        snapshots.contains {
-            $0.mood != nil || $0.sleep != nil || $0.restingHeartRateBpm != nil || $0.hrvMilliseconds != nil
-        }
+        snapshots.contains { $0.mood != nil }
     }
 
     private var ringItems: [BioPillarScoreItem] {
@@ -96,7 +91,7 @@ struct DashboardScoreView: View {
             ),
             BioPillarScoreItem(
                 pillar: .strength,
-                score: hasWorkouts ? scores?.strength : nil,
+                score: hasStrengthSets ? scores?.strength : nil,
                 accessibilityIdentifier: AccessibilityID.strength
             ),
             BioPillarScoreItem(

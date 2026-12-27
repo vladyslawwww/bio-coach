@@ -28,6 +28,7 @@ public extension TrainingDraftState {
         isGymVisit = true
         venueID = nil
         confirmedEligibleMembershipIDs = []
+        plannedSession = nil
         plannedDay = nil
         activeSlotID = nil
         technique = .straight

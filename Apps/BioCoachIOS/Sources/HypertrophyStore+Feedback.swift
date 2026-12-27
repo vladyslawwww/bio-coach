@@ -2,6 +2,12 @@ import BioCoachAnalytics
 import BioCoachDomain
 import Foundation
 
+struct PendingPlannedCompletion: Sendable {
+    let entries: [MuscleBiofeedback]
+    let weeklySets: [MuscleGroup: Double]
+    let context: PlannedMesocycleSession
+}
+
 extension HypertrophyStore {
     func trainedMuscles(in sets: [ExerciseSetLog]) -> [MuscleGroup] {
         let unique = Set(sets.compactMap { set in
@@ -53,16 +59,14 @@ extension HypertrophyStore {
         session: WorkoutSession,
         history: [WorkoutSession],
         fallbackSoreness: Int,
+        context: PlannedMesocycleSession?,
         now: Date = Date()
     ) async {
         let report = HypertrophyVolumeEngine.summarize(sessions: history, referenceDate: now)
         let muscles = trainedMuscles(in: session.sets)
         let normalizedSoreness = min(max(fallbackSoreness, 1), 4)
         let entries = muscles.map { muscle -> MuscleBiofeedback in
-            if let explicit = sessionFeedback[muscle] {
-                return explicit
-            }
-            return MuscleBiofeedback(
+            sessionFeedback[muscle] ?? MuscleBiofeedback(
                 muscleGroup: muscle,
                 soreness: normalizedSoreness,
                 pump: 3,
@@ -70,24 +74,41 @@ extension HypertrophyStore {
                 workload: 2
             )
         }
-        let context = activePlannedContext
-        clearActivePlannedSession()
-        if let context {
-            _ = await enqueuePlanMutation { current in
-                guard
-                    let plan = current,
-                    context.planID == plan.id,
-                    context.template == plan.template,
-                    context.week == plan.currentWeek,
-                    context.dayIndex == plan.nextDayIndex
-                else {
-                    return (current, false)
-                }
-                self.mergeMicrocycleFeedback(entries, weeklySets: report.effectiveSetsByMuscle)
-                return (MesocycleEngine.advanceDay(in: plan), false)
-            }
-        } else {
+        guard let context else {
+            clearSessionFeedback()
             mergeMicrocycleFeedback(entries, weeklySets: report.effectiveSetsByMuscle)
+            return
+        }
+        let completion = PendingPlannedCompletion(
+            entries: entries,
+            weeklySets: report.effectiveSetsByMuscle,
+            context: context
+        )
+        await applyPlannedCompletion(completion)
+    }
+
+    func retryPendingCompletion() async {
+        guard let pendingCompletion else { return }
+        await applyPlannedCompletion(pendingCompletion)
+    }
+
+    private func applyPlannedCompletion(_ completion: PendingPlannedCompletion) async {
+        var didAdvancePlan = false
+        let saved = await enqueuePlanMutation { current in
+            guard let plan = current, completion.context.matches(plan) else {
+                return (current, false)
+            }
+            didAdvancePlan = true
+            return (MesocycleEngine.advanceDay(in: plan), false)
+        }
+        if saved {
+            if didAdvancePlan {
+                mergeMicrocycleFeedback(completion.entries, weeklySets: completion.weeklySets)
+            }
+            pendingCompletion = nil
+            clearSessionFeedback()
+        } else {
+            pendingCompletion = completion
         }
     }
 

@@ -10,7 +10,7 @@ struct WeeklyReviewAmendmentTracker {
 
     static func reviewID(for snapshots: [DailyHealthSnapshot], calendar: Calendar) -> String {
         guard let week = weekInterval(for: snapshots, calendar: calendar) else { return "" }
-        return DailyHealthSnapshot.dayIdentifier(for: week.start, calendar: calendar)
+        return String(Int(week.start.timeIntervalSince1970))
     }
 
     static func weekInterval(

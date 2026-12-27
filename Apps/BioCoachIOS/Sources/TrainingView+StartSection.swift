@@ -94,18 +94,19 @@ extension TrainingView {
     }
 
     func startMVSWorkout() {
+        guard !isBusy else { return }
         if let plan = hypertrophy.mesocycle, !plan.isCompleted, let nextDay = plan.nextDay {
             let report = hypertrophy.weeklyReport(sessions: store.state.history)
             let remaining = Array(plan.days.dropFirst(plan.nextDayIndex))
-            hypertrophy.beginPlannedSession(day: nextDay)
             store.startPlannedWorkout(
                 day: nextDay,
+                context: PlannedMesocycleSession(plan: plan, day: nextDay),
                 isMinimumViableSession: true,
                 weeklyCompletedSets: report.effectiveSetsByMuscle,
                 remainingDays: remaining
             )
         } else {
-            hypertrophy.clearActivePlannedSession()
+            hypertrophy.clearSessionFeedback()
             store.startWorkout(isMinimumViableSession: true)
         }
     }

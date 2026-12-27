@@ -123,4 +123,24 @@ struct MesocycleProgressionTests {
         #expect(split.displayName == "Upper / Lower + Arms 5x")
         #expect(split.daysPerWeek == 5)
     }
+
+    @Test("FAC-6: muscles exactly at maintenance cannot displace a muscle below maintenance")
+    func mvsDoesNotPrioritizeMetMaintenance() throws {
+        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, createdAt: fixedDate)
+        let day = try #require(plan.nextDay)
+        let priority = try #require(day.slots.first { $0.primaryMuscle == .upperBack })
+        let futureDay = MesocycleDay(id: "future", dayIndex: 1, title: "Future", slots: [priority])
+        let completed = day.slots.reduce(into: [MuscleGroup: Double]()) { counts, slot in
+            if slot.primaryMuscle != priority.primaryMuscle {
+                counts[slot.primaryMuscle] = Double(slot.primaryMuscle.defaultLandmarks.mv)
+            }
+        }
+        let compressed = MesocycleEngine.compressForMVS(
+            day: day,
+            weeklyCompletedSets: completed,
+            remainingDays: [day, futureDay],
+            maxExercises: 1
+        )
+        #expect(compressed.slots.map(\.id) == [priority.id])
+    }
 }

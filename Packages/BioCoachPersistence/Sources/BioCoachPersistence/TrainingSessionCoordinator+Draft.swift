@@ -88,6 +88,7 @@ public extension TrainingSessionCoordinator {
             return
         }
         state.draft.discard()
+        state.finishedPlannedSession = nil
         state.finishedSession = nil
         state.validationMessage = nil
         state.refreshNotice = nil

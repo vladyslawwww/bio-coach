@@ -69,7 +69,8 @@ extension DashboardView {
                 planChanges: planChanges,
                 matches: activityMatches,
                 starterWeek: starterWeek,
-                externalIsAmended: isWeeklyReviewAmended
+                externalIsAmended: isWeeklyReviewAmended,
+                observesSnapshots: false
             ) { selectedTab = 3 }
         }
     }

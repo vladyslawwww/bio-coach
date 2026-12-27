@@ -99,4 +99,19 @@ struct PlateCalculatorTests {
         #expect(result.platesPerSide == [PlateCount(weightKg: 3, countPerSide: 7)])
         #expect(result.achievableLoadKg == 62)
     }
+
+    @Test func decimalLoadFitsAtTheExactBarBudget() {
+        let result = PlateCalculator.calculate(targetLoadKg: 21.4, availablePlatesKg: [0.5, 0.2])
+        #expect(result.achievableLoadKg == 21.4)
+        #expect(result.platesPerSide == [
+            PlateCount(weightKg: 0.5, countPerSide: 1),
+            PlateCount(weightKg: 0.2, countPerSide: 1),
+        ])
+    }
+
+    @Test func heavierCustomPlateDoesNotHideAnExactSolution() {
+        let result = PlateCalculator.calculate(targetLoadKg: 22, availablePlatesKg: [1.0004, 0.6, 0.5])
+        #expect(result.achievableLoadKg == 22)
+        #expect(result.platesPerSide == [PlateCount(weightKg: 0.5, countPerSide: 2)])
+    }
 }

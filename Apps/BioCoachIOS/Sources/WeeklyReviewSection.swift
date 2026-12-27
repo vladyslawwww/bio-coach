@@ -11,6 +11,7 @@ struct WeeklyReviewSection: View {
     var matches: [ActivityMatch] = []
     let starterWeek: StarterWeek?
     var externalIsAmended = false
+    var observesSnapshots = true
     let openPlan: () -> Void
 
     @State var baselineSnapshots: [DailyHealthSnapshot]?
@@ -100,10 +101,14 @@ struct WeeklyReviewSection: View {
         .bioCardChrome()
         .accessibilityIdentifier(AccessibilityID.weeklyReview)
         .onAppear {
+            guard observesSnapshots else { return }
             baselineSnapshots = snapshots
             previousRecommendation = action
         }
-        .onChange(of: snapshots) { _, updated in handleUpdatedReviewSnapshots(updated) }
+        .onChange(of: snapshots) { _, updated in
+            guard observesSnapshots else { return }
+            handleUpdatedReviewSnapshots(updated)
+        }
     }
 }
 

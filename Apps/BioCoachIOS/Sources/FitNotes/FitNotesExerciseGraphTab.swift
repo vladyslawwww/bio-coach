@@ -18,6 +18,7 @@ struct FitNotesExerciseGraphTab: View {
     let exerciseID: String?
     let sessions: [WorkoutSession]
 
+    @State private var selectedDate: Date?
     @State private var metric: FitNotesGraphMetric = .estimated1RM
 
     private var records: [ExerciseSessionRecord] {
@@ -26,6 +27,14 @@ struct FitNotesExerciseGraphTab: View {
             exerciseID: exerciseID,
             in: sessions
         )
+    }
+
+    private var selectedRecord: ExerciseSessionRecord? {
+        guard let selectedDate else { return records.last }
+        return records
+            .min {
+                abs($0.date.timeIntervalSince(selectedDate)) < abs($1.date.timeIntervalSince(selectedDate))
+            }
     }
 
     private var prs: ExerciseAllTimePRs {
@@ -47,6 +56,9 @@ struct FitNotesExerciseGraphTab: View {
                 }
                 .pickerStyle(.segmented)
                 chartCard
+                if let selectedRecord {
+                    FitNotesSetPerformanceCard(record: selectedRecord).id(selectedRecord.id)
+                }
             }
             .padding(BioSpacing.md)
         }
@@ -106,33 +118,40 @@ struct FitNotesExerciseGraphTab: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 160, alignment: .center)
             } else {
-                Chart(records) { record in
-                    let yVal = metricValue(for: record)
-                    AreaMark(
-                        x: .value("Date", record.date),
-                        y: .value(metric.rawValue, yVal)
-                    )
-                    .interpolationMethod(.catmullRom)
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [BioColor.strength.opacity(0.28), BioColor.strength.opacity(0.02)],
-                            startPoint: .top,
-                            endPoint: .bottom
+                Chart {
+                    if let selectedRecord {
+                        RuleMark(x: .value("Selected session", selectedRecord.date))
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(records) { record in
+                        let yVal = metricValue(for: record)
+                        AreaMark(
+                            x: .value("Date", record.date),
+                            y: .value(metric.rawValue, yVal)
                         )
-                    )
-                    LineMark(
-                        x: .value("Date", record.date),
-                        y: .value(metric.rawValue, yVal)
-                    )
-                    .interpolationMethod(.catmullRom)
-                    .foregroundStyle(BioColor.strength)
-                    .lineStyle(StrokeStyle(lineWidth: 2.5))
-                    PointMark(
-                        x: .value("Date", record.date),
-                        y: .value(metric.rawValue, yVal)
-                    )
-                    .foregroundStyle(BioColor.strength)
+                        .interpolationMethod(.catmullRom)
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [BioColor.strength.opacity(0.28), BioColor.strength.opacity(0.02)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        LineMark(
+                            x: .value("Date", record.date),
+                            y: .value(metric.rawValue, yVal)
+                        )
+                        .interpolationMethod(.catmullRom)
+                        .foregroundStyle(BioColor.strength)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5))
+                        PointMark(
+                            x: .value("Date", record.date),
+                            y: .value(metric.rawValue, yVal)
+                        )
+                        .foregroundStyle(BioColor.strength)
+                    }
                 }
+                .chartXSelection(value: $selectedDate)
                 .frame(height: 200)
             }
         }

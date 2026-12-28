@@ -12,10 +12,12 @@ struct AnalyticsExplorerView: View {
 
     @Environment(\.dismiss) var dismiss
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.bioSensorySafe) var sensorySafe
 
     @State var selectedLens: AnalyticsLens
+    @State var selectedMuscle: MuscleGroup?
     @State var selectedRange: AnalyticsTimeRange = .month
     @State var visualMode: Bio3DVisualMode = .terrain
     @State var inspected: Bio3DInspectedPoint?
@@ -46,7 +48,9 @@ struct AnalyticsExplorerView: View {
                 healthSnapshots: health.snapshots,
                 wellnessSnapshot: wellness.snapshot,
                 measurements: measurements.snapshot,
-                referenceDate: Date()
+                referenceDate: selectedLens == .training ? Date() : health.now(),
+                calendar: health.calendar,
+                trainingMuscle: selectedMuscle
             )
         )
     }
@@ -68,8 +72,24 @@ struct AnalyticsExplorerView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: BioSpacing.md) {
-                    lensPicker
-                    rangeAndModeRow
+                    if dynamicTypeSize.isAccessibilitySize {
+                        accessibleFilters
+                    } else {
+                        lensPicker
+                    }
+                    if selectedLens == .training {
+                        Picker("Muscle group", selection: $selectedMuscle) {
+                            Text("All muscles").tag(nil as MuscleGroup?)
+                            ForEach(MuscleGroup.allCases) { group in
+                                Text(group.displayName).tag(Optional(group))
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .tint(lensAccent)
+                    }
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        rangeAndModeRow
+                    }
                     stageCard
                     kpiStrip
                     if visualMode != .chart2D {
@@ -98,6 +118,21 @@ struct AnalyticsExplorerView: View {
         }
     }
 
+    private var accessibleFilters: some View {
+        VStack(alignment: .leading, spacing: BioSpacing.xs) {
+            Picker("Analysis", selection: $selectedLens) {
+                ForEach(AnalyticsLens.allCases) { lens in Text(lens.title).tag(lens) }
+            }
+            Picker("Date range", selection: $selectedRange) {
+                ForEach(AnalyticsTimeRange.allCases) { range in Text(range.shortLabel).tag(range) }
+            }
+            modePicker
+        }
+        .pickerStyle(.menu)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tint(lensAccent)
+    }
+
     private var lensPicker: some View {
         HStack(spacing: 6) {
             ForEach(AnalyticsLens.allCases) { lens in
@@ -105,7 +140,8 @@ struct AnalyticsExplorerView: View {
                 Button { selectedLens = lens } label: {
                     HStack(spacing: 5) {
                         Image(systemName: lens.systemImage).font(.caption2.weight(.bold))
-                        Text(lens.title).font(.caption.weight(.semibold))
+                        Text(lens.title).font(.caption.weight(.semibold)).lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
@@ -132,12 +168,16 @@ struct AnalyticsExplorerView: View {
                 }
             }
             Spacer()
-            Picker("Mode", selection: $visualMode) {
-                ForEach(availableModes) { mode in Text(mode.rawValue).tag(mode) }
-            }
-            .pickerStyle(.menu)
-            .tint(lensAccent)
+            modePicker
         }
+    }
+
+    private var modePicker: some View {
+        Picker("Mode", selection: $visualMode) {
+            ForEach(availableModes) { mode in Text(mode.rawValue).tag(mode) }
+        }
+        .pickerStyle(.menu)
+        .tint(lensAccent)
     }
 
     private var selectedPillTextColor: Color {

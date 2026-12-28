@@ -6,9 +6,13 @@ import SwiftUI
 /// Body measurements, EWMA trend weight, and local-only progress photo logging sheet.
 struct BodyMetricsSheet: View {
     @Bindable var measurements: MeasurementCheckInStore
+    @Bindable var health: HealthStore
+    let goals: ProgressGoalStore
     let onSaved: (String) -> Void
     @Environment(\.dismiss) var dismiss
 
+    @State var tapeMethod: BodyFatTapeMethod?
+    @State var appliedTapeMethod: BodyFatTapeMethod?
     @State var measurementText: [BodyMeasurementKind: String] = [:]
     @State var selectedPhotoItem: PhotosPickerItem?
     @State var pendingPhotoData: Data?
@@ -60,9 +64,16 @@ struct BodyMetricsSheet: View {
                         ) {
                             measurementField($0)
                         }
+                        tapeEstimateControls
                     }
                 }
                 photoPickerSection
+                WeightReviewSection(report: BodyWeightReview.build(
+                    measurements: measurements.snapshot,
+                    nutrition: health.snapshots,
+                    referenceDate: health.now(),
+                    calendar: health.calendar
+                ), goals: goals)
                 photoGallerySection
             }
             .navigationTitle("Body & Photos")

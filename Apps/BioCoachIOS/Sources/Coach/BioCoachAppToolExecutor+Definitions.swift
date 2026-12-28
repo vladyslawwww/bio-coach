@@ -3,7 +3,8 @@ import Foundation
 
 /// JSON Schema definitions for all read and write tools exposed to the BYOK AI harness.
 enum BioCoachToolCatalog {
-    static let all: [BYOKToolDefinition] = readTools + trainingWriteTools + healthAndMemoryWriteTools
+    static let all: [BYOKToolDefinition] = readTools + trainingWriteTools + healthAndMemoryWriteTools +
+        progressTools
 
     private static let readTools: [BYOKToolDefinition] = [
         tool(
@@ -46,6 +47,7 @@ enum BioCoachToolCatalog {
             props: [
                 "lens": prop("string", "training, recovery, nutrition, or body"),
                 "range": prop("string", "week, month, quarter, year, or all"),
+                "muscle": prop("string", "Training muscle group, e.g. chest, quads, backLats"),
             ],
             required: ["lens"]
         ),
@@ -123,7 +125,9 @@ enum BioCoachToolCatalog {
                         "properties": .object([
                             "name": prop("string", "Exercise name"),
                             "sets": prop("integer", "Target sets (default 3)"),
-                            "reps": prop("integer", "Target reps (defaults to user style)"),
+                            "reps": prop("integer", "Minimum or fixed reps (defaults to user style)"),
+                            "max_reps": prop("integer", "Optional upper rep target"),
+                            "target_rir": prop("integer", "Optional reps in reserve (0–10)"),
                             "load_kg": prop("number", "Optional target load in kg"),
                             "rest_seconds": prop("integer", "Rest seconds (defaults to user style)"),
                         ]),

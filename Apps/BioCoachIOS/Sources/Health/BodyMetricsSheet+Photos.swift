@@ -113,7 +113,7 @@ extension BodyMetricsSheet {
         defer { isSaving = false }
         guard let values = parsedMeasurements() else { return }
         let checkInID = UUID()
-        let now = Date()
+        let now = health.now()
         var stagedPhotoID: UUID?
         if let data = pendingPhotoData {
             guard let savedID = await measurements.savePhoto(data, checkInID: checkInID, capturedAt: now)
@@ -130,7 +130,8 @@ extension BodyMetricsSheet {
             values: values,
             appleHealthWeight: nil,
             photoIDs: photoIDs,
-            skippedPhoto: photoIDs.isEmpty
+            skippedPhoto: photoIDs.isEmpty,
+            tapeMethod: appliedTapeMethod
         )
         guard await measurements.saveCheckIn(draft) else {
             if let stagedPhotoID {

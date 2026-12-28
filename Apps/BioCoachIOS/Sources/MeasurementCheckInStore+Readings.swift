@@ -23,6 +23,20 @@ extension MeasurementCheckInStore {
         }
     }
 
+    func syncWeighIns(from source: any HealthDataSourceProtocol, through now: Date) async {
+        do {
+            let samples = try await source.fetchBodyMass(from: .distantPast, to: now)
+            try Task.checkCancellation()
+            if try await repository.importBodyMass(samples) {
+                await refresh()
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            status = "Could not sync weigh-ins from Apple Health."
+        }
+    }
+
     func saveSchedule(weekdays: Set<Int>, minuteOfDay: Int) async {
         do {
             try await repository.saveSchedule(MeasurementCheckInSchedule(

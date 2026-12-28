@@ -16,6 +16,9 @@ extension BioCoachAppToolExecutor {
                         "sets": .number(Double(ex.defaultSets)),
                         "reps": .number(Double(ex.defaultReps)),
                         "rest_seconds": .number(Double(ex.restSeconds)),
+                        "max_reps": ex.maximumReps.map { .number(Double($0)) } ?? .null,
+                        "target_rir": ex.targetRIR.map { .number(Double($0)) } ?? .null,
+                        "load_kg": ex.defaultLoadKg.map { .number($0) } ?? .null,
                     ])
                 }),
             ])
@@ -68,7 +71,7 @@ extension BioCoachAppToolExecutor {
 
     private func buildBodyHealthJSON() -> BYOKJSONValue {
         let trend = HistoricalAnalytics3DEngine.computeWeightTrend(
-            readings: measurements.snapshot.selectedTrend(for: .weight)
+            readings: measurements.snapshot.dailyWeighIns(through: health.now(), calendar: health.calendar)
         )
         let weights: [BYOKJSONValue] = trend.suffix(10).map { pt in
             let day = DailyHealthSnapshot.dayIdentifier(for: pt.date, calendar: .current)
@@ -79,9 +82,21 @@ extension BioCoachAppToolExecutor {
             ])
         }
         let snapshot = measurements.snapshot
+        let review = BodyWeightReview.build(
+            measurements: snapshot,
+            nutrition: health.snapshots,
+            referenceDate: health.now(),
+            calendar: health.calendar
+        )
         let bmi = HistoricalAnalytics3DEngine.bodyMassIndexTrend(measurements: snapshot)
         var result: [String: BYOKJSONValue] = [
             "weights": .array(weights),
+            "estimated_expenditure_kcal": review.estimatedExpenditureKcal.map { .number($0) } ?? .null,
+            "weekly_weight_review": .array(review.weeks.suffix(8).map(buildWeightReviewPeriod)),
+            "monthly_weight_review": .array(review.months.suffix(6).map(buildWeightReviewPeriod)),
+            "latest_body_fat_method": snapshot.selectedTrend(for: .bodyFatPercent).last?.tapeMethod.map {
+                .string($0.rawValue)
+            } ?? .null,
             "latest_bmi": bmi.last.map { .number($0.primaryValue) } ?? .null,
             "bmi_history": .array(bmi.suffix(10).map {
                 .object(["date": .string($0.label), "bmi": .number($0.primaryValue)])
@@ -98,6 +113,20 @@ extension BioCoachAppToolExecutor {
             })
         }
         return .object(result)
+    }
+
+    private func buildWeightReviewPeriod(_ period: BodyWeightReview.Period) -> BYOKJSONValue {
+        .object([
+            "start": .string(DailyHealthSnapshot.dayIdentifier(for: period.start, calendar: health.calendar)),
+            "average_kg": period.averageWeightKg.map { .number($0) } ?? .null,
+            "change_kg": period.changeKg.map { .number($0) } ?? .null,
+            "weigh_in_days": .number(Double(period.weighInDays)),
+            "average_intake_kcal": period.averageIntakeKcal.map { .number($0) } ?? .null,
+            "intake_days": .number(Double(period.intakeDays)),
+            "average_protein_g": period.averageProteinGrams.map { .number($0) } ?? .null,
+            "average_carbs_g": period.averageCarbohydratesGrams.map { .number($0) } ?? .null,
+            "average_fat_g": period.averageFatGrams.map { .number($0) } ?? .null,
+        ])
     }
 
     private func buildWellnessHealthJSON() -> BYOKJSONValue {

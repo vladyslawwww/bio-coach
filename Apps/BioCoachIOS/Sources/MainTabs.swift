@@ -10,9 +10,12 @@ struct MainTabsView: View {
     @AppStorage(SensorySafePreference.storageKey) private var sensorySafeMode = false
     @State private var selectedTab: Int
     @State private var analyticsSheetLens: AnalyticsLens?
+    @State private var showMilestones = false
+    @State private var goals: ProgressGoalStore
     @State private var health: HealthStore
     @State private var wellness: WellnessRoutineStore
-    @State private var measurements = MeasurementCheckInStore()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var measurements: MeasurementCheckInStore
     @State private var planWriteQueue = PlanWriteQueue()
     @StateObject private var trainingStore: TrainingSessionStore
     @StateObject private var fitNotes: FitNotesWorkoutStore
@@ -26,6 +29,14 @@ struct MainTabsView: View {
         self.scenario = scenario
         _selectedTab = State(initialValue: scenario?.defaultTab ?? 0)
         _health = State(initialValue: health)
+        _goals =
+            State(initialValue: ProgressGoalStore(repository: scenario == nil ? .local :
+                    ProgressGoalRepository()))
+        _measurements = State(initialValue: MeasurementCheckInStore(
+            repository: scenario == nil ? MeasurementCheckInRepository
+                .local : MeasurementCheckInRepository(file: nil),
+            healthSource: health.dataSource
+        ))
         _wellness = State(initialValue: scenario == nil
             ? WellnessRoutineStore()
             : WellnessRoutineStore(repository: WellnessRoutineRepository(file: nil)))
@@ -53,6 +64,7 @@ struct MainTabsView: View {
             health: health,
             wellness: wellness,
             measurements: measurements,
+            goals: goals,
             planRepository: planRepository,
             memoryRepository: scenario == nil
                 ? FileCoachMemoryRepository.local
@@ -68,7 +80,8 @@ struct MainTabsView: View {
                 trainingStore: trainingStore,
                 fitNotes: fitNotes,
                 onWorkoutSaved: { publishWidgetSnapshot() },
-                onOpenAnalytics: { analyticsSheetLens = .training }
+                onOpenAnalytics: { analyticsSheetLens = .training },
+                onOpenMilestones: { showMilestones = true }
             )
             .tabItem { Label("Train", systemImage: "dumbbell.fill") }
             .tag(0)
@@ -81,14 +94,19 @@ struct MainTabsView: View {
                 health: health,
                 wellness: wellness,
                 measurements: measurements,
+                goals: goals,
                 sensorySafeMode: $sensorySafeMode,
-                onOpenAnalytics: { lens in analyticsSheetLens = lens }
+                onOpenAnalytics: { lens in analyticsSheetLens = lens },
+                onOpenMilestones: { showMilestones = true }
             )
             .tabItem { Label("Health", systemImage: "heart.fill") }
             .tag(2)
         }
         .tint(BioColor.strength)
         .environment(\.bioSensorySafe, sensorySafeMode)
+        .sheet(isPresented: $showMilestones) {
+            ProgressMilestonesSheet(milestones: executor.progressMilestones(), goals: goals)
+        }
         .sheet(item: $analyticsSheetLens) { lens in
             AnalyticsExplorerView(
                 initialLens: lens,
@@ -103,6 +121,7 @@ struct MainTabsView: View {
             )
         }
         .task {
+            await goals.refresh()
             await fitNotes.loadRoutines()
             do {
                 if let savedStyle = try await styleRepository.load() {
@@ -114,6 +133,14 @@ struct MainTabsView: View {
             await wellness.refresh()
             await measurements.refresh()
             publishWidgetSnapshot()
+        }
+        .task(id: scenePhase == .active && health.authStatus.canQueryHealthData
+            && health.sourceConnections.shouldFetchAppleHealth)
+        {
+            guard
+                scenePhase == .active, health.authStatus.canQueryHealthData,
+                health.sourceConnections.shouldFetchAppleHealth else { return }
+            await measurements.syncWeighIns(from: health.dataSource, through: health.now())
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .bioCoachWatchWorkoutSaved)

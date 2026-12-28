@@ -7,7 +7,8 @@ extension HistoricalAnalytics3DEngine {
         input: Input
     ) -> HistoricalAnalyticsLensReport {
         let cutoff = range.cutoffDate(from: input.referenceDate, calendar: input.calendar)
-        let fullTrend = computeWeightTrend(readings: input.measurements.selectedTrend(for: .weight))
+        let weights = input.measurements.dailyWeighIns(through: input.referenceDate, calendar: input.calendar)
+        let fullTrend = computeWeightTrend(readings: weights)
         let filteredTrend = fullTrend.filter { isInWindow($0.date, cutoff: cutoff, input: input) }
         let measures = bodyTimelineSeries(cutoff: cutoff, input: input)
         let allDates = filteredTrend.map(\.date) + measures.flatMap { $0.points.map(\.date) }

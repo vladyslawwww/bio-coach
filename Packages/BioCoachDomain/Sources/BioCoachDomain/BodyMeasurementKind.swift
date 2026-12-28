@@ -40,3 +40,8 @@ public enum BodyMeasurementKind: String, Codable, CaseIterable, Sendable {
         }
     }
 }
+
+public enum BodyFatTapeMethod: String, Codable, CaseIterable, Sendable {
+    case navyMen = "navy_men"
+    case navyWomen = "navy_women"
+}

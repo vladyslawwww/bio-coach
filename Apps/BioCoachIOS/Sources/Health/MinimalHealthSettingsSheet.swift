@@ -4,6 +4,7 @@ import SwiftUI
 /// Compact settings sheet for HealthKit, Apple Calendar, Fitatu CSV import, and Sensory Safe Mode.
 struct MinimalHealthSettingsSheet: View {
     @Bindable var health: HealthStore
+    let measurements: MeasurementCheckInStore
     @Binding var sensorySafeMode: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var calendarStatusText: String?
@@ -16,6 +17,15 @@ struct MinimalHealthSettingsSheet: View {
                         Task {
                             do {
                                 try await health.requestAuthorization()
+                                if
+                                    health.authStatus.canQueryHealthData,
+                                    health.sourceConnections.shouldFetchAppleHealth
+                                {
+                                    await measurements.syncWeighIns(
+                                        from: health.dataSource,
+                                        through: health.now()
+                                    )
+                                }
                             } catch {
                                 health.bannerMessage = "Apple Health sync unavailable."
                             }

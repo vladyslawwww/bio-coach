@@ -47,16 +47,18 @@ extension AnalyticsExplorerView {
 
                 if let inspected {
                     inspectedPill(inspected).padding(10)
-                } else {
-                    Text("Drag to orbit · Pinch to zoom · Tap any bar")
+                } else if !dynamicTypeSize.isAccessibilitySize {
+                    Text("Drag to orbit · Pinch to zoom · Tap a data point")
                         .font(.caption2.weight(.medium))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background(.ultraThinMaterial, in: Capsule())
                         .padding(10)
+                        .allowsHitTesting(false)
                 }
             }
             rowLegendStrip
+            dataPointList
         }
     }
 
@@ -94,6 +96,32 @@ extension AnalyticsExplorerView {
         }
     }
 
+    private var dataPointList: some View {
+        DisclosureGroup("Data Points") {
+            if visualMode == .cloud {
+                ForEach(report.scatterPoints) { point in
+                    dataPointRow(headline: point.headline, detail: point.detail)
+                }
+            } else {
+                ForEach(report.bars) { point in
+                    dataPointRow(headline: point.headline, detail: point.detail)
+                }
+            }
+        }
+        .font(.subheadline)
+        .tint(lensAccent)
+    }
+
+    private func dataPointRow(headline: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: BioSpacing.xs) {
+            Text(headline).font(.subheadline.weight(.semibold))
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, BioSpacing.xs)
+        .accessibilityElement(children: .combine)
+    }
+
     private var emptyStage: some View {
         VStack(spacing: 8) {
             Image(systemName: "cube.transparent").font(.largeTitle).foregroundStyle(lensAccent)
@@ -107,7 +135,8 @@ extension AnalyticsExplorerView {
     }
 
     var kpiStrip: some View {
-        HStack(spacing: BioSpacing.sm) {
+        let count = dynamicTypeSize.isAccessibilitySize ? 1 : (report.kpis.count > 3 ? 2 : 3)
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: count)) {
             ForEach(report.kpis) { kpi in
                 let accent = Bio3DSceneBuilder.color(for: kpi.pillarTag)
                 BioSurfaceCard(tint: accent) {
@@ -133,7 +162,9 @@ extension AnalyticsExplorerView {
             }
             if let onAskCoach {
                 Button {
-                    let topic = selectedLens.title.lowercased()
+                    let topic = selectedLens == .training
+                        ? (selectedMuscle.map { "\($0.displayName) training" } ?? "training")
+                        : selectedLens.title.lowercased()
                     let rangeLabel = selectedRange.shortLabel
                     let prompt = "Analyze my \(topic) over \(rangeLabel) and suggest adjustments."
                     dismiss()

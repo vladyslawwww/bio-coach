@@ -8,6 +8,8 @@ public struct WorkoutRoutineExercise: Identifiable, Codable, Equatable, Sendable
     public let muscleGroup: MuscleGroup?
     public let defaultSets: Int
     public let defaultReps: Int
+    public let maximumReps: Int?
+    public let targetRIR: Int?
     public let defaultLoadKg: Double?
     public let restSeconds: Int
 
@@ -19,7 +21,9 @@ public struct WorkoutRoutineExercise: Identifiable, Codable, Equatable, Sendable
         defaultSets: Int = 3,
         defaultReps: Int = 10,
         defaultLoadKg: Double? = nil,
-        restSeconds: Int = 90
+        restSeconds: Int = 90,
+        maximumReps: Int? = nil,
+        targetRIR: Int? = nil
     ) {
         let trimmed = exerciseName.trimmingCharacters(in: .whitespacesAndNewlines)
         let matched = ExerciseCatalog.match(name: trimmed)
@@ -29,6 +33,8 @@ public struct WorkoutRoutineExercise: Identifiable, Codable, Equatable, Sendable
         self.muscleGroup = muscleGroup ?? matched?.primaryMuscle
         self.defaultSets = max(1, min(defaultSets, 12))
         self.defaultReps = max(1, min(defaultReps, 100))
+        self.maximumReps = maximumReps.map { max(1, min(max(defaultReps, $0), 100)) }
+        self.targetRIR = targetRIR.map { max(0, min($0, 10)) }
         self.defaultLoadKg = defaultLoadKg.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         self.restSeconds = max(15, min(restSeconds, 600))
     }

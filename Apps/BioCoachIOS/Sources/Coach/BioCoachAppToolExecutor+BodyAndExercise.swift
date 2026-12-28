@@ -1,3 +1,4 @@
+import BioCoachAnalytics
 import BioCoachCoach
 import BioCoachDomain
 import Foundation
@@ -103,18 +104,40 @@ extension BioCoachAppToolExecutor {
         guard !values.isEmpty else {
             return errorOutcome(tool: "log_body_weight", message: "Provide at least one body measurement")
         }
+        var method: BodyFatTapeMethod?
+        if let source = args["tape_method"] {
+            var tape = values
+            tape[.height] = tape[.height] ?? measurements.snapshot.selectedTrend(for: .height).last?.value
+            guard
+                let requested = source.stringValue.flatMap(BodyFatTapeMethod.init(rawValue:)),
+                values[.bodyFatPercent] == nil,
+                let estimate = CircumferenceBodyFat.estimate(method: requested, measurements: tape)
+            else {
+                return errorOutcome(
+                    tool: "log_body_weight",
+                    message: "Check the tape formula and measurements."
+                )
+            }
+            values[.bodyFatPercent] = estimate
+            method = requested
+        }
         let entry = MeasurementEntryDraft(
             id: UUID(),
-            date: Date(),
+            date: health.now(),
             values: values,
             appleHealthWeight: nil,
             photoIDs: [],
-            skippedPhoto: true
+            skippedPhoto: true,
+            tapeMethod: method
         )
         guard await measurements.saveCheckIn(entry) else {
             return errorOutcome(tool: "log_body_weight", message: "Could not save body metrics")
         }
-        let summary = BodyMeasurementKind.allCases.filter { values[$0] != nil }
+        return bodyMeasurementOutcome(for: entry)
+    }
+
+    private func bodyMeasurementOutcome(for entry: MeasurementEntryDraft) -> BYOKToolExecutionOutcome {
+        let summary = BodyMeasurementKind.allCases.filter { entry.values[$0] != nil }
             .map(\.displayName).joined(separator: ", ")
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true)]),

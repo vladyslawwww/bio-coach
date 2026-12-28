@@ -22,7 +22,8 @@ extension MeasurementCheckInStore {
                     kind: kind,
                     value: value,
                     recordedAt: draft.date,
-                    source: .manualEntry
+                    source: .manualEntry,
+                    tapeMethod: draft.tapeMethod
                 )
             }
             if let appleHealthWeight = draft.appleHealthWeight {

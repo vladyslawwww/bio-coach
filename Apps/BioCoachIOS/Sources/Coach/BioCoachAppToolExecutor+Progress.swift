@@ -1,0 +1,125 @@
+import BioCoachAnalytics
+import BioCoachCoach
+import BioCoachDomain
+import Foundation
+
+extension BioCoachToolCatalog {
+    static let progressTools = [
+        tool("get_progress", "Read goals, this week's training days, and lifetime milestones.", props: [:]),
+        tool(
+            "set_progress_goals",
+            "Set goals the user has chosen. Send null to clear a goal. Omitted values stay as they are.",
+            props: [
+                "workout_days_per_week": nullableGoal(
+                    type: "integer",
+                    description: "Strength training days, 1 to 7"
+                ),
+                "weight_change_kg_per_week": nullableGoal(
+                    type: "number",
+                    description: "Signed kg change per week"
+                ),
+            ]
+        ),
+    ]
+
+    private static func nullableGoal(type: String, description: String) -> BYOKJSONValue {
+        .object(["type": .array([.string(type), .string("null")]), "description": .string(description)])
+    }
+}
+
+extension BioCoachAppToolExecutor {
+    private struct GoalsUndo: Codable {
+        let previous: ProgressGoals
+        let applied: ProgressGoals
+    }
+
+    func progressMilestones() -> ProgressMilestones {
+        ProgressMilestones(input: HistoricalAnalytics3DEngine.Input(
+            workouts: trainingStore.state.history,
+            healthSnapshots: health.snapshots,
+            wellnessSnapshot: wellness.snapshot,
+            measurements: measurements.snapshot,
+            referenceDate: Date(),
+            calendar: health.calendar
+        ))
+    }
+
+    func executeProgressTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
+        switch call.name {
+        case "get_progress": await readProgress()
+        case "set_progress_goals": await writeProgressGoals(call.arguments)
+        default: nil
+        }
+    }
+
+    private func readProgress() async -> BYOKToolExecutionOutcome {
+        await goals.refresh()
+        let milestones = progressMilestones()
+        var report = progressGoalsJSON(goals.current)
+        report["training_days_this_week"] = .number(Double(milestones.trainingDaysThisWeek))
+        report["milestones"] = .array(milestones.tracks.map { track in
+            .object([
+                "track": .string(track.id),
+                "days": .number(Double(track.count)),
+                "earned": .array(track.earned.map { .number(Double($0)) }),
+                "next": track.next.map { .number(Double($0)) } ?? .null,
+            ])
+        })
+        return BYOKToolExecutionOutcome(
+            output: .object(report),
+            actionRecord: CoachToolActionRecord(
+                toolName: "get_progress", title: "Read progress", detail: "Goals and earned milestones"
+            )
+        )
+    }
+
+    private func writeProgressGoals(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
+        let tool = "set_progress_goals"
+        let days = args["workout_days_per_week"]
+        let weight = args["weight_change_kg_per_week"]
+        guard
+            days != nil || weight != nil,
+            days == nil || days == .null || days?.intValue != nil,
+            weight == nil || weight == .null || weight?.doubleValue != nil
+        else {
+            return errorOutcome(tool: tool, message: "Provide at least one valid goal or null to clear it.")
+        }
+        await goals.refresh()
+        let previous = goals.current
+        let next = ProgressGoals(
+            workoutDaysPerWeek: days == nil ? previous.workoutDaysPerWeek : days?.intValue,
+            weightChangeKgPerWeek: weight == nil ? previous.weightChangeKgPerWeek : weight?.doubleValue
+        )
+        guard next.isValid else { return errorOutcome(
+            tool: tool,
+            message: "Goal is outside the supported range."
+        ) }
+        guard await goals.replace(next, ifCurrent: previous) else {
+            return errorOutcome(tool: tool, message: goals.status ?? "Could not save goals.")
+        }
+        return BYOKToolExecutionOutcome(
+            output: .object(progressGoalsJSON(next)),
+            actionRecord: CoachToolActionRecord(
+                toolName: tool,
+                title: "Saved progress goals",
+                detail: "Weight change or workout days updated.",
+                isMutation: true,
+                undoPayload: encodeUndoPayload(prefix: "restore_progress_goals", value: GoalsUndo(
+                    previous: previous, applied: next
+                ))
+            )
+        )
+    }
+
+    func undoProgressGoals(base64: String) async -> Bool {
+        guard let snapshot: GoalsUndo = decodeUndoPayload(base64: base64) else { return false }
+        return await goals.replace(snapshot.previous, ifCurrent: snapshot.applied)
+    }
+
+    private func progressGoalsJSON(_ goals: ProgressGoals) -> [String: BYOKJSONValue] {
+        [
+            "workout_days_per_week": goals.workoutDaysPerWeek.map { .number(Double($0)) } ?? .null,
+            "weight_change_kg_per_week": goals.weightChangeKgPerWeek.map { .number($0) } ?? .null,
+        ]
+    }
+}

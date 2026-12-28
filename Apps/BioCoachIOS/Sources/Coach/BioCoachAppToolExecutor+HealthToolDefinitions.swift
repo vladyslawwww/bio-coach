@@ -113,7 +113,12 @@ extension BioCoachToolCatalog {
             "Log body composition and circumference. BMI uses weight and height.",
             props: Dictionary(uniqueKeysWithValues: BodyMeasurementKind.allCases.map { kind in
                 (kind.coachField, prop("number", "\(kind.displayName) in \(kind.unit)"))
-            })
+            }).merging([
+                "tape_method": prop(
+                    "string",
+                    "Optional navy_men or navy_women estimate instead of entered body fat"
+                ),
+            ]) { current, _ in current }
         ),
         tool(
             "log_nutrition",

@@ -26,10 +26,20 @@ extension PortableBackupRepository {
             try await coachPreferences.restore(snapshot)
         case "measurement-schedule":
             try await applyMeasurementSchedule(record)
+        case "progress-goals":
+            try await applyProgressGoals(record)
         case "venue-settings":
             try await applyVenueSettings(record)
         default:
             try await applyPrefixedSetting(record)
+        }
+    }
+
+    private func applyProgressGoals(_ record: PortableBackup.Record) async throws {
+        let incoming = try decode(record, as: ProgressGoals.self)
+        let current = try await progressGoals.load()
+        guard try await progressGoals.replace(incoming, ifCurrent: current) else {
+            throw PortableBackupError.invalidRecord
         }
     }
 

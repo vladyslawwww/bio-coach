@@ -46,6 +46,7 @@ public struct BodyMeasurementReading: Identifiable, Codable, Equatable, Sendable
     public let value: Double
     public let recordedAt: Date
     public let source: DataSourceKind
+    public let tapeMethod: BodyFatTapeMethod?
 
     public init(
         id: UUID = UUID(),
@@ -53,7 +54,8 @@ public struct BodyMeasurementReading: Identifiable, Codable, Equatable, Sendable
         kind: BodyMeasurementKind,
         value: Double,
         recordedAt: Date,
-        source: DataSourceKind
+        source: DataSourceKind,
+        tapeMethod: BodyFatTapeMethod? = nil
     ) throws {
         guard kind.accepts(value) else { throw DomainValidationError.invalidBodyMeasurement }
         self.id = id
@@ -62,6 +64,7 @@ public struct BodyMeasurementReading: Identifiable, Codable, Equatable, Sendable
         self.value = value
         self.recordedAt = recordedAt
         self.source = source
+        self.tapeMethod = kind == .bodyFatPercent ? tapeMethod : nil
     }
 }
 
@@ -131,6 +134,25 @@ public struct MeasurementCheckInSnapshot: Codable, Equatable, Sendable {
             }
             return readings.first(where: { $0.source == .manualEntry })
                 ?? readings.max { ($0.recordedAt, $0.id.uuidString) < ($1.recordedAt, $1.id.uuidString) }
+        }
+    }
+
+    /// One representative weigh-in per day for statistics. Prefer an explicit selection, then a manual entry.
+    public func dailyWeighIns(through referenceDate: Date, calendar: Calendar) -> [BodyMeasurementReading] {
+        let chosen = Set(selections.filter { $0.kind == .weight }.map(\.readingID))
+        let sorted = selectedTrend(for: .weight).filter { $0.recordedAt <= referenceDate }
+        let days = Dictionary(grouping: sorted) { calendar.startOfDay(for: $0.recordedAt) }
+
+        func priority(_ reading: BodyMeasurementReading) -> (Int, Date) {
+            let rank = chosen.contains(reading.id) ? 2 : (reading.source == .manualEntry ? 1 : 0)
+            return (rank, reading.recordedAt)
+        }
+        return days.keys.sorted().compactMap { day in
+            days[day]?.max { lhs, rhs in
+                let left = priority(lhs)
+                let right = priority(rhs)
+                return left == right ? lhs.id.uuidString < rhs.id.uuidString : left < right
+            }
         }
     }
 

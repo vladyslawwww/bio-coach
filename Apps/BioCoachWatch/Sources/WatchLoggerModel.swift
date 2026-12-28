@@ -165,6 +165,7 @@ final class WatchLoggerModel {
              .invalidRoutinePauseRange, .incompleteRoutinePauseProposal, .routinePauseProposalNotFound,
              .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection:
             "Check the routine details and try again."
+        case .invalidCaffeineServingVolume: "Choose a valid serving size."
         case .invalidMembershipEvidence, .invalidVenueBookingIdentity:
             "Check the venue details and try again."
         }

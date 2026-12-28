@@ -10,6 +10,7 @@ public enum HistoricalAnalytics3DEngine {
         public let measurements: MeasurementCheckInSnapshot
         public let referenceDate: Date
         public let calendar: Calendar
+        public let trainingMuscle: MuscleGroup?
 
         public init(
             workouts: [WorkoutSession],
@@ -17,7 +18,8 @@ public enum HistoricalAnalytics3DEngine {
             wellnessSnapshot: WellnessRoutineSnapshot,
             measurements: MeasurementCheckInSnapshot,
             referenceDate: Date,
-            calendar: Calendar = .current
+            calendar: Calendar = .current,
+            trainingMuscle: MuscleGroup? = nil
         ) {
             self.workouts = workouts
             self.healthSnapshots = healthSnapshots
@@ -25,6 +27,7 @@ public enum HistoricalAnalytics3DEngine {
             self.measurements = measurements
             self.referenceDate = referenceDate
             self.calendar = calendar
+            self.trainingMuscle = trainingMuscle
         }
     }
 

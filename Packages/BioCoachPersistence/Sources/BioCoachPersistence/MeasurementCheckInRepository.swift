@@ -3,6 +3,7 @@ public import Foundation
 
 public protocol MeasurementCheckInStoring: Sendable {
     func snapshot() async throws -> MeasurementCheckInSnapshot
+    func importBodyMass(_ samples: [BodyMassSample]) async throws -> Bool
     func saveSchedule(_ schedule: MeasurementCheckInSchedule) async throws
     func save(_ checkIn: MeasurementCheckIn) async throws
     func delete(id: UUID) async throws
@@ -31,6 +32,36 @@ public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
 
     public func snapshot() throws -> MeasurementCheckInSnapshot {
         try read()
+    }
+
+    /// Imports each source sample once, even when it was previously attached to a manual check-in.
+    public func importBodyMass(_ samples: [BodyMassSample]) throws -> Bool {
+        let current = try read()
+        var known = Set(current.checkIns.flatMap { $0.readings.map(\.id) })
+        let additions = try samples.compactMap { sample -> MeasurementCheckIn? in
+            guard known.insert(sample.id).inserted else { return nil }
+            let reading = try BodyMeasurementReading(
+                id: sample.id,
+                checkInID: sample.id,
+                kind: .weight,
+                value: sample.weightKg,
+                recordedAt: sample.recordedAt,
+                source: sample.source
+            )
+            return MeasurementCheckIn(
+                id: sample.id,
+                scheduledAt: sample.recordedAt,
+                readings: [reading],
+                completedAt: sample.recordedAt
+            )
+        }
+        guard !additions.isEmpty else { return false }
+        try write(MeasurementCheckInSnapshot(
+            schedule: current.schedule,
+            checkIns: current.checkIns + additions,
+            selections: current.selections
+        ))
+        return true
     }
 
     public func saveSchedule(_ schedule: MeasurementCheckInSchedule) throws {

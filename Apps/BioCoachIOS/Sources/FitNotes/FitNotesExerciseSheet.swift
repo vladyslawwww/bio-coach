@@ -42,7 +42,7 @@ struct FitNotesExerciseSheet: View {
         return step > 0 ? step : 2.5
     }
 
-    var todayEntries: [FitNotesLoggedEntry] {
+    private var exerciseGroup: FitNotesExerciseGroup? {
         fitNotes.dayGroups(for: fitNotes.selectedDate, history: trainingStore.state.history)
             .first { group in
                 if let firstSet = group.entries.first?.loggedSet {
@@ -53,8 +53,11 @@ struct FitNotesExerciseSheet: View {
                     )
                 }
                 return group.exerciseName.lowercased() == exerciseName.lowercased()
-            }?
-            .entries ?? []
+            }
+    }
+
+    var todayEntries: [FitNotesLoggedEntry] {
+        exerciseGroup?.entries ?? []
     }
 
     var lastPriorSession: ExerciseSessionRecord? {
@@ -118,6 +121,15 @@ struct FitNotesExerciseSheet: View {
                 if let prior = lastPriorSession {
                     lastSessionStrip(prior)
                 }
+                if let target = exerciseGroup?.target {
+                    FitNotesSessionTargetCard(
+                        target: target,
+                        today: todayEntries.map(\.loggedSet),
+                        prior: lastPriorSession?.sets ?? [],
+                        loadStepKg: loadStepKg,
+                        onApply: { loadKg = $0 }
+                    )
+                }
                 inputCard
                 todaySetsCard
             }
@@ -133,6 +145,10 @@ struct FitNotesExerciseSheet: View {
             loadKg = lastToday.loadKg
             reps = lastToday.reps
             rir = lastToday.rir
+        } else if let target = exerciseGroup?.target {
+            loadKg = target.defaultLoadKg ?? lastPriorSession?.sets.last?.loadKg ?? 20
+            reps = target.defaultReps
+            rir = target.targetRIR ?? fitNotes.trainingStyle.preferredRIR
         } else if
             let lastPrior = lastPriorSession?.sets.last(where: { !$0.isWarmup })
             ?? lastPriorSession?.sets.last

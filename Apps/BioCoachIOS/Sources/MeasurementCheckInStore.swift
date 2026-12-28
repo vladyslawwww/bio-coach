@@ -11,6 +11,7 @@ struct MeasurementEntryDraft {
     let appleHealthWeight: BodyMassSample?
     let photoIDs: [UUID]
     let skippedPhoto: Bool
+    var tapeMethod: BodyFatTapeMethod?
 }
 
 @MainActor

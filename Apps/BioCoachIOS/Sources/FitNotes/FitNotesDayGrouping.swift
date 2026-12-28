@@ -17,9 +17,20 @@ struct FitNotesExerciseGroup: Identifiable, Equatable {
     let exerciseID: String?
     let muscleGroup: MuscleGroup?
     let entries: [FitNotesLoggedEntry]
-    let targetSets: Int?
-    let defaultReps: Int?
-    let defaultLoadKg: Double?
+    let target: WorkoutRoutineExercise?
+
+    var targetSets: Int? {
+        target?.defaultSets
+    }
+
+    var defaultReps: Int? {
+        target?.defaultReps
+    }
+
+    var defaultLoadKg: Double? {
+        target?.defaultLoadKg
+    }
+
     let restSeconds: Int
 
     var workingSetCount: Int {
@@ -74,9 +85,7 @@ enum FitNotesDayGrouper {
                 exerciseID: meta.id,
                 muscleGroup: meta.muscle,
                 entries: acc.entriesByKey[key] ?? [],
-                targetSets: queuedItem?.defaultSets,
-                defaultReps: queuedItem?.defaultReps,
-                defaultLoadKg: queuedItem?.defaultLoadKg,
+                target: queuedItem,
                 restSeconds: queuedItem?.restSeconds ?? defaultRestSeconds
             )
         }

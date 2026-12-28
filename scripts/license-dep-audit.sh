@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deterministic Dependency & License Analyzer (runs locally in check.sh, lefthook, and CI).
 # Audits:
-# 1. Root LICENSE file presence and complete normalized SPDX license text (MIT / Apache-2.0).
+# 1. Root LICENSE file presence and exact normalized canonical SPDX license text (MIT).
 # 2. SwiftPM Package.swift (comment/string/interpolation/raw-string/nested-paren aware) + strict Package.resolved schema.
 # 3. Brewfile formulas, casks, and taps separated by kind (rejecting unsupported directives).
 # 4. mise.toml tools mapping (standards-compliant TOML 1.0 via Python 3.11+ tomllib) against specs/license-policy.json.
@@ -63,7 +63,7 @@ MIT_CANONICAL_BODY = (
     "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE "
     "SOFTWARE."
 )
-MIT_COPYRIGHT_RE = re.compile(r"^Copyright\s+\(c\)\s+[0-9]{4}(?:-[0-9]{4})?\s+\S+", re.MULTILINE)
+MIT_COPYRIGHT_RE = re.compile(r"^Copyright\s+\(c\)\s+[0-9]{4}(?:-[0-9]{4})?\s+\S.*$")
 
 SWIFT_PACKAGE_AT_RE = re.compile(r"\.\s*package\s*\(")
 SWIFT_STRING_ARG_RE = re.compile(
@@ -422,14 +422,17 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
         with open(license_path, "r", encoding="utf-8") as fh:
             lic_text = fh.read()
         if project_license == "MIT":
-            norm_lic = normalize_ws(lic_text)
-            has_header = lic_text.lstrip().startswith("MIT License")
-            has_copyright = bool(MIT_COPYRIGHT_RE.search(lic_text))
-            has_full_body = MIT_CANONICAL_BODY in norm_lic
-            if not (has_header and has_copyright and has_full_body):
+            non_empty_lines = [ln.strip() for ln in lic_text.splitlines() if ln.strip()]
+            has_header = len(non_empty_lines) >= 3 and non_empty_lines[0] == "MIT License"
+            has_copyright = (
+                len(non_empty_lines) >= 3
+                and bool(MIT_COPYRIGHT_RE.fullmatch(non_empty_lines[1]))
+            )
+            body_text = normalize_ws(" ".join(non_empty_lines[2:])) if len(non_empty_lines) >= 3 else ""
+            if not (has_header and has_copyright and body_text == MIT_CANONICAL_BODY):
                 errors.append(
-                    "LICENSE file must contain the complete canonical MIT License text "
-                    "(header, Copyright line, and all three MIT paragraphs)."
+                    "LICENSE file must contain ONLY the exact canonical MIT License text "
+                    "(MIT License header, Copyright line, and all three MIT paragraphs with no extra text)."
                 )
             else:
                 license_verified = True
@@ -749,11 +752,13 @@ def run_self_tests() -> None:
                 fh.write(full_mit)
             with open(os.path.join(td, "Package.swift"), "w", encoding="utf-8") as fh:
                 fh.write(
+                    '// swift-tools-version: 6.0\n'
+                    'import PackageDescription\n'
                     '// .package(url: "https://example.com/commented.git", from: "1.0.0")\n'
                     'let docNote = ".package(url: \\"https://example.com/in-string.git\\", from: \\"1.0.0\\")"\n'
                     'let interpNote = "Example: \\("nested") .package(from: \\"1.0.0\\")"\n'
                     'let regexNote = #/[.]package(from: 1) .package(from: 2)/#\n'
-                    'if /\\.package\\(from: 1\\)/.firstMatch(in: "") != nil {}\n'
+                    'let _ = { if /.package(from: 1)/ is Any {} }\n'
                     'let package = Package(name: "Test", targets: [])\n'
                 )
             with open(os.path.join(td, "Brewfile"), "w", encoding="utf-8") as fh:
@@ -781,11 +786,21 @@ def run_self_tests() -> None:
         res = audit_repo(td, write_report=False)
         assert res["passed"] is True and len(res["swiftThirdPartyDependencies"]) == 0 and len(res["miseTools"]) == 0, res
 
-        # 2. Truncated MIT stub and mismatched projectLicense both fail closed.
+        # 2. Truncated MIT stub, MIT with extra disclaimer text, and mismatched projectLicense all fail closed.
         with open(os.path.join(td, "LICENSE"), "w", encoding="utf-8") as fh:
             fh.write("MIT License\nPermission is hereby granted, free of charge\n")
         res = audit_repo(td, write_report=False)
-        assert res["passed"] is False and any("complete canonical MIT" in e for e in res["violations"]), res
+        assert res["passed"] is False and any("exact canonical MIT" in e for e in res["violations"]), res
+
+        with open(os.path.join(td, "LICENSE"), "w", encoding="utf-8") as fh:
+            fh.write("MIT License\n\nThis software is NOT MIT licensed.\n\nCopyright (c) 2026 Test Owner\n\n" + MIT_CANONICAL_BODY + "\n")
+        res = audit_repo(td, write_report=False)
+        assert res["passed"] is False and res["licenseFileVerified"] is False, res
+
+        with open(os.path.join(td, "LICENSE"), "w", encoding="utf-8") as fh:
+            fh.write(full_mit + "\nAdditional non-MIT restriction.\n")
+        res = audit_repo(td, write_report=False)
+        assert res["passed"] is False and res["licenseFileVerified"] is False, res
         write_base()
 
         mismatch_lic_policy = dict(base_policy)

@@ -89,7 +89,7 @@ public struct BYOKHarnessAgent: Sendable {
         }
         return CoachChatMessage(
             role: .assistant,
-            text: "Completed tool updates. Ask me to continue if you want further changes.",
+            text: "I reached the tool limit before finishing. Check the recorded actions before continuing.",
             toolActions: recordedActions,
             createdAt: input.now
         )

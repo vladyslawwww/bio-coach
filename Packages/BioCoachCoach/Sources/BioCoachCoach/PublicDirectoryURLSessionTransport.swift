@@ -49,6 +49,12 @@ private final class BoundedDirectoryRequest: NSObject, URLSessionDataDelegate, U
         request.httpMethod = "GET"
         request.httpShouldHandleCookies = false
         request.setValue("text/html, text/plain, application/json", forHTTPHeaderField: "Accept")
+        if url.host == "en.wikipedia.org" {
+            request.setValue(
+                "BioCoach/1.0 (https://github.com/vladyslawwww/bio-coach)",
+                forHTTPHeaderField: "User-Agent"
+            )
+        }
         session?.dataTask(with: request).resume()
     }
 

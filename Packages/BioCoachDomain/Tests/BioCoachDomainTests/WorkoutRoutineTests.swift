@@ -12,18 +12,27 @@ struct WorkoutRoutineTests {
             exerciseName: "Bench Press",
             defaultReps: 8,
             maximumReps: 12,
-            targetRIR: 2
+            targetRIR: 2,
+            coachingCue: "Keep both feet planted.",
+            demoImage: "https://upload.wikimedia.org/wikipedia/commons/a.jpg",
+            demoSource: "https://en.wikipedia.org/?curid=14",
+            demoVideo: "https://www.youtube.com/watch?v=abcdefghijk"
         )
         let encoded = try JSONEncoder().encode(current)
         #expect(try JSONDecoder().decode(WorkoutRoutineExercise.self, from: encoded) == current)
         var legacy = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
         legacy.removeValue(forKey: "maximumReps")
         legacy.removeValue(forKey: "targetRIR")
+        for key in ["coachingCue", "demoImage", "demoSource", "demoVideo"] {
+            legacy.removeValue(forKey: key)
+        }
         let data = try JSONSerialization.data(withJSONObject: legacy)
         let restored = try JSONDecoder().decode(WorkoutRoutineExercise.self, from: data)
         #expect(restored.defaultReps == 8)
         #expect(restored.maximumReps == nil)
         #expect(restored.targetRIR == nil)
+        #expect(restored.demoVideo == nil)
+        #expect(restored.coachingCue == nil)
     }
 
     @Test("Builds a routine from a logged workout preserving unique order and ignoring warmups for defaults")

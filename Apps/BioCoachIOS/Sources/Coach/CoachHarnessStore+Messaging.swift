@@ -20,6 +20,9 @@ extension CoachHarnessStore {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || !attachments.isEmpty, !isThinking else { return }
 
+        executor.verifiedVideos = [:]
+        executor.researchImages = [:]
+        executor.readExternalContent = false
         // Reserve the turn and target thread synchronously before any await.
         let now = Date()
         let baseThread = activeThread ?? CoachChatThread(createdAt: now)

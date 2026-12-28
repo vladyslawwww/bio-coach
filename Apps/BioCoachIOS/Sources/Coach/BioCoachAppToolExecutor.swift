@@ -32,6 +32,11 @@ final class PlanWriteQueue {
 /// Live on-device tool executor connecting the BYOK AI harness to every Bio-Coach store and repository.
 @MainActor
 final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
+    var reviewOnly = false
+    var readExternalContent = false
+    let approve: @MainActor (String) async -> Bool
+    var verifiedVideos: [String: String] = [:]
+    var researchImages: [String: String] = [:]
     let trainingStore: TrainingSessionStore
     let fitNotes: FitNotesWorkoutStore
     let health: HealthStore
@@ -63,8 +68,10 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol =
             EventKitCalendarDataSource(),
         planWriteQueue: PlanWriteQueue = PlanWriteQueue(),
+        approve: @escaping @MainActor (String) async -> Bool = { _ in false },
         onDataChanged: @escaping @MainActor () -> Void
     ) {
+        self.approve = approve
         self.trainingStore = trainingStore
         self.fitNotes = fitNotes
         self.health = health
@@ -80,6 +87,33 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     }
 
     func execute(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        let safe = call.name.hasPrefix("get_") || ["calculate", "analyze_training_progress"]
+            .contains(call.name)
+        if reviewOnly, !safe {
+            return errorOutcome(tool: call.name, message: "Automatic reviews are read-only.")
+        }
+        if
+            readExternalContent, !safe,
+            !["research_topic", "schedule_check_in", "verify_demo"].contains(call.name)
+        {
+            guard await approve(
+                "Apply this change after web research?\n\n\(call.name)\n" +
+                    "\(BYOKJSONValue.object(call.arguments).jsonString())"
+            )
+            else {
+                return errorOutcome(tool: call.name, message: "Change declined. Do not retry.")
+            }
+        }
+        return switch call.name {
+        case "calculate": calculate(call)
+        case "verify_demo": await verifyDemo(call)
+        case "research_topic": await research(call)
+        case "schedule_check_in": await scheduleCheckIn(call)
+        default: await executeAppTool(call)
+        }
+    }
+
+    private func executeAppTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         switch call.name {
         case "get_overview": await readOverview()
         case "get_workouts": readWorkouts(args: call.arguments)

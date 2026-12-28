@@ -51,7 +51,11 @@ struct FitNotesRoutineTargetEditor: View {
             defaultLoadKg: item.defaultLoadKg,
             restSeconds: key == \.restSeconds ? value : item.restSeconds,
             maximumReps: key == \.maximumReps ? value : item.maximumReps,
-            targetRIR: key == \.targetRIR ? (value >= 0 ? value : nil) : item.targetRIR
+            targetRIR: key == \.targetRIR ? (value >= 0 ? value : nil) : item.targetRIR,
+            coachingCue: item.coachingCue,
+            demoImage: item.demoImage,
+            demoSource: item.demoSource,
+            demoVideo: item.demoVideo
         )
     }
 }

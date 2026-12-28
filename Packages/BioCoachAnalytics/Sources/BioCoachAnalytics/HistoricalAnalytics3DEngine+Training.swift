@@ -53,7 +53,7 @@ extension HistoricalAnalytics3DEngine {
         )
     }
 
-    private static func trainingSlices(range: AnalyticsTimeRange, input: Input) -> [TrainingSlice] {
+    public static func trainingSlices(range: AnalyticsTimeRange, input: Input) -> [TrainingSlice] {
         let cutoff = range.cutoffDate(from: input.referenceDate, calendar: input.calendar)
         let sessions = input.workouts
             .filter { isInWindow($0.startedAt, cutoff: cutoff, input: input) }

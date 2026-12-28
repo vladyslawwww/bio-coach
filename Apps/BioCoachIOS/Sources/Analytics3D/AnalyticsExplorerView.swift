@@ -8,6 +8,7 @@ struct AnalyticsExplorerView: View {
     @Bindable var health: HealthStore
     @Bindable var wellness: WellnessRoutineStore
     @Bindable var measurements: MeasurementCheckInStore
+    let goals: ProgressGoalStore
     let onAskCoach: ((String) -> Void)?
 
     @Environment(\.dismiss) var dismiss
@@ -29,6 +30,7 @@ struct AnalyticsExplorerView: View {
         health: HealthStore,
         wellness: WellnessRoutineStore,
         measurements: MeasurementCheckInStore,
+        goals: ProgressGoalStore,
         onAskCoach: ((String) -> Void)? = nil
     ) {
         _selectedLens = State(initialValue: initialLens)
@@ -36,6 +38,7 @@ struct AnalyticsExplorerView: View {
         self.health = health
         self.wellness = wellness
         self.measurements = measurements
+        self.goals = goals
         self.onAskCoach = onAskCoach
     }
 
@@ -43,15 +46,19 @@ struct AnalyticsExplorerView: View {
         HistoricalAnalytics3DEngine.buildReport(
             lens: selectedLens,
             range: selectedRange,
-            input: HistoricalAnalytics3DEngine.Input(
-                workouts: trainingStore.state.history,
-                healthSnapshots: health.snapshots,
-                wellnessSnapshot: wellness.snapshot,
-                measurements: measurements.snapshot,
-                referenceDate: selectedLens == .training ? Date() : health.now(),
-                calendar: health.calendar,
-                trainingMuscle: selectedMuscle
-            )
+            input: analyticsInput
+        )
+    }
+
+    private var analyticsInput: HistoricalAnalytics3DEngine.Input {
+        HistoricalAnalytics3DEngine.Input(
+            workouts: trainingStore.state.history,
+            healthSnapshots: health.snapshots,
+            wellnessSnapshot: wellness.snapshot,
+            measurements: measurements.snapshot,
+            referenceDate: selectedLens == .training ? Date() : health.now(),
+            calendar: health.calendar,
+            trainingMuscle: selectedMuscle
         )
     }
 
@@ -77,18 +84,16 @@ struct AnalyticsExplorerView: View {
                     } else {
                         lensPicker
                     }
-                    if selectedLens == .training {
-                        Picker("Muscle group", selection: $selectedMuscle) {
-                            Text("All muscles").tag(nil as MuscleGroup?)
-                            ForEach(MuscleGroup.allCases) { group in
-                                Text(group.displayName).tag(Optional(group))
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .tint(lensAccent)
-                    }
                     if !dynamicTypeSize.isAccessibilitySize {
                         rangeAndModeRow
+                    }
+                    if selectedLens == .training {
+                        AnatomyCard(
+                            input: analyticsInput,
+                            goals: goals.current,
+                            range: selectedRange,
+                            selection: $selectedMuscle
+                        )
                     }
                     stageCard
                     kpiStrip

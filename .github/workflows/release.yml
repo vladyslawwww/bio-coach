@@ -2,63 +2,201 @@ name: Release (Verify Pyramid & Publish GitHub Release)
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
+      - "!*-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing stable tag (vX.Y.Z) to verify and publish (leave empty to release main MARKETING_VERSION)"
+        required: false
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      tag:
+        description: "Stable tag (vX.Y.Z) to verify and publish"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
-  verify-and-release:
-    name: Full Verification Pyramid & Publish Release
-    runs-on: macos-15
-    timeout-minutes: 25
+  resolve-release:
+    name: Resolve stable release version and preconditions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      should_release: ${{ steps.resolve.outputs.should_release }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+      target_sha: ${{ steps.resolve.outputs.target_sha }}
+      create_tag: ${{ steps.resolve.outputs.create_tag }}
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Confirm tag points to a commit on main
+      - name: Determine release target and verify CHANGELOG entry
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          git fetch origin main --depth=50
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "ERROR: Release tags must point to a commit merged into stable 'main'." >&2
-            exit 1
+          git fetch origin main --tags
+
+          if [[ "$REF_TYPE" == "tag" || -n "$INPUT_TAG" ]]; then
+            tag="${INPUT_TAG:-$REF_NAME}"
+            if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Skipping non-stable tag: ${tag}"
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            version="${tag#v}"
+            target_sha="$(git rev-parse "${tag}^{commit}")"
+            if ! git merge-base --is-ancestor "$target_sha" origin/main; then
+              echo "ERROR: Stable release tag ${tag} must point to a commit merged into 'main'." >&2
+              exit 1
+            fi
+            git checkout "$target_sha"
+            ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
+            {
+              echo "should_release=true"
+              echo "tag=${tag}"
+              echo "version=${version}"
+              echo "target_sha=${target_sha}"
+              echo "create_tag=false"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+
+          # Push to main or workflow_dispatch with empty tag: auto-release untagged MARKETING_VERSION.
+          git checkout origin/main
+          target_sha="$(git rev-parse HEAD)"
+          version="$(./scripts/release-version.sh --current)"
+          tag="v${version}"
+
+          if git rev-parse --verify "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "Stable tag ${tag} already exists; nothing to release."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
+          {
+            echo "should_release=true"
+            echo "tag=${tag}"
+            echo "version=${version}"
+            echo "target_sha=${target_sha}"
+            echo "create_tag=true"
+          } >> "$GITHUB_OUTPUT"
+
+  verify-and-release:
+    name: Full Verification Pyramid & Publish Stable Release
+    needs: resolve-release
+    if: needs.resolve-release.outputs.should_release == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout verified release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve-release.outputs.target_sha }}
+          fetch-depth: 0
 
       - name: Install Brewfile tooling
         run: brew bundle --file=Brewfile
+
+      - name: Install pinned SwiftFormat
+        run: |
+          swiftformat_dir="$RUNNER_TEMP/swiftformat-0.64.7"
+          mkdir -p "$swiftformat_dir"
+          cd "$swiftformat_dir"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
+            --output swiftformat.zip \
+            https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.7/swiftformat.zip
+          echo 'e82e224325cbd3403fc7b68caf6c917926dc106de3af875fca4b87e3c4634038  swiftformat.zip' \
+            | shasum -a 256 --check
+          unzip -q swiftformat.zip swiftformat
+          test "$(./swiftformat --version)" = 0.64.7
+          echo "$swiftformat_dir" >> "$GITHUB_PATH"
 
       - name: Run full verification pyramid
         env:
           VERBOSE: "1"
         run: ./scripts/check.sh --all
 
-      - name: Verify iOS Simulator release build
-        run: |
-          xcodebuild \
-            -project BioCoach.xcodeproj \
-            -scheme BioCoachIOS \
-            -configuration Release \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+      - name: Build and package release apps
+        run: ./scripts/build-experimental.sh "$RUNNER_TEMP/release-apps"
 
-      - name: Advance moving stable and latest tags on main
+      - name: Tag stable release and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.resolve-release.outputs.tag }}
+          VERSION: ${{ needs.resolve-release.outputs.version }}
+          TARGET_SHA: ${{ needs.resolve-release.outputs.target_sha }}
+          CREATE_TAG: ${{ needs.resolve-release.outputs.create_tag }}
         run: |
-          git tag -f stable HEAD
-          git tag -f latest HEAD
+          notes_file="$RUNNER_TEMP/release-notes.md"
+          ./scripts/release-version.sh --extract-notes "$VERSION" CHANGELOG.md "$notes_file"
+
+          git config user.name "bio-coach-bot"
+          git config user.email "bio-coach-bot@users.noreply.github.com"
+
+          if [[ "$CREATE_TAG" == "true" ]]; then
+            git tag -a "$TAG" "$TARGET_SHA" -m "Release ${TAG}"
+            git push origin "$TAG"
+          fi
+
+          assets=()
+          for f in \
+            "$RUNNER_TEMP"/release-apps/*.zip \
+            "$RUNNER_TEMP"/release-apps/SHA256SUMS \
+            .build/reports/code-metrics.md \
+            .build/reports/formal-verify.json \
+            .build/reports/perf-report.json \
+            .build/reports/security-report.json \
+            .build/reports/symbol-index.json; do
+            if [[ -f "$f" ]]; then
+              assets+=("$f")
+            fi
+          done
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --title "Bio-Coach ${TAG}" \
+              --notes-file "$notes_file" \
+              --latest
+            if [[ ${#assets[@]} -gt 0 ]]; then
+              gh release upload "$TAG" "${assets[@]}" --clobber
+            fi
+          else
+            gh release create "$TAG" \
+              ${assets[@]+"${assets[@]}"} \
+              --draft \
+              --verify-tag \
+              --target "$TARGET_SHA" \
+              --title "Bio-Coach ${TAG}" \
+              --notes-file "$notes_file"
+            gh release edit "$TAG" --draft=false --latest
+          fi
+
+          # Advance moving stable and latest tags only after release publishing succeeds.
+          git tag -f stable "$TARGET_SHA"
+          git tag -f latest "$TARGET_SHA"
           git push origin --force refs/tags/stable refs/tags/latest
-
-      - name: Create GitHub Release with generated notes and verification reports
-        uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          make_latest: "true"
-          files: |
-            .build/reports/code-metrics.md
-            .build/reports/formal-verify.json
-            .build/reports/perf-report.json
-            .build/reports/security-report.json
-            .build/reports/symbol-index.json

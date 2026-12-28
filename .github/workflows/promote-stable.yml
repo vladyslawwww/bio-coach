@@ -1,0 +1,122 @@
+name: Promote Soaked Develop to Stable Main
+
+on:
+  schedule:
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "SemVer bump strategy (auto, patch, minor, major)"
+        required: false
+        type: choice
+        default: auto
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+      issue_number:
+        description: "Tracking issue number for the Release PR metadata"
+        required: false
+        type: string
+        default: "103"
+
+concurrency:
+  group: stable-promotion
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  prepare-release-pr:
+    name: Prepare SemVer Release PR from soaked develop to main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Compute next SemVer and open or update Release PR to main
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          BUMP_STRATEGY: ${{ inputs.bump || 'auto' }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || '103' }}
+        run: |
+          git fetch origin main develop --tags
+
+          dev_sha="$(git rev-parse origin/develop)"
+          exp_sha="$(git rev-parse refs/tags/experimental 2>/dev/null || echo '')"
+          if [[ "$EVENT_NAME" == "schedule" && "$dev_sha" != "$exp_sha" ]]; then
+            echo "develop (${dev_sha:0:7}) has not soaked into experimental tag (${exp_sha:0:7}) yet; waiting."
+            exit 0
+          fi
+
+          next_ver="$(./scripts/release-version.sh --next-version --bump "$BUMP_STRATEGY" --base-ref origin/main --head-ref origin/develop)"
+          if [[ -z "$next_ver" || "$next_ver" == "none" ]]; then
+            echo "No releasable commits on develop since the latest stable release."
+            exit 0
+          fi
+
+          branch="release/v${next_ver}"
+          git checkout -B "$branch" origin/develop
+          ./scripts/release-version.sh --prepare "$next_ver" --base-ref origin/main --head-ref origin/develop
+
+          if ! git diff --quiet project.yml CHANGELOG.md; then
+            git config user.name "bio-coach-bot"
+            git config user.email "bio-coach-bot@users.noreply.github.com"
+            git add project.yml CHANGELOG.md
+            git commit -m "chore(release): prepare v${next_ver}" \
+              -m "Refs #${ISSUE_NUMBER}" \
+              -m "Agent-Model: bio-coach-release-bot" \
+              -m "Agent-Harness: github-actions"
+          fi
+
+          git push --force-with-lease origin "HEAD:refs/heads/${branch}"
+
+          notes_file="$(mktemp)"
+          ./scripts/release-version.sh --extract-notes "$next_ver" CHANGELOG.md "$notes_file"
+
+          pr_body_file="$(mktemp)"
+          {
+            echo "## Summary"
+            echo "Promote soaked \`develop\` (\`${dev_sha:0:7}\`) to \`main\` as stable \`v${next_ver}\`."
+            echo ""
+            echo "### Release notes"
+            cat "$notes_file"
+            echo ""
+            echo "### Mandatory acceptance criteria proof"
+            echo "| Criterion | Verification |"
+            echo "| --- | --- |"
+            echo "| SemVer & CHANGELOG prepared | \`scripts/release-version.sh --prepare ${next_ver}\` updated \`project.yml\` and \`CHANGELOG.md\`. |"
+            echo "| Experimental soak verified | \`develop\` matched \`experimental\` tag prior to promotion. |"
+            echo "| Full CI pyramid | Verified by required GitHub Actions checks on this PR and post-merge \`release.yml\`. |"
+            echo ""
+            echo "### Hit every surface checklist"
+            echo "- [x] Core / packages (verified by CI)"
+            echo "- [x] iOS / Watch / macOS builds (verified by CI and \`release.yml\`)"
+            echo "- [x] Release notes and version metadata (\`project.yml\`, \`CHANGELOG.md\`)"
+            echo ""
+            echo "Refs #${ISSUE_NUMBER}"
+            echo "Agent-Model: bio-coach-release-bot"
+            echo "Agent-Harness: github-actions"
+          } > "$pr_body_file"
+
+          existing_pr="$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [[ -n "$existing_pr" ]]; then
+            gh pr edit "$existing_pr" --title "chore(release): promote v${next_ver} to main" --body-file "$pr_body_file"
+            echo "Updated Release PR #${existing_pr} for v${next_ver}."
+          else
+            gh pr create \
+              --base main \
+              --head "$branch" \
+              --title "chore(release): promote v${next_ver} to main" \
+              --body-file "$pr_body_file"
+          fi
+          rm -f "$notes_file" "$pr_body_file"

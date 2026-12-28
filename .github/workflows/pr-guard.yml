@@ -58,7 +58,14 @@ jobs:
           ./scripts/unslop-check.sh --repo
 
           git fetch origin "$BASE_REF"
-          commits="$(git rev-list "origin/${BASE_REF}..${HEAD_SHA}")"
+          range_base="origin/${BASE_REF}"
+          if [[ "$BASE_REF" == "main" ]]; then
+            git fetch origin develop
+            if git merge-base --is-ancestor origin/develop "$HEAD_SHA"; then
+              range_base="origin/develop"
+            fi
+          fi
+          commits="$(git rev-list --no-merges "${range_base}..${HEAD_SHA}")"
           for sha in $commits; do
             tmp="$(mktemp)"
             git log -1 --pretty=%B "$sha" > "$tmp"

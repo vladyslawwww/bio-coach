@@ -19,8 +19,9 @@ Bio-Coach separates incoming work into two automated queues so incomplete issues
 3. Spawns a **higher/equal-tier, different-lab reviewer** (`./scripts/model-router.sh --role reviewer_and_uat --implementer-model <id>`) to verify code, tests, security, and app flows independently.
 4. **Continuous merge:** If an agent is babysitting a PR, it merges immediately into `feat/issue-<N>-<slug>` or `develop` once approved and CI is green.
 
-## Nightly merge and SemVer release cycle
+## Nightly experimental releases and automated stable promotion
 
-- `.github/workflows/nightly-release.yml` runs nightly at 02:00 UTC: merges any remaining clean, CI-green PRs into `develop`, updates value-first notes, cuts `v0.1.0-exp.YYYYMMDD`, and advances the moving `experimental` tag.
-- Stable Release PRs (`develop` -> `main`) update [CHANGELOG.md](../CHANGELOG.md) (value-first, human-readable) and cut `v0.1.0`, `v0.1.1`, ... on `main`. `.github/workflows/release.yml` verifies the full pyramid and advances both `stable` and `latest` tags.
+- `.github/workflows/nightly-release.yml` runs nightly at 02:00 UTC: merges ready cross-model reviewed PRs into `develop`, derives the upcoming SemVer target from `./scripts/release-version.sh --next-version` (`v0.1.0-exp.*`, then `v0.1.1-exp.*` / `v0.2.0-exp.*` as conventional commits land), attaches verified app archives, and advances the moving `experimental` tag.
+- `.github/workflows/promote-stable.yml` (Sundays 04:00 UTC or `workflow_dispatch`) and scheduled maintenance prepare `release/vX.Y.Z` PRs from soaked `develop` to `main` using `./scripts/release-version.sh --prepare`, updating `project.yml` (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`) and archiving [CHANGELOG.md](../CHANGELOG.md) `## [Unreleased]` into `## [X.Y.Z] - YYYY-MM-DD`.
+- Merging a Release PR into `main` triggers `.github/workflows/release.yml` automatically, running `./scripts/check.sh --all`, packaging release archives, pushing `vX.Y.Z`, publishing the GitHub Release with value-first notes, and advancing both `stable` and `latest` tags.
 - To run continuous queue-draining on your machine via T3 Code, configure a scheduled task polling `gh issue list --label queue:triage` and `gh issue list --label queue:implementation`.

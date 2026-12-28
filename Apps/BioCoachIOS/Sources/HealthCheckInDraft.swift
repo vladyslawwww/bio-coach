@@ -6,6 +6,7 @@ struct HealthCheckInDraft: Equatable, Sendable {
     var mood: Int = 4
     var energy: Int = 4
     var stress: Int = 2
+    var tags: [String] = []
     var sleepHoursText: String = ""
     var sleepBedtimeText: String = ""
     var caloriesText: String = ""
@@ -20,6 +21,7 @@ struct HealthCheckInDraft: Equatable, Sendable {
         mood: Int = 4,
         energy: Int = 4,
         stress: Int = 2,
+        tags: [String] = [],
         sleepHoursText: String = "",
         sleepBedtimeText: String = "",
         caloriesText: String = "",
@@ -30,6 +32,7 @@ struct HealthCheckInDraft: Equatable, Sendable {
         self.mood = mood
         self.energy = energy
         self.stress = stress
+        self.tags = tags
         self.sleepHoursText = sleepHoursText
         self.sleepBedtimeText = sleepBedtimeText
         self.caloriesText = caloriesText
@@ -50,6 +53,7 @@ struct HealthCheckInDraft: Equatable, Sendable {
             mood: manualSnapshot.mood?.moodScore ?? 4,
             energy: manualSnapshot.mood?.energyScore ?? 4,
             stress: manualSnapshot.mood?.stressScore ?? 2,
+            tags: manualSnapshot.mood?.tags ?? [],
             sleepHoursText: manualSnapshot.sleep.map { Self.formatMacro($0.durationHours) } ?? "",
             sleepBedtimeText: manualSnapshot.sleep.map { Self.formatMacro($0.bedtimeHour24) } ?? "",
             caloriesText: manualNutrition.map { "\($0.caloriesKcal)" } ?? "",
@@ -100,7 +104,7 @@ struct HealthCheckInDraft: Equatable, Sendable {
             activeEnergyKcal: 0,
             sleep: makeManualSleep(),
             nutrition: makeManualNutrition(),
-            mood: MoodCheckIn(moodScore: mood, energyScore: energy, stressScore: stress),
+            mood: MoodCheckIn(moodScore: mood, energyScore: energy, stressScore: stress, tags: tags),
             workouts: [],
             heart: nil,
             hasMeasuredSteps: false,

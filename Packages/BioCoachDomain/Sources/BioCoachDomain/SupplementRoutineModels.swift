@@ -8,7 +8,13 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
     public let unit: String
     /// Local wall-clock minute from midnight, in `0..<1440`.
     public let scheduledMinuteOfDay: Int
+    public let timingSlot: SupplementTimingSlot
+    public let notes: String?
     public let cue: RoutineCue?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, amount, unit, scheduledMinuteOfDay, timingSlot, notes, cue
+    }
 
     public init(
         id: UUID = UUID(),
@@ -16,11 +22,14 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
         amount: String,
         unit: String,
         scheduledMinuteOfDay: Int,
+        timingSlot: SupplementTimingSlot? = nil,
+        notes: String? = nil,
         cue: RoutineCue? = nil
     ) throws {
         let normalizedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedAmount = amount.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedUnit = unit.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedNotes = notes?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalizedName.isEmpty else { throw DomainValidationError.emptySupplementName }
         guard !normalizedAmount.isEmpty, !normalizedUnit.isEmpty else {
             throw DomainValidationError.emptySupplementAmount
@@ -33,7 +42,31 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
         self.amount = normalizedAmount
         self.unit = normalizedUnit
         self.scheduledMinuteOfDay = scheduledMinuteOfDay
+        self.timingSlot = timingSlot ?? SupplementTimingSlot.inferred(fromMinute: scheduledMinuteOfDay)
+        self.notes = trimmedNotes?.isEmpty == true ? nil : trimmedNotes
         self.cue = cue
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let id = try container.decode(UUID.self, forKey: .id)
+        let name = try container.decode(String.self, forKey: .name)
+        let amount = try container.decode(String.self, forKey: .amount)
+        let unit = try container.decode(String.self, forKey: .unit)
+        let minute = try container.decode(Int.self, forKey: .scheduledMinuteOfDay)
+        let slot = try container.decodeIfPresent(SupplementTimingSlot.self, forKey: .timingSlot)
+        let notes = try container.decodeIfPresent(String.self, forKey: .notes)
+        let cue = try container.decodeIfPresent(RoutineCue.self, forKey: .cue)
+        try self.init(
+            id: id,
+            name: name,
+            amount: amount,
+            unit: unit,
+            scheduledMinuteOfDay: minute,
+            timingSlot: slot,
+            notes: notes,
+            cue: cue
+        )
     }
 }
 

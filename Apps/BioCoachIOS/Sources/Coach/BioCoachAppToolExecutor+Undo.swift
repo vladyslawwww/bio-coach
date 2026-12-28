@@ -63,6 +63,14 @@ extension BioCoachAppToolExecutor {
         case "delete_routine": return await fitNotes.deleteRoutine(id: id)
         case "delete_plan": return await undoDeletePlan(id: id)
         case "delete_memory": return await undoDeleteMemory(id: id)
+        case "delete_water":
+            guard let target = wellness.snapshot.waterLogs.first(where: { $0.id == id }) else {
+                return false
+            }
+            await wellness.deleteWaterLog(target)
+            return true
+        case "delete_caffeine":
+            return await wellness.deleteCaffeineLog(id: id)
         default: return false
         }
     }

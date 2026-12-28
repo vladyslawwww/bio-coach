@@ -8,6 +8,7 @@ extension MeasurementCheckInStore {
             var readings: [BodyMeasurementReading] = []
             for (kind, value) in [
                 (BodyMeasurementKind.weight, draft.weight),
+                (.bodyFatPercent, draft.bodyFatPercent),
                 (.waist, draft.waist),
                 (.hip, draft.hip),
             ] {

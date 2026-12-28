@@ -40,9 +40,12 @@ public extension WellnessRoutineRepository {
             unit: schedule.unit,
             loggedAt: date
         )
+        var updatedStack = current.allSupplements.filter { $0.id != schedule.id }
+        updatedStack.append(schedule)
         try write(WellnessRoutineSnapshot(
             waterRoutine: current.waterRoutine,
             activeSupplementSchedule: schedule,
+            supplementStack: updatedStack,
             pendingProposal: schedule == current.activeSupplementSchedule ? current.pendingProposal : nil,
             waterLogs: current.waterLogs,
             supplementLogs: current.supplementLogs + [log],
@@ -82,6 +85,7 @@ public extension WellnessRoutineRepository {
         guard let water, water.cue?.anchorID == anchorID else { return water }
         return try WaterRoutine(
             bottleAmountMillilitres: water.bottleAmountMillilitres,
+            dailyGoalMillilitres: water.dailyGoalMillilitres,
             cue: water.cue?.movingAnchor(to: time)
         )
     }
@@ -98,6 +102,8 @@ public extension WellnessRoutineRepository {
             amount: schedule.amount,
             unit: schedule.unit,
             scheduledMinuteOfDay: schedule.scheduledMinuteOfDay,
+            timingSlot: schedule.timingSlot,
+            notes: schedule.notes,
             cue: schedule.cue?.movingAnchor(to: time)
         )
     }

@@ -7,6 +7,7 @@ enum AccessibilityID {
     static let trainDatePicker = "biocoach.train.datePicker"
     static let trainNextDay = "biocoach.train.nextDay"
     static let trainRoutinesButton = "biocoach.train.routinesButton"
+    static let trainAnalyticsButton = "biocoach.train.analyticsButton"
     static let trainAddExerciseButton = "biocoach.train.addExerciseButton"
     static let trainEmptyState = "biocoach.train.emptyState"
     static let trainEmptyAddButton = "biocoach.train.emptyAddButton"
@@ -25,13 +26,19 @@ enum AccessibilityID {
     static let coachSaveKeyButton = "biocoach.coach.saveKeyButton"
     static let coachSettingsDoneButton = "biocoach.coach.settingsDoneButton"
 
-    // Health tab (Minimal glance + 1-tap check-in)
+    // Health tab (Minimal glance + 1-tap check-in + focused sheets)
     static let healthSettingsButton = "biocoach.health.settingsButton"
+    static let healthAnalyticsButton = "biocoach.health.analyticsButton"
     static let healthStatusBanner = "biocoach.health.statusBanner"
     static let healthStepsTile = "biocoach.health.stepsTile"
     static let healthWeightTile = "biocoach.health.weightTile"
     static let healthWaterQuickLog = "biocoach.health.waterQuickLog"
     static let healthSupplementQuickLog = "biocoach.health.supplementQuickLog"
+    static let healthCaffeineCard = "biocoach.health.caffeineCard"
     static let healthSettingsDoneButton = "biocoach.health.settingsDoneButton"
     static let settingsSensorySafeMode = "biocoach.settings.sensorySafeMode"
+
+    // 3D Historical Analytics Studio
+    static let analytics3DViewport = "biocoach.analytics.viewport3D"
+    static let analyticsDoneButton = "biocoach.analytics.doneButton"
 }

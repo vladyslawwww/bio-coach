@@ -20,7 +20,7 @@ public struct CoachWellnessLogResult: Equatable, Sendable {
 public extension WellnessRoutineRepository {
     func logScheduledSupplement(id: UUID, at date: Date) throws -> SupplementIntakeLog {
         let current = try read()
-        guard let schedule = current.activeSupplementSchedule, schedule.id == id else {
+        guard let schedule = current.allSupplements.first(where: { $0.id == id }) else {
             throw DomainValidationError.supplementScheduleNotConfigured
         }
         let log = try SupplementIntakeLog(
@@ -125,7 +125,7 @@ public extension WellnessRoutineRepository {
         at date: Date
     ) throws -> [SupplementIntakeLog] {
         guard let id else { return [] }
-        guard let schedule = snapshot.activeSupplementSchedule, schedule.id == id else {
+        guard let schedule = snapshot.allSupplements.first(where: { $0.id == id }) else {
             throw DomainValidationError.supplementScheduleNotConfigured
         }
         return try [SupplementIntakeLog(

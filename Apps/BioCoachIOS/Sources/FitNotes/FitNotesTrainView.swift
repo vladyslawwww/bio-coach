@@ -7,6 +7,7 @@ struct FitNotesTrainView: View {
     @ObservedObject var trainingStore: TrainingSessionStore
     @ObservedObject var fitNotes: FitNotesWorkoutStore
     let onWorkoutSaved: () -> Void
+    let onOpenAnalytics: () -> Void
 
     @State var showAddExercise = false
     @State var showRoutines = false
@@ -53,6 +54,11 @@ struct FitNotesTrainView: View {
                         Image(systemName: "chevron.right")
                     }
                     .accessibilityIdentifier(AccessibilityID.trainNextDay)
+                    Button(action: onOpenAnalytics) {
+                        Image(systemName: "cube.transparent")
+                    }
+                    .accessibilityLabel("Open 3D Analytics")
+                    .accessibilityIdentifier(AccessibilityID.trainAnalyticsButton)
                     Button { showRoutines = true } label: {
                         Image(systemName: "list.bullet.rectangle")
                     }
@@ -139,6 +145,32 @@ struct FitNotesTrainView: View {
                     exerciseRow(group)
                         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                         .listRowBackground(BioColor.surfaceCard)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                Task {
+                                    await fitNotes.removeExerciseGroup(
+                                        group,
+                                        in: trainingStore,
+                                        onWorkoutSaved: onWorkoutSaved
+                                    )
+                                }
+                            } label: {
+                                Label("Remove", systemImage: "trash")
+                            }
+                        }
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                Task {
+                                    await fitNotes.removeExerciseGroup(
+                                        group,
+                                        in: trainingStore,
+                                        onWorkoutSaved: onWorkoutSaved
+                                    )
+                                }
+                            } label: {
+                                Label("Remove Exercise", systemImage: "trash")
+                            }
+                        }
                 }
             }
             Section {

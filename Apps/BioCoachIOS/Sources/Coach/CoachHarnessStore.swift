@@ -19,6 +19,7 @@ final class CoachHarnessStore: ObservableObject {
     @Published var hasAPIKey = false
     @Published var isThinking = false
     @Published var errorMessage: String?
+    @Published var pendingPromptDraft: String?
     @Published var proactiveAutoCheckIn: Bool
 
     let threadRepo: any CoachConversationRepositoryProtocol

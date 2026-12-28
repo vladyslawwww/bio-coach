@@ -4,13 +4,16 @@ import Foundation
 
 extension BioCoachAppToolExecutor {
     func executeHealthWriteTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
+        if let extended = await executeExtendedWellnessTool(call) {
+            return extended
+        }
         switch call.name {
-        case "log_check_in": await toolLogCheckIn(call.arguments)
-        case "log_wellness": await toolLogWellness(call.arguments)
-        case "log_body_weight": await toolLogBodyWeight(call.arguments)
-        case "save_memory": await toolSaveMemory(call.arguments)
-        case "delete_memory": await toolDeleteMemory(call.arguments)
-        default: nil
+        case "log_check_in": return await toolLogCheckIn(call.arguments)
+        case "log_wellness": return await toolLogWellness(call.arguments)
+        case "log_body_weight": return await toolLogBodyWeight(call.arguments)
+        case "save_memory": return await toolSaveMemory(call.arguments)
+        case "delete_memory": return await toolDeleteMemory(call.arguments)
+        default: return nil
         }
     }
 
@@ -28,6 +31,9 @@ extension BioCoachAppToolExecutor {
         health.draft.mood = mood
         health.draft.energy = energy
         health.draft.stress = stress
+        if let tagArray = args["tags"]?.arrayValue {
+            health.draft.tags = tagArray.compactMap(\.stringValue)
+        }
         await health.saveCheckIn()
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true)]),
@@ -60,44 +66,28 @@ extension BioCoachAppToolExecutor {
                 )
             )
         }
-        let amount = max(50, min(args["amount_ml"]?.intValue ?? 250, 4000))
-        let saved = await wellness.logCustomWater(amountMillilitres: amount, at: Date())
-        guard saved else {
-            return errorOutcome(tool: "log_wellness", message: wellness.status ?? "Could not log water")
+        let beverage = args["beverage_kind"]?.stringValue.flatMap(BeverageKind.init(rawValue:)) ?? .water
+        let rawAmount: Int = if let bottles = args["bottles"]?.intValue, bottles > 0 {
+            bottles * wellness.todayBottleSizeMl
+        } else {
+            max(50, min(args["amount_ml"]?.intValue ?? wellness.todayBottleSizeMl, 4000))
+        }
+        guard let log = await wellness.logBeverage(amountMillilitres: rawAmount, kind: beverage, at: Date())
+        else {
+            return errorOutcome(tool: "log_wellness", message: wellness.status ?? "Could not log hydration")
         }
         return BYOKToolExecutionOutcome(
-            output: .object(["ok": .bool(true), "amount_ml": .number(Double(amount))]),
+            output: .object([
+                "ok": .bool(true),
+                "amount_ml": .number(Double(log.amountMillilitres)),
+                "effective_ml": .number(Double(log.effectiveHydrationMillilitres)),
+            ]),
             actionRecord: CoachToolActionRecord(
                 toolName: "log_wellness",
-                title: "Logged water",
-                detail: "\(amount) ml",
-                isMutation: true
-            )
-        )
-    }
-
-    private func toolLogBodyWeight(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
-        guard let kg = args["weight_kg"]?.doubleValue, kg > 20, kg < 350 else {
-            return errorOutcome(tool: "log_body_weight", message: "Invalid weight_kg")
-        }
-        let entry = MeasurementEntryDraft(
-            id: UUID(),
-            date: Date(),
-            weight: kg,
-            waist: nil,
-            hip: nil,
-            appleHealthWeight: nil,
-            photoIDs: [],
-            skippedPhoto: true
-        )
-        await measurements.saveCheckIn(entry)
-        return BYOKToolExecutionOutcome(
-            output: .object(["ok": .bool(true), "weight_kg": .number(kg)]),
-            actionRecord: CoachToolActionRecord(
-                toolName: "log_body_weight",
-                title: "Logged body weight",
-                detail: String(format: "%.1f kg", kg),
-                isMutation: true
+                title: "Logged \(beverage.displayName)",
+                detail: "\(log.amountMillilitres) mL (\(log.effectiveHydrationMillilitres) mL net)",
+                isMutation: true,
+                undoPayload: "delete_water:\(log.id.uuidString)"
             )
         )
     }

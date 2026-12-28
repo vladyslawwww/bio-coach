@@ -79,6 +79,7 @@
         "WidgetKit",
         "ActivityKit",
         "Charts",
+        "SceneKit",
         "AppIntents",
         "OSLog",
         "Security",

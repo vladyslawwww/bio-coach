@@ -37,8 +37,17 @@ enum BioCoachToolCatalog {
         ),
         tool(
             "get_health",
-            "Read recent daily health: steps, sleep, HRV/RHR, Fitatu calories/macros, mood, and weight.",
+            "Read daily health, water bottles, stack, caffeine, body metrics, and photo counts.",
             props: ["days": prop("integer", "Number of recent days to return (default 7)")]
+        ),
+        tool(
+            "get_deep_analytics",
+            "Run deep multi-range historical analysis across training, recovery, nutrition, or body.",
+            props: [
+                "lens": prop("string", "training, recovery, nutrition, or body"),
+                "range": prop("string", "week, month, quarter, year, or all"),
+            ],
+            required: ["lens"]
         ),
         tool(
             "get_schedule",
@@ -91,6 +100,15 @@ enum BioCoachToolCatalog {
             required: ["session_id", "set_id"]
         ),
         tool(
+            "remove_exercise",
+            "Remove an entire exercise and its sets from a workout date if added by mistake.",
+            props: [
+                "exercise": prop("string", "Exercise name to remove"),
+                "date": prop("string", "Optional YYYY-MM-DD date (defaults to selected date)"),
+            ],
+            required: ["exercise"]
+        ),
+        tool(
             "save_routine",
             "Create or update a named workout routine with ordered exercises.",
             props: [
@@ -139,81 +157,7 @@ enum BioCoachToolCatalog {
         ),
     ]
 
-    private static let healthAndMemoryWriteTools: [BYOKToolDefinition] = [
-        tool(
-            "schedule_session",
-            "Schedule a gym, walk, or recovery block (syncs to Apple Calendar when authorized).",
-            props: [
-                "kind": prop("string", "gym, walk, or standingBreak"),
-                "date": prop("string", "YYYY-MM-DD"),
-                "hour": prop("integer", "Start hour 0-23"),
-                "minute": prop("integer", "Start minute 0-59 (default 0)"),
-                "duration_minutes": prop("integer", "Duration in minutes (default 45)"),
-            ],
-            required: ["kind", "date", "hour"]
-        ),
-        tool(
-            "reschedule_session",
-            "Move or shorten an existing scheduled block by UUID (updates Apple Calendar when linked).",
-            props: [
-                "id": prop("string", "Planned block UUID"),
-                "date": prop("string", "New YYYY-MM-DD date"),
-                "hour": prop("integer", "New start hour 0-23"),
-                "minute": prop("integer", "New start minute 0-59 (default 0)"),
-                "duration_minutes": prop("integer", "Optional updated duration in minutes"),
-            ],
-            required: ["id", "date", "hour"]
-        ),
-        tool(
-            "delete_planned_session",
-            "Remove a scheduled session by its UUID.",
-            props: ["id": prop("string", "Planned block UUID")],
-            required: ["id"]
-        ),
-        tool(
-            "log_check_in",
-            "Log today's subjective mood, energy, and stress check-in (each 1-5).",
-            props: [
-                "mood": prop("integer", "Mood 1-5"),
-                "energy": prop("integer", "Energy 1-5"),
-                "stress": prop("integer", "Stress 1-5 (1 calm, 5 high)"),
-            ],
-            required: ["mood", "energy", "stress"]
-        ),
-        tool(
-            "log_wellness",
-            "Log water intake (ml) or a supplement dose.",
-            props: [
-                "type": prop("string", "water or supplement"),
-                "amount_ml": prop("integer", "Water amount in ml (default 250)"),
-                "supplement_name": prop("string", "Supplement name if logging supplement"),
-            ],
-            required: ["type"]
-        ),
-        tool(
-            "log_body_weight",
-            "Log body weight in kilograms.",
-            props: ["weight_kg": prop("number", "Body weight in kg")],
-            required: ["weight_kg"]
-        ),
-        tool(
-            "save_memory",
-            "Save a durable fact (goal, injury, equipment, schedule, preference) across all future chats.",
-            props: [
-                "category": prop("string", "goal, injury, equipment, schedule, preference, or general"),
-                "content": prop("string", "Concise fact to remember"),
-            ],
-            required: ["category", "content"]
-        ),
-        tool(
-            "delete_memory",
-            "Forget a previously saved memory note by ID.",
-            props: ["id": prop("string", "Memory UUID")],
-            required: ["id"]
-        ),
-    ]
-
-    private static func tool(
+    static func tool(
         _ name: String,
         _ description: String,
         props: [String: BYOKJSONValue],
@@ -229,7 +173,7 @@ enum BioCoachToolCatalog {
         return BYOKToolDefinition(name: name, description: description, parameters: .object(schema))
     }
 
-    private static func prop(_ type: String, _ description: String) -> BYOKJSONValue {
+    static func prop(_ type: String, _ description: String) -> BYOKJSONValue {
         .object(["type": .string(type), "description": .string(description)])
     }
 }

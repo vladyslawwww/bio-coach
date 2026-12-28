@@ -172,8 +172,8 @@ struct PlannedActivityMatcherTests {
             activityKind: .gym,
             startedAt: gymPlan.endDate,
             durationMinutes: 45,
-            hasSetDetail: false,
             source: .appleHealth,
+            hasSetDetail: false,
             isBioCoachOwned: false
         )
         let gymMatches = matcher.resolve(plans: [gymPlan], activities: [gymAtEnd])

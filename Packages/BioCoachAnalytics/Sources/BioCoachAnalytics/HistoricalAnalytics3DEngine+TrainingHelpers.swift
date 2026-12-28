@@ -73,7 +73,7 @@ extension HistoricalAnalytics3DEngine {
                 id: "train-sets",
                 title: "Working Sets",
                 value: "\(working.count)",
-                subtitle: "\(sessions.count) sessions",
+                subtitle: sessions.count == 1 ? "1 session" : "\(sessions.count) sessions",
                 pillarTag: "strength"
             ),
             AnalyticsKPI(

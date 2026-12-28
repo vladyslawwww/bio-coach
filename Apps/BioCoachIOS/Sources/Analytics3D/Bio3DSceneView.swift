@@ -31,7 +31,6 @@ struct Bio3DSceneView: UIViewRepresentable {
             action: #selector(Coordinator.handleTap(_:))
         )
         view.addGestureRecognizer(tap)
-        rebuildScene(in: view, coordinator: context.coordinator)
         return view
     }
 
@@ -44,14 +43,22 @@ struct Bio3DSceneView: UIViewRepresentable {
             mode: mode,
             bars: report.bars,
             scatterPoints: report.scatterPoints,
-            selectedID: inspected?.id,
             isDark: isDark,
             reduceMotion: reduceMotion
         )
         if context.coordinator.lastSignature != signature {
             rebuildScene(in: view, coordinator: context.coordinator)
             context.coordinator.lastSignature = signature
+        } else if context.coordinator.selection != inspected?.id {
+            highlight(
+                context.coordinator.selection,
+                selected: false,
+                in: view,
+                coordinator: context.coordinator
+            )
+            highlight(inspected?.id, selected: true, in: view, coordinator: context.coordinator)
         }
+        context.coordinator.selection = inspected?.id
         if context.coordinator.lastResetToken != resetToken {
             context.coordinator.lastResetToken = resetToken
             resetCamera(in: view)
@@ -74,6 +81,22 @@ struct Bio3DSceneView: UIViewRepresentable {
         coordinator.scatterLookup = Dictionary(uniqueKeysWithValues: report.scatterPoints.map { ($0.id, $0) })
     }
 
+    private func highlight(_ id: String?, selected: Bool, in view: SCNView, coordinator: Coordinator) {
+        guard let id, let node = view.scene?.rootNode.childNode(withName: id, recursively: false) else {
+            return
+        }
+        let bar = coordinator.barLookup[id]
+        guard let tag = bar?.pillarTag ?? coordinator.scatterLookup[id]?.pillarTag else { return }
+        node.geometry?.materials = [Bio3DSceneBuilder.makePBRMaterial(
+            color: UIColor(Bio3DSceneBuilder.color(for: tag)),
+            intensity: bar?.intensity ?? 0.85,
+            selected: selected
+        )]
+        if let sphere = node.geometry as? SCNSphere {
+            sphere.radius = selected ? 0.20 : 0.14
+        }
+    }
+
     private func resetCamera(in view: SCNView) {
         guard let pov = view.pointOfView else { return }
         SCNTransaction.begin()
@@ -89,7 +112,6 @@ struct Bio3DSceneView: UIViewRepresentable {
         let mode: Bio3DVisualMode
         let bars: [SurfaceBarPoint]
         let scatterPoints: [ScatterPoint3D]
-        let selectedID: String?
         let isDark: Bool
         let reduceMotion: Bool
     }
@@ -98,6 +120,7 @@ struct Bio3DSceneView: UIViewRepresentable {
     final class Coordinator: NSObject {
         var parent: Bio3DSceneView
         fileprivate var lastSignature: SceneSignature?
+        var selection: String?
         var lastResetToken = 0
         var barLookup: [String: SurfaceBarPoint] = [:]
         var scatterLookup: [String: ScatterPoint3D] = [:]

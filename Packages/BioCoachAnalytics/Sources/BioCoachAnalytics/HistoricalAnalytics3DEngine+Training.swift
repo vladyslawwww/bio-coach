@@ -135,8 +135,9 @@ extension HistoricalAnalytics3DEngine {
                     intensity: min(max(1.0 - (avgRIR / 5.0), 0.2), 1.0),
                     headline: "\(row) · \(bucket.label)",
                     detail: String(
-                        format: "%d sets · %@ · avg RIR %.1f",
+                        format: "%d %@ · %@ · avg RIR %.1f",
                         sets.count,
+                        sets.count == 1 ? "set" : "sets",
                         formatTonnes(volume),
                         avgRIR
                     ),

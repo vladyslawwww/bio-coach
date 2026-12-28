@@ -106,7 +106,10 @@ def is_bare_regex_start(source: str, idx: int) -> bool:
         while q >= 0 and (source[q].isalnum() or source[q] == "_"):
             q -= 1
         word = source[q + 1 : p + 1]
-        if word in ("return", "try", "await", "throw", "case", "in", "is", "as", "where"):
+        if word in (
+            "return", "try", "await", "throw", "case", "in", "is", "as", "where",
+            "if", "while", "guard", "switch", "else", "yield", "consume", "borrow",
+        ):
             return True
     return False
 
@@ -430,20 +433,10 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
                 )
             else:
                 license_verified = True
-        elif project_license == "Apache-2.0":
-            norm_lic = normalize_ws(lic_text)
-            if (
-                "Apache License" not in norm_lic
-                or "Version 2.0, January 2004" not in norm_lic
-                or "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION" not in norm_lic
-            ):
-                errors.append("LICENSE file does not contain complete Apache-2.0 License text.")
-            else:
-                license_verified = True
         else:
             errors.append(
                 f"Unsupported projectLicense '{project_license}' for root LICENSE verification "
-                "(supported: MIT, Apache-2.0)."
+                "(supported: MIT)."
             )
 
     # 2. SwiftPM dependency & license verification (Package.swift + strict Package.resolved).
@@ -760,6 +753,7 @@ def run_self_tests() -> None:
                     'let docNote = ".package(url: \\"https://example.com/in-string.git\\", from: \\"1.0.0\\")"\n'
                     'let interpNote = "Example: \\("nested") .package(from: \\"1.0.0\\")"\n'
                     'let regexNote = #/[.]package(from: 1) .package(from: 2)/#\n'
+                    'if /\\.package\\(from: 1\\)/.firstMatch(in: "") != nil {}\n'
                     'let package = Package(name: "Test", targets: [])\n'
                 )
             with open(os.path.join(td, "Brewfile"), "w", encoding="utf-8") as fh:

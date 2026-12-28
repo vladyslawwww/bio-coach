@@ -60,7 +60,8 @@ extension BioCoachAppToolExecutor {
         do {
             let pair: (existing: PlannedActivityBlock, moved: PlannedActivityBlock)? =
                 try await serializedPlanWrite {
-                    guard let existing = await loadPlansSafe().first(where: { $0.id == id }) else {
+                    guard let existing = try await planRepository.fetchAll().first(where: { $0.id == id })
+                    else {
                         return nil
                     }
                     let duration = max(
@@ -96,7 +97,7 @@ extension BioCoachAppToolExecutor {
         }
         do {
             let deleted: PlannedActivityBlock? = try await serializedPlanWrite {
-                guard let existing = await loadPlansSafe().first(where: { $0.id == id }) else {
+                guard let existing = try await planRepository.fetchAll().first(where: { $0.id == id }) else {
                     return nil
                 }
                 try await planRepository.delete(id: id)

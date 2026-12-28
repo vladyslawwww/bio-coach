@@ -22,7 +22,7 @@ extension BioCoachAppToolExecutor {
     func undoDeletePlan(id: UUID) async -> Bool {
         do {
             try await serializedPlanWrite {
-                let existing = await loadPlansSafe().first { $0.id == id }
+                let existing = try await planRepository.fetchAll().first { $0.id == id }
                 try await planRepository.delete(id: id)
                 if let existing {
                     try await deleteCalendarEventOrRollback(for: existing)
@@ -44,7 +44,8 @@ extension BioCoachAppToolExecutor {
         guard let block: PlannedActivityBlock = decodeUndoPayload(base64: base64) else { return false }
         do {
             try await serializedPlanWrite {
-                guard let current = await loadPlansSafe().first(where: { $0.id == block.id }) else {
+                guard let current = try await planRepository.fetchAll().first(where: { $0.id == block.id })
+                else {
                     try await restoreMissingPlan(block)
                     return
                 }

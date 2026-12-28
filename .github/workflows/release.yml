@@ -46,6 +46,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          fetch-tags: false
 
       - name: Determine release target, publication state, and monotonicity
         id: resolve
@@ -57,7 +58,14 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           TRIGGER_SHA: ${{ github.sha }}
         run: |
-          git fetch origin main --tags
+          git fetch origin main --no-tags
+          git fetch origin 'refs/tags/v*:refs/tags/v*'
+          if git ls-remote --exit-code --tags origin refs/tags/stable >/dev/null 2>&1; then
+            git fetch origin '+refs/tags/stable:refs/tags/stable'
+          fi
+          if git ls-remote --exit-code --tags origin refs/tags/latest >/dev/null 2>&1; then
+            git fetch origin '+refs/tags/latest:refs/tags/latest'
+          fi
 
           if [[ "$REF_TYPE" == "tag" || -n "$INPUT_TAG" ]]; then
             tag="${INPUT_TAG:-$REF_NAME}"
@@ -143,20 +151,22 @@ jobs:
             echo "target_sha=${target_sha}"
           } >> "$GITHUB_OUTPUT"
 
-  verify-and-release:
-    name: Full Verification Pyramid & Publish Stable Release
+  verify-and-build:
+    name: Full Verification Pyramid & Package Release Apps
     needs: resolve-release
     if: needs.resolve-release.outputs.should_release == 'true'
     runs-on: macos-15
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout verified release commit
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.resolve-release.outputs.target_sha }}
           fetch-depth: 0
+          fetch-tags: false
+          persist-credentials: false
 
       - name: Confirm checked-out MARKETING_VERSION matches release tag
         env:
@@ -194,6 +204,54 @@ jobs:
       - name: Build and package release apps
         run: ./scripts/build-experimental.sh "$RUNNER_TEMP/release-apps"
 
+      - name: Stage release bundle for serialized publisher
+        run: |
+          stage="$RUNNER_TEMP/release-bundle"
+          mkdir -p "$stage"
+          cp "$RUNNER_TEMP"/release-apps/*.zip "$RUNNER_TEMP"/release-apps/SHA256SUMS "$stage/"
+          for f in \
+            .build/reports/code-metrics.md \
+            .build/reports/formal-verify.json \
+            .build/reports/perf-report.json \
+            .build/reports/security-report.json \
+            .build/reports/symbol-index.json; do
+            if [[ -f "$f" ]]; then
+              cp "$f" "$stage/"
+            fi
+          done
+
+      - name: Upload verified release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle-${{ needs.resolve-release.outputs.tag }}
+          path: ${{ runner.temp }}/release-bundle/
+          if-no-files-found: error
+
+  publish-release:
+    name: Serialized Stable Tag & GitHub Release Publisher
+    needs: [resolve-release, verify-and-build]
+    if: needs.resolve-release.outputs.should_release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: stable-release-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout verified release commit (clean tag state)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve-release.outputs.target_sha }}
+          fetch-depth: 0
+          fetch-tags: false
+
+      - name: Download verified release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle-${{ needs.resolve-release.outputs.tag }}
+          path: release-bundle
+
       - name: Tag stable release and publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -201,7 +259,15 @@ jobs:
           VERSION: ${{ needs.resolve-release.outputs.version }}
           TARGET_SHA: ${{ needs.resolve-release.outputs.target_sha }}
         run: |
-          git fetch origin main --tags
+          # Fetch main, numbered SemVer tags (strict, no force), and moving aliases separately.
+          git fetch origin main --no-tags
+          git fetch origin 'refs/tags/v*:refs/tags/v*'
+          if git ls-remote --exit-code --tags origin refs/tags/stable >/dev/null 2>&1; then
+            git fetch origin '+refs/tags/stable:refs/tags/stable'
+          fi
+          if git ls-remote --exit-code --tags origin refs/tags/latest >/dev/null 2>&1; then
+            git fetch origin '+refs/tags/latest:refs/tags/latest'
+          fi
 
           project_ver="$(./scripts/release-version.sh --current)"
           if [[ "$project_ver" != "$VERSION" ]]; then
@@ -209,14 +275,15 @@ jobs:
             exit 1
           fi
 
+          (cd release-bundle && sha256sum --check SHA256SUMS)
+
           notes_file="$RUNNER_TEMP/release-notes.md"
           ./scripts/release-version.sh --extract-notes "$VERSION" CHANGELOG.md "$notes_file"
 
           git config user.name "bio-coach-bot"
           git config user.email "bio-coach-bot@users.noreply.github.com"
 
-          # Re-read remote tag state at publication time so "Re-run failed jobs"
-          # succeeds cleanly even if a prior attempt already pushed the numbered tag.
+          # Re-read remote numbered tag state so "Re-run failed jobs" succeeds cleanly.
           if git rev-parse --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
             existing_tag_sha="$(git rev-parse "refs/tags/${TAG}^{commit}")"
             if [[ "$existing_tag_sha" != "$TARGET_SHA" ]]; then
@@ -229,7 +296,7 @@ jobs:
             git push origin "$TAG"
           fi
 
-          # Re-check latest eligibility at publication time after fetching tags.
+          # Re-check latest eligibility inside the serialized publisher after tag fetch.
           is_latest="$(./scripts/release-version.sh --is-latest-stable "$VERSION" --base-ref origin/main)"
           latest_flag="--latest=false"
           if [[ "$is_latest" == "true" ]]; then
@@ -246,14 +313,7 @@ jobs:
             fi
           else
             assets=()
-            for f in \
-              "$RUNNER_TEMP"/release-apps/*.zip \
-              "$RUNNER_TEMP"/release-apps/SHA256SUMS \
-              .build/reports/code-metrics.md \
-              .build/reports/formal-verify.json \
-              .build/reports/perf-report.json \
-              .build/reports/security-report.json \
-              .build/reports/symbol-index.json; do
+            for f in release-bundle/*; do
               if [[ -f "$f" ]]; then
                 assets+=("$f")
               fi
@@ -280,12 +340,27 @@ jobs:
             fi
           fi
 
-          # Advance moving stable and latest tags only after published release succeeds
-          # and only when this version is >= the highest stable SemVer on main.
-          if [[ "$is_latest" == "true" ]]; then
+          # Re-fetch right before moving stable/latest and compare-and-swap via --force-with-lease
+          # so an older release can never roll pointers back even under concurrent runs.
+          git fetch origin main --no-tags
+          git fetch origin 'refs/tags/v*:refs/tags/v*'
+          prev_stable="$(git ls-remote origin refs/tags/stable | awk '{print $1}')"
+          prev_latest="$(git ls-remote origin refs/tags/latest | awk '{print $1}')"
+          is_latest_final="$(./scripts/release-version.sh --is-latest-stable "$VERSION" --base-ref origin/main)"
+
+          if [[ "$is_latest_final" == "true" ]]; then
             git tag -f stable "$TARGET_SHA"
             git tag -f latest "$TARGET_SHA"
-            git push origin --force refs/tags/stable refs/tags/latest
+            if [[ -n "$prev_stable" ]]; then
+              git push origin --force-with-lease="refs/tags/stable:${prev_stable}" refs/tags/stable
+            else
+              git push origin refs/tags/stable
+            fi
+            if [[ -n "$prev_latest" ]]; then
+              git push origin --force-with-lease="refs/tags/latest:${prev_latest}" refs/tags/latest
+            else
+              git push origin refs/tags/latest
+            fi
           else
             echo "Published ${TAG} as historical/recovery release; preserved stable/latest at newer SemVer."
           fi

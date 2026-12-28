@@ -71,6 +71,11 @@ jobs:
               exit 1
             fi
             git checkout "$target_sha"
+            project_ver="$(./scripts/release-version.sh --current)"
+            if [[ "$project_ver" != "$version" ]]; then
+              echo "ERROR: Tag ${tag} expects MARKETING_VERSION=${version}, but project.yml has ${project_ver}." >&2
+              exit 1
+            fi
             ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
             {
               echo "should_release=true"
@@ -118,6 +123,11 @@ jobs:
           fi
 
           git checkout "$target_sha"
+          project_ver="$(./scripts/release-version.sh --current)"
+          if [[ "$project_ver" != "$version" ]]; then
+            echo "ERROR: Tag ${tag} expects MARKETING_VERSION=${version}, but project.yml at ${target_sha:0:7} has ${project_ver}." >&2
+            exit 1
+          fi
           ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
           {
             echo "should_release=true"
@@ -174,6 +184,12 @@ jobs:
           TARGET_SHA: ${{ needs.resolve-release.outputs.target_sha }}
         run: |
           git fetch origin main --tags
+
+          project_ver="$(./scripts/release-version.sh --current)"
+          if [[ "$project_ver" != "$VERSION" ]]; then
+            echo "ERROR: Refusing to publish ${TAG}: checked-out project.yml has MARKETING_VERSION=${project_ver}." >&2
+            exit 1
+          fi
 
           notes_file="$RUNNER_TEMP/release-notes.md"
           ./scripts/release-version.sh --extract-notes "$VERSION" CHANGELOG.md "$notes_file"

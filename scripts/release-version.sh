@@ -305,6 +305,15 @@ def prepare_release(
 
     existing_match = find_version_section(version, cl_text)
     existing_body = existing_match.group(2).strip() if existing_match else ""
+    existing_heading = existing_match.group(1).strip() if existing_match else ""
+    existing_is_dated = bool(
+        existing_match
+        and re.fullmatch(
+            rf"## \[{re.escape(version)}\] - [0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}",
+            existing_heading,
+            re.ASCII,
+        )
+    )
 
     project_rel = os.path.relpath(project_path, cwd) if cwd else project_path
     tag = latest_stable_tag(base_ref, cwd=cwd)
@@ -316,6 +325,7 @@ def prepare_release(
         current_ver == version
         and existing_match is not None
         and existing_body
+        and existing_is_dated
         and current_build > min_released_build
         and not has_unreleased_notes
     ):
@@ -324,7 +334,11 @@ def prepare_release(
     with open(project_path, "r", encoding="utf-8") as fh:
         proj_text = fh.read()
 
-    new_build = max(current_build, min_released_build) + 1
+    new_build = (
+        current_build
+        if (current_ver == version and current_build > min_released_build)
+        else max(current_build, min_released_build) + 1
+    )
 
     proj_updated, n_ver = MARKETING_RE.subn(rf"\g<1>{version}\g<3>", proj_text, count=1)
     if n_ver != 1:
@@ -333,7 +347,7 @@ def prepare_release(
     if n_build != 1:
         raise ValueError(f"Failed to update CURRENT_PROJECT_VERSION in {project_path}")
 
-    if existing_match is None or not existing_body or has_unreleased_notes:
+    if existing_match is None or not existing_body or has_unreleased_notes or not existing_is_dated:
         if existing_body and has_unreleased_notes:
             release_body = f"{existing_body}\n\n{unreleased_body}"
         elif has_unreleased_notes:
@@ -571,6 +585,21 @@ def run_self_tests() -> None:
         assert prepare_release("0.2.3", "2026-12-30", proj, cl, "main", "develop", cwd=td) is True
         notes_023 = extract_version_notes("0.2.3", cl)
         assert notes_023 is not None and "feat(coach): add weekly recap" in notes_023
+
+        # Undated populated version heading is normalized with date while preserving notes and becoming idempotent.
+        with open(proj, "w", encoding="utf-8") as fh:
+            fh.write(
+                'settings:\n  base:\n    MARKETING_VERSION: "0.1.2"\n    CURRENT_PROJECT_VERSION: "5"\n'
+            )
+        with open(cl, "w", encoding="utf-8") as fh:
+            fh.write("# Changelog\n\n## [Unreleased]\n\n## [0.1.2]\n\n- Prewritten undated note.\n")
+        assert prepare_release("0.1.2", "2026-12-30", proj, cl, "main", "develop", cwd=td) is True
+        with open(cl, "r", encoding="utf-8") as fh:
+            cl_012 = fh.read()
+        assert "## [0.1.2] - 2026-12-30" in cl_012
+        notes_012 = extract_version_notes("0.1.2", cl)
+        assert notes_012 is not None and "Prewritten undated note." in notes_012
+        assert prepare_release("0.1.2", "2026-12-30", proj, cl, "main", "develop", cwd=td) is False
 
         # 8. Post-1.0 breaking change bumps major (1.2.3 -> 2.0.0) and is_latest_stable guards downgrades.
         g(["checkout", "main"])

@@ -5,6 +5,8 @@ Releases track moving tags: `experimental` (`develop`) and `stable` / `latest` (
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-28
+
 ### Value for athletes and AuDHD brains
 - **Calm Kinetic Editorial redesign and Sensory Safe Mode (#93):** Navigate Today, Training, Health, and Plan with adaptive Light, Dark, and High Contrast tokens, five semantic pillar accents, visual-first cards, progressive disclosure sheets, and an optional Sensory Safe Mode across the main tabs that turns off spring animations and haptics; first-run Intake also uses the updated editorial cards and tokens.
 - **Science-based offline hypertrophy engine (#91):** Build 4-to-8-week mesocycles with RIR wave progression and deloads, track weekly direct and fractional indirect sets against muscle volume landmarks (MV through MRV), pick or swap exercises from a 50+ movement SFR catalog, log drop, rest-pause, myo-rep, and myo-rep match sets, calculate per-side barbell plates and warm-up ramps offline, and review post-session biofeedback recommendations to adjust weekly volume or trigger an early deload when you tap **Next Wk** or **Deload**.

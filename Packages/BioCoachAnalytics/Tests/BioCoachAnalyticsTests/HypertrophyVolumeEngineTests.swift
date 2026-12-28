@@ -59,6 +59,7 @@ struct HypertrophyVolumeEngineTests {
         #expect(byMuscle[.calves]?.averageStimulusQuality == 0)
         #expect(byMuscle[.calves]?.averageRIR == 0)
         #expect(byMuscle[.chest]?.zone == .belowMV)
+        #expect(!report.musclesUnderMEV.contains(.calves))
     }
 
     @Test("FAC-1: Flags muscles exceeding custom MRV threshold")

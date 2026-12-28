@@ -33,6 +33,25 @@ struct ProactiveCoachEngineTests {
         #expect(report.workingSetsLast7Days == 1)
     }
 
+    @Test("A plan ending exactly now is not counted as upcoming")
+    func planEndingAtReferenceTimeIsNotUpcoming() throws {
+        let plan = PlannedActivityBlock(
+            activityKind: .gym,
+            startDate: now.addingTimeInterval(-3600),
+            endDate: now,
+            createdAt: now.addingTimeInterval(-7200)
+        )
+        let signals = try ProactiveCoachEngine.signals(
+            sessions: makeFlatBenchSessions(),
+            snapshots: [],
+            plans: [plan],
+            busyWindows: [],
+            now: now
+        )
+
+        #expect(signals.contains { $0.kind == .weekPlanning })
+    }
+
     @Test("Detects calendar conflicts, recovery dips, plateaus, and weekly volume by muscle")
     func detectsProactiveSignalsAndProgress() throws {
         let block = PlannedActivityBlock(

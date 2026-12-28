@@ -87,7 +87,7 @@ struct AnalyticsExplorerView: View {
                     if !dynamicTypeSize.isAccessibilitySize {
                         rangeAndModeRow
                     }
-                    if selectedLens == .training {
+                    if selectedLens == .training || selectedLens == .body {
                         AnatomyCard(
                             input: analyticsInput,
                             goals: goals.current,

@@ -99,6 +99,37 @@ struct RecoveryReminderActionSourceTests {
         #expect(actions.map(\.destination) == [.recoveryPlan(awaitingReview.id)])
     }
 
+    @Test("A workout starting at the planned start time completes the plan")
+    func matchesWorkoutAtPlanStart() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let fixture = planningFixture(now: now)
+        let exactStartWorkout = WorkoutSession(
+            startedAt: fixture.missedPlan.startDate,
+            durationMinutes: 30,
+            sets: []
+        )
+        let nutrition = incompleteNutrition()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        let actions = try RecoveryReminderActionSource().actions(for: RecoveryReminderActionSourceInput(
+            now: now,
+            calendar: calendar,
+            evidence: RecoveryReminderEvidenceState(
+                dailyCheckInComplete: false,
+                nutrition: nutrition,
+                nutritionReviewed: false,
+                skippedActionIDs: []
+            ),
+            planning: RecoveryReminderPlanningState(
+                plans: fixture.plans,
+                planChanges: fixture.changes,
+                workouts: fixture.workouts + [exactStartWorkout]
+            )
+        ))
+
+        #expect(actions.map(\.id) == ["daily-check-in", "nutrition-evidence"])
+    }
+
     private func planningFixture(now: Date) -> RecoveryReminderPlanningFixture {
         let missed = plan(id: 1, start: now - 3600, end: now)
         let completed = plan(id: 2, start: now - 14400, end: now - 10800)

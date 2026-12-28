@@ -5,7 +5,7 @@ import SwiftUI
 
 struct AnatomyScene: UIViewRepresentable {
     let snapshot: AnatomySnapshot
-    let preview: Bool
+    let backFacing: Bool
     let dark: Bool
     let reduceMotion: Bool
     @Binding var selection: MuscleGroup?
@@ -35,7 +35,7 @@ struct AnatomyScene: UIViewRepresentable {
             let camera = SCNNode()
             camera.camera = SCNCamera()
             camera.camera?.usesOrthographicProjection = true
-            camera.camera?.orthographicScale = 8.8
+            camera.camera?.orthographicScale = 5.8
             camera.position = SCNVector3(0, 0, 12)
             scene.rootNode.addChildNode(camera)
             scene.rootNode.addChildNode(AnatomyFigure(snapshot: snapshot).makeNode())
@@ -46,15 +46,7 @@ struct AnatomyScene: UIViewRepresentable {
         view.defaultCameraController.inertiaEnabled = !reduceMotion
         guard let figure = view.scene?.rootNode.childNode(withName: "figure", recursively: false)
         else { return }
-        // Fixed height, uniform cross-section change. No inference about fat or muscle distribution.
-        var width: Float = 1
-        if
-            preview, let goal = snapshot.weeklyGoalKg,
-            let weight = snapshot.readings.first(where: { $0.kind == .weight })?.value
-        {
-            width = Float(min(1.12, max(0.88, sqrt(goal / weight))))
-        }
-        figure.scale = SCNVector3(width, 1, width)
+        figure.eulerAngles.y = backFacing ? .pi : 0
         for node in figure.childNodes {
             guard let name = node.name, let group = MuscleGroup(rawValue: name) else { continue }
             let selected = selection == group
@@ -100,16 +92,17 @@ private struct AnatomyFigure {
 
     func makeNode() -> SCNNode {
         root.name = "figure"
+        let bodyFatContour = Float(snapshot.illustrativeBodyFatContourMultiplier ?? 1)
         let chest = proportion(.chest, baseline: 96)
         let waist = proportion(.waist, baseline: 82)
         let hips = proportion(.hip, baseline: 98)
         let neck = proportion(.neck, baseline: 37)
-        volume(nil, [0, 3.48, 0], [0.39, 0.53, 0.43])
-        volume(nil, [0, 3.26, 0.09], [0.32, 0.36, 0.36])
-        volume(nil, [0, 2.92, 0], [0.24 * neck, 0.45, 0.24 * neck])
-        volume(nil, [0, 2.05, 0], [0.91 * chest, 0.82, 0.43 * chest])
-        volume(nil, [0, 1.14, 0], [0.64 * waist, 0.98, 0.38 * waist])
-        volume(nil, [0, 0.42, 0], [0.76 * hips, 0.59, 0.46 * hips])
+        volume(nil, [0, 3.48, 0], [0.39 * bodyFatContour, 0.53, 0.43 * bodyFatContour])
+        volume(nil, [0, 3.26, 0.09], [0.32 * bodyFatContour, 0.36, 0.36 * bodyFatContour])
+        volume(nil, [0, 2.92, 0], [0.24 * neck * bodyFatContour, 0.45, 0.24 * neck * bodyFatContour])
+        volume(nil, [0, 2.05, 0], [0.91 * chest * bodyFatContour, 0.82, 0.43 * chest * bodyFatContour])
+        volume(nil, [0, 1.14, 0], [0.64 * waist * bodyFatContour, 0.98, 0.38 * waist * bodyFatContour])
+        volume(nil, [0, 0.42, 0], [0.76 * hips * bodyFatContour, 0.59, 0.46 * hips * bodyFatContour])
         for side: Float in [-1, 1] {
             volume(.chest, [side * 0.39 * chest, 2.22, 0.32 * chest], [0.43 * chest, 0.35, 0.2])
             volume(.upperBack, [side * 0.33, 2.38, -0.3 * chest], [0.43, 0.46, 0.19], -side * 0.55)

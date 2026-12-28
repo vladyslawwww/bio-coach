@@ -290,6 +290,19 @@ def prepare_release(
     with open(changelog_path, "r", encoding="utf-8") as fh:
         cl_text = fh.read()
 
+    unreleased_re = re.compile(
+        r"(^## \[Unreleased\][^\n]*(?:\n|\Z))(.*?)(?=^## \[|\Z)",
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    m_unrel = unreleased_re.search(cl_text)
+    if not m_unrel:
+        raise ValueError(f"Missing '## [Unreleased]' section in {changelog_path}")
+
+    unreleased_body = m_unrel.group(2).strip()
+    has_unreleased_notes = bool(
+        unreleased_body and unreleased_body != "_No unreleased changes yet._"
+    )
+
     existing_match = find_version_section(version, cl_text)
     existing_body = existing_match.group(2).strip() if existing_match else ""
 
@@ -304,6 +317,7 @@ def prepare_release(
         and existing_match is not None
         and existing_body
         and current_build > min_released_build
+        and not has_unreleased_notes
     ):
         return False
 
@@ -319,39 +333,33 @@ def prepare_release(
     if n_build != 1:
         raise ValueError(f"Failed to update CURRENT_PROJECT_VERSION in {project_path}")
 
-    unreleased_re = re.compile(
-        r"(^## \[Unreleased\][^\n]*\n)(.*?)(?=^## \[|\Z)",
-        flags=re.MULTILINE | re.DOTALL,
-    )
-    m_unrel = unreleased_re.search(cl_text)
-    if not m_unrel:
-        raise ValueError(f"Missing '## [Unreleased]' section in {changelog_path}")
-
-    if existing_match is None or not existing_body:
-        unreleased_body = m_unrel.group(2).strip()
-        if not unreleased_body or unreleased_body == "_No unreleased changes yet._":
+    if existing_match is None or not existing_body or has_unreleased_notes:
+        if existing_body and has_unreleased_notes:
+            release_body = f"{existing_body}\n\n{unreleased_body}"
+        elif has_unreleased_notes:
+            release_body = unreleased_body
+        elif existing_body:
+            release_body = existing_body
+        else:
             commits = list_releasable_commits(tag or base_ref, head_ref, cwd=cwd)
             release_body = synthesize_notes(commits)
-        else:
-            release_body = unreleased_body
 
         # Always clear [Unreleased] body first.
-        cleared_cl = (
-            cl_text[: m_unrel.start()]
-            + "## [Unreleased]\n\n"
-            + cl_text[m_unrel.end() :].lstrip("\n")
-        )
+        after_unrel = cl_text[m_unrel.end() :].lstrip("\n")
+        cleared_cl = cl_text[: m_unrel.start()] + "## [Unreleased]\n"
+        if after_unrel:
+            cleared_cl += "\n" + after_unrel
 
         if existing_match is not None:
-            # Fill pre-existing empty version heading in place instead of duplicating it.
-            empty_match = find_version_section(version, cleared_cl)
-            assert empty_match is not None
-            tail = cleared_cl[empty_match.end() :].lstrip("\n")
+            # Update pre-existing version heading (empty or prewritten) in place without duplicating it.
+            target_match = find_version_section(version, cleared_cl)
+            assert target_match is not None
+            tail = cleared_cl[target_match.end() :].lstrip("\n")
             replacement = f"## [{version}] - {release_date}\n\n{release_body}\n"
             if tail:
-                cl_updated = cleared_cl[: empty_match.start()] + replacement + "\n" + tail
+                cl_updated = cleared_cl[: target_match.start()] + replacement + "\n" + tail
             else:
-                cl_updated = cleared_cl[: empty_match.start()] + replacement
+                cl_updated = cleared_cl[: target_match.start()] + replacement
         else:
             m_clean = unreleased_re.search(cleared_cl)
             assert m_clean is not None
@@ -460,7 +468,23 @@ def run_self_tests() -> None:
         g(["merge", "--no-ff", "release/v0.1.0", "-m", "Merge release v0.1.0"])
         g(["tag", "-a", "v0.1.0", "-m", "Release v0.1.0"])
 
-        # 3. Unsynced develop fails check_branch_sync, and monotonic build avoids reusing build 2.
+        # 3. Clean back-sync with release-only commit returns 'none' (mutation-tested).
+        g(["checkout", "-b", "develop-clean", "main"])
+        with open(os.path.join(td, "sync_meta.txt"), "w", encoding="utf-8") as fh:
+            fh.write("meta\n")
+        g(["add", "sync_meta.txt"])
+        g(["commit", "-m", "chore(sync): back-merge release metadata"])
+        assert compute_next_version("main", "develop-clean", proj, cwd=td) == "none"
+
+        # 3b. Isolated pre-1.0 breaking fix (no feat: present) bumps minor (0.1.0 -> 0.2.0).
+        g(["checkout", "-b", "develop-breaking-fix", "main"])
+        with open(os.path.join(td, "break_only.txt"), "w", encoding="utf-8") as fh:
+            fh.write("break\n")
+        g(["add", "break_only.txt"])
+        g(["commit", "-m", "fix(sync)!: breaking fix without feat"])
+        assert compute_next_version("main", "develop-breaking-fix", proj, cwd=td) == "0.2.0"
+
+        # 3c. Unsynced develop fails check_branch_sync, and monotonic build avoids reusing build 2.
         g(["checkout", "develop"])
         assert check_branch_sync("main", "develop", cwd=td) is False
         assert read_project_versions(proj) == ("0.1.0", 1)
@@ -473,7 +497,7 @@ def run_self_tests() -> None:
         assert read_project_versions(proj) == ("0.1.1", 3)
         g(["checkout", "--", "project.yml", "CHANGELOG.md"])
 
-        # 4. After proper back-sync from main, check_branch_sync passes and pure sync commits -> none.
+        # 4. After proper back-sync from main, check_branch_sync passes and fix bumps patch (0.1.1).
         g(["merge", "--no-ff", "main", "-m", "chore(sync): back-merge v0.1.0"])
         assert check_branch_sync("main", "develop", cwd=td) is True
         assert latest_stable_tag("main", cwd=td) == "v0.1.0"
@@ -530,6 +554,23 @@ def run_self_tests() -> None:
         assert read_project_versions(proj) == ("0.2.1", 3)
         assert prepare_release("0.2.1", "2026-12-30", proj, cl, "main", "develop", cwd=td) is False
         assert read_project_versions(proj) == ("0.2.1", 3)
+
+        # Populated [Unreleased] + prewritten [0.2.2] preserves BOTH sets of notes and clears [Unreleased].
+        with open(cl, "w", encoding="utf-8") as fh:
+            fh.write(
+                "# Changelog\n\n## [Unreleased]\n\n- Unreleased addition.\n\n## [0.2.2] - 2026-12-30\n\n- Prewritten note.\n"
+            )
+        assert prepare_release("0.2.2", "2026-12-30", proj, cl, "main", "develop", cwd=td) is True
+        notes_022 = extract_version_notes("0.2.2", cl)
+        assert notes_022 is not None and "Prewritten note." in notes_022 and "Unreleased addition." in notes_022
+        assert prepare_release("0.2.2", "2026-12-30", proj, cl, "main", "develop", cwd=td) is False
+
+        # Empty [Unreleased] at EOF without trailing newline works cleanly.
+        with open(cl, "w", encoding="utf-8") as fh:
+            fh.write("# Changelog\n\n## [Unreleased]")
+        assert prepare_release("0.2.3", "2026-12-30", proj, cl, "main", "develop", cwd=td) is True
+        notes_023 = extract_version_notes("0.2.3", cl)
+        assert notes_023 is not None and "feat(coach): add weekly recap" in notes_023
 
         # 8. Post-1.0 breaking change bumps major (1.2.3 -> 2.0.0) and is_latest_stable guards downgrades.
         g(["checkout", "main"])

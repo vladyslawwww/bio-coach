@@ -41,8 +41,6 @@ jobs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
       target_sha: ${{ steps.resolve.outputs.target_sha }}
-      create_tag: ${{ steps.resolve.outputs.create_tag }}
-      is_latest: ${{ steps.resolve.outputs.is_latest }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -72,7 +70,6 @@ jobs:
               echo "ERROR: Stable release tag ${tag} must point to a commit merged into 'main'." >&2
               exit 1
             fi
-            is_latest="$(./scripts/release-version.sh --is-latest-stable "$version" --base-ref origin/main)"
             git checkout "$target_sha"
             ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
             {
@@ -80,8 +77,6 @@ jobs:
               echo "tag=${tag}"
               echo "version=${version}"
               echo "target_sha=${target_sha}"
-              echo "create_tag=false"
-              echo "is_latest=${is_latest}"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -124,14 +119,11 @@ jobs:
 
           git checkout "$target_sha"
           ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
-          create_tag="$([[ "$tag_exists" == "true" ]] && echo "false" || echo "true")"
           {
             echo "should_release=true"
             echo "tag=${tag}"
             echo "version=${version}"
             echo "target_sha=${target_sha}"
-            echo "create_tag=${create_tag}"
-            echo "is_latest=${is_latest}"
           } >> "$GITHUB_OUTPUT"
 
   verify-and-release:
@@ -180,62 +172,83 @@ jobs:
           TAG: ${{ needs.resolve-release.outputs.tag }}
           VERSION: ${{ needs.resolve-release.outputs.version }}
           TARGET_SHA: ${{ needs.resolve-release.outputs.target_sha }}
-          CREATE_TAG: ${{ needs.resolve-release.outputs.create_tag }}
-          IS_LATEST: ${{ needs.resolve-release.outputs.is_latest }}
         run: |
+          git fetch origin main --tags
+
           notes_file="$RUNNER_TEMP/release-notes.md"
           ./scripts/release-version.sh --extract-notes "$VERSION" CHANGELOG.md "$notes_file"
 
           git config user.name "bio-coach-bot"
           git config user.email "bio-coach-bot@users.noreply.github.com"
 
-          if [[ "$CREATE_TAG" == "true" ]]; then
+          # Re-read remote tag state at publication time so "Re-run failed jobs"
+          # succeeds cleanly even if a prior attempt already pushed the numbered tag.
+          if git rev-parse --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            existing_tag_sha="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+            if [[ "$existing_tag_sha" != "$TARGET_SHA" ]]; then
+              echo "ERROR: Remote tag ${TAG} points to ${existing_tag_sha:0:7}, expected ${TARGET_SHA:0:7}." >&2
+              exit 1
+            fi
+            echo "Verified existing tag ${TAG} at ${TARGET_SHA:0:7}."
+          else
             git tag -a "$TAG" "$TARGET_SHA" -m "Release ${TAG}"
             git push origin "$TAG"
           fi
 
-          assets=()
-          for f in \
-            "$RUNNER_TEMP"/release-apps/*.zip \
-            "$RUNNER_TEMP"/release-apps/SHA256SUMS \
-            .build/reports/code-metrics.md \
-            .build/reports/formal-verify.json \
-            .build/reports/perf-report.json \
-            .build/reports/security-report.json \
-            .build/reports/symbol-index.json; do
-            if [[ -f "$f" ]]; then
-              assets+=("$f")
-            fi
-          done
-
+          # Re-check latest eligibility at publication time after fetching tags.
+          is_latest="$(./scripts/release-version.sh --is-latest-stable "$VERSION" --base-ref origin/main)"
           latest_flag="--latest=false"
-          if [[ "$IS_LATEST" == "true" ]]; then
+          if [[ "$is_latest" == "true" ]]; then
             latest_flag="--latest"
           fi
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            if [[ ${#assets[@]} -gt 0 ]]; then
-              gh release upload "$TAG" "${assets[@]}" --clobber
+          release_state="$(gh release view "$TAG" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo 'missing')"
+
+          if [[ "$release_state" == "published" ]]; then
+            # Never clobber already-published downloadable artifacts; reconcile metadata/pointers directly.
+            echo "Release ${TAG} is already published; preserving assets and reconciling moving pointers."
+            if [[ "$is_latest" == "true" ]]; then
+              gh release edit "$TAG" --latest
             fi
-            gh release edit "$TAG" \
-              --draft=false \
-              --title "Bio-Coach ${TAG}" \
-              --notes-file "$notes_file" \
-              "$latest_flag"
           else
-            gh release create "$TAG" \
-              ${assets[@]+"${assets[@]}"} \
-              --draft \
-              --verify-tag \
-              --target "$TARGET_SHA" \
-              --title "Bio-Coach ${TAG}" \
-              --notes-file "$notes_file"
-            gh release edit "$TAG" --draft=false "$latest_flag"
+            assets=()
+            for f in \
+              "$RUNNER_TEMP"/release-apps/*.zip \
+              "$RUNNER_TEMP"/release-apps/SHA256SUMS \
+              .build/reports/code-metrics.md \
+              .build/reports/formal-verify.json \
+              .build/reports/perf-report.json \
+              .build/reports/security-report.json \
+              .build/reports/symbol-index.json; do
+              if [[ -f "$f" ]]; then
+                assets+=("$f")
+              fi
+            done
+
+            if [[ "$release_state" == "draft" ]]; then
+              if [[ ${#assets[@]} -gt 0 ]]; then
+                gh release upload "$TAG" "${assets[@]}" --clobber
+              fi
+              gh release edit "$TAG" \
+                --draft=false \
+                --title "Bio-Coach ${TAG}" \
+                --notes-file "$notes_file" \
+                "$latest_flag"
+            else
+              gh release create "$TAG" \
+                ${assets[@]+"${assets[@]}"} \
+                --draft \
+                --verify-tag \
+                --target "$TARGET_SHA" \
+                --title "Bio-Coach ${TAG}" \
+                --notes-file "$notes_file"
+              gh release edit "$TAG" --draft=false "$latest_flag"
+            fi
           fi
 
           # Advance moving stable and latest tags only after published release succeeds
           # and only when this version is >= the highest stable SemVer on main.
-          if [[ "$IS_LATEST" == "true" ]]; then
+          if [[ "$is_latest" == "true" ]]; then
             git tag -f stable "$TARGET_SHA"
             git tag -f latest "$TARGET_SHA"
             git push origin --force refs/tags/stable refs/tags/latest

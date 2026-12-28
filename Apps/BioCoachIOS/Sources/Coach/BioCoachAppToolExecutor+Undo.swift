@@ -59,19 +59,13 @@ extension BioCoachAppToolExecutor {
             return restored
         }
         guard let id = UUID(uuidString: value) else { return false }
+        if let wellnessRemoved = await undoWellnessOrMeasurementDelete(kind: kind, id: id) {
+            return wellnessRemoved
+        }
         switch kind {
         case "delete_routine": return await fitNotes.deleteRoutine(id: id)
         case "delete_plan": return await undoDeletePlan(id: id)
         case "delete_memory": return await undoDeleteMemory(id: id)
-        case "delete_water":
-            guard let target = wellness.snapshot.waterLogs.first(where: { $0.id == id }) else {
-                return false
-            }
-            return await wellness.deleteWaterLog(target)
-        case "delete_caffeine":
-            return await wellness.deleteCaffeineLog(id: id)
-        case "delete_stack_item":
-            return await wellness.deleteSupplementStackItem(id: id)
         default: return false
         }
     }
@@ -81,6 +75,7 @@ extension BioCoachAppToolExecutor {
             return wellnessResult
         }
         switch kind {
+        case "restore_daily_checkin": return await undoRestoreDailyCheckIn(base64: value)
         case "restore_set": return await undoRestoreEditedSet(base64: value)
         case "restore_deleted_set": return await undoRestoreDeletedSet(base64: value)
         case "restore_style": return await undoRestoreStyle(base64: value)
@@ -88,6 +83,15 @@ extension BioCoachAppToolExecutor {
         case "restore_deleted_plan": return await undoRestoreDeletedPlan(base64: value)
         default: return nil
         }
+    }
+
+    private func undoRestoreDailyCheckIn(base64: String) async -> Bool {
+        guard
+            let snap: DailyCheckInUndoSnapshot = decodeUndoPayload(base64: base64),
+            await health.restoreManualCheckIn(dayID: snap.dayID, previous: snap.previousManual)
+        else { return false }
+        onDataChanged()
+        return true
     }
 
     func undoDeleteSet(sessionText: String, setText: String) async -> Bool {

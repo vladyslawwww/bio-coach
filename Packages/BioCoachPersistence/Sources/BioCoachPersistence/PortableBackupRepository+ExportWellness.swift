@@ -57,6 +57,15 @@ extension PortableBackupRepository {
                 payload: schedule
             ))
         }
+        if let active = snapshot.activeSupplementSchedule {
+            try records.append(record(
+                "active-supplement-schedule",
+                .settings,
+                revision: 0,
+                updatedAt: timestamp,
+                payload: active
+            ))
+        }
     }
 
     private func appendWellnessLogs(

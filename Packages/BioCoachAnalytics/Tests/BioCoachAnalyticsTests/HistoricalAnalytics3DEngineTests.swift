@@ -108,9 +108,9 @@ struct HistoricalAnalytics3DEngineTests {
         #expect(emptyRecovery.summaryInsight.contains("Sync Apple Health"))
 
         let nutrition = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
-        #expect(nutrition.kpis[0].value == "550 mL")
+        #expect(nutrition.kpis.map(\.value) == ["550 mL", "170 g", "100%"])
         #expect(nutrition.bars.contains { $0.rowLabel == "Hydration" && $0.detail.contains("550") })
-        #expect(nutrition.bars.contains { $0.rowLabel == "Caffeine" && $0.detail.contains("130") })
+        #expect(nutrition.bars.contains { $0.detail == "130 / 400 mg" && $0.normalizedHeight == 0.325 })
 
         let record = try ExerciseSessionRecord(
             sessionID: UUID(),
@@ -139,15 +139,15 @@ struct HistoricalAnalytics3DEngineTests {
                     entryKind: .customAmount
                 ),
             ],
-            supplementLogs: [
-                SupplementIntakeLog(
+            supplementLogs: [day, day.addingTimeInterval(86400)].map { loggedAt in
+                try SupplementIntakeLog(
                     scheduleID: creatine.id,
                     scheduleName: "Creatine",
                     amount: "5",
                     unit: "g",
-                    loggedAt: day
-                ),
-            ],
+                    loggedAt: loggedAt
+                )
+            },
             caffeineLogs: [CaffeineIntakeLog(milligrams: 130, source: .doubleEspresso, loggedAt: day)]
         )
     }

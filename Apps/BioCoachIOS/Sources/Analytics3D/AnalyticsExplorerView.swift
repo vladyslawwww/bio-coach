@@ -88,13 +88,13 @@ struct AnalyticsExplorerView: View {
                         .accessibilityIdentifier(AccessibilityID.analyticsDoneButton)
                 }
             }
-            .onChange(of: selectedLens) { _, _ in
+            .onChange(of: report) { _, updated in
                 inspected = nil
-                if !availableModes.contains(visualMode) {
+                if updated.scatterPoints.isEmpty, visualMode == .cloud {
                     visualMode = .terrain
                 }
             }
-            .onChange(of: selectedRange) { _, _ in inspected = nil }
+            .onChange(of: visualMode) { _, _ in inspected = nil }
         }
     }
 

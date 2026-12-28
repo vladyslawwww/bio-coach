@@ -13,7 +13,7 @@ struct HistoricalAnalytics3DBoundaryTests {
         return cal
     }
 
-    @Test("Future snapshots past referenceDate are excluded from historical window reports")
+    @Test("Future snapshots and future workouts past referenceDate are excluded from historical reports")
     func excludesFutureSnapshotsAboveReferenceDay() throws {
         let cal = try Self.utcCalendar()
         let today = Self.fixedNow
@@ -34,8 +34,10 @@ struct HistoricalAnalytics3DBoundaryTests {
                 sleep: SleepRecord(durationHours: 9.0, bedtimeHour24: 22.0, hrvMilliseconds: 85)
             ),
         ]
+        let todaySession = try Self.makeSession(date: today, name: "Bench Press", loadKg: 100, reps: 10)
+        let futureSession = try Self.makeSession(date: tomorrow, name: "Deadlift", loadKg: 200, reps: 20)
         let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
+            workouts: [todaySession, futureSession],
             healthSnapshots: snaps,
             wellnessSnapshot: WellnessRoutineSnapshot(),
             measurements: MeasurementCheckInSnapshot(),
@@ -45,6 +47,29 @@ struct HistoricalAnalytics3DBoundaryTests {
         let report = HistoricalAnalytics3DEngine.buildReport(lens: .recovery, range: .week, input: input)
         #expect(report.kpis[0].value == "7.5 h")
         #expect(report.scatterPoints.count == 1)
+        #expect(report.scatterPoints[0].axisZ == 1.0)
+        #expect(report.scatterPoints.first?.detail.hasSuffix("1.0 t") == true)
+    }
+
+    private static func makeSession(
+        date: Date,
+        name: String,
+        loadKg: Double,
+        reps: Int
+    ) throws -> WorkoutSession {
+        try WorkoutSession(
+            startedAt: date,
+            durationMinutes: 45,
+            sets: [ExerciseSetLog(
+                exerciseName: name,
+                loadKg: loadKg,
+                reps: reps,
+                rir: 1,
+                mindMuscleConnection: 4,
+                perceivedTension: 4
+            )],
+            isGymVisit: true
+        )
     }
 
     @Test("Equal-timestamp weight readings produce identical EWMA regardless of input order")
@@ -111,5 +136,47 @@ struct HistoricalAnalytics3DBoundaryTests {
         let body = HistoricalAnalytics3DEngine.buildReport(lens: .body, range: .week, input: input)
         #expect(body.rowLabels.contains("Hip"))
         #expect(body.bars.contains { $0.rowLabel == "Hip" && $0.detail.contains("98.5") })
+    }
+
+    @Test("Body report aligns Weight and Hip bars on a shared calendar-day timeline")
+    func bodyReportAlignsMetricsOnSharedDayTimeline() throws {
+        let cal = try Self.utcCalendar()
+        let day1 = Self.fixedNow.addingTimeInterval(-86400 * 2)
+        let day2 = Self.fixedNow.addingTimeInterval(-86400)
+        let day3 = Self.fixedNow
+        let checkIns = try [
+            Self.makeCheckIn(date: day1, pairs: [(.weight, 80.0)]),
+            Self.makeCheckIn(date: day2, pairs: [(.hip, 99.0)]),
+            Self.makeCheckIn(date: day3, pairs: [(.weight, 79.5), (.hip, 98.5)]),
+        ]
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(checkIns: checkIns),
+            referenceDate: day3,
+            calendar: cal
+        )
+        let body = HistoricalAnalytics3DEngine.buildReport(lens: .body, range: .week, input: input)
+        #expect(body.columnLabels.count == 3)
+        #expect(body.bars.filter { $0.rowLabel == "Scale Weight" }.map(\.columnIndex) == [0, 2])
+        #expect(body.bars.filter { $0.rowLabel == "Hip" }.map(\.columnIndex) == [1, 2])
+    }
+
+    private static func makeCheckIn(
+        date: Date,
+        pairs: [(BodyMeasurementKind, Double)]
+    ) throws -> MeasurementCheckIn {
+        let checkInID = UUID()
+        let readings = try pairs.map { kind, value in
+            try BodyMeasurementReading(
+                checkInID: checkInID,
+                kind: kind,
+                value: value,
+                recordedAt: date,
+                source: .manualEntry
+            )
+        }
+        return MeasurementCheckIn(id: checkInID, scheduledAt: date, readings: readings)
     }
 }

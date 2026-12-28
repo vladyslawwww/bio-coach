@@ -115,6 +115,11 @@ struct AdvancedWellnessDomainTests {
         #expect(throws: DomainValidationError.self) {
             _ = try WaterRoutine(bottleAmountMillilitres: 750, dailyBottleGoal: Int.max / 10)
         }
+        let maxGoalRoutine = try WaterRoutine(
+            bottleAmountMillilitres: 1,
+            dailyGoalMillilitres: Int.max
+        )
+        #expect(maxGoalRoutine.dailyBottleGoal == Int.max)
 
         let blankCustom = try CaffeineIntakeLog(
             milligrams: 80,
@@ -170,7 +175,7 @@ struct AdvancedWellnessDomainTests {
         #expect(zeroFreqPrefs.optionalTrialVenue(afterCompletedSessions: 3) == nil)
     }
 
-    @Test("Supplement proposal detector triggers at exact 75% consistency and 60-minute shift boundaries")
+    @Test("Supplement proposal includes a log at the exact 30-minute consistency boundary")
     func supplementProposalTriggersAtExact60MinuteShift() throws {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
@@ -194,7 +199,7 @@ struct AdvancedWellnessDomainTests {
                 scheduleName: schedule.name,
                 amount: schedule.amount,
                 unit: schedule.unit,
-                loggedAt: nineAM
+                loggedAt: nineAM.addingTimeInterval(offset == 2 ? -1800 : 0)
             )
         }
         let outlierDay = try #require(cal.date(byAdding: .day, value: -3, to: base))

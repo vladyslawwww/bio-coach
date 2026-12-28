@@ -42,10 +42,14 @@ public struct WaterRoutine: Codable, Equatable, Sendable {
             resolvedGoalMl = dailyGoalMillilitres ?? product.partialValue
         } else {
             resolvedGoalMl = dailyGoalMillilitres ?? Self.defaultDailyGoalMillilitres
-            resolvedBottles = max(
-                1,
-                Int((Double(resolvedGoalMl) / Double(bottleAmountMillilitres)).rounded())
-            )
+            guard resolvedGoalMl > 0 else {
+                throw DomainValidationError.nonPositiveAmount(resolvedGoalMl)
+            }
+            let quotient = resolvedGoalMl / bottleAmountMillilitres
+            let remainder = resolvedGoalMl % bottleAmountMillilitres
+            let roundUp = remainder > (bottleAmountMillilitres - 1) / 2
+            let computed = (roundUp && quotient < Int.max) ? quotient + 1 : quotient
+            resolvedBottles = max(1, computed)
         }
         guard resolvedGoalMl > 0 else {
             throw DomainValidationError.nonPositiveAmount(resolvedGoalMl)

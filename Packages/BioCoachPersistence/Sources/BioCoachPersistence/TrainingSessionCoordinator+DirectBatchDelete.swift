@@ -14,35 +14,59 @@ public struct DeletedDirectSetRecord: Codable, Equatable, Sendable {
 }
 
 public extension TrainingSessionCoordinator {
-    /// Atomically deletes a group of sets across one or more sessions, rolling back on partial failure.
+    /// Atomically deletes a group of sets across one or more sessions in a single batch transaction.
     func deleteDirectSets(
         _ targets: [(sessionID: UUID, setID: UUID)]
     ) async throws -> [DeletedDirectSetRecord] {
         try await serializedDirectWrite {
             let grouped = Dictionary(grouping: targets, by: \.sessionID)
             let plan = buildBatchDeletionPlan(grouped: grouped)
-            var applied: [WorkoutSession] = []
-            do {
-                for step in plan.steps {
-                    try await applyBatchDeletionStep(step)
-                    applied.append(step.original)
-                }
-            } catch {
-                for previous in applied {
-                    do { try await repository.upsert(previous) } catch {}
-                }
-                throw error
-            }
+            let upserts = plan.steps.compactMap(\.updated)
+            let deleteIDs = plan.steps.compactMap { $0.updated == nil ? $0.original.id : nil }
+            guard !upserts.isEmpty || !deleteIDs.isEmpty else { return [] }
+            try await repository.applyBatch(upserts: upserts, deleteIDs: deleteIDs)
             applyBatchDeletionToHistory(plan.steps)
             return plan.removed
         }
     }
 
-    /// Atomically restores multiple deleted sets in ascending original index order.
+    /// Atomically restores multiple deleted sets across one or more sessions in a single batch transaction.
     func restoreDirectSets(_ records: [DeletedDirectSetRecord]) async throws {
-        for record in records.sorted(by: { $0.index < $1.index }) {
-            try await restoreDirectSet(record.set, templateSession: record.session, atIndex: record.index)
+        try await serializedDirectWrite {
+            let grouped = Dictionary(grouping: records, by: \.session.id)
+            var restoredSessions: [WorkoutSession] = []
+            for (sessionID, sessionRecords) in grouped {
+                let sorted = sessionRecords.sorted { $0.index < $1.index }
+                guard let template = sorted.first?.session else { continue }
+                let restored = buildRestoredSession(
+                    sessionID: sessionID,
+                    template: template,
+                    records: sorted
+                )
+                restoredSessions.append(restored)
+            }
+            guard !restoredSessions.isEmpty else { return }
+            try await repository.applyBatch(upserts: restoredSessions, deleteIDs: [])
+            for session in restoredSessions {
+                replaceInHistory(session)
+            }
         }
+    }
+
+    private func buildRestoredSession(
+        sessionID: UUID,
+        template: WorkoutSession,
+        records: [DeletedDirectSetRecord]
+    ) -> WorkoutSession {
+        if let existing = state.history.first(where: { $0.id == sessionID }) {
+            var sets = existing.sets
+            for record in records where !sets.contains(where: { $0.id == record.set.id }) {
+                let clamped = min(max(record.index, 0), sets.count)
+                sets.insert(record.set, at: clamped)
+            }
+            return replacingSets(in: existing, with: sets, bumpDuration: false)
+        }
+        return replacingSets(in: template, with: records.map(\.set), bumpDuration: false)
     }
 
     private struct BatchDeletionStep {
@@ -70,14 +94,6 @@ public extension TrainingSessionCoordinator {
             steps.append(BatchDeletionStep(original: session, updated: updated))
         }
         return (steps, removed)
-    }
-
-    private func applyBatchDeletionStep(_ step: BatchDeletionStep) async throws {
-        if let updated = step.updated {
-            try await repository.upsert(updated)
-        } else {
-            try await repository.delete(id: step.original.id)
-        }
     }
 
     private func applyBatchDeletionToHistory(_ steps: [BatchDeletionStep]) {

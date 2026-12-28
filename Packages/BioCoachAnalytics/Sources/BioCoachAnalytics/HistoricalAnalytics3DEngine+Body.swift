@@ -16,23 +16,24 @@ extension HistoricalAnalytics3DEngine {
         let hip = input.measurements.selectedTrend(for: .hip)
             .filter { isInWindow($0.recordedAt, cutoff: cutoff, input: input) }
 
-        let sampledWeight = downsample(filteredTrend, maxCount: 10)
+        let sampledDays = downsample(
+            unifiedBodyTimelineDays(
+                weights: filteredTrend,
+                bodyFat: bodyFat,
+                waist: waist,
+                hip: hip,
+                calendar: input.calendar
+            ),
+            maxCount: 10
+        )
         let bars = buildBodyBars(BodyBarsInput(
-            weights: sampledWeight,
-            bodyFat: downsample(bodyFat, maxCount: 10),
-            waist: downsample(waist, maxCount: 10),
-            hip: downsample(hip, maxCount: 10),
+            timelineDays: sampledDays,
+            weights: filteredTrend,
+            bodyFat: bodyFat,
+            waist: waist,
+            hip: hip,
             calendar: input.calendar
         ))
-        let series = filteredTrend.map {
-            AnalyticsSeriesPoint(
-                id: $0.id,
-                date: $0.date,
-                label: shortDateLabel($0.date, calendar: input.calendar),
-                primaryValue: $0.scaleWeightKg,
-                secondaryValue: $0.trendWeightKg
-            )
-        }
         return HistoricalAnalyticsLensReport(
             lens: .body,
             range: range,
@@ -42,15 +43,30 @@ extension HistoricalAnalytics3DEngine {
             yAxisLabel: "Relative Level",
             zAxisLabel: "Biometric",
             rowLabels: ["Scale Weight", "Trend Weight", "Body Fat %", "Waist", "Hip"],
-            columnLabels: sampledWeight.map { shortDateLabel($0.date, calendar: input.calendar) },
+            columnLabels: sampledDays.map { shortDateLabel($0, calendar: input.calendar) },
             bars: bars,
             scatterPoints: [],
             kpis: buildBodyKPIs(weights: filteredTrend, bodyFat: bodyFat, waist: waist),
-            trendSeries: series,
+            trendSeries: buildBodySeries(filteredTrend, calendar: input.calendar),
             primarySeriesName: "Scale (kg)",
             secondarySeriesName: "Trend (kg)",
             summaryInsight: bodyInsight(weights: filteredTrend, range: range)
         )
+    }
+
+    private static func buildBodySeries(
+        _ points: [WeightTrendPoint],
+        calendar: Calendar
+    ) -> [AnalyticsSeriesPoint] {
+        points.map {
+            AnalyticsSeriesPoint(
+                id: $0.id,
+                date: $0.date,
+                label: shortDateLabel($0.date, calendar: calendar),
+                primaryValue: $0.scaleWeightKg,
+                secondaryValue: $0.trendWeightKg
+            )
+        }
     }
 
     private static func buildBodyKPIs(

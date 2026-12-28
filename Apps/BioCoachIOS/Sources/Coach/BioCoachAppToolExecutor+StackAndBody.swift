@@ -6,7 +6,12 @@ extension BioCoachAppToolExecutor {
     func toolManageSupplementStack(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
         let action = args["action"]?.stringValue?.lowercased() ?? "upsert"
         if action == "take_all_due" {
-            let logged = await wellness.logAllDueSupplements()
+            guard let logged = await wellness.logAllDueSupplements() else {
+                return errorOutcome(
+                    tool: "manage_supplement_stack",
+                    message: "Could not log due supplements"
+                )
+            }
             let undo = logged.isEmpty
                 ? nil
                 : encodeUndoPayload(prefix: "delete_supplement_logs", value: logged.map(\.id))

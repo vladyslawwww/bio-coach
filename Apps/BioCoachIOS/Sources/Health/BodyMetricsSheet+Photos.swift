@@ -9,6 +9,12 @@ extension BodyMetricsSheet {
             PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                 Label(pickerTitle, systemImage: "camera.fill")
             }
+            if isLoadingPhoto {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Loading selected photo...").font(.caption).foregroundStyle(.secondary)
+                }
+            }
             if let pendingPhotoData, let preview = UIImage(data: pendingPhotoData) {
                 HStack {
                     Image(uiImage: preview)
@@ -20,6 +26,7 @@ extension BodyMetricsSheet {
                         Text("Ready to save privately on device").font(.caption.weight(.semibold))
                         Button("Remove", role: .destructive) {
                             photoLoadToken += 1
+                            isLoadingPhoto = false
                             self.pendingPhotoData = nil
                             selectedPhotoItem = nil
                         }
@@ -78,7 +85,17 @@ extension BodyMetricsSheet {
     func loadSelectedPhoto(_ item: PhotosPickerItem?) async {
         photoLoadToken += 1
         let expectedToken = photoLoadToken
-        guard let item else { return }
+        guard let item else {
+            isLoadingPhoto = false
+            return
+        }
+        pendingPhotoData = nil
+        isLoadingPhoto = true
+        defer {
+            if photoLoadToken == expectedToken {
+                isLoadingPhoto = false
+            }
+        }
         do {
             if let data = try await item.loadTransferable(type: Data.self), photoLoadToken == expectedToken {
                 pendingPhotoData = data

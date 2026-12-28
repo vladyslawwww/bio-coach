@@ -5,6 +5,13 @@ import Foundation
 struct ExerciseRemovalResult {
     let succeeded: Bool
     let removedRecords: [DeletedDirectSetRecord]
+    let removedQueued: [WorkoutRoutineExercise]
+}
+
+struct RemovedExerciseUndoSnapshot: Codable, Equatable, Sendable {
+    let date: Date
+    let records: [DeletedDirectSetRecord]
+    let queuedItems: [WorkoutRoutineExercise]
 }
 
 extension FitNotesWorkoutStore {
@@ -24,9 +31,10 @@ extension FitNotesWorkoutStore {
                 : try await trainingStore.coordinator.deleteDirectSets(targets)
         } catch {
             statusNotice = "Could not remove sets for \(group.exerciseName)."
-            return ExerciseRemovalResult(succeeded: false, removedRecords: [])
+            return ExerciseRemovalResult(succeeded: false, removedRecords: [], removedQueued: [])
         }
         let key = dayKey(for: targetDate)
+        let removedQueued = (queuedByDay[key] ?? []).filter { matchesQueuedExercise($0, group: group) }
         queuedByDay[key]?.removeAll { matchesQueuedExercise($0, group: group) }
         if !removed.isEmpty {
             onWorkoutSaved()
@@ -35,7 +43,21 @@ extension FitNotesWorkoutStore {
         } else {
             statusNotice = "Removed \(group.exerciseName) from workout."
         }
-        return ExerciseRemovalResult(succeeded: true, removedRecords: removed)
+        return ExerciseRemovalResult(
+            succeeded: true,
+            removedRecords: removed,
+            removedQueued: removedQueued
+        )
+    }
+
+    func restoreQueuedExercises(_ items: [WorkoutRoutineExercise], on date: Date) {
+        guard !items.isEmpty else { return }
+        let key = dayKey(for: date)
+        var current = queuedByDay[key] ?? []
+        for item in items where !current.contains(where: { $0.id == item.id }) {
+            current.append(item)
+        }
+        queuedByDay[key] = current
     }
 
     private func matchesQueuedExercise(

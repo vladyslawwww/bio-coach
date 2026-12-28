@@ -135,20 +135,20 @@ extension PortableBackupRepository {
     static func importPriority(_ record: PortableBackup.Record) -> Int {
         switch record.category {
         case .profile: 0
-        case .settings: 1
-        case .gyms: 2
-        case .equipment: record.id.hasPrefix("machine-photo:") ? 4 : 3
-        case .exercises: 5
-        case .plans: record.id.hasPrefix("change:") ? 7 : 6
+        case .settings: record.id == "active-supplement-schedule" ? 2 : 1
+        case .gyms: 3
+        case .equipment: record.id.hasPrefix("machine-photo:") ? 5 : 4
+        case .exercises: 6
+        case .plans: record.id.hasPrefix("change:") ? 8 : 7
         case .logs:
             if record.id.hasPrefix("measurement-selection:") {
-                10
+                11
             } else if record.id.hasPrefix("progress-photo:") {
-                9
+                10
             } else if record.id.hasPrefix("measurement:") {
-                8
+                9
             } else {
-                7
+                8
             }
         }
     }

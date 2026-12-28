@@ -3,6 +3,28 @@ import BioCoachPersistence
 import Foundation
 
 extension BioCoachAppToolExecutor {
+    func undoWellnessOrMeasurementDelete(kind: String, id: UUID) async -> Bool? {
+        switch kind {
+        case "delete_water":
+            guard let target = wellness.snapshot.waterLogs.first(where: { $0.id == id }) else {
+                return false
+            }
+            return await wellness.deleteWaterLog(target)
+        case "delete_caffeine":
+            return await wellness.deleteCaffeineLog(id: id)
+        case "delete_stack_item":
+            return await wellness.deleteSupplementStackItem(id: id)
+        case "delete_measurement":
+            let removed = await measurements.deleteCheckIn(id: id)
+            if removed {
+                onDataChanged()
+            }
+            return removed
+        default:
+            return nil
+        }
+    }
+
     func undoWellnessOrExercisePayload(kind: String, value: String) async -> Bool? {
         switch kind {
         case "restore_water_routine": await undoRestoreWaterRoutine(base64: value)
@@ -37,17 +59,22 @@ extension BioCoachAppToolExecutor {
         guard let ids: [UUID] = decodeUndoPayload(base64: base64) else { return false }
         var allRemoved = true
         for id in ids {
-            if let log = wellness.snapshot.supplementLogs.first(where: { $0.id == id }) {
-                let ok = await wellness.deleteSupplementLog(log)
-                if !ok {
-                    allRemoved = false
-                }
-            }
+            guard let log = wellness.snapshot.supplementLogs.first(where: { $0.id == id }) else { continue }
+            let removed = await wellness.deleteSupplementLog(log)
+            allRemoved = allRemoved && removed
         }
         return allRemoved
     }
 
     private func undoRestoreDeletedExercise(base64: String) async -> Bool {
+        if let snap: RemovedExerciseUndoSnapshot = decodeUndoPayload(base64: base64) {
+            do {
+                try await trainingStore.coordinator.restoreDirectSets(snap.records)
+                fitNotes.restoreQueuedExercises(snap.queuedItems, on: snap.date)
+                onDataChanged()
+                return true
+            } catch { return false }
+        }
         guard let records: [DeletedDirectSetRecord] = decodeUndoPayload(base64: base64) else { return false }
         do {
             try await trainingStore.coordinator.restoreDirectSets(records)

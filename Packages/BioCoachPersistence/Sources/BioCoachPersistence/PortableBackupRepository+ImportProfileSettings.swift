@@ -18,6 +18,8 @@ extension PortableBackupRepository {
             try await wellness.saveWaterRoutine(decode(record, as: WaterRoutine.self))
         case "caffeine-policy":
             try await wellness.saveCaffeinePolicy(decode(record, as: CaffeinePolicy.self))
+        case "active-supplement-schedule":
+            try await wellness.saveSupplementSchedule(decode(record, as: SupplementSchedule.self))
         case "coach-preferences":
             let snapshot = try decode(record, as: CoachPreferenceSnapshot.self)
             guard snapshot.revision == record.revision else { throw PortableBackupError.invalidRecord }
@@ -27,13 +29,17 @@ extension PortableBackupRepository {
         case "venue-settings":
             try await applyVenueSettings(record)
         default:
-            if record.id.hasPrefix("supplement-schedule:") {
-                try await applySupplementSchedule(record)
-            } else if record.id.hasPrefix("preference:") {
-                try await applyPreference(record)
-            } else {
-                throw PortableBackupError.invalidRecord
-            }
+            try await applyPrefixedSetting(record)
+        }
+    }
+
+    private func applyPrefixedSetting(_ record: PortableBackup.Record) async throws {
+        if record.id.hasPrefix("supplement-schedule:") {
+            try await applySupplementSchedule(record)
+        } else if record.id.hasPrefix("preference:") {
+            try await applyPreference(record)
+        } else {
+            throw PortableBackupError.invalidRecord
         }
     }
 

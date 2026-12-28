@@ -6,9 +6,11 @@ extension HistoricalAnalytics3DEngine {
         days: [DailyHealthSnapshot],
         input: Input
     ) -> [ScatterPoint3D] {
+        let includedDayIDs = Set(days.map(\.id))
         var volumeByDay: [String: Double] = [:]
         for session in input.workouts {
             let dayID = DailyHealthSnapshot.dayIdentifier(for: session.startedAt, calendar: input.calendar)
+            guard includedDayIDs.contains(dayID) else { continue }
             let vol = session.sets.filter { !$0.isWarmup }.reduce(0.0) { $0 + $1.loadKg * Double($1.reps) }
             volumeByDay[dayID, default: 0] += vol
         }

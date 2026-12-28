@@ -70,7 +70,7 @@ private final class WellnessFileLockRegistry:
     private var locks: [String: NSRecursiveLock] = [:]
 
     func lock(for file: URL) -> NSRecursiveLock {
-        let key = file.standardizedFileURL.path
+        let key = Self.canonicalPath(for: file)
         registryLock.lock()
         defer { registryLock.unlock() }
         if let existing = locks[key] {
@@ -79,6 +79,26 @@ private final class WellnessFileLockRegistry:
         let created = NSRecursiveLock()
         locks[key] = created
         return created
+    }
+
+    private static func canonicalPath(for file: URL) -> String {
+        let standardized = file.standardizedFileURL
+        var missing: [String] = []
+        var current = standardized
+        let fileManager = FileManager.default
+        while !fileManager.fileExists(atPath: current.path) {
+            let parent = current.deletingLastPathComponent()
+            if parent.path == current.path {
+                break
+            }
+            missing.append(current.lastPathComponent)
+            current = parent
+        }
+        var resolved = current.resolvingSymlinksInPath().standardizedFileURL
+        for component in missing.reversed() {
+            resolved.appendPathComponent(component)
+        }
+        return resolved.path
     }
 }
 

@@ -2,22 +2,23 @@ import BioCoachCoach
 import BioCoachDomain
 import Foundation
 
+struct DailyCheckInUndoSnapshot: Codable, Equatable, Sendable {
+    let dayID: String
+    let previousManual: DailyHealthSnapshot?
+}
+
 extension BioCoachAppToolExecutor {
     func toolLogNutrition(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
+        let dayID = health.currentDayId
+        let previousManual = health.manualByDayId[dayID]
         if let cal = args["calories"]?.intValue {
             health.draft.caloriesText = "\(max(0, cal))"
         }
         if let pro = args["protein_g"]?.doubleValue {
-            health.draft.proteinText = String(
-                format: "%.0f",
-                max(0, pro)
-            )
+            health.draft.proteinText = String(format: "%.0f", max(0, pro))
         }
         if let carbs = args["carbs_g"]?.doubleValue {
-            health.draft.carbsText = String(
-                format: "%.0f",
-                max(0, carbs)
-            )
+            health.draft.carbsText = String(format: "%.0f", max(0, carbs))
         }
         if let fat = args["fat_g"]?.doubleValue {
             health.draft.fatText = String(format: "%.0f", max(0, fat))
@@ -25,13 +26,18 @@ extension BioCoachAppToolExecutor {
         guard await health.saveCheckIn() else {
             return errorOutcome(tool: "log_nutrition", message: "Could not save nutrition")
         }
+        let undo = encodeUndoPayload(
+            prefix: "restore_daily_checkin",
+            value: DailyCheckInUndoSnapshot(dayID: dayID, previousManual: previousManual)
+        )
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true)]),
             actionRecord: CoachToolActionRecord(
                 toolName: "log_nutrition",
                 title: "Logged nutrition",
                 detail: "\(health.draft.caloriesText) kcal · \(health.draft.proteinText) g protein",
-                isMutation: true
+                isMutation: true,
+                undoPayload: undo
             )
         )
     }
@@ -40,14 +46,8 @@ extension BioCoachAppToolExecutor {
         guard let exerciseName = args["exercise"]?.stringValue, !exerciseName.isEmpty else {
             return errorOutcome(tool: "remove_exercise", message: "Exercise name is required")
         }
-        let targetDate: Date
-        if let rawDate = args["date"]?.stringValue, !rawDate.isEmpty {
-            guard let parsed = parseDay(rawDate) else {
-                return errorOutcome(tool: "remove_exercise", message: "Invalid date format; use YYYY-MM-DD")
-            }
-            targetDate = parsed
-        } else {
-            targetDate = fitNotes.selectedDate
+        guard let targetDate = resolveRemovalTargetDate(args) else {
+            return errorOutcome(tool: "remove_exercise", message: "Invalid date format; use YYYY-MM-DD")
         }
         let groups = fitNotes.dayGroups(for: targetDate, history: trainingStore.state.history)
         guard let group = groups.first(where: {
@@ -64,9 +64,13 @@ extension BioCoachAppToolExecutor {
         guard result.succeeded else {
             return errorOutcome(tool: "remove_exercise", message: "Could not remove exercise sets")
         }
-        let undo = result.removedRecords.isEmpty
-            ? nil
-            : encodeUndoPayload(prefix: "restore_deleted_exercise", value: result.removedRecords)
+        let snap = RemovedExerciseUndoSnapshot(
+            date: targetDate,
+            records: result.removedRecords,
+            queuedItems: result.removedQueued
+        )
+        let hasUndo = !result.removedRecords.isEmpty || !result.removedQueued.isEmpty
+        let undo = hasUndo ? encodeUndoPayload(prefix: "restore_deleted_exercise", value: snap) : nil
         let count = result.removedRecords.count
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true), "removed_sets": .number(Double(count))]),
@@ -78,6 +82,13 @@ extension BioCoachAppToolExecutor {
                 undoPayload: undo
             )
         )
+    }
+
+    private func resolveRemovalTargetDate(_ args: [String: BYOKJSONValue]) -> Date? {
+        guard let rawDate = args["date"]?.stringValue, !rawDate.isEmpty else {
+            return fitNotes.selectedDate
+        }
+        return parseDay(rawDate)
     }
 
     func toolLogBodyWeight(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
@@ -115,7 +126,8 @@ extension BioCoachAppToolExecutor {
                 toolName: "log_body_weight",
                 title: "Logged body metrics",
                 detail: summary,
-                isMutation: true
+                isMutation: true,
+                undoPayload: "delete_measurement:\(entry.id.uuidString)"
             )
         )
     }

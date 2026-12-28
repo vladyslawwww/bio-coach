@@ -16,6 +16,7 @@ struct BodyMetricsSheet: View {
     @State var selectedPhotoItem: PhotosPickerItem?
     @State var pendingPhotoData: Data?
     @State var photoLoadToken = 0
+    @State var isLoadingPhoto = false
     @State var saveError: String?
     @State var isSaving = false
 
@@ -88,7 +89,7 @@ struct BodyMetricsSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { Task { await saveEntry() } }
-                        .disabled(isSaving || !hasAnyInput)
+                        .disabled(isSaving || isLoadingPhoto || !hasAnyInput)
                 }
             }
             .onAppear(perform: prefillLatest)

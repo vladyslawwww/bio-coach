@@ -79,7 +79,7 @@ extension WellnessRoutineStore {
     func logAllDueSupplements(
         at date: Date = Date(),
         calendar: Calendar = .current
-    ) async -> [SupplementIntakeLog] {
+    ) async -> [SupplementIntakeLog]? {
         do {
             let created = try await repository.logAllDueSupplements(on: date, calendar: calendar)
             await refresh()
@@ -89,7 +89,7 @@ extension WellnessRoutineStore {
             return created
         } catch {
             status = "Could not log supplements."
-            return []
+            return nil
         }
     }
 

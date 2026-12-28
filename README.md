@@ -14,7 +14,7 @@ Built local-first in Swift 6 for busy, ADHD, and AuDHD brains with zero cloud lo
 <br />
 
 [![Release](https://img.shields.io/github/v/release/vladyslawwww/bio-coach?style=flat-square&color=10B981&label=stable)](https://github.com/vladyslawwww/bio-coach/releases/latest)
-[![Experimental](https://img.shields.io/github/v/release/vladyslawwww/bio-coach?include_prereleases&style=flat-square&color=3B82F6&label=experimental)](https://github.com/vladyslawwww/bio-coach/releases)
+[![Experimental](https://img.shields.io/github/v/release/vladyslawwww/bio-coach?include_prereleases&filter=*-exp.*&style=flat-square&color=3B82F6&label=experimental)](https://github.com/vladyslawwww/bio-coach/releases?q=exp&expanded=true)
 [![CI](https://img.shields.io/github/actions/workflow/status/vladyslawwww/bio-coach/ci.yml?branch=develop&style=flat-square&label=CI)](https://github.com/vladyslawwww/bio-coach/actions/workflows/ci.yml)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square)](Package.swift)
 [![Platforms](https://img.shields.io/badge/Apple-iOS%2018%20%7C%20watchOS%2011%20%7C%20macOS%2015-0A84FF?style=flat-square)](project.yml)
@@ -84,8 +84,8 @@ Built local-first in Swift 6 for busy, ADHD, and AuDHD brains with zero cloud lo
 
 | Channel | Tag | What you get |
 | --- | --- | --- |
-| **Stable** | [`latest` / `stable`](https://github.com/vladyslawwww/bio-coach/releases/latest) | SemVer releases (`v0.1.0+`) promoted from soaked `develop` to `main` after full verification pyramid, signed checksums, and release app archives |
-| **Experimental** | [`experimental`](https://github.com/vladyslawwww/bio-coach/releases) | Nightly prereleases (`vX.Y.Z-exp.YYYYMMDDHHMM`) from `develop` with iOS Simulator and macOS Mac Bridge archives + `SHA256SUMS` |
+| **Stable** | [`latest` / `stable`](https://github.com/vladyslawwww/bio-coach/releases/latest) | SemVer releases (`v0.1.0+`) promoted from soaked `develop` to `main` after full verification pyramid, `SHA256SUMS` checksum manifest, and release app archives |
+| **Experimental** | [`experimental`](https://github.com/vladyslawwww/bio-coach/releases?q=exp&expanded=true) | Nightly prereleases (`vX.Y.Z-exp.YYYYMMDDHHMM`) from `develop` with iOS Simulator and macOS Mac Bridge archives + `SHA256SUMS` |
 
 Verify any downloaded release archive before running:
 

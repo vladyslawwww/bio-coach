@@ -43,7 +43,9 @@
       "purpose": "GitHub CLI for issue and PR workflows"
     }
   },
+  "brewCasks": {},
   "allowedBrewTaps": [],
+  "miseTools": {},
   "allowedWorkflowActionOwners": [
     "actions",
     "github"

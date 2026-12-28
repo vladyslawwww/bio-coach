@@ -24,6 +24,11 @@ jobs:
       - name: Run Bio-Coach deterministic security scan
         run: ./scripts/security-scan.sh
 
+      - name: Run deterministic dependency and license analyzer
+        run: |
+          ./scripts/license-dep-audit.sh
+          ./scripts/license-dep-audit.sh --verify
+
       - name: Publish security summary
         if: always()
         run: |
@@ -32,6 +37,13 @@ jobs:
             echo '```json'
             cat .build/reports/security-report.json
             echo '```'
+            if [ -f .build/reports/license-dep-report.json ]; then
+              echo ""
+              echo "## Dependency & License Audit Report"
+              echo '```json'
+              cat .build/reports/license-dep-report.json
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   dependency-review:
@@ -44,3 +56,6 @@ jobs:
         uses: actions/checkout@v4
       - name: Review dependency changes
         uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: moderate
+          deny-licenses: GPL-2.0, GPL-3.0, AGPL-3.0, LGPL-2.1, LGPL-3.0

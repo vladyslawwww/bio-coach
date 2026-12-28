@@ -30,6 +30,8 @@ pre-commit:
       run: ./scripts/gen-docs.sh --check
     security-scan:
       run: ./scripts/security-scan.sh
+    license-dep-audit:
+      run: ./scripts/license-dep-audit.sh
     docs-freshness:
       run: ./scripts/docs-freshness.sh
     html-briefs:

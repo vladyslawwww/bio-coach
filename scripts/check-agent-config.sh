@@ -21,11 +21,12 @@ fi
 
 # 2. Required core governance, monorepo, harness, and tooling manifests.
 for doc in \
-    SCOPE.md GLOSSARY.md CONTRIBUTING.md \
+    LICENSE SCOPE.md GLOSSARY.md CONTRIBUTING.md \
     monorepo.json project.yml Package.swift \
     .swiftlint.yml .swiftformat lefthook.yml \
     opencode.json .codex/config.toml .agent/rules/biocoach.md \
-    Brewfile mise.toml .agents/context-budget.json .agents/harness/friction-log.tsv; do
+    Brewfile mise.toml .agents/context-budget.json .agents/harness/friction-log.tsv \
+    specs/license-policy.json; do
     if [[ ! -f "$doc" ]]; then
         fail "Missing required governance/harness file: $doc"
     fi
@@ -81,7 +82,7 @@ while IFS= read -r sh_file; do
 done < <(find scripts .claude/hooks -name '*.sh' -type f 2>/dev/null)
 
 # 7. Validate all JSON manifests.
-for json_file in .claude/settings.json .github/labels.json monorepo.json opencode.json .agents/context-budget.json specs/feature-map.json specs/model-hierarchy.json; do
+for json_file in .claude/settings.json .github/labels.json monorepo.json opencode.json .agents/context-budget.json specs/feature-map.json specs/model-hierarchy.json specs/license-policy.json; do
     if [[ -f "$json_file" ]]; then
         if ! python3 -m json.tool "$json_file" >/dev/null 2>&1; then
             fail "Invalid JSON in $json_file"

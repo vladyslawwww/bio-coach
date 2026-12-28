@@ -5,6 +5,10 @@ Releases track moving tags: `experimental` (`develop`) and `stable` / `latest` (
 
 ## [Unreleased]
 
+### Security, governance & documentation
+- **Dependency & license analyzers (#111):** Added root MIT `LICENSE`, `specs/license-policy.json`, deterministic `scripts/license-dep-audit.sh` across SwiftPM, Homebrew, and GitHub Actions (wired into local hooks, CI, and Security workflows), hardened GitHub Dependency Review license/severity gates, and configured Dependabot for Swift and GitHub Actions.
+- **Editorial README redesign (#111):** Refreshed `README.md` with adaptive dark/light SVG hero banners, live stable/experimental/CI/platform/license badges, scannable feature cards, and clear Stable vs Experimental download guides.
+
 ## [0.1.0] - 2026-12-28
 
 ### Value for athletes and AuDHD brains

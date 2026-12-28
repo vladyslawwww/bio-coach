@@ -58,7 +58,7 @@
       <text x="408" y="21" text-anchor="middle" fill="#6EE7B7">HealthKit + Fitatu</text>
 
       <rect x="504" y="0" width="152" height="32" rx="16" fill="#171E2E" stroke="#A78BFA" stroke-opacity="0.5"/>
-      <text x="580" y="21" text-anchor="middle" fill="#DDD6FE">BYO-Sub Coach</text>
+      <text x="580" y="21" text-anchor="middle" fill="#DDD6FE">BYOK AI Coach</text>
 
       <rect x="668" y="0" width="142" height="32" rx="16" fill="#171E2E" stroke="#38BDF8" stroke-opacity="0.5"/>
       <text x="739" y="21" text-anchor="middle" fill="#7DD3FC">Swift 6 Native</text>

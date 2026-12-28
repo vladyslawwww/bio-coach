@@ -54,8 +54,8 @@ Built local-first in Swift 6 for busy, ADHD, and AuDHD brains with zero cloud lo
       Read workouts, sleep, steps, HRV, and nutrition from HealthKit, import Fitatu CSV exports with atomic day-level replacement and undo, log manual daily check-ins, and schedule gym or walk blocks around your calendars with owned event export and +30m or 15-min MVS fallback.
     </td>
     <td width="50%" valign="top">
-      <h3>Private BYO-Sub &amp; on-device AI coach</h3>
-      Get one calm daily next action offline with optional on-device Apple Intelligence explanations, bring an OpenAI, Anthropic, or Gemini key stored in Keychain, or pair the local Mac Bridge to use your own desktop subscriptions with automatic PII redaction before any prompt leaves the device.
+      <h3>BYOK AI chat harness with full app control</h3>
+      Core training and health tracking stay 100% offline without a key. Add an OpenAI, Anthropic, or Gemini API key in Keychain to unlock a persistent AI chat harness that remembers your history and progress, reads all on-device data, and modifies plans, routines, and logs with atomic undo and automatic PII redaction.
     </td>
   </tr>
   <tr>
@@ -106,7 +106,7 @@ flowchart LR
     Sources["HealthKit, Fitatu, Watch, Calendar, Manual"] --> Sync["BioCoachSync (Dedup)"]
     Sync --> Persist["BioCoachPersistence (On-device SwiftData)"]
     Persist --> Analytics["BioCoachAnalytics (5 Pillars + Hypertrophy + Causality)"]
-    Analytics --> Coach["BioCoachCoach (PII Redactor + On-Device / BYO-Sub)"]
+    Analytics --> Coach["BioCoachCoach (BYOK AI Harness + Tools + PII Redactor)"]
     Analytics --> Apps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge"]
     Coach --> Apps
 ```

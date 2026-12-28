@@ -793,6 +793,11 @@ def run_self_tests() -> None:
         assert res["passed"] is False and any("exact canonical MIT" in e for e in res["violations"]), res
 
         with open(os.path.join(td, "LICENSE"), "w", encoding="utf-8") as fh:
+            fh.write("MIT License - NOT MIT\n\nCopyright (c) 2026 Test Owner\n\n" + MIT_CANONICAL_BODY + "\n")
+        res = audit_repo(td, write_report=False)
+        assert res["passed"] is False and res["licenseFileVerified"] is False, res
+
+        with open(os.path.join(td, "LICENSE"), "w", encoding="utf-8") as fh:
             fh.write("MIT License\n\nThis software is NOT MIT licensed.\n\nCopyright (c) 2026 Test Owner\n\n" + MIT_CANONICAL_BODY + "\n")
         res = audit_repo(td, write_report=False)
         assert res["passed"] is False and res["licenseFileVerified"] is False, res

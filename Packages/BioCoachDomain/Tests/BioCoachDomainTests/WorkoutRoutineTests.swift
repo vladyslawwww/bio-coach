@@ -1,0 +1,72 @@
+import BioCoachDomain
+import Foundation
+import Testing
+
+@Suite("Workout routines and FitNotes set metadata")
+struct WorkoutRoutineTests {
+    private let fixedDate = Date(timeIntervalSince1970: 1_765_000_000)
+
+    @Test("Builds a routine from a logged workout preserving unique order and ignoring warmups for defaults")
+    func buildRoutineFromSession() throws {
+        let sets = try [
+            makeSet("Incline Dumbbell Press", load: 15, reps: 12, warmup: true),
+            makeSet("Incline Dumbbell Press", load: 30, reps: 10),
+            makeSet("Incline Dumbbell Press", load: 32.5, reps: 8),
+            makeSet("Lat Pulldown", load: 60, reps: 10),
+        ]
+        let session = WorkoutSession(startedAt: fixedDate, durationMinutes: 45, sets: sets)
+        let routine = WorkoutRoutine.from(session: session, name: "Upper A", updatedAt: fixedDate)
+
+        #expect(routine.name == "Upper A")
+        #expect(routine.exercises.map(\.exerciseName) == ["Incline Dumbbell Press", "Lat Pulldown"])
+        #expect(routine.exercises[0].defaultSets == 2)
+        #expect(routine.exercises[0].defaultReps == 8)
+        #expect(routine.exercises[0].defaultLoadKg == 32.5)
+        #expect(routine.exercises[1].defaultSets == 1)
+        #expect(routine.exercises[1].defaultLoadKg == 60)
+    }
+
+    private func makeSet(
+        _ name: String,
+        load: Double,
+        reps: Int,
+        warmup: Bool = false
+    ) throws -> ExerciseSetLog {
+        try ExerciseSetLog(
+            exerciseName: name,
+            loadKg: load,
+            reps: reps,
+            rir: warmup ? 5 : 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4,
+            isWarmup: warmup
+        )
+    }
+
+    @Test("Starter presets provide Upper, Lower, and 15-Min MVS templates offline")
+    func starterPresetsAreUsableOffline() {
+        let presets = WorkoutRoutine.starterPresets(now: fixedDate)
+        #expect(presets.count == 3)
+        #expect(presets.allSatisfy { !$0.exercises.isEmpty })
+        #expect(presets.contains { $0.name == "15-Min MVS" })
+    }
+
+    @Test("ExerciseSetLog decodes legacy JSON without warmup or note fields and computes set volume")
+    func backwardCompatibleSetDecoding() throws {
+        let legacyJSON = """
+        {
+          "id": "11111111-1111-1111-1111-111111111111",
+          "exerciseName": "Bench Press",
+          "loadKg": 80,
+          "reps": 8,
+          "rir": 2,
+          "mindMuscleConnection": 4,
+          "perceivedTension": 4
+        }
+        """
+        let decoded = try JSONDecoder().decode(ExerciseSetLog.self, from: Data(legacyJSON.utf8))
+        #expect(decoded.isWarmup == false)
+        #expect(decoded.note == nil)
+        #expect(decoded.setVolumeKg == 640)
+    }
+}

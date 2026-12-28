@@ -163,6 +163,35 @@ struct HistoricalAnalytics3DBoundaryTests {
         #expect(body.bars.filter { $0.rowLabel == "Hip" }.map(\.columnIndex) == [1, 2])
     }
 
+    @Test("AC-3: BMI uses only height available by the weigh-in")
+    func bodyMassIndexUsesHistoricallyKnownHeight() throws {
+        let cal = try Self.utcCalendar()
+        let first = Self.fixedNow.addingTimeInterval(-172_800)
+        let later = Self.fixedNow.addingTimeInterval(-86400)
+        let checkIns = try [
+            Self.makeCheckIn(date: first, pairs: [(.weight, 80)]),
+            Self.makeCheckIn(date: later, pairs: [(.height, 200)]),
+            Self.makeCheckIn(
+                date: Self.fixedNow,
+                pairs: [(.weight, 80), (.estimatedMuscleMass, 33), (.biceps, 36)]
+            ),
+        ]
+        let snapshot = MeasurementCheckInSnapshot(checkIns: checkIns)
+        let bmi = HistoricalAnalytics3DEngine.bodyMassIndexTrend(measurements: snapshot, calendar: cal)
+        #expect(bmi.map(\.date) == [Self.fixedNow])
+        #expect(bmi.map(\.primaryValue) == [20])
+        let report = HistoricalAnalytics3DEngine.buildReport(lens: .body, range: .week, input: .init(
+            workouts: [],
+            healthSnapshots: [],
+            wellnessSnapshot: .init(),
+            measurements: snapshot,
+            referenceDate: Self.fixedNow,
+            calendar: cal
+        ))
+        #expect(report.bars.contains { $0.rowLabel == "Est. Muscle Mass" && $0.detail == "33.0 kg" })
+        #expect(report.bars.contains { $0.rowLabel == "Biceps" && $0.detail == "36.0 cm" })
+    }
+
     private static func makeCheckIn(
         date: Date,
         pairs: [(BodyMeasurementKind, Double)]

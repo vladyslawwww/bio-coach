@@ -78,17 +78,26 @@ extension BioCoachAppToolExecutor {
                 "trend_weight_kg": .number(pt.trendWeightKg),
             ])
         }
-        let latestBF = measurements.snapshot.selectedTrend(for: .bodyFatPercent).last?.value
-        let latestWaist = measurements.snapshot.selectedTrend(for: .waist).last?.value
-        let latestHip = measurements.snapshot.selectedTrend(for: .hip).last?.value
-        let photoCount = measurements.snapshot.checkIns.reduce(0) { $0 + $1.progressPhotoIDs.count }
-        return .object([
+        let snapshot = measurements.snapshot
+        let bmi = HistoricalAnalytics3DEngine.bodyMassIndexTrend(measurements: snapshot)
+        var result: [String: BYOKJSONValue] = [
             "weights": .array(weights),
-            "latest_body_fat_percent": latestBF.map { .number($0) } ?? .null,
-            "latest_waist_cm": latestWaist.map { .number($0) } ?? .null,
-            "latest_hip_cm": latestHip.map { .number($0) } ?? .null,
-            "progress_photo_count": .number(Double(photoCount)),
-        ])
+            "latest_bmi": bmi.last.map { .number($0.primaryValue) } ?? .null,
+            "bmi_history": .array(bmi.suffix(10).map {
+                .object(["date": .string($0.label), "bmi": .number($0.primaryValue)])
+            }),
+            "progress_photo_count": .number(Double(snapshot.checkIns
+                    .reduce(0) { $0 + $1.progressPhotoIDs.count })),
+        ]
+        for kind in BodyMeasurementKind.allCases {
+            let readings = snapshot.selectedTrend(for: kind)
+            result["latest_\(kind.coachField)"] = readings.last.map { .number($0.value) } ?? .null
+            result["\(kind.coachField)_history"] = .array(readings.suffix(10).map {
+                let day = DailyHealthSnapshot.dayIdentifier(for: $0.recordedAt, calendar: .current)
+                return .object(["date": .string(day), "value": .number($0.value)])
+            })
+        }
+        return .object(result)
     }
 
     private func buildWellnessHealthJSON() -> BYOKJSONValue {

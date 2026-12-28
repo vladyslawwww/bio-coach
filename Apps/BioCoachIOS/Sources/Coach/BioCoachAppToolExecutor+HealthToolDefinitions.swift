@@ -1,4 +1,5 @@
 import BioCoachCoach
+import BioCoachDomain
 import Foundation
 
 extension BioCoachToolCatalog {
@@ -109,13 +110,10 @@ extension BioCoachToolCatalog {
         ),
         tool(
             "log_body_weight",
-            "Log body weight (kg), body fat (%), waist (cm), and/or hip (cm).",
-            props: [
-                "weight_kg": prop("number", "Body weight in kg"),
-                "body_fat_percent": prop("number", "Body fat percentage"),
-                "waist_cm": prop("number", "Waist circumference in cm"),
-                "hip_cm": prop("number", "Hip circumference in cm"),
-            ]
+            "Log body composition and circumference. BMI uses weight and height.",
+            props: Dictionary(uniqueKeysWithValues: BodyMeasurementKind.allCases.map { kind in
+                (kind.coachField, prop("number", "\(kind.displayName) in \(kind.unit)"))
+            })
         ),
         tool(
             "log_nutrition",

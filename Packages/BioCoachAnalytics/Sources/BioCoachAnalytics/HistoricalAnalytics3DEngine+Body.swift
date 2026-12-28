@@ -9,44 +9,29 @@ extension HistoricalAnalytics3DEngine {
         let cutoff = range.cutoffDate(from: input.referenceDate, calendar: input.calendar)
         let fullTrend = computeWeightTrend(readings: input.measurements.selectedTrend(for: .weight))
         let filteredTrend = fullTrend.filter { isInWindow($0.date, cutoff: cutoff, input: input) }
-        let bodyFat = input.measurements.selectedTrend(for: .bodyFatPercent)
-            .filter { isInWindow($0.recordedAt, cutoff: cutoff, input: input) }
-        let waist = input.measurements.selectedTrend(for: .waist)
-            .filter { isInWindow($0.recordedAt, cutoff: cutoff, input: input) }
-        let hip = input.measurements.selectedTrend(for: .hip)
-            .filter { isInWindow($0.recordedAt, cutoff: cutoff, input: input) }
-
-        let sampledDays = downsample(
-            unifiedBodyTimelineDays(
-                weights: filteredTrend,
-                bodyFat: bodyFat,
-                waist: waist,
-                hip: hip,
-                calendar: input.calendar
-            ),
-            maxCount: 10
-        )
+        let measures = bodyTimelineSeries(cutoff: cutoff, input: input)
+        let allDates = filteredTrend.map(\.date) + measures.flatMap { $0.points.map(\.date) }
+        let days = Set(allDates.map { input.calendar.startOfDay(for: $0) }).sorted()
+        let sampledDays = downsample(days, maxCount: 10)
         let bars = buildBodyBars(BodyBarsInput(
             timelineDays: sampledDays,
             weights: filteredTrend,
-            bodyFat: bodyFat,
-            waist: waist,
-            hip: hip,
+            measures: measures,
             calendar: input.calendar
         ))
         return HistoricalAnalyticsLensReport(
             lens: .body,
             range: range,
             sceneTitle: "Body Composition & Trend Trajectory",
-            sceneSubtitle: "Scale Weight, EWMA Trend, Body Fat, Waist & Hip",
+            sceneSubtitle: "Body Composition and Measurements",
             xAxisLabel: "Check-In",
             yAxisLabel: "Relative Level",
             zAxisLabel: "Biometric",
-            rowLabels: ["Scale Weight", "Trend Weight", "Body Fat %", "Waist", "Hip"],
+            rowLabels: ["Scale Weight", "Trend Weight"] + measures.map(\.label),
             columnLabels: sampledDays.map { shortDateLabel($0, calendar: input.calendar) },
             bars: bars,
             scatterPoints: [],
-            kpis: buildBodyKPIs(weights: filteredTrend, bodyFat: bodyFat, waist: waist),
+            kpis: buildBodyKPIs(weights: filteredTrend, measures: measures),
             trendSeries: buildBodySeries(filteredTrend, calendar: input.calendar),
             primarySeriesName: "Scale (kg)",
             secondarySeriesName: "Trend (kg)",
@@ -71,16 +56,19 @@ extension HistoricalAnalytics3DEngine {
 
     private static func buildBodyKPIs(
         weights: [WeightTrendPoint],
-        bodyFat: [BodyMeasurementReading],
-        waist: [BodyMeasurementReading]
+        measures: [BodyTimelineSeries]
     ) -> [AnalyticsKPI] {
         let latest = weights.last
         let rateLabel = weeklyDeltaKg(weights: weights).map { String(format: "%+.2f kg/wk", $0) }
             ?? "Need 2+ weigh-ins"
-        let thirdTitle = bodyFat.last != nil ? "Body Fat" : "Waist"
-        let thirdValue = bodyFat.last.map { String(format: "%.1f%%", $0.value) }
-            ?? waist.last.map { String(format: "%.1f cm", $0.value) }
-            ?? "No data"
+        let composition = measures.prefix(3).map { series in
+            AnalyticsKPI(
+                id: "body-\(series.label)",
+                title: series.label == "Body Fat %" ? "Body Fat" : series.label,
+                value: series.points.last.map { series.formatted($0.primaryValue) } ?? "No data",
+                pillarTag: "physique"
+            )
+        }
         return [
             AnalyticsKPI(
                 id: "body-scale",
@@ -95,8 +83,7 @@ extension HistoricalAnalytics3DEngine {
                 subtitle: rateLabel,
                 pillarTag: "longevity"
             ),
-            AnalyticsKPI(id: "body-comp", title: thirdTitle, value: thirdValue, pillarTag: "physique"),
-        ]
+        ] + composition
     }
 
     private static func weeklyDeltaKg(weights: [WeightTrendPoint]) -> Double? {

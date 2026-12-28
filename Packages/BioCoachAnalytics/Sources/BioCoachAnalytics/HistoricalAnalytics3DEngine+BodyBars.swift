@@ -2,70 +2,66 @@ import BioCoachDomain
 import Foundation
 
 extension HistoricalAnalytics3DEngine {
+    struct BodyTimelineSeries {
+        let label: String
+        let unit: String
+        let points: [AnalyticsSeriesPoint]
+
+        func formatted(_ value: Double) -> String {
+            let suffix = unit.isEmpty || unit == "%" ? unit : " \(unit)"
+            return String(format: "%.1f", value) + suffix
+        }
+    }
+
     struct BodyBarsInput {
         let timelineDays: [Date]
         let weights: [WeightTrendPoint]
-        let bodyFat: [BodyMeasurementReading]
-        let waist: [BodyMeasurementReading]
-        let hip: [BodyMeasurementReading]
+        let measures: [BodyTimelineSeries]
         let calendar: Calendar
     }
 
-    private struct MeasurementRowSpec {
-        let rowIndex: Int
-        let label: String
-        let unit: String
-        let pillarTag: String
-    }
-
-    static func unifiedBodyTimelineDays(
-        weights: [WeightTrendPoint],
-        bodyFat: [BodyMeasurementReading],
-        waist: [BodyMeasurementReading],
-        hip: [BodyMeasurementReading],
-        calendar: Calendar
-    ) -> [Date] {
-        var uniqueByID: [String: Date] = [:]
-        let allDates = weights.map(\.date)
-            + bodyFat.map(\.recordedAt)
-            + waist.map(\.recordedAt)
-            + hip.map(\.recordedAt)
-        for date in allDates {
-            let dayStart = calendar.startOfDay(for: date)
-            let dayID = DailyHealthSnapshot.dayIdentifier(for: dayStart, calendar: calendar)
-            uniqueByID[dayID] = dayStart
+    static func bodyTimelineSeries(cutoff: Date?, input: Input) -> [BodyTimelineSeries] {
+        let kinds = BodyMeasurementKind.allCases.filter { $0 != .weight }
+        var series = kinds.map { kind in
+            let readings = input.measurements.selectedTrend(for: kind)
+                .filter { isInWindow($0.recordedAt, cutoff: cutoff, input: input) }
+                .sorted { ($0.recordedAt, $0.id.uuidString) < ($1.recordedAt, $1.id.uuidString) }
+            return BodyTimelineSeries(
+                label: kind == .bodyFatPercent ? "Body Fat %" : kind.displayName,
+                unit: kind.unit,
+                points: readings.map { reading in
+                    AnalyticsSeriesPoint(
+                        id: reading.id.uuidString,
+                        date: reading.recordedAt,
+                        label: shortDateLabel(reading.recordedAt, calendar: input.calendar),
+                        primaryValue: reading.value
+                    )
+                }
+            )
         }
-        return uniqueByID.values.sorted()
+        let bmi = bodyMassIndexTrend(measurements: input.measurements, calendar: input.calendar)
+            .filter { isInWindow($0.date, cutoff: cutoff, input: input) }
+        series.insert(BodyTimelineSeries(label: "BMI", unit: "", points: bmi), at: 1)
+        return series
     }
 
     static func buildBodyBars(_ data: BodyBarsInput) -> [SurfaceBarPoint] {
         let columnByDayID = Dictionary(uniqueKeysWithValues: data.timelineDays.enumerated().map {
             (DailyHealthSnapshot.dayIdentifier(for: $0.element, calendar: data.calendar), $0.offset)
         })
-        var bars = buildWeightBars(
+        let weights = buildWeightBars(
             weights: data.weights,
             columnByDayID: columnByDayID,
             calendar: data.calendar
         )
-        bars += buildMeasurementRow(
-            readings: data.bodyFat,
-            spec: MeasurementRowSpec(rowIndex: 2, label: "Body Fat %", unit: "%", pillarTag: "physique"),
-            columnByDayID: columnByDayID,
-            calendar: data.calendar
-        )
-        bars += buildMeasurementRow(
-            readings: data.waist,
-            spec: MeasurementRowSpec(rowIndex: 3, label: "Waist", unit: "cm", pillarTag: "consistency"),
-            columnByDayID: columnByDayID,
-            calendar: data.calendar
-        )
-        bars += buildMeasurementRow(
-            readings: data.hip,
-            spec: MeasurementRowSpec(rowIndex: 4, label: "Hip", unit: "cm", pillarTag: "readiness"),
-            columnByDayID: columnByDayID,
-            calendar: data.calendar
-        )
-        return bars
+        return weights + data.measures.enumerated().flatMap { row, series in
+            buildMeasurementRow(
+                series,
+                rowIndex: row + 2,
+                columnByDayID: columnByDayID,
+                calendar: data.calendar
+            )
+        }
     }
 
     private static func buildWeightBars(
@@ -117,35 +113,35 @@ extension HistoricalAnalytics3DEngine {
     }
 
     private static func buildMeasurementRow(
-        readings: [BodyMeasurementReading],
-        spec: MeasurementRowSpec,
+        _ series: BodyTimelineSeries,
+        rowIndex: Int,
         columnByDayID: [String: Int],
         calendar: Calendar
     ) -> [SurfaceBarPoint] {
-        var latestByCol: [Int: BodyMeasurementReading] = [:]
-        for reading in readings {
-            let dayID = DailyHealthSnapshot.dayIdentifier(for: reading.recordedAt, calendar: calendar)
+        var latestByCol: [Int: AnalyticsSeriesPoint] = [:]
+        for point in series.points {
+            let dayID = DailyHealthSnapshot.dayIdentifier(for: point.date, calendar: calendar)
             if let col = columnByDayID[dayID] {
-                latestByCol[col] = reading
+                latestByCol[col] = point
             }
         }
         let aligned = latestByCol.sorted { $0.key < $1.key }
         guard !aligned.isEmpty else { return [] }
-        let minVal = (aligned.map(\.value.value).min() ?? 0) - 1.0
-        let span = max(2.0, (aligned.map(\.value.value).max() ?? 1) - minVal)
-        return aligned.map { col, reading in
-            let label = shortDateLabel(reading.recordedAt, calendar: calendar)
-            return SurfaceBarPoint(
-                id: "\(spec.label)-\(reading.id.uuidString)",
-                rowIndex: spec.rowIndex,
+        let values = aligned.map(\.value.primaryValue)
+        let minimum = (values.min() ?? 0) - 1
+        let span = max(2, (values.max() ?? 1) - minimum)
+        return aligned.map { col, point in
+            SurfaceBarPoint(
+                id: "\(series.label)-\(point.id)",
+                rowIndex: rowIndex,
                 columnIndex: col,
-                rowLabel: spec.label,
-                columnLabel: label,
-                normalizedHeight: (reading.value - minVal) / span,
+                rowLabel: series.label,
+                columnLabel: point.label,
+                normalizedHeight: (point.primaryValue - minimum) / span,
                 intensity: 0.75,
-                headline: "\(spec.label) · \(label)",
-                detail: String(format: "%.1f %@", reading.value, spec.unit),
-                pillarTag: spec.pillarTag
+                headline: "\(series.label) · \(point.label)",
+                detail: series.formatted(point.primaryValue),
+                pillarTag: "physique"
             )
         }
     }

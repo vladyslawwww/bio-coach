@@ -9,10 +9,7 @@ struct BodyMetricsSheet: View {
     let onSaved: (String) -> Void
     @Environment(\.dismiss) var dismiss
 
-    @State var weightText = ""
-    @State var bodyFatText = ""
-    @State var waistText = ""
-    @State var hipText = ""
+    @State var measurementText: [BodyMeasurementKind: String] = [:]
     @State var selectedPhotoItem: PhotosPickerItem?
     @State var pendingPhotoData: Data?
     @State var photoLoadToken = 0
@@ -20,11 +17,7 @@ struct BodyMetricsSheet: View {
     @State var saveError: String?
     @State var isSaving = false
 
-    private var trendPoints: [WeightTrendPoint] {
-        HistoricalAnalytics3DEngine.computeWeightTrend(
-            readings: measurements.snapshot.selectedTrend(for: .weight)
-        )
-    }
+    static let essentialMeasures: [BodyMeasurementKind] = [.weight, .bodyFatPercent, .estimatedMuscleMass]
 
     struct SavedPhotoEntry: Identifiable {
         let checkInID: UUID
@@ -55,30 +48,19 @@ struct BodyMetricsSheet: View {
                             .foregroundStyle(BioColor.physique)
                     }
                 }
-                if let latest = trendPoints.last {
-                    Section("Smoothed Trend Weight") {
-                        HStack {
-                            metricColumn(
-                                title: "Scale",
-                                value: String(format: "%.1f kg", latest.scaleWeightKg)
-                            )
-                            Spacer()
-                            metricColumn(
-                                title: "EWMA Trend",
-                                value: String(format: "%.1f kg", latest.trendWeightKg)
-                            )
-                            Spacer()
-                            let diff = latest.scaleWeightKg - latest.trendWeightKg
-                            metricColumn(title: "Variance", value: String(format: "%+.1f kg", diff))
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
+                bodyCompositionSection
                 Section("Log Measurements") {
-                    BioDecimalInputRow(label: "Weight (kg)", placeholder: "e.g. 79.4", text: $weightText)
-                    BioDecimalInputRow(label: "Body Fat (%)", placeholder: "e.g. 15.2", text: $bodyFatText)
-                    BioDecimalInputRow(label: "Waist (cm)", placeholder: "e.g. 82.0", text: $waistText)
-                    BioDecimalInputRow(label: "Hip (cm)", placeholder: "e.g. 98.5", text: $hipText)
+                    ForEach(Self.essentialMeasures, id: \.self) { kind in
+                        measurementField(kind)
+                    }
+                    DisclosureGroup("Height & Circumferences") {
+                        ForEach(
+                            BodyMeasurementKind.allCases.filter { !Self.essentialMeasures.contains($0) },
+                            id: \.self
+                        ) {
+                            measurementField($0)
+                        }
+                    }
                 }
                 photoPickerSection
                 photoGallerySection
@@ -92,43 +74,11 @@ struct BodyMetricsSheet: View {
                         .disabled(isSaving || isLoadingPhoto || !hasAnyInput)
                 }
             }
-            .onAppear(perform: prefillLatest)
             .onChange(of: selectedPhotoItem) { _, item in Task { await loadSelectedPhoto(item) } }
         }
     }
 
     private var hasAnyInput: Bool {
-        parseDecimal(weightText) != nil
-            || parseDecimal(bodyFatText) != nil
-            || parseDecimal(waistText) != nil
-            || parseDecimal(hipText) != nil
-            || pendingPhotoData != nil
-    }
-
-    private func metricColumn(title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(.secondary)
-            Text(value).font(.system(.subheadline, design: .rounded, weight: .bold)).monospacedDigit()
-        }
-    }
-
-    private func prefillLatest() {
-        weightText = latestFormatted(.weight)
-        bodyFatText = latestFormatted(.bodyFatPercent)
-        waistText = latestFormatted(.waist)
-        hipText = latestFormatted(.hip)
-    }
-
-    private func latestFormatted(_ kind: BodyMeasurementKind) -> String {
-        measurements.snapshot.selectedTrend(for: kind).last.map { String(format: "%.1f", $0.value) } ?? ""
-    }
-
-    func parseDecimal(_ raw: String) -> Double? {
-        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(
-            of: ",",
-            with: "."
-        )
-        guard let val = Double(cleaned), val.isFinite, val > 0 else { return nil }
-        return val
+        !measurementText.values.allSatisfy(\.isEmpty) || pendingPhotoData != nil
     }
 }

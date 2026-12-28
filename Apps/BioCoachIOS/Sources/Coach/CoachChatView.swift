@@ -1,7 +1,8 @@
 import BioCoachDomain
+import PhotosUI
 import SwiftUI
 
-/// Clean BYOK-only AI chat harness screen: conversation stream, tool action pills with Undo, and composer.
+/// Clean BYOK-only AI chat harness screen: conversation stream, vision photo picker, and composer.
 struct CoachChatView: View {
     @ObservedObject var store: CoachHarnessStore
     let executor: BioCoachAppToolExecutor
@@ -9,12 +10,14 @@ struct CoachChatView: View {
     @State var draft = ""
     @State var showSettings = false
     @State var showThreads = false
+    @State var pickerItems: [PhotosPickerItem] = []
+    @State var stagedAttachments: [CoachChatAttachment] = []
 
     let starterPrompts = [
-        "Build a 4-day Upper/Lower routine",
-        "Analyze my recent workouts & PRs",
-        "Plan my gym sessions this week",
-        "Review my sleep, steps & recovery",
+        "Plan my week around my calendar",
+        "Analyze my progress, plateaus & PRs",
+        "Save my style: RIR 0, 4-8 reps, 3 min rest",
+        "Review my sleep, recovery & nutrition",
     ]
 
     var body: some View {
@@ -30,6 +33,9 @@ struct CoachChatView: View {
                     .padding(.top, BioSpacing.xs)
                 }
                 conversationBody
+                if !stagedAttachments.isEmpty {
+                    stagedAttachmentsBar
+                }
                 composerBar
             }
             .bioCanvasBackground()
@@ -56,7 +62,14 @@ struct CoachChatView: View {
             }
             .sheet(isPresented: $showSettings) { CoachSettingsSheet(store: store) }
             .sheet(isPresented: $showThreads) { CoachThreadsSheet(store: store) }
-            .task { await store.load() }
+            .onChange(of: pickerItems) { _, items in
+                Task { await loadPickedPhotos(items) }
+            }
+            .task {
+                await store.load()
+                executor.fitNotes.applyTrainingStyle(store.trainingStyle)
+                await store.refreshProactiveSignals(executor: executor)
+            }
         }
     }
 
@@ -89,12 +102,21 @@ struct CoachChatView: View {
 
     private var composerBar: some View {
         HStack(spacing: BioSpacing.xs) {
+            PhotosPicker(selection: $pickerItems, maxSelectionCount: 3, matching: .images) {
+                Image(systemName: "photo.badge.plus")
+                    .font(.title3)
+                    .foregroundStyle(BioColor.strength)
+                    .frame(width: 34, height: 34)
+            }
+            .disabled(store.isThinking)
+
             TextField("Message Coach...", text: $draft, axis: .vertical)
                 .lineLimit(1 ... 4)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .background(BioColor.surfaceCard, in: Capsule())
                 .accessibilityIdentifier(AccessibilityID.coachInputField)
+
             Button {
                 sendMessage(draft)
             } label: {
@@ -110,13 +132,16 @@ struct CoachChatView: View {
     }
 
     private var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.isThinking
+        let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return (hasText || !stagedAttachments.isEmpty) && !store.isThinking
     }
 
     func sendMessage(_ text: String) {
         let payload = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !payload.isEmpty else { return }
+        let attachments = stagedAttachments
+        guard !payload.isEmpty || !attachments.isEmpty else { return }
         draft = ""
-        Task { await store.send(payload, executor: executor) }
+        stagedAttachments = []
+        Task { await store.send(payload, attachments: attachments, executor: executor) }
     }
 }

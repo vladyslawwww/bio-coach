@@ -20,11 +20,13 @@ extension FitNotesWorkoutStore {
             if !input.isWarmup {
                 restTimer = .started(duration: TimeInterval(restSeconds), at: Date())
             }
+            let priorSameSession = result.session.sets.filter { $0.id != result.set.id }
             let badges = ExerciseProgressAnalytics.prBadges(
                 for: result.set,
                 in: trainingStore.state.history,
                 excludingSessionID: result.session.id,
-                priorTo: result.session.startedAt
+                priorTo: result.session.startedAt,
+                priorSameSessionSets: priorSameSession
             )
             statusNotice = badges.isEmpty ? nil : "New \(badges[0].shortLabel) on \(input.exerciseName)!"
             onWorkoutSaved()

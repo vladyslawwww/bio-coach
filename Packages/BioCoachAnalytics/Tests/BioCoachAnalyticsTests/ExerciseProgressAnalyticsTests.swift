@@ -126,5 +126,86 @@ struct ExerciseProgressAnalyticsTests {
         )
         let badges = ExerciseProgressAnalytics.prBadges(for: boundarySet, in: [session])
         #expect(!badges.contains(.maxSetVolume))
+
+        let oneRepBase = try ExerciseSetLog(
+            exerciseName: "Overhead Press",
+            loadKg: 100,
+            reps: 1,
+            rir: 0,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let oneRepBoundary = try ExerciseSetLog(
+            exerciseName: "Overhead Press",
+            loadKg: 100.05,
+            reps: 1,
+            rir: 0,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let ohpSession = WorkoutSession(startedAt: dayOne, durationMinutes: 20, sets: [oneRepBase])
+        let ohpBadges = ExerciseProgressAnalytics.prBadges(for: oneRepBoundary, in: [ohpSession])
+        #expect(!ohpBadges.contains(.estimatedOneRepMax))
+    }
+
+    @Test("Same-session equal second set does not earn duplicate PR badges")
+    func sameSessionEqualSetDoesNotDuplicatePR() throws {
+        let first = try makePressSet(loadKg: 22, rir: 1)
+        let equalSecond = try makePressSet(loadKg: 22, rir: 0)
+        let heavierThird = try makePressSet(loadKg: 24, rir: 0)
+        let session = WorkoutSession(
+            startedAt: dayOne,
+            durationMinutes: 35,
+            sets: [first, equalSecond, heavierThird]
+        )
+        let firstBadges = ExerciseProgressAnalytics.prBadges(
+            for: first,
+            in: [session],
+            excludingSessionID: session.id,
+            priorTo: session.startedAt,
+            priorSameSessionSets: []
+        )
+        let secondBadges = ExerciseProgressAnalytics.prBadges(
+            for: equalSecond,
+            in: [session],
+            excludingSessionID: session.id,
+            priorTo: session.startedAt,
+            priorSameSessionSets: [first]
+        )
+        let thirdBadges = ExerciseProgressAnalytics.prBadges(
+            for: heavierThird,
+            in: [session],
+            excludingSessionID: session.id,
+            priorTo: session.startedAt,
+            priorSameSessionSets: [first, equalSecond]
+        )
+        #expect(firstBadges == [.maxWeight])
+        #expect(secondBadges.isEmpty)
+        #expect(thirdBadges.contains(.maxWeight))
+    }
+
+    private func makePressSet(loadKg: Double, rir: Int) throws -> ExerciseSetLog {
+        try ExerciseSetLog(
+            exerciseName: "Incline Dumbbell Press",
+            loadKg: loadKg,
+            reps: 10,
+            rir: rir,
+            mindMuscleConnection: 4,
+            perceivedTension: 5
+        )
+    }
+
+    @Test("Clamps extreme finite load volume and 1RM to finite numbers without trapping")
+    func clampsExtremeFiniteSetMetrics() throws {
+        let extreme = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 1e308,
+            reps: 8,
+            rir: 1,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        #expect(extreme.setVolumeKg.isFinite)
+        #expect(extreme.estimatedOneRepMaxKg.isFinite)
     }
 }

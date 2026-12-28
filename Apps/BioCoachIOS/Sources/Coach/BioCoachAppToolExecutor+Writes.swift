@@ -4,6 +4,12 @@ import BioCoachDomain
 import BioCoachPersistence
 import Foundation
 
+struct CoachSetUndoSnapshot: Codable, Equatable, Sendable {
+    let sessionID: UUID
+    let startedAt: Date
+    let set: ExerciseSetLog
+}
+
 extension BioCoachAppToolExecutor {
     func executeWriteTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         if let result = await executeSetWriteTool(call) {
@@ -26,6 +32,7 @@ extension BioCoachAppToolExecutor {
         case "log_set": await toolLogSet(call.arguments)
         case "edit_set": await toolEditSet(call.arguments)
         case "delete_set": await toolDeleteSet(call.arguments)
+        case "save_training_preferences": await toolSaveTrainingPreferences(call.arguments)
         default: nil
         }
     }
@@ -36,44 +43,57 @@ extension BioCoachAppToolExecutor {
             let load = args["load_kg"]?.doubleValue,
             let reps = args["reps"]?.intValue
         else { return errorOutcome(tool: "log_set", message: "Missing exercise, load_kg, or reps") }
-        let date = parseDay(args["date"]?.stringValue) ?? Date()
+        let style = await loadTrainingStyleSafe()
         let input = DirectSetInput(
             exerciseName: name,
             loadKg: load,
             reps: reps,
-            rir: args["rir"]?.intValue ?? 2,
+            rir: args["rir"]?.intValue ?? style.preferredRIR,
             isWarmup: args["is_warmup"]?.boolValue ?? false,
             note: args["note"]?.stringValue
         )
         do {
-            let result = try await trainingStore.coordinator.logDirectSet(input, on: date)
-            let badges = ExerciseProgressAnalytics.prBadges(
-                for: result.set,
-                in: trainingStore.state.history,
-                excludingSessionID: result.session.id,
-                priorTo: result.session.startedAt
+            let result = try await trainingStore.coordinator.logDirectSet(
+                input,
+                on: parseDay(args["date"]?.stringValue) ?? Date()
             )
-            onDataChanged()
-            let undo = "delete_set:\(result.session.id.uuidString):\(result.set.id.uuidString)"
-            let loadText = load.formatted(.number.precision(.fractionLength(0 ... 2)))
-            return BYOKToolExecutionOutcome(
-                output: .object([
-                    "ok": .bool(true),
-                    "session_id": .string(result.session.id.uuidString),
-                    "set_id": .string(result.set.id.uuidString),
-                    "pr_badges": .array(badges.map { .string($0.shortLabel) }),
-                ]),
-                actionRecord: CoachToolActionRecord(
-                    toolName: "log_set",
-                    title: "Logged \(name)",
-                    detail: "\(loadText) kg × \(reps)",
-                    isMutation: true,
-                    undoPayload: undo
-                )
-            )
+            return buildLogSetSuccess(name: name, load: load, reps: reps, result: result)
         } catch {
             return errorOutcome(tool: "log_set", message: "Invalid set parameters")
         }
+    }
+
+    private func buildLogSetSuccess(
+        name: String,
+        load: Double,
+        reps: Int,
+        result: (session: WorkoutSession, set: ExerciseSetLog)
+    ) -> BYOKToolExecutionOutcome {
+        let badges = ExerciseProgressAnalytics.prBadges(
+            for: result.set,
+            in: trainingStore.state.history,
+            excludingSessionID: result.session.id,
+            priorTo: result.session.startedAt,
+            priorSameSessionSets: result.session.sets.filter { $0.id != result.set.id }
+        )
+        onDataChanged()
+        let undo = "delete_set:\(result.session.id.uuidString):\(result.set.id.uuidString)"
+        let loadText = load.formatted(.number.precision(.fractionLength(0 ... 2)))
+        return BYOKToolExecutionOutcome(
+            output: .object([
+                "ok": .bool(true),
+                "session_id": .string(result.session.id.uuidString),
+                "set_id": .string(result.set.id.uuidString),
+                "pr_badges": .array(badges.map { .string($0.shortLabel) }),
+            ]),
+            actionRecord: CoachToolActionRecord(
+                toolName: "log_set",
+                title: "Logged \(name)",
+                detail: "\(loadText) kg × \(reps)",
+                isMutation: true,
+                undoPayload: undo
+            )
+        )
     }
 
     private func toolEditSet(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
@@ -83,30 +103,28 @@ extension BioCoachAppToolExecutor {
             let load = args["load_kg"]?.doubleValue,
             let reps = args["reps"]?.intValue
         else { return errorOutcome(tool: "edit_set", message: "Invalid edit_set arguments") }
-        let input = DirectSetInput(
-            exerciseName: "Set",
-            loadKg: load,
-            reps: reps,
-            rir: args["rir"]?.intValue ?? 2,
-            isWarmup: args["is_warmup"]?.boolValue ?? false,
-            note: args["note"]?.stringValue
-        )
+        guard
+            let session = trainingStore.state.history.first(where: { $0.id == sID }),
+            let original = session.sets.first(where: { $0.id == setID })
+        else { return errorOutcome(tool: "edit_set", message: "Set not found") }
+        let input = buildEditInput(original: original, args: args, load: load, reps: reps)
         do {
-            let updated = try await trainingStore.coordinator.updateDirectSet(
+            guard try await trainingStore.coordinator.updateDirectSet(
                 sessionID: sID,
                 setID: setID,
                 input: input
-            )
-            guard updated != nil else { return errorOutcome(tool: "edit_set", message: "Set not found") }
+            ) != nil else { return errorOutcome(tool: "edit_set", message: "Set not found") }
             onDataChanged()
+            let snap = CoachSetUndoSnapshot(sessionID: sID, startedAt: session.startedAt, set: original)
             let loadText = load.formatted(.number.precision(.fractionLength(0 ... 2)))
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true)]),
                 actionRecord: CoachToolActionRecord(
                     toolName: "edit_set",
-                    title: "Updated set",
+                    title: "Updated \(original.exerciseName)",
                     detail: "\(loadText) kg × \(reps)",
-                    isMutation: true
+                    isMutation: true,
+                    undoPayload: encodeUndoPayload(prefix: "restore_set", value: snap)
                 )
             )
         } catch {
@@ -114,25 +132,22 @@ extension BioCoachAppToolExecutor {
         }
     }
 
-    private func toolDeleteSet(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
-        guard
-            let sID = args["session_id"]?.stringValue.flatMap(UUID.init),
-            let setID = args["set_id"]?.stringValue.flatMap(UUID.init)
-        else { return errorOutcome(tool: "delete_set", message: "Invalid session_id or set_id") }
-        do {
-            try await trainingStore.coordinator.deleteDirectSet(sessionID: sID, setID: setID)
-            onDataChanged()
-            return BYOKToolExecutionOutcome(
-                output: .object(["ok": .bool(true)]),
-                actionRecord: CoachToolActionRecord(
-                    toolName: "delete_set",
-                    title: "Deleted set",
-                    detail: "Removed from workout log",
-                    isMutation: true
-                )
-            )
-        } catch {
-            return errorOutcome(tool: "delete_set", message: "Could not delete set")
-        }
+    private func buildEditInput(
+        original: ExerciseSetLog,
+        args: [String: BYOKJSONValue],
+        load: Double,
+        reps: Int
+    ) -> DirectSetInput {
+        DirectSetInput(
+            exerciseName: original.exerciseName,
+            exerciseID: original.exerciseID,
+            loadKg: load,
+            reps: reps,
+            rir: args["rir"]?.intValue ?? original.rir,
+            mindMuscleConnection: original.mindMuscleConnection,
+            perceivedTension: original.perceivedTension,
+            isWarmup: args["is_warmup"]?.boolValue ?? original.isWarmup,
+            note: args["note"]?.stringValue ?? original.note
+        )
     }
 }

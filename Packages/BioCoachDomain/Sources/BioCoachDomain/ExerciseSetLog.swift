@@ -27,6 +27,9 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
         case mindMuscleConnection, perceivedTension, technique, muscleGroup, isWarmup, note
     }
 
+    public static let maxLoadKg: Double = 2000
+    public static let maxReps: Int = 1000
+
     public init(
         id: UUID = UUID(),
         exerciseName: String,
@@ -43,34 +46,8 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
         isWarmup: Bool = false,
         note: String? = nil
     ) throws {
-        guard !exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw DomainValidationError.emptyExerciseName
-        }
-        guard loadKg.isFinite, loadKg >= 0 else {
-            throw DomainValidationError.negativeLoad(loadKg)
-        }
-        guard reps > 0 else {
-            throw DomainValidationError.nonPositiveReps(reps)
-        }
-        guard (0 ... 10).contains(rir) else {
-            throw DomainValidationError.outOfRange(field: "rir", value: rir, min: 0, max: 10)
-        }
-        guard (1 ... 5).contains(mindMuscleConnection) else {
-            throw DomainValidationError.outOfRange(
-                field: "mindMuscleConnection",
-                value: mindMuscleConnection,
-                min: 1,
-                max: 5
-            )
-        }
-        guard (1 ... 5).contains(perceivedTension) else {
-            throw DomainValidationError.outOfRange(
-                field: "perceivedTension",
-                value: perceivedTension,
-                min: 1,
-                max: 5
-            )
-        }
+        try Self.validateCore(exerciseName: exerciseName, loadKg: loadKg, reps: reps)
+        try Self.validateRatings(rir: rir, mmc: mindMuscleConnection, tension: perceivedTension)
         self.id = id
         self.exerciseName = exerciseName
         self.exerciseID = exerciseID
@@ -86,6 +63,38 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
         self.isWarmup = isWarmup
         let trimmedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.note = trimmedNote?.isEmpty == true ? nil : trimmedNote
+    }
+
+    private static func validateCore(exerciseName: String, loadKg: Double, reps: Int) throws {
+        guard !exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw DomainValidationError.emptyExerciseName
+        }
+        guard loadKg.isFinite, loadKg >= 0 else {
+            throw DomainValidationError.negativeLoad(loadKg)
+        }
+        guard reps > 0 else { throw DomainValidationError.nonPositiveReps(reps) }
+    }
+
+    private static func validateRatings(rir: Int, mmc: Int, tension: Int) throws {
+        guard (0 ... 10).contains(rir) else {
+            throw DomainValidationError.outOfRange(field: "rir", value: rir, min: 0, max: 10)
+        }
+        guard (1 ... 5).contains(mmc) else {
+            throw DomainValidationError.outOfRange(
+                field: "mindMuscleConnection",
+                value: mmc,
+                min: 1,
+                max: 5
+            )
+        }
+        guard (1 ... 5).contains(tension) else {
+            throw DomainValidationError.outOfRange(
+                field: "perceivedTension",
+                value: tension,
+                min: 1,
+                max: 5
+            )
+        }
     }
 
     public init(from decoder: any Decoder) throws {
@@ -155,16 +164,18 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
         return (rirFactor * 0.45) + (mmcFactor * 0.25) + (tensionFactor * 0.30)
     }
 
-    /// Epley estimated 1RM in kilograms.
+    /// Epley estimated 1RM in kilograms (always finite).
     public var estimatedOneRepMaxKg: Double {
         guard reps > 1 else {
             return loadKg
         }
-        return loadKg * (1.0 + Double(reps) / 30.0)
+        let value = loadKg * (1.0 + Double(reps) / 30.0)
+        return value.isFinite ? value : .greatestFiniteMagnitude
     }
 
-    /// Total set tonnage in kilograms (`loadKg * reps`).
+    /// Total set tonnage in kilograms (`loadKg * reps`, always finite).
     public var setVolumeKg: Double {
-        loadKg * Double(reps)
+        let value = loadKg * Double(reps)
+        return value.isFinite ? value : .greatestFiniteMagnitude
     }
 }

@@ -12,7 +12,7 @@ extension FitNotesExerciseSheet {
                 if !todayEntries.isEmpty {
                     let vol = todayEntries.filter { !$0.loggedSet.isWarmup }
                         .reduce(0.0) { $0 + $1.loggedSet.setVolumeKg }
-                    Text("\(Int(vol.rounded())) kg vol")
+                    Text("\(vol.formatted(.number.precision(.fractionLength(0)))) kg vol")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }

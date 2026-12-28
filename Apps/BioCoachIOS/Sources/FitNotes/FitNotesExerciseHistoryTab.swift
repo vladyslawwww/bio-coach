@@ -47,7 +47,7 @@ struct FitNotesExerciseHistoryTab: View {
                 Text(record.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
                     .font(.headline)
                 Spacer()
-                Text("Vol \(Int(record.totalVolumeKg.rounded())) kg")
+                Text("Vol \(record.totalVolumeKg.formatted(.number.precision(.fractionLength(0)))) kg")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
@@ -68,7 +68,7 @@ struct FitNotesExerciseHistoryTab: View {
                             .lineLimit(1)
                     }
                     Spacer()
-                    Text("1RM \(Int(set.estimatedOneRepMaxKg.rounded()))")
+                    Text("1RM \(set.estimatedOneRepMaxKg.formatted(.number.precision(.fractionLength(0))))")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .monospacedDigit()

@@ -1,37 +1,48 @@
+import BioCoachAnalytics
 import BioCoachCoach
 import BioCoachDomain
 import BioCoachPersistence
 import Foundation
 import SwiftUI
 
-/// Drives the BYOK-only AI chat harness: provider/model/Keychain config, threads, and memories.
+/// Drives the BYOK-only AI chat harness: provider/model/Keychain config, threads, memories, and proactive
+/// signals.
 @MainActor
 final class CoachHarnessStore: ObservableObject {
     @Published var threads: [CoachChatThread] = []
     @Published var activeThreadID: UUID?
     @Published var memories: [CoachMemoryNote] = []
+    @Published var trainingStyle: TrainingStylePreferences = .standard
+    @Published var proactiveSignals: [ProactiveCoachSignal] = []
     @Published var platform: BYOKPlatform
     @Published var model: String
     @Published var hasAPIKey = false
     @Published var isThinking = false
     @Published var errorMessage: String?
+    @Published var proactiveAutoCheckIn: Bool
 
     let threadRepo: any CoachConversationRepositoryProtocol
     let memoryRepo: any CoachMemoryRepositoryProtocol
+    let styleRepo: any TrainingStyleRepositoryProtocol
     let secrets: any SecretStoreProtocol
     let agent: BYOKHarnessAgent
+    var deletedThreadIDs: Set<UUID> = []
+    var lastProactiveDayID: String?
 
     private static let platformDefaultsKey = "biocoach.harness.platform"
     private static let modelDefaultsKey = "biocoach.harness.model"
+    private static let proactiveDefaultsKey = "biocoach.harness.proactiveAutoCheckIn"
 
     init(
         threadRepo: (any CoachConversationRepositoryProtocol)? = nil,
         memoryRepo: (any CoachMemoryRepositoryProtocol)? = nil,
+        styleRepo: (any TrainingStyleRepositoryProtocol)? = nil,
         secrets: any SecretStoreProtocol = KeychainSecretStore.shared,
         transport: any CoachHTTPTransport = BYOKHarnessURLSessionTransport()
     ) {
         self.threadRepo = threadRepo ?? FileCoachConversationRepository.local
         self.memoryRepo = memoryRepo ?? FileCoachMemoryRepository.local
+        self.styleRepo = styleRepo ?? FileTrainingStyleRepository.local
         self.secrets = secrets
         agent = BYOKHarnessAgent(transport: transport)
 
@@ -41,6 +52,7 @@ final class CoachHarnessStore: ObservableObject {
             ?? BYOKHarnessConfig.defaultModel(for: savedPlatform)
         platform = savedPlatform
         model = savedModel
+        proactiveAutoCheckIn = UserDefaults.standard.bool(forKey: Self.proactiveDefaultsKey)
     }
 
     var activeThread: CoachChatThread? {
@@ -51,6 +63,7 @@ final class CoachHarnessStore: ObservableObject {
         do {
             threads = try await threadRepo.loadThreads()
             memories = try await memoryRepo.loadMemories()
+            trainingStyle = try await styleRepo.load() ?? .standard
             if activeThreadID == nil {
                 activeThreadID = threads.first?.id
             }
@@ -72,5 +85,10 @@ final class CoachHarnessStore: ObservableObject {
         let trimmed = nextModel.trimmingCharacters(in: .whitespacesAndNewlines)
         model = trimmed.isEmpty ? BYOKHarnessConfig.defaultModel(for: platform) : trimmed
         UserDefaults.standard.set(model, forKey: Self.modelDefaultsKey)
+    }
+
+    func setProactiveAutoCheckIn(_ enabled: Bool) {
+        proactiveAutoCheckIn = enabled
+        UserDefaults.standard.set(enabled, forKey: Self.proactiveDefaultsKey)
     }
 }

@@ -20,26 +20,36 @@ extension BYOKHarnessWireCodec {
         else { throw BYOKCoachError.invalidResponse }
         let text = message["content"]?.stringValue ?? ""
         let rawCalls = message["tool_calls"]?.arrayValue ?? []
-        let calls: [BYOKToolCall] = rawCalls.compactMap { entry in
+        var calls: [BYOKToolCall] = []
+        for entry in rawCalls {
             guard
                 let obj = entry.objectValue,
                 let id = obj["id"]?.stringValue,
                 let fn = obj["function"]?.objectValue,
                 let name = fn["name"]?.stringValue
-            else { return nil }
+            else { continue }
             let argString = fn["arguments"]?.stringValue ?? "{}"
-            let args = decodeArgumentObject(from: argString)
-            return BYOKToolCall(id: id, name: name, arguments: args)
+            let args = try decodeArgumentObject(from: argString)
+            calls.append(BYOKToolCall(id: id, name: name, arguments: args))
         }
         return BYOKTurnResponse(text: text, toolCalls: calls)
     }
 
-    private static func decodeArgumentObject(from text: String) -> [String: BYOKJSONValue] {
-        do {
-            return try JSONDecoder().decode(BYOKJSONValue.self, from: Data(text.utf8)).objectValue ?? [:]
-        } catch {
+    private static func decodeArgumentObject(from text: String) throws -> [String: BYOKJSONValue] {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
             return [:]
         }
+        let decoded: BYOKJSONValue
+        do {
+            decoded = try JSONDecoder().decode(BYOKJSONValue.self, from: Data(trimmed.utf8))
+        } catch {
+            throw BYOKCoachError.invalidResponse
+        }
+        guard let object = decoded.objectValue else {
+            throw BYOKCoachError.invalidResponse
+        }
+        return object
     }
 
     private static func decodeAnthropic(_ root: BYOKJSONValue) throws -> BYOKTurnResponse {
@@ -75,10 +85,14 @@ extension BYOKHarnessWireCodec {
             if let text = obj["text"]?.stringValue {
                 textParts.append(text)
             } else if let fn = obj["functionCall"]?.objectValue, let name = fn["name"]?.stringValue {
+                let providerCallID = fn["id"]?.stringValue
+                let thoughtSignature = obj["thoughtSignature"]?.stringValue
                 calls.append(BYOKToolCall(
-                    id: "gemini-call-\(idx)",
+                    id: providerCallID ?? "gemini-call-\(idx)",
                     name: name,
-                    arguments: fn["args"]?.objectValue ?? [:]
+                    arguments: fn["args"]?.objectValue ?? [:],
+                    providerCallID: providerCallID,
+                    thoughtSignature: thoughtSignature
                 ))
             }
         }

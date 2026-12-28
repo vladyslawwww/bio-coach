@@ -2,6 +2,7 @@ import BioCoachAnalytics
 import BioCoachCoach
 import BioCoachDomain
 import BioCoachPersistence
+import BioCoachSync
 import Foundation
 
 /// Live on-device tool executor connecting the BYOK AI harness to every Bio-Coach store and repository.
@@ -14,6 +15,8 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let measurements: MeasurementCheckInStore
     let planRepository: any ActivityPlanStoring
     let memoryRepository: any CoachMemoryRepositoryProtocol
+    let styleRepository: any TrainingStyleRepositoryProtocol
+    let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     let onDataChanged: @MainActor () -> Void
 
     nonisolated var toolDefinitions: [BYOKToolDefinition] {
@@ -28,6 +31,10 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         measurements: MeasurementCheckInStore,
         planRepository: any ActivityPlanStoring,
         memoryRepository: any CoachMemoryRepositoryProtocol,
+        styleRepository: any TrainingStyleRepositoryProtocol =
+            FileTrainingStyleRepository.local,
+        calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol =
+            EventKitCalendarDataSource(),
         onDataChanged: @escaping @MainActor () -> Void
     ) {
         self.trainingStore = trainingStore
@@ -37,6 +44,8 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         self.measurements = measurements
         self.planRepository = planRepository
         self.memoryRepository = memoryRepository
+        self.styleRepository = styleRepository
+        self.calendarSource = calendarSource
         self.onDataChanged = onDataChanged
     }
 
@@ -45,11 +54,25 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         case "get_overview": await readOverview()
         case "get_workouts": readWorkouts(args: call.arguments)
         case "get_exercise_progress": readExerciseProgress(args: call.arguments)
+        case "analyze_training_progress": await readTrainingProgressAnalysis()
         case "get_routines": readRoutines(args: call.arguments)
         case "get_health": readHealth(args: call.arguments)
         case "get_schedule": await readSchedule()
+        case "get_calendar_conflicts": await readCalendarConflicts()
         default: await executeWriteTool(call)
         }
+    }
+
+    func computeProactiveSignals(now: Date = Date()) async -> [ProactiveCoachSignal] {
+        let plans = await loadPlansSafe()
+        let busy = await loadCalendarBusyWindowsSafe(from: now, days: 7)
+        return ProactiveCoachEngine.signals(
+            sessions: trainingStore.state.history,
+            snapshots: health.snapshots,
+            plans: plans,
+            busyWindows: busy,
+            now: now
+        )
     }
 
     func loadPlansSafe() async -> [PlannedActivityBlock] {
@@ -58,6 +81,23 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
 
     func loadMemoriesSafe() async -> [CoachMemoryNote] {
         do { return try await memoryRepository.loadMemories() } catch { return [] }
+    }
+
+    func loadTrainingStyleSafe() async -> TrainingStylePreferences {
+        do { return try await styleRepository.load() ?? .standard } catch { return .standard }
+    }
+
+    func loadCalendarBusyWindowsSafe(from start: Date, days: Int) async -> [CalendarBusyWindow] {
+        guard await calendarSource.permissionStatus() == .authorized else { return [] }
+        do {
+            let calendars = try await calendarSource.fetchCalendars()
+            let ids = Set(calendars.map(\.id))
+            guard !ids.isEmpty else { return [] }
+            let end = start.addingTimeInterval(Double(max(1, min(days, 14))) * 86400)
+            return try await calendarSource.fetchBusyWindows(calendarIds: ids, startDate: start, endDate: end)
+        } catch {
+            return []
+        }
     }
 
     func parseDay(_ text: String?) -> Date? {

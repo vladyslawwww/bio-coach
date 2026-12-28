@@ -95,6 +95,29 @@ extension BioCoachAppToolExecutor {
         )
     }
 
+    func readTrainingProgressAnalysis() async -> BYOKToolExecutionOutcome {
+        let now = Date()
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: trainingStore.state.history, now: now)
+        let style = await loadTrainingStyleSafe()
+        let muscleObj = report.setsByMuscleLast7Days.mapValues { BYOKJSONValue.number(Double($0)) }
+        let output: BYOKJSONValue = .object([
+            "sessions_last_14_days": .number(Double(report.sessionsLast14Days)),
+            "working_sets_last_7_days": .number(Double(report.workingSetsLast7Days)),
+            "sets_by_muscle_last_7_days": .object(muscleObj),
+            "progressing_exercises": .array(report.progressingExercises.map { .string($0) }),
+            "stalled_exercises": .array(report.stalledExercises.map { .string($0) }),
+            "training_style": .string(style.summaryText),
+        ])
+        return BYOKToolExecutionOutcome(
+            output: output,
+            actionRecord: CoachToolActionRecord(
+                toolName: "analyze_training_progress",
+                title: "Analyzed progress",
+                detail: "\(report.sessionsLast14Days) sessions · \(report.workingSetsLast7Days) sets/wk"
+            )
+        )
+    }
+
     private func encodeSet(_ set: ExerciseSetLog) -> BYOKJSONValue {
         .object([
             "set_id": .string(set.id.uuidString),

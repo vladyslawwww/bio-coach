@@ -26,6 +26,11 @@ enum BioCoachToolCatalog {
             required: ["exercise"]
         ),
         tool(
+            "analyze_training_progress",
+            "Analyze 14-day frequency, 7-day muscle sets, progressing vs stalled lifts, and style.",
+            props: [:]
+        ),
+        tool(
             "get_routines",
             "List all saved workout routines and optionally search the built-in exercise catalog.",
             props: ["search_exercise": prop("string", "Optional exercise search query")]
@@ -40,6 +45,11 @@ enum BioCoachToolCatalog {
             "List all planned workout, walk, and recovery blocks on the schedule.",
             props: [:]
         ),
+        tool(
+            "get_calendar_conflicts",
+            "Inspect Apple Calendar busy windows for 7 days, detect conflicts, and suggest free slots.",
+            props: [:]
+        ),
     ]
 
     private static let trainingWriteTools: [BYOKToolDefinition] = [
@@ -50,7 +60,7 @@ enum BioCoachToolCatalog {
                 "exercise": prop("string", "Exercise name"),
                 "load_kg": prop("number", "Weight in kg (0 for bodyweight)"),
                 "reps": prop("integer", "Repetitions completed"),
-                "rir": prop("integer", "Reps in reserve 0-10 (default 2)"),
+                "rir": prop("integer", "Reps in reserve 0-10 (defaults to user preferred RIR)"),
                 "is_warmup": prop("boolean", "True if warmup set"),
                 "note": prop("string", "Optional short set note"),
                 "date": prop("string", "Optional YYYY-MM-DD date (defaults to today)"),
@@ -59,15 +69,15 @@ enum BioCoachToolCatalog {
         ),
         tool(
             "edit_set",
-            "Edit an existing logged set by session_id and set_id.",
+            "Edit an existing set by session_id and set_id (omitted fields stay unchanged).",
             props: [
                 "session_id": prop("string", "Workout session UUID"),
                 "set_id": prop("string", "Set UUID"),
                 "load_kg": prop("number", "Updated weight in kg"),
                 "reps": prop("integer", "Updated reps"),
-                "rir": prop("integer", "Updated RIR 0-10"),
-                "is_warmup": prop("boolean", "Warmup flag"),
-                "note": prop("string", "Updated note"),
+                "rir": prop("integer", "Optional updated RIR 0-10"),
+                "is_warmup": prop("boolean", "Optional warmup flag"),
+                "note": prop("string", "Optional updated note"),
             ],
             required: ["session_id", "set_id", "load_kg", "reps"]
         ),
@@ -95,9 +105,9 @@ enum BioCoachToolCatalog {
                         "properties": .object([
                             "name": prop("string", "Exercise name"),
                             "sets": prop("integer", "Target sets (default 3)"),
-                            "reps": prop("integer", "Target reps (default 10)"),
+                            "reps": prop("integer", "Target reps (defaults to user style)"),
                             "load_kg": prop("number", "Optional target load in kg"),
-                            "rest_seconds": prop("integer", "Rest seconds (default 90)"),
+                            "rest_seconds": prop("integer", "Rest seconds (defaults to user style)"),
                         ]),
                         "required": .array([.string("name")]),
                     ]),
@@ -116,12 +126,23 @@ enum BioCoachToolCatalog {
             props: ["name": prop("string", "Routine name to load")],
             required: ["name"]
         ),
+        tool(
+            "save_training_preferences",
+            "Persist durable training defaults (RIR, rep range, rest) for Coach and Train UI.",
+            props: [
+                "preferred_rir": prop("integer", "Preferred working RIR 0-10 (e.g. 0 for failure)"),
+                "rep_range_min": prop("integer", "Preferred minimum reps (e.g. 4)"),
+                "rep_range_max": prop("integer", "Preferred maximum reps (e.g. 8)"),
+                "default_rest_seconds": prop("integer", "Preferred rest seconds (e.g. 180)"),
+                "notes": prop("string", "Optional short style summary"),
+            ]
+        ),
     ]
 
     private static let healthAndMemoryWriteTools: [BYOKToolDefinition] = [
         tool(
             "schedule_session",
-            "Schedule a planned gym, walk, or recovery block on a date and hour.",
+            "Schedule a gym, walk, or recovery block (syncs to Apple Calendar when authorized).",
             props: [
                 "kind": prop("string", "gym, walk, or standingBreak"),
                 "date": prop("string", "YYYY-MM-DD"),
@@ -130,6 +151,18 @@ enum BioCoachToolCatalog {
                 "duration_minutes": prop("integer", "Duration in minutes (default 45)"),
             ],
             required: ["kind", "date", "hour"]
+        ),
+        tool(
+            "reschedule_session",
+            "Move or shorten an existing scheduled block by UUID (updates Apple Calendar when linked).",
+            props: [
+                "id": prop("string", "Planned block UUID"),
+                "date": prop("string", "New YYYY-MM-DD date"),
+                "hour": prop("integer", "New start hour 0-23"),
+                "minute": prop("integer", "New start minute 0-59 (default 0)"),
+                "duration_minutes": prop("integer", "Optional updated duration in minutes"),
+            ],
+            required: ["id", "date", "hour"]
         ),
         tool(
             "delete_planned_session",

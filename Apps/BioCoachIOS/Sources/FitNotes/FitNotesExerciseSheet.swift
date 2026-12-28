@@ -142,7 +142,8 @@ struct FitNotesExerciseSheet: View {
             rir = lastPrior.rir
         } else {
             loadKg = initialLoadKg ?? 20
-            reps = initialReps ?? 10
+            reps = initialReps ?? fitNotes.trainingStyle.repRangeMax
+            rir = fitNotes.trainingStyle.preferredRIR
         }
     }
 

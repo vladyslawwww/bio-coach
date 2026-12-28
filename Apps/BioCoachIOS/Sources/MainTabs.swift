@@ -16,6 +16,8 @@ struct MainTabsView: View {
     @StateObject private var fitNotes: FitNotesWorkoutStore
     @StateObject private var coachStore: CoachHarnessStore
     private let planRepository: any ActivityPlanStoring
+    private let styleRepository: any TrainingStyleRepositoryProtocol
+    private let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     private let scenario: AppLaunchScenario?
 
     init(scenario: AppLaunchScenario?, health: HealthStore) {
@@ -28,7 +30,17 @@ struct MainTabsView: View {
         let resolvedTraining = TrainingSessionStore(scenario: scenario ?? .empty)
         _trainingStore = StateObject(wrappedValue: resolvedTraining)
         _fitNotes = StateObject(wrappedValue: FitNotesWorkoutStore())
-        _coachStore = StateObject(wrappedValue: Self.makeCoachStore(for: scenario))
+        let resolvedStyleRepo: any TrainingStyleRepositoryProtocol = scenario == nil
+            ? FileTrainingStyleRepository.local
+            : InMemoryTrainingStyleRepository()
+        styleRepository = resolvedStyleRepo
+        calendarSource = scenario == nil
+            ? EventKitCalendarDataSource()
+            : InMemoryCalendarDataSource(status: .denied)
+        _coachStore = StateObject(wrappedValue: Self.makeCoachStore(
+            for: scenario,
+            styleRepo: resolvedStyleRepo
+        ))
         planRepository = scenario == nil ? ActivityPlanRepository.local : ActivityPlanRepository(file: nil)
     }
 
@@ -43,6 +55,8 @@ struct MainTabsView: View {
             memoryRepository: scenario == nil
                 ? FileCoachMemoryRepository.local
                 : InMemoryCoachMemoryRepository(),
+            styleRepository: styleRepository,
+            calendarSource: calendarSource,
             onDataChanged: { publishWidgetSnapshot() }
         )
 
@@ -72,6 +86,11 @@ struct MainTabsView: View {
         .environment(\.bioSensorySafe, sensorySafeMode)
         .task {
             await fitNotes.loadRoutines()
+            do {
+                if let savedStyle = try await styleRepository.load() {
+                    fitNotes.applyTrainingStyle(savedStyle)
+                }
+            } catch {}
             await trainingStore.loadHistory()
             await health.loadOnAppear()
             await wellness.refresh()
@@ -103,8 +122,11 @@ struct MainTabsView: View {
         TodayWidgetSync.publish(snapshot)
     }
 
-    private static func makeCoachStore(for scenario: AppLaunchScenario?) -> CoachHarnessStore {
-        guard let scenario else { return CoachHarnessStore() }
+    private static func makeCoachStore(
+        for scenario: AppLaunchScenario?,
+        styleRepo: any TrainingStyleRepositoryProtocol
+    ) -> CoachHarnessStore {
+        guard let scenario else { return CoachHarnessStore(styleRepo: styleRepo) }
         let now = Date()
         let initialThreads: [CoachChatThread] = if scenario == .coachPopulated {
             [
@@ -139,6 +161,7 @@ struct MainTabsView: View {
         let store = CoachHarnessStore(
             threadRepo: InMemoryCoachConversationRepository(initial: initialThreads),
             memoryRepo: InMemoryCoachMemoryRepository(),
+            styleRepo: styleRepo,
             secrets: KeychainSecretStore.shared
         )
         if scenario == .coachOffline {

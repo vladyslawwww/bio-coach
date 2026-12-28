@@ -10,6 +10,7 @@ final class FitNotesWorkoutStore: ObservableObject {
     @Published var routines: [WorkoutRoutine] = []
     @Published var queuedByDay: [String: [WorkoutRoutineExercise]] = [:]
     @Published var restTimer: RestTimer?
+    @Published var trainingStyle: TrainingStylePreferences = .standard
     @Published var defaultRestSeconds: Int = 90
     @Published var statusNotice: String?
 
@@ -62,6 +63,11 @@ final class FitNotesWorkoutStore: ObservableObject {
 
     var isSelectedToday: Bool {
         calendar.isDateInToday(selectedDate)
+    }
+
+    func applyTrainingStyle(_ style: TrainingStylePreferences) {
+        trainingStyle = style
+        defaultRestSeconds = style.defaultRestSeconds
     }
 
     func dayGroups(for date: Date, history: [WorkoutSession]) -> [FitNotesExerciseGroup] {

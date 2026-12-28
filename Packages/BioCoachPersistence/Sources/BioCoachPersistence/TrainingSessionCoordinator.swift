@@ -25,6 +25,8 @@ public final class TrainingSessionCoordinator {
     var startedAt: Date
     var sessionID: UUID
     var loadTask: Task<Void, Never>?
+    var directWriteActive = false
+    var directWriteWaiters: [CheckedContinuation<Void, Never>] = []
     var suspendedPlan: TrainingPlanSnapshot?
 
     public init(

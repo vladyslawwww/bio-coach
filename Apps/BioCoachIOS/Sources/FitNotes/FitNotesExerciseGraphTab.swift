@@ -61,12 +61,16 @@ struct FitNotesExerciseGraphTab: View {
             )
             prTile(
                 title: "Est. 1RM",
-                value: prs.bestEstimated1RMKg.map { "\(Int($0.rounded())) kg" } ?? "No data",
+                value: prs.bestEstimated1RMKg.map {
+                    "\($0.formatted(.number.precision(.fractionLength(0)))) kg"
+                } ?? "No data",
                 accent: BioColor.consistency
             )
             prTile(
                 title: "Best Set",
-                value: prs.maxSetVolumeKg.map { "\(Int($0.rounded())) kg" } ?? "No data",
+                value: prs.maxSetVolumeKg.map {
+                    "\($0.formatted(.number.precision(.fractionLength(0)))) kg"
+                } ?? "No data",
                 accent: BioColor.longevity
             )
         }

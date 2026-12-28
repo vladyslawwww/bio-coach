@@ -15,9 +15,16 @@ extension BioCoachAppToolExecutor {
     }
 
     private func toolLogCheckIn(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
-        let mood = max(1, min(args["mood"]?.intValue ?? 3, 5))
-        let energy = max(1, min(args["energy"]?.intValue ?? 3, 5))
-        let stress = max(1, min(args["stress"]?.intValue ?? 3, 5))
+        guard
+            let rawMood = args["mood"]?.intValue,
+            let rawEnergy = args["energy"]?.intValue,
+            let rawStress = args["stress"]?.intValue
+        else {
+            return errorOutcome(tool: "log_check_in", message: "mood, energy, and stress (1-5) are required")
+        }
+        let mood = max(1, min(rawMood, 5))
+        let energy = max(1, min(rawEnergy, 5))
+        let stress = max(1, min(rawStress, 5))
         health.draft.mood = mood
         health.draft.energy = energy
         health.draft.stress = stress
@@ -36,13 +43,20 @@ extension BioCoachAppToolExecutor {
     private func toolLogWellness(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
         let kind = args["type"]?.stringValue?.lowercased() ?? "water"
         if kind == "supplement" {
-            await wellness.logSupplement(at: Date())
+            let name = args["supplement_name"]?.stringValue
+            let logged = await wellness.logQuickSupplement(name: name, at: Date())
+            guard logged else {
+                return errorOutcome(
+                    tool: "log_wellness",
+                    message: wellness.status ?? "No supplement schedule configured"
+                )
+            }
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true)]),
                 actionRecord: CoachToolActionRecord(
                     toolName: "log_wellness",
                     title: "Logged supplement",
-                    detail: args["supplement_name"]?.stringValue ?? "Daily supplement",
+                    detail: name ?? "Daily supplement",
                     isMutation: true
                 )
             )

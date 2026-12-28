@@ -54,5 +54,106 @@ struct DirectWorkoutLoggingTests {
         try await coordinator.deleteDirectSet(sessionID: first.session.id, setID: second.set.id)
         #expect(coordinator.state.history.isEmpty)
         #expect(try await repo.fetchAll().isEmpty)
+
+        try await coordinator.restoreDirectSet(
+            first.set,
+            intoSessionID: first.session.id,
+            startedAt: first.session.startedAt
+        )
+        #expect(coordinator.state.history.count == 1)
+        #expect(coordinator.state.history[0].sets.map(\.id) == [first.set.id])
+    }
+
+    @Test("Serializes overlapping direct saves so concurrent writes never lose sets")
+    func overlappingDirectSavesPreserveAllSets() async throws {
+        let seedSet = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let seedSession = WorkoutSession(startedAt: dayOne, durationMinutes: 20, sets: [seedSet])
+        let repo = SuspendedUpsertWorkoutRepository(initial: [seedSession])
+        let coordinator = TrainingSessionCoordinator(repository: repo, now: { dayOne })
+        await coordinator.loadHistory()
+
+        let taskA = Task {
+            try await coordinator.logDirectSet(
+                DirectSetInput(exerciseName: "Bench Press", loadKg: 82.5, reps: 8),
+                on: dayOne,
+                calendar: utc
+            )
+        }
+        await repo.waitForFirstSuspendedUpsert()
+        let taskB = Task {
+            try await coordinator.logDirectSet(
+                DirectSetInput(exerciseName: "Bench Press", loadKg: 85, reps: 6),
+                on: dayOne,
+                calendar: utc
+            )
+        }
+        await repo.releaseFirstUpsert()
+
+        _ = try await taskA.value
+        _ = try await taskB.value
+        let stored = try await repo.fetchAll()
+        #expect(stored.count == 1)
+        #expect(stored[0].sets.count == 3)
+        #expect(stored[0].sets.map(\.loadKg) == [80, 82.5, 85])
+    }
+}
+
+private actor SuspendedUpsertWorkoutRepository: WorkoutSessionRepositoryProtocol {
+    private var sessions: [WorkoutSession]
+    private var pausedFirst = false
+    private var firstArrived: CheckedContinuation<Void, Never>?
+    private var firstResume: CheckedContinuation<Void, Never>?
+
+    init(initial: [WorkoutSession]) {
+        sessions = initial
+    }
+
+    func fetchAll() async throws -> [WorkoutSession] {
+        sessions
+    }
+
+    func fetch(id: UUID) async throws -> WorkoutSession? {
+        sessions.first { $0.id == id }
+    }
+
+    func upsert(_ session: WorkoutSession) async throws {
+        if !pausedFirst {
+            pausedFirst = true
+            firstArrived?.resume()
+            firstArrived = nil
+            await withCheckedContinuation { continuation in
+                firstResume = continuation
+            }
+        }
+        if let idx = sessions.firstIndex(where: { $0.id == session.id }) {
+            sessions[idx] = session
+        } else {
+            sessions.append(session)
+        }
+    }
+
+    func delete(id: UUID) async throws {
+        sessions.removeAll { $0.id == id }
+    }
+
+    func waitForFirstSuspendedUpsert() async {
+        if pausedFirst {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            firstArrived = continuation
+        }
+    }
+
+    func releaseFirstUpsert() {
+        firstResume?.resume()
+        firstResume = nil
     }
 }

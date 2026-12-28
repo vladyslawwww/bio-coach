@@ -23,8 +23,9 @@ extension FitNotesWorkoutStore {
     }
 
     func copyLastWorkout(to date: Date, from history: [WorkoutSession]) {
+        let dayStart = calendar.startOfDay(for: date)
         guard let latest = history.last(where: {
-            !$0.sets.isEmpty && !calendar.isDate($0.startedAt, inSameDayAs: date)
+            !$0.sets.isEmpty && $0.startedAt < dayStart
         }) else { return }
         let derived = WorkoutRoutine.from(session: latest, name: "Last Workout", updatedAt: date)
         for item in derived.exercises {
@@ -62,12 +63,15 @@ extension FitNotesWorkoutStore {
         }
     }
 
-    func deleteRoutine(id: UUID) async {
+    @discardableResult
+    func deleteRoutine(id: UUID) async -> Bool {
         do {
             try await routineRepository.delete(id: id)
             routines = try await routineRepository.loadAll()
+            return true
         } catch {
             statusNotice = "Could not delete routine."
+            return false
         }
     }
 

@@ -12,7 +12,7 @@ extension BYOKPlatform {
     }
 }
 
-/// Simple 3-field BYOK API Key + Model + Memory settings sheet (zero MacBridge / Apple Intelligence).
+/// Simple BYOK API Key + Model + Proactive + Remembered Style/Memory settings sheet.
 struct CoachSettingsSheet: View {
     @ObservedObject var store: CoachHarnessStore
     @Environment(\.dismiss) private var dismiss
@@ -77,9 +77,21 @@ struct CoachSettingsSheet: View {
                     }
                 }
 
+                Section("Proactive & Training Style") {
+                    Toggle("Proactive check-in on open", isOn: Binding(
+                        get: { store.proactiveAutoCheckIn },
+                        set: { store.setProactiveAutoCheckIn($0) }
+                    ))
+                    LabeledContent("Training defaults") {
+                        Text(store.trainingStyle.summaryText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 Section("Remembered Context (\(store.memories.count))") {
                     if store.memories.isEmpty {
-                        Text("Coach remembers goals, injuries, and preferences as you chat.")
+                        Text("Coach saves your goals, style, injuries, and preferences automatically.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {

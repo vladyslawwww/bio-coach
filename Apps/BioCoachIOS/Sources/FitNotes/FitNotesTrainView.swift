@@ -20,8 +20,9 @@ struct FitNotesTrainView: View {
     }
 
     var hasPreviousWorkout: Bool {
-        trainingStore.state.history.contains {
-            !$0.sets.isEmpty && !Calendar.current.isDate($0.startedAt, inSameDayAs: fitNotes.selectedDate)
+        let dayStart = fitNotes.calendar.startOfDay(for: fitNotes.selectedDate)
+        return trainingStore.state.history.contains {
+            !$0.sets.isEmpty && $0.startedAt < dayStart
         }
     }
 

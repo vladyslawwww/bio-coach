@@ -74,15 +74,24 @@ public enum ExerciseProgressAnalytics {
         for candidate: ExerciseSetLog,
         in sessions: [WorkoutSession],
         excludingSessionID: UUID? = nil,
-        priorTo cutoffDate: Date? = nil
+        priorTo cutoffDate: Date? = nil,
+        priorSameSessionSets: [ExerciseSetLog] = []
     ) -> [ExercisePRKind] {
         guard !candidate.isWarmup, candidate.loadKg > 0 else { return [] }
-        let priorSets = priorWorkingSets(
+        let priorFromHistory = priorWorkingSets(
             for: candidate,
             in: sessions,
             excludingSessionID: excludingSessionID,
             priorTo: cutoffDate
         )
+        let priorFromSession = priorSameSessionSets.filter { set in
+            set.id != candidate.id && !set.isWarmup && matches(
+                set: set,
+                exerciseName: candidate.exerciseName,
+                exerciseID: candidate.exerciseID
+            )
+        }
+        let priorSets = priorFromHistory + priorFromSession
         guard !priorSets.isEmpty else { return [.maxWeight] }
         return computePRBadges(candidate: candidate, priorSets: priorSets)
     }

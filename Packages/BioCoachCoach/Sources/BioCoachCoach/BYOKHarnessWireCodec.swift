@@ -1,3 +1,4 @@
+import BioCoachDomain
 import Foundation
 
 /// Provider-specific request wire encoders for OpenAI, Anthropic, and Gemini tool calling.
@@ -45,28 +46,12 @@ enum BYOKHarnessWireCodec {
 
     private static func openAIMessage(_ msg: BYOKHarnessMessage) -> BYOKJSONValue {
         switch msg {
-        case let .user(text):
-            return .object(["role": .string("user"), "content": .string(text)])
+        case let .user(text, attachments):
+            openAIUserMessage(text: text, attachments: attachments)
         case let .assistant(text, calls):
-            var obj: [String: BYOKJSONValue] = ["role": .string("assistant")]
-            if !text.isEmpty {
-                obj["content"] = .string(text)
-            }
-            if !calls.isEmpty {
-                obj["tool_calls"] = .array(calls.map { call in
-                    .object([
-                        "id": .string(call.id),
-                        "type": .string("function"),
-                        "function": .object([
-                            "name": .string(call.name),
-                            "arguments": .string(BYOKJSONValue.object(call.arguments).jsonString()),
-                        ]),
-                    ])
-                })
-            }
-            return .object(obj)
-        case let .toolResult(callID, _, output):
-            return .object([
+            openAIAssistantMessage(text: text, calls: calls)
+        case let .toolResult(callID, _, _, output):
+            .object([
                 "role": .string("tool"),
                 "tool_call_id": .string(callID),
                 "content": .string(output.jsonString()),
@@ -74,59 +59,45 @@ enum BYOKHarnessWireCodec {
         }
     }
 
-    private static func anthropicBody(
-        model: String,
-        system: String,
-        messages: [BYOKHarnessMessage],
-        tools: [BYOKToolDefinition]
+    private static func openAIUserMessage(
+        text: String,
+        attachments: [CoachChatAttachment]
     ) -> BYOKJSONValue {
-        var body: [String: BYOKJSONValue] = [
-            "model": .string(model),
-            "max_tokens": .number(1600),
-            "system": .string(system),
-            "messages": .array(messages.map(anthropicMessage)),
-        ]
-        if !tools.isEmpty {
-            body["tools"] = .array(tools.map { tool in
+        if attachments.isEmpty {
+            return .object(["role": .string("user"), "content": .string(text)])
+        }
+        var parts: [BYOKJSONValue] = []
+        if !text.isEmpty {
+            parts.append(.object(["type": .string("text"), "text": .string(text)]))
+        }
+        for item in attachments {
+            parts.append(.object([
+                "type": .string("image_url"),
+                "image_url": .object([
+                    "url": .string("data:\(item.mimeType);base64,\(item.base64Data)"),
+                ]),
+            ]))
+        }
+        return .object(["role": .string("user"), "content": .array(parts)])
+    }
+
+    private static func openAIAssistantMessage(text: String, calls: [BYOKToolCall]) -> BYOKJSONValue {
+        var obj: [String: BYOKJSONValue] = ["role": .string("assistant")]
+        if !text.isEmpty {
+            obj["content"] = .string(text)
+        }
+        if !calls.isEmpty {
+            obj["tool_calls"] = .array(calls.map { call in
                 .object([
-                    "name": .string(tool.name),
-                    "description": .string(tool.description),
-                    "input_schema": tool.parameters,
+                    "id": .string(call.id),
+                    "type": .string("function"),
+                    "function": .object([
+                        "name": .string(call.name),
+                        "arguments": .string(BYOKJSONValue.object(call.arguments).jsonString()),
+                    ]),
                 ])
             })
         }
-        return .object(body)
-    }
-
-    private static func anthropicMessage(_ msg: BYOKHarnessMessage) -> BYOKJSONValue {
-        switch msg {
-        case let .user(text):
-            return .object(["role": .string("user"), "content": .string(text)])
-        case let .assistant(text, calls):
-            var blocks: [BYOKJSONValue] = []
-            if !text.isEmpty {
-                blocks.append(.object(["type": .string("text"), "text": .string(text)]))
-            }
-            for call in calls {
-                blocks.append(.object([
-                    "type": .string("tool_use"),
-                    "id": .string(call.id),
-                    "name": .string(call.name),
-                    "input": .object(call.arguments),
-                ]))
-            }
-            return .object(["role": .string("assistant"), "content": .array(blocks)])
-        case let .toolResult(callID, _, output):
-            return .object([
-                "role": .string("user"),
-                "content": .array([
-                    .object([
-                        "type": .string("tool_result"),
-                        "tool_use_id": .string(callID),
-                        "content": .string(output.jsonString()),
-                    ]),
-                ]),
-            ])
-        }
+        return .object(obj)
     }
 }

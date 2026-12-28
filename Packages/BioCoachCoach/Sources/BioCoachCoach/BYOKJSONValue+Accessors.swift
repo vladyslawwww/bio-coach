@@ -19,7 +19,10 @@ public extension BYOKJSONValue {
     }
 
     var intValue: Int? {
-        doubleValue.map { Int($0.rounded()) }
+        guard let value = doubleValue, value.isFinite else { return nil }
+        let rounded = value.rounded()
+        guard rounded >= Double(Int.min), rounded < Double(Int.max) else { return nil }
+        return Int(exactly: rounded)
     }
 
     var boolValue: Bool? {

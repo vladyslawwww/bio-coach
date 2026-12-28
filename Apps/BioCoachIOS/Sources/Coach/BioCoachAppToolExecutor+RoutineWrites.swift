@@ -18,14 +18,15 @@ extension BioCoachAppToolExecutor {
             let rawList = args["exercises"]?.arrayValue,
             !rawList.isEmpty
         else { return errorOutcome(tool: "save_routine", message: "Routine requires name and exercises") }
+        let style = fitNotes.trainingStyle
         let items: [WorkoutRoutineExercise] = rawList.compactMap { entry in
             guard let obj = entry.objectValue, let exName = obj["name"]?.stringValue else { return nil }
             return WorkoutRoutineExercise(
                 exerciseName: exName,
                 defaultSets: obj["sets"]?.intValue ?? 3,
-                defaultReps: obj["reps"]?.intValue ?? 10,
+                defaultReps: obj["reps"]?.intValue ?? style.repRangeMax,
                 defaultLoadKg: obj["load_kg"]?.doubleValue,
-                restSeconds: obj["rest_seconds"]?.intValue ?? 90
+                restSeconds: obj["rest_seconds"]?.intValue ?? style.defaultRestSeconds
             )
         }
         guard !items.isEmpty else { return errorOutcome(tool: "save_routine", message: "No valid exercises") }
@@ -56,7 +57,10 @@ extension BioCoachAppToolExecutor {
         guard let target = fitNotes.routines.first(where: {
             (byID != nil && $0.id == byID) || (byName != nil && $0.name.lowercased() == byName)
         }) else { return errorOutcome(tool: "delete_routine", message: "Routine not found") }
-        await fitNotes.deleteRoutine(id: target.id)
+        let deleted = await fitNotes.deleteRoutine(id: target.id)
+        guard deleted else {
+            return errorOutcome(tool: "delete_routine", message: "Could not delete routine")
+        }
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true)]),
             actionRecord: CoachToolActionRecord(

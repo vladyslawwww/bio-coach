@@ -89,6 +89,7 @@ enum FitNotesDayGrouper {
         into acc: inout FitNotesDayAccumulator
     ) {
         for session in ExerciseProgressAnalytics.sessions(on: date, in: history, calendar: calendar) {
+            var seenInSession: [ExerciseSetLog] = []
             for set in session.sets {
                 let key = normalizedKey(name: set.exerciseName, id: set.exerciseID)
                 if acc.entriesByKey[key] == nil {
@@ -104,8 +105,10 @@ enum FitNotesDayGrouper {
                     for: set,
                     in: history,
                     excludingSessionID: session.id,
-                    priorTo: session.startedAt
+                    priorTo: session.startedAt,
+                    priorSameSessionSets: seenInSession
                 )
+                seenInSession.append(set)
                 acc.entriesByKey[key, default: []].append(
                     FitNotesLoggedEntry(sessionID: session.id, loggedSet: set, prBadges: badges)
                 )

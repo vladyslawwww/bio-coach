@@ -47,26 +47,64 @@ public struct CoachToolActionRecord: Identifiable, Codable, Equatable, Sendable 
     }
 }
 
+/// Image attachment sent alongside a user chat message for multimodal vision analysis.
+public struct CoachChatAttachment: Identifiable, Codable, Equatable, Sendable {
+    public let id: UUID
+    public let mimeType: String
+    public let base64Data: String
+    public let caption: String?
+
+    public init(
+        id: UUID = UUID(),
+        mimeType: String = "image/jpeg",
+        base64Data: String,
+        caption: String? = nil
+    ) {
+        self.id = id
+        self.mimeType = mimeType
+        self.base64Data = base64Data
+        let trimmed = caption?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.caption = trimmed?.isEmpty == true ? nil : trimmed
+    }
+}
+
 /// One persisted turn in a Bio-Coach AI harness conversation.
 public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public let role: CoachChatRole
     public let text: String
     public let toolActions: [CoachToolActionRecord]
+    public let attachments: [CoachChatAttachment]
     public let createdAt: Date
+
+    private enum CodingKeys: String, CodingKey {
+        case id, role, text, toolActions, attachments, createdAt
+    }
 
     public init(
         id: UUID = UUID(),
         role: CoachChatRole,
         text: String,
         toolActions: [CoachToolActionRecord] = [],
+        attachments: [CoachChatAttachment] = [],
         createdAt: Date
     ) {
         self.id = id
         self.role = role
         self.text = text
         self.toolActions = toolActions
+        self.attachments = attachments
         self.createdAt = createdAt
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        role = try container.decode(CoachChatRole.self, forKey: .role)
+        text = try container.decode(String.self, forKey: .text)
+        toolActions = try container.decodeIfPresent([CoachToolActionRecord].self, forKey: .toolActions) ?? []
+        attachments = try container.decodeIfPresent([CoachChatAttachment].self, forKey: .attachments) ?? []
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
     }
 
     public func markingToolActionUndone(id actionID: UUID) -> Self {
@@ -75,6 +113,7 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
             role: role,
             text: text,
             toolActions: toolActions.map { $0.id == actionID ? $0.markedUndone() : $0 },
+            attachments: attachments,
             createdAt: createdAt
         )
     }

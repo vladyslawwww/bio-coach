@@ -14,16 +14,31 @@ public struct BYOKToolDefinition: Equatable, Sendable {
     }
 }
 
+/// Typed error thrown by `BYOKHarnessAgent` so partial committed tool actions keep Undo support.
+public enum BYOKHarnessTurnError: Error, Equatable, Sendable {
+    case failed(underlying: BYOKCoachError, partialActions: [CoachToolActionRecord])
+}
+
 /// A tool call requested by the BYOK model during a conversation turn.
 public struct BYOKToolCall: Equatable, Sendable {
     public let id: String
     public let name: String
     public let arguments: [String: BYOKJSONValue]
+    public let providerCallID: String?
+    public let thoughtSignature: String?
 
-    public init(id: String, name: String, arguments: [String: BYOKJSONValue]) {
+    public init(
+        id: String,
+        name: String,
+        arguments: [String: BYOKJSONValue],
+        providerCallID: String? = nil,
+        thoughtSignature: String? = nil
+    ) {
         self.id = id
         self.name = name
         self.arguments = arguments
+        self.providerCallID = providerCallID
+        self.thoughtSignature = thoughtSignature
     }
 }
 
@@ -40,9 +55,9 @@ public struct BYOKToolExecutionOutcome: Equatable, Sendable {
 
 /// One wire message in an active multi-turn BYOK tool-calling session.
 public enum BYOKHarnessMessage: Equatable, Sendable {
-    case user(String)
+    case user(String, attachments: [CoachChatAttachment] = [])
     case assistant(text: String, toolCalls: [BYOKToolCall])
-    case toolResult(callID: String, name: String, output: BYOKJSONValue)
+    case toolResult(callID: String, providerCallID: String? = nil, name: String, output: BYOKJSONValue)
 }
 
 /// Parsed single-step response from a BYOK chat completion endpoint.

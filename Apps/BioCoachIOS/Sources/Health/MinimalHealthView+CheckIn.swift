@@ -40,8 +40,8 @@ extension MinimalHealthView {
         HStack(spacing: BioSpacing.sm) {
             Button {
                 Task {
-                    await wellness.logWater(at: Date())
-                    feedbackNotice = "Logged water"
+                    await wellness.logQuickWater(at: Date())
+                    feedbackNotice = wellness.status
                 }
             } label: {
                 Label("Log Water", systemImage: "drop.fill")
@@ -51,8 +51,8 @@ extension MinimalHealthView {
 
             Button {
                 Task {
-                    await wellness.logSupplement(at: Date())
-                    feedbackNotice = "Logged supplement"
+                    await wellness.logQuickSupplement(at: Date())
+                    feedbackNotice = wellness.status
                 }
             } label: {
                 Label("Supplement", systemImage: "pills.fill")

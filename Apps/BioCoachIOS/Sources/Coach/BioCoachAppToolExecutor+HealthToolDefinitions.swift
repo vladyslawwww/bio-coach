@@ -73,11 +73,13 @@ extension BioCoachToolCatalog {
             "log_caffeine",
             "Log caffeine intake with milligrams, source, and timestamp.",
             props: [
-                "milligrams": prop("integer", "Caffeine amount in mg"),
+                "milligrams": prop("integer", "Caffeine amount in mg. Omit for a source estimate."),
                 "source": prop(
                     "string",
-                    "espresso, doubleEspresso, dripCoffee, coldBrew, matcha, tea, energyDrink, preWorkout"
+                    "espresso, doubleEspresso, dripCoffee, v60Filter, coldBrew, matcha, tea, "
+                        + "energyDrink, preWorkout, custom"
                 ),
+                "serving_ml": prop("integer", "Serving volume in mL. V60 uses 6 g of coffee per 100 mL."),
                 "custom_source": prop("string", "Custom source label when source is custom"),
                 "logged_at": prop("string", "Optional ISO-8601 timestamp or HH:MM local time"),
                 "notes": prop("string", "Optional short note"),

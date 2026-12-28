@@ -5,6 +5,7 @@ public enum CaffeineSource: String, Codable, CaseIterable, Identifiable, Sendabl
     case espresso
     case doubleEspresso
     case dripCoffee
+    case v60Filter
     case coldBrew
     case matcha
     case tea
@@ -21,6 +22,7 @@ public enum CaffeineSource: String, Codable, CaseIterable, Identifiable, Sendabl
         case .espresso: "Espresso"
         case .doubleEspresso: "Double Espresso"
         case .dripCoffee: "Coffee"
+        case .v60Filter: "V60 Filter"
         case .coldBrew: "Cold Brew"
         case .matcha: "Matcha"
         case .tea: "Tea"
@@ -35,6 +37,7 @@ public enum CaffeineSource: String, Codable, CaseIterable, Identifiable, Sendabl
         case .espresso: 65
         case .doubleEspresso: 130
         case .dripCoffee: 95
+        case .v60Filter: 90
         case .coldBrew: 180
         case .matcha: 70
         case .tea: 45
@@ -47,7 +50,7 @@ public enum CaffeineSource: String, Codable, CaseIterable, Identifiable, Sendabl
     public var systemImage: String {
         switch self {
         case .espresso, .doubleEspresso: "cup.and.saucer.fill"
-        case .dripCoffee: "mug.fill"
+        case .dripCoffee, .v60Filter: "mug.fill"
         case .coldBrew: "takeoutbag.and.cup.and.straw.fill"
         case .matcha: "leaf.fill"
         case .tea: "cup.and.saucer"
@@ -103,6 +106,7 @@ public struct CaffeineIntakeLog: Identifiable, Codable, Equatable, Sendable {
     public let customSourceLabel: String?
     public let loggedAt: Date
     public let notes: String?
+    public let servingMillilitres: Int?
 
     public var displaySourceName: String {
         if let customSourceLabel, !customSourceLabel.isEmpty {
@@ -117,10 +121,14 @@ public struct CaffeineIntakeLog: Identifiable, Codable, Equatable, Sendable {
         source: CaffeineSource,
         customSourceLabel: String? = nil,
         loggedAt: Date,
-        notes: String? = nil
+        notes: String? = nil,
+        servingMillilitres: Int? = nil
     ) throws {
         guard milligrams > 0 else {
             throw DomainValidationError.nonPositiveAmount(milligrams)
+        }
+        if let servingMillilitres, !V60Serving.volumes.contains(servingMillilitres) {
+            throw DomainValidationError.invalidCaffeineServingVolume(servingMillilitres)
         }
         let trimmedSource = customSourceLabel?.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedNotes = notes?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -129,6 +137,7 @@ public struct CaffeineIntakeLog: Identifiable, Codable, Equatable, Sendable {
         self.source = source
         self.customSourceLabel = trimmedSource?.isEmpty == true ? nil : trimmedSource
         self.loggedAt = loggedAt
+        self.servingMillilitres = servingMillilitres
         self.notes = trimmedNotes?.isEmpty == true ? nil : trimmedNotes
     }
 

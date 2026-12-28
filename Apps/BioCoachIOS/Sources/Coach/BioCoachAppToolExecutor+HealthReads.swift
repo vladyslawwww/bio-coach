@@ -107,6 +107,7 @@ extension BioCoachAppToolExecutor {
                 "id": .string(log.id.uuidString),
                 "mg": .number(Double(log.milligrams)),
                 "source": .string(log.displaySourceName),
+                "serving_ml": log.servingMillilitres.map { .number(Double($0)) } ?? .null,
                 "logged_at": .string(iso.string(from: log.loggedAt)),
             ])
         }

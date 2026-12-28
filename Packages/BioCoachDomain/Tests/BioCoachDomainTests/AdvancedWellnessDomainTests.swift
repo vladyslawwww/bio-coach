@@ -93,6 +93,25 @@ struct AdvancedWellnessDomainTests {
         #expect(BodyMeasurementKind.bodyFatPercent.unit == "%")
     }
 
+    @Test("AC-2: V60 retains serving volume alongside an adjusted caffeine amount")
+    func v60ServingRetainsVolumeAndBrewRatio() throws {
+        let serving = try #require(V60Serving(millilitres: 300))
+        #expect(serving.coffeeGrams == 18)
+        #expect(serving.estimatedCaffeineMilligrams == 135)
+        #expect(V60Serving(millilitres: 0) == nil)
+
+        let log = try CaffeineIntakeLog(
+            milligrams: 120,
+            source: .v60Filter,
+            loggedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            servingMillilitres: serving.millilitres
+        )
+        let data = try JSONEncoder().encode(log)
+        let reopened = try JSONDecoder().decode(CaffeineIntakeLog.self, from: data)
+        #expect(reopened.servingMillilitres == 300)
+        #expect(reopened.milligrams == 120)
+    }
+
     @Test("Bottle-based water goal and caffeine exponential half-life decay work deterministically")
     func bottleGoalAndCaffeineDecay() throws {
         let routine = try WaterRoutine(bottleAmountMillilitres: 750, dailyBottleGoal: 2)

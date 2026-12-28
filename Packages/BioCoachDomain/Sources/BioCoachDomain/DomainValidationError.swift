@@ -9,6 +9,7 @@ public enum DomainValidationError: Error, Equatable, Sendable {
     case outOfRange(field: String, value: Int, min: Int, max: Int)
     case invalidNutritionTargetAgreement
     case nonPositiveAmount(Int)
+    case invalidCaffeineServingVolume(Int)
     case emptyRoutineAnchorID
     case emptySupplementName
     case emptySupplementAmount

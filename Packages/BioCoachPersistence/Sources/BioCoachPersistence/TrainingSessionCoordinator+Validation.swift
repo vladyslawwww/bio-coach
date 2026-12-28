@@ -20,7 +20,8 @@ extension TrainingSessionCoordinator {
             return "Check RIR, MMC, and tension values."
         case .invalidNutritionTargetAgreement:
             return "Nutrition targets and daily bounds must be positive and consistent."
-        case .nonPositiveAmount, .emptyRoutineAnchorID, .emptySupplementName, .emptySupplementAmount,
+        case .nonPositiveAmount, .invalidCaffeineServingVolume, .emptyRoutineAnchorID, .emptySupplementName,
+             .emptySupplementAmount,
              .invalidScheduledMinute, .incompleteSupplementProposal, .waterRoutineNotConfigured,
              .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal,
              .routinePauseProposalNotFound,

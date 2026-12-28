@@ -19,7 +19,7 @@ struct AnatomyComparisonDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: BioSpacing.sm) {
             waistComparison
-            exerciseComparisonDisclosure
+            CompetitionReferenceDisclosure()
         }
     }
 
@@ -118,17 +118,5 @@ struct AnatomyComparisonDetails: View {
                     .font(.subheadline)
             }
         }
-    }
-
-    private var exerciseComparisonDisclosure: some View {
-        DisclosureGroup("Exercise comparisons") {
-            Text(
-                "No exercise ranking is shown. Workout logs do not establish a tested competition lift " +
-                    "or its equipment protocol, so those results are not comparable."
-            )
-            .font(.subheadline)
-        }
-        .font(.subheadline)
-        .accessibilityIdentifier("anatomy.exerciseComparison")
     }
 }

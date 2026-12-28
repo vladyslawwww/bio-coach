@@ -13,7 +13,6 @@ BioCoachDomain
 
 Apps/BioCoachIOS          (depends on: all 5 packages)
 Apps/BioCoachWatch        (depends on: BioCoachDomain, BioCoachSync)
-Apps/BioCoachMacBridge    (depends on: BioCoachDomain, BioCoachAnalytics, BioCoachCoach)
 ```
 
 This DAG is **enforced mechanically** by `scripts/arch-check.sh` on every edit, commit, and CI run.
@@ -35,8 +34,5 @@ This DAG is **enforced mechanically** by `scripts/arch-check.sh` on every edit, 
    - Health records stay in on-device stores. WatchConnectivity transfers completed workouts directly to the paired iPhone. [ADR-0008](../decisions/ADR-0008-on-device-health-storage.md)
 3. **Deterministic Intelligence (`BioCoachAnalytics`):**
    - Computes the 5 Pillar Scores (**Physique, Longevity, Strength, Consistency, Readiness**), **Gym Membership ROI**, and **Lagged Correlation Findings** entirely on-device and deterministically.
-4. **BYO-Sub AI Coaching (`BioCoachCoach`):**
-   - Takes pre-computed, PII-redacted `CoachingBriefRequest` summaries and produces calm, single-next-action ADHD-friendly briefs via:
-     - On-device Apple Foundation Models (free, offline)
-     - User's own API key (Anthropic / OpenAI / Gemini) stored in Keychain
-     - Optional `BioCoachMacBridge` over LAN/Tailscale running the user's existing CLI subscriptions (`claude`, `codex`) on their MacBook.
+4. **BYOK AI Coaching (`BioCoachCoach`):**
+   - The native Coach harness uses OpenAI, Anthropic, or Gemini with a user-supplied API key stored in Keychain. Tracking and deterministic analytics run locally.

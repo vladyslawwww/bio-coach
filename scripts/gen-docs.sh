@@ -364,7 +364,6 @@ lines.extend([
     '    subgraph surfaces["Native app targets (scaffolded)"]',
     f'        BioCoachIOS["BioCoachIOS: {symbol_summary("BioCoachIOS")}"]',
     f'        BioCoachWatch["BioCoachWatch: {symbol_summary("BioCoachWatch")}"]',
-    f'        BioCoachMacBridge["BioCoachMacBridge: {symbol_summary("BioCoachMacBridge")}"]',
     "    end",
     "",
     "    HK -.->|planned| BioCoachSync",
@@ -380,7 +379,6 @@ diagram_nodes = {
     "BioCoachCoach",
     "BioCoachIOS",
     "BioCoachWatch",
-    "BioCoachMacBridge",
 }
 for mod_name in sorted(diagram_nodes):
     for dep in sorted(module_imports.get(mod_name, set())):
@@ -399,8 +397,8 @@ lines.extend([
     '    Inputs["HealthKit, Fitatu, Watch, 2-Tap Capture (planned)"] -.->|planned| PipeSync["BioCoachSync (HealthSnapshotMerger)"]',
     '    PipeSync -.-> PipePersist["BioCoachPersistence (on-device stores)"]',
     '    PipePersist -.->|planned| PipeAnalytics["BioCoachAnalytics (PillarScoringEngine + CausalityCorrelationEngine)"]',
-    '    PipeAnalytics -.->|planned| PipeCoach["BioCoachCoach (PrivacyRedactor + BYO-Sub)"]',
-    '    PipeAnalytics -.->|planned| PipeApps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge (scaffolded)"]',
+    '    PipeAnalytics -.->|planned| PipeCoach["BioCoachCoach (PrivacyRedactor + BYOK)"]',
+    '    PipeAnalytics -.->|planned| PipeApps["BioCoachIOS / BioCoachWatch (scaffolded)"]',
     '    PipeCoach -.->|planned| PipeApps',
     "```",
     "",

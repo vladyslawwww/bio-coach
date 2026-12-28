@@ -6,7 +6,7 @@
     { "rank": 0, "name": "test-support", "description": "Zero-dependency test helpers and property-testing primitives" },
     { "rank": 1, "name": "domain", "description": "Pure Swift 6 value types and invariants, Foundation only" },
     { "rank": 2, "name": "engine", "description": "Pure deterministic analytics, sync contracts, and persistence contracts" },
-    { "rank": 3, "name": "orchestration", "description": "BYO-Sub coaching orchestration and privacy boundaries" },
+    { "rank": 3, "name": "orchestration", "description": "BYOK coaching orchestration and privacy boundaries" },
     { "rank": 4, "name": "apps", "description": "Native Apple platform surfaces (iOS, watchOS, macOS, future ecosystem apps)" }
   ],
   "modules": {
@@ -95,14 +95,6 @@
       "layer": "apps",
       "allowedInternalDeps": ["BioCoachDomain", "BioCoachSync"],
       "allowedExternalImports": ["Foundation", "SwiftUI", "WatchKit", "HealthKit", "OSLog", "WatchConnectivity"],
-      "requiresUnitTests": false
-    },
-    "BioCoachMacBridge": {
-      "path": "Apps/BioCoachMacBridge",
-      "kind": "app",
-      "layer": "apps",
-      "allowedInternalDeps": ["BioCoachDomain", "BioCoachAnalytics", "BioCoachCoach"],
-      "allowedExternalImports": ["Foundation", "SwiftUI", "AppKit", "Network", "OSLog", "Security", "Darwin"],
       "requiresUnitTests": false
     }
   }

@@ -2,13 +2,11 @@ import BioCoachAnalytics
 public import BioCoachDomain
 public import Foundation
 
-/// Supported BYO-Sub / BYOK AI coaching backends.
+/// Supported API-key coaching backends.
 public enum CoachBackendKind: String, Codable, Sendable {
-    case appleFoundationModels
     case byokAnthropic
     case byokOpenAI
     case byokGemini
-    case macCompanionBridge
 }
 
 /// Local coaching context. External providers must project it to their approved scope.
@@ -51,7 +49,7 @@ public protocol SecretStoreProtocol: Sendable {
     func deleteSecret(forKey key: String) async throws
 }
 
-/// Protocol boundary for BYOK / MacBridge / on-device coaching engines.
+/// Protocol boundary for API-key coaching providers.
 public protocol CoachProviderProtocol: Sendable {
     var backendKind: CoachBackendKind { get }
     var dataCategories: Set<CoachDataCategory> { get }
@@ -72,46 +70,22 @@ public struct PrivacyRedactor: Sendable {
     }
 
     func scoreBands(_ scores: CoachPillarScores) -> String {
-        let bands = bridgeScoreBands(scores)
-        return redact([
-            "Physique: \(bands.physique.rawValue)",
-            "Longevity: \(bands.longevity.rawValue)",
-            "Strength: \(bands.strength.rawValue)",
-            "Consistency: \(bands.consistency.rawValue)",
-            "Readiness: \(bands.readiness.rawValue)",
-        ].joined(separator: ", "))
+        [
+            "Physique: \(Self.band(for: scores.physique))",
+            "Longevity: \(Self.band(for: scores.longevity))",
+            "Strength: \(Self.band(for: scores.strength))",
+            "Consistency: \(Self.band(for: scores.consistency))",
+            "Readiness: \(Self.band(for: scores.readiness))",
+        ].joined(separator: ", ")
     }
 
-    func bridgeScoreBands(_ scores: CoachPillarScores) -> MacBridgeScoreBands {
-        MacBridgeScoreBands(
-            physique: .init(score: scores.physique),
-            longevity: .init(score: scores.longevity),
-            strength: .init(score: scores.strength),
-            consistency: .init(score: scores.consistency),
-            readiness: .init(score: scores.readiness)
-        )
-    }
-}
-
-/// The Mac receives only categorical score bands. Decoding cannot admit free-text values.
-public struct MacBridgeScoreBands: Codable, Sendable {
-    enum Band: String, Codable, Sendable {
-        case low, medium, high
-
-        init(score: Int) {
-            switch score {
-            case ..<40: self = .low
-            case ..<70: self = .medium
-            default: self = .high
-            }
+    private static func band(for score: Int) -> String {
+        switch score {
+        case ..<40: "low"
+        case ..<70: "medium"
+        default: "high"
         }
     }
-
-    let physique: Band
-    let longevity: Band
-    let strength: Band
-    let consistency: Band
-    let readiness: Band
 }
 
 /// User-controlled data categories that can be approved separately for each provider.

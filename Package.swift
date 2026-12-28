@@ -9,18 +9,6 @@ let strictConcurrencySettings: [SwiftSetting] = [
 
 #if os(macOS)
     let macOSTargets: [Target] = [
-        .executableTarget(
-            name: "BioCoachMacBridge",
-            dependencies: ["BioCoachCoach"],
-            path: "Apps/BioCoachMacBridge/Sources",
-            swiftSettings: strictConcurrencySettings
-        ),
-        .testTarget(
-            name: "BioCoachMacBridgeTests",
-            dependencies: ["BioCoachMacBridge", "BioCoachCoach"],
-            path: "Apps/BioCoachMacBridge/Tests",
-            swiftSettings: strictConcurrencySettings
-        ),
         .target(
             name: "BioCoachCalendarPlanning",
             dependencies: ["BioCoachAnalytics", "BioCoachDomain", "BioCoachPersistence", "BioCoachSync"],
@@ -110,7 +98,7 @@ let package = Package(
             swiftSettings: strictConcurrencySettings
         ),
 
-        // MARK: - BYO-Sub / BYOK AI Coaching & Privacy Redaction Layer
+        // MARK: - BYOK AI Coaching & Privacy Redaction Layer
 
         .target(
             name: "BioCoachCoach",

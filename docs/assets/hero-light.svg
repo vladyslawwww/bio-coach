@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Bio-Coach: Local-first Apple health and hypertrophy control plane">
+  <defs>
+    <linearGradient id="bg-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+    <radialGradient id="glow-l1" cx="16%" cy="50%" r="36%">
+      <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.14"/>
+      <stop offset="55%" stop-color="#6366F1" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-l2" cx="88%" cy="22%" r="34%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent-line-l" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#E11D48"/>
+      <stop offset="25%" stop-color="#2563EB"/>
+      <stop offset="50%" stop-color="#059669"/>
+      <stop offset="75%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="1196" height="316" rx="22" fill="url(#bg-light)" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1196" height="316" rx="22" fill="url(#glow-l1)"/>
+  <rect x="2" y="2" width="1196" height="316" rx="22" fill="url(#glow-l2)"/>
+  <rect x="64" y="2" width="1072" height="2.5" rx="1" fill="url(#accent-line-l)" opacity="0.9"/>
+
+  <!-- Five-pillar kinetic emblem -->
+  <g transform="translate(152, 160)">
+    <circle cx="0" cy="0" r="76" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+    <circle cx="0" cy="0" r="60" fill="none" stroke="#E11D48" stroke-width="8" stroke-linecap="round" stroke-dasharray="60 320" transform="rotate(-90)"/>
+    <circle cx="0" cy="0" r="60" fill="none" stroke="#2563EB" stroke-width="8" stroke-linecap="round" stroke-dasharray="60 320" transform="rotate(-18)"/>
+    <circle cx="0" cy="0" r="60" fill="none" stroke="#059669" stroke-width="8" stroke-linecap="round" stroke-dasharray="60 320" transform="rotate(54)"/>
+    <circle cx="0" cy="0" r="60" fill="none" stroke="#7C3AED" stroke-width="8" stroke-linecap="round" stroke-dasharray="60 320" transform="rotate(126)"/>
+    <circle cx="0" cy="0" r="60" fill="none" stroke="#0284C7" stroke-width="8" stroke-linecap="round" stroke-dasharray="60 320" transform="rotate(198)"/>
+    <path d="M -28 2 L -12 2 L -4 -20 L 7 22 L 16 -4 L 28 -4" fill="none" stroke="#0F172A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Editorial wordmark and tagline -->
+  <g transform="translate(274, 108)">
+    <text x="0" y="0" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="60" font-weight="700" letter-spacing="-1.6" fill="#0F172A">Bio-Coach</text>
+    <text x="2" y="42" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#475569">Local-first native Apple health, hypertrophy, and AuDHD control plane.</text>
+
+    <!-- Feature pills -->
+    <g transform="translate(0, 74)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600">
+      <rect x="0" y="0" width="124" height="32" rx="16" fill="#FFF1F2" stroke="#FDA4AF"/>
+      <text x="62" y="21" text-anchor="middle" fill="#BE123C">5 Pillars</text>
+
+      <rect x="136" y="0" width="176" height="32" rx="16" fill="#EFF6FF" stroke="#93C5FD"/>
+      <text x="224" y="21" text-anchor="middle" fill="#1D4ED8">Offline Hypertrophy</text>
+
+      <rect x="324" y="0" width="168" height="32" rx="16" fill="#ECFDF5" stroke="#6EE7B7"/>
+      <text x="408" y="21" text-anchor="middle" fill="#047857">HealthKit + Fitatu</text>
+
+      <rect x="504" y="0" width="152" height="32" rx="16" fill="#F5F3FF" stroke="#C4B5FD"/>
+      <text x="580" y="21" text-anchor="middle" fill="#6D28D9">BYOK AI Coach</text>
+
+      <rect x="668" y="0" width="142" height="32" rx="16" fill="#F0F9FF" stroke="#7DD3FC"/>
+      <text x="739" y="21" text-anchor="middle" fill="#0369A1">Swift 6 Native</text>
+    </g>
+  </g>
+</svg>

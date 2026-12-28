@@ -30,6 +30,8 @@ run_silent_check "feature-map" "$REPO_ROOT/scripts/verify-feature-map.sh"
 run_silent_check "docs-drift" "$REPO_ROOT/scripts/gen-docs.sh" --check
 run_silent_check "model-hierarchy" "$REPO_ROOT/scripts/model-router.sh" --verify
 run_silent_check "release-version" "$REPO_ROOT/scripts/release-version.sh" --verify
+run_silent_check "license-dep-audit" "$REPO_ROOT/scripts/license-dep-audit.sh"
+run_silent_check "license-dep-verify" "$REPO_ROOT/scripts/license-dep-audit.sh" --verify
 run_silent_check "security-scan" "$REPO_ROOT/scripts/security-scan.sh"
 run_silent_check "docs-freshness" "$REPO_ROOT/scripts/docs-freshness.sh"
 run_silent_check "html-briefs" "$REPO_ROOT/scripts/publish-brief.sh" --check

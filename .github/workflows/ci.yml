@@ -37,6 +37,8 @@ jobs:
           ./scripts/gen-docs.sh --check
           ./scripts/model-router.sh --verify
           ./scripts/release-version.sh --verify
+          ./scripts/license-dep-audit.sh
+          ./scripts/license-dep-audit.sh --verify
           ./scripts/security-scan.sh
           ./scripts/docs-freshness.sh
           ./scripts/publish-brief.sh --check

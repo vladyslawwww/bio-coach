@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "projectLicense": "MIT",
+  "allowedSpdxLicenses": [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "Python-2.0"
+  ],
+  "deniedSpdxPrefixes": [
+    "GPL",
+    "AGPL",
+    "LGPL",
+    "SSPL",
+    "BUSL",
+    "EUPL",
+    "CC-BY-NC",
+    "UNKNOWN"
+  ],
+  "swiftPackages": {},
+  "brewFormulas": {
+    "xcodegen": {
+      "license": "MIT",
+      "purpose": "Generate Xcode project from project.yml"
+    },
+    "swiftlint": {
+      "license": "MIT",
+      "purpose": "Strict Swift style and concurrency linting"
+    },
+    "swiftformat": {
+      "license": "MIT",
+      "purpose": "Deterministic Swift code formatting"
+    },
+    "lefthook": {
+      "license": "MIT",
+      "purpose": "Local git hook runner"
+    },
+    "gh": {
+      "license": "MIT",
+      "purpose": "GitHub CLI for issue and PR workflows"
+    },
+    "python@3.13": {
+      "license": "Python-2.0",
+      "purpose": "Python 3.13 runtime with stdlib tomllib for TOML 1.0 auditing"
+    }
+  },
+  "brewCasks": {},
+  "allowedBrewTaps": [],
+  "miseTools": {},
+  "allowedWorkflowActionOwners": [
+    "actions",
+    "github"
+  ]
+}

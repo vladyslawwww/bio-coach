@@ -128,7 +128,7 @@ jobs:
             --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$published_tags_file"
           is_latest="$(./scripts/release-version.sh --is-latest-stable "$version" --base-ref origin/main --published-tags-file "$published_tags_file")"
           rm -f "$published_tags_file"
-          release_state="$(gh release view "$tag" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo 'missing')"
+          release_state="$(gh release view "$tag" --json isDraft,isPrerelease --jq 'if .isDraft then "draft" elif .isPrerelease then "prerelease" else "published" end' 2>/dev/null || echo 'missing')"
 
           remote_alias_commit() {
             local alias_name="$1"
@@ -312,7 +312,7 @@ jobs:
             latest_flag="--latest"
           fi
 
-          release_state="$(gh release view "$TAG" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo 'missing')"
+          release_state="$(gh release view "$TAG" --json isDraft,isPrerelease --jq 'if .isDraft then "draft" elif .isPrerelease then "prerelease" else "published" end' 2>/dev/null || echo 'missing')"
 
           if [[ "$release_state" == "published" ]]; then
             # Never clobber already-published downloadable artifacts; reconcile metadata/pointers directly.
@@ -320,6 +320,15 @@ jobs:
             if [[ "$is_latest" == "true" ]]; then
               gh release edit "$TAG" --latest
             fi
+          elif [[ "$release_state" == "prerelease" ]]; then
+            # Promote an existing prerelease with a stable tag to a full release without clobbering assets.
+            echo "Promoting existing prerelease ${TAG} to full stable release."
+            gh release edit "$TAG" \
+              --draft=false \
+              --prerelease=false \
+              --title "Bio-Coach ${TAG}" \
+              --notes-file "$notes_file" \
+              "$latest_flag"
           else
             assets=()
             for f in release-bundle/*; do
@@ -334,6 +343,7 @@ jobs:
               fi
               gh release edit "$TAG" \
                 --draft=false \
+                --prerelease=false \
                 --title "Bio-Coach ${TAG}" \
                 --notes-file "$notes_file" \
                 "$latest_flag"
@@ -345,7 +355,7 @@ jobs:
                 --target "$TARGET_SHA" \
                 --title "Bio-Coach ${TAG}" \
                 --notes-file "$notes_file"
-              gh release edit "$TAG" --draft=false "$latest_flag"
+              gh release edit "$TAG" --draft=false --prerelease=false "$latest_flag"
             fi
           fi
 

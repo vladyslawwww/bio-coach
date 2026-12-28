@@ -39,8 +39,8 @@ struct AnatomyCard: View {
                 HStack { musclePicker; Spacer(); resetButton }
                 VStack(alignment: .leading) { musclePicker; resetButton }
             }
-            if let selection {
-                history(selection)
+            if let group = input.trainingMuscle {
+                history(group)
             }
             measurements(snapshot)
         }

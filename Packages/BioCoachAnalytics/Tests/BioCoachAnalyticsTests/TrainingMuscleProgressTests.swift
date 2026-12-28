@@ -63,6 +63,33 @@ struct TrainingMuscleProgressTests {
         #expect(progress.tracks.last?.remainingDays == 1)
     }
 
+    @Test("AC-5 selected anatomy history excludes unrelated sessions and orders mixed sessions by date")
+    func selectedMuscleHistory() throws {
+        let now = Date(timeIntervalSince1970: 1_735_600_000)
+        let squat = try Self.makeSet("Squat", 90, 8, 2)
+        let first = try Self.makeSet("Bench Press", 45, 10, 3)
+        let last = try Self.makeSet("Bench Press", 50, 8, 2)
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [
+                WorkoutSession(startedAt: now, durationMinutes: 20, sets: [squat, last]),
+                WorkoutSession(startedAt: now.addingTimeInterval(-3600), durationMinutes: 20, sets: [squat]),
+                WorkoutSession(
+                    startedAt: now.addingTimeInterval(-7200),
+                    durationMinutes: 20,
+                    sets: [first, squat]
+                ),
+            ],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: now,
+            calendar: Calendar(identifier: .iso8601),
+            trainingMuscle: .chest
+        )
+        let slices = HistoricalAnalytics3DEngine.trainingSlices(range: .month, input: input)
+        #expect(slices.map(\.sets) == [[first], [last]])
+    }
+
     @Test("AC-5 Preview uses the chosen weigh-in and only an explicit weekly goal")
     func anatomyPreview() throws {
         let now = Date(timeIntervalSince1970: 1_735_600_000)

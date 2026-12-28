@@ -5,7 +5,11 @@ import Foundation
 
 extension BioCoachToolCatalog {
     static let progressTools = [
-        tool("get_progress", "Read goals, this week's training days, and lifetime milestones.", props: [:]),
+        tool(
+            "get_progress",
+            "Read goals, training days, lifetime awards and streaks at the current target.",
+            props: [:]
+        ),
         tool(
             "set_progress_goals",
             "Set goals the user has chosen. Send null to clear a goal. Omitted values stay as they are.",
@@ -58,10 +62,20 @@ extension BioCoachAppToolExecutor {
         var report = progressGoalsJSON(goals.current)
         report["training_days_this_week"] = .number(Double(milestones.trainingDaysThisWeek))
         report["milestones"] = .array(milestones.tracks.map { track in
-            .object([
+            let streak = track.streak(workoutDaysPerWeek: goals.current.workoutDaysPerWeek)
+            return .object([
+                "streak": .object([
+                    "unit": .string(track.weekly ? "week" : "day"),
+                    "required_days": .number(Double(streak.target)),
+                    "current": .number(Double(streak.current)),
+                    "best": .number(Double(streak.best)),
+                    "protected": .bool(streak.isProtected),
+                    "last_seven_oldest_first": .array(streak.recent.map(BYOKJSONValue.bool)),
+                ]),
                 "track": .string(track.id),
                 "days": .number(Double(track.count)),
                 "earned": .array(track.earned.map { .number(Double($0)) }),
+                "days_to_next": track.remainingDays.map { .number(Double($0)) } ?? .null,
                 "next": track.next.map { .number(Double($0)) } ?? .null,
             ])
         })

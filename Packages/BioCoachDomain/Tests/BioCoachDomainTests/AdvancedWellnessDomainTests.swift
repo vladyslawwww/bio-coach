@@ -69,6 +69,29 @@ struct AdvancedWellnessDomainTests {
         #expect(mood.tags == ["Sore", "Great Sleep"])
     }
 
+    @Test("Supplement stack sorting breaks equal slot and minute ties by normalized name")
+    func supplementSortTiesByName() throws {
+        let first = try SupplementSchedule(
+            name: "Zinc",
+            amount: "10",
+            unit: "mg",
+            scheduledMinuteOfDay: 480,
+            timingSlot: .morning
+        )
+        let second = try SupplementSchedule(
+            name: "Creatine",
+            amount: "5",
+            unit: "g",
+            scheduledMinuteOfDay: 480,
+            timingSlot: .morning
+        )
+        let snapshot = WellnessRoutineSnapshot(
+            activeSupplementSchedule: first,
+            supplementStack: [first, second]
+        )
+        #expect(snapshot.allSupplements.map(\.name) == ["Creatine", "Zinc"])
+    }
+
     @Test("WellnessRoutineSnapshot merges legacy active schedule and multi-supplement stack sorted by slot")
     func mergedSupplementStackSorting() throws {
         let evening = try SupplementSchedule(

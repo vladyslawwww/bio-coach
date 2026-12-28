@@ -81,11 +81,16 @@ public struct NutritionTargetAgreement: Codable, Equatable, Sendable {
         maximumDailyTarget: NutritionDailyTarget
     ) throws {
         guard
-            weeklyCaloriesKcal > 0, weeklyProteinGrams.isFinite, weeklyProteinGrams > 0,
-            minimumDailyTarget.caloriesKcal > 0,
-            minimumDailyTarget.proteinGrams.isFinite, minimumDailyTarget.proteinGrams > 0,
-            maximumDailyTarget.caloriesKcal >= minimumDailyTarget.caloriesKcal,
-            maximumDailyTarget.proteinGrams >= minimumDailyTarget.proteinGrams
+            weeklyCaloriesKcal.signum() == 1,
+            weeklyProteinGrams.isFinite,
+            weeklyProteinGrams.sign == .plus,
+            minimumDailyTarget.caloriesKcal.signum() == 1,
+            minimumDailyTarget.proteinGrams.isFinite,
+            minimumDailyTarget.proteinGrams.sign == .plus,
+            min(minimumDailyTarget.caloriesKcal, maximumDailyTarget.caloriesKcal)
+            == minimumDailyTarget.caloriesKcal,
+            min(minimumDailyTarget.proteinGrams, maximumDailyTarget.proteinGrams)
+            == minimumDailyTarget.proteinGrams
         else {
             throw DomainValidationError.invalidNutritionTargetAgreement
         }

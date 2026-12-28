@@ -32,59 +32,58 @@ struct MinimalHealthSettingsSheet: View {
                 }
             }
         }
+    }
 
-        private var appleHealthButton: some View {
-            Button("Connect / Sync Apple Health") {
-                Task { await connectAppleHealth() }
-            }
+    private var appleHealthButton: some View {
+        Button("Connect / Sync Apple Health") {
+            Task { await connectAppleHealth() }
         }
+    }
 
-        private var calendarButton: some View {
-            Button("Connect Apple Calendar for Coach") {
-                Task { await connectCalendar() }
-            }
+    private var calendarButton: some View {
+        Button("Connect Apple Calendar for Coach") {
+            Task { await connectCalendar() }
         }
+    }
 
-        private var calendarStatus: some View {
-            Group {
-                if let calendarStatusText {
-                    Text(calendarStatusText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+    @ViewBuilder
+    private var calendarStatus: some View {
+        if let calendarStatusText {
+            Text(calendarStatusText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
+    }
 
-        private var fitatuLink: some View {
-            NavigationLink("Import Fitatu CSV") {
-                FitatuImportView(
-                    onImport: { days in try await health.importFitatuDays(days) },
-                    onUndoLastImport: { _ in try await health.undoFitatuImport() }
-                )
-            }
+    private var fitatuLink: some View {
+        NavigationLink("Import Fitatu CSV") {
+            FitatuImportView(
+                onImport: { days in try await health.importFitatuDays(days) },
+                onUndoLastImport: { _ in try await health.undoFitatuImport() }
+            )
         }
+    }
 
-        private func connectAppleHealth() async {
-            do {
-                try await health.requestAuthorization()
-                guard
-                    health.authStatus.canQueryHealthData,
-                    health.sourceConnections.shouldFetchAppleHealth else { return }
-                await measurements.syncWeighIns(from: health.dataSource, through: health.now())
-            } catch {
-                health.bannerMessage = "Apple Health sync unavailable."
-            }
+    private func connectAppleHealth() async {
+        do {
+            try await health.requestAuthorization()
+            guard
+                health.authStatus.canQueryHealthData,
+                health.sourceConnections.shouldFetchAppleHealth else { return }
+            await measurements.syncWeighIns(from: health.dataSource, through: health.now())
+        } catch {
+            health.bannerMessage = "Apple Health sync unavailable."
         }
+    }
 
-        private func connectCalendar() async {
-            do {
-                let granted = try await EventKitCalendarDataSource().requestAccess()
-                calendarStatusText = granted
-                    ? "Apple Calendar connected."
-                    : "Calendar permission was denied."
-            } catch {
-                calendarStatusText = "Apple Calendar unavailable."
-            }
+    private func connectCalendar() async {
+        do {
+            let granted = try await EventKitCalendarDataSource().requestAccess()
+            calendarStatusText = granted
+                ? "Apple Calendar connected."
+                : "Calendar permission was denied."
+        } catch {
+            calendarStatusText = "Apple Calendar unavailable."
         }
     }
 }

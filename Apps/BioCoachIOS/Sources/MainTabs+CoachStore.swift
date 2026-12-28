@@ -1,5 +1,6 @@
 import BioCoachCoach
 import BioCoachDomain
+import BioCoachPersistence
 import Foundation
 
 extension MainTabsView {

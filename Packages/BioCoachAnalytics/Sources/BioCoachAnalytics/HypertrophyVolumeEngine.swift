@@ -101,7 +101,8 @@ public enum HypertrophyVolumeEngine {
         let count = totals.directCounts[muscle] ?? 0
         let avgQuality = count > 0 ? (totals.qualitySum[muscle] ?? 0) / Double(count) : 0
         let avgRIR = count > 0 ? (totals.rirSum[muscle] ?? 0) / Double(count) : 0
-        let zone = classify(effectiveSets: directValue + indirectValue, landmarks: landmarks)
+        let effectiveSets = [directValue, indirectValue].reduce(0.0, +)
+        let zone = classify(effectiveSets: effectiveSets, landmarks: landmarks)
         return MuscleVolumeSummary(
             muscleGroup: muscle,
             directSets: directValue,

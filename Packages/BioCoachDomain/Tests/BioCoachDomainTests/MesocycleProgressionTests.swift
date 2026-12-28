@@ -124,6 +124,28 @@ struct MesocycleProgressionTests {
         #expect(split.daysPerWeek == 5)
     }
 
+    @Test func earlyDeloadRequiresTwoDeloadVotesAndStillAcceptsOneRepeatedVote() {
+        let adjustments = [
+            MesocycleWeekAdjustment(
+                muscleGroup: .chest,
+                setDelta: 0,
+                recommendsSwap: false,
+                recommendsDeload: true,
+                rationale: "Deload"
+            ),
+            MesocycleWeekAdjustment(
+                muscleGroup: .backLats,
+                setDelta: 0,
+                recommendsSwap: false,
+                recommendsDeload: true,
+                rationale: "Deload"
+            ),
+        ]
+        #expect(MesocycleAutoregulationEngine.shouldTriggerEarlyDeload(adjustments: adjustments))
+        #expect(MesocycleAutoregulationEngine
+            .shouldTriggerEarlyDeload(adjustments: Array(adjustments.prefix(1))))
+    }
+
     @Test("FAC-6: muscles exactly at maintenance cannot displace a muscle below maintenance")
     func mvsDoesNotPrioritizeMetMaintenance() throws {
         let plan = MesocycleEngine.buildPlan(template: .upperLower4x, createdAt: fixedDate)
@@ -154,5 +176,27 @@ struct MesocycleProgressionTests {
         #expect(day1.nextDayIndex == 1)
         #expect(day2.nextDayIndex == 2)
         #expect(wrapped.nextDayIndex == 0)
+    }
+
+    @Test func setAdjustmentStopsAtSixAndOneBoundary() {
+        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, totalWeeks: 4, createdAt: fixedDate)
+        let chestSlots = plan.days.flatMap(\.slots).filter { $0.primaryMuscle == .chest }
+        #expect(!chestSlots.isEmpty)
+        #expect(chestSlots.allSatisfy { $0.targetSets >= 1 && $0.targetSets <= 6 })
+        let adjusted = MesocycleEngine.advanceWeek(
+            plan: plan,
+            adjustments: [
+                MesocycleWeekAdjustment(
+                    muscleGroup: .chest,
+                    setDelta: 20,
+                    recommendsSwap: false,
+                    recommendsDeload: false,
+                    rationale: "Large positive adjustment"
+                ),
+            ]
+        )
+        let adjustedChest = adjusted.days.flatMap(\.slots).filter { $0.primaryMuscle == .chest }
+        #expect(adjustedChest.allSatisfy { $0.targetSets <= 6 })
+        #expect(adjustedChest.allSatisfy { $0.targetSets >= 1 })
     }
 }

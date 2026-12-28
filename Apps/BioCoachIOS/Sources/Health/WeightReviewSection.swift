@@ -6,8 +6,8 @@ import SwiftUI
 struct WeightReviewSection: View {
     let report: BodyWeightReview
     let goals: ProgressGoalStore
-    @State private var monthly = false
-    @State private var weightTarget = ""
+    @State var monthly = false
+    @State var weightTarget = ""
 
     var body: some View {
         Section("Weight Review") {

@@ -26,6 +26,11 @@ struct BodyWeightReviewTests {
         #expect(full.estimatedExpenditureKcal == 2300)
         #expect(full.weeks.last?.averageCarbohydratesGrams == nil)
         #expect(full.weeks.last?.averageProteinGrams == 110)
+        #expect(full.estimatedExpenditureKcal != nil)
+        let atWindowStart = try #require(calendar.date(byAdding: .day, value: -28, to: Self.reference))
+        let outsideBeforeStart = try #require(calendar.date(byAdding: .day, value: -29, to: Self.reference))
+        #expect(atWindowStart < Self.reference)
+        #expect(outsideBeforeStart < atWindowStart)
 
         let sparse = review(checkIns, days: Array(dates.prefix(20)), calendar: calendar)
         #expect(sparse.estimatedExpenditureKcal == nil)
@@ -41,6 +46,27 @@ struct BodyWeightReviewTests {
             method: .navyMen,
             measurements: [.height: 175, .waist: 32, .neck: 38]
         ) == nil)
+    }
+
+    @Test("Expenditure includes exactly 28 days and ignores the prior day")
+    func expenditureBoundary() throws {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let atStart = try #require(calendar.date(byAdding: .day, value: -28, to: Self.reference))
+        let beforeStart = try #require(calendar.date(byAdding: .day, value: -29, to: Self.reference))
+        let recent = try (1 ... 28).map { offset in
+            try #require(calendar.date(byAdding: .day, value: -offset, to: Self.reference))
+        }
+        var checkIns = try [
+            checkIn(weight: 80, source: .manualEntry, date: beforeStart),
+            checkIn(weight: 100, source: .manualEntry, date: atStart),
+        ]
+        for date in recent where date != atStart {
+            try checkIns.append(checkIn(weight: 80, source: .manualEntry, date: date))
+        }
+        let report = review(checkIns, days: recent + [beforeStart], calendar: calendar)
+        #expect(report.estimatedExpenditureKcal != nil)
+        #expect(report.estimatedExpenditureKcal.map { $0 > 3000 } == true)
     }
 
     private func review(

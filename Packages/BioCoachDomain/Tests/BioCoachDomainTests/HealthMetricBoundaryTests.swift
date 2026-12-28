@@ -19,6 +19,20 @@ struct HealthMetricBoundaryTests {
         #expect(agreement.minimumDailyTarget == agreement.maximumDailyTarget)
     }
 
+    @Test("Training style ignores whitespace-only notes and keeps equal rep bounds")
+    func trainingStyleNormalizesNotesAndRepBounds() {
+        let preferences = TrainingStylePreferences(
+            preferredRIR: 2,
+            repRangeMin: 12,
+            repRangeMax: 8,
+            defaultRestSeconds: 90,
+            notes: "   "
+        )
+        #expect(preferences.notes == nil)
+        #expect(preferences.repRangeMin == 12)
+        #expect(preferences.repRangeMax == 12)
+    }
+
     @Test("A water intake log rejects a zero amount")
     func zeroWaterAmountIsRejected() {
         #expect(throws: DomainValidationError.nonPositiveAmount(0)) {

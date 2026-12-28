@@ -7,6 +7,32 @@ import Testing
 struct ProactiveCoachEngineTests {
     private let now = Date(timeIntervalSince1970: 1_765_000_000)
 
+    @Test("Includes a workout exactly at the seven-day progress cutoff")
+    func exactSevenDayCutoff() throws {
+        let set = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 0,
+            mindMuscleConnection: 4,
+            perceivedTension: 5,
+            muscleGroup: .chest
+        )
+        let cutoff = WorkoutSession(
+            startedAt: now.addingTimeInterval(-7 * 86400),
+            durationMinutes: 45,
+            sets: [set]
+        )
+        let before = WorkoutSession(
+            startedAt: now.addingTimeInterval(-7 * 86400 - 1),
+            durationMinutes: 45,
+            sets: [set]
+        )
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: [cutoff, before], now: now)
+        #expect(report.sessionsLast14Days == 2)
+        #expect(report.workingSetsLast7Days == 1)
+    }
+
     @Test("Detects calendar conflicts, recovery dips, plateaus, and weekly volume by muscle")
     func detectsProactiveSignalsAndProgress() throws {
         let block = PlannedActivityBlock(

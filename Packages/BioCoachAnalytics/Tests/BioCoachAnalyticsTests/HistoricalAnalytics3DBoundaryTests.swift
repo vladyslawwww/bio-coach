@@ -1,7 +1,9 @@
-import BioCoachAnalytics
 import BioCoachDomain
 import Foundation
 import Testing
+
+// WHITEBOX: Public reports use fixed positive limits and cannot exercise the zero-limit fallback.
+@testable import BioCoachAnalytics
 
 @Suite("Historical 3D Analytics Boundary & Stability Regressions")
 struct HistoricalAnalytics3DBoundaryTests {
@@ -11,6 +13,12 @@ struct HistoricalAnalytics3DBoundaryTests {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
         return cal
+    }
+
+    @Test("AC-5 A zero sampling limit preserves every historical point in order")
+    func zeroSamplingLimit() {
+        let points = [6, 2, 6, 3]
+        #expect(HistoricalAnalytics3DEngine.downsample(points, maxCount: 0) == points)
     }
 
     @Test("Future snapshots and future workouts past referenceDate are excluded from historical reports")

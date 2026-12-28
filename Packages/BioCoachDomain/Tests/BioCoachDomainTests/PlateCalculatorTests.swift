@@ -115,6 +115,15 @@ struct PlateCalculatorTests {
         #expect(result.platesPerSide == [PlateCount(weightKg: 0.5, countPerSide: 2)])
     }
 
+    @Test("FAC-5: Exact fractional plates fill the remaining load when gram rounding would overload")
+    func exactFallbackContribution() {
+        // The larger plate rounds to 1 kg in the solver but physically exceeds the per-side budget.
+        let result = PlateCalculator.calculate(targetLoadKg: 22, availablePlatesKg: [1.000000000001, 0.5])
+        #expect(result.platesPerSide == [PlateCount(weightKg: 0.5, countPerSide: 2)])
+        #expect(result.achievableLoadKg == 22)
+        #expect(result.remainderKg == 0)
+    }
+
     @Test func sparseSolverPreservesExactLoadAboveDenseDPCap() {
         let result = PlateCalculator.calculate(targetLoadKg: 222.054, availablePlatesKg: [10, 9.003])
         #expect(abs(result.achievableLoadKg - 222.054) < 1e-6)

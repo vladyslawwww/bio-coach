@@ -29,7 +29,18 @@ struct RoutinePauseTests {
             isAllDay: true
         )
 
-        let proposal = try RoutinePauseProposalDetector.proposal(from: [window], createdAt: start - 60)
+        let finished = CalendarBusyWindow(
+            id: "previous-trip",
+            calendarId: "synthetic-calendar",
+            title: "Travel",
+            startDate: start - 86400,
+            endDate: start - 60,
+            isAllDay: true
+        )
+        let proposal = try RoutinePauseProposalDetector.proposal(
+            from: [finished, window],
+            createdAt: start - 60
+        )
 
         #expect(proposal?.startDate == start)
         #expect(proposal?.endDate == start + 4 * 86400)

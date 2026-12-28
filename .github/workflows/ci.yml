@@ -72,7 +72,7 @@ jobs:
 
       - name: Upload static & formal reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: static-formal-reports
           path: .build/reports/
@@ -150,7 +150,7 @@ jobs:
 
       - name: Upload Swift & perf reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: swift-perf-reports
           path: .build/reports/

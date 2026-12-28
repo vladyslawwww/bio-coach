@@ -21,7 +21,8 @@ PYTHON_BIN=""
 for candidate in \
     python3 python3.13 python3.12 python3.11 \
     /opt/homebrew/bin/python3 /opt/homebrew/bin/python3.13 /opt/homebrew/bin/python3.12 /opt/homebrew/bin/python3.11 \
-    /usr/local/bin/python3; do
+    /opt/homebrew/opt/python@3.13/bin/python3.13 /usr/local/opt/python@3.13/bin/python3.13 \
+    /usr/local/bin/python3 /usr/local/bin/python3.13; do
     if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import tomllib' >/dev/null 2>&1; then
         PYTHON_BIN="$candidate"
         break
@@ -83,6 +84,28 @@ def normalize_ws(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def advance_swift_regex(source: str, idx: int) -> int | None:
+    """If a Swift extended regex literal (#/.../#) starts at idx, return index after closing delimiter."""
+    n = len(source)
+    hashes = 0
+    j = idx
+    while j < n and source[j] == "#":
+        hashes += 1
+        j += 1
+    if hashes == 0 or j >= n or source[j] != "/":
+        return None
+    close_delim = "/" + ("#" * hashes)
+    i = j + 1
+    while i < n:
+        if source[i] == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if source.startswith(close_delim, i):
+            return i + len(close_delim)
+        i += 1
+    return n
+
+
 def advance_swift_interpolation(source: str, idx: int) -> int:
     """Given idx right after '(' of a Swift string interpolation, return index after matching ')'."""
     n = len(source)
@@ -112,6 +135,10 @@ def advance_swift_interpolation(source: str, idx: int) -> int:
         nested_str = advance_swift_string(source, i)
         if nested_str is not None:
             i = nested_str
+            continue
+        nested_rx = advance_swift_regex(source, i)
+        if nested_rx is not None:
+            i = nested_rx
             continue
         if ch == "(":
             depth += 1
@@ -185,6 +212,11 @@ def strip_swift_comments(source: str) -> str:
             out.append(source[i:str_end])
             i = str_end
             continue
+        rx_end = advance_swift_regex(source, i)
+        if rx_end is not None:
+            out.append(source[i:rx_end])
+            i = rx_end
+            continue
         out.append(ch)
         i += 1
     return "".join(out)
@@ -200,6 +232,10 @@ def iter_swift_package_blocks(cleaned_swift: str) -> list[str]:
         if str_end is not None:
             i = str_end
             continue
+        rx_end = advance_swift_regex(cleaned_swift, i)
+        if rx_end is not None:
+            i = rx_end
+            continue
         if cleaned_swift[i] == ".":
             m = SWIFT_PACKAGE_AT_RE.match(cleaned_swift, i)
             if m:
@@ -210,6 +246,10 @@ def iter_swift_package_blocks(cleaned_swift: str) -> list[str]:
                     inner_str = advance_swift_string(cleaned_swift, k)
                     if inner_str is not None:
                         k = inner_str
+                        continue
+                    inner_rx = advance_swift_regex(cleaned_swift, k)
+                    if inner_rx is not None:
+                        k = inner_rx
                         continue
                     if cleaned_swift[k] == "(":
                         depth += 1
@@ -515,8 +555,8 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
             errors.append(f"{rel_wf} ({location}): empty or non-string 'uses' value.")
             return
         ref = raw_ref.strip()
-        if ref.startswith("./"):
-            local_abs = os.path.realpath(os.path.join(root, ref))
+        if ref.startswith("./") or (call_site == "job" and ref.startswith("$/")):
+            local_abs = os.path.realpath(os.path.join(root, ref[2:]))
             if not (local_abs == root_real or local_abs.startswith(root_real + os.sep)):
                 errors.append(f"{rel_wf} ({location}): local uses '{ref}' escapes repository root.")
                 return
@@ -672,6 +712,7 @@ def run_self_tests() -> None:
                     '// .package(url: "https://example.com/commented.git", from: "1.0.0")\n'
                     'let docNote = ".package(url: \\"https://example.com/in-string.git\\", from: \\"1.0.0\\")"\n'
                     'let interpNote = "Example: \\("nested") .package(from: \\"1.0.0\\")"\n'
+                    'let regexNote = #/[.]package(from: 1) .package(from: 2)/#\n'
                     'let package = Package(name: "Test", targets: [])\n'
                 )
             with open(os.path.join(td, "Brewfile"), "w", encoding="utf-8") as fh:
@@ -684,6 +725,8 @@ def run_self_tests() -> None:
                     "jobs:\n"
                     "  call-ok:\n"
                     "    uses: ./.github/workflows/reusable-ok.yml\n"
+                    "  call-dollar:\n"
+                    "    uses: $/.github/workflows/reusable-ok.yml\n"
                     "  t:\n"
                     "    steps:\n"
                     "      - uses: actions/checkout@v4\n"

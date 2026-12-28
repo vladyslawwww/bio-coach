@@ -59,7 +59,7 @@ jobs:
 
       - name: Checkout develop
         if: steps.auth.outputs.ready == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: develop
           fetch-depth: 0

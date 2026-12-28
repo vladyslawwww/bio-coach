@@ -43,7 +43,7 @@ jobs:
       target_sha: ${{ steps.resolve.outputs.target_sha }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: false
@@ -171,7 +171,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout verified release commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve-release.outputs.target_sha }}
           fetch-depth: 0
@@ -251,7 +251,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout verified release commit (clean tag state)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve-release.outputs.target_sha }}
           fetch-depth: 0

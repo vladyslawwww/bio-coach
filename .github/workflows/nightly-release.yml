@@ -24,7 +24,7 @@ jobs:
       head_sha: ${{ steps.detect.outputs.head_sha }}
     steps:
       - name: Checkout develop
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: develop
           fetch-depth: 0
@@ -79,7 +79,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout the release commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.nightly-merge.outputs.head_sha }}
           persist-credentials: false
@@ -109,7 +109,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout develop
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: develop
           fetch-depth: 0

@@ -2,11 +2,11 @@
 # Deterministic Dependency & License Analyzer (runs locally in check.sh, lefthook, and CI).
 # Audits:
 # 1. Root LICENSE file presence and complete normalized SPDX license text (MIT / Apache-2.0).
-# 2. SwiftPM Package.swift (comment/raw-string/nested-paren aware) + strict Package.resolved schema.
+# 2. SwiftPM Package.swift (comment/string/raw-string/nested-paren aware) + strict Package.resolved schema.
 # 3. Brewfile formulas, casks, and taps separated by kind (rejecting unsupported directives).
-# 4. mise.toml [tools] entries against specs/license-policy.json.
-# 5. GitHub Actions workflows parsed as real YAML (job-level + step-level uses:, local composite
-#    actions, publisher allowlist, strict version/SHA pinning).
+# 4. mise.toml tools mapping (structural TOML parsing) against specs/license-policy.json.
+# 5. GitHub Actions workflows parsed as real YAML (job-level reusable workflows, step-level actions
+#    including local action metadata/Dockerfile checks, publisher allowlist, strict version/SHA pinning).
 # Writes a machine-readable report to .build/reports/license-dep-report.json.
 #
 # Usage:
@@ -25,6 +25,11 @@ import re
 import subprocess
 import sys
 import tempfile
+
+try:
+    import tomllib  # type: ignore[import-not-found]
+except ModuleNotFoundError:
+    tomllib = None
 
 repo_root = sys.argv[1]
 mode = sys.argv[2]
@@ -48,16 +53,14 @@ MIT_CANONICAL_BODY = (
 )
 MIT_COPYRIGHT_RE = re.compile(r"^Copyright\s+\(c\)\s+[0-9]{4}(?:-[0-9]{4})?\s+\S+", re.MULTILINE)
 
-SWIFT_PACKAGE_START_RE = re.compile(r"\.\s*package\s*\(")
+SWIFT_PACKAGE_AT_RE = re.compile(r"\.\s*package\s*\(")
 SWIFT_STRING_ARG_RE = re.compile(
     r'(url|path|id)\s*:\s*(?:(#+)"""(.*?)"""\2|(#+)"(.*?)"\4|"""(.*?)"""|"((?:[^"\\]|\\.)*)")',
     flags=re.DOTALL,
 )
 BREW_DIRECTIVE_RE = re.compile(
-    r"""^\s*(brew|cask|tap)(?:\s+|\s*\(\s*)(['"])([^'"]+)\2(?:\s*,.*|\s*\)\s*)?(?:#.*)?$"""
+    r"""^\s*(brew|cask|tap)(?:\s+(['"])([^'"]+)\2(?:\s*,[^#]*)?|\s*\(\s*(['"])([^'"]+)\4(?:\s*,[^)#]*)?\s*\))\s*(?:#.*)?$"""
 )
-TOML_SECTION_RE = re.compile(r"^\s*\[([^\]]+)\]\s*(?:#.*)?$")
-TOML_KV_RE = re.compile(r"""^\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_./:-]+))\s*=\s*(.+?)\s*$""")
 PINNED_REF_RE = re.compile(
     r"^(?:v(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){0,2}|[0-9a-f]{40})$",
     re.ASCII,
@@ -67,6 +70,33 @@ FLOATING_REFS = {"main", "master", "head", "latest", "develop", "dev"}
 
 def normalize_ws(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
+
+
+def advance_swift_string(source: str, idx: int) -> int | None:
+    """If a Swift regular, multiline, or raw string literal starts at idx, return index after closing delimiter."""
+    n = len(source)
+    hashes = 0
+    j = idx
+    while j < n and source[j] == "#":
+        hashes += 1
+        j += 1
+    if j >= n or source[j] != '"':
+        return None
+    is_multi = source[j : j + 3] == '"""'
+    open_len = 3 if is_multi else 1
+    close_delim = ('"""' if is_multi else '"') + ("#" * hashes)
+    i = j + open_len
+    while i < n:
+        if hashes == 0 and source[i] == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if hashes > 0 and source[i] == "\\" and source[i + 1 : i + 1 + hashes] == ("#" * hashes):
+            i = min(n, i + 2 + hashes)
+            continue
+        if source.startswith(close_delim, i):
+            return i + len(close_delim)
+        i += 1
+    return n
 
 
 def strip_swift_comments(source: str) -> str:
@@ -99,34 +129,10 @@ def strip_swift_comments(source: str) -> str:
             out.append(" ")
             i += 2
             continue
-        # Detect regular, multiline, or raw Swift strings (#"..."#, #"""..."""#).
-        hashes = 0
-        j = i
-        while j < n and source[j] == "#":
-            hashes += 1
-            j += 1
-        if j < n and source[j] == '"':
-            is_multi = source[j : j + 3] == '"""'
-            open_len = 3 if is_multi else 1
-            close_delim = ('"""' if is_multi else '"') + ("#" * hashes)
-            out.append(source[i : j + open_len])
-            i = j + open_len
-            while i < n:
-                if hashes == 0 and source[i] == "\\" and i + 1 < n:
-                    out.append(source[i : i + 2])
-                    i += 2
-                    continue
-                if hashes > 0 and source[i] == "\\" and source[i + 1 : i + 1 + hashes] == ("#" * hashes):
-                    end_esc = min(n, i + 2 + hashes)
-                    out.append(source[i:end_esc])
-                    i = end_esc
-                    continue
-                if source.startswith(close_delim, i):
-                    out.append(close_delim)
-                    i += len(close_delim)
-                    break
-                out.append(source[i])
-                i += 1
+        str_end = advance_swift_string(source, i)
+        if str_end is not None:
+            out.append(source[i:str_end])
+            i = str_end
             continue
         out.append(ch)
         i += 1
@@ -134,45 +140,38 @@ def strip_swift_comments(source: str) -> str:
 
 
 def iter_swift_package_blocks(cleaned_swift: str) -> list[str]:
-    """Extract balanced-parenthesis argument blocks for every .package(...) call."""
+    """Extract balanced-parenthesis argument blocks for .package(...) calls strictly outside string literals."""
     blocks: list[str] = []
-    for m in SWIFT_PACKAGE_START_RE.finditer(cleaned_swift):
-        start = m.end()
-        depth = 1
-        i = start
-        n = len(cleaned_swift)
-        while i < n and depth > 0:
-            ch = cleaned_swift[i]
-            hashes = 0
-            j = i
-            while j < n and cleaned_swift[j] == "#":
-                hashes += 1
-                j += 1
-            if j < n and cleaned_swift[j] == '"':
-                is_multi = cleaned_swift[j : j + 3] == '"""'
-                open_len = 3 if is_multi else 1
-                close_delim = ('"""' if is_multi else '"') + ("#" * hashes)
-                i = j + open_len
-                while i < n:
-                    if hashes == 0 and cleaned_swift[i] == "\\" and i + 1 < n:
-                        i += 2
+    i = 0
+    n = len(cleaned_swift)
+    while i < n:
+        str_end = advance_swift_string(cleaned_swift, i)
+        if str_end is not None:
+            i = str_end
+            continue
+        if cleaned_swift[i] == ".":
+            m = SWIFT_PACKAGE_AT_RE.match(cleaned_swift, i)
+            if m:
+                start = m.end()
+                depth = 1
+                k = start
+                while k < n and depth > 0:
+                    inner_str = advance_swift_string(cleaned_swift, k)
+                    if inner_str is not None:
+                        k = inner_str
                         continue
-                    if hashes > 0 and cleaned_swift[i] == "\\" and cleaned_swift[i + 1 : i + 1 + hashes] == ("#" * hashes):
-                        i += 2 + hashes
-                        continue
-                    if cleaned_swift.startswith(close_delim, i):
-                        i += len(close_delim)
-                        break
-                    i += 1
+                    if cleaned_swift[k] == "(":
+                        depth += 1
+                    elif cleaned_swift[k] == ")":
+                        depth -= 1
+                        if depth == 0:
+                            blocks.append(cleaned_swift[start:k])
+                            k += 1
+                            break
+                    k += 1
+                i = k
                 continue
-            if ch == "(":
-                depth += 1
-            elif ch == ")":
-                depth -= 1
-                if depth == 0:
-                    blocks.append(cleaned_swift[start:i])
-                    break
-            i += 1
+        i += 1
     return blocks
 
 
@@ -189,26 +188,199 @@ def extract_swift_package_args(arg_block: str) -> dict[str, str]:
     return found
 
 
+def strip_toml_comment(line: str) -> str:
+    out: list[str] = []
+    in_dq = False
+    in_sq = False
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if in_dq:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(line[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+            i += 1
+            continue
+        if in_sq:
+            out.append(ch)
+            if ch == "'":
+                in_sq = False
+            i += 1
+            continue
+        if ch == '"':
+            in_dq = True
+            out.append(ch)
+        elif ch == "'":
+            in_sq = True
+            out.append(ch)
+        elif ch == "#":
+            break
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out).strip()
+
+
+def split_toml_key_path(raw_key: str) -> list[str]:
+    parts: list[str] = []
+    buf: list[str] = []
+    in_dq = False
+    in_sq = False
+    i = 0
+    n = len(raw_key)
+    while i < n:
+        ch = raw_key[i]
+        if in_dq:
+            if ch == "\\" and i + 1 < n:
+                buf.append(raw_key[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+            else:
+                buf.append(ch)
+            i += 1
+            continue
+        if in_sq:
+            if ch == "'":
+                in_sq = False
+            else:
+                buf.append(ch)
+            i += 1
+            continue
+        if ch == '"':
+            in_dq = True
+        elif ch == "'":
+            in_sq = True
+        elif ch == ".":
+            parts.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    parts.append("".join(buf).strip())
+    return [p for p in parts if p]
+
+
+def split_toml_top_level(text: str, sep: str) -> list[str]:
+    items: list[str] = []
+    buf: list[str] = []
+    depth_brace = 0
+    depth_bracket = 0
+    in_dq = False
+    in_sq = False
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if in_dq:
+            buf.append(ch)
+            if ch == "\\" and i + 1 < n:
+                buf.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+            i += 1
+            continue
+        if in_sq:
+            buf.append(ch)
+            if ch == "'":
+                in_sq = False
+            i += 1
+            continue
+        if ch == '"':
+            in_dq = True
+            buf.append(ch)
+        elif ch == "'":
+            in_sq = True
+            buf.append(ch)
+        elif ch == "{":
+            depth_brace += 1
+            buf.append(ch)
+        elif ch == "}":
+            depth_brace = max(0, depth_brace - 1)
+            buf.append(ch)
+        elif ch == "[":
+            depth_bracket += 1
+            buf.append(ch)
+        elif ch == "]":
+            depth_bracket = max(0, depth_bracket - 1)
+            buf.append(ch)
+        elif ch == sep and depth_brace == 0 and depth_bracket == 0:
+            items.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        items.append(tail)
+    return items
+
+
 def parse_mise_tools(toml_path: str) -> list[str]:
-    tools: list[str] = []
-    in_tools = False
-    with open(toml_path, "r", encoding="utf-8") as fh:
-        for raw in fh:
-            stripped = raw.strip()
-            if not stripped or stripped.startswith("#"):
+    """Structurally extract all tool names under the TOML 'tools' table (supports tomllib + Python 3.9 fallback)."""
+    with open(toml_path, "rb") as fh:
+        raw_bytes = fh.read()
+
+    if tomllib is not None:
+        data = tomllib.loads(raw_bytes.decode("utf-8"))
+        tools_obj = data.get("tools")
+        if isinstance(tools_obj, dict):
+            return sorted(str(k) for k in tools_obj.keys())
+        return []
+
+    # Structural fallback for Python 3.9/3.10 covering [tools], ["tools"], ['tools'],
+    # [tools.<name>], dotted tools.<name> = ..., and inline tables tools = { ... }.
+    text = raw_bytes.decode("utf-8")
+    current_section: list[str] = []
+    tools_found: set[str] = set()
+
+    def collect_inline_table(body: str, prefix: list[str]) -> None:
+        inner = body.strip()
+        if not (inner.startswith("{") and inner.endswith("}")):
+            return
+        for entry in split_toml_top_level(inner[1:-1], ","):
+            kv = split_toml_top_level(entry, "=")
+            if len(kv) < 2:
                 continue
-            m_sec = TOML_SECTION_RE.match(stripped)
-            if m_sec:
-                sec = m_sec.group(1).strip()
-                in_tools = sec == "tools"
-                continue
-            if in_tools:
-                m_kv = TOML_KV_RE.match(stripped)
-                if m_kv:
-                    key = m_kv.group(1) or m_kv.group(2) or m_kv.group(3)
-                    if key:
-                        tools.append(key.strip())
-    return tools
+            kparts = split_toml_key_path(kv[0])
+            full = prefix + kparts
+            if full and full[0] == "tools" and len(full) >= 2:
+                tools_found.add(full[1])
+
+    for raw_line in text.splitlines():
+        line = strip_toml_comment(raw_line)
+        if not line:
+            continue
+        if line.startswith("[") and line.endswith("]") and not line.startswith("[["):
+            current_section = split_toml_key_path(line[1:-1])
+            if len(current_section) >= 2 and current_section[0] == "tools":
+                tools_found.add(current_section[1])
+            continue
+        if line.startswith("[[") and line.endswith("]]"):
+            current_section = split_toml_key_path(line[2:-2])
+            continue
+        kv = split_toml_top_level(line, "=")
+        if len(kv) < 2:
+            continue
+        key_parts = split_toml_key_path(kv[0])
+        val_part = "=".join(kv[1:]).strip()
+        full_path = current_section + key_parts
+        if not full_path or full_path[0] != "tools":
+            continue
+        if len(full_path) == 1 and val_part.startswith("{"):
+            collect_inline_table(val_part, ["tools"])
+        elif len(full_path) >= 2:
+            tools_found.add(full_path[1])
+
+    return sorted(tools_found)
 
 
 def load_yaml_via_ruby(path: str) -> object:
@@ -337,44 +509,60 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
 
     pkg_resolved = os.path.join(root, "Package.resolved")
     if os.path.isfile(pkg_resolved):
+        parsed_ok = True
+        resolved: object = None
         try:
             with open(pkg_resolved, "r", encoding="utf-8") as fh:
                 resolved = json.load(fh)
         except Exception as exc:
             errors.append(f"Package.resolved: invalid JSON ({exc}).")
-            resolved = None
-        if isinstance(resolved, dict):
-            ver = resolved.get("version")
-            pins = None
-            if ver == 1:
-                obj = resolved.get("object")
-                if isinstance(obj, dict) and isinstance(obj.get("pins"), list):
-                    pins = obj["pins"]
-                else:
-                    errors.append("Package.resolved: v1 manifest missing valid 'object.pins' list.")
-            elif ver in (2, 3):
-                if isinstance(resolved.get("pins"), list):
-                    pins = resolved["pins"]
-                else:
-                    errors.append(f"Package.resolved: v{ver} manifest missing valid 'pins' list.")
+            parsed_ok = False
+        if parsed_ok:
+            if not isinstance(resolved, dict):
+                errors.append("Package.resolved: root value must be a JSON object.")
             else:
-                errors.append(f"Package.resolved: unsupported or missing schema version '{ver}'.")
-
-            for idx, pin in enumerate(pins or []):
-                if not isinstance(pin, dict):
-                    errors.append(f"Package.resolved: pin[{idx}] is not an object.")
-                    continue
-                loc = str(pin.get("location") if ver in (2, 3) else pin.get("repositoryURL") or "").strip()
-                if not loc:
-                    errors.append(f"Package.resolved: pin[{idx}] missing dependency location.")
-                    continue
-                if loc not in allowed_swift:
-                    errors.append(f"Package.resolved: unapproved pinned dependency '{loc}'.")
+                ver = resolved.get("version")
+                pins = None
+                if type(ver) is not int or ver not in (1, 2, 3):
+                    errors.append(f"Package.resolved: unsupported or non-integer schema version {ver!r}.")
+                elif ver == 1:
+                    obj = resolved.get("object")
+                    if isinstance(obj, dict) and isinstance(obj.get("pins"), list):
+                        pins = obj["pins"]
+                    else:
+                        errors.append("Package.resolved: v1 manifest missing valid 'object.pins' list.")
                 else:
-                    lic = str(allowed_swift[loc].get("license", "UNKNOWN"))
-                    validate_spdx(lic, allowed_spdx, denied_prefixes, f"Package.resolved {loc}", errors)
-        elif resolved is not None:
-            errors.append("Package.resolved: root value must be a JSON object.")
+                    if isinstance(resolved.get("pins"), list):
+                        pins = resolved["pins"]
+                    else:
+                        errors.append(f"Package.resolved: v{ver} manifest missing valid 'pins' list.")
+
+                for idx, pin in enumerate(pins or []):
+                    if not isinstance(pin, dict):
+                        errors.append(f"Package.resolved: pin[{idx}] is not an object.")
+                        continue
+                    state = pin.get("state")
+                    if not isinstance(state, dict) or not isinstance(state.get("revision"), str) or not state["revision"].strip():
+                        errors.append(f"Package.resolved: pin[{idx}] missing valid 'state.revision'.")
+                    if ver == 1:
+                        loc = pin.get("repositoryURL")
+                        if not isinstance(loc, str) or not loc.strip():
+                            errors.append(f"Package.resolved: v1 pin[{idx}] missing string 'repositoryURL'.")
+                            continue
+                    else:
+                        identity = pin.get("identity")
+                        if not isinstance(identity, str) or not identity.strip():
+                            errors.append(f"Package.resolved: v{ver} pin[{idx}] missing string 'identity'.")
+                        loc = pin.get("location")
+                        if not isinstance(loc, str) or not loc.strip():
+                            errors.append(f"Package.resolved: v{ver} pin[{idx}] missing string 'location'.")
+                            continue
+                    loc = loc.strip()
+                    if loc not in allowed_swift:
+                        errors.append(f"Package.resolved: unapproved pinned dependency '{loc}'.")
+                    else:
+                        lic = str(allowed_swift[loc].get("license", "UNKNOWN"))
+                        validate_spdx(lic, allowed_spdx, denied_prefixes, f"Package.resolved {loc}", errors)
 
     # 3. Brewfile toolchain & license audit (strict by kind; reject unsupported directives).
     brew_found: list[dict] = []
@@ -394,7 +582,8 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
                         "(only brew/cask/tap string declarations are permitted)."
                     )
                     continue
-                kind, name = m.group(1), m.group(3)
+                kind = m.group(1)
+                name = m.group(3) or m.group(5)
                 if kind == "tap":
                     if name not in allowed_taps:
                         errors.append(f"Brewfile:{lineno}: unapproved Homebrew tap '{name}'.")
@@ -413,7 +602,7 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
                     validate_spdx(lic, allowed_spdx, denied_prefixes, f"Brewfile {kind} {name}", errors)
                     brew_found.append({"kind": kind, "name": name, "license": lic})
 
-    # 4. mise.toml [tools] license & allowlist audit.
+    # 4. mise.toml [tools] license & allowlist audit (structural TOML parsing).
     mise_found: list[dict] = []
     mise_path = os.path.join(root, "mise.toml")
     if os.path.isfile(mise_path):
@@ -434,8 +623,9 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
     workflow_actions: list[dict] = []
     wf_dir = os.path.join(root, ".github", "workflows")
     root_real = os.path.realpath(root)
+    wf_dir_real = os.path.realpath(wf_dir)
 
-    def check_uses_ref(rel_wf: str, location: str, raw_ref: object) -> None:
+    def check_uses_ref(rel_wf: str, location: str, call_site: str, raw_ref: object) -> None:
         if not isinstance(raw_ref, str) or not raw_ref.strip():
             errors.append(f"{rel_wf} ({location}): empty or non-string 'uses' value.")
             return
@@ -444,10 +634,29 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
             local_abs = os.path.realpath(os.path.join(root, ref))
             if not (local_abs == root_real or local_abs.startswith(root_real + os.sep)):
                 errors.append(f"{rel_wf} ({location}): local uses '{ref}' escapes repository root.")
-            elif not os.path.exists(local_abs):
-                errors.append(f"{rel_wf} ({location}): local uses '{ref}' target does not exist.")
+                return
+            if call_site == "job":
+                if not os.path.isfile(local_abs) or not local_abs.startswith(wf_dir_real + os.sep) or not local_abs.endswith((".yml", ".yaml")):
+                    errors.append(
+                        f"{rel_wf} ({location}): local reusable workflow '{ref}' must point to an existing YAML file under .github/workflows/."
+                    )
+                    return
             else:
-                workflow_actions.append({"workflow": rel_wf, "uses": ref, "kind": "local"})
+                if not os.path.isdir(local_abs):
+                    errors.append(
+                        f"{rel_wf} ({location}): local step action '{ref}' must point to an existing directory."
+                    )
+                    return
+                has_metadata = any(
+                    os.path.isfile(os.path.join(local_abs, candidate))
+                    for candidate in ("action.yml", "action.yaml", "Dockerfile")
+                )
+                if not has_metadata:
+                    errors.append(
+                        f"{rel_wf} ({location}): local step action directory '{ref}' missing action.yml, action.yaml, or Dockerfile."
+                    )
+                    return
+            workflow_actions.append({"workflow": rel_wf, "uses": ref, "kind": "local"})
             return
         if "@" not in ref:
             errors.append(f"{rel_wf} ({location}): action '{ref}' must pin an immutable version tag or SHA.")
@@ -485,12 +694,12 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
                 if not isinstance(job_def, dict):
                     continue
                 if "uses" in job_def:
-                    check_uses_ref(rel, f"job:{job_id}", job_def["uses"])
+                    check_uses_ref(rel, f"job:{job_id}", "job", job_def["uses"])
                 steps = job_def.get("steps")
                 if isinstance(steps, list):
                     for idx, step in enumerate(steps):
                         if isinstance(step, dict) and "uses" in step:
-                            check_uses_ref(rel, f"job:{job_id}.steps[{idx}]", step["uses"])
+                            check_uses_ref(rel, f"job:{job_id}.steps[{idx}]", "step", step["uses"])
 
     # Validate policy entries themselves even if unused so denied licenses cannot sit dormant.
     for url, meta in allowed_swift.items():
@@ -528,6 +737,7 @@ def run_self_tests() -> None:
         os.makedirs(os.path.join(td, "specs"))
         os.makedirs(os.path.join(td, ".github", "workflows"))
         os.makedirs(os.path.join(td, ".github", "actions", "local-helper"))
+        os.makedirs(os.path.join(td, ".github", "actions", "empty-dir"))
         with open(os.path.join(td, ".github", "actions", "local-helper", "action.yml"), "w", encoding="utf-8") as fh:
             fh.write("name: local\nruns:\n  using: composite\n  steps: []\n")
 
@@ -545,18 +755,21 @@ def run_self_tests() -> None:
         }
 
         def write_base() -> None:
-            for extra in ("Package.resolved",):
-                p = os.path.join(td, extra)
-                if os.path.exists(p):
-                    os.remove(p)
+            p = os.path.join(td, "Package.resolved")
+            if os.path.exists(p):
+                os.remove(p)
             with open(os.path.join(td, "specs", "license-policy.json"), "w", encoding="utf-8") as fh:
                 json.dump(base_policy, fh)
             with open(os.path.join(td, "LICENSE"), "w", encoding="utf-8") as fh:
                 fh.write(full_mit)
             with open(os.path.join(td, "Package.swift"), "w", encoding="utf-8") as fh:
-                fh.write('// .package(url: "https://example.com/commented.git", from: "1.0.0")\nlet package = Package(name: "Test", targets: [])\n')
+                fh.write(
+                    '// .package(url: "https://example.com/commented.git", from: "1.0.0")\n'
+                    'let docNote = ".package(url: \\"https://example.com/in-string.git\\", from: \\"1.0.0\\")"\n'
+                    'let package = Package(name: "Test", targets: [])\n'
+                )
             with open(os.path.join(td, "Brewfile"), "w", encoding="utf-8") as fh:
-                fh.write('brew("gh")\n')
+                fh.write('brew "gh"   # inline spaced comment\nbrew("gh")   \n')
             with open(os.path.join(td, "mise.toml"), "w", encoding="utf-8") as fh:
                 fh.write('[tasks.check]\nrun = "./scripts/check.sh"\n')
             with open(os.path.join(td, ".github", "workflows", "ci.yml"), "w", encoding="utf-8") as fh:
@@ -570,10 +783,10 @@ def run_self_tests() -> None:
                     "          echo 'uses: fake/ignored@main'\n"
                 )
 
-        # 1. Clean baseline passes (full MIT, parenthesized brew("gh"), local composite action, uses: inside run:).
+        # 1. Clean baseline passes (.package inside string literal ignored, spaced Brewfile comments accepted).
         write_base()
         res = audit_repo(td, write_report=False)
-        assert res["passed"] is True, res
+        assert res["passed"] is True and len(res["swiftThirdPartyDependencies"]) == 0, res
 
         # 2. Truncated MIT stub fails closed.
         with open(os.path.join(td, "LICENSE"), "w", encoding="utf-8") as fh:
@@ -582,7 +795,7 @@ def run_self_tests() -> None:
         assert res["passed"] is False and any("complete canonical MIT" in e for e in res["violations"]), res
         write_base()
 
-        # 3. SwiftPM dot-comment-package + raw-string URL is parsed (rejected unapproved, accepted approved).
+        # 3. SwiftPM dot-comment-package + raw-string URL + strict Package.resolved v1/v2/v3 validation.
         with open(os.path.join(td, "Package.swift"), "w", encoding="utf-8") as fh:
             fh.write(
                 'let package = Package(dependencies: [. /* sneaky */ package(url: #"https://github.com/org/lib.git"#, from: "1.0.0")])\n'
@@ -597,11 +810,36 @@ def run_self_tests() -> None:
         res = audit_repo(td, write_report=False)
         assert res["passed"] is True and len(res["swiftThirdPartyDependencies"]) == 1, res
 
-        # Malformed Package.resolved v3 missing pins fails closed.
+        # Valid v3 Package.resolved passes.
         with open(os.path.join(td, "Package.resolved"), "w", encoding="utf-8") as fh:
-            json.dump({"version": 3}, fh)
+            json.dump(
+                {
+                    "version": 3,
+                    "pins": [
+                        {
+                            "identity": "lib",
+                            "kind": "remoteSourceControl",
+                            "location": "https://github.com/org/lib.git",
+                            "state": {"revision": "abc123", "version": "1.0.0"},
+                        }
+                    ],
+                },
+                fh,
+            )
         res = audit_repo(td, write_report=False)
-        assert res["passed"] is False and any("missing valid 'pins'" in e for e in res["violations"]), res
+        assert res["passed"] is True, res
+
+        # Invalid Package.resolved fixtures: null root, bool version, missing state.
+        for bad_resolved in (
+            None,
+            {"version": True, "pins": []},
+            {"version": 3},
+            {"version": 3, "pins": [{"identity": "lib", "location": "https://github.com/org/lib.git"}]},
+        ):
+            with open(os.path.join(td, "Package.resolved"), "w", encoding="utf-8") as fh:
+                json.dump(bad_resolved, fh)
+            res = audit_repo(td, write_report=False)
+            assert res["passed"] is False, f"Expected Package.resolved {bad_resolved!r} to fail"
         write_base()
 
         # 4. Copyleft license in policy fails closed.
@@ -620,11 +858,17 @@ def run_self_tests() -> None:
         assert res["passed"] is False and len(res["violations"]) == 2, res
         write_base()
 
-        # 6. Unapproved mise.toml [tools] entry fails closed; approved entry passes.
-        with open(os.path.join(td, "mise.toml"), "w", encoding="utf-8") as fh:
-            fh.write('[tools]\nnode = "22"\n')
-        res = audit_repo(td, write_report=False)
-        assert res["passed"] is False and any("mise.toml: unapproved" in e for e in res["violations"]), res
+        # 6. Structural TOML mise.toml tools checks: plain, quoted header, inline table, and dotted key.
+        for mise_cfg in (
+            '[tools]\nnode = "22"\n',
+            '["tools"]\n"node" = "22"\n',
+            'tools = { node = "22" }\n',
+            'tools.node = "22"\n',
+        ):
+            with open(os.path.join(td, "mise.toml"), "w", encoding="utf-8") as fh:
+                fh.write(mise_cfg)
+            res = audit_repo(td, write_report=False)
+            assert res["passed"] is False and any("mise.toml: unapproved" in e for e in res["violations"]), (mise_cfg, res)
         ok_mise_policy = dict(base_policy)
         ok_mise_policy["miseTools"] = {"node": {"license": "MIT"}}
         with open(os.path.join(td, "specs", "license-policy.json"), "w", encoding="utf-8") as fh:
@@ -633,11 +877,13 @@ def run_self_tests() -> None:
         assert res["passed"] is True and len(res["miseTools"]) == 1, res
         write_base()
 
-        # 7. Quoted "uses" key and flow-style YAML step map are caught by real YAML parsing.
+        # 7. Quoted "uses" flow-style YAML step map AND empty local action directory both fail closed.
         with open(os.path.join(td, ".github", "workflows", "ci.yml"), "w", encoding="utf-8") as fh:
-            fh.write('jobs:\n  t:\n    steps: [{"uses": "random-org/steal@main"}]\n')
+            fh.write(
+                'jobs:\n  t:\n    steps:\n      - {"uses": "random-org/steal@main"}\n      - uses: ./.github/actions/empty-dir\n'
+            )
         res = audit_repo(td, write_report=False)
-        assert res["passed"] is False and len(res["violations"]) == 2, res
+        assert res["passed"] is False and len(res["violations"]) == 3, res
 
     print("Dependency and license analyzer self-tests passed (7/7 suites).")
 

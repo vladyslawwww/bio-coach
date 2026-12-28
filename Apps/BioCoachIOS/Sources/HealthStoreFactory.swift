@@ -36,7 +36,7 @@ extension HealthStore {
         static func makeForScenario(_ scenario: AppLaunchScenario) -> HealthStore {
             let fakeSource = FakeHealthKitDataSource(
                 initialStatus: scenario.initialAuthStatus,
-                snapshots: scenario.stagedHealthKitSnapshots,
+                snapshots: scenario.initialSnapshots,
                 simulatedError: scenario.simulatesTransientSyncError
                     ? .queryFailed("HealthKit sync paused")
                     : nil,
@@ -51,18 +51,9 @@ extension HealthStore {
                 initialImportedSnapshots: scenario.initialSnapshots,
                 initialManualSnapshots: [],
                 initialBannerMessage: scenario.bannerMessage,
-                nutritionRepository: scenario == .releaseProof
-                    ? ImportedNutritionRepository(file: nil)
-                    : nil,
-                sourceConnectionStore: InMemoryHealthSourceConnectionStore(
-                    initialState: scenario == .intakeSourcesMissing || scenario == .intakeSourcesDenied
-                        ? HealthSourceConnectionState(disconnectedSources: [.fitatu])
-                        : .connected
-                ),
-                initialSourceConnections: scenario == .intakeSourcesMissing || scenario ==
-                    .intakeSourcesDenied
-                    ? HealthSourceConnectionState(disconnectedSources: [.fitatu])
-                    : .connected
+                nutritionRepository: nil,
+                sourceConnectionStore: InMemoryHealthSourceConnectionStore(initialState: .connected),
+                initialSourceConnections: .connected
             )
         }
     #endif

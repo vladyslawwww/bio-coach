@@ -2,11 +2,6 @@ import BioCoachSync
 import SwiftUI
 import UniformTypeIdentifiers
 
-extension AccessibilityID {
-    static let fitatuChoose = "biocoach.health.fitatuChoose"
-    static let fitatuDone = "biocoach.health.fitatuDone"
-}
-
 /// Standalone SwiftUI surface for selecting, previewing, and importing Fitatu CSV exports.
 /// Delegates normalized `.fitatuImport` days to a parent store through `onImport`.
 struct FitatuImportView: View {
@@ -47,7 +42,6 @@ struct FitatuImportView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
-                    .accessibilityIdentifier(AccessibilityID.fitatuDone)
             }
         }
         .fileImporter(
@@ -71,7 +65,6 @@ struct FitatuImportView: View {
                 isPickerPresented = true
             }
             .buttonStyle(.borderedProminent)
-            .accessibilityIdentifier(AccessibilityID.fitatuChoose)
             .disabled(controller.isImporting)
 
             selectedFileRow

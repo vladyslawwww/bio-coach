@@ -24,6 +24,14 @@ struct MidweekPatternReviewTests {
         #expect(review.deferredFindings == [weak])
     }
 
+    @Test("Equal effect deltas break ties deterministically by ascending ID")
+    func equalEffectDeltasTieBreakByAscendingID() {
+        let beta = finding(id: "beta", effect: 0.30, count: 8)
+        let alpha = finding(id: "alpha", effect: 0.30, count: 8)
+        let review = MidweekPatternReview(findings: [beta, alpha], weekday: 4)
+        #expect(review.timelyFinding?.id == "alpha")
+    }
+
     private func finding(id: String, effect: Double, count: Int) -> CorrelationFinding {
         CorrelationFinding(
             id: id,

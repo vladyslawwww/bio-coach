@@ -17,13 +17,16 @@ extension WellnessRoutineStore {
         }
     }
 
-    func logCustomWater(amountMillilitres: Int, at date: Date) async {
+    @discardableResult
+    func logCustomWater(amountMillilitres: Int, at date: Date) async -> Bool {
         do {
             let log = try await repository.logCustomWater(amountMillilitres: amountMillilitres, at: date)
             await refresh()
             status = "Logged \(log.amountMillilitres) mL water."
+            return true
         } catch {
             status = "Enter a water amount greater than zero."
+            return false
         }
     }
 

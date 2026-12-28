@@ -137,7 +137,7 @@ struct GymMembershipROITests {
             perceivedTension: 4
         )
         let gymA = WorkoutSession(
-            startedAt: start.addingTimeInterval(60),
+            startedAt: start,
             durationMinutes: 30,
             sets: [set],
             isGymVisit: true,

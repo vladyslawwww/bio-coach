@@ -1,0 +1,104 @@
+import BioCoachAnalytics
+import BioCoachDomain
+import Foundation
+import Testing
+
+@Suite("Proactive coach signal engine and training progress report")
+struct ProactiveCoachEngineTests {
+    private let now = Date(timeIntervalSince1970: 1_765_000_000)
+
+    @Test("Detects calendar conflicts, recovery dips, plateaus, and weekly volume by muscle")
+    func detectsProactiveSignalsAndProgress() throws {
+        let block = PlannedActivityBlock(
+            activityKind: .gym,
+            startDate: now.addingTimeInterval(3600),
+            endDate: now.addingTimeInterval(7200),
+            createdAt: now
+        )
+        let conflict = CalendarBusyWindow(
+            id: "mtg-1",
+            calendarId: "work",
+            title: "Team Sync",
+            startDate: now.addingTimeInterval(4500),
+            endDate: now.addingTimeInterval(6300)
+        )
+        let sessions = try makeFlatBenchSessions()
+        let lowSleep = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: now, calendar: .current),
+            day: now,
+            steps: 0,
+            activeEnergyKcal: 0,
+            sleep: SleepRecord(durationHours: 5.2, bedtimeHour24: 23.5)
+        )
+        let signals = ProactiveCoachEngine.signals(
+            sessions: sessions,
+            snapshots: [lowSleep],
+            plans: [block],
+            busyWindows: [conflict],
+            now: now
+        )
+        #expect(signals.first?.kind == .calendarConflict)
+        #expect(signals.contains { $0.kind == .recoveryAdjustment })
+        #expect(signals.contains { $0.kind == .progressPlateau })
+
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: sessions, now: now)
+        #expect(report.sessionsLast14Days == 3)
+        #expect(report.workingSetsLast7Days == 2)
+        #expect(report.setsByMuscleLast7Days["Chest"] == 2)
+        #expect(report.stalledExercises == ["Bench Press"])
+    }
+
+    @Test("Ignores prior-day health snapshots and future-dated workouts in signals and plateaus")
+    func ignoresStaleSnapshotsAndFutureWorkouts() throws {
+        let flat = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 0,
+            mindMuscleConnection: 4,
+            perceivedTension: 5,
+            muscleGroup: .chest
+        )
+        let futureSessions = [1.0, 3.0, 5.0].map {
+            WorkoutSession(startedAt: now.addingTimeInterval($0 * 86400), durationMinutes: 45, sets: [flat])
+        }
+        let yesterdayMidnight = Calendar.current.startOfDay(for: now).addingTimeInterval(-86400)
+        let earlyMorning = Calendar.current.startOfDay(for: now).addingTimeInterval(6 * 3600)
+        let priorDaySleep = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: yesterdayMidnight, calendar: .current),
+            day: yesterdayMidnight,
+            steps: 0,
+            activeEnergyKcal: 0,
+            sleep: SleepRecord(durationHours: 4.5, bedtimeHour24: 23.5)
+        )
+        let signals = ProactiveCoachEngine.signals(
+            sessions: futureSessions,
+            snapshots: [priorDaySleep],
+            plans: [],
+            busyWindows: [],
+            now: earlyMorning
+        )
+        #expect(!signals.contains { $0.kind == .recoveryAdjustment })
+        #expect(!signals.contains { $0.kind == .progressPlateau })
+
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: futureSessions, now: now)
+        #expect(report.sessionsLast14Days == 0)
+        #expect(report.workingSetsLast7Days == 0)
+        #expect(report.stalledExercises.isEmpty)
+    }
+
+    private func makeFlatBenchSessions() throws -> [WorkoutSession] {
+        let flat = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 0,
+            mindMuscleConnection: 4,
+            perceivedTension: 5,
+            muscleGroup: .chest
+        )
+        return [-9.0, -5.0, -2.0].map {
+            WorkoutSession(startedAt: now.addingTimeInterval($0 * 86400), durationMinutes: 45, sets: [flat])
+        }
+    }
+}

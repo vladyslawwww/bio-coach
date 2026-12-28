@@ -7,33 +7,18 @@ import Foundation
 extension TrainingSessionStore {
     static func initialMode(for scenario: AppLaunchScenario) -> TrainingScreenMode {
         switch scenario {
-        case .trainingOffline:
-            .offline
-        case .trainingError:
-            .error
-        #if DEBUG
-            case .releaseProof:
-                .live
-        #endif
-        default:
-            .live
+        case .offline: .offline
+        case .error: .error
+        default: .live
         }
     }
 
-    static func currentTime(for scenario: AppLaunchScenario) -> @Sendable () -> Date {
-        #if DEBUG
-            if scenario.isReleaseProof {
-                return { AppLaunchScenario.fixtureDate }
-            }
-        #endif
-        return { Date() }
+    static func currentTime(for _: AppLaunchScenario) -> @Sendable () -> Date {
+        { Date() }
     }
 
-    static func defaultDemoVerifier(for scenario: AppLaunchScenario) -> any ExerciseDemoVerificationProtocol {
-        if scenario == .empty, AppLaunchScenario.current() == nil {
-            return YouTubeExerciseDemoVerifier()
-        }
-        return FixtureExerciseDemoVerifier(evidence: [])
+    static func defaultDemoVerifier(for _: AppLaunchScenario) -> any ExerciseDemoVerificationProtocol {
+        FixtureExerciseDemoVerifier(evidence: [])
     }
 
     static func resolveWorkoutRepository(
@@ -43,7 +28,12 @@ extension TrainingSessionStore {
         if let override {
             return override
         }
-        return scenario == .empty ? localRepository : InMemoryWorkoutSessionRepository()
+        if scenario == .populated {
+            return InMemoryWorkoutSessionRepository(initial: AppLaunchScenario.fixtureWorkouts)
+        }
+        return scenario == .empty && AppLaunchScenario.current() == nil
+            ? localRepository
+            : InMemoryWorkoutSessionRepository()
     }
 
     static func resolvePlanRepository(
@@ -53,7 +43,9 @@ extension TrainingSessionStore {
         if let override {
             return override
         }
-        return scenario == .empty ? localPlanRepository : InMemoryTrainingPlanRepository()
+        return scenario == .empty && AppLaunchScenario.current() == nil
+            ? localPlanRepository
+            : InMemoryTrainingPlanRepository()
     }
 
     static func resolveDraftRepository(
@@ -63,7 +55,9 @@ extension TrainingSessionStore {
         if let override {
             return override
         }
-        return scenario == .empty ? localDraftRepository : InMemoryTrainingDraftRepository()
+        return scenario == .empty && AppLaunchScenario.current() == nil
+            ? localDraftRepository
+            : InMemoryTrainingDraftRepository()
     }
 
     static func resolveTombstoneStore(
@@ -73,7 +67,9 @@ extension TrainingSessionStore {
         if let override {
             return override
         }
-        return scenario == .empty ? localDeletionTombstones : InMemoryWorkoutDeletionTombstoneStore()
+        return scenario == .empty && AppLaunchScenario.current() == nil
+            ? localDeletionTombstones
+            : InMemoryWorkoutDeletionTombstoneStore()
     }
 
     static func resolveHealthWorkoutDeleter(
@@ -83,7 +79,9 @@ extension TrainingSessionStore {
         if let override {
             return override
         }
-        guard scenario == .empty else { return FakeHealthWorkoutDeletionSource() }
+        guard scenario == .empty, AppLaunchScenario.current() == nil else {
+            return FakeHealthWorkoutDeletionSource()
+        }
         #if canImport(HealthKit)
             return AppleHealthKitDataSource()
         #else

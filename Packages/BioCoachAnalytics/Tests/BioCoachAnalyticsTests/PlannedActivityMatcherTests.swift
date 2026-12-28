@@ -165,6 +165,22 @@ struct PlannedActivityMatcherTests {
         )
         let matches = matcher.resolve(plans: [scheduled], activities: [activity])
         #expect(matches.allSatisfy { $0.outcome != .matched(planID: scheduled.id) })
+
+        let gymPlan = plan(1, kind: .gym)
+        let gymAtEnd = ImportedActivity(
+            id: identifier("10000000-0000-0000-0000-%012d", 93),
+            activityKind: .gym,
+            startedAt: gymPlan.endDate,
+            durationMinutes: 45,
+            source: .appleHealth,
+            hasSetDetail: false,
+            isBioCoachOwned: false
+        )
+        let gymMatches = matcher.resolve(plans: [gymPlan], activities: [gymAtEnd])
+        #expect(gymMatches.first?.outcome == .needsReview(
+            candidatePlanIDs: [],
+            reason: .liftingNeedsSetDetail
+        ))
     }
 
     @Test func nonAppleHealthOverlapDoesNotMakeAppleHealthWalkAmbiguous() {
@@ -189,5 +205,23 @@ struct PlannedActivityMatcherTests {
         #expect(competingMatches.allSatisfy {
             $0.outcome == .needsReview(candidatePlanIDs: [walkPlan.id], reason: .ambiguousPlan)
         })
+    }
+
+    @Test("Gym import without set detail starting at exact plan start includes that plan candidate")
+    func gymWithoutSetDetailAtExactPlanStartIncludesCandidate() {
+        let gymPlan = plan(1, kind: .gym)
+        let exactGym = ImportedActivity(
+            id: identifier("10000000-0000-0000-0000-%012d", 99),
+            activityKind: .gym,
+            startedAt: gymPlan.startDate,
+            durationMinutes: gymPlan.durationMinutes,
+            source: .appleHealth,
+            hasSetDetail: false
+        )
+        let matches = matcher.resolve(plans: [gymPlan], activities: [exactGym])
+        #expect(matches.first?.outcome == .needsReview(
+            candidatePlanIDs: [gymPlan.id],
+            reason: .liftingNeedsSetDetail
+        ))
     }
 }

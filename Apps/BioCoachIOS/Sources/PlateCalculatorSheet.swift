@@ -27,7 +27,6 @@ struct PlateCalculatorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", action: onDone)
-                        .accessibilityIdentifier(AccessibilityID.trainingPlateCalcDoneButton)
                 }
             }
         }

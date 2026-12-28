@@ -8,7 +8,6 @@ extension WellnessRoutineStore {
         do {
             try await repository.confirmPauseProposal(id: proposal.id)
             await refresh()
-            NotificationCenter.default.post(name: .bioCoachRecoveryReminderSettingsChanged, object: nil)
             status = "Routine pause confirmed. Your logs stay available."
         } catch {
             status = "Could not confirm this routine pause. Review the dates and try again."
@@ -30,7 +29,6 @@ extension WellnessRoutineStore {
         do {
             try await repository.endPause(at: date)
             await refresh()
-            NotificationCenter.default.post(name: .bioCoachRecoveryReminderSettingsChanged, object: nil)
             status = "Routine pause ended. Current evidence will guide the next plan."
         } catch {
             status = "Could not resume this routine."

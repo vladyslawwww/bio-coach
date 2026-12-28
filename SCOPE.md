@@ -4,10 +4,9 @@ This file defines strict product boundaries. Agents and contributors must judge 
 
 ## In Scope (v1.0 & Core Roadmap)
 
-1. **Native Apple Ecosystem Clients**
-   - iPhone app (`Apps/BioCoachIOS`): primary dashboard, ADHD-friendly 2-tap workout & mood capture, Live Activities rest timer, Home/Lock Screen widgets.
-   - Apple Watch companion (`Apps/BioCoachWatch`): wrist set logging (load, reps, RIR, MMC, tension) and live workout session sync.
-   - Optional macOS Menu Bar Companion (`Apps/BioCoachMacBridge`): local bridge over LAN/Tailscale to run user-owned CLI agent subscriptions (`claude`, `codex`, etc.) on Mac without cloud hosting.
+1. **Native Apple Ecosystem Clients (Faster-Than-a-Prompt UI Rule, ADR-0012)**
+   - iPhone app (`Apps/BioCoachIOS`): simple, FitNotes-speed training logger (date-navigable log, routines, fast set entry, auto rest timer, PR detection, per-exercise history and charts), glanceable health/readiness metrics, and a full BYOK AI chat harness for everything slower than writing a prompt.
+   - Apple Watch companion (`Apps/BioCoachWatch`): wrist set logging and live workout session sync.
 
 2. **Unified Health & Training Data**
    - Strength training planning & tracking with **RIR**, **Mind-Muscle Connection (MMC)**, **mechanical tension**, and **Minimum Viable Sessions** (ADHD momentum).
@@ -21,12 +20,11 @@ This file defines strict product boundaries. Agents and contributors must judge 
    - Five motivating pillar scores (0 to 100): **Physique**, **Longevity**, **Strength**, **Consistency (ADHD Momentum)**, and **Readiness & Mind**.
    - Transparent, deterministic lagged correlation and causal-hypothesis detection (e.g., bedtime after 23:00 -> next-day gym skip rate & RIR degradation).
 
-4. **Local-First Privacy & BYO-Subscription AI Coaching**
-   - Local-first persistence with on-device `SwiftData` and direct Watch-to-iPhone workout transfer.
-   - Bring Your Own Subscription / Key: on-device Apple Foundation Models, BYOK API keys (Anthropic, OpenAI, Gemini) in Keychain, or `BioCoachMacBridge`.
-   - Every core screen, score, and chart works **100% offline without an AI key**.
-   - Apple HealthKit integration must request every health, nutrition, workout, sleep, heart, body-measurement, mobility, reproductive-health, and mindfulness type that may improve Bio-Coach outcomes, subject to Apple review rules and user consent.
-   - Bio-Coach-produced records that correspond to HealthKit-supported types must be written back to Apple Health, including completed workouts and user-loggable body metrics; source provenance and deduplication must remain deterministic.
+4. **Local-First Storage & BYOK-Only AI Harness (ADR-0012)**
+   - Local-first persistence on device with full offline support: every training, routine, PR, chart, and health screen works **100% offline without an API key**.
+   - **BYOK-Only AI Harness:** User-supplied API keys (OpenAI, Anthropic, Gemini) stored exclusively in Keychain. No on-device Apple Foundation Models, MacBridge, or other local model runtimes in iOS.
+   - The AI chat harness remembers conversation history and user progress, reads all app data, and can modify everything in the app that the user can modify via structured tools with safe persistence and undo.
+   - Apple HealthKit integration requests health, nutrition, workout, sleep, heart, and body-measurement types with user consent and deterministic write-back deduplication.
 
 ## Out of Scope (Do Not Build Without an Approved ADR)
 

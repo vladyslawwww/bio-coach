@@ -36,7 +36,7 @@ struct BioPillarRingStrip: View {
     }
 
     private func compactRing(_ item: BioPillarScoreItem) -> some View {
-        let ringButton = Button {
+        Button {
             onSelect(item.pillar)
         } label: {
             VStack(spacing: BioSpacing.xs) {
@@ -54,11 +54,11 @@ struct BioPillarRingStrip: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel(for: item))
         .accessibilityHint("Opens pillar explanation and data.")
-        return identified(ringButton, for: item.pillar)
+        .accessibilityIdentifier(item.accessibilityIdentifier)
     }
 
     private func accessibleRow(_ item: BioPillarScoreItem) -> some View {
-        let rowButton = Button {
+        Button {
             onSelect(item.pillar)
         } label: {
             HStack(spacing: BioSpacing.sm) {
@@ -83,26 +83,7 @@ struct BioPillarRingStrip: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel(for: item))
         .accessibilityHint("Opens pillar explanation and data.")
-        return identified(rowButton, for: item.pillar)
-    }
-
-    @ViewBuilder
-    private func identified(
-        _ content: some View,
-        for pillar: BioPillar
-    ) -> some View {
-        switch pillar {
-        case .physique:
-            content.accessibilityIdentifier(AccessibilityID.physique)
-        case .longevity:
-            content.accessibilityIdentifier(AccessibilityID.longevity)
-        case .strength:
-            content.accessibilityIdentifier(AccessibilityID.strength)
-        case .consistency:
-            content.accessibilityIdentifier(AccessibilityID.consistency)
-        case .readiness:
-            content.accessibilityIdentifier(AccessibilityID.readiness)
-        }
+        .accessibilityIdentifier(item.accessibilityIdentifier)
     }
 
     private func scoreDescription(for score: Int?) -> String {

@@ -7,6 +7,10 @@ public protocol WellnessRoutineRepositoryProtocol: Sendable {
     func saveWaterRoutine(_ routine: WaterRoutine?) async throws
     func moveRoutineAnchor(id: String, to time: Date) async throws
     func saveSupplementSchedule(_ schedule: SupplementSchedule?) async throws
+    func saveAndLogSupplementSchedule(
+        _ schedule: SupplementSchedule,
+        at date: Date
+    ) async throws -> SupplementIntakeLog
     func deleteSupplementSchedule(id: UUID) async throws
     func logConfiguredWater(at date: Date) async throws -> WaterIntakeLog
     func logCustomWater(amountMillilitres: Int, at date: Date) async throws -> WaterIntakeLog

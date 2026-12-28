@@ -28,6 +28,30 @@ public extension WellnessRoutineRepository {
         ))
     }
 
+    func saveAndLogSupplementSchedule(
+        _ schedule: SupplementSchedule,
+        at date: Date
+    ) throws -> SupplementIntakeLog {
+        let current = try read()
+        let log = try SupplementIntakeLog(
+            scheduleID: schedule.id,
+            scheduleName: schedule.name,
+            amount: schedule.amount,
+            unit: schedule.unit,
+            loggedAt: date
+        )
+        try write(WellnessRoutineSnapshot(
+            waterRoutine: current.waterRoutine,
+            activeSupplementSchedule: schedule,
+            pendingProposal: schedule == current.activeSupplementSchedule ? current.pendingProposal : nil,
+            waterLogs: current.waterLogs,
+            supplementLogs: current.supplementLogs + [log],
+            pendingPauseProposal: current.pendingPauseProposal,
+            routinePause: current.routinePause
+        ))
+        return log
+    }
+
     func deleteSupplementSchedule(id: UUID) throws {
         let current = try read()
         guard current.activeSupplementSchedule?.id == id else { return }

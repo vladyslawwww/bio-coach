@@ -5,6 +5,30 @@ import BioCoachPersistence
 import BioCoachSync
 import Foundation
 
+/// Shared FIFO lock serializing calendar and plan mutations across SwiftUI view updates.
+@MainActor
+final class PlanWriteQueue {
+    private var isActive = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func run<T>(_ operation: @MainActor () async throws -> T) async throws -> T {
+        if isActive {
+            await withCheckedContinuation { continuation in
+                waiters.append(continuation)
+            }
+        }
+        isActive = true
+        defer {
+            if waiters.isEmpty {
+                isActive = false
+            } else {
+                waiters.removeFirst().resume()
+            }
+        }
+        return try await operation()
+    }
+}
+
 /// Live on-device tool executor connecting the BYOK AI harness to every Bio-Coach store and repository.
 @MainActor
 final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
@@ -17,9 +41,8 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let memoryRepository: any CoachMemoryRepositoryProtocol
     let styleRepository: any TrainingStyleRepositoryProtocol
     let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
+    let planWriteQueue: PlanWriteQueue
     let onDataChanged: @MainActor () -> Void
-    var planWriteActive = false
-    var planWriteWaiters: [CheckedContinuation<Void, Never>] = []
 
     nonisolated var toolDefinitions: [BYOKToolDefinition] {
         BioCoachToolCatalog.all
@@ -37,6 +60,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
             FileTrainingStyleRepository.local,
         calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol =
             EventKitCalendarDataSource(),
+        planWriteQueue: PlanWriteQueue = PlanWriteQueue(),
         onDataChanged: @escaping @MainActor () -> Void
     ) {
         self.trainingStore = trainingStore
@@ -48,6 +72,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         self.memoryRepository = memoryRepository
         self.styleRepository = styleRepository
         self.calendarSource = calendarSource
+        self.planWriteQueue = planWriteQueue
         self.onDataChanged = onDataChanged
     }
 
@@ -117,20 +142,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     func serializedPlanWrite<T>(
         _ operation: @MainActor () async throws -> T
     ) async throws -> T {
-        if planWriteActive {
-            await withCheckedContinuation { continuation in
-                planWriteWaiters.append(continuation)
-            }
-        }
-        planWriteActive = true
-        defer {
-            if planWriteWaiters.isEmpty {
-                planWriteActive = false
-            } else {
-                planWriteWaiters.removeFirst().resume()
-            }
-        }
-        return try await operation()
+        try await planWriteQueue.run(operation)
     }
 
     func errorOutcome(tool: String, message: String) -> BYOKToolExecutionOutcome {

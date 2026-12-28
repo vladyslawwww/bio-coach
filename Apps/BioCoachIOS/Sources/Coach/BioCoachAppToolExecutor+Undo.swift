@@ -103,11 +103,12 @@ extension BioCoachAppToolExecutor {
 
     func undoRestoreDeletedSet(base64: String) async -> Bool {
         guard let snap: CoachSetUndoSnapshot = decodeUndoPayload(base64: base64) else { return false }
+        let targetIndex = snap.index ?? snap.session.sets.firstIndex(where: { $0.id == snap.set.id })
         do {
             try await trainingStore.coordinator.restoreDirectSet(
                 snap.set,
                 templateSession: snap.session,
-                atIndex: snap.index
+                atIndex: targetIndex
             )
             onDataChanged()
             return true

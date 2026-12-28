@@ -12,6 +12,7 @@ struct MainTabsView: View {
     @State private var health: HealthStore
     @State private var wellness: WellnessRoutineStore
     @State private var measurements = MeasurementCheckInStore()
+    @State private var planWriteQueue = PlanWriteQueue()
     @StateObject private var trainingStore: TrainingSessionStore
     @StateObject private var fitNotes: FitNotesWorkoutStore
     @StateObject private var coachStore: CoachHarnessStore
@@ -57,6 +58,7 @@ struct MainTabsView: View {
                 : InMemoryCoachMemoryRepository(),
             styleRepository: styleRepository,
             calendarSource: calendarSource,
+            planWriteQueue: planWriteQueue,
             onDataChanged: { publishWidgetSnapshot() }
         )
 

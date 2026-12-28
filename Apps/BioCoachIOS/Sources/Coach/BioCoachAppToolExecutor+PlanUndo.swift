@@ -12,34 +12,11 @@ extension BioCoachAppToolExecutor {
     }
 
     func undoRestorePlan(base64: String) async -> Bool {
-        guard let block: PlannedActivityBlock = decodeUndoPayload(base64: base64) else { return false }
-        do {
-            try await serializedPlanWrite {
-                guard let current = await loadPlansSafe().first(where: { $0.id == block.id }) else {
-                    try await restoreMissingPlan(block)
-                    return
-                }
-                let liveLinked = block.withCalendarLink(
-                    eventId: current.calendarEventId,
-                    calendarId: current.targetCalendarId
-                )
-                try await planRepository.insert(liveLinked)
-                try await syncUpdatedCalendarOrRollback(moved: liveLinked, previous: current)
-            }
-            onDataChanged()
-            return true
-        } catch { return false }
+        await undoRestorePlanPayload(base64: base64)
     }
 
     func undoRestoreDeletedPlan(base64: String) async -> Bool {
-        guard let block: PlannedActivityBlock = decodeUndoPayload(base64: base64) else { return false }
-        do {
-            try await serializedPlanWrite {
-                try await restoreMissingPlan(block)
-            }
-            onDataChanged()
-            return true
-        } catch { return false }
+        await undoRestorePlanPayload(base64: base64)
     }
 
     func undoDeletePlan(id: UUID) async -> Bool {
@@ -59,6 +36,26 @@ extension BioCoachAppToolExecutor {
     func undoDeleteMemory(id: UUID) async -> Bool {
         do {
             try await memoryRepository.delete(id: id)
+            return true
+        } catch { return false }
+    }
+
+    private func undoRestorePlanPayload(base64: String) async -> Bool {
+        guard let block: PlannedActivityBlock = decodeUndoPayload(base64: base64) else { return false }
+        do {
+            try await serializedPlanWrite {
+                guard let current = await loadPlansSafe().first(where: { $0.id == block.id }) else {
+                    try await restoreMissingPlan(block)
+                    return
+                }
+                let liveLinked = block.withCalendarLink(
+                    eventId: current.calendarEventId,
+                    calendarId: current.targetCalendarId
+                )
+                try await planRepository.insert(liveLinked)
+                try await syncUpdatedCalendarOrRollback(moved: liveLinked, previous: current)
+            }
+            onDataChanged()
             return true
         } catch { return false }
     }

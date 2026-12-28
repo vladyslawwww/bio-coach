@@ -61,25 +61,11 @@ extension WellnessRoutineStore {
                 unit: "serving",
                 scheduledMinuteOfDay: 480
             )
-            try await repository.saveSupplementSchedule(schedule)
-            return await logNewScheduleOrRollback(schedule, at: date)
-        } catch {
-            status = "Could not log supplement."
-            return nil
-        }
-    }
-
-    private func logNewScheduleOrRollback(
-        _ schedule: SupplementSchedule,
-        at date: Date
-    ) async -> SupplementIntakeLog? {
-        do {
-            let log = try await repository.logScheduledSupplement(id: schedule.id, at: date)
+            let log = try await repository.saveAndLogSupplementSchedule(schedule, at: date)
             await refresh()
             status = "Logged \(log.scheduleName)."
             return log
         } catch {
-            do { try await repository.deleteSupplementSchedule(id: schedule.id) } catch {}
             status = "Could not log supplement."
             return nil
         }

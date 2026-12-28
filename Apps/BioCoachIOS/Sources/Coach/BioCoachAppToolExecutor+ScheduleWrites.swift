@@ -29,7 +29,12 @@ extension BioCoachAppToolExecutor {
         do {
             let saved = try await serializedPlanWrite {
                 try await planRepository.insert(block)
-                return try await linkCalendarEventOrRollback(for: block)
+                do {
+                    return try await linkCalendarEventOrRollback(for: block)
+                } catch {
+                    try await planRepository.delete(id: block.id)
+                    throw error
+                }
             }
             onDataChanged()
             return BYOKToolExecutionOutcome(

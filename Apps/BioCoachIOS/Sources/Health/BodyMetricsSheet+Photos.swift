@@ -4,12 +4,10 @@ import SwiftUI
 
 extension BodyMetricsSheet {
     var photoPickerSection: some View {
-        Section("Progress Photo (Stored Locally Only)") {
+        let pickerTitle = pendingPhotoData == nil ? "Attach Progress Photo" : "Change Progress Photo"
+        return Section("Progress Photo (Stored Locally Only)") {
             PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                Label(
-                    pendingPhotoData == nil ? "Attach Progress Photo" : "Change Progress Photo",
-                    systemImage: "camera.fill"
-                )
+                Label(pickerTitle, systemImage: "camera.fill")
             }
             if let pendingPhotoData, let preview = UIImage(data: pendingPhotoData) {
                 HStack {
@@ -21,6 +19,7 @@ extension BodyMetricsSheet {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Ready to save privately on device").font(.caption.weight(.semibold))
                         Button("Remove", role: .destructive) {
+                            photoLoadToken += 1
                             self.pendingPhotoData = nil
                             selectedPhotoItem = nil
                         }
@@ -77,28 +76,36 @@ extension BodyMetricsSheet {
     }
 
     func loadSelectedPhoto(_ item: PhotosPickerItem?) async {
+        photoLoadToken += 1
+        let expectedToken = photoLoadToken
         guard let item else { return }
         do {
-            if let data = try await item.loadTransferable(type: Data.self) {
+            if let data = try await item.loadTransferable(type: Data.self), photoLoadToken == expectedToken {
                 pendingPhotoData = data
             }
         } catch {
-            measurements.photoImportFailed()
+            if photoLoadToken == expectedToken {
+                measurements.photoImportFailed()
+            }
         }
     }
 
     func saveEntry() async {
         isSaving = true
+        saveError = nil
         defer { isSaving = false }
         let checkInID = UUID()
         let now = Date()
-        var photoIDs: [UUID] = []
-        if
-            let data = pendingPhotoData,
-            let savedID = await measurements.savePhoto(data, checkInID: checkInID, capturedAt: now)
-        {
-            photoIDs.append(savedID)
+        var stagedPhotoID: UUID?
+        if let data = pendingPhotoData {
+            guard let savedID = await measurements.savePhoto(data, checkInID: checkInID, capturedAt: now)
+            else {
+                saveError = measurements.status ?? "Photo could not be saved."
+                return
+            }
+            stagedPhotoID = savedID
         }
+        let photoIDs = stagedPhotoID.map { [$0] } ?? []
         let draft = MeasurementEntryDraft(
             id: checkInID,
             date: now,
@@ -110,7 +117,13 @@ extension BodyMetricsSheet {
             photoIDs: photoIDs,
             skippedPhoto: photoIDs.isEmpty
         )
-        await measurements.saveCheckIn(draft)
+        guard await measurements.saveCheckIn(draft) else {
+            if let stagedPhotoID {
+                await measurements.rollbackStagedPhoto(stagedPhotoID)
+            }
+            saveError = measurements.status ?? "Could not save measurements."
+            return
+        }
         onSaved(photoIDs.isEmpty ? "Body metrics saved." : "Body metrics & progress photo saved.")
         dismiss()
     }

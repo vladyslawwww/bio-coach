@@ -110,6 +110,11 @@ struct AdvancedWellnessDomainTests {
         let remaining = log.remainingMilligrams(at: fiveHoursLater, halfLifeHours: 5.0)
         #expect(abs(remaining - 100.0) < 0.01)
         #expect(log.remainingMilligrams(at: tenAM.addingTimeInterval(-60), halfLifeHours: 5.0) == 0)
+        let past36Hours = tenAM.addingTimeInterval(36 * 3600 + 1)
+        #expect(log.remainingMilligrams(at: past36Hours, halfLifeHours: 10.0) > 15.0)
+        #expect(throws: DomainValidationError.self) {
+            _ = try WaterRoutine(bottleAmountMillilitres: 750, dailyBottleGoal: Int.max / 10)
+        }
 
         let blankCustom = try CaffeineIntakeLog(
             milligrams: 80,
@@ -132,5 +137,81 @@ struct AdvancedWellnessDomainTests {
         #expect(namedCustom.customSourceLabel == "Yerba Mate")
         #expect(namedCustom.notes == "Afternoon")
         #expect(namedCustom.displaySourceName == "Yerba Mate")
+    }
+
+    @Test("Warmup ramp, micro plates, caffeine policy, routine load, and trial venue boundaries")
+    func boundaryValidationChecks() {
+        #expect(PlateCalculator.warmupRamp(workingLoadKg: 20, barWeightKg: 20).isEmpty)
+        let microLoad = PlateCalculator.calculate(
+            targetLoadKg: 20.002,
+            barWeightKg: 20,
+            availablePlatesKg: [0.001]
+        )
+        #expect(microLoad.platesPerSide == [PlateCount(weightKg: 0.001, countPerSide: 1)])
+        #expect(throws: DomainValidationError.self) {
+            _ = try CaffeinePolicy(dailyLimitMg: 0)
+        }
+        #expect(WorkoutRoutineExercise(exerciseName: "Pull-Up", defaultLoadKg: 0).defaultLoadKg == 0)
+        let venueA = TrainingVenueProfile(id: "home", name: "Home Gym")
+        let venueB = TrainingVenueProfile(id: "club", name: "Club Gym")
+        let venuePrefs = TrainingVenuePreferences(
+            venues: [venueA, venueB],
+            defaultVenueID: venueA.id,
+            explorationFrequencySessions: 3,
+            suggestsTrials: true
+        )
+        #expect(venuePrefs.optionalTrialVenue(afterCompletedSessions: 0) == nil)
+        let zeroFreqPrefs = TrainingVenuePreferences(
+            venues: [venueA, venueB],
+            defaultVenueID: venueA.id,
+            explorationFrequencySessions: 0,
+            suggestsTrials: true
+        )
+        #expect(zeroFreqPrefs.optionalTrialVenue(afterCompletedSessions: 3) == nil)
+    }
+
+    @Test("Supplement proposal detector triggers at exact 75% consistency and 60-minute shift boundaries")
+    func supplementProposalTriggersAtExact60MinuteShift() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let schedule = try SupplementSchedule(
+            name: "Creatine",
+            amount: "5",
+            unit: "g",
+            scheduledMinuteOfDay: 480
+        )
+        let base = try #require(cal.date(
+            bySettingHour: 23,
+            minute: 0,
+            second: 0,
+            of: Date(timeIntervalSince1970: 1_735_603_200)
+        ))
+        var logs = try [0, 1, 2].map { offset -> SupplementIntakeLog in
+            let day = try #require(cal.date(byAdding: .day, value: -offset, to: base))
+            let nineAM = try #require(cal.date(bySettingHour: 9, minute: 0, second: 0, of: day))
+            return try SupplementIntakeLog(
+                scheduleID: schedule.id,
+                scheduleName: schedule.name,
+                amount: schedule.amount,
+                unit: schedule.unit,
+                loggedAt: nineAM
+            )
+        }
+        let outlierDay = try #require(cal.date(byAdding: .day, value: -3, to: base))
+        let outlierTime = try #require(cal.date(bySettingHour: 14, minute: 0, second: 0, of: outlierDay))
+        try logs.append(SupplementIntakeLog(
+            scheduleID: schedule.id,
+            scheduleName: schedule.name,
+            amount: schedule.amount,
+            unit: schedule.unit,
+            loggedAt: outlierTime
+        ))
+        let proposal = try SupplementRoutineProposalDetector.proposal(
+            schedule: schedule,
+            logs: logs,
+            createdAt: base,
+            calendar: cal
+        )
+        #expect(proposal?.proposedSchedule.scheduledMinuteOfDay == 540)
     }
 }

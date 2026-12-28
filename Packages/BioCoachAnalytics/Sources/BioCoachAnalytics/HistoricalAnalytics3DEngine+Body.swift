@@ -8,37 +8,40 @@ extension HistoricalAnalytics3DEngine {
     ) -> HistoricalAnalyticsLensReport {
         let cutoff = range.cutoffDate(from: input.referenceDate, calendar: input.calendar)
         let fullTrend = computeWeightTrend(readings: input.measurements.selectedTrend(for: .weight))
-        let filteredTrend = fullTrend.filter { isOnOrAfter($0.date, cutoff: cutoff) }
+        let filteredTrend = fullTrend.filter { isInWindow($0.date, cutoff: cutoff, input: input) }
         let bodyFat = input.measurements.selectedTrend(for: .bodyFatPercent)
-            .filter { isOnOrAfter($0.recordedAt, cutoff: cutoff) }
+            .filter { isInWindow($0.recordedAt, cutoff: cutoff, input: input) }
         let waist = input.measurements.selectedTrend(for: .waist)
-            .filter { isOnOrAfter($0.recordedAt, cutoff: cutoff) }
+            .filter { isInWindow($0.recordedAt, cutoff: cutoff, input: input) }
+        let hip = input.measurements.selectedTrend(for: .hip)
+            .filter { isInWindow($0.recordedAt, cutoff: cutoff, input: input) }
 
         let sampledWeight = downsample(filteredTrend, maxCount: 10)
-        let bars = buildBodyBars(
+        let bars = buildBodyBars(BodyBarsInput(
             weights: sampledWeight,
             bodyFat: downsample(bodyFat, maxCount: 10),
             waist: downsample(waist, maxCount: 10),
+            hip: downsample(hip, maxCount: 10),
             calendar: input.calendar
-        )
-        let series = filteredTrend.map { point in
+        ))
+        let series = filteredTrend.map {
             AnalyticsSeriesPoint(
-                id: point.id,
-                date: point.date,
-                label: shortDateLabel(point.date, calendar: input.calendar),
-                primaryValue: point.scaleWeightKg,
-                secondaryValue: point.trendWeightKg
+                id: $0.id,
+                date: $0.date,
+                label: shortDateLabel($0.date, calendar: input.calendar),
+                primaryValue: $0.scaleWeightKg,
+                secondaryValue: $0.trendWeightKg
             )
         }
         return HistoricalAnalyticsLensReport(
             lens: .body,
             range: range,
             sceneTitle: "Body Composition & Trend Trajectory",
-            sceneSubtitle: "Scale Weight, EWMA Trend, Body Fat & Waist",
+            sceneSubtitle: "Scale Weight, EWMA Trend, Body Fat, Waist & Hip",
             xAxisLabel: "Check-In",
             yAxisLabel: "Relative Level",
             zAxisLabel: "Biometric",
-            rowLabels: ["Scale Weight", "Trend Weight", "Body Fat %", "Waist"],
+            rowLabels: ["Scale Weight", "Trend Weight", "Body Fat %", "Waist", "Hip"],
             columnLabels: sampledWeight.map { shortDateLabel($0.date, calendar: input.calendar) },
             bars: bars,
             scatterPoints: [],

@@ -42,8 +42,8 @@ struct Bio3DSceneView: UIViewRepresentable {
             lens: report.lens,
             range: report.range,
             mode: mode,
-            barCount: report.bars.count,
-            scatterCount: report.scatterPoints.count,
+            bars: report.bars,
+            scatterPoints: report.scatterPoints,
             selectedID: inspected?.id,
             isDark: isDark,
             reduceMotion: reduceMotion
@@ -87,8 +87,8 @@ struct Bio3DSceneView: UIViewRepresentable {
         let lens: AnalyticsLens
         let range: AnalyticsTimeRange
         let mode: Bio3DVisualMode
-        let barCount: Int
-        let scatterCount: Int
+        let bars: [SurfaceBarPoint]
+        let scatterPoints: [ScatterPoint3D]
         let selectedID: String?
         let isDark: Bool
         let reduceMotion: Bool

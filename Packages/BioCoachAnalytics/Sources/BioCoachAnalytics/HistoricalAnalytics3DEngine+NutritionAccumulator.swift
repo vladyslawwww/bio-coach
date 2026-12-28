@@ -20,25 +20,25 @@ extension HistoricalAnalytics3DEngine {
         var acc = NutritionDayAccumulator()
         let cal = input.calendar
         input.healthSnapshots
-            .filter { isOnOrAfter($0.day, cutoff: cutoff) }
+            .filter { isInWindow($0.day, cutoff: cutoff, input: input) }
             .forEach { snap in
                 acc.dates[snap.id] = cal.startOfDay(for: snap.day)
                 acc.nutrition[snap.id] = snap.nutrition ?? acc.nutrition[snap.id]
             }
         input.wellnessSnapshot.waterLogs
-            .filter { isOnOrAfter($0.loggedAt, cutoff: cutoff) }
+            .filter { isInWindow($0.loggedAt, cutoff: cutoff, input: input) }
             .forEach { log in
                 let id = acc.recordDay(log.loggedAt, calendar: cal)
                 acc.hydration[id, default: 0] += log.effectiveHydrationMillilitres
             }
         input.wellnessSnapshot.supplementLogs
-            .filter { isOnOrAfter($0.loggedAt, cutoff: cutoff) }
+            .filter { isInWindow($0.loggedAt, cutoff: cutoff, input: input) }
             .forEach { log in
                 let id = acc.recordDay(log.loggedAt, calendar: cal)
                 acc.supps[id, default: []].insert(log.scheduleID)
             }
         input.wellnessSnapshot.allCaffeineLogs
-            .filter { isOnOrAfter($0.loggedAt, cutoff: cutoff) }
+            .filter { isInWindow($0.loggedAt, cutoff: cutoff, input: input) }
             .forEach { log in
                 let id = acc.recordDay(log.loggedAt, calendar: cal)
                 acc.caffeine[id, default: 0] += log.milligrams

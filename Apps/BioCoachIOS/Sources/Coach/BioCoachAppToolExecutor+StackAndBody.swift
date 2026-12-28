@@ -7,13 +7,17 @@ extension BioCoachAppToolExecutor {
         let action = args["action"]?.stringValue?.lowercased() ?? "upsert"
         if action == "take_all_due" {
             let logged = await wellness.logAllDueSupplements()
+            let undo = logged.isEmpty
+                ? nil
+                : encodeUndoPayload(prefix: "delete_supplement_logs", value: logged.map(\.id))
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true), "logged_count": .number(Double(logged.count))]),
                 actionRecord: CoachToolActionRecord(
                     toolName: "manage_supplement_stack",
                     title: "Logged due stack",
                     detail: "\(logged.count) supplement\(logged.count == 1 ? "" : "s")",
-                    isMutation: !logged.isEmpty
+                    isMutation: !logged.isEmpty,
+                    undoPayload: undo
                 )
             )
         }
@@ -41,7 +45,8 @@ extension BioCoachAppToolExecutor {
                 toolName: "manage_supplement_stack",
                 title: "Removed supplement",
                 detail: target.name,
-                isMutation: true
+                isMutation: true,
+                undoPayload: encodeUndoPayload(prefix: "restore_stack_item", value: target)
             )
         )
     }
@@ -51,12 +56,12 @@ extension BioCoachAppToolExecutor {
         args: [String: BYOKJSONValue]
     ) async -> BYOKToolExecutionOutcome {
         let slot = args["timing_slot"]?.stringValue.flatMap(SupplementTimingSlot.init(rawValue:)) ?? .morning
-        let existingID = wellness.snapshot.allSupplements.first(where: {
+        let existing = wellness.snapshot.allSupplements.first {
             $0.name.caseInsensitiveCompare(name) == .orderedSame
-        })?.id ?? UUID()
+        }
         do {
             let schedule = try SupplementSchedule(
-                id: existingID,
+                id: existing?.id ?? UUID(),
                 name: name,
                 amount: args["amount"]?.stringValue ?? "1",
                 unit: args["unit"]?.stringValue ?? "serving",
@@ -67,13 +72,16 @@ extension BioCoachAppToolExecutor {
             guard await wellness.saveSupplementStackItem(schedule) else {
                 return errorOutcome(tool: "manage_supplement_stack", message: "Save failed")
             }
+            let undo = existing.map { encodeUndoPayload(prefix: "restore_stack_item", value: $0) }
+                ?? "delete_stack_item:\(schedule.id.uuidString)"
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true), "id": .string(schedule.id.uuidString)]),
                 actionRecord: CoachToolActionRecord(
                     toolName: "manage_supplement_stack",
                     title: "Saved to stack",
                     detail: "\(schedule.name) (\(slot.displayName))",
-                    isMutation: true
+                    isMutation: true,
+                    undoPayload: undo
                 )
             )
         } catch {

@@ -60,6 +60,28 @@ public protocol WellnessRoutineRepositoryProtocol: Sendable {
     func endPause(at date: Date) async throws
 }
 
+/// Process-wide per-file lock serializing read-modify-write transactions across actor instances.
+private final class WellnessFileLockRegistry:
+    // SAFETY: Mutable lock dictionary is synchronized by registryLock.
+    @unchecked Sendable
+{
+    static let shared = WellnessFileLockRegistry()
+    private let registryLock = NSLock()
+    private var locks: [String: NSRecursiveLock] = [:]
+
+    func lock(for file: URL) -> NSRecursiveLock {
+        let key = file.standardizedFileURL.path
+        registryLock.lock()
+        defer { registryLock.unlock() }
+        if let existing = locks[key] {
+            return existing
+        }
+        let created = NSRecursiveLock()
+        locks[key] = created
+        return created
+    }
+}
+
 /// An actor-backed routine archive. Passing `nil` as the file keeps state in memory for tests/previews.
 public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
     private let file: URL?
@@ -76,7 +98,15 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
     }
 
     public func snapshot() throws -> WellnessRoutineSnapshot {
-        try read()
+        try withFileLock { try read() }
+    }
+
+    func withFileLock<T>(_ body: () throws -> T) throws -> T {
+        guard let file else { return try body() }
+        let fileLock = WellnessFileLockRegistry.shared.lock(for: file)
+        fileLock.lock()
+        defer { fileLock.unlock() }
+        return try body()
     }
 
     func read() throws -> WellnessRoutineSnapshot {

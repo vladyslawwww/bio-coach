@@ -67,22 +67,26 @@ extension BioCoachAppToolExecutor {
             guard let target = wellness.snapshot.waterLogs.first(where: { $0.id == id }) else {
                 return false
             }
-            await wellness.deleteWaterLog(target)
-            return true
+            return await wellness.deleteWaterLog(target)
         case "delete_caffeine":
             return await wellness.deleteCaffeineLog(id: id)
+        case "delete_stack_item":
+            return await wellness.deleteSupplementStackItem(id: id)
         default: return false
         }
     }
 
     private func undoRestorePayload(kind: String, value: String) async -> Bool? {
+        if let wellnessResult = await undoWellnessOrExercisePayload(kind: kind, value: value) {
+            return wellnessResult
+        }
         switch kind {
-        case "restore_set": await undoRestoreEditedSet(base64: value)
-        case "restore_deleted_set": await undoRestoreDeletedSet(base64: value)
-        case "restore_style": await undoRestoreStyle(base64: value)
-        case "restore_plan": await undoRestorePlan(base64: value)
-        case "restore_deleted_plan": await undoRestoreDeletedPlan(base64: value)
-        default: nil
+        case "restore_set": return await undoRestoreEditedSet(base64: value)
+        case "restore_deleted_set": return await undoRestoreDeletedSet(base64: value)
+        case "restore_style": return await undoRestoreStyle(base64: value)
+        case "restore_plan": return await undoRestorePlan(base64: value)
+        case "restore_deleted_plan": return await undoRestoreDeletedPlan(base64: value)
+        default: return nil
         }
     }
 

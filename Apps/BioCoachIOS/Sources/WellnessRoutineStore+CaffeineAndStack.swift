@@ -26,8 +26,9 @@ extension WellnessRoutineStore {
         referenceDate: Date = Date(),
         calendar: Calendar = .current
     ) -> Int {
-        let dayStart = calendar.startOfDay(for: referenceDate)
-        let bedtime = calendar.date(byAdding: .hour, value: bedtimeHour, to: dayStart) ?? referenceDate
+        let clampedHour = min(max(bedtimeHour, 0), 23)
+        let bedtime = calendar.date(bySettingHour: clampedHour, minute: 0, second: 0, of: referenceDate)
+            ?? referenceDate
         let halfLife = snapshot.effectiveCaffeinePolicy.halfLifeHours
         let total = snapshot.allCaffeineLogs.reduce(0.0) {
             $0 + $1.remainingMilligrams(at: bedtime, halfLifeHours: halfLife)

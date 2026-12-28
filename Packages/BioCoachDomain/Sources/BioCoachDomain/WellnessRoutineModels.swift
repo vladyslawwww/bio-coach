@@ -29,8 +29,17 @@ public struct WaterRoutine: Codable, Equatable, Sendable {
             guard dailyBottleGoal > 0 else {
                 throw DomainValidationError.nonPositiveAmount(dailyBottleGoal)
             }
+            let product = bottleAmountMillilitres.multipliedReportingOverflow(by: dailyBottleGoal)
+            guard !product.overflow, product.partialValue > 0 else {
+                throw DomainValidationError.outOfRange(
+                    field: "dailyBottleGoal",
+                    value: dailyBottleGoal,
+                    min: 1,
+                    max: 20
+                )
+            }
             resolvedBottles = dailyBottleGoal
-            resolvedGoalMl = dailyGoalMillilitres ?? (bottleAmountMillilitres * dailyBottleGoal)
+            resolvedGoalMl = dailyGoalMillilitres ?? product.partialValue
         } else {
             resolvedGoalMl = dailyGoalMillilitres ?? Self.defaultDailyGoalMillilitres
             resolvedBottles = max(

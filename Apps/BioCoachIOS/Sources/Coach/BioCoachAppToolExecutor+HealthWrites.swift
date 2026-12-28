@@ -34,7 +34,9 @@ extension BioCoachAppToolExecutor {
         if let tagArray = args["tags"]?.arrayValue {
             health.draft.tags = tagArray.compactMap(\.stringValue)
         }
-        await health.saveCheckIn()
+        guard await health.saveCheckIn() else {
+            return errorOutcome(tool: "log_check_in", message: "Could not save check-in")
+        }
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true)]),
             actionRecord: CoachToolActionRecord(
@@ -49,28 +51,31 @@ extension BioCoachAppToolExecutor {
     private func toolLogWellness(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
         let kind = args["type"]?.stringValue?.lowercased() ?? "water"
         if kind == "supplement" {
-            let name = args["supplement_name"]?.stringValue
-            guard let log = await wellness.logQuickSupplement(name: name, at: Date()) else {
-                return errorOutcome(
-                    tool: "log_wellness",
-                    message: wellness.status ?? "Could not log supplement"
-                )
-            }
-            return BYOKToolExecutionOutcome(
-                output: .object(["ok": .bool(true), "supplement": .string(log.scheduleName)]),
-                actionRecord: CoachToolActionRecord(
-                    toolName: "log_wellness",
-                    title: "Logged supplement",
-                    detail: log.scheduleName,
-                    isMutation: true
-                )
-            )
+            return await logWellnessSupplement(args)
         }
+        return await logWellnessBeverage(args)
+    }
+
+    private func logWellnessSupplement(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
+        let name = args["supplement_name"]?.stringValue
+        guard let log = await wellness.logQuickSupplement(name: name, at: Date()) else {
+            return errorOutcome(tool: "log_wellness", message: wellness.status ?? "Could not log supplement")
+        }
+        return BYOKToolExecutionOutcome(
+            output: .object(["ok": .bool(true), "supplement": .string(log.scheduleName)]),
+            actionRecord: CoachToolActionRecord(
+                toolName: "log_wellness",
+                title: "Logged supplement",
+                detail: log.scheduleName,
+                isMutation: true
+            )
+        )
+    }
+
+    private func logWellnessBeverage(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
         let beverage = args["beverage_kind"]?.stringValue.flatMap(BeverageKind.init(rawValue:)) ?? .water
-        let rawAmount: Int = if let bottles = args["bottles"]?.intValue, bottles > 0 {
-            bottles * wellness.todayBottleSizeMl
-        } else {
-            max(50, min(args["amount_ml"]?.intValue ?? wellness.todayBottleSizeMl, 4000))
+        guard let rawAmount = resolveBeverageMillilitres(args) else {
+            return errorOutcome(tool: "log_wellness", message: "Beverage bottles/amount out of valid range")
         }
         guard let log = await wellness.logBeverage(amountMillilitres: rawAmount, kind: beverage, at: Date())
         else {
@@ -90,6 +95,20 @@ extension BioCoachAppToolExecutor {
                 undoPayload: "delete_water:\(log.id.uuidString)"
             )
         )
+    }
+
+    private func resolveBeverageMillilitres(_ args: [String: BYOKJSONValue]) -> Int? {
+        if let bottleVal = args["bottles"] {
+            guard let bottles = bottleVal.intValue, (1 ... 20).contains(bottles) else { return nil }
+            let product = bottles.multipliedReportingOverflow(by: wellness.todayBottleSizeMl)
+            guard !product.overflow, (50 ... 10000).contains(product.partialValue) else { return nil }
+            return product.partialValue
+        }
+        if let amountVal = args["amount_ml"] {
+            guard let amount = amountVal.intValue, (50 ... 10000).contains(amount) else { return nil }
+            return amount
+        }
+        return wellness.todayBottleSizeMl
     }
 
     private func toolSaveMemory(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {

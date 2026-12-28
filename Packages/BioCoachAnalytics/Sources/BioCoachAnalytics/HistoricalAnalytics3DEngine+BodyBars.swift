@@ -2,6 +2,14 @@ import BioCoachDomain
 import Foundation
 
 extension HistoricalAnalytics3DEngine {
+    struct BodyBarsInput {
+        let weights: [WeightTrendPoint]
+        let bodyFat: [BodyMeasurementReading]
+        let waist: [BodyMeasurementReading]
+        let hip: [BodyMeasurementReading]
+        let calendar: Calendar
+    }
+
     private struct MeasurementRowSpec {
         let rowIndex: Int
         let label: String
@@ -9,22 +17,22 @@ extension HistoricalAnalytics3DEngine {
         let pillarTag: String
     }
 
-    static func buildBodyBars(
-        weights: [WeightTrendPoint],
-        bodyFat: [BodyMeasurementReading],
-        waist: [BodyMeasurementReading],
-        calendar: Calendar
-    ) -> [SurfaceBarPoint] {
-        var bars = buildWeightBars(weights: weights, calendar: calendar)
+    static func buildBodyBars(_ data: BodyBarsInput) -> [SurfaceBarPoint] {
+        var bars = buildWeightBars(weights: data.weights, calendar: data.calendar)
         bars += buildMeasurementRow(
-            readings: bodyFat,
+            readings: data.bodyFat,
             spec: MeasurementRowSpec(rowIndex: 2, label: "Body Fat %", unit: "%", pillarTag: "physique"),
-            calendar: calendar
+            calendar: data.calendar
         )
         bars += buildMeasurementRow(
-            readings: waist,
+            readings: data.waist,
             spec: MeasurementRowSpec(rowIndex: 3, label: "Waist", unit: "cm", pillarTag: "consistency"),
-            calendar: calendar
+            calendar: data.calendar
+        )
+        bars += buildMeasurementRow(
+            readings: data.hip,
+            spec: MeasurementRowSpec(rowIndex: 4, label: "Hip", unit: "cm", pillarTag: "readiness"),
+            calendar: data.calendar
         )
         return bars
     }

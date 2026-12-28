@@ -15,6 +15,8 @@ struct BodyMetricsSheet: View {
     @State var hipText = ""
     @State var selectedPhotoItem: PhotosPickerItem?
     @State var pendingPhotoData: Data?
+    @State var photoLoadToken = 0
+    @State var saveError: String?
     @State var isSaving = false
 
     private var trendPoints: [WeightTrendPoint] {
@@ -45,6 +47,13 @@ struct BodyMetricsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let saveError {
+                    Section {
+                        Text(saveError)
+                            .font(.caption)
+                            .foregroundStyle(BioColor.physique)
+                    }
+                }
                 if let latest = trendPoints.last {
                     Section("Smoothed Trend Weight") {
                         HStack {

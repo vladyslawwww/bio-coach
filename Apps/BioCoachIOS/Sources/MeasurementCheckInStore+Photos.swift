@@ -30,14 +30,25 @@ extension MeasurementCheckInStore {
 
     func deletePhoto(_ id: UUID, checkInID: UUID) async {
         do {
-            try await photoStore.delete(id)
             try await repository.removePhoto(id, from: checkInID)
+            do {
+                try await photoStore.delete(id)
+            } catch {
+                // Metadata link is already removed so the gallery stays consistent.
+            }
             photoImages[id] = nil
             await refresh()
             status = "Photo deleted from this device."
         } catch {
             status = "Photo could not be deleted."
         }
+    }
+
+    func rollbackStagedPhoto(_ id: UUID) async {
+        do {
+            try await photoStore.delete(id)
+        } catch {}
+        photoImages[id] = nil
     }
 
     func photoImportFailed() {

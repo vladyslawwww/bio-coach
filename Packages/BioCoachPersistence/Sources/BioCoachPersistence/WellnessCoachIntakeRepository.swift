@@ -19,27 +19,29 @@ public struct CoachWellnessLogResult: Equatable, Sendable {
 
 public extension WellnessRoutineRepository {
     func logScheduledSupplement(id: UUID, at date: Date) throws -> SupplementIntakeLog {
-        let current = try read()
-        guard let schedule = current.allSupplements.first(where: { $0.id == id }) else {
-            throw DomainValidationError.supplementScheduleNotConfigured
+        try withFileLock {
+            let current = try read()
+            guard let schedule = current.allSupplements.first(where: { $0.id == id }) else {
+                throw DomainValidationError.supplementScheduleNotConfigured
+            }
+            let log = try SupplementIntakeLog(
+                scheduleID: schedule.id,
+                scheduleName: schedule.name,
+                amount: schedule.amount,
+                unit: schedule.unit,
+                loggedAt: date
+            )
+            try write(WellnessRoutineSnapshot(
+                waterRoutine: current.waterRoutine,
+                activeSupplementSchedule: current.activeSupplementSchedule,
+                pendingProposal: current.pendingProposal,
+                waterLogs: current.waterLogs,
+                supplementLogs: current.supplementLogs + [log],
+                pendingPauseProposal: current.pendingPauseProposal,
+                routinePause: current.routinePause
+            ))
+            return log
         }
-        let log = try SupplementIntakeLog(
-            scheduleID: schedule.id,
-            scheduleName: schedule.name,
-            amount: schedule.amount,
-            unit: schedule.unit,
-            loggedAt: date
-        )
-        try write(WellnessRoutineSnapshot(
-            waterRoutine: current.waterRoutine,
-            activeSupplementSchedule: current.activeSupplementSchedule,
-            pendingProposal: current.pendingProposal,
-            waterLogs: current.waterLogs,
-            supplementLogs: current.supplementLogs + [log],
-            pendingPauseProposal: current.pendingPauseProposal,
-            routinePause: current.routinePause
-        ))
-        return log
     }
 
     func logCoachReportedIntake(
@@ -49,47 +51,51 @@ public extension WellnessRoutineRepository {
         supplementScheduleID: UUID?,
         at date: Date
     ) throws -> CoachWellnessLogResult {
-        let current = try read()
-        let receipts = current.coachMessageReceipts ?? []
-        if let receipt = receipts.first(where: { $0.messageID == messageID }) {
-            let waterLogs = current.waterLogs.filter { receipt.waterLogIDs.contains($0.id) }
-            let supplementLogs = current.supplementLogs.filter { receipt.supplementLogIDs.contains($0.id) }
+        try withFileLock {
+            let current = try read()
+            let receipts = current.coachMessageReceipts ?? []
+            if let receipt = receipts.first(where: { $0.messageID == messageID }) {
+                let waterLogs = current.waterLogs.filter { receipt.waterLogIDs.contains($0.id) }
+                let supplementLogs = current.supplementLogs
+                    .filter { receipt.supplementLogIDs.contains($0.id) }
+                return CoachWellnessLogResult(
+                    waterLogs: waterLogs,
+                    supplementLogs: supplementLogs,
+                    wasAlreadyProcessed: true
+                )
+            }
+            guard waterBottleCount >= 0
+            else { throw DomainValidationError.nonPositiveAmount(waterBottleCount) }
+            let waterLogs = try makeWaterLogs(
+                count: waterBottleCount,
+                customAmount: customWaterAmountMillilitres,
+                routine: current.waterRoutine,
+                at: date
+            )
+            let supplementLogs = try makeSupplementLogs(id: supplementScheduleID, snapshot: current, at: date)
+            guard !waterLogs.isEmpty || !supplementLogs.isEmpty else {
+                return CoachWellnessLogResult(waterLogs: [], supplementLogs: [], wasAlreadyProcessed: false)
+            }
+            try write(WellnessRoutineSnapshot(
+                waterRoutine: current.waterRoutine,
+                activeSupplementSchedule: current.activeSupplementSchedule,
+                pendingProposal: current.pendingProposal,
+                waterLogs: current.waterLogs + waterLogs,
+                supplementLogs: current.supplementLogs + supplementLogs,
+                pendingPauseProposal: current.pendingPauseProposal,
+                routinePause: current.routinePause,
+                coachMessageReceipts: receipts + [WellnessCoachMessageReceipt(
+                    messageID: messageID,
+                    waterLogIDs: waterLogs.map(\.id),
+                    supplementLogIDs: supplementLogs.map(\.id)
+                )]
+            ))
             return CoachWellnessLogResult(
                 waterLogs: waterLogs,
                 supplementLogs: supplementLogs,
-                wasAlreadyProcessed: true
+                wasAlreadyProcessed: false
             )
         }
-        guard waterBottleCount >= 0 else { throw DomainValidationError.nonPositiveAmount(waterBottleCount) }
-        let waterLogs = try makeWaterLogs(
-            count: waterBottleCount,
-            customAmount: customWaterAmountMillilitres,
-            routine: current.waterRoutine,
-            at: date
-        )
-        let supplementLogs = try makeSupplementLogs(id: supplementScheduleID, snapshot: current, at: date)
-        guard !waterLogs.isEmpty || !supplementLogs.isEmpty else {
-            return CoachWellnessLogResult(waterLogs: [], supplementLogs: [], wasAlreadyProcessed: false)
-        }
-        try write(WellnessRoutineSnapshot(
-            waterRoutine: current.waterRoutine,
-            activeSupplementSchedule: current.activeSupplementSchedule,
-            pendingProposal: current.pendingProposal,
-            waterLogs: current.waterLogs + waterLogs,
-            supplementLogs: current.supplementLogs + supplementLogs,
-            pendingPauseProposal: current.pendingPauseProposal,
-            routinePause: current.routinePause,
-            coachMessageReceipts: receipts + [WellnessCoachMessageReceipt(
-                messageID: messageID,
-                waterLogIDs: waterLogs.map(\.id),
-                supplementLogIDs: supplementLogs.map(\.id)
-            )]
-        ))
-        return CoachWellnessLogResult(
-            waterLogs: waterLogs,
-            supplementLogs: supplementLogs,
-            wasAlreadyProcessed: false
-        )
     }
 
     private func makeWaterLogs(

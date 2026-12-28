@@ -78,7 +78,8 @@ final class HealthStore {
     }
 
     /// Number of retained imported records for a source (not manual check-ins).
-    func saveCheckIn() async {
+    @discardableResult
+    func saveCheckIn() async -> Bool {
         let manualRecord = draft.makeManualSnapshot(id: currentDayId, day: currentDayStart)
         do {
             try await repository.upsert(manualRecord)
@@ -88,8 +89,10 @@ final class HealthStore {
             isDeleted = false
             rebuildSnapshots()
             syncDraftFromPersistedManual()
+            return true
         } catch {
             bannerMessage = "Failed to save check-in."
+            return false
         }
     }
 

@@ -132,12 +132,13 @@ public struct CaffeineIntakeLog: Identifiable, Codable, Equatable, Sendable {
         self.notes = trimmedNotes?.isEmpty == true ? nil : trimmedNotes
     }
 
-    /// Deterministic exponential half-life decay estimate of active caffeine at `targetDate`.
+    /// Deterministic continuous exponential half-life decay estimate of active caffeine at `targetDate`.
     public func remainingMilligrams(at targetDate: Date, halfLifeHours: Double = 5.0) -> Double {
         let elapsedSeconds = targetDate.timeIntervalSince(loggedAt)
-        guard elapsedSeconds >= 0, elapsedSeconds <= 36 * 3600 else { return 0 }
+        guard elapsedSeconds >= 0 else { return 0 }
         let safeHalfLife = max(1.0, halfLifeHours)
         let hours = elapsedSeconds / 3600.0
-        return Double(milligrams) * pow(0.5, hours / safeHalfLife)
+        let remaining = Double(milligrams) * pow(0.5, hours / safeHalfLife)
+        return remaining < 1e-6 ? 0 : remaining
     }
 }

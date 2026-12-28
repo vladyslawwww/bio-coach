@@ -1,34 +1,41 @@
 import BioCoachDomain
+import BioCoachPersistence
 import Foundation
 
+struct ExerciseRemovalResult {
+    let succeeded: Bool
+    let removedRecords: [DeletedDirectSetRecord]
+}
+
 extension FitNotesWorkoutStore {
+    @discardableResult
     func removeExerciseGroup(
         _ group: FitNotesExerciseGroup,
+        on date: Date? = nil,
         in trainingStore: TrainingSessionStore,
         onWorkoutSaved: @escaping () -> Void
-    ) async {
-        let key = dayKey(for: selectedDate)
+    ) async -> ExerciseRemovalResult {
+        let targetDate = date ?? selectedDate
+        let targets = group.entries.map { (sessionID: $0.sessionID, setID: $0.loggedSet.id) }
+        let removed: [DeletedDirectSetRecord]
+        do {
+            removed = targets.isEmpty
+                ? []
+                : try await trainingStore.coordinator.deleteDirectSets(targets)
+        } catch {
+            statusNotice = "Could not remove sets for \(group.exerciseName)."
+            return ExerciseRemovalResult(succeeded: false, removedRecords: [])
+        }
+        let key = dayKey(for: targetDate)
         queuedByDay[key]?.removeAll { matchesQueuedExercise($0, group: group) }
-        var deletedCount = 0
-        for entry in group.entries {
-            do {
-                try await trainingStore.coordinator.deleteDirectSet(
-                    sessionID: entry.sessionID,
-                    setID: entry.loggedSet.id
-                )
-                deletedCount += 1
-            } catch {
-                statusNotice = "Could not remove all sets for \(group.exerciseName)."
-                return
-            }
-        }
-        if deletedCount > 0 {
+        if !removed.isEmpty {
             onWorkoutSaved()
-            let suffix = deletedCount == 1 ? "" : "s"
-            statusNotice = "Removed \(group.exerciseName) (\(deletedCount) set\(suffix))."
+            let suffix = removed.count == 1 ? "" : "s"
+            statusNotice = "Removed \(group.exerciseName) (\(removed.count) set\(suffix))."
         } else {
-            statusNotice = "Removed \(group.exerciseName) from today's workout."
+            statusNotice = "Removed \(group.exerciseName) from workout."
         }
+        return ExerciseRemovalResult(succeeded: true, removedRecords: removed)
     }
 
     private func matchesQueuedExercise(

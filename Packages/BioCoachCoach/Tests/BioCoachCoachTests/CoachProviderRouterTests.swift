@@ -335,3 +335,40 @@ struct CoachProviderRouterTests {
         #expect(try await store.authorization(for: .byokGemini) == nil)
     }
 }
+
+@Suite("Coach provider routing boundaries")
+struct CoachProviderRouterBoundaryTests {
+    @Test("Zero estimated request cost is permitted by authorization")
+    func zeroEstimatedCostIsAuthorized() async {
+        let request = CoachingBriefRequest(
+            scores: CoachPillarScores(
+                physique: 40,
+                longevity: 50,
+                strength: 60,
+                consistency: 70,
+                readiness: 80
+            ),
+            findings: [],
+            gymROI: nil,
+            userGoalNote: ""
+        )
+        let provider = RouterTestProvider(backendKind: .byokGemini, shouldFail: false)
+        let outcome = await CoachProviderRouter().generateDailyBrief(
+            request: request,
+            selected: provider,
+            alternatives: [],
+            policy: CoachRoutingPolicy(
+                estimatedMaximumCost: 0,
+                authorizations: [
+                    CoachProviderAuthorization(
+                        backendKind: .byokGemini,
+                        allowedCategories: [.scoreBands],
+                        maximumRequestCost: 0,
+                        approvedAsFallback: false
+                    ),
+                ]
+            )
+        )
+        #expect(outcome.backendKind == .byokGemini)
+    }
+}

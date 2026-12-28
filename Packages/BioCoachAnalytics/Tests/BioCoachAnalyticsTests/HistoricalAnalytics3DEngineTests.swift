@@ -108,8 +108,16 @@ struct HistoricalAnalytics3DEngineTests {
         #expect(emptyRecovery.summaryInsight.contains("Sync Apple Health"))
 
         let nutrition = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
+        #expect(nutrition.kpis[0].value == "550 mL")
         #expect(nutrition.bars.contains { $0.rowLabel == "Hydration" && $0.detail.contains("550") })
         #expect(nutrition.bars.contains { $0.rowLabel == "Caffeine" && $0.detail.contains("130") })
+
+        let record = try ExerciseSessionRecord(
+            sessionID: UUID(),
+            date: Self.fixedNow,
+            sets: [Self.makeSet("Bench Press", 80, 8, 1), Self.makeSet("Bench Press", 80, 6, 0)]
+        )
+        #expect(record.totalReps == 14)
     }
 
     private static func makeWellnessFixture(day: Date) throws -> WellnessRoutineSnapshot {

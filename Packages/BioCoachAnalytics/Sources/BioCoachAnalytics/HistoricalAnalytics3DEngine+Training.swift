@@ -8,7 +8,7 @@ extension HistoricalAnalytics3DEngine {
     ) -> HistoricalAnalyticsLensReport {
         let cutoff = range.cutoffDate(from: input.referenceDate, calendar: input.calendar)
         let filtered = input.workouts
-            .filter { isOnOrAfter($0.startedAt, cutoff: cutoff) }
+            .filter { isInWindow($0.startedAt, cutoff: cutoff, input: input) }
             .sorted { $0.startedAt < $1.startedAt }
 
         let useDailyBuckets = range == .week

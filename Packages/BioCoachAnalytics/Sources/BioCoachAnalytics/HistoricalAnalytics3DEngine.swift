@@ -47,7 +47,12 @@ public enum HistoricalAnalytics3DEngine {
         alpha: Double = 0.18
     ) -> [WeightTrendPoint] {
         let clampedAlpha = min(max(alpha, 0.05), 0.95)
-        let sorted = readings.sorted { $0.recordedAt < $1.recordedAt }
+        let sorted = readings.sorted {
+            if $0.recordedAt != $1.recordedAt {
+                return $0.recordedAt < $1.recordedAt
+            }
+            return $0.id.uuidString < $1.id.uuidString
+        }
         var result: [WeightTrendPoint] = []
         var runningTrend: Double?
         for reading in sorted {
@@ -67,8 +72,12 @@ public enum HistoricalAnalytics3DEngine {
         return result
     }
 
-    static func isOnOrAfter(_ date: Date, cutoff: Date?) -> Bool {
-        cutoff.map { date >= $0 } ?? true
+    static func isInWindow(_ date: Date, cutoff: Date?, input: Input) -> Bool {
+        let startOfToday = input.calendar.startOfDay(for: input.referenceDate)
+        let upperExclusive = input.calendar.date(byAdding: .day, value: 1, to: startOfToday)
+            ?? input.referenceDate.addingTimeInterval(86400)
+        guard date < upperExclusive else { return false }
+        return cutoff.map { date >= $0 } ?? true
     }
 
     static func makeSurfaceBar(

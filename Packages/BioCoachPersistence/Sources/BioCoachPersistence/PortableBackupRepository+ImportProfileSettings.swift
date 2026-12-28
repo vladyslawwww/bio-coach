@@ -16,6 +16,8 @@ extension PortableBackupRepository {
             try await trainingPlan.save(copy(imported, venuePreferences: currentPreferences))
         case "water-routine":
             try await wellness.saveWaterRoutine(decode(record, as: WaterRoutine.self))
+        case "caffeine-policy":
+            try await wellness.saveCaffeinePolicy(decode(record, as: CaffeinePolicy.self))
         case "coach-preferences":
             let snapshot = try decode(record, as: CoachPreferenceSnapshot.self)
             guard snapshot.revision == record.revision else { throw PortableBackupError.invalidRecord }
@@ -74,7 +76,7 @@ extension PortableBackupRepository {
         guard record.id == "supplement-schedule:\(schedule.id.uuidString)" else {
             throw PortableBackupError.invalidRecord
         }
-        try await wellness.saveSupplementSchedule(schedule)
+        try await wellness.saveSupplementStackItem(schedule)
     }
 
     func applyPreference(_ record: PortableBackup.Record) async throws {

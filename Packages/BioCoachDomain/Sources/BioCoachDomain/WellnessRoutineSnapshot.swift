@@ -39,13 +39,16 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
         caffeinePolicy ?? .defaultPolicy
     }
 
-    /// Unified sorted view of all configured supplements, merging legacy single schedule and multi-stack.
+    /// Unified sorted view of all configured supplements with one authoritative schedule per ID.
     public var allSupplements: [SupplementSchedule] {
-        var merged = supplementStack ?? []
-        if let active = activeSupplementSchedule, !merged.contains(where: { $0.id == active.id }) {
-            merged.append(active)
+        var byID: [UUID: SupplementSchedule] = [:]
+        for item in supplementStack ?? [] {
+            byID[item.id] = item
         }
-        return merged.sorted {
+        if let active = activeSupplementSchedule {
+            byID[active.id] = active
+        }
+        return byID.values.sorted {
             if $0.timingSlot.sortOrder != $1.timingSlot.sortOrder {
                 return $0.timingSlot.sortOrder < $1.timingSlot.sortOrder
             }

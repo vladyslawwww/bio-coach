@@ -3,7 +3,8 @@ import BioCoachPersistence
 import Foundation
 
 extension MeasurementCheckInStore {
-    func saveCheckIn(_ draft: MeasurementEntryDraft) async {
+    @discardableResult
+    func saveCheckIn(_ draft: MeasurementEntryDraft) async -> Bool {
         do {
             var readings: [BodyMeasurementReading] = []
             for (kind, value) in [
@@ -42,8 +43,10 @@ extension MeasurementCheckInStore {
             ))
             await refresh()
             status = "Measurements saved."
+            return true
         } catch {
             status = "Check the measurement values and try again."
+            return false
         }
     }
 }

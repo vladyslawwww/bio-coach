@@ -30,18 +30,30 @@ extension HistoricalAnalytics3DEngine {
     }
 
     static func buildTrainingScatter(sessions: [WorkoutSession]) -> [ScatterPoint3D] {
-        let workingSets = sessions.flatMap { $0.sets.filter { !$0.isWarmup && $0.loadKg > 0 } }
-        let sample = downsample(workingSets, maxCount: 36)
-        let maxLoad = max(1.0, sample.map(\.loadKg).max() ?? 1.0)
-        let maxReps = max(1.0, Double(sample.map(\.reps).max() ?? 1))
-        let maxE1RM = max(1.0, sample.map(\.estimatedOneRepMaxKg).max() ?? 1.0)
-        return sample.map { set in
+        let timedSets: [(date: Date, set: ExerciseSetLog)] = sessions
+            .sorted { $0.startedAt < $1.startedAt }
+            .flatMap { session in
+                session.sets.filter { !$0.isWarmup && $0.loadKg > 0 }.map { (session.startedAt, $0) }
+            }
+        let sample = downsample(timedSets, maxCount: 36)
+        guard
+            let firstTime = sample.first?.date.timeIntervalSince1970,
+            let lastTime = sample.last?.date.timeIntervalSince1970
+        else { return [] }
+        let timeSpan = max(1.0, lastTime - firstTime)
+        let maxLoad = max(1.0, sample.map(\.set.loadKg).max() ?? 1.0)
+        let maxE1RM = max(1.0, sample.map(\.set.estimatedOneRepMaxKg).max() ?? 1.0)
+        return sample.map { entry in
+            let set = entry.set
             let e1rm = set.estimatedOneRepMaxKg
+            let timeNorm = lastTime > firstTime
+                ? (entry.date.timeIntervalSince1970 - firstTime) / timeSpan
+                : 0.5
             return ScatterPoint3D(
                 id: set.id.uuidString,
-                axisX: set.loadKg / maxLoad,
+                axisX: timeNorm,
                 axisY: e1rm / maxE1RM,
-                axisZ: Double(set.reps) / maxReps,
+                axisZ: set.loadKg / maxLoad,
                 headline: set.exerciseName,
                 detail: String(
                     format: "%.1f kg x %d (RIR %d) · e1RM %.1f kg",

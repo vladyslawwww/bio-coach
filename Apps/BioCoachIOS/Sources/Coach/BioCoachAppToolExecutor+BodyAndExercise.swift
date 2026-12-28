@@ -22,7 +22,9 @@ extension BioCoachAppToolExecutor {
         if let fat = args["fat_g"]?.doubleValue {
             health.draft.fatText = String(format: "%.0f", max(0, fat))
         }
-        await health.saveCheckIn()
+        guard await health.saveCheckIn() else {
+            return errorOutcome(tool: "log_nutrition", message: "Could not save nutrition")
+        }
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true)]),
             actionRecord: CoachToolActionRecord(
@@ -38,24 +40,42 @@ extension BioCoachAppToolExecutor {
         guard let exerciseName = args["exercise"]?.stringValue, !exerciseName.isEmpty else {
             return errorOutcome(tool: "remove_exercise", message: "Exercise name is required")
         }
-        let targetDate = parseDay(args["date"]?.stringValue) ?? fitNotes.selectedDate
+        let targetDate: Date
+        if let rawDate = args["date"]?.stringValue, !rawDate.isEmpty {
+            guard let parsed = parseDay(rawDate) else {
+                return errorOutcome(tool: "remove_exercise", message: "Invalid date format; use YYYY-MM-DD")
+            }
+            targetDate = parsed
+        } else {
+            targetDate = fitNotes.selectedDate
+        }
         let groups = fitNotes.dayGroups(for: targetDate, history: trainingStore.state.history)
         guard let group = groups.first(where: {
             $0.exerciseName.caseInsensitiveCompare(exerciseName) == .orderedSame
         }) else {
             return errorOutcome(tool: "remove_exercise", message: "Exercise not found on that day")
         }
-        let previousDate = fitNotes.selectedDate
-        fitNotes.selectedDate = targetDate
-        await fitNotes.removeExerciseGroup(group, in: trainingStore, onWorkoutSaved: onDataChanged)
-        fitNotes.selectedDate = previousDate
+        let result = await fitNotes.removeExerciseGroup(
+            group,
+            on: targetDate,
+            in: trainingStore,
+            onWorkoutSaved: onDataChanged
+        )
+        guard result.succeeded else {
+            return errorOutcome(tool: "remove_exercise", message: "Could not remove exercise sets")
+        }
+        let undo = result.removedRecords.isEmpty
+            ? nil
+            : encodeUndoPayload(prefix: "restore_deleted_exercise", value: result.removedRecords)
+        let count = result.removedRecords.count
         return BYOKToolExecutionOutcome(
-            output: .object(["ok": .bool(true), "removed_sets": .number(Double(group.entries.count))]),
+            output: .object(["ok": .bool(true), "removed_sets": .number(Double(count))]),
             actionRecord: CoachToolActionRecord(
                 toolName: "remove_exercise",
                 title: "Removed \(group.exerciseName)",
-                detail: "\(group.entries.count) set\(group.entries.count == 1 ? "" : "s") removed",
-                isMutation: true
+                detail: "\(count) set\(count == 1 ? "" : "s") removed",
+                isMutation: true,
+                undoPayload: undo
             )
         )
     }
@@ -82,7 +102,9 @@ extension BioCoachAppToolExecutor {
             photoIDs: [],
             skippedPhoto: true
         )
-        await measurements.saveCheckIn(entry)
+        guard await measurements.saveCheckIn(entry) else {
+            return errorOutcome(tool: "log_body_weight", message: "Could not save body metrics")
+        }
         let summary = kg.map { String(format: "%.1f kg", $0) }
             ?? bf.map { String(format: "%.1f%% BF", $0) }
             ?? waist.map { String(format: "%.1f cm waist", $0) }

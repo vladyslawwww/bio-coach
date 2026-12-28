@@ -2,64 +2,49 @@ import BioCoachAnalytics
 import SwiftUI
 
 extension AnalyticsExplorerView {
-    var stageCard: some View {
-        BioSurfaceCard(tint: lensAccent) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(report.sceneTitle).font(.headline)
-                    Text(report.sceneSubtitle).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                if visualMode != .chart2D {
-                    Button { resetToken += 1 } label: {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.caption.weight(.bold))
-                            .padding(8)
-                            .background(BioColor.surfaceSunken, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Reset 3D camera")
-                }
-            }
-            stageContent
-        }
-    }
-
     @ViewBuilder
-    private var stageContent: some View {
+    var stageContent: some View {
         if visualMode == .chart2D {
             detailChart2DCard
         } else if report.isEmpty {
             emptyStage
         } else {
-            ZStack(alignment: .topLeading) {
-                Bio3DSceneView(
-                    report: report,
-                    mode: visualMode,
-                    inspected: $inspected,
-                    resetToken: resetToken,
-                    isDark: colorScheme == .dark,
-                    reduceMotion: reduceMotion || sensorySafe
-                )
-                .frame(height: 300)
-                .clipShape(.rect(cornerRadius: BioRadius.button))
-                .accessibilityIdentifier(AccessibilityID.analytics3DViewport)
-
-                if let inspected {
-                    inspectedPill(inspected).padding(10)
-                } else if !dynamicTypeSize.isAccessibilitySize {
-                    Text("Drag to orbit · Pinch to zoom · Tap a data point")
-                        .font(.caption2.weight(.medium))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .padding(10)
-                        .allowsHitTesting(false)
-                }
-            }
+            sceneViewport
             rowLegendStrip
             dataPointList
         }
+    }
+
+    private var sceneViewport: some View {
+        ZStack(alignment: .topLeading) {
+            Bio3DSceneView(
+                report: report,
+                mode: visualMode,
+                inspected: $inspected,
+                resetToken: resetToken,
+                isDark: colorScheme == .dark,
+                reduceMotion: reduceMotion || sensorySafe
+            )
+            .frame(height: 300)
+            .clipShape(.rect(cornerRadius: BioRadius.button))
+            .accessibilityIdentifier(AccessibilityID.analytics3DViewport)
+
+            if let inspected {
+                inspectedPill(inspected).padding(10)
+            } else if !dynamicTypeSize.isAccessibilitySize {
+                orbitHint
+            }
+        }
+    }
+
+    private var orbitHint: some View {
+        Text("Drag to orbit · Pinch to zoom · Tap a data point")
+            .font(.caption2.weight(.medium))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(.ultraThinMaterial, in: Capsule())
+            .padding(10)
+            .allowsHitTesting(false)
     }
 
     private func inspectedPill(_ point: Bio3DInspectedPoint) -> some View {
@@ -150,29 +135,6 @@ extension AnalyticsExplorerView {
                         Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-            }
-        }
-    }
-
-    var insightFooter: some View {
-        BioSurfaceCard(tint: lensAccent) {
-            HStack(alignment: .top, spacing: BioSpacing.sm) {
-                Image(systemName: "sparkles").foregroundStyle(lensAccent)
-                Text(report.summaryInsight).font(.caption).foregroundStyle(.secondary)
-            }
-            if let onAskCoach {
-                Button {
-                    let topic = selectedLens == .training
-                        ? (selectedMuscle.map { "\($0.displayName) training" } ?? "training")
-                        : selectedLens.title.lowercased()
-                    let rangeLabel = selectedRange.shortLabel
-                    let prompt = "Analyze my \(topic) over \(rangeLabel) and suggest adjustments."
-                    dismiss()
-                    onAskCoach(prompt)
-                } label: {
-                    Label("Ask AI Coach to Deep-Dive", systemImage: "sparkles")
-                }
-                .buttonStyle(BioSecondaryButtonStyle(accent: lensAccent))
             }
         }
     }

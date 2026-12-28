@@ -45,7 +45,7 @@ public struct BodyWeightReview: Equatable, Sendable {
         )
     }
 
-    private struct Day {
+    struct Day {
         var weight: Double?
         var nutrition: DailyNutrition?
 
@@ -119,37 +119,6 @@ public struct BodyWeightReview: Equatable, Sendable {
         }
     }
 
-    private static func observedExpenditure(
-        _ days: [Date: Day],
-        referenceDate: Date,
-        calendar: Calendar
-    ) -> Double? {
-        let today = calendar.startOfDay(for: referenceDate)
-        guard let start = calendar.date(byAdding: .day, value: -28, to: today) else { return nil }
-        let window = days.keys.filter { start <= $0 && $0 < today }.sorted()
-        let calories = window.compactMap { days[$0]?.calories }.map(Double.init)
-        let points = window.compactMap { date -> (day: Double, weight: Double)? in
-            guard
-                let weight = days[date]?.weight,
-                let offset = calendar.dateComponents([.day], from: start, to: date).day else { return nil }
-            return (Double(offset), weight)
-        }
-        guard
-            calories.count >= 21, points.count >= 8,
-            let first = points.first, let last = points.last, last.day - first.day >= 18,
-            let intake = average(calories) else { return nil }
-        let estimate = intake - (dailyWeightSlope(points) * 7700)
-        return estimate.isFinite && (1 ... 10000).contains(estimate) ? estimate : nil
-    }
-
-    private static func dailyWeightSlope(_ points: [(day: Double, weight: Double)]) -> Double {
-        let xMean = average(points.map(\.day)) ?? 0
-        let yMean = average(points.map(\.weight)) ?? 0
-        let covariance = points.reduce(0.0) { $0 + (($1.day - xMean) * ($1.weight - yMean)) }
-        let variance = points.reduce(0.0) { $0 + (($1.day - xMean) * ($1.day - xMean)) }
-        return variance > 0 ? covariance / variance : 0
-    }
-
     private static func averageMacro(
         _ nutrition: [DailyNutrition],
         field: NutritionField,
@@ -158,7 +127,7 @@ public struct BodyWeightReview: Equatable, Sendable {
         average(nutrition.filter { $0.reportedFields.contains(field) }.map { $0[keyPath: value] })
     }
 
-    private static func average(_ values: [Double]) -> Double? {
+    static func average(_ values: [Double]) -> Double? {
         values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
     }
 }

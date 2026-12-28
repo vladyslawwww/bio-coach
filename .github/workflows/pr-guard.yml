@@ -64,7 +64,11 @@ jobs:
             commits="$(git rev-list --no-merges "$HEAD_SHA" ^"origin/${BASE_REF}" ^origin/develop)"
           elif [[ "$BASE_REF" == "develop" && ( "$HEAD_REF" == "main" || "$HEAD_REF" == chore/sync-main* ) ]]; then
             git fetch origin main
-            commits="$(git rev-list --no-merges "$HEAD_SHA" ^"origin/${BASE_REF}" ^origin/main)"
+            if git merge-base --is-ancestor origin/main "$HEAD_SHA"; then
+              commits="$(git rev-list "$HEAD_SHA" ^"origin/${BASE_REF}" ^origin/main)"
+            else
+              commits="$(git rev-list "origin/${BASE_REF}..${HEAD_SHA}")"
+            fi
           else
             commits="$(git rev-list "origin/${BASE_REF}..${HEAD_SHA}")"
           fi

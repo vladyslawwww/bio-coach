@@ -1,0 +1,161 @@
+import BioCoachDomain
+import BioCoachPersistence
+import SwiftUI
+
+/// Standalone strength training surface: quick start, hypertrophy block, set capture, and history.
+struct TrainingView: View {
+    @StateObject var store: TrainingSessionStore
+    @StateObject var hypertrophy: HypertrophyStore
+    @State private var showMesoBuilder = false
+    @State private var showVolumeLandmarks = false
+    @State private var showExercisePicker = false
+    @State private var showPlateCalculator = false
+    @State private var exerciseEditorRoute: TrainingExerciseEditorRoute?
+    @Environment(\.scenePhase) private var scenePhase
+    private let starterRecommendation: TrainingRecommendation?
+    private let onWorkoutSaved: () -> Void
+
+    init(
+        store: TrainingSessionStore? = nil,
+        starterRecommendation: TrainingRecommendation? = nil,
+        onWorkoutSaved: @escaping () -> Void = {}
+    ) {
+        self.onWorkoutSaved = onWorkoutSaved
+        self.starterRecommendation = starterRecommendation
+        _hypertrophy =
+            StateObject(wrappedValue: HypertrophyStore(scenario: AppLaunchScenario.current() ?? .empty))
+        _store = StateObject(wrappedValue: store ?? Self.standaloneStore())
+    }
+
+    private static func standaloneStore() -> TrainingSessionStore {
+        let scenario = AppLaunchScenario.current() ?? .empty
+        return TrainingSessionStore(
+            scenario: scenario,
+            demoVerifier: TrainingSessionStore.defaultDemoVerifier(for: scenario)
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                titleSection
+                contentSections
+            }
+            .scrollContentBackground(.hidden)
+            .bioCanvasBackground()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $exerciseEditorRoute) { route in
+                TrainingExerciseEditorView(
+                    store: store,
+                    stimulus: route.stimulus,
+                    availableEquipment: route.availableEquipment,
+                    existing: route.existing
+                )
+            }
+            .task {
+                await hypertrophy.load()
+                await store.loadHistory(starterRecommendation: starterRecommendation)
+                if AppLaunchScenario.current() == nil {
+                    await store.refreshVenuePublicEvidence()
+                }
+            }
+            .onReceive(NotificationCenter.default
+                .publisher(for: .bioCoachRecoveryReminderSettingsChanged))
+            { _ in
+                Task { await store.refreshRecommendation() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await store.refreshRecommendation() }
+            }
+            .onReceive(NotificationCenter.default
+                .publisher(for: UIApplication.significantTimeChangeNotification))
+            { _ in
+                Task { await store.refreshRecommendation() }
+            }
+            .onChange(of: store.state.draft.isActive) { oldValue, newValue in
+                if oldValue, !newValue, store.state.finishedSession == nil {
+                    hypertrophy.clearSessionFeedback()
+                }
+            }
+            .onChange(of: store.state.finishedSession?.id) { _, id in
+                guard id != nil, let finished = store.state.finishedSession else {
+                    return
+                }
+                let context = store.state.finishedPlannedSession
+                Task {
+                    await hypertrophy.recordSessionBiofeedback(
+                        session: finished,
+                        history: store.state.history,
+                        fallbackSoreness: store.state.soreness,
+                        context: context
+                    )
+                    onWorkoutSaved()
+                }
+            }
+            .modifier(TrainingSheetsModifier(
+                store: store,
+                hypertrophy: hypertrophy,
+                showMesoBuilder: $showMesoBuilder,
+                showVolumeLandmarks: $showVolumeLandmarks,
+                showExercisePicker: $showExercisePicker,
+                showPlateCalculator: $showPlateCalculator
+            ))
+        }
+    }
+
+    @ViewBuilder
+    private var contentSections: some View {
+        if store.state.mode == .error {
+            errorSection
+        } else {
+            activeOrSummarySections
+        }
+    }
+
+    @ViewBuilder
+    private var activeOrSummarySections: some View {
+        if store.state.mode == .offline {
+            offlineSection
+        }
+        if store.state.draft.isActive {
+            TrainingWorkoutEditorView(
+                store: store,
+                hypertrophy: hypertrophy,
+                onOpenExercisePicker: { showExercisePicker = true },
+                onOpenPlateCalculator: { showPlateCalculator = true },
+                exerciseEditorRoute: $exerciseEditorRoute
+            )
+            Section {
+                RestTimerView(
+                    timer: store.state.restTimer,
+                    start: { store.startRestTimer(duration: 90) },
+                    skip: { store.skipRestTimer() }
+                )
+            }
+        } else {
+            if !store.state.isOverriding {
+                startSection
+                HypertrophyMesocycleSection(
+                    hypertrophy: hypertrophy,
+                    isBusy: isBusy,
+                    onStartPlanned: { day in
+                        guard let plan = hypertrophy.mesocycle, !isBusy else { return }
+                        store.startPlannedWorkout(
+                            day: day,
+                            context: PlannedMesocycleSession(plan: plan, day: day),
+                            isMinimumViableSession: false
+                        )
+                    },
+                    onOpenBuilder: { showMesoBuilder = true },
+                    onOpenVolume: { showVolumeLandmarks = true },
+                    onAdvanceWeek: {
+                        Task { _ = await hypertrophy.advanceWeek() }
+                    }
+                )
+            }
+            TrainingSummaryView(store: store)
+        }
+    }
+}

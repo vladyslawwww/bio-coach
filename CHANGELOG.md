@@ -1,13 +1,23 @@
 # Changelog
 
-All notable changes to Bio-Coach are documented in this file.
-Format follows Keep a Changelog and Semantic Versioning.
+Value-first, human-readable release notes following Semantic Versioning (starting at `0.1.0`).
+Releases track moving tags: `experimental` (`develop`) and `stable` / `latest` (`main`).
 
 ## [Unreleased]
 
-### Added
-- Native Swift 6 + SwiftUI monorepo (`Packages/` + `Apps/`), `monorepo.json` DAG, and XcodeGen `project.yml`.
-- Five motivating pillar scores (`Physique`, `Longevity`, `Strength`, `Consistency`, `Readiness`), Gym Membership ROI, and lagged causality detection (`CausalityCorrelationEngine`).
-- Full Agent Trust Pyramid: SwiftFormat, SwiftLint strict, Swift 6 strict concurrency typecheck, unit/property/integration/regression tests, mutation testing, TLA+/BFS formal verification, scientific code metrics, performance latency budgets, symbol uniqueness check, and unslop linting.
-- Cross-harness support for OpenCode, Codex, Antigravity, Claude Code, and T3 Code.
-- Two-branch GitOps workflow (`main` stable, `develop` experimental) with PR-gated CI and tagged releases.
+## [0.1.0] - 2026-12-28
+
+### Value for athletes and AuDHD brains
+- **Calm Kinetic Editorial redesign and Sensory Safe Mode (#93):** Navigate Today, Training, Health, and Plan with adaptive Light, Dark, and High Contrast tokens, five semantic pillar accents, visual-first cards, progressive disclosure sheets, and an optional Sensory Safe Mode across the main tabs that turns off spring animations and haptics; first-run Intake also uses the updated editorial cards and tokens.
+- **Science-based offline hypertrophy engine (#91):** Build 4-to-8-week mesocycles with RIR wave progression and deloads, track weekly direct and fractional indirect sets against muscle volume landmarks (MV through MRV), pick or swap exercises from a 50+ movement SFR catalog, log drop, rest-pause, myo-rep, and myo-rep match sets, calculate per-side barbell plates and warm-up ramps offline, and review post-session biofeedback recommendations to adjust weekly volume or trigger an early deload when you tap **Next Wk** or **Deload**.
+- **AI-first personal physique and health coach (#41, #42-#77):** Complete local-first coaching workflow covering resumable intake, offline starter week, active workout draft recovery and mid-session shortening, balanced hypertrophy coverage and evidence-based progression with manual overrides, offline set edits and app-owned workout deletion, preapproved provider fallback, Calendar week reservation/reconciliation/deletion confirmation, workday movement breaks, sleep wind-down protection, Fitatu completeness and weekly target flexing, water and supplement routines with chat logging, scheduled measurements and private local photos, grouped recovery reminders with quiet hours and discreet previews, imported activity matching, weekly review with late-Fitatu amendments, multi-gym ROI and machine-level history/swaps, public membership directory verification, custom exercise creation, holiday routine pauses, inferred planning preferences, pain/illness check-ins, midweek pattern trials, plateau goal proposals, conditioning priorities, custom commitments, and credential-free portable backup merge.
+- **Native Apple foundation (#40):** Local-first Swift 6 core across iPhone and iPad (portrait and landscape orientations), Apple Watch, and macOS with zero cloud lock-in and offline-ready deterministic analytics.
+- **Private daily coaching and Mac subscription bridge (#21, #40, #82):** Get a calm daily next action offline with optional on-device Apple Intelligence explanations (iOS 26 FoundationModels availability gating), connect an optional OpenAI, Anthropic, or Gemini BYOK key in Keychain, or pair the authenticated Mac bridge with PII redaction.
+- **iPhone strength training, rest timer, and Gym ROI (#13, #31, #40):** Log full or 15-minute Minimum Viable strength sessions and sets on iPhone (load, reps, RIR, MMC, tension, with edit/delete), run an in-workout rest timer with Live Activity updates, keep or override next-session progression recommendations, carry chosen targets forward, track monthly gym fees and Gym ROI cost per visit, and separate home sessions from gym sessions.
+- **Apple Watch set capture (#18):** Log load, reps, RIR, MMC, and tension with edit/delete, durable pending sessions, and idempotent transfer to iPhone.
+- **Apple Health sync, manual check-ins, and Fitatu CSV import (#14, #27, #40):** Follow guided Apple Health and Fitatu setup, read strength workouts, overnight sleep, and daily metrics, log manual daily check-ins (mood, energy, stress, and optional macros with edit/delete/undo), import Fitatu nutrition CSVs with atomic day-level replacement and undo, and inspect local Health, Fitatu, and workout diagnostics with user-initiated JSON export.
+- **Calendar planning with owned export and quick fallback (#15, #30, #40):** Compare plans against completed workouts, export Bio-Coach-owned events to a chosen calendar, convert to a 15-minute Minimum Viable Session, reschedule +30m, or undo linked plan edits and deletes without modifying unrelated events.
+- **Home and Lock Screen Today widgets (#28, #40):** Jump to your next action (check-in or training) from Home Screen widgets or open Today from the Lock Screen widget without exposing personal health metrics.
+- **Five motivating pillars and observed patterns (#16, #37):** View your overall score alongside Physique, Longevity, Strength, Consistency (workouts and step activity), and Readiness & Mind gauges for your available history, chart the daily overall score trend when multiple days are present, and review consecutive-day observed patterns for late bedtime (gym skips and next-day RIR), protein and strength, and mood or stress and training when enough data is available.
+- **Mobile-friendly visual briefs:** Specs, trade-offs, and prototypes publish as single-file dark/light HTML pages on GitHub Pages instead of walls of Markdown.
+- **Zero-human-code-review quality floor:** Tiered cross-lab model routing, signed commits/PRs, two-queue triage and implementation automation, local+CI security scanning, mutation testing, and formal verification.

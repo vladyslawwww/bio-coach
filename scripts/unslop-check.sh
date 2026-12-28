@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Deterministic Unslop linter (Lauren Tan pstack/unslop + Matt Pocock prose rules).
+# Deterministic Unslop & Commit-Signature Linter (Lauren Tan pstack/unslop + Theo Browne + Matt Pocock).
 # Usage:
 #   ./scripts/unslop-check.sh --repo
 #   ./scripts/unslop-check.sh --commit-msg <path-to-commit-msg-file>
+#   ./scripts/unslop-check.sh --text        (reads plain text on stdin; used for HTML briefs & PR bodies)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
@@ -56,12 +57,16 @@ def scan_text(path: str, text: str, check_headings: bool = True) -> list[str]:
 
 errors: list[str] = []
 
-if mode == "--commit-msg":
+if mode == "--text":
+    raw = sys.stdin.read()
+    errors.extend(scan_text("stdin", raw, check_headings=False))
+elif mode == "--commit-msg":
     if not target_file or not os.path.exists(target_file):
         sys.stderr.write("ERROR: --commit-msg requires a valid file path\n")
         sys.exit(1)
     with open(target_file, "r", encoding="utf-8") as fh:
         lines = [l for l in fh.read().splitlines() if not l.lstrip().startswith("#")]
+    full_msg = "\n".join(lines)
     if not lines or not lines[0].strip():
         errors.append("Commit message cannot be empty.")
     else:
@@ -70,7 +75,13 @@ if mode == "--commit-msg":
             errors.append(f"Commit subject exceeds 72 chars ({len(subject)}): {subject}")
         if re.search(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]", subject):
             errors.append("Commit subject must not contain decorative emojis.")
-        errors.extend(scan_text(target_file, "\n".join(lines), check_headings=False))
+        if not re.search(r"\b(?:Refs|Closes|Fixes|Resolves)\s+#[0-9]+\b", full_msg):
+            errors.append("Commit message must point to its originating GitHub Issue (e.g., `Refs #7` or `Closes #7`).")
+        if not re.search(r"^Agent-Model:\s+\S+", full_msg, flags=re.MULTILINE):
+            errors.append("Commit message must be signed with `Agent-Model: <model-id>`.")
+        if not re.search(r"^Agent-Harness:\s+\S+", full_msg, flags=re.MULTILINE):
+            errors.append("Commit message must be signed with `Agent-Harness: <harness-name>`.")
+        errors.extend(scan_text(target_file, full_msg, check_headings=False))
 elif mode == "--repo":
     skip_paths = {
         ".agents/skills/unslop/SKILL.md",
@@ -90,7 +101,6 @@ elif mode == "--repo":
                 md_files.append(rel)
             elif fname.endswith(".swift"):
                 with open(rel, "r", encoding="utf-8") as fh:
-                    comment_lines = []
                     for idx, line in enumerate(fh.read().splitlines(), start=1):
                         if "//" in line:
                             comment_part = line.split("//", 1)[1]

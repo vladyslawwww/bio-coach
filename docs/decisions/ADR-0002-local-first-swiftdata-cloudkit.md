@@ -1,6 +1,6 @@
 # ADR-0002: Local-First Persistence with SwiftData & Private CloudKit
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0008](ADR-0008-on-device-health-storage.md)
 - **Date:** 2026-11-28
 
 ## Context

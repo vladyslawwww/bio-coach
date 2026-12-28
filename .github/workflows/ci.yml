@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, 'feat/issue-*']
 
 permissions:
   contents: read
@@ -29,10 +29,17 @@ jobs:
           ./scripts/check-agent-config.sh
           ./scripts/context-budget.sh
 
-      - name: Monorepo DAG, cycle check & symbol uniqueness
+      - name: Monorepo DAG, cycle check, symbol uniqueness, feature map, docs drift, security & briefs
         run: |
           ./scripts/arch-check.sh
           ./scripts/symbol-check.sh
+          ./scripts/verify-feature-map.sh
+          ./scripts/gen-docs.sh --check
+          ./scripts/model-router.sh --verify
+          ./scripts/release-version.sh --verify
+          ./scripts/security-scan.sh
+          ./scripts/docs-freshness.sh
+          ./scripts/publish-brief.sh --check
 
       - name: Unslop check
         run: ./scripts/unslop-check.sh --repo
@@ -81,6 +88,20 @@ jobs:
       - name: Install Brewfile tooling
         run: brew bundle --file=Brewfile
 
+      - name: Install pinned SwiftFormat
+        run: |
+          swiftformat_dir="$RUNNER_TEMP/swiftformat-0.64.7"
+          mkdir -p "$swiftformat_dir"
+          cd "$swiftformat_dir"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
+            --output swiftformat.zip \
+            https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.7/swiftformat.zip
+          echo 'e82e224325cbd3403fc7b68caf6c917926dc106de3af875fca4b87e3c4634038  swiftformat.zip' \
+            | shasum -a 256 --check
+          unzip -q swiftformat.zip swiftformat
+          test "$(./swiftformat --version)" = 0.64.7
+          echo "$swiftformat_dir" >> "$GITHUB_PATH"
+
       - name: SwiftFormat & SwiftLint strict
         run: |
           ./scripts/format.sh --check
@@ -101,6 +122,7 @@ jobs:
         run: |
           ./scripts/gen-xcode.sh
           xcodebuild \
+            -quiet \
             -project BioCoach.xcodeproj \
             -scheme BioCoachIOS \
             -destination 'generic/platform=iOS Simulator' \
@@ -108,7 +130,6 @@ jobs:
             build
 
       - name: Publish Swift & Performance Report to Job Summary
-        if: always()
         run: |
           {
             echo "## Bio-Coach Swift 6, Performance & Mutation Report"
@@ -135,6 +156,13 @@ jobs:
   gate:
     name: Required CI Gate
     needs: [static-and-formal, swift-verify-and-perf]
+    if: always()
     runs-on: ubuntu-24.04
     steps:
-      - run: echo "All Bio-Coach Trust Pyramid gates passed."
+      - name: Require both verification jobs to succeed
+        env:
+          STATIC_RESULT: ${{ needs.static-and-formal.result }}
+          SWIFT_RESULT: ${{ needs.swift-verify-and-perf.result }}
+        run: |
+          printf 'Static verification: %s\nSwift verification: %s\n' "$STATIC_RESULT" "$SWIFT_RESULT"
+          test "$STATIC_RESULT" = success && test "$SWIFT_RESULT" = success

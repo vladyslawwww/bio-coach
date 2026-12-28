@@ -16,6 +16,10 @@ run = "./scripts/check.sh --all"
 description = "Safely update Homebrew tools and SwiftPM dependencies with rollback on failure"
 run = "./scripts/update-tools.sh"
 
+[tasks."docs:gen"]
+description = "Deterministically regenerate technical architecture and app logic diagrams"
+run = "./scripts/gen-docs.sh"
+
 [tasks."verify:ios"]
 description = "Build, boot iOS Simulator, launch BioCoachIOS, and capture runtime screenshot"
 run = "./scripts/verify-ios-app.sh"

@@ -1,0 +1,32 @@
+import BioCoachDomain
+import Foundation
+import Testing
+
+@Suite("Health metric boundaries")
+struct HealthMetricBoundaryTests {
+    @Test("A target agreement allows its maximum protein target to equal its minimum")
+    func equalProteinBoundsAreValid() throws {
+        let proteinTarget = NutritionDailyTarget(caloriesKcal: 1800, proteinGrams: 120)
+
+        let agreement = try NutritionTargetAgreement(
+            weekStart: Date(timeIntervalSince1970: 1_800_000_000),
+            weeklyCaloriesKcal: 12600,
+            weeklyProteinGrams: 840,
+            minimumDailyTarget: proteinTarget,
+            maximumDailyTarget: proteinTarget
+        )
+
+        #expect(agreement.minimumDailyTarget == agreement.maximumDailyTarget)
+    }
+
+    @Test("A water intake log rejects a zero amount")
+    func zeroWaterAmountIsRejected() {
+        #expect(throws: DomainValidationError.nonPositiveAmount(0)) {
+            try WaterIntakeLog(
+                amountMillilitres: 0,
+                loggedAt: Date(timeIntervalSince1970: 1_800_000_000),
+                entryKind: .customAmount
+            )
+        }
+    }
+}

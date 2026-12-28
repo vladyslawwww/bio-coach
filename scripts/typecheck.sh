@@ -20,4 +20,4 @@ if [[ "$active_dev_dir" == *CommandLineTools* ]]; then
     fi
 fi
 
-swift build --build-tests "${extra_args[@]}"
+swift build --build-tests ${extra_args[@]+"${extra_args[@]}"}

@@ -40,7 +40,7 @@
       "kind": "package",
       "layer": "engine",
       "allowedInternalDeps": ["BioCoachDomain"],
-      "allowedExternalImports": ["Foundation", "HealthKit", "OSLog"],
+      "allowedExternalImports": ["Foundation", "EventKit", "HealthKit", "OSLog", "WatchConnectivity"],
       "requiresUnitTests": true
     },
     "BioCoachPersistence": {
@@ -56,7 +56,7 @@
       "kind": "package",
       "layer": "orchestration",
       "allowedInternalDeps": ["BioCoachDomain", "BioCoachAnalytics"],
-      "allowedExternalImports": ["Foundation", "FoundationNetworking", "Security", "OSLog"],
+      "allowedExternalImports": ["Foundation", "FoundationNetworking", "Darwin", "Glibc", "Security", "OSLog"],
       "requiresUnitTests": true
     },
     "BioCoachIOS": {
@@ -73,12 +73,19 @@
       "allowedExternalImports": [
         "Foundation",
         "SwiftUI",
+        "UserNotifications",
         "HealthKit",
         "SwiftData",
         "WidgetKit",
         "ActivityKit",
+        "Charts",
         "AppIntents",
-        "OSLog"
+        "OSLog",
+        "FoundationModels",
+        "Security",
+        "UniformTypeIdentifiers",
+        "PhotosUI",
+        "SafariServices"
       ],
       "requiresUnitTests": false
     },
@@ -87,7 +94,7 @@
       "kind": "app",
       "layer": "apps",
       "allowedInternalDeps": ["BioCoachDomain", "BioCoachSync"],
-      "allowedExternalImports": ["Foundation", "SwiftUI", "WatchKit", "HealthKit", "OSLog"],
+      "allowedExternalImports": ["Foundation", "SwiftUI", "WatchKit", "HealthKit", "OSLog", "WatchConnectivity"],
       "requiresUnitTests": false
     },
     "BioCoachMacBridge": {
@@ -95,7 +102,7 @@
       "kind": "app",
       "layer": "apps",
       "allowedInternalDeps": ["BioCoachDomain", "BioCoachAnalytics", "BioCoachCoach"],
-      "allowedExternalImports": ["Foundation", "SwiftUI", "AppKit", "Network", "OSLog"],
+      "allowedExternalImports": ["Foundation", "SwiftUI", "AppKit", "Network", "OSLog", "Security", "Darwin"],
       "requiresUnitTests": false
     }
   }

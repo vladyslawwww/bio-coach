@@ -2,55 +2,382 @@ name: Release (Verify Pyramid & Publish GitHub Release)
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
+      - "!*-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing stable tag (vX.Y.Z) to verify and publish (leave empty to release main MARKETING_VERSION)"
+        required: false
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      tag:
+        description: "Stable tag (vX.Y.Z) to verify and publish"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: stable-release-${{ inputs.tag || github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
-  verify-and-release:
-    name: Full Verification Pyramid & Publish Release
-    runs-on: macos-15
-    timeout-minutes: 25
+  resolve-release:
+    name: Resolve stable release version and preconditions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      should_release: ${{ steps.resolve.outputs.should_release }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+      target_sha: ${{ steps.resolve.outputs.target_sha }}
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          fetch-tags: false
 
-      - name: Confirm tag points to a commit on main
+      - name: Determine release target, publication state, and monotonicity
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          TRIGGER_SHA: ${{ github.sha }}
         run: |
-          git fetch origin main --depth=50
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "ERROR: Release tags must point to a commit merged into stable 'main'." >&2
+          # Clear checkout-cached moving aliases and fetch numbered tags with --no-tags so
+          # auto-following can never recreate deleted remote aliases.
+          git tag -d stable latest 2>/dev/null || true
+          git fetch origin main --no-tags
+          git fetch --no-tags origin 'refs/tags/v*:refs/tags/v*'
+
+          if [[ "$REF_TYPE" == "tag" || -n "$INPUT_TAG" ]]; then
+            tag="${INPUT_TAG:-$REF_NAME}"
+            if ! ./scripts/release-version.sh --validate-tag "$tag" >/dev/null 2>&1; then
+              echo "Skipping non-stable or invalid SemVer tag: ${tag}"
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            version="${tag#v}"
+            target_sha="$(git rev-parse "${tag}^{commit}")"
+            if ! git merge-base --is-ancestor "$target_sha" origin/main; then
+              echo "ERROR: Stable release tag ${tag} must point to a commit merged into 'main'." >&2
+              exit 1
+            fi
+            git checkout "$target_sha"
+            project_ver="$(./scripts/release-version.sh --current)"
+            if [[ "$project_ver" != "$version" ]]; then
+              echo "ERROR: Tag ${tag} expects MARKETING_VERSION=${version}, but project.yml has ${project_ver}." >&2
+              exit 1
+            fi
+            ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
+            {
+              echo "should_release=true"
+              echo "tag=${tag}"
+              echo "version=${version}"
+              echo "target_sha=${target_sha}"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Push to main uses the triggering commit; blank dispatch/call resolves origin/main tip.
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            git checkout "$TRIGGER_SHA"
+          else
+            git checkout origin/main
+          fi
+          target_sha="$(git rev-parse HEAD)"
+          version="$(./scripts/release-version.sh --current)"
+          tag="v${version}"
+          ./scripts/release-version.sh --validate-tag "$tag" >/dev/null
+
+          tag_exists="false"
+          if git rev-parse --verify "refs/tags/${tag}" >/dev/null 2>&1; then
+            tag_exists="true"
+            tag_sha="$(git rev-parse "${tag}^{commit}")"
+            if ! git merge-base --is-ancestor "$tag_sha" origin/main; then
+              echo "ERROR: Existing tag ${tag} (${tag_sha:0:7}) is not on origin/main." >&2
+              exit 1
+            fi
+            target_sha="$tag_sha"
+          fi
+
+          git checkout "$target_sha"
+          project_ver="$(./scripts/release-version.sh --current)"
+          if [[ "$project_ver" != "$version" ]]; then
+            echo "ERROR: Tag ${tag} expects MARKETING_VERSION=${version}, but project.yml at ${target_sha:0:7} has ${project_ver}." >&2
+            exit 1
+          fi
+          ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
+
+          published_tags_file="$(mktemp)"
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$published_tags_file"
+          is_latest="$(./scripts/release-version.sh --is-latest-stable "$version" --base-ref origin/main --published-tags-file "$published_tags_file")"
+          rm -f "$published_tags_file"
+          release_state="$(gh release view "$tag" --json isDraft,isPrerelease --jq 'if .isDraft then "draft" elif .isPrerelease then "prerelease" else "published" end' 2>/dev/null || echo 'missing')"
+
+          remote_alias_commit() {
+            local alias_name="$1"
+            local raw peeled direct
+            raw="$(git ls-remote origin "refs/tags/${alias_name}" "refs/tags/${alias_name}^{}")"
+            peeled="$(printf '%s\n' "$raw" | awk -v ref="refs/tags/${alias_name}^{}" '$2 == ref {print $1}')"
+            direct="$(printf '%s\n' "$raw" | awk -v ref="refs/tags/${alias_name}" '$2 == ref {print $1}')"
+            printf '%s' "${peeled:-$direct}"
+          }
+
+          pointers_complete="true"
+          if [[ "$is_latest" == "true" ]]; then
+            stable_sha="$(remote_alias_commit stable)"
+            latest_sha="$(remote_alias_commit latest)"
+            if [[ "$stable_sha" != "$target_sha" || "$latest_sha" != "$target_sha" ]]; then
+              pointers_complete="false"
+            fi
+          fi
+
+          if [[ "$tag_exists" == "true" && "$release_state" == "published" && "$pointers_complete" == "true" ]]; then
+            echo "Stable release ${tag} is already tagged, published, and synced to stable/latest; nothing to do."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          {
+            echo "should_release=true"
+            echo "tag=${tag}"
+            echo "version=${version}"
+            echo "target_sha=${target_sha}"
+          } >> "$GITHUB_OUTPUT"
+
+  verify-and-build:
+    name: Full Verification Pyramid & Package Release Apps
+    needs: resolve-release
+    if: needs.resolve-release.outputs.should_release == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout verified release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve-release.outputs.target_sha }}
+          fetch-depth: 0
+          fetch-tags: false
+          persist-credentials: false
+
+      - name: Confirm checked-out MARKETING_VERSION matches release tag
+        env:
+          TAG: ${{ needs.resolve-release.outputs.tag }}
+          VERSION: ${{ needs.resolve-release.outputs.version }}
+        run: |
+          project_ver="$(./scripts/release-version.sh --current)"
+          if [[ "$project_ver" != "$VERSION" ]]; then
+            echo "ERROR: Tag ${TAG} expects MARKETING_VERSION=${VERSION}, found ${project_ver}." >&2
             exit 1
           fi
 
       - name: Install Brewfile tooling
         run: brew bundle --file=Brewfile
 
+      - name: Install pinned SwiftFormat
+        run: |
+          swiftformat_dir="$RUNNER_TEMP/swiftformat-0.64.7"
+          mkdir -p "$swiftformat_dir"
+          cd "$swiftformat_dir"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
+            --output swiftformat.zip \
+            https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.7/swiftformat.zip
+          echo 'e82e224325cbd3403fc7b68caf6c917926dc106de3af875fca4b87e3c4634038  swiftformat.zip' \
+            | shasum -a 256 --check
+          unzip -q swiftformat.zip swiftformat
+          test "$(./swiftformat --version)" = 0.64.7
+          echo "$swiftformat_dir" >> "$GITHUB_PATH"
+
       - name: Run full verification pyramid
         env:
           VERBOSE: "1"
         run: ./scripts/check.sh --all
 
-      - name: Verify iOS Simulator release build
-        run: |
-          xcodebuild \
-            -project BioCoach.xcodeproj \
-            -scheme BioCoachIOS \
-            -configuration Release \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+      - name: Build and package release apps
+        run: ./scripts/build-experimental.sh "$RUNNER_TEMP/release-apps"
 
-      - name: Create GitHub Release with generated notes and verification reports
-        uses: softprops/action-gh-release@v2
+      - name: Stage release bundle for serialized publisher
+        run: |
+          stage="$RUNNER_TEMP/release-bundle"
+          mkdir -p "$stage"
+          cp "$RUNNER_TEMP"/release-apps/*.zip "$RUNNER_TEMP"/release-apps/SHA256SUMS "$stage/"
+          for f in \
+            .build/reports/code-metrics.md \
+            .build/reports/formal-verify.json \
+            .build/reports/perf-report.json \
+            .build/reports/security-report.json \
+            .build/reports/symbol-index.json; do
+            if [[ -f "$f" ]]; then
+              cp "$f" "$stage/"
+            fi
+          done
+
+      - name: Upload verified release bundle
+        uses: actions/upload-artifact@v4
         with:
-          generate_release_notes: true
-          files: |
-            .build/reports/code-metrics.md
-            .build/reports/formal-verify.json
-            .build/reports/perf-report.json
-            .build/reports/symbol-index.json
+          name: release-bundle-${{ needs.resolve-release.outputs.tag }}
+          path: ${{ runner.temp }}/release-bundle/
+          if-no-files-found: error
+
+  publish-release:
+    name: Serialized Stable Tag & GitHub Release Publisher
+    needs: [resolve-release, verify-and-build]
+    if: needs.resolve-release.outputs.should_release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: stable-release-publish
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout verified release commit (clean tag state)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve-release.outputs.target_sha }}
+          fetch-depth: 0
+          fetch-tags: false
+
+      - name: Download verified release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle-${{ needs.resolve-release.outputs.tag }}
+          path: release-bundle
+
+      - name: Tag stable release and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.resolve-release.outputs.tag }}
+          VERSION: ${{ needs.resolve-release.outputs.version }}
+          TARGET_SHA: ${{ needs.resolve-release.outputs.target_sha }}
+        run: |
+          # Clear checkout-cached moving aliases and fetch numbered tags strictly with --no-tags.
+          git tag -d stable latest 2>/dev/null || true
+          git fetch origin main --no-tags
+          git fetch --no-tags origin 'refs/tags/v*:refs/tags/v*'
+
+          project_ver="$(./scripts/release-version.sh --current)"
+          if [[ "$project_ver" != "$VERSION" ]]; then
+            echo "ERROR: Refusing to publish ${TAG}: checked-out project.yml has MARKETING_VERSION=${project_ver}." >&2
+            exit 1
+          fi
+
+          (cd release-bundle && sha256sum --check SHA256SUMS)
+
+          notes_file="$RUNNER_TEMP/release-notes.md"
+          ./scripts/release-version.sh --extract-notes "$VERSION" CHANGELOG.md "$notes_file"
+
+          git config user.name "bio-coach-bot"
+          git config user.email "bio-coach-bot@users.noreply.github.com"
+
+          # Re-read remote numbered tag state so "Re-run failed jobs" succeeds cleanly.
+          if git rev-parse --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            existing_tag_sha="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+            if [[ "$existing_tag_sha" != "$TARGET_SHA" ]]; then
+              echo "ERROR: Remote tag ${TAG} points to ${existing_tag_sha:0:7}, expected ${TARGET_SHA:0:7}." >&2
+              exit 1
+            fi
+            echo "Verified existing tag ${TAG} at ${TARGET_SHA:0:7}."
+          else
+            git tag -a "$TAG" "$TARGET_SHA" -m "Release ${TAG}"
+            git push origin "$TAG"
+          fi
+
+          # Re-check latest eligibility against published non-draft stable releases on main.
+          published_tags_file="$RUNNER_TEMP/published-tags.txt"
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$published_tags_file"
+          is_latest="$(./scripts/release-version.sh --is-latest-stable "$VERSION" --base-ref origin/main --published-tags-file "$published_tags_file")"
+          latest_flag="--latest=false"
+          if [[ "$is_latest" == "true" ]]; then
+            latest_flag="--latest"
+          fi
+
+          release_state="$(gh release view "$TAG" --json isDraft,isPrerelease --jq 'if .isDraft then "draft" elif .isPrerelease then "prerelease" else "published" end' 2>/dev/null || echo 'missing')"
+
+          if [[ "$release_state" == "published" ]]; then
+            # Never clobber already-published downloadable artifacts; reconcile metadata/pointers directly.
+            echo "Release ${TAG} is already published; preserving assets and reconciling moving pointers."
+            if [[ "$is_latest" == "true" ]]; then
+              gh release edit "$TAG" --latest
+            fi
+          elif [[ "$release_state" == "prerelease" ]]; then
+            # Promote an existing prerelease with a stable tag to a full release without clobbering assets.
+            echo "Promoting existing prerelease ${TAG} to full stable release."
+            gh release edit "$TAG" \
+              --draft=false \
+              --prerelease=false \
+              --title "Bio-Coach ${TAG}" \
+              --notes-file "$notes_file" \
+              "$latest_flag"
+          else
+            assets=()
+            for f in release-bundle/*; do
+              if [[ -f "$f" ]]; then
+                assets+=("$f")
+              fi
+            done
+
+            if [[ "$release_state" == "draft" ]]; then
+              if [[ ${#assets[@]} -gt 0 ]]; then
+                gh release upload "$TAG" "${assets[@]}" --clobber
+              fi
+              gh release edit "$TAG" \
+                --draft=false \
+                --prerelease=false \
+                --title "Bio-Coach ${TAG}" \
+                --notes-file "$notes_file" \
+                "$latest_flag"
+            else
+              gh release create "$TAG" \
+                ${assets[@]+"${assets[@]}"} \
+                --draft \
+                --verify-tag \
+                --target "$TARGET_SHA" \
+                --title "Bio-Coach ${TAG}" \
+                --notes-file "$notes_file"
+              gh release edit "$TAG" --draft=false --prerelease=false "$latest_flag"
+            fi
+          fi
+
+          # Capture alias leases BEFORE refreshing main, numbered tags, and published releases,
+          # then verify latest eligibility and push both aliases atomically so concurrent
+          # publishers cannot roll back and unpublished newer tags cannot block advancement.
+          prev_stable="$(git ls-remote origin refs/tags/stable | awk '{print $1}')"
+          prev_latest="$(git ls-remote origin refs/tags/latest | awk '{print $1}')"
+          git fetch origin main --no-tags
+          git fetch --no-tags origin 'refs/tags/v*:refs/tags/v*'
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$published_tags_file"
+          is_latest_final="$(./scripts/release-version.sh --is-latest-stable "$VERSION" --base-ref origin/main --published-tags-file "$published_tags_file")"
+
+          if [[ "$is_latest_final" == "true" ]]; then
+            git tag -f stable "$TARGET_SHA"
+            git tag -f latest "$TARGET_SHA"
+            git push --atomic origin \
+              --force-with-lease="refs/tags/stable:${prev_stable}" \
+              --force-with-lease="refs/tags/latest:${prev_latest}" \
+              refs/tags/stable \
+              refs/tags/latest
+          else
+            echo "Published ${TAG} as historical/recovery release; preserved stable/latest at newer SemVer."
+          fi

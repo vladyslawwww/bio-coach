@@ -1,4 +1,6 @@
-# Bio-Coach Architecture Overview
+# Bio-Coach architecture overview
+
+For the live, deterministically generated Mermaid diagrams of the monorepo DAG, end-to-end data flow, formal state machine, and public symbol inventory, see [generated-map.md](generated-map.md) (regenerated via `./scripts/gen-docs.sh` and verified on every commit).
 
 ## Dependency DAG
 
@@ -30,7 +32,7 @@ This DAG is **enforced mechanically** by `scripts/arch-check.sh` on every edit, 
    - Manual/ADHD quick capture logs mood, energy, stress, gym membership fee, and Minimum Viable Sessions.
    - `HealthSnapshotMerger` deduplicates overlapping records deterministically per calendar day (`yyyy-MM-dd`).
 2. **Local-First Storage (`BioCoachPersistence`):**
-   - `SwiftData` with private iCloud `CloudKit` sync keeps data on user-owned Apple devices with zero third-party backend servers.
+   - Health records stay in on-device stores. WatchConnectivity transfers completed workouts directly to the paired iPhone. [ADR-0008](../decisions/ADR-0008-on-device-health-storage.md)
 3. **Deterministic Intelligence (`BioCoachAnalytics`):**
    - Computes the 5 Pillar Scores (**Physique, Longevity, Strength, Consistency, Readiness**), **Gym Membership ROI**, and **Lagged Correlation Findings** entirely on-device and deterministically.
 4. **BYO-Sub AI Coaching (`BioCoachCoach`):**

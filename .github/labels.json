@@ -1,4 +1,7 @@
 [
+  { "name": "queue:triage", "color": "c5def5", "description": "Queue 1: needs reproduction, interview, or spec/AC refinement before implementation" },
+  { "name": "queue:implementation", "color": "0e8a16", "description": "Queue 2: fully specified with AC-1..N and ready for autonomous slice execution" },
+  { "name": "status:needs-info", "color": "d876e3", "description": "Waiting on external reporter clarification in issue comments or owner decision in chat" },
   { "name": "status:triage", "color": "d4c5f9", "description": "Needs scoping against SCOPE.md before work starts" },
   { "name": "status:ready", "color": "0e8a16", "description": "Fully specified with AC and ready to be claimed" },
   { "name": "status:in-progress", "color": "fbca04", "description": "Currently claimed by an agent or contributor" },

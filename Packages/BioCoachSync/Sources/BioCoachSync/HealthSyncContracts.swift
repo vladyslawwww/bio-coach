@@ -1,51 +1,52 @@
 public import BioCoachDomain
 public import Foundation
 
+/// Explicit Apple Health read-authorization state modeled across all platforms.
+/// Because HealthKit keeps individual read grants private, prompt completion is modeled separately
+/// from explicit write-share authorization.
+public enum HealthAuthorizationStatus: String, Codable, Sendable, CaseIterable {
+    case notDetermined
+    case requestCompleted
+    case sharingDenied
+    case notAvailable
+
+    /// Whether the app may query HealthKit for available metrics.
+    public var canQueryHealthData: Bool {
+        self == .requestCompleted
+    }
+}
+
+/// Errors raised during Apple Health query or permission flows.
+public enum HealthSyncError: Error, Equatable, Sendable {
+    case healthDataUnavailable
+    case authorizationDenied
+    case queryFailed(String)
+}
+
+/// Deletes an exact Apple Health workout only when it was created by Bio-Coach.
+public protocol HealthWorkoutDeletionSourceProtocol: Sendable {
+    func deleteBioCoachWorkout(id: UUID) async throws -> Bool
+}
+
 /// Protocol boundary for Apple HealthKit / Fitatu / manual adapters so tests never hit live HealthKit.
 public protocol HealthDataSourceProtocol: Sendable {
     var sourceKind: DataSourceKind { get }
+    func authorizationStatus() async -> HealthAuthorizationStatus
+    func requestAuthorization() async throws -> HealthAuthorizationStatus
     func fetchSnapshots(from startDate: Date, to endDate: Date) async throws -> [DailyHealthSnapshot]
+    func fetchBodyMass(from startDate: Date, to endDate: Date) async throws -> [BodyMassSample]
 }
 
-/// Deterministic deduplicator preventing double-counted workouts/calories across HealthKit and Fitatu.
-public struct HealthSnapshotMerger: Sendable {
-    public init() {}
-
-    /// Merges multiple source snapshots for the same calendar day (`id`), preferring higher-fidelity sources.
-    public func merge(_ snapshots: [DailyHealthSnapshot]) -> [DailyHealthSnapshot] {
-        let grouped = Dictionary(grouping: snapshots, by: \.id)
-        return grouped.keys.sorted().compactMap { dayId in
-            guard let candidates = grouped[dayId], let primary = candidates.first else {
-                return nil
-            }
-            let maxSteps = candidates.map(\.steps).max() ?? primary.steps
-            let maxEnergy = candidates.map(\.activeEnergyKcal).max() ?? primary.activeEnergyKcal
-            let sleep = candidates.compactMap(\.sleep).first
-            let nutrition = preferredNutrition(from: candidates.compactMap(\.nutrition))
-            let mood = candidates.compactMap(\.mood).last
-            let workouts = deduplicateWorkouts(candidates.flatMap(\.workouts))
-
-            return DailyHealthSnapshot(
-                id: dayId,
-                day: primary.day,
-                steps: maxSteps,
-                activeEnergyKcal: maxEnergy,
-                sleep: sleep,
-                nutrition: nutrition,
-                mood: mood,
-                workouts: workouts
-            )
-        }
+public extension HealthDataSourceProtocol {
+    func authorizationStatus() async -> HealthAuthorizationStatus {
+        .requestCompleted
     }
 
-    private func preferredNutrition(from records: [DailyNutrition]) -> DailyNutrition? {
-        records.first { $0.source == .fitatuViaHealthKit }
-            ?? records.first { $0.source == .fitatuImport }
-            ?? records.first
+    func requestAuthorization() async throws -> HealthAuthorizationStatus {
+        .requestCompleted
     }
 
-    private func deduplicateWorkouts(_ workouts: [WorkoutSession]) -> [WorkoutSession] {
-        var seenIds: Set<UUID> = []
-        return workouts.filter { seenIds.insert($0.id).inserted }
+    func fetchBodyMass(from startDate: Date, to endDate: Date) async throws -> [BodyMassSample] {
+        []
     }
 }

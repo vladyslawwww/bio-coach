@@ -1,0 +1,162 @@
+name: Nightly Merge & SemVer Experimental Release
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: experimental-release
+
+permissions:
+  contents: write
+  pull-requests: write
+  pages: write
+  id-token: write
+
+jobs:
+  nightly-merge:
+    name: Merge ready PRs into develop and detect changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      develop_updated: ${{ steps.detect.outputs.develop_updated }}
+      head_sha: ${{ steps.detect.outputs.head_sha }}
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Merge CI-green, independently cross-model reviewed PRs targeting develop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./scripts/ci-review-gate.sh --merge-ready-prs "$GITHUB_REPOSITORY"
+
+      - name: Detect whether develop advanced past experimental tag
+        id: detect
+        run: |
+          git fetch origin develop main --tags
+          git checkout develop
+          git pull --ff-only origin develop
+
+          head_sha="$(git rev-parse HEAD)"
+          exp_sha="$(git rev-parse refs/tags/experimental^{commit} 2>/dev/null || echo '')"
+          next_ver="$(./scripts/release-version.sh --next-version --base-ref origin/main --head-ref "$head_sha")"
+          echo "head_sha=${head_sha}" >> "$GITHUB_OUTPUT"
+          if [[ "$head_sha" == "$exp_sha" ]]; then
+            echo "develop_updated=false" >> "$GITHUB_OUTPUT"
+            echo "No new commits on develop since last experimental release."
+          elif [[ -z "$next_ver" || "$next_ver" == "none" ]]; then
+            echo "develop_updated=false" >> "$GITHUB_OUTPUT"
+            echo "No unreleased changes on develop past latest stable release; skipping redundant experimental cut."
+          else
+            echo "develop_updated=true" >> "$GITHUB_OUTPUT"
+            echo "develop advanced to ${head_sha} (next target SemVer ${next_ver})."
+          fi
+
+  publish-pages:
+    name: Deploy updated briefs to GitHub Pages after nightly merge
+    needs: nightly-merge
+    if: needs.nightly-merge.outputs.develop_updated == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      ref: develop
+
+  build-experimental:
+    name: Build experimental apps from develop
+    needs: nightly-merge
+    if: needs.nightly-merge.outputs.develop_updated == 'true'
+    runs-on: macos-15
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.nightly-merge.outputs.head_sha }}
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build and package the apps
+        run: ./scripts/build-experimental.sh "$RUNNER_TEMP/experimental"
+
+      - name: Upload verified release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: experimental-apps
+          path: |
+            ${{ runner.temp }}/experimental/*.zip
+            ${{ runner.temp }}/experimental/SHA256SUMS
+          if-no-files-found: error
+
+  cut-experimental-release:
+    name: Cut experimental SemVer release with value-first notes
+    needs: [nightly-merge, build-experimental]
+    if: needs.nightly-merge.outputs.develop_updated == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: experimental-apps
+          path: release-assets
+
+      - name: Tag and publish experimental SemVer release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_SHA: ${{ needs.nightly-merge.outputs.head_sha }}
+        run: |
+          git fetch origin develop main --tags
+          git checkout "$TARGET_SHA"
+          (cd release-assets && sha256sum --check SHA256SUMS)
+
+          base_ver="$(./scripts/release-version.sh --next-version --base-ref origin/main --head-ref "$TARGET_SHA")"
+          if [[ -z "$base_ver" || "$base_ver" == "none" ]]; then
+            echo "No unreleased changes past latest stable release; skipping experimental tag."
+            exit 0
+          fi
+          tag_name="v${base_ver}-exp.$(date -u +%Y%m%d%H%M)"
+
+          notes_file="$(mktemp)"
+          ./scripts/ci-review-gate.sh --extract-unreleased CHANGELOG.md "$notes_file"
+          printf '\n[Install this build](https://github.com/%s/blob/%s/docs/getting-started.md#install-an-experimental-build)\n' \
+            "$GITHUB_REPOSITORY" "$TARGET_SHA" >> "$notes_file"
+
+          git config user.name "bio-coach-bot"
+          git config user.email "bio-coach-bot@users.noreply.github.com"
+          git tag -a "$tag_name" -m "Experimental release $tag_name"
+          git push origin "$tag_name"
+
+          gh release create "$tag_name" \
+            release-assets/*.zip release-assets/SHA256SUMS \
+            --draft \
+            --verify-tag \
+            --prerelease \
+            --target "$TARGET_SHA" \
+            --title "Bio-Coach ${tag_name} (Experimental)" \
+            --notes-file "$notes_file"
+          gh release edit "$tag_name" --draft=false
+          rm -f "$notes_file"
+
+          # Advance moving experimental tag only after release creation succeeds.
+          git tag -f "experimental" "$TARGET_SHA"
+          git push origin --force refs/tags/experimental

@@ -1,7 +1,7 @@
 public import BioCoachDomain
 import Foundation
 
-/// Local-first persistence contract implemented by SwiftData+CloudKit in production and in-memory in tests.
+/// Local-first persistence contract implemented by on-device SwiftData and an in-memory test store.
 public protocol HealthSnapshotRepositoryProtocol: Sendable {
     func upsert(_ snapshot: DailyHealthSnapshot) async throws
     func fetch(id: String) async throws -> DailyHealthSnapshot?

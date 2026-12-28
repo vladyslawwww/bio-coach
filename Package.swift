@@ -7,6 +7,42 @@ let strictConcurrencySettings: [SwiftSetting] = [
     .unsafeFlags(["-warnings-as-errors"], .when(configuration: .debug)),
 ]
 
+#if os(macOS)
+    let macOSTargets: [Target] = [
+        .executableTarget(
+            name: "BioCoachMacBridge",
+            dependencies: ["BioCoachCoach"],
+            path: "Apps/BioCoachMacBridge/Sources",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachMacBridgeTests",
+            dependencies: ["BioCoachMacBridge", "BioCoachCoach"],
+            path: "Apps/BioCoachMacBridge/Tests",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .target(
+            name: "BioCoachCalendarPlanning",
+            dependencies: ["BioCoachAnalytics", "BioCoachDomain", "BioCoachPersistence", "BioCoachSync"],
+            path: "Apps/BioCoachIOS/Sources/CalendarPlanning",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachCalendarPlanningTests",
+            dependencies: [
+                "BioCoachCalendarPlanning",
+                "BioCoachDomain",
+                "BioCoachPersistence",
+                "BioCoachSync",
+            ],
+            path: "Apps/BioCoachIOS/Tests/CalendarPlanning",
+            swiftSettings: strictConcurrencySettings
+        ),
+    ]
+#else
+    let macOSTargets: [Target] = []
+#endif
+
 let package = Package(
     name: "BioCoachWorkspace",
     platforms: [
@@ -110,5 +146,16 @@ let package = Package(
             path: "Packages/BioCoachPersistence/Tests/BioCoachPersistenceTests",
             swiftSettings: strictConcurrencySettings
         ),
-    ]
+        .target(
+            name: "BioCoachWidgetShared",
+            path: "Apps/BioCoachIOS/WidgetShared",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachWidgetSharedTests",
+            dependencies: ["BioCoachWidgetShared"],
+            path: "Apps/BioCoachIOS/Tests/WidgetShared",
+            swiftSettings: strictConcurrencySettings
+        ),
+    ] + macOSTargets
 )

@@ -58,6 +58,8 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           TRIGGER_SHA: ${{ github.sha }}
         run: |
+          # Clear checkout-cached moving aliases so absent remote pointers are never masked.
+          git tag -d stable latest 2>/dev/null || true
           git fetch origin main --no-tags
           git fetch origin 'refs/tags/v*:refs/tags/v*'
           if git ls-remote --exit-code --tags origin refs/tags/stable >/dev/null 2>&1; then
@@ -236,6 +238,7 @@ jobs:
     concurrency:
       group: stable-release-publish
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
     steps:
@@ -259,7 +262,8 @@ jobs:
           VERSION: ${{ needs.resolve-release.outputs.version }}
           TARGET_SHA: ${{ needs.resolve-release.outputs.target_sha }}
         run: |
-          # Fetch main, numbered SemVer tags (strict, no force), and moving aliases separately.
+          # Clear checkout-cached moving aliases, fetch numbered tags strictly, and fetch moving aliases separately.
+          git tag -d stable latest 2>/dev/null || true
           git fetch origin main --no-tags
           git fetch origin 'refs/tags/v*:refs/tags/v*'
           if git ls-remote --exit-code --tags origin refs/tags/stable >/dev/null 2>&1; then
@@ -340,27 +344,22 @@ jobs:
             fi
           fi
 
-          # Re-fetch right before moving stable/latest and compare-and-swap via --force-with-lease
-          # so an older release can never roll pointers back even under concurrent runs.
-          git fetch origin main --no-tags
-          git fetch origin 'refs/tags/v*:refs/tags/v*'
+          # Capture alias leases BEFORE refreshing main and numbered tags, then verify latest
+          # eligibility and push both aliases atomically so concurrent publishers cannot roll back.
           prev_stable="$(git ls-remote origin refs/tags/stable | awk '{print $1}')"
           prev_latest="$(git ls-remote origin refs/tags/latest | awk '{print $1}')"
+          git fetch origin main --no-tags
+          git fetch origin 'refs/tags/v*:refs/tags/v*'
           is_latest_final="$(./scripts/release-version.sh --is-latest-stable "$VERSION" --base-ref origin/main)"
 
           if [[ "$is_latest_final" == "true" ]]; then
             git tag -f stable "$TARGET_SHA"
             git tag -f latest "$TARGET_SHA"
-            if [[ -n "$prev_stable" ]]; then
-              git push origin --force-with-lease="refs/tags/stable:${prev_stable}" refs/tags/stable
-            else
-              git push origin refs/tags/stable
-            fi
-            if [[ -n "$prev_latest" ]]; then
-              git push origin --force-with-lease="refs/tags/latest:${prev_latest}" refs/tags/latest
-            else
-              git push origin refs/tags/latest
-            fi
+            git push --atomic origin \
+              --force-with-lease="refs/tags/stable:${prev_stable}" \
+              --force-with-lease="refs/tags/latest:${prev_latest}" \
+              refs/tags/stable \
+              refs/tags/latest
           else
             echo "Published ${TAG} as historical/recovery release; preserved stable/latest at newer SemVer."
           fi

@@ -50,6 +50,7 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,7 +59,12 @@ jobs:
           ./scripts/unslop-check.sh --repo
 
           git fetch origin "$BASE_REF"
-          commits="$(git rev-list "origin/${BASE_REF}..${HEAD_SHA}")"
+          if [[ "$BASE_REF" == "main" && ( "$HEAD_REF" == "develop" || "$HEAD_REF" == release/v* ) ]]; then
+            git fetch origin develop
+            commits="$(git rev-list --no-merges "$HEAD_SHA" ^"origin/${BASE_REF}" ^origin/develop)"
+          else
+            commits="$(git rev-list "origin/${BASE_REF}..${HEAD_SHA}")"
+          fi
           for sha in $commits; do
             tmp="$(mktemp)"
             git log -1 --pretty=%B "$sha" > "$tmp"

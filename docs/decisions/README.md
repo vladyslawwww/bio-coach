@@ -26,3 +26,4 @@ Skip ADRs for routine vertical slices, UI polish, bug fixes, test additions, or 
 | [ADR-0008](ADR-0008-on-device-health-storage.md) | On-device health storage | Accepted |
 | [ADR-0009](ADR-0009-science-hypertrophy-engine.md) | Clean-room science-based hypertrophy engine and mesocycle autoregulation | Accepted |
 | [ADR-0010](ADR-0010-calm-kinetic-editorial-design-system.md) | Calm Kinetic Editorial design system and Layer 1 UI guards | Accepted |
+| [ADR-0011](ADR-0011-automated-semver-and-stable-promotion.md) | Automated Semantic Versioning and stable `main` promotion | Accepted |

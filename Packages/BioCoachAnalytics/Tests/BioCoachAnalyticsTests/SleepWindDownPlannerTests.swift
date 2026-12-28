@@ -89,3 +89,16 @@ func nextWindDownIntervalAdvancesOnExactStartBoundary() throws {
     #expect(window.start > exactTarget)
     #expect(calendar.component(.day, from: window.start) == 11)
 }
+
+@Test("AC-1: A bedtime at hour 24 uses the evening fallback")
+func windDownAtDayBoundary() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+    let start = Date(timeIntervalSince1970: 0)
+    let window = SleepWindDownPlanner.nextWindDownInterval(
+        for: SleepRecord(durationHours: 6, bedtimeHour24: 24),
+        referenceDate: start,
+        calendar: calendar
+    )
+    #expect(window.start == start + 81000)
+}

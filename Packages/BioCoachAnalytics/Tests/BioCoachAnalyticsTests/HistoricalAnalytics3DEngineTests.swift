@@ -69,6 +69,33 @@ struct HistoricalAnalytics3DEngineTests {
         #expect(report.rowLabels.contains("Chest"))
     }
 
+    @Test("Training bar detail reports average RIR for its working sets")
+    func trainingBarReportsAverageRIR() throws {
+        let cal = try Self.utcCalendar()
+        let workout = try WorkoutSession(
+            startedAt: Self.fixedNow,
+            durationMinutes: 45,
+            sets: [
+                Self.makeSet("Bench Press", 60, 10, 1),
+                Self.makeSet("Bench Press", 60, 10, 3),
+            ],
+            isGymVisit: true
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [workout],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: Self.fixedNow,
+            calendar: cal
+        )
+
+        let report = HistoricalAnalytics3DEngine.buildReport(lens: .training, range: .month, input: input)
+        let bar = try #require(report.bars.first)
+
+        #expect(bar.detail.contains("avg RIR 2.0"))
+    }
+
     @Test("Recovery and Nutrition 3D reports surface sleep, HRV, effective hydration, caffeine, and stack")
     func recoveryAndNutritionReports() throws {
         let cal = try Self.utcCalendar()

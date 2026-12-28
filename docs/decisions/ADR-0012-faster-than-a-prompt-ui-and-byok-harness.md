@@ -1,4 +1,4 @@
-# ADR-0011: Faster-Than-a-Prompt UI Philosophy and BYOK-Only AI Harness
+# ADR-0012: Faster-Than-a-Prompt UI Philosophy and BYOK-Only AI Harness
 
 - **Status:** Accepted (supersedes [ADR-0004](ADR-0004-byo-sub-ai-architecture.md))
 - **Date:** 2026-12-28

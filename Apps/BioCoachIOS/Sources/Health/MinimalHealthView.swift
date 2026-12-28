@@ -2,7 +2,7 @@ import BioCoachDomain
 import BioCoachPersistence
 import SwiftUI
 
-/// Ultra-clean Health glance & 1-tap check-in screen following ADR-0011.
+/// Ultra-clean Health glance & 1-tap check-in screen following ADR-0012.
 struct MinimalHealthView: View {
     @Bindable var health: HealthStore
     @Bindable var wellness: WellnessRoutineStore

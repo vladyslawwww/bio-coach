@@ -1,6 +1,6 @@
 import Foundation
 
-/// Accessibility identifiers synced with `specs/feature-map.json` for the 3-tab ADR-0011 app.
+/// Accessibility identifiers synced with `specs/feature-map.json` for the 3-tab ADR-0012 app.
 enum AccessibilityID {
     // Train tab (FitNotes)
     static let trainPrevDay = "biocoach.train.prevDay"

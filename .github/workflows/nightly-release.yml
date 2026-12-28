@@ -38,19 +38,23 @@ jobs:
       - name: Detect whether develop advanced past experimental tag
         id: detect
         run: |
-          git fetch origin develop --tags
+          git fetch origin develop main --tags
           git checkout develop
           git pull --ff-only origin develop
 
           head_sha="$(git rev-parse HEAD)"
-          exp_sha="$(git rev-parse refs/tags/experimental 2>/dev/null || echo '')"
+          exp_sha="$(git rev-parse refs/tags/experimental^{commit} 2>/dev/null || echo '')"
+          next_ver="$(./scripts/release-version.sh --next-version --base-ref origin/main --head-ref "$head_sha")"
           echo "head_sha=${head_sha}" >> "$GITHUB_OUTPUT"
           if [[ "$head_sha" == "$exp_sha" ]]; then
             echo "develop_updated=false" >> "$GITHUB_OUTPUT"
             echo "No new commits on develop since last experimental release."
+          elif [[ -z "$next_ver" || "$next_ver" == "none" ]]; then
+            echo "develop_updated=false" >> "$GITHUB_OUTPUT"
+            echo "No unreleased changes on develop past latest stable release; skipping redundant experimental cut."
           else
             echo "develop_updated=true" >> "$GITHUB_OUTPUT"
-            echo "develop advanced to ${head_sha}."
+            echo "develop advanced to ${head_sha} (next target SemVer ${next_ver})."
           fi
 
   publish-pages:
@@ -121,12 +125,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET_SHA: ${{ needs.nightly-merge.outputs.head_sha }}
         run: |
-          git fetch origin develop --tags
+          git fetch origin develop main --tags
           git checkout "$TARGET_SHA"
           (cd release-assets && sha256sum --check SHA256SUMS)
 
-          base_ver="$(grep -E 'MARKETING_VERSION:' project.yml | head -n 1 | sed -E 's/.*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/')"
-          base_ver="${base_ver:-0.1.0}"
+          base_ver="$(./scripts/release-version.sh --next-version --base-ref origin/main --head-ref "$TARGET_SHA")"
+          if [[ -z "$base_ver" || "$base_ver" == "none" ]]; then
+            echo "No unreleased changes past latest stable release; skipping experimental tag."
+            exit 0
+          fi
           tag_name="v${base_ver}-exp.$(date -u +%Y%m%d%H%M)"
 
           notes_file="$(mktemp)"

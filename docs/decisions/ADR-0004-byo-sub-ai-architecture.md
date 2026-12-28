@@ -1,6 +1,6 @@
 # ADR-0004: BYO-Subscription & BYOK AI Coaching Architecture
 
-- **Status:** Superseded by [ADR-0011](ADR-0011-faster-than-a-prompt-ui-and-byok-harness.md)
+- **Status:** Superseded by [ADR-0012](ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)
 - **Date:** 2026-11-28
 
 ## Context

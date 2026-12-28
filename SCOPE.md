@@ -4,7 +4,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
 
 ## In Scope (v1.0 & Core Roadmap)
 
-1. **Native Apple Ecosystem Clients (Faster-Than-a-Prompt UI Rule, ADR-0011)**
+1. **Native Apple Ecosystem Clients (Faster-Than-a-Prompt UI Rule, ADR-0012)**
    - iPhone app (`Apps/BioCoachIOS`): simple, FitNotes-speed training logger (date-navigable log, routines, fast set entry, auto rest timer, PR detection, per-exercise history and charts), glanceable health/readiness metrics, and a full BYOK AI chat harness for everything slower than writing a prompt.
    - Apple Watch companion (`Apps/BioCoachWatch`): wrist set logging and live workout session sync.
 
@@ -20,7 +20,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
    - Five motivating pillar scores (0 to 100): **Physique**, **Longevity**, **Strength**, **Consistency (ADHD Momentum)**, and **Readiness & Mind**.
    - Transparent, deterministic lagged correlation and causal-hypothesis detection (e.g., bedtime after 23:00 -> next-day gym skip rate & RIR degradation).
 
-4. **Local-First Storage & BYOK-Only AI Harness (ADR-0011)**
+4. **Local-First Storage & BYOK-Only AI Harness (ADR-0012)**
    - Local-first persistence on device with full offline support: every training, routine, PR, chart, and health screen works **100% offline without an API key**.
    - **BYOK-Only AI Harness:** User-supplied API keys (OpenAI, Anthropic, Gemini) stored exclusively in Keychain. No on-device Apple Foundation Models, MacBridge, or other local model runtimes in iOS.
    - The AI chat harness remembers conversation history and user progress, reads all app data, and can modify everything in the app that the user can modify via structured tools with safe persistence and undo.

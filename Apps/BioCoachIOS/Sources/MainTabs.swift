@@ -5,7 +5,7 @@ import BioCoachPersistence
 import BioCoachSync
 import SwiftUI
 
-/// Minimal 3-tab ADR-0011 root: Train (FitNotes), Coach (BYOK AI harness), Health (1-tap glance).
+/// Minimal 3-tab ADR-0012 root: Train (FitNotes), Coach (BYOK AI harness), Health (1-tap glance).
 struct MainTabsView: View {
     @AppStorage(SensorySafePreference.storageKey) private var sensorySafeMode = false
     @State private var selectedTab: Int

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "ADR-0011 Faster-Than-a-Prompt 3-tab feature map: Train (FitNotes-grade workout log), Coach (BYOK-only AI chat harness with memory and full read/write tools), and Health (minimal 1-tap glance and check-in).",
+  "description": "ADR-0012 Faster-Than-a-Prompt 3-tab feature map: Train (FitNotes-grade workout log), Coach (BYOK-only AI chat harness with memory and full read/write tools), and Health (minimal 1-tap glance and check-in).",
   "requiredBaselineStates": [
     "empty",
     "populated",

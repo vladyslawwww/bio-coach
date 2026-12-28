@@ -184,7 +184,11 @@ def merge_ready_prs(repo: str) -> None:
 def extract_unreleased(changelog_path: str, out_path: str) -> None:
     with open(changelog_path, "r", encoding="utf-8") as fh:
         text = fh.read()
-    m = re.search(r"## \[Unreleased\]\s*(.*?)(?:\n## \[|\Z)", text, flags=re.DOTALL)
+    m = re.search(
+        r"^## \[Unreleased\][^\n]*\n(.*?)(?=^## \[|\Z)",
+        text,
+        flags=re.MULTILINE | re.DOTALL,
+    )
     body = m.group(1).strip() if m else ""
     with open(out_path, "w", encoding="utf-8") as out:
         out.write(body + "\n" if body else "Value-first release notes pending in CHANGELOG.md.\n")

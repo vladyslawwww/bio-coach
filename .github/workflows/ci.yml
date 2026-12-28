@@ -36,6 +36,7 @@ jobs:
           ./scripts/verify-feature-map.sh
           ./scripts/gen-docs.sh --check
           ./scripts/model-router.sh --verify
+          ./scripts/release-version.sh --verify
           ./scripts/security-scan.sh
           ./scripts/docs-freshness.sh
           ./scripts/publish-brief.sh --check

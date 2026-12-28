@@ -135,6 +135,13 @@ struct AdvancedWellnessDomainTests {
         #expect(reopened.milligrams == 120)
     }
 
+    @Test("AC-2 An explicit zero hydration target is invalid even with a valid bottle count")
+    func zeroHydrationTarget() {
+        #expect(throws: DomainValidationError.nonPositiveAmount(0)) {
+            _ = try WaterRoutine(bottleAmountMillilitres: 500, dailyGoalMillilitres: 0, dailyBottleGoal: 4)
+        }
+    }
+
     @Test("Bottle-based water goal and caffeine exponential half-life decay work deterministically")
     func bottleGoalAndCaffeineDecay() throws {
         let routine = try WaterRoutine(bottleAmountMillilitres: 750, dailyBottleGoal: 2)
@@ -148,6 +155,7 @@ struct AdvancedWellnessDomainTests {
             loggedAt: tenAM,
             notes: "Leg day"
         )
+        #expect(log.remainingMilligrams(at: tenAM) == 200)
         let fiveHoursLater = tenAM.addingTimeInterval(5 * 3600)
         let remaining = log.remainingMilligrams(at: fiveHoursLater, halfLifeHours: 5.0)
         #expect(abs(remaining - 100.0) < 0.01)

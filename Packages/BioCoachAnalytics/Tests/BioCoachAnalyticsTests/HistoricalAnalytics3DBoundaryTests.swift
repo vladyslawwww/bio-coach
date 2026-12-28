@@ -15,6 +15,36 @@ struct HistoricalAnalytics3DBoundaryTests {
         return cal
     }
 
+    @Test("AC-3 A protein-only entry shows its protein bar without a zero-calorie bar")
+    func proteinOnlyNutritionBars() throws {
+        let calendar = try Self.utcCalendar()
+        let snapshot = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: Self.fixedNow, calendar: calendar),
+            day: Self.fixedNow,
+            steps: 0,
+            activeEnergyKcal: 0,
+            nutrition: DailyNutrition(
+                caloriesKcal: 0,
+                proteinGrams: 40,
+                carbsGrams: 0,
+                fatGrams: 0,
+                targetCaloriesKcal: 2000,
+                targetProteinGrams: 160
+            )
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [snapshot],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: Self.fixedNow,
+            calendar: calendar
+        )
+        let report = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
+        #expect(report.bars.map(\.rowLabel) == ["Protein"])
+        #expect(report.bars.first?.normalizedHeight == 0.25)
+    }
+
     @Test("AC-5 A zero sampling limit preserves every historical point in order")
     func zeroSamplingLimit() {
         let points = [6, 2, 6, 3]

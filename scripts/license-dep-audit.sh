@@ -84,26 +84,73 @@ def normalize_ws(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def is_bare_regex_start(source: str, idx: int) -> bool:
+    """Detect Swift SE-0354 bare-slash regex literal `/.../` (not comment, not division)."""
+    n = len(source)
+    if idx >= n or source[idx] != "/":
+        return False
+    if idx + 1 >= n or source[idx + 1] in ("/", "*", " ", "\t", "\n", "\r"):
+        return False
+    # Look back past horizontal whitespace for the previous non-whitespace token.
+    p = idx - 1
+    while p >= 0 and source[p] in (" ", "\t"):
+        p -= 1
+    if p < 0:
+        return True
+    prev = source[p]
+    if prev in ("=", "(", "[", "{", ",", ":", ";", "?", "!", "&", "|", "+", "-", "*", "%", "<", ">", "^", "~", "\n", "\r"):
+        return True
+    # Keyword like `return /.../` or `try /.../`.
+    if prev.isalnum() or prev == "_":
+        q = p
+        while q >= 0 and (source[q].isalnum() or source[q] == "_"):
+            q -= 1
+        word = source[q + 1 : p + 1]
+        if word in ("return", "try", "await", "throw", "case", "in", "is", "as", "where"):
+            return True
+    return False
+
+
 def advance_swift_regex(source: str, idx: int) -> int | None:
-    """If a Swift extended regex literal (#/.../#) starts at idx, return index after closing delimiter."""
+    """If a Swift extended (#/.../#) or bare-slash (/.../) regex literal starts at idx, return index after it."""
     n = len(source)
     hashes = 0
     j = idx
     while j < n and source[j] == "#":
         hashes += 1
         j += 1
-    if hashes == 0 or j >= n or source[j] != "/":
+    if hashes > 0:
+        if j >= n or source[j] != "/":
+            return None
+        close_delim = "/" + ("#" * hashes)
+        i = j + 1
+        while i < n:
+            if source[i] == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if source.startswith(close_delim, i):
+                return i + len(close_delim)
+            i += 1
+        return n
+    if not is_bare_regex_start(source, idx):
         return None
-    close_delim = "/" + ("#" * hashes)
-    i = j + 1
+    i = idx + 1
+    in_class = False
     while i < n:
-        if source[i] == "\\" and i + 1 < n:
+        ch = source[i]
+        if ch in ("\n", "\r"):
+            return None
+        if ch == "\\" and i + 1 < n:
             i += 2
             continue
-        if source.startswith(close_delim, i):
-            return i + len(close_delim)
+        if ch == "[":
+            in_class = True
+        elif ch == "]" and in_class:
+            in_class = False
+        elif ch == "/" and not in_class:
+            return i + 1
         i += 1
-    return n
+    return None
 
 
 def advance_swift_interpolation(source: str, idx: int) -> int:
@@ -394,10 +441,10 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
             else:
                 license_verified = True
         else:
-            if not lic_text.strip():
-                errors.append("LICENSE file is empty.")
-            else:
-                license_verified = True
+            errors.append(
+                f"Unsupported projectLicense '{project_license}' for root LICENSE verification "
+                "(supported: MIT, Apache-2.0)."
+            )
 
     # 2. SwiftPM dependency & license verification (Package.swift + strict Package.resolved).
     swift_deps_found: list[dict] = []
@@ -740,16 +787,26 @@ def run_self_tests() -> None:
         res = audit_repo(td, write_report=False)
         assert res["passed"] is True and len(res["swiftThirdPartyDependencies"]) == 0 and len(res["miseTools"]) == 0, res
 
-        # 2. Truncated MIT stub fails closed.
+        # 2. Truncated MIT stub and mismatched projectLicense both fail closed.
         with open(os.path.join(td, "LICENSE"), "w", encoding="utf-8") as fh:
             fh.write("MIT License\nPermission is hereby granted, free of charge\n")
         res = audit_repo(td, write_report=False)
         assert res["passed"] is False and any("complete canonical MIT" in e for e in res["violations"]), res
         write_base()
 
-        # 3. SwiftPM dot-comment-package + raw-string URL + strict Package.resolved v1/v2/v3 validation.
+        mismatch_lic_policy = dict(base_policy)
+        mismatch_lic_policy["allowedSpdxLicenses"] = ["MIT", "Apache-2.0", "Python-2.0"]
+        mismatch_lic_policy["projectLicense"] = "Python-2.0"
+        with open(os.path.join(td, "specs", "license-policy.json"), "w", encoding="utf-8") as fh:
+            json.dump(mismatch_lic_policy, fh)
+        res = audit_repo(td, write_report=False)
+        assert res["passed"] is False and res["licenseFileVerified"] is False, res
+        write_base()
+
+        # 3. SwiftPM dot-comment-package, bare-slash regex with quote before .package, raw-string URL, + strict Package.resolved.
         with open(os.path.join(td, "Package.swift"), "w", encoding="utf-8") as fh:
             fh.write(
+                'let bareRx = /a"b/\n'
                 'let package = Package(dependencies: [. /* sneaky */ package(url: #"https://github.com/org/lib.git"#, from: "1.0.0")])\n'
             )
         res = audit_repo(td, write_report=False)

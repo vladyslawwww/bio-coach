@@ -141,12 +141,27 @@ def latest_stable_tag(base_ref: str, cwd: str | None = None) -> str | None:
     return candidates[0][1]
 
 
-def is_latest_stable(version: str, base_ref: str, cwd: str | None = None) -> bool:
+def is_latest_stable(
+    version: str,
+    base_ref: str,
+    published_tags: set[str] | None = None,
+    cwd: str | None = None,
+) -> bool:
     target = parse_semver(version)
-    highest_tag = latest_stable_tag(base_ref, cwd=cwd)
-    if highest_tag is None:
+    out = run_git(["tag", "--merged", base_ref], cwd=cwd, check=False)
+    highest_ver: tuple[int, int, int] | None = None
+    for raw in out.splitlines():
+        tag = raw.strip()
+        m = STABLE_TAG_RE.fullmatch(tag)
+        if not m:
+            continue
+        if published_tags is not None and tag not in published_tags:
+            continue
+        ver = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if highest_ver is None or ver > highest_ver:
+            highest_ver = ver
+    if highest_ver is None:
         return True
-    highest_ver = parse_stable_tag(highest_tag)
     return target >= highest_ver
 
 
@@ -635,12 +650,16 @@ def run_self_tests() -> None:
         assert notes_012 is not None and "Impossible date note." in notes_012
         assert prepare_release("0.1.2", "2026-12-30", proj, cl, "main", "develop", cwd=td) is False
 
-        # 8. Post-1.0 breaking change bumps major (1.2.3 -> 2.0.0) and is_latest_stable guards downgrades.
+        # 8. Post-1.0 breaking change bumps major (1.2.3 -> 2.0.0) and is_latest_stable guards downgrades
+        # while ignoring unpublished newer tags when published_tags is supplied.
         g(["checkout", "main"])
         g(["tag", "-a", "v1.2.3", "-m", "Release v1.2.3"])
         assert is_latest_stable("0.1.0", "main", cwd=td) is False
         assert is_latest_stable("1.2.3", "main", cwd=td) is True
         assert is_latest_stable("2.0.0", "main", cwd=td) is True
+        # v1.2.3 tag exists on main but is NOT published; v0.2.0 must still qualify as latest over published v0.1.0.
+        assert is_latest_stable("0.2.0", "main", published_tags={"v0.1.0"}, cwd=td) is True
+        assert is_latest_stable("0.2.0", "main", published_tags={"v0.1.0", "v1.2.3"}, cwd=td) is False
 
         g(["checkout", "develop"])
         with open(os.path.join(td, "major.txt"), "w", encoding="utf-8") as fh:
@@ -678,6 +697,7 @@ def main() -> int:
     parser.add_argument("--project", default="project.yml")
     parser.add_argument("--changelog", default="CHANGELOG.md")
     parser.add_argument("--date", default=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"))
+    parser.add_argument("--published-tags-file", default="")
     parser.add_argument("--allow-no-changes", action="store_true")
 
     args = parser.parse_args()
@@ -705,7 +725,15 @@ def main() -> int:
         print(args.validate_tag)
         return 0
     if args.is_latest_stable:
-        print("true" if is_latest_stable(args.is_latest_stable, args.base_ref) else "false")
+        published_set: set[str] | None = None
+        if args.published_tags_file:
+            with open(args.published_tags_file, "r", encoding="utf-8") as fh:
+                published_set = {line.strip() for line in fh if line.strip()}
+        print(
+            "true"
+            if is_latest_stable(args.is_latest_stable, args.base_ref, published_tags=published_set)
+            else "false"
+        )
         return 0
     if args.check_sync:
         if not check_branch_sync(args.base_ref, args.head_ref):

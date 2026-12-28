@@ -58,16 +58,11 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           TRIGGER_SHA: ${{ github.sha }}
         run: |
-          # Clear checkout-cached moving aliases so absent remote pointers are never masked.
+          # Clear checkout-cached moving aliases and fetch numbered tags with --no-tags so
+          # auto-following can never recreate deleted remote aliases.
           git tag -d stable latest 2>/dev/null || true
           git fetch origin main --no-tags
-          git fetch origin 'refs/tags/v*:refs/tags/v*'
-          if git ls-remote --exit-code --tags origin refs/tags/stable >/dev/null 2>&1; then
-            git fetch origin '+refs/tags/stable:refs/tags/stable'
-          fi
-          if git ls-remote --exit-code --tags origin refs/tags/latest >/dev/null 2>&1; then
-            git fetch origin '+refs/tags/latest:refs/tags/latest'
-          fi
+          git fetch --no-tags origin 'refs/tags/v*:refs/tags/v*'
 
           if [[ "$REF_TYPE" == "tag" || -n "$INPUT_TAG" ]]; then
             tag="${INPUT_TAG:-$REF_NAME}"
@@ -128,13 +123,26 @@ jobs:
           fi
           ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
 
-          is_latest="$(./scripts/release-version.sh --is-latest-stable "$version" --base-ref origin/main)"
+          published_tags_file="$(mktemp)"
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$published_tags_file"
+          is_latest="$(./scripts/release-version.sh --is-latest-stable "$version" --base-ref origin/main --published-tags-file "$published_tags_file")"
+          rm -f "$published_tags_file"
           release_state="$(gh release view "$tag" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo 'missing')"
+
+          remote_alias_commit() {
+            local alias_name="$1"
+            local raw peeled direct
+            raw="$(git ls-remote origin "refs/tags/${alias_name}" "refs/tags/${alias_name}^{}")"
+            peeled="$(printf '%s\n' "$raw" | awk -v ref="refs/tags/${alias_name}^{}" '$2 == ref {print $1}')"
+            direct="$(printf '%s\n' "$raw" | awk -v ref="refs/tags/${alias_name}" '$2 == ref {print $1}')"
+            printf '%s' "${peeled:-$direct}"
+          }
 
           pointers_complete="true"
           if [[ "$is_latest" == "true" ]]; then
-            stable_sha="$(git rev-parse "refs/tags/stable^{commit}" 2>/dev/null || echo '')"
-            latest_sha="$(git rev-parse "refs/tags/latest^{commit}" 2>/dev/null || echo '')"
+            stable_sha="$(remote_alias_commit stable)"
+            latest_sha="$(remote_alias_commit latest)"
             if [[ "$stable_sha" != "$target_sha" || "$latest_sha" != "$target_sha" ]]; then
               pointers_complete="false"
             fi
@@ -262,16 +270,10 @@ jobs:
           VERSION: ${{ needs.resolve-release.outputs.version }}
           TARGET_SHA: ${{ needs.resolve-release.outputs.target_sha }}
         run: |
-          # Clear checkout-cached moving aliases, fetch numbered tags strictly, and fetch moving aliases separately.
+          # Clear checkout-cached moving aliases and fetch numbered tags strictly with --no-tags.
           git tag -d stable latest 2>/dev/null || true
           git fetch origin main --no-tags
-          git fetch origin 'refs/tags/v*:refs/tags/v*'
-          if git ls-remote --exit-code --tags origin refs/tags/stable >/dev/null 2>&1; then
-            git fetch origin '+refs/tags/stable:refs/tags/stable'
-          fi
-          if git ls-remote --exit-code --tags origin refs/tags/latest >/dev/null 2>&1; then
-            git fetch origin '+refs/tags/latest:refs/tags/latest'
-          fi
+          git fetch --no-tags origin 'refs/tags/v*:refs/tags/v*'
 
           project_ver="$(./scripts/release-version.sh --current)"
           if [[ "$project_ver" != "$VERSION" ]]; then
@@ -300,8 +302,11 @@ jobs:
             git push origin "$TAG"
           fi
 
-          # Re-check latest eligibility inside the serialized publisher after tag fetch.
-          is_latest="$(./scripts/release-version.sh --is-latest-stable "$VERSION" --base-ref origin/main)"
+          # Re-check latest eligibility against published non-draft stable releases on main.
+          published_tags_file="$RUNNER_TEMP/published-tags.txt"
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$published_tags_file"
+          is_latest="$(./scripts/release-version.sh --is-latest-stable "$VERSION" --base-ref origin/main --published-tags-file "$published_tags_file")"
           latest_flag="--latest=false"
           if [[ "$is_latest" == "true" ]]; then
             latest_flag="--latest"
@@ -344,13 +349,16 @@ jobs:
             fi
           fi
 
-          # Capture alias leases BEFORE refreshing main and numbered tags, then verify latest
-          # eligibility and push both aliases atomically so concurrent publishers cannot roll back.
+          # Capture alias leases BEFORE refreshing main, numbered tags, and published releases,
+          # then verify latest eligibility and push both aliases atomically so concurrent
+          # publishers cannot roll back and unpublished newer tags cannot block advancement.
           prev_stable="$(git ls-remote origin refs/tags/stable | awk '{print $1}')"
           prev_latest="$(git ls-remote origin refs/tags/latest | awk '{print $1}')"
           git fetch origin main --no-tags
-          git fetch origin 'refs/tags/v*:refs/tags/v*'
-          is_latest_final="$(./scripts/release-version.sh --is-latest-stable "$VERSION" --base-ref origin/main)"
+          git fetch --no-tags origin 'refs/tags/v*:refs/tags/v*'
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$published_tags_file"
+          is_latest_final="$(./scripts/release-version.sh --is-latest-stable "$VERSION" --base-ref origin/main --published-tags-file "$published_tags_file")"
 
           if [[ "$is_latest_final" == "true" ]]; then
             git tag -f stable "$TARGET_SHA"

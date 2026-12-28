@@ -26,7 +26,11 @@ Run after ALL child slices have merged into the feature integration branch `feat
      - Every reverse state (undo, edit, delete, error retry)
      - Offline mode without AI key
      - Reload/relaunch persistence where applicable
-   - Inspect every captured screenshot directly (never accept "look, it opens" captures).
+     - Sensory Safe Mode and Reduce Motion exercised independently across all affected surfaces, including root flows outside `ContentView` (such as `IntakeGateView`): verify spring suppression with live observation or screen recording for each setting independently, and verify Sensory Safe Mode haptic gating with an instrumented assertion or physical-device observation
+   - Inspect every captured screenshot directly (never accept "look, it opens" captures) against the **Visual design review gate** ([ADR-0010](../../../docs/decisions/ADR-0010-calm-kinetic-editorial-design-system.md)):
+     - Calm Kinetic Editorial primitives and adaptive `DesignTokens.xcassets` surfaces (no cluttered text-dense gray card dumps or ad-hoc card stacks outside `DesignSystem/`).
+     - Light, Dark, and High Contrast legibility across primary CTAs, badges, and pillar accents.
+     - Progressive disclosure keeping default screens uncluttered and core actions within <=2 taps.
 4. **Verdict:**
-   - Any defect in any level -> post exact reproduction steps, screenshot path, and failing `FAC-N`, reject the Feature PR, and return to implementer.
+   - Any defect in any level (including visual hierarchy, contrast, progressive disclosure, or Sensory Safe Mode failures) -> post exact reproduction steps, screenshot path, and failing `FAC-N`, reject the Feature PR, and return to implementer.
    - All levels verified with concrete evidence -> approve the Feature PR (`feat/issue-<N>-<slug>` -> `develop`) with your model family, command outputs, and screenshot proof paths.

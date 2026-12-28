@@ -75,7 +75,11 @@ public struct BYOKHarnessAgent: Sendable {
                     createdAt: input.now
                 )
             }
-            wireMessages.append(.assistant(text: turn.text, toolCalls: turn.toolCalls))
+            wireMessages.append(.assistant(
+                text: turn.text,
+                toolCalls: turn.toolCalls,
+                rawParts: turn.rawParts
+            ))
             await executeToolCalls(
                 turn.toolCalls,
                 executor: executor,

@@ -48,7 +48,7 @@ enum BYOKHarnessWireCodec {
         switch msg {
         case let .user(text, attachments):
             openAIUserMessage(text: text, attachments: attachments)
-        case let .assistant(text, calls):
+        case let .assistant(text, calls, _):
             openAIAssistantMessage(text: text, calls: calls)
         case let .toolResult(callID, _, _, output):
             .object([

@@ -36,27 +36,36 @@ struct BYOKHarnessEdgeCaseTests {
         }
     }
 
-    @Test("Rejects malformed OpenAI tool arguments without executing any tool")
+    @Test("Rejects malformed, null, missing, object, and whitespace OpenAI tool arguments")
     func rejectsMalformedOpenAIArguments() async {
-        let malformed = """
-        {"choices":[{"message":{"role":"assistant","content":"","tool_calls":[{"id":"call_bad",\
-        "type":"function","function":{"name":"log_check_in","arguments":"{not-valid-json"}}]}}]}
-        """
-        let transport = StatusScriptedTransport(steps: [(200, malformed)])
-        let executor = RecordingExecutor()
-        let agent = BYOKHarnessAgent(transport: transport)
-        let input = BYOKHarnessTurnInput(
-            config: BYOKHarnessConfig(platform: .openAI, apiKey: "sk-test"),
-            history: [],
-            memories: [],
-            userPrompt: "Check in",
-            now: fixedDate
-        )
-
-        await #expect(throws: BYOKCoachError.invalidResponse) {
-            _ = try await agent.runTurn(input, executor: executor)
+        let argVariants = [
+            #","arguments":"{not-valid-json""#,
+            #","arguments":null"#,
+            "",
+            #","arguments":{"mood":3}"#,
+            #","arguments":"   ""#,
+        ]
+        for fragment in argVariants {
+            let body = """
+            {"choices":[{"message":{"role":"assistant","content":"",\
+            "tool_calls":[{"id":"c1","type":"function",\
+            "function":{"name":"log_check_in"\(fragment)}}]}}]}
+            """
+            let transport = StatusScriptedTransport(steps: [(200, body)])
+            let executor = RecordingExecutor()
+            let agent = BYOKHarnessAgent(transport: transport)
+            let input = BYOKHarnessTurnInput(
+                config: BYOKHarnessConfig(platform: .openAI, apiKey: "sk-test"),
+                history: [],
+                memories: [],
+                userPrompt: "Check in",
+                now: fixedDate
+            )
+            await #expect(throws: BYOKCoachError.invalidResponse) {
+                _ = try await agent.runTurn(input, executor: executor)
+            }
+            #expect(await executor.callCount == 0)
         }
-        #expect(await executor.callCount == 0)
     }
 
     @Test("Combines Anthropic parallel tool results into one user message and encodes vision images")
@@ -113,6 +122,7 @@ struct BYOKHarnessEdgeCaseTests {
     func geminiParallelToolResultsAndThoughtSignature() async throws {
         let parallel = """
         {"candidates":[{"content":{"parts":[\
+        {"text":"Checking lifts","thoughtSignature":"sig-text"},\
         {"thoughtSignature":"sig-1","functionCall":\
         {"id":"gc-1","name":"log_set","args":{"exercise":"Bench"}}},\
         {"thoughtSignature":"sig-2","functionCall":\
@@ -142,9 +152,10 @@ struct BYOKHarnessEdgeCaseTests {
         #expect(userParts.contains { $0.objectValue?["inlineData"] != nil })
 
         let modelParts = contents[1].objectValue?["parts"]?.arrayValue ?? []
-        #expect(modelParts.count == 2)
-        #expect(modelParts[0].objectValue?["thoughtSignature"]?.stringValue == "sig-1")
-        #expect(modelParts[0].objectValue?["functionCall"]?.objectValue?["id"]?.stringValue == "gc-1")
+        #expect(modelParts.count == 3)
+        #expect(modelParts[0].objectValue?["thoughtSignature"]?.stringValue == "sig-text")
+        #expect(modelParts[1].objectValue?["thoughtSignature"]?.stringValue == "sig-1")
+        #expect(modelParts[1].objectValue?["functionCall"]?.objectValue?["id"]?.stringValue == "gc-1")
 
         let responseParts = contents[2].objectValue?["parts"]?.arrayValue ?? []
         #expect(responseParts.count == 2)

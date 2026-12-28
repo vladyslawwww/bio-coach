@@ -101,14 +101,19 @@ struct CoachChatView: View {
     }
 
     private var composerBar: some View {
-        HStack(spacing: BioSpacing.xs) {
-            PhotosPicker(selection: $pickerItems, maxSelectionCount: 3, matching: .images) {
+        let remainingSlots = max(0, Self.maxAttachments - stagedAttachments.count)
+        return HStack(spacing: BioSpacing.xs) {
+            PhotosPicker(
+                selection: $pickerItems,
+                maxSelectionCount: max(1, remainingSlots),
+                matching: .images
+            ) {
                 Image(systemName: "photo.badge.plus")
                     .font(.title3)
-                    .foregroundStyle(BioColor.strength)
+                    .foregroundStyle(remainingSlots > 0 ? BioColor.strength : BioColor.slateMist)
                     .frame(width: 34, height: 34)
             }
-            .disabled(store.isThinking)
+            .disabled(store.isThinking || remainingSlots == 0)
 
             TextField("Message Coach...", text: $draft, axis: .vertical)
                 .lineLimit(1 ... 4)
@@ -136,12 +141,20 @@ struct CoachChatView: View {
         return (hasText || !stagedAttachments.isEmpty) && !store.isThinking
     }
 
+    static let maxAttachments = 3
+
     func sendMessage(_ text: String) {
         let payload = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let attachments = stagedAttachments
         guard !payload.isEmpty || !attachments.isEmpty else { return }
-        draft = ""
-        stagedAttachments = []
-        Task { await store.send(payload, attachments: attachments, executor: executor) }
+        let shouldClearDraft = text == draft
+        Task {
+            await store.send(payload, attachments: attachments, executor: executor) {
+                if shouldClearDraft {
+                    draft = ""
+                }
+                stagedAttachments = []
+            }
+        }
     }
 }

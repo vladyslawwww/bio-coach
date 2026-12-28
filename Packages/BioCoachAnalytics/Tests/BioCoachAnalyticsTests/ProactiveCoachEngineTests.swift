@@ -48,6 +48,46 @@ struct ProactiveCoachEngineTests {
         #expect(report.stalledExercises == ["Bench Press"])
     }
 
+    @Test("Ignores stale health snapshots and future-dated workouts in lookback windows")
+    func ignoresStaleSnapshotsAndFutureWorkouts() throws {
+        let flat = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 0,
+            mindMuscleConnection: 4,
+            perceivedTension: 5,
+            muscleGroup: .chest
+        )
+        let futureSession = WorkoutSession(
+            startedAt: now.addingTimeInterval(3 * 86400),
+            durationMinutes: 45,
+            sets: [flat]
+        )
+        let staleSleep = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(
+                for: now.addingTimeInterval(-5 * 86400),
+                calendar: .current
+            ),
+            day: now.addingTimeInterval(-5 * 86400),
+            steps: 0,
+            activeEnergyKcal: 0,
+            sleep: SleepRecord(durationHours: 4.5, bedtimeHour24: 23.5)
+        )
+        let signals = ProactiveCoachEngine.signals(
+            sessions: [futureSession],
+            snapshots: [staleSleep],
+            plans: [],
+            busyWindows: [],
+            now: now
+        )
+        #expect(!signals.contains { $0.kind == .recoveryAdjustment })
+
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: [futureSession], now: now)
+        #expect(report.sessionsLast14Days == 0)
+        #expect(report.workingSetsLast7Days == 0)
+    }
+
     private func makeFlatBenchSessions() throws -> [WorkoutSession] {
         let flat = try ExerciseSetLog(
             exerciseName: "Bench Press",

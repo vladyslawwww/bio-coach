@@ -7,7 +7,7 @@ struct FitNotesExerciseSelection: Identifiable, Equatable {
     let exerciseID: String?
     let loadKg: Double?
     let reps: Int?
-    let restSeconds: Int
+    let restSeconds: Int?
 }
 
 /// Fast FitNotes-style exercise picker: muscle pills, search, recent/custom exercises, and 1-tap create.
@@ -65,7 +65,7 @@ struct FitNotesAddExerciseSheet: View {
                                     exerciseID: nil,
                                     loadKg: nil,
                                     reps: nil,
-                                    restSeconds: 90
+                                    restSeconds: nil
                                 ))
                                 dismiss()
                             } label: {
@@ -85,7 +85,7 @@ struct FitNotesAddExerciseSheet: View {
                                         exerciseID: nil,
                                         loadKg: nil,
                                         reps: nil,
-                                        restSeconds: 90
+                                        restSeconds: nil
                                     ))
                                     dismiss()
                                 } label: {
@@ -102,8 +102,8 @@ struct FitNotesAddExerciseSheet: View {
                                     name: item.name,
                                     exerciseID: item.id,
                                     loadKg: nil,
-                                    reps: item.minReps,
-                                    restSeconds: 90
+                                    reps: nil,
+                                    restSeconds: nil
                                 ))
                                 dismiss()
                             } label: {

@@ -54,14 +54,38 @@ struct DirectWorkoutLoggingTests {
         try await coordinator.deleteDirectSet(sessionID: first.session.id, setID: second.set.id)
         #expect(coordinator.state.history.isEmpty)
         #expect(try await repo.fetchAll().isEmpty)
+    }
 
-        try await coordinator.restoreDirectSet(
-            first.set,
-            intoSessionID: first.session.id,
-            startedAt: first.session.startedAt
+    @Test("Restores deleted set with original session metadata and replaces edited set verbatim")
+    func undoRestoresExactSetAndSessionMetadata() async throws {
+        let repo = InMemoryWorkoutSessionRepository()
+        let coordinator = TrainingSessionCoordinator(repository: repo, now: { dayOne })
+        await coordinator.loadHistory()
+
+        let logged = try await coordinator.logDirectSet(
+            DirectSetInput(exerciseName: "Bench Press", loadKg: 80, reps: 8, rir: 2, note: nil),
+            on: dayOne,
+            calendar: utc
         )
+        _ = try await coordinator.updateDirectSet(
+            sessionID: logged.session.id,
+            setID: logged.set.id,
+            input: DirectSetInput(exerciseName: "Bench Press", loadKg: 85, reps: 8, rir: 1, note: "Added")
+        )
+        #expect(coordinator.state.history[0].sets[0].note == "Added")
+
+        _ = try await coordinator.replaceDirectSet(logged.set, inSessionID: logged.session.id)
+        #expect(coordinator.state.history[0].sets[0].note == nil)
+        #expect(coordinator.state.history[0].sets[0].loadKg == 80)
+
+        let deletedTemplate = coordinator.state.history[0]
+        try await coordinator.deleteDirectSet(sessionID: logged.session.id, setID: logged.set.id)
+        #expect(coordinator.state.history.isEmpty)
+
+        try await coordinator.restoreDirectSet(logged.set, templateSession: deletedTemplate)
         #expect(coordinator.state.history.count == 1)
-        #expect(coordinator.state.history[0].sets.map(\.id) == [first.set.id])
+        #expect(coordinator.state.history[0].durationMinutes == deletedTemplate.durationMinutes)
+        #expect(coordinator.state.history[0].sets.map(\.id) == [logged.set.id])
     }
 
     @Test("Serializes overlapping direct saves so concurrent writes never lose sets")

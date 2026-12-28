@@ -14,10 +14,18 @@ extension CoachHarnessStore {
     func send(
         _ text: String,
         attachments: [CoachChatAttachment] = [],
-        executor: BioCoachAppToolExecutor
+        executor: BioCoachAppToolExecutor,
+        onAccepted: (() -> Void)? = nil
     ) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || !attachments.isEmpty, !isThinking else { return }
+
+        // Reserve the turn synchronously before any await so overlapping sends cannot race.
+        isThinking = true
+        defer {
+            isThinking = false
+            activeTurnThreadID = nil
+        }
 
         let selectedPlatform = platform
         let selectedModel = model
@@ -26,10 +34,12 @@ extension CoachHarnessStore {
             return
         }
 
+        onAccepted?()
         errorMessage = nil
         let now = Date()
         let baseThread = activeThread ?? CoachChatThread(createdAt: now)
         let threadID = baseThread.id
+        activeTurnThreadID = threadID
         deletedThreadIDs.remove(threadID)
         let promptText = trimmed.isEmpty ? "Analyze the attached photo." : trimmed
         let userMsg = CoachChatMessage(
@@ -40,9 +50,6 @@ extension CoachHarnessStore {
         )
         await persist(baseThread.appending(userMsg))
         activeThreadID = threadID
-
-        isThinking = true
-        defer { isThinking = false }
 
         let request = TurnRequest(
             config: BYOKHarnessConfig(platform: selectedPlatform, model: selectedModel, apiKey: apiKey),
@@ -87,7 +94,7 @@ extension CoachHarnessStore {
                 now: Date()
             )
             let reply = try await agent.runTurn(input, executor: executor)
-            await appendIfAlive(reply, to: request.threadID)
+            await appendOrPreserveUndo(reply, to: request.threadID)
             await syncPostTurnState(executor: executor)
         } catch let BYOKHarnessTurnError.failed(_, partialActions) {
             await handlePartialFailure(partialActions, threadID: request.threadID, executor: executor)
@@ -108,17 +115,25 @@ extension CoachHarnessStore {
                 toolActions: partialActions,
                 createdAt: Date()
             )
-            await appendIfAlive(fallback, to: threadID)
+            await appendOrPreserveUndo(fallback, to: threadID)
         }
         await syncPostTurnState(executor: executor)
         errorMessage = "Request failed mid-turn. Any completed actions can be undone above."
     }
 
-    private func appendIfAlive(_ message: CoachChatMessage, to threadID: UUID) async {
-        guard
-            !deletedThreadIDs.contains(threadID),
-            let latest = threads.first(where: { $0.id == threadID }) else { return }
-        await persist(latest.appending(message))
+    private func appendOrPreserveUndo(_ message: CoachChatMessage, to threadID: UUID) async {
+        if !deletedThreadIDs.contains(threadID), let latest = threads.first(where: { $0.id == threadID }) {
+            await persist(latest.appending(message))
+            return
+        }
+        guard message.toolActions.contains(where: \.isMutation) else { return }
+        let recovery = CoachChatThread(
+            title: "Recovered Actions",
+            messages: [message],
+            createdAt: message.createdAt
+        )
+        await persist(recovery)
+        activeThreadID = recovery.id
     }
 
     private func syncPostTurnState(executor: BioCoachAppToolExecutor) async {

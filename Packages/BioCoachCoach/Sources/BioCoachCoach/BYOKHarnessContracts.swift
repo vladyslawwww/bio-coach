@@ -56,7 +56,7 @@ public struct BYOKToolExecutionOutcome: Equatable, Sendable {
 /// One wire message in an active multi-turn BYOK tool-calling session.
 public enum BYOKHarnessMessage: Equatable, Sendable {
     case user(String, attachments: [CoachChatAttachment] = [])
-    case assistant(text: String, toolCalls: [BYOKToolCall])
+    case assistant(text: String, toolCalls: [BYOKToolCall], rawParts: [BYOKJSONValue]? = nil)
     case toolResult(callID: String, providerCallID: String? = nil, name: String, output: BYOKJSONValue)
 }
 
@@ -64,10 +64,16 @@ public enum BYOKHarnessMessage: Equatable, Sendable {
 public struct BYOKTurnResponse: Equatable, Sendable {
     public let text: String
     public let toolCalls: [BYOKToolCall]
+    public let rawParts: [BYOKJSONValue]?
 
-    public init(text: String, toolCalls: [BYOKToolCall] = []) {
+    public init(
+        text: String,
+        toolCalls: [BYOKToolCall] = [],
+        rawParts: [BYOKJSONValue]? = nil
+    ) {
         self.text = text
         self.toolCalls = toolCalls
+        self.rawParts = rawParts
     }
 }
 

@@ -11,6 +11,10 @@ extension CoachHarnessStore {
     }
 
     func deleteThread(id: UUID) async {
+        guard activeTurnThreadID != id else {
+            errorMessage = "Wait for Coach to finish before deleting this chat."
+            return
+        }
         deletedThreadIDs.insert(id)
         threads.removeAll { $0.id == id }
         if activeThreadID == id {
@@ -44,6 +48,7 @@ extension CoachHarnessStore {
         let todayID = DailyHealthSnapshot.dayIdentifier(for: Date(), calendar: .current)
         guard lastProactiveDayID != todayID else { return }
         lastProactiveDayID = todayID
+        UserDefaults.standard.set(todayID, forKey: Self.lastProactiveDayDefaultsKey)
         await send(topSignal.prompt, attachments: [], executor: executor)
     }
 }

@@ -44,18 +44,27 @@ struct FitNotesSheetsModifier: ViewModifier {
     }
 
     private func handleSelection(_ selection: FitNotesExerciseSelection) {
+        let style = fitNotes.trainingStyle
+        let resolvedReps = selection.reps ?? style.repRangeMax
+        let resolvedRest = selection.restSeconds ?? style.defaultRestSeconds
         fitNotes.queueExercise(
             WorkoutRoutineExercise(
                 exerciseName: selection.name,
                 exerciseID: selection.exerciseID,
                 defaultSets: 3,
-                defaultReps: selection.reps ?? 10,
+                defaultReps: resolvedReps,
                 defaultLoadKg: selection.loadKg,
-                restSeconds: selection.restSeconds
+                restSeconds: resolvedRest
             ),
             on: fitNotes.selectedDate
         )
-        activeExercise = selection
+        activeExercise = FitNotesExerciseSelection(
+            name: selection.name,
+            exerciseID: selection.exerciseID,
+            loadKg: selection.loadKg,
+            reps: resolvedReps,
+            restSeconds: resolvedRest
+        )
     }
 
     private func saveDraftRoutine() {

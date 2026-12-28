@@ -18,7 +18,7 @@ struct FitNotesExerciseSheet: View {
     let exerciseID: String?
     let initialLoadKg: Double?
     let initialReps: Int?
-    let initialRestSeconds: Int
+    let initialRestSeconds: Int?
     @ObservedObject var fitNotes: FitNotesWorkoutStore
     @ObservedObject var trainingStore: TrainingSessionStore
     let onWorkoutSaved: () -> Void
@@ -128,7 +128,7 @@ struct FitNotesExerciseSheet: View {
     private func seedInitialInputs() {
         guard !didSeedInputs else { return }
         didSeedInputs = true
-        restSeconds = initialRestSeconds
+        restSeconds = initialRestSeconds ?? fitNotes.trainingStyle.defaultRestSeconds
         if let lastToday = todayEntries.last?.loggedSet {
             loadKg = lastToday.loadKg
             reps = lastToday.reps

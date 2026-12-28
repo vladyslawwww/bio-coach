@@ -16,7 +16,6 @@ extension FitNotesWorkoutStore {
                 on: selectedDate,
                 calendar: calendar
             )
-            defaultRestSeconds = restSeconds
             if !input.isWarmup {
                 restTimer = .started(duration: TimeInterval(restSeconds), at: Date())
             }

@@ -38,13 +38,19 @@ extension CoachChatView {
 
     func loadPickedPhotos(_ items: [PhotosPickerItem]) async {
         guard !items.isEmpty else { return }
+        let remaining = max(0, Self.maxAttachments - stagedAttachments.count)
+        guard remaining > 0 else {
+            pickerItems = []
+            return
+        }
         var loaded: [CoachChatAttachment] = []
-        for item in items {
+        for item in items.prefix(remaining) {
             if let attachment = await encodePhotoItem(item) {
                 loaded.append(attachment)
             }
         }
-        stagedAttachments.append(contentsOf: loaded)
+        let available = max(0, Self.maxAttachments - stagedAttachments.count)
+        stagedAttachments.append(contentsOf: loaded.prefix(available))
         pickerItems = []
     }
 

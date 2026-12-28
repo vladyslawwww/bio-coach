@@ -28,7 +28,9 @@ extension BYOKHarnessWireCodec {
                 let fn = obj["function"]?.objectValue,
                 let name = fn["name"]?.stringValue
             else { continue }
-            let argString = fn["arguments"]?.stringValue ?? "{}"
+            guard let argString = fn["arguments"]?.stringValue else {
+                throw BYOKCoachError.invalidResponse
+            }
             let args = try decodeArgumentObject(from: argString)
             calls.append(BYOKToolCall(id: id, name: name, arguments: args))
         }
@@ -37,8 +39,8 @@ extension BYOKHarnessWireCodec {
 
     private static func decodeArgumentObject(from text: String) throws -> [String: BYOKJSONValue] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            return [:]
+        guard !trimmed.isEmpty else {
+            throw BYOKCoachError.invalidResponse
         }
         let decoded: BYOKJSONValue
         do {
@@ -96,6 +98,10 @@ extension BYOKHarnessWireCodec {
                 ))
             }
         }
-        return BYOKTurnResponse(text: textParts.joined(separator: "\n"), toolCalls: calls)
+        return BYOKTurnResponse(
+            text: textParts.joined(separator: "\n"),
+            toolCalls: calls,
+            rawParts: parts
+        )
     }
 }

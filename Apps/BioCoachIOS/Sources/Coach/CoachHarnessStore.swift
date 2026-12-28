@@ -27,11 +27,13 @@ final class CoachHarnessStore: ObservableObject {
     let secrets: any SecretStoreProtocol
     let agent: BYOKHarnessAgent
     var deletedThreadIDs: Set<UUID> = []
+    var activeTurnThreadID: UUID?
     var lastProactiveDayID: String?
 
     private static let platformDefaultsKey = "biocoach.harness.platform"
     private static let modelDefaultsKey = "biocoach.harness.model"
     private static let proactiveDefaultsKey = "biocoach.harness.proactiveAutoCheckIn"
+    static let lastProactiveDayDefaultsKey = "biocoach.harness.lastProactiveDayID"
 
     init(
         threadRepo: (any CoachConversationRepositoryProtocol)? = nil,
@@ -53,6 +55,7 @@ final class CoachHarnessStore: ObservableObject {
         platform = savedPlatform
         model = savedModel
         proactiveAutoCheckIn = UserDefaults.standard.bool(forKey: Self.proactiveDefaultsKey)
+        lastProactiveDayID = UserDefaults.standard.string(forKey: Self.lastProactiveDayDefaultsKey)
     }
 
     var activeThread: CoachChatThread? {

@@ -55,9 +55,9 @@ extension BYOKHarnessWireCodec {
             case let .user(text, attachments):
                 flushFunctionParts()
                 encoded.append(geminiUserContent(text: text, attachments: attachments))
-            case let .assistant(text, calls):
+            case let .assistant(text, calls, rawParts):
                 flushFunctionParts()
-                encoded.append(geminiModelContent(text: text, calls: calls))
+                encoded.append(geminiModelContent(text: text, calls: calls, rawParts: rawParts))
             }
         }
         flushFunctionParts()
@@ -82,7 +82,14 @@ extension BYOKHarnessWireCodec {
         return .object(["role": .string("user"), "parts": .array(parts)])
     }
 
-    private static func geminiModelContent(text: String, calls: [BYOKToolCall]) -> BYOKJSONValue {
+    private static func geminiModelContent(
+        text: String,
+        calls: [BYOKToolCall],
+        rawParts: [BYOKJSONValue]?
+    ) -> BYOKJSONValue {
+        if let rawParts, !rawParts.isEmpty {
+            return .object(["role": .string("model"), "parts": .array(rawParts)])
+        }
         var parts: [BYOKJSONValue] = []
         if !text.isEmpty {
             parts.append(.object(["text": .string(text)]))

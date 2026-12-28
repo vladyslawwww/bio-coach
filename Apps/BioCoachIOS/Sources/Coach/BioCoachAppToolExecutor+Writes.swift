@@ -5,8 +5,7 @@ import BioCoachPersistence
 import Foundation
 
 struct CoachSetUndoSnapshot: Codable, Equatable, Sendable {
-    let sessionID: UUID
-    let startedAt: Date
+    let session: WorkoutSession
     let set: ExerciseSetLog
 }
 
@@ -115,7 +114,7 @@ extension BioCoachAppToolExecutor {
                 input: input
             ) != nil else { return errorOutcome(tool: "edit_set", message: "Set not found") }
             onDataChanged()
-            let snap = CoachSetUndoSnapshot(sessionID: sID, startedAt: session.startedAt, set: original)
+            let snap = CoachSetUndoSnapshot(session: session, set: original)
             let loadText = load.formatted(.number.precision(.fractionLength(0 ... 2)))
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true)]),

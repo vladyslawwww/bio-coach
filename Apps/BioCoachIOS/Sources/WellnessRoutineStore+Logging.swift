@@ -34,13 +34,16 @@ extension WellnessRoutineStore {
         }
     }
 
-    func logCustomWater(amountMillilitres: Int, at date: Date) async {
+    @discardableResult
+    func logCustomWater(amountMillilitres: Int, at date: Date) async -> Bool {
         do {
             let log = try await repository.logCustomWater(amountMillilitres: amountMillilitres, at: date)
             await refresh()
             status = "Logged \(log.amountMillilitres) mL water."
+            return true
         } catch {
             status = "Enter a water amount greater than zero."
+            return false
         }
     }
 
@@ -59,22 +62,26 @@ extension WellnessRoutineStore {
     }
 
     @discardableResult
-    func logQuickSupplement(name: String? = nil, at date: Date) async -> Bool {
+    func logQuickSupplement(name: String? = nil, at date: Date) async -> SupplementIntakeLog? {
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if let schedule = snapshot.activeSupplementSchedule {
+            if !trimmed.isEmpty, trimmed.lowercased() != schedule.name.lowercased() {
+                status = "Active supplement schedule is \(schedule.name), not \(trimmed)."
+                return nil
+            }
             do {
                 let log = try await repository.logScheduledSupplement(id: schedule.id, at: date)
                 await refresh()
                 status = "Logged \(log.scheduleName)."
-                return true
+                return log
             } catch {
                 status = "Could not log the scheduled supplement."
-                return false
+                return nil
             }
         }
-        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !trimmed.isEmpty else {
             status = "No supplement schedule yet. Tell Coach what you take."
-            return false
+            return nil
         }
         do {
             let schedule = try SupplementSchedule(
@@ -87,10 +94,10 @@ extension WellnessRoutineStore {
             let log = try await repository.logScheduledSupplement(id: schedule.id, at: date)
             await refresh()
             status = "Logged \(log.scheduleName)."
-            return true
+            return log
         } catch {
             status = "Could not log supplement."
-            return false
+            return nil
         }
     }
 }

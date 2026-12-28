@@ -15,11 +15,7 @@ extension BioCoachAppToolExecutor {
         do {
             try await trainingStore.coordinator.deleteDirectSet(sessionID: sID, setID: setID)
             onDataChanged()
-            let snap = CoachSetUndoSnapshot(
-                sessionID: sID,
-                startedAt: existingSession.startedAt,
-                set: original
-            )
+            let snap = CoachSetUndoSnapshot(session: existingSession, set: original)
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true)]),
                 actionRecord: CoachToolActionRecord(

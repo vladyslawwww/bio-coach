@@ -59,7 +59,7 @@ extension BYOKHarnessWireCodec {
         switch msg {
         case let .user(text, attachments):
             anthropicUserMessage(text: text, attachments: attachments)
-        case let .assistant(text, calls):
+        case let .assistant(text, calls, _):
             anthropicAssistantMessage(text: text, calls: calls)
         case .toolResult:
             .object([:])

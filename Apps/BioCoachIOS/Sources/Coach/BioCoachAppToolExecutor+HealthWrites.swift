@@ -44,27 +44,29 @@ extension BioCoachAppToolExecutor {
         let kind = args["type"]?.stringValue?.lowercased() ?? "water"
         if kind == "supplement" {
             let name = args["supplement_name"]?.stringValue
-            let logged = await wellness.logQuickSupplement(name: name, at: Date())
-            guard logged else {
+            guard let log = await wellness.logQuickSupplement(name: name, at: Date()) else {
                 return errorOutcome(
                     tool: "log_wellness",
-                    message: wellness.status ?? "No supplement schedule configured"
+                    message: wellness.status ?? "Could not log supplement"
                 )
             }
             return BYOKToolExecutionOutcome(
-                output: .object(["ok": .bool(true)]),
+                output: .object(["ok": .bool(true), "supplement": .string(log.scheduleName)]),
                 actionRecord: CoachToolActionRecord(
                     toolName: "log_wellness",
                     title: "Logged supplement",
-                    detail: name ?? "Daily supplement",
+                    detail: log.scheduleName,
                     isMutation: true
                 )
             )
         }
         let amount = max(50, min(args["amount_ml"]?.intValue ?? 250, 4000))
-        await wellness.logCustomWater(amountMillilitres: amount, at: Date())
+        let saved = await wellness.logCustomWater(amountMillilitres: amount, at: Date())
+        guard saved else {
+            return errorOutcome(tool: "log_wellness", message: wellness.status ?? "Could not log water")
+        }
         return BYOKToolExecutionOutcome(
-            output: .object(["ok": .bool(true)]),
+            output: .object(["ok": .bool(true), "amount_ml": .number(Double(amount))]),
             actionRecord: CoachToolActionRecord(
                 toolName: "log_wellness",
                 title: "Logged water",

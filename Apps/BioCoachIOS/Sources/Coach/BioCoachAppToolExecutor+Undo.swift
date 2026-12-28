@@ -32,6 +32,7 @@ extension BioCoachAppToolExecutor {
         case "restore_deleted_set": await undoRestoreDeletedSet(base64: value)
         case "restore_style": await undoRestoreStyle(base64: value)
         case "restore_plan": await undoRestorePlan(base64: value)
+        case "restore_deleted_plan": await undoRestoreDeletedPlan(base64: value)
         default: nil
         }
     }
@@ -49,22 +50,10 @@ extension BioCoachAppToolExecutor {
 
     func undoRestoreEditedSet(base64: String) async -> Bool {
         guard let snap: CoachSetUndoSnapshot = decodeUndoPayload(base64: base64) else { return false }
-        let input = DirectSetInput(
-            exerciseName: snap.set.exerciseName,
-            exerciseID: snap.set.exerciseID,
-            loadKg: snap.set.loadKg,
-            reps: snap.set.reps,
-            rir: snap.set.rir,
-            mindMuscleConnection: snap.set.mindMuscleConnection,
-            perceivedTension: snap.set.perceivedTension,
-            isWarmup: snap.set.isWarmup,
-            note: snap.set.note
-        )
         do {
-            let restored = try await trainingStore.coordinator.updateDirectSet(
-                sessionID: snap.sessionID,
-                setID: snap.set.id,
-                input: input
+            let restored = try await trainingStore.coordinator.replaceDirectSet(
+                snap.set,
+                inSessionID: snap.session.id
             )
             onDataChanged()
             return restored != nil
@@ -76,8 +65,7 @@ extension BioCoachAppToolExecutor {
         do {
             try await trainingStore.coordinator.restoreDirectSet(
                 snap.set,
-                intoSessionID: snap.sessionID,
-                startedAt: snap.startedAt
+                templateSession: snap.session
             )
             onDataChanged()
             return true

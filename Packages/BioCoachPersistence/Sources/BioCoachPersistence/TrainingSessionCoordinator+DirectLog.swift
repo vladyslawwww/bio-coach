@@ -97,59 +97,7 @@ public extension TrainingSessionCoordinator {
         }
     }
 
-    /// Restores a previously deleted set (used by Coach Undo) into its original session or recreates it.
-    func restoreDirectSet(
-        _ set: ExerciseSetLog,
-        intoSessionID sessionID: UUID,
-        startedAt: Date
-    ) async throws {
-        try await serializedDirectWrite {
-            let updated: WorkoutSession = if
-                let existing = state.history
-                    .first(where: { $0.id == sessionID })
-            {
-                if existing.sets.contains(where: { $0.id == set.id }) {
-                    existing
-                } else {
-                    replacingSets(in: existing, with: existing.sets + [set], bumpDuration: false)
-                }
-            } else {
-                WorkoutSession(
-                    id: sessionID,
-                    startedAt: startedAt,
-                    durationMinutes: 15,
-                    sets: [set],
-                    isMinimumViableSession: false,
-                    isGymVisit: true,
-                    venueID: state.venuePreferences.defaultVenueID,
-                    source: .manualEntry
-                )
-            }
-            try await repository.upsert(updated)
-            replaceInHistory(updated)
-        }
-    }
-
-    private func validateDirectInput(_ input: DirectSetInput) throws {
-        guard input.loadKg.isFinite, input.loadKg <= ExerciseSetLog.maxLoadKg else {
-            throw DomainValidationError.outOfRange(
-                field: "loadKg",
-                value: Int(ExerciseSetLog.maxLoadKg) + 1,
-                min: 0,
-                max: Int(ExerciseSetLog.maxLoadKg)
-            )
-        }
-        guard input.reps <= ExerciseSetLog.maxReps else {
-            throw DomainValidationError.outOfRange(
-                field: "reps",
-                value: input.reps,
-                min: 1,
-                max: ExerciseSetLog.maxReps
-            )
-        }
-    }
-
-    private func serializedDirectWrite<T>(
+    func serializedDirectWrite<T>(
         _ operation: @MainActor () async throws -> T
     ) async throws -> T {
         if directWriteActive {
@@ -168,7 +116,7 @@ public extension TrainingSessionCoordinator {
         return try await operation()
     }
 
-    private func replacingSets(
+    func replacingSets(
         in session: WorkoutSession,
         with sets: [ExerciseSetLog],
         bumpDuration: Bool
@@ -188,7 +136,7 @@ public extension TrainingSessionCoordinator {
         )
     }
 
-    private func replaceInHistory(_ session: WorkoutSession) {
+    func replaceInHistory(_ session: WorkoutSession) {
         if let index = state.history.firstIndex(where: { $0.id == session.id }) {
             state.history[index] = session
         } else {

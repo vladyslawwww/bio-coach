@@ -2,11 +2,11 @@
 # Deterministic Dependency & License Analyzer (runs locally in check.sh, lefthook, and CI).
 # Audits:
 # 1. Root LICENSE file presence and complete normalized SPDX license text (MIT / Apache-2.0).
-# 2. SwiftPM Package.swift (comment/string/raw-string/nested-paren aware) + strict Package.resolved schema.
+# 2. SwiftPM Package.swift (comment/string/interpolation/raw-string/nested-paren aware) + strict Package.resolved schema.
 # 3. Brewfile formulas, casks, and taps separated by kind (rejecting unsupported directives).
-# 4. mise.toml tools mapping (structural TOML parsing) against specs/license-policy.json.
-# 5. GitHub Actions workflows parsed as real YAML (job-level reusable workflows, step-level actions
-#    including local action metadata/Dockerfile checks, publisher allowlist, strict version/SHA pinning).
+# 4. mise.toml tools mapping (standards-compliant TOML 1.0 via Python 3.11+ tomllib) against specs/license-policy.json.
+# 5. GitHub Actions workflows parsed as real YAML (direct-child reusable workflows with on.workflow_call,
+#    step-level local action metadata/Dockerfile checks, publisher allowlist, strict version/SHA pinning).
 # Writes a machine-readable report to .build/reports/license-dep-report.json.
 #
 # Usage:
@@ -17,7 +17,22 @@ source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 cd "$REPO_ROOT"
 
-python3 - "$REPO_ROOT" "${1:-}" <<'PY'
+PYTHON_BIN=""
+for candidate in \
+    python3 python3.13 python3.12 python3.11 \
+    /opt/homebrew/bin/python3 /opt/homebrew/bin/python3.13 /opt/homebrew/bin/python3.12 /opt/homebrew/bin/python3.11 \
+    /usr/local/bin/python3; do
+    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import tomllib' >/dev/null 2>&1; then
+        PYTHON_BIN="$candidate"
+        break
+    fi
+done
+if [[ -z "$PYTHON_BIN" ]]; then
+    echo "ERROR: Python 3.11+ with stdlib tomllib is required for TOML 1.0 auditing." >&2
+    exit 1
+fi
+
+"$PYTHON_BIN" - "$REPO_ROOT" "${1:-}" <<'PY'
 from __future__ import annotations
 import json
 import os
@@ -25,11 +40,7 @@ import re
 import subprocess
 import sys
 import tempfile
-
-try:
-    import tomllib  # type: ignore[import-not-found]
-except ModuleNotFoundError:
-    tomllib = None
+import tomllib
 
 repo_root = sys.argv[1]
 mode = sys.argv[2]
@@ -72,6 +83,44 @@ def normalize_ws(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def advance_swift_interpolation(source: str, idx: int) -> int:
+    """Given idx right after '(' of a Swift string interpolation, return index after matching ')'."""
+    n = len(source)
+    depth = 1
+    i = idx
+    while i < n and depth > 0:
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < n else ""
+        if ch == "/" and nxt == "/":
+            i += 2
+            while i < n and source[i] != "\n":
+                i += 1
+            continue
+        if ch == "/" and nxt == "*":
+            bdepth = 1
+            i += 2
+            while i < n and bdepth > 0:
+                if source[i] == "/" and i + 1 < n and source[i + 1] == "*":
+                    bdepth += 1
+                    i += 2
+                elif source[i] == "*" and i + 1 < n and source[i + 1] == "/":
+                    bdepth -= 1
+                    i += 2
+                else:
+                    i += 1
+            continue
+        nested_str = advance_swift_string(source, i)
+        if nested_str is not None:
+            i = nested_str
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        i += 1
+    return i
+
+
 def advance_swift_string(source: str, idx: int) -> int | None:
     """If a Swift regular, multiline, or raw string literal starts at idx, return index after closing delimiter."""
     n = len(source)
@@ -85,13 +134,15 @@ def advance_swift_string(source: str, idx: int) -> int | None:
     is_multi = source[j : j + 3] == '"""'
     open_len = 3 if is_multi else 1
     close_delim = ('"""' if is_multi else '"') + ("#" * hashes)
+    interp_opener = "\\" + ("#" * hashes) + "("
+    escape_prefix = "\\" + ("#" * hashes)
     i = j + open_len
     while i < n:
-        if hashes == 0 and source[i] == "\\" and i + 1 < n:
-            i += 2
+        if source.startswith(interp_opener, i):
+            i = advance_swift_interpolation(source, i + len(interp_opener))
             continue
-        if hashes > 0 and source[i] == "\\" and source[i + 1 : i + 1 + hashes] == ("#" * hashes):
-            i = min(n, i + 2 + hashes)
+        if source.startswith(escape_prefix, i) and i + len(escape_prefix) < n:
+            i = min(n, i + len(escape_prefix) + 1)
             continue
         if source.startswith(close_delim, i):
             return i + len(close_delim)
@@ -100,7 +151,7 @@ def advance_swift_string(source: str, idx: int) -> int | None:
 
 
 def strip_swift_comments(source: str) -> str:
-    """Strip Swift // and nested /* */ comments while preserving regular, multiline, and raw strings."""
+    """Strip Swift // and nested /* */ comments while preserving regular, multiline, interpolated, and raw strings."""
     out: list[str] = []
     i = 0
     n = len(source)
@@ -188,199 +239,14 @@ def extract_swift_package_args(arg_block: str) -> dict[str, str]:
     return found
 
 
-def strip_toml_comment(line: str) -> str:
-    out: list[str] = []
-    in_dq = False
-    in_sq = False
-    i = 0
-    n = len(line)
-    while i < n:
-        ch = line[i]
-        if in_dq:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(line[i + 1])
-                i += 2
-                continue
-            if ch == '"':
-                in_dq = False
-            i += 1
-            continue
-        if in_sq:
-            out.append(ch)
-            if ch == "'":
-                in_sq = False
-            i += 1
-            continue
-        if ch == '"':
-            in_dq = True
-            out.append(ch)
-        elif ch == "'":
-            in_sq = True
-            out.append(ch)
-        elif ch == "#":
-            break
-        else:
-            out.append(ch)
-        i += 1
-    return "".join(out).strip()
-
-
-def split_toml_key_path(raw_key: str) -> list[str]:
-    parts: list[str] = []
-    buf: list[str] = []
-    in_dq = False
-    in_sq = False
-    i = 0
-    n = len(raw_key)
-    while i < n:
-        ch = raw_key[i]
-        if in_dq:
-            if ch == "\\" and i + 1 < n:
-                buf.append(raw_key[i + 1])
-                i += 2
-                continue
-            if ch == '"':
-                in_dq = False
-            else:
-                buf.append(ch)
-            i += 1
-            continue
-        if in_sq:
-            if ch == "'":
-                in_sq = False
-            else:
-                buf.append(ch)
-            i += 1
-            continue
-        if ch == '"':
-            in_dq = True
-        elif ch == "'":
-            in_sq = True
-        elif ch == ".":
-            parts.append("".join(buf).strip())
-            buf = []
-        else:
-            buf.append(ch)
-        i += 1
-    parts.append("".join(buf).strip())
-    return [p for p in parts if p]
-
-
-def split_toml_top_level(text: str, sep: str) -> list[str]:
-    items: list[str] = []
-    buf: list[str] = []
-    depth_brace = 0
-    depth_bracket = 0
-    in_dq = False
-    in_sq = False
-    i = 0
-    n = len(text)
-    while i < n:
-        ch = text[i]
-        if in_dq:
-            buf.append(ch)
-            if ch == "\\" and i + 1 < n:
-                buf.append(text[i + 1])
-                i += 2
-                continue
-            if ch == '"':
-                in_dq = False
-            i += 1
-            continue
-        if in_sq:
-            buf.append(ch)
-            if ch == "'":
-                in_sq = False
-            i += 1
-            continue
-        if ch == '"':
-            in_dq = True
-            buf.append(ch)
-        elif ch == "'":
-            in_sq = True
-            buf.append(ch)
-        elif ch == "{":
-            depth_brace += 1
-            buf.append(ch)
-        elif ch == "}":
-            depth_brace = max(0, depth_brace - 1)
-            buf.append(ch)
-        elif ch == "[":
-            depth_bracket += 1
-            buf.append(ch)
-        elif ch == "]":
-            depth_bracket = max(0, depth_bracket - 1)
-            buf.append(ch)
-        elif ch == sep and depth_brace == 0 and depth_bracket == 0:
-            items.append("".join(buf).strip())
-            buf = []
-        else:
-            buf.append(ch)
-        i += 1
-    tail = "".join(buf).strip()
-    if tail:
-        items.append(tail)
-    return items
-
-
 def parse_mise_tools(toml_path: str) -> list[str]:
-    """Structurally extract all tool names under the TOML 'tools' table (supports tomllib + Python 3.9 fallback)."""
+    """Parse mise.toml via stdlib tomllib (TOML 1.0) and return sorted tool keys from [tools]."""
     with open(toml_path, "rb") as fh:
-        raw_bytes = fh.read()
-
-    if tomllib is not None:
-        data = tomllib.loads(raw_bytes.decode("utf-8"))
-        tools_obj = data.get("tools")
-        if isinstance(tools_obj, dict):
-            return sorted(str(k) for k in tools_obj.keys())
-        return []
-
-    # Structural fallback for Python 3.9/3.10 covering [tools], ["tools"], ['tools'],
-    # [tools.<name>], dotted tools.<name> = ..., and inline tables tools = { ... }.
-    text = raw_bytes.decode("utf-8")
-    current_section: list[str] = []
-    tools_found: set[str] = set()
-
-    def collect_inline_table(body: str, prefix: list[str]) -> None:
-        inner = body.strip()
-        if not (inner.startswith("{") and inner.endswith("}")):
-            return
-        for entry in split_toml_top_level(inner[1:-1], ","):
-            kv = split_toml_top_level(entry, "=")
-            if len(kv) < 2:
-                continue
-            kparts = split_toml_key_path(kv[0])
-            full = prefix + kparts
-            if full and full[0] == "tools" and len(full) >= 2:
-                tools_found.add(full[1])
-
-    for raw_line in text.splitlines():
-        line = strip_toml_comment(raw_line)
-        if not line:
-            continue
-        if line.startswith("[") and line.endswith("]") and not line.startswith("[["):
-            current_section = split_toml_key_path(line[1:-1])
-            if len(current_section) >= 2 and current_section[0] == "tools":
-                tools_found.add(current_section[1])
-            continue
-        if line.startswith("[[") and line.endswith("]]"):
-            current_section = split_toml_key_path(line[2:-2])
-            continue
-        kv = split_toml_top_level(line, "=")
-        if len(kv) < 2:
-            continue
-        key_parts = split_toml_key_path(kv[0])
-        val_part = "=".join(kv[1:]).strip()
-        full_path = current_section + key_parts
-        if not full_path or full_path[0] != "tools":
-            continue
-        if len(full_path) == 1 and val_part.startswith("{"):
-            collect_inline_table(val_part, ["tools"])
-        elif len(full_path) >= 2:
-            tools_found.add(full_path[1])
-
-    return sorted(tools_found)
+        data = tomllib.load(fh)
+    tools_obj = data.get("tools")
+    if isinstance(tools_obj, dict):
+        return sorted(str(k) for k in tools_obj.keys())
+    return []
 
 
 def load_yaml_via_ruby(path: str) -> object:
@@ -401,6 +267,20 @@ def load_yaml_via_ruby(path: str) -> object:
     if proc.returncode != 0:
         raise ValueError(proc.stderr.strip() or f"Failed to parse YAML {path}")
     return json.loads(proc.stdout)
+
+
+def workflow_supports_workflow_call(doc: object) -> bool:
+    if not isinstance(doc, dict):
+        return False
+    # Ruby YAML 1.1 Psych parses unquoted `on:` as boolean `true` -> JSON key `"true"`.
+    triggers = doc.get("on") if "on" in doc else doc.get("true")
+    if isinstance(triggers, str):
+        return triggers.strip() == "workflow_call"
+    if isinstance(triggers, list):
+        return any(isinstance(item, str) and item.strip() == "workflow_call" for item in triggers)
+    if isinstance(triggers, dict):
+        return "workflow_call" in triggers
+    return False
 
 
 def validate_spdx(
@@ -602,11 +482,16 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
                     validate_spdx(lic, allowed_spdx, denied_prefixes, f"Brewfile {kind} {name}", errors)
                     brew_found.append({"kind": kind, "name": name, "license": lic})
 
-    # 4. mise.toml [tools] license & allowlist audit (structural TOML parsing).
+    # 4. mise.toml [tools] license & allowlist audit (TOML 1.0 via tomllib).
     mise_found: list[dict] = []
     mise_path = os.path.join(root, "mise.toml")
     if os.path.isfile(mise_path):
-        for tool_name in parse_mise_tools(mise_path):
+        try:
+            mise_tools = parse_mise_tools(mise_path)
+        except Exception as exc:
+            errors.append(f"mise.toml: invalid TOML ({exc}).")
+            mise_tools = []
+        for tool_name in mise_tools:
             entry = allowed_mise.get(tool_name)
             if entry is None:
                 errors.append(
@@ -636,9 +521,23 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
                 errors.append(f"{rel_wf} ({location}): local uses '{ref}' escapes repository root.")
                 return
             if call_site == "job":
-                if not os.path.isfile(local_abs) or not local_abs.startswith(wf_dir_real + os.sep) or not local_abs.endswith((".yml", ".yaml")):
+                if (
+                    not os.path.isfile(local_abs)
+                    or os.path.dirname(local_abs) != wf_dir_real
+                    or not local_abs.endswith((".yml", ".yaml"))
+                ):
                     errors.append(
-                        f"{rel_wf} ({location}): local reusable workflow '{ref}' must point to an existing YAML file under .github/workflows/."
+                        f"{rel_wf} ({location}): local reusable workflow '{ref}' must be a direct YAML file under .github/workflows/."
+                    )
+                    return
+                try:
+                    target_doc = load_yaml_via_ruby(local_abs)
+                except ValueError as exc:
+                    errors.append(f"{rel_wf} ({location}): failed to parse reusable workflow '{ref}' ({exc}).")
+                    return
+                if not workflow_supports_workflow_call(target_doc):
+                    errors.append(
+                        f"{rel_wf} ({location}): local reusable workflow '{ref}' must declare 'on.workflow_call'."
                     )
                     return
             else:
@@ -735,11 +634,17 @@ def run_self_tests() -> None:
     full_mit = f"MIT License\n\nCopyright (c) 2026 Test Owner\n\n{MIT_CANONICAL_BODY}\n"
     with tempfile.TemporaryDirectory() as td:
         os.makedirs(os.path.join(td, "specs"))
-        os.makedirs(os.path.join(td, ".github", "workflows"))
+        os.makedirs(os.path.join(td, ".github", "workflows", "sub"))
         os.makedirs(os.path.join(td, ".github", "actions", "local-helper"))
         os.makedirs(os.path.join(td, ".github", "actions", "empty-dir"))
         with open(os.path.join(td, ".github", "actions", "local-helper", "action.yml"), "w", encoding="utf-8") as fh:
             fh.write("name: local\nruns:\n  using: composite\n  steps: []\n")
+        with open(os.path.join(td, ".github", "workflows", "reusable-ok.yml"), "w", encoding="utf-8") as fh:
+            fh.write("on:\n  workflow_call:\njobs:\n  sub:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n")
+        with open(os.path.join(td, ".github", "workflows", "push-only.yml"), "w", encoding="utf-8") as fh:
+            fh.write("on:\n  push:\njobs:\n  sub:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n")
+        with open(os.path.join(td, ".github", "workflows", "sub", "nested.yml"), "w", encoding="utf-8") as fh:
+            fh.write("on:\n  workflow_call:\njobs:\n  sub:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@v4\n")
 
         base_policy = {
             "schemaVersion": 1,
@@ -766,15 +671,19 @@ def run_self_tests() -> None:
                 fh.write(
                     '// .package(url: "https://example.com/commented.git", from: "1.0.0")\n'
                     'let docNote = ".package(url: \\"https://example.com/in-string.git\\", from: \\"1.0.0\\")"\n'
+                    'let interpNote = "Example: \\("nested") .package(from: \\"1.0.0\\")"\n'
                     'let package = Package(name: "Test", targets: [])\n'
                 )
             with open(os.path.join(td, "Brewfile"), "w", encoding="utf-8") as fh:
                 fh.write('brew "gh"   # inline spaced comment\nbrew("gh")   \n')
             with open(os.path.join(td, "mise.toml"), "w", encoding="utf-8") as fh:
-                fh.write('[tasks.check]\nrun = "./scripts/check.sh"\n')
+                fh.write('[tasks.check]\nrun = """\n[tools]\nfake = "1"\n"""\n')
             with open(os.path.join(td, ".github", "workflows", "ci.yml"), "w", encoding="utf-8") as fh:
                 fh.write(
+                    "on: push\n"
                     "jobs:\n"
+                    "  call-ok:\n"
+                    "    uses: ./.github/workflows/reusable-ok.yml\n"
                     "  t:\n"
                     "    steps:\n"
                     "      - uses: actions/checkout@v4\n"
@@ -783,10 +692,10 @@ def run_self_tests() -> None:
                     "          echo 'uses: fake/ignored@main'\n"
                 )
 
-        # 1. Clean baseline passes (.package inside string literal ignored, spaced Brewfile comments accepted).
+        # 1. Clean baseline passes (interpolated Swift string, multiline TOML string with [tools], direct reusable workflow).
         write_base()
         res = audit_repo(td, write_report=False)
-        assert res["passed"] is True and len(res["swiftThirdPartyDependencies"]) == 0, res
+        assert res["passed"] is True and len(res["swiftThirdPartyDependencies"]) == 0 and len(res["miseTools"]) == 0, res
 
         # 2. Truncated MIT stub fails closed.
         with open(os.path.join(td, "LICENSE"), "w", encoding="utf-8") as fh:
@@ -810,7 +719,7 @@ def run_self_tests() -> None:
         res = audit_repo(td, write_report=False)
         assert res["passed"] is True and len(res["swiftThirdPartyDependencies"]) == 1, res
 
-        # Valid v3 Package.resolved passes.
+        # Valid v3 Package.resolved passes; invalid roots/versions/states fail.
         with open(os.path.join(td, "Package.resolved"), "w", encoding="utf-8") as fh:
             json.dump(
                 {
@@ -829,7 +738,6 @@ def run_self_tests() -> None:
         res = audit_repo(td, write_report=False)
         assert res["passed"] is True, res
 
-        # Invalid Package.resolved fixtures: null root, bool version, missing state.
         for bad_resolved in (
             None,
             {"version": True, "pins": []},
@@ -851,17 +759,17 @@ def run_self_tests() -> None:
         assert res["passed"] is False and any("denied license" in e for e in res["violations"]), res
         write_base()
 
-        # 5. Brewfile kind separation (cask "gh" cannot reuse brew formula "gh") + unsupported directive rejected.
+        # 5. Brewfile kind separation + unsupported directive rejected.
         with open(os.path.join(td, "Brewfile"), "w", encoding="utf-8") as fh:
             fh.write('cask "gh"\nmas "Xcode", id: 497799835\n')
         res = audit_repo(td, write_report=False)
         assert res["passed"] is False and len(res["violations"]) == 2, res
         write_base()
 
-        # 6. Structural TOML mise.toml tools checks: plain, quoted header, inline table, and dotted key.
+        # 6. TOML 1.0 mise.toml tools checks: plain, Unicode-escaped quoted header, inline table, dotted key.
         for mise_cfg in (
             '[tools]\nnode = "22"\n',
-            '["tools"]\n"node" = "22"\n',
+            '["\\u0074ools"]\n"node" = "22"\n',
             'tools = { node = "22" }\n',
             'tools.node = "22"\n',
         ):
@@ -877,13 +785,22 @@ def run_self_tests() -> None:
         assert res["passed"] is True and len(res["miseTools"]) == 1, res
         write_base()
 
-        # 7. Quoted "uses" flow-style YAML step map AND empty local action directory both fail closed.
+        # 7. Flow-style unapproved action, empty local action dir, subdirectory workflow, and push-only workflow all fail.
         with open(os.path.join(td, ".github", "workflows", "ci.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                'jobs:\n  t:\n    steps:\n      - {"uses": "random-org/steal@main"}\n      - uses: ./.github/actions/empty-dir\n'
+                "on: push\n"
+                "jobs:\n"
+                "  bad-nested:\n"
+                "    uses: ./.github/workflows/sub/nested.yml\n"
+                "  bad-trigger:\n"
+                "    uses: ./.github/workflows/push-only.yml\n"
+                "  t:\n"
+                "    steps:\n"
+                '      - {"uses": "random-org/steal@main"}\n'
+                "      - uses: ./.github/actions/empty-dir\n"
             )
         res = audit_repo(td, write_report=False)
-        assert res["passed"] is False and len(res["violations"]) == 3, res
+        assert res["passed"] is False and len(res["violations"]) == 5, res
 
     print("Dependency and license analyzer self-tests passed (7/7 suites).")
 

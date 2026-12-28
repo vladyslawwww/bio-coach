@@ -51,6 +51,7 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -59,10 +60,10 @@ jobs:
           ./scripts/unslop-check.sh --repo
 
           git fetch origin "$BASE_REF"
-          if [[ "$BASE_REF" == "main" && ( "$HEAD_REF" == "develop" || "$HEAD_REF" == release/v* ) ]]; then
+          if [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" && "$BASE_REF" == "main" && ( "$HEAD_REF" == "develop" || "$HEAD_REF" == release/v* ) ]]; then
             git fetch origin develop
             commits="$(git rev-list --no-merges "$HEAD_SHA" ^"origin/${BASE_REF}" ^origin/develop)"
-          elif [[ "$BASE_REF" == "develop" && ( "$HEAD_REF" == "main" || "$HEAD_REF" == chore/sync-main* ) ]]; then
+          elif [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" && "$BASE_REF" == "develop" && ( "$HEAD_REF" == "main" || "$HEAD_REF" == chore/sync-main* ) ]]; then
             git fetch origin main
             if git merge-base --is-ancestor origin/main "$HEAD_SHA"; then
               commits="$(git rev-list "$HEAD_SHA" ^"origin/${BASE_REF}" ^origin/main)"

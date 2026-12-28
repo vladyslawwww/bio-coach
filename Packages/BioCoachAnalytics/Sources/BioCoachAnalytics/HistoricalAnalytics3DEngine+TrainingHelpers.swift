@@ -1,10 +1,10 @@
-import BioCoachDomain
-import Foundation
+public import BioCoachDomain
+public import Foundation
 
 extension HistoricalAnalytics3DEngine {
-    struct TrainingSlice {
-        let date: Date
-        let sets: [ExerciseSetLog]
+    public struct TrainingSlice: Sendable {
+        public let date: Date
+        public let sets: [ExerciseSetLog]
     }
 
     static func primaryMuscle(of set: ExerciseSetLog) -> MuscleGroup? {

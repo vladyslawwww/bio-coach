@@ -115,6 +115,7 @@ struct MainTabsView: View {
                 health: health,
                 wellness: wellness,
                 measurements: measurements,
+                goals: goals,
                 onAskCoach: { prompt in
                     coachStore.pendingPromptDraft = prompt
                     selectedTab = 1

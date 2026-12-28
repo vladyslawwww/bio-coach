@@ -21,7 +21,7 @@ struct TrainingMuscleProgressTests {
         )
     }
 
-    @Test("Muscle deep dive isolates the matching working sets and shows exercise rows")
+    @Test("AC-5 Muscle deep dive isolates the matching working sets and shows exercise rows")
     func trainingMuscleDrillDown() throws {
         let sets = try [
             Self.makeSet("Bench Press", 60, 10, 3),
@@ -44,6 +44,9 @@ struct TrainingMuscleProgressTests {
             trainingMuscle: .chest
         )
         let report = HistoricalAnalytics3DEngine.buildReport(lens: .training, range: .month, input: input)
+        let history = HistoricalAnalytics3DEngine.trainingSlices(range: .month, input: input)
+        #expect(history.first?.date == reference)
+        #expect(history.flatMap(\.sets).map(\.loadKg) == [60, 65])
         #expect(report.rowLabels == ["Bench Press"])
         let bar = try #require(report.bars.first)
         #expect(bar.detail.contains("avg RIR 2.0"))
@@ -58,5 +61,41 @@ struct TrainingMuscleProgressTests {
         #expect(training.remainingDays == 4)
         #expect(training.tierFraction == 0)
         #expect(progress.tracks.last?.remainingDays == 1)
+    }
+
+    @Test("AC-5 Preview uses the chosen weigh-in and only an explicit weekly goal")
+    func anatomyPreview() throws {
+        let now = Date(timeIntervalSince1970: 1_735_600_000)
+        let id = UUID()
+        let manual = try BodyMeasurementReading(
+            checkInID: id, kind: .weight, value: 80, recordedAt: now, source: .manualEntry
+        )
+        let chosen = try BodyMeasurementReading(
+            checkInID: id, kind: .weight, value: 78, recordedAt: now, source: .appleHealth
+        )
+        let snapshot = MeasurementCheckInSnapshot(
+            checkIns: [MeasurementCheckIn(id: id, scheduledAt: now, readings: [manual, chosen])],
+            selections: [MeasurementReadingSelection(checkInID: id, kind: .weight, readingID: chosen.id)]
+        )
+        let goals = ProgressGoals(weightChangeKgPerWeek: -0.5)
+        let preview = AnatomySnapshot(measurements: snapshot, goals: goals, through: now)
+        #expect(preview.readings == [chosen])
+        #expect(preview.weeklyGoalKg == 77.5)
+        #expect(AnatomySnapshot(measurements: snapshot, goals: ProgressGoals(), through: now)
+            .weeklyGoalKg == nil)
+        let earlier = AnatomySnapshot(
+            measurements: snapshot,
+            goals: goals,
+            through: now.addingTimeInterval(-1)
+        )
+        #expect(earlier.weeklyGoalKg == nil)
+        #expect(earlier.readings.isEmpty)
+        let tiny = try BodyMeasurementReading(
+            checkInID: id, kind: .weight, value: 0.5, recordedAt: now, source: .manualEntry
+        )
+        let low = MeasurementCheckInSnapshot(checkIns: [
+            MeasurementCheckIn(id: id, scheduledAt: now, readings: [tiny]),
+        ])
+        #expect(AnatomySnapshot(measurements: low, goals: goals, through: now).weeklyGoalKg == nil)
     }
 }

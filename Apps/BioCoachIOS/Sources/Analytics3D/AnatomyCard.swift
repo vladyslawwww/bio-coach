@@ -13,6 +13,7 @@ struct AnatomyCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var preview = false
     @State private var reset = 0
+    @State private var showsBack = false
 
     var body: some View {
         let snapshot = AnatomySnapshot(
@@ -25,7 +26,7 @@ struct AnatomyCard: View {
             scenario(snapshot)
             AnatomyScene(
                 snapshot: snapshot,
-                preview: preview,
+                backFacing: showsBack,
                 dark: colorScheme == .dark,
                 reduceMotion: reduceMotion || sensorySafe,
                 selection: $selection
@@ -36,8 +37,11 @@ struct AnatomyCard: View {
             Text("Drag to rotate. Pinch to zoom. Tap a muscle to see its working sets.")
                 .font(.caption).foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
-                HStack { musclePicker; Spacer(); resetButton }
-                VStack(alignment: .leading) { musclePicker; resetButton }
+                HStack { facingPicker; musclePicker; Spacer(); resetButton }
+                VStack(alignment: .leading) {
+                    HStack { facingPicker; Spacer(); resetButton }
+                    musclePicker
+                }
             }
             if let selection {
                 history(selection)
@@ -58,8 +62,20 @@ struct AnatomyCard: View {
     }
 
     private var resetButton: some View {
-        Button("Reset view") { reset += 1 }
-            .accessibilityIdentifier("anatomy.reset")
+        Button("Reset view") {
+            showsBack = false
+            reset += 1
+        }
+        .accessibilityIdentifier("anatomy.reset")
+    }
+
+    private var facingPicker: some View {
+        Picker("Anatomy view", selection: $showsBack) {
+            Text("Front").tag(false)
+            Text("Back").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("anatomy.facing")
     }
 
     @ViewBuilder private func scenario(_ snapshot: AnatomySnapshot) -> some View {
@@ -70,8 +86,11 @@ struct AnatomyCard: View {
                 scenarioPicker.pickerStyle(.segmented)
             }
             if preview {
-                Text("One week at your goal: \(goal.formatted()) kg. Width changes uniformly.")
-                    .font(.subheadline)
+                Text(
+                    "One week at your goal: \(goal.formatted()) kg. " +
+                        "Shape stays unchanged without a body-composition target."
+                )
+                .font(.subheadline)
             }
         } else {
             Text("Current · Log a weight and set a weekly weight goal to preview it.")
@@ -94,12 +113,15 @@ struct AnatomyCard: View {
             Text("Neutral proportions. No measurements recorded.").font(.caption)
         } else {
             if let fat = snapshot.readings.first(where: { $0.kind == .bodyFatPercent }) {
-                Text(fat.tapeMethod == nil ? "Recorded body fat: \(fat.value.formatted())%" :
-                    "Tape estimate: \(fat.value.formatted())% body fat")
+                Text(
+                    fat.tapeMethod == nil
+                        ? "Recorded body fat: \(fat.value.formatted())%"
+                        : "Tape estimate: \(fat.value.formatted())% body fat"
+                )
             }
             DisclosureGroup("Measurement sources") {
                 Text(
-                    "Latest selected readings. Tape measurements adjust neutral proportions by up to 15%."
+                    "Measurements and body-fat data shape this illustration; it does not predict your body."
                 )
                 ForEach(snapshot.readings) { reading in
                     VStack(alignment: .leading) {
@@ -118,10 +140,15 @@ struct AnatomyCard: View {
             .font(.subheadline)
             .accessibilityIdentifier("anatomy.sources")
         }
+        AnatomyComparisonDetails(readings: snapshot.readings)
     }
 
     @ViewBuilder private func history(_ group: MuscleGroup) -> some View {
-        let sessions = HistoricalAnalytics3DEngine.trainingSlices(range: range, input: input).reversed()
+        let sessions = HistoricalAnalytics3DEngine.trainingSlices(
+            range: range,
+            input: input,
+            muscle: group
+        ).reversed()
         if sessions.isEmpty {
             Text("No \(group.displayName) working sets in this range.").font(.subheadline)
         } else {

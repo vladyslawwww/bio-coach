@@ -95,24 +95,24 @@ struct AdvancedWellnessDomainTests {
     @Test("WellnessRoutineSnapshot merges legacy active schedule and multi-supplement stack sorted by slot")
     func mergedSupplementStackSorting() throws {
         let evening = try SupplementSchedule(
-            name: "Magnesium",
+            name: "Creatine",
             amount: "400",
             unit: "mg",
-            scheduledMinuteOfDay: 1290,
+            scheduledMinuteOfDay: 540,
             timingSlot: .evening
         )
         let morning = try SupplementSchedule(
-            name: "Creatine",
+            name: "Zinc",
             amount: "5",
             unit: "g",
-            scheduledMinuteOfDay: 480,
+            scheduledMinuteOfDay: 540,
             timingSlot: .morning
         )
         let snapshot = WellnessRoutineSnapshot(
             activeSupplementSchedule: evening,
             supplementStack: [morning]
         )
-        #expect(snapshot.allSupplements.map(\.name) == ["Creatine", "Magnesium"])
+        #expect(snapshot.allSupplements.map(\.name) == ["Zinc", "Creatine"])
         #expect(BodyMeasurementKind.bodyFatPercent.unit == "%")
     }
 

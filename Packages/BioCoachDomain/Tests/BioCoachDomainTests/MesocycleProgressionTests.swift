@@ -88,6 +88,29 @@ struct MesocycleProgressionTests {
         #expect(MesocycleEngine.advanceWeek(plan: scheduledDeload, adjustments: []).isCompleted)
     }
 
+    @Test("A negative weekly set adjustment reduces the targeted muscle volume")
+    func negativeSetAdjustmentReducesVolume() {
+        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, totalWeeks: 4, createdAt: fixedDate)
+        let chestBefore = plan.days.flatMap(\.slots)
+            .filter { $0.primaryMuscle == .chest }
+            .reduce(0) { $0 + $1.targetSets }
+        let adjustment = MesocycleWeekAdjustment(
+            muscleGroup: .chest,
+            setDelta: -2,
+            recommendsSwap: false,
+            recommendsDeload: false,
+            rationale: "Reduce weekly chest volume."
+        )
+
+        let nextWeek = MesocycleEngine.advanceWeek(plan: plan, adjustments: [adjustment])
+        let chestAfter = nextWeek.days.flatMap(\.slots)
+            .filter { $0.primaryMuscle == .chest }
+            .reduce(0) { $0 + $1.targetSets }
+
+        #expect(chestBefore > MuscleGroup.chest.defaultLandmarks.mv + 2)
+        #expect(chestAfter == chestBefore - 2)
+    }
+
     @Test("FAC-4: Swapping an exercise updates only the target slot")
     func swapExercisePreservesSetsAndRIR() throws {
         let plan = MesocycleEngine.buildPlan(template: .adhdMVS3x, totalWeeks: 4, createdAt: fixedDate)

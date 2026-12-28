@@ -53,6 +53,37 @@ struct TrainingMuscleProgressTests {
         #expect(ProgressMilestones(input: input).trainingDaysThisWeek == 1)
     }
 
+    @Test("AC-5 Muscle drill-down excludes unrelated and unclassified sets")
+    func anatomyHistoryFiltersSelectedMuscle() throws {
+        let sets = try [
+            Self.makeSet("Bench Press", 60, 10, 2),
+            Self.makeSet("Squat", 90, 8, 2),
+            Self.makeSet("Uncatalogued movement", 20, 12, 3),
+        ]
+        let reference = Date(timeIntervalSince1970: 1_735_600_000)
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [WorkoutSession(
+                startedAt: reference,
+                durationMinutes: 45,
+                sets: sets,
+                isGymVisit: true
+            )],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: reference,
+            calendar: Calendar(identifier: .iso8601)
+        )
+
+        let history = HistoricalAnalytics3DEngine.trainingSlices(
+            range: .month,
+            input: input,
+            muscle: .chest
+        )
+
+        #expect(history.flatMap(\.sets).map(\.exerciseName) == ["Bench Press"])
+    }
+
     @Test("AC-5 Preview uses the chosen weigh-in and only an explicit weekly goal")
     func anatomyPreview() throws {
         let now = Date(timeIntervalSince1970: 1_735_600_000)
@@ -71,6 +102,7 @@ struct TrainingMuscleProgressTests {
         let preview = AnatomySnapshot(measurements: snapshot, goals: goals, through: now)
         #expect(preview.readings == [chosen])
         #expect(preview.weeklyGoalKg == 77.5)
+        #expect(preview.illustrativeBodyFatContourMultiplier == nil)
         #expect(AnatomySnapshot(measurements: snapshot, goals: ProgressGoals(), through: now)
             .weeklyGoalKg == nil)
         let earlier = AnatomySnapshot(
@@ -87,5 +119,85 @@ struct TrainingMuscleProgressTests {
             MeasurementCheckIn(id: id, scheduledAt: now, readings: [tiny]),
         ])
         #expect(AnatomySnapshot(measurements: low, goals: goals, through: now).weeklyGoalKg == nil)
+    }
+
+    @Test("AC-5 Body-fat reading changes only the illustrative contour")
+    func anatomyBodyFatContour() throws {
+        let now = Date(timeIntervalSince1970: 1_735_600_000)
+        let id = UUID()
+        let bodyFat = try BodyMeasurementReading(
+            checkInID: id,
+            kind: .bodyFatPercent,
+            value: 25,
+            recordedAt: now,
+            source: .manualEntry
+        )
+        let snapshot = MeasurementCheckInSnapshot(checkIns: [
+            MeasurementCheckIn(id: id, scheduledAt: now, readings: [bodyFat]),
+        ])
+
+        let anatomy = AnatomySnapshot(measurements: snapshot, goals: ProgressGoals(), through: now)
+
+        #expect(anatomy.illustrativeBodyFatContourMultiplier == 1.1)
+        #expect(anatomy.weeklyGoalKg == nil)
+    }
+
+    @Test("AC-7 Waist comparison matches the selected age and sex cohort")
+    func waistReferenceRequiresMatchingCohort() {
+        let matched = BodyMetricPercentileReference.waistBand(
+            valueCentimetres: 81,
+            ageBand: .age20To29,
+            sexCohort: .male,
+            measurementProtocol: .nhanes2017To2018
+        )
+        #expect(matched?.band == .twentyFifthToFiftieth)
+        #expect(matched?.sampleSize == 363)
+        #expect(matched?.source == "NHANES 2017-2018")
+        #expect(BodyMetricPercentileReference.waistBand(
+            valueCentimetres: 81,
+            ageBand: nil,
+            sexCohort: .male,
+            measurementProtocol: .nhanes2017To2018
+        ) == nil)
+        #expect(BodyMetricPercentileReference.waistBand(
+            valueCentimetres: 81,
+            ageBand: .age20To29,
+            sexCohort: nil,
+            measurementProtocol: .nhanes2017To2018
+        ) == nil)
+        #expect(BodyMetricPercentileReference.waistBand(
+            valueCentimetres: .infinity,
+            ageBand: .age20To29,
+            sexCohort: .male,
+            measurementProtocol: .nhanes2017To2018
+        ) == nil)
+        #expect(BodyMetricPercentileReference.waistBand(
+            valueCentimetres: 81,
+            ageBand: .age20To29,
+            sexCohort: .male,
+            measurementProtocol: nil
+        ) == nil)
+    }
+
+    @Test("AC-7 Waist percentile bands respect the published cutoffs")
+    func waistReferenceUsesPublishedPercentileBoundaries() {
+        #expect(BodyMetricPercentileReference.waistBand(
+            valueCentimetres: 75.1,
+            ageBand: .age20To29,
+            sexCohort: .male,
+            measurementProtocol: .nhanes2017To2018
+        )?.band == .belowTenth)
+        #expect(BodyMetricPercentileReference.waistBand(
+            valueCentimetres: 75.2,
+            ageBand: .age20To29,
+            sexCohort: .male,
+            measurementProtocol: .nhanes2017To2018
+        )?.band == .tenthToTwentyFifth)
+        #expect(BodyMetricPercentileReference.waistBand(
+            valueCentimetres: 120.6,
+            ageBand: .age20To29,
+            sexCohort: .male,
+            measurementProtocol: .nhanes2017To2018
+        )?.band == .aboveNinetieth)
     }
 }

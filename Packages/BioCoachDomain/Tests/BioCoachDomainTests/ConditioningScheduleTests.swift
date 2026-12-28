@@ -47,6 +47,23 @@ struct ConditioningScheduleTests {
         #expect(result == [window])
     }
 
+    @Test("Conflicts are processed chronologically even when input order is reversed")
+    func conflictsAreSortedBeforeScheduling() throws {
+        let goal = try ConditioningGoal(sessionsPerWeek: 1, durationMinutes: 30).approved()
+        let start = Date(timeIntervalSince1970: 10000)
+        let availability = DateInterval(start: start, duration: 10800)
+        let earlyConflict = DateInterval(start: start, duration: 1800)
+        let lateConflict = DateInterval(start: start + 3600, duration: 1800)
+
+        let result = ConditioningSchedulePlanner.schedule(
+            goal: goal,
+            availability: [availability],
+            occupied: [lateConflict, earlyConflict]
+        )
+
+        #expect(result == [DateInterval(start: earlyConflict.end, duration: 1800)])
+    }
+
     @Test("A requested activity displaces a lift only when its agreed priority is higher")
     func competingActivityUsesAgreedPriority() {
         let activityWins = ActivityPriorityDecision(requestedActivityPriority: 3, liftPriority: 2)

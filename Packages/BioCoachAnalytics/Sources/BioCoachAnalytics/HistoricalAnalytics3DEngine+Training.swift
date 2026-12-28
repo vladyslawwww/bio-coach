@@ -1,4 +1,4 @@
-import BioCoachDomain
+public import BioCoachDomain
 import Foundation
 
 extension HistoricalAnalytics3DEngine {
@@ -53,7 +53,12 @@ extension HistoricalAnalytics3DEngine {
         )
     }
 
-    public static func trainingSlices(range: AnalyticsTimeRange, input: Input) -> [TrainingSlice] {
+    public static func trainingSlices(
+        range: AnalyticsTimeRange,
+        input: Input,
+        muscle: MuscleGroup? = nil
+    ) -> [TrainingSlice] {
+        let selectedMuscle = muscle ?? input.trainingMuscle
         let cutoff = range.cutoffDate(from: input.referenceDate, calendar: input.calendar)
         let sessions = input.workouts
             .filter { isInWindow($0.startedAt, cutoff: cutoff, input: input) }
@@ -62,7 +67,7 @@ extension HistoricalAnalytics3DEngine {
             let sets = session.sets.filter { set in
                 !set
                     .isWarmup &&
-                    (input.trainingMuscle == nil || primaryMuscle(of: set) == input.trainingMuscle)
+                    (selectedMuscle == nil || primaryMuscle(of: set) == selectedMuscle)
             }
             return sets.isEmpty ? nil : TrainingSlice(date: session.startedAt, sets: sets)
         }

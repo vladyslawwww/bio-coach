@@ -26,8 +26,8 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
 
 jobs:
   prepare-release-pr:
@@ -35,21 +35,48 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Verify scoped RELEASE_TOKEN is configured before mutating branches
+        id: auth
+        env:
+          HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [[ "$HAS_RELEASE_TOKEN" != "true" ]]; then
+            {
+              echo "## Stable Promotion Skipped (Missing \`RELEASE_TOKEN\`)"
+              echo ""
+              echo "GitHub Actions cannot open CI-triggering Release PRs with the default \`GITHUB_TOKEN\` under this repository's Actions policy."
+              echo "Configure a scoped GitHub App or fine-grained PAT secret named \`RELEASE_TOKEN\` (\`contents:write\`, \`pull-requests:write\`), or let the owner-authenticated scheduled maintenance agent promote \`develop\` to \`main\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+              echo "ERROR: RELEASE_TOKEN secret is required for manual promote-stable workflow dispatch." >&2
+              exit 1
+            fi
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
       - name: Checkout develop
+        if: steps.auth.outputs.ready == 'true'
         uses: actions/checkout@v4
         with:
           ref: develop
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.RELEASE_TOKEN }}
 
       - name: Compute next SemVer and open or update Release PR to main
+        if: steps.auth.outputs.ready == 'true'
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           BUMP_STRATEGY: ${{ inputs.bump || 'auto' }}
           ISSUE_NUMBER: ${{ inputs.issue_number || '103' }}
         run: |
           git fetch origin main develop --tags
+
+          # Require main ancestry to be synced back into develop before preparing the next release.
+          ./scripts/release-version.sh --check-sync --base-ref origin/main --head-ref origin/develop
 
           dev_sha="$(git rev-parse origin/develop)"
           exp_sha="$(git rev-parse refs/tags/experimental 2>/dev/null || echo '')"
@@ -95,6 +122,7 @@ jobs:
             echo "| Criterion | Verification |"
             echo "| --- | --- |"
             echo "| SemVer & CHANGELOG prepared | \`scripts/release-version.sh --prepare ${next_ver}\` updated \`project.yml\` and \`CHANGELOG.md\`. |"
+            echo "| Branch ancestry synced | Verified \`origin/main\` is an ancestor of \`origin/develop\`. |"
             echo "| Experimental soak verified | \`develop\` matched \`experimental\` tag prior to promotion. |"
             echo "| Full CI pyramid | Verified by required GitHub Actions checks on this PR and post-merge \`release.yml\`. |"
             echo ""

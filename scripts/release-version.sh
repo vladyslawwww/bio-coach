@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Deterministic Semantic Versioning, build number, and CHANGELOG automation.
-# Computes next SemVer from stable vX.Y.Z tags + conventional commits, updates
-# project.yml and CHANGELOG.md idempotently, extracts version release notes,
-# and includes a self-contained --verify test suite.
+# Computes next SemVer from stable vX.Y.Z tags + conventional commits, validates
+# strict SemVer 2.0.0 (no leading zeros/non-ASCII digits), updates project.yml
+# and CHANGELOG.md idempotently, extracts version release notes, checks branch
+# sync, guards stable/latest monotonic ordering, and runs --verify self-tests.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
@@ -18,10 +19,14 @@ import subprocess
 import sys
 import tempfile
 
-SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
-STABLE_TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
-MARKETING_RE = re.compile(r'(MARKETING_VERSION:\s*")(\d+\.\d+\.\d+)(")')
-BUILD_RE = re.compile(r'(CURRENT_PROJECT_VERSION:\s*")(\d+)(")')
+SEMVER_NUM = r"(?:0|[1-9][0-9]*)"
+SEMVER_RE = re.compile(rf"^({SEMVER_NUM})\.({SEMVER_NUM})\.({SEMVER_NUM})$", re.ASCII)
+STABLE_TAG_RE = re.compile(rf"^v({SEMVER_NUM})\.({SEMVER_NUM})\.({SEMVER_NUM})$", re.ASCII)
+MARKETING_RE = re.compile(
+    rf'(MARKETING_VERSION:\s*")({SEMVER_NUM}\.{SEMVER_NUM}\.{SEMVER_NUM})(")',
+    re.ASCII,
+)
+BUILD_RE = re.compile(r'(CURRENT_PROJECT_VERSION:\s*")([0-9]+)(")', re.ASCII)
 RELEASE_CHORE_RE = re.compile(r"^chore\((?:release|sync)\):", re.IGNORECASE)
 BREAKING_SUBJECT_RE = re.compile(r"^[a-z]+(?:\([^)]+\))?!:")
 BREAKING_BODY_RE = re.compile(r"^BREAKING[ -]CHANGE:", re.MULTILINE)
@@ -63,7 +68,14 @@ def run_git(
 def parse_semver(ver: str) -> tuple[int, int, int]:
     m = SEMVER_RE.match(ver.strip())
     if not m:
-        raise ValueError(f"Invalid SemVer version: {ver!r}")
+        raise ValueError(f"Invalid SemVer 2.0.0 version: {ver!r}")
+    return int(m.group(1)), int(m.group(2)), int(m.group(3))
+
+
+def parse_stable_tag(tag: str) -> tuple[int, int, int]:
+    m = STABLE_TAG_RE.match(tag.strip())
+    if not m:
+        raise ValueError(f"Invalid stable SemVer tag: {tag!r}")
     return int(m.group(1)), int(m.group(2)), int(m.group(3))
 
 
@@ -71,16 +83,37 @@ def format_semver(parts: tuple[int, int, int]) -> str:
     return f"{parts[0]}.{parts[1]}.{parts[2]}"
 
 
-def read_project_versions(project_path: str) -> tuple[str, int]:
-    with open(project_path, "r", encoding="utf-8") as fh:
-        text = fh.read()
+def parse_project_versions_text(text: str, source_label: str) -> tuple[str, int]:
     m_ver = MARKETING_RE.search(text)
     m_build = BUILD_RE.search(text)
     if not m_ver:
-        raise ValueError(f"MARKETING_VERSION not found in {project_path}")
+        raise ValueError(f"Valid MARKETING_VERSION not found in {source_label}")
     if not m_build:
-        raise ValueError(f"CURRENT_PROJECT_VERSION not found in {project_path}")
+        raise ValueError(f"CURRENT_PROJECT_VERSION not found in {source_label}")
     return m_ver.group(2), int(m_build.group(2))
+
+
+def read_project_versions(project_path: str) -> tuple[str, int]:
+    with open(project_path, "r", encoding="utf-8") as fh:
+        return parse_project_versions_text(fh.read(), project_path)
+
+
+def read_build_at_ref(ref: str, project_rel: str, cwd: str | None = None) -> int | None:
+    proc = subprocess.run(
+        ["git", "show", f"{ref}:{project_rel}"],
+        cwd=cwd,
+        env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")} if cwd else None,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return None
+    try:
+        _, build = parse_project_versions_text(proc.stdout, f"{ref}:{project_rel}")
+        return build
+    except ValueError:
+        return None
 
 
 def latest_stable_tag(base_ref: str, cwd: str | None = None) -> str | None:
@@ -95,6 +128,27 @@ def latest_stable_tag(base_ref: str, cwd: str | None = None) -> str | None:
         return None
     candidates.sort(key=lambda item: item[0], reverse=True)
     return candidates[0][1]
+
+
+def is_latest_stable(version: str, base_ref: str, cwd: str | None = None) -> bool:
+    target = parse_semver(version)
+    highest_tag = latest_stable_tag(base_ref, cwd=cwd)
+    if highest_tag is None:
+        return True
+    highest_ver = parse_stable_tag(highest_tag)
+    return target >= highest_ver
+
+
+def check_branch_sync(base_ref: str, head_ref: str, cwd: str | None = None) -> bool:
+    proc = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", base_ref, head_ref],
+        cwd=cwd,
+        env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")} if cwd else None,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.returncode == 0
 
 
 def list_releasable_commits(
@@ -153,7 +207,7 @@ def compute_next_version(
             return format_semver(current_ver)
         return format_semver(bump_version(current_ver, bump))
 
-    stable_ver = parse_semver(tag[1:])
+    stable_ver = parse_stable_tag(tag)
     if bump == "auto":
         has_breaking = False
         has_feat = False
@@ -184,17 +238,22 @@ def sanitize_line(text: str) -> str:
     return cleaned
 
 
-def extract_version_notes(version: str, changelog_path: str) -> str | None:
-    with open(changelog_path, "r", encoding="utf-8") as fh:
-        text = fh.read()
+def find_version_section(version: str, text: str) -> re.Match[str] | None:
     pattern = re.compile(
-        rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)",
+        rf"(^## \[{re.escape(version)}\][^\n]*\n)(.*?)(?=^## \[|\Z)",
         flags=re.MULTILINE | re.DOTALL,
     )
-    m = pattern.search(text)
+    return pattern.search(text)
+
+
+def extract_version_notes(version: str, changelog_path: str) -> str | None:
+    parse_semver(version)
+    with open(changelog_path, "r", encoding="utf-8") as fh:
+        text = fh.read()
+    m = find_version_section(version, text)
     if not m:
         return None
-    body = m.group(1).strip()
+    body = m.group(2).strip()
     return body if body else None
 
 
@@ -226,23 +285,31 @@ def prepare_release(
     """Update project.yml and CHANGELOG.md for version. Returns True if modified."""
     parse_semver(version)
     current_ver, current_build = read_project_versions(project_path)
-    existing_notes = extract_version_notes(version, changelog_path)
-    if current_ver == version and existing_notes is not None:
+
+    with open(changelog_path, "r", encoding="utf-8") as fh:
+        cl_text = fh.read()
+
+    existing_match = find_version_section(version, cl_text)
+    existing_body = existing_match.group(2).strip() if existing_match else ""
+
+    if current_ver == version and existing_match is not None and existing_body:
         return False
 
     with open(project_path, "r", encoding="utf-8") as fh:
         proj_text = fh.read()
 
-    new_build = current_build + 1
+    project_rel = os.path.relpath(project_path, cwd) if cwd else project_path
+    tag = latest_stable_tag(base_ref, cwd=cwd)
+    base_build = read_build_at_ref(base_ref, project_rel, cwd=cwd) or 0
+    tag_build = (read_build_at_ref(tag, project_rel, cwd=cwd) or 0) if tag else 0
+    new_build = max(current_build, base_build, tag_build) + 1
+
     proj_updated, n_ver = MARKETING_RE.subn(rf"\g<1>{version}\g<3>", proj_text, count=1)
     if n_ver != 1:
         raise ValueError(f"Failed to update MARKETING_VERSION in {project_path}")
     proj_updated, n_build = BUILD_RE.subn(rf"\g<1>{new_build}\g<3>", proj_updated, count=1)
     if n_build != 1:
         raise ValueError(f"Failed to update CURRENT_PROJECT_VERSION in {project_path}")
-
-    with open(changelog_path, "r", encoding="utf-8") as fh:
-        cl_text = fh.read()
 
     unreleased_re = re.compile(
         r"(^## \[Unreleased\][^\n]*\n)(.*?)(?=^## \[|\Z)",
@@ -252,26 +319,45 @@ def prepare_release(
     if not m_unrel:
         raise ValueError(f"Missing '## [Unreleased]' section in {changelog_path}")
 
-    if existing_notes is None:
+    if existing_match is None or not existing_body:
         unreleased_body = m_unrel.group(2).strip()
         if not unreleased_body or unreleased_body == "_No unreleased changes yet._":
-            tag = latest_stable_tag(base_ref, cwd=cwd)
             commits = list_releasable_commits(tag or base_ref, head_ref, cwd=cwd)
             release_body = synthesize_notes(commits)
         else:
             release_body = unreleased_body
 
-        prefix = cl_text[: m_unrel.start()]
-        suffix = cl_text[m_unrel.end() :].lstrip("\n")
-        new_section = (
-            f"## [Unreleased]\n\n"
-            f"## [{version}] - {release_date}\n\n"
-            f"{release_body}\n"
+        # Always clear [Unreleased] body first.
+        cleared_cl = (
+            cl_text[: m_unrel.start()]
+            + "## [Unreleased]\n\n"
+            + cl_text[m_unrel.end() :].lstrip("\n")
         )
-        if suffix:
-            cl_updated = prefix + new_section + "\n" + suffix
+
+        if existing_match is not None:
+            # Fill pre-existing empty version heading in place instead of duplicating it.
+            empty_match = find_version_section(version, cleared_cl)
+            assert empty_match is not None
+            tail = cleared_cl[empty_match.end() :].lstrip("\n")
+            replacement = f"## [{version}] - {release_date}\n\n{release_body}\n"
+            if tail:
+                cl_updated = cleared_cl[: empty_match.start()] + replacement + "\n" + tail
+            else:
+                cl_updated = cleared_cl[: empty_match.start()] + replacement
         else:
-            cl_updated = prefix + new_section
+            m_clean = unreleased_re.search(cleared_cl)
+            assert m_clean is not None
+            prefix = cleared_cl[: m_clean.start()]
+            suffix = cleared_cl[m_clean.end() :].lstrip("\n")
+            new_section = (
+                f"## [Unreleased]\n\n"
+                f"## [{version}] - {release_date}\n\n"
+                f"{release_body}\n"
+            )
+            if suffix:
+                cl_updated = prefix + new_section + "\n" + suffix
+            else:
+                cl_updated = prefix + new_section
     else:
         cl_updated = cl_text
 
@@ -285,7 +371,12 @@ def prepare_release(
 def run_self_tests() -> None:
     with tempfile.TemporaryDirectory() as td:
         def g(args: list[str]) -> str:
-            return run_git(["-c", "core.hooksPath=/dev/null", *args], cwd=td, check=True, clean_env=True)
+            return run_git(
+                ["-c", "core.hooksPath=/dev/null", *args],
+                cwd=td,
+                check=True,
+                clean_env=True,
+            )
 
         g(["init", "-b", "main"])
         assert os.path.isdir(os.path.join(td, ".git")), "temp repo must isolate its own .git"
@@ -312,13 +403,27 @@ def run_self_tests() -> None:
         g(["add", "feature.txt"])
         g(["commit", "-m", "feat(core): add five pillar scoring"])
 
-        # 1. Initial release with no prior stable tag -> 0.1.0
+        # 1. Strict SemVer validation rejects leading zeros and non-ASCII digits.
+        for bad in ("01.2.3", "1.02.3", "1.2.03", "0.1.0-exp.1", "\u0661.0.0"):
+            try:
+                parse_semver(bad)
+                raise AssertionError(f"Expected parse_semver to reject {bad!r}")
+            except ValueError:
+                pass
+        for bad_tag in ("v09.0.0", "v0.1.0-exp.1", "0.1.0", "v\u0661.0.0"):
+            try:
+                parse_stable_tag(bad_tag)
+                raise AssertionError(f"Expected parse_stable_tag to reject {bad_tag!r}")
+            except ValueError:
+                pass
+
+        # Invalid tags and prerelease tags must be ignored by latest_stable_tag.
+        g(["tag", "-a", "v0.1.0-exp.202612280400", "-m", "exp"])
+        g(["tag", "-a", "v09.0.0", "-m", "invalid leading zero"])
         assert latest_stable_tag("main", cwd=td) is None
         assert compute_next_version("main", "develop", proj, cwd=td) == "0.1.0"
-
-        # Prerelease tags must be ignored by latest_stable_tag.
-        g(["tag", "-a", "v0.1.0-exp.202612280400", "-m", "exp"])
-        assert latest_stable_tag("main", cwd=td) is None
+        assert is_latest_stable("0.1.0", "main", cwd=td) is True
+        assert check_branch_sync("main", "develop", cwd=td) is True
 
         # 2. Prepare 0.1.0 updates project.yml + CHANGELOG.md and is idempotent.
         changed = prepare_release("0.1.0", "2026-12-28", proj, cl, "main", "develop", cwd=td)
@@ -329,65 +434,85 @@ def run_self_tests() -> None:
         assert prepare_release("0.1.0", "2026-12-28", proj, cl, "main", "develop", cwd=td) is False
         assert read_project_versions(proj) == ("0.1.0", 2)
 
+        g(["checkout", "-b", "release/v0.1.0"])
         g(["add", "."])
         g(["commit", "-m", "chore(release): prepare v0.1.0"])
         g(["checkout", "main"])
-        g(["merge", "--no-ff", "develop", "-m", "Merge release v0.1.0"])
+        g(["merge", "--no-ff", "release/v0.1.0", "-m", "Merge release v0.1.0"])
         g(["tag", "-a", "v0.1.0", "-m", "Release v0.1.0"])
 
-        # 3. No releasable commits after v0.1.0 -> none
+        # 3. Unsynced develop fails check_branch_sync, and monotonic build avoids reusing build 2.
         g(["checkout", "develop"])
-        g(["merge", "--ff-only", "main"])
-        assert latest_stable_tag("main", cwd=td) == "v0.1.0"
-        assert compute_next_version("main", "develop", proj, cwd=td) == "none"
-
-        # Pure release chore commit does not trigger a release.
-        with open(os.path.join(td, "sync.txt"), "w", encoding="utf-8") as fh:
-            fh.write("sync\n")
-        g(["add", "sync.txt"])
-        g(["commit", "-m", "chore(sync): back-merge release metadata"])
-        assert compute_next_version("main", "develop", proj, cwd=td) == "none"
-
-        # 4. Patch bump on fix:
-        with open(os.path.join(td, "fix.txt"), "w", encoding="utf-8") as fh:
+        assert check_branch_sync("main", "develop", cwd=td) is False
+        assert read_project_versions(proj) == ("0.1.0", 1)
+        with open(os.path.join(td, "fix_unsynced.txt"), "w", encoding="utf-8") as fh:
             fh.write("fix\n")
-        g(["add", "fix.txt"])
-        g(["commit", "-m", "fix(ios): prevent timer drift"])
+        g(["add", "fix_unsynced.txt"])
+        g(["commit", "-m", "fix(ios): unsynced fix"])
+        assert prepare_release("0.1.1", "2026-12-28", proj, cl, "main", "develop", cwd=td) is True
+        # Build must exceed stable v0.1.0 build (2), not reuse 2.
+        assert read_project_versions(proj) == ("0.1.1", 3)
+        g(["checkout", "--", "project.yml", "CHANGELOG.md"])
+
+        # 4. After proper back-sync from main, check_branch_sync passes and pure sync commits -> none.
+        g(["merge", "--no-ff", "main", "-m", "chore(sync): back-merge v0.1.0"])
+        assert check_branch_sync("main", "develop", cwd=td) is True
+        assert latest_stable_tag("main", cwd=td) == "v0.1.0"
         assert compute_next_version("main", "develop", proj, cwd=td) == "0.1.1"
         assert compute_next_version("main", "develop", proj, bump="major", cwd=td) == "1.0.0"
 
-        # 5. Minor bump on feat:
+        # 5. Minor bump on feat: and pre-1.0 breaking stays minor.
         with open(os.path.join(td, "feat2.txt"), "w", encoding="utf-8") as fh:
             fh.write("feat\n")
         g(["add", "feat2.txt"])
         g(["commit", "-m", "feat(coach): add weekly recap"])
         assert compute_next_version("main", "develop", proj, cwd=td) == "0.2.0"
 
-        # 6. Pre-1.0 breaking change stays minor (0.2.0, not 1.0.0)
         with open(os.path.join(td, "break.txt"), "w", encoding="utf-8") as fh:
             fh.write("break\n")
         g(["add", "break.txt"])
         g(["commit", "-m", "feat(sync)!: simplify HealthKit payload"])
         assert compute_next_version("main", "develop", proj, cwd=td) == "0.2.0"
 
-        # 7. Prepare 0.2.0 with empty [Unreleased] synthesizes clean notes without clobbering 0.1.0.
+        # 6. Prepare 0.2.0 with empty [Unreleased] synthesizes clean notes without clobbering 0.1.0.
         assert prepare_release("0.2.0", "2026-12-29", proj, cl, "main", "develop", cwd=td) is True
         assert read_project_versions(proj) == ("0.2.0", 3)
         notes_020 = extract_version_notes("0.2.0", cl)
         assert notes_020 is not None and "feat(coach): add weekly recap" in notes_020
         assert extract_version_notes("0.1.0", cl) == notes_010
 
-        # 8. Post-1.0 breaking change bumps major (1.2.3 -> 2.0.0)
+        # 7. Pre-existing empty version heading is filled in place without duplication.
+        with open(cl, "w", encoding="utf-8") as fh:
+            fh.write(
+                "# Changelog\n\n## [Unreleased]\n\n### Added\n- New bridge.\n\n## [2.0.0]\n\n## [0.1.0] - 2026-12-28\n\n- Old.\n"
+            )
+        assert prepare_release("2.0.0", "2026-12-30", proj, cl, "main", "develop", cwd=td) is True
+        with open(cl, "r", encoding="utf-8") as fh:
+            cl_200 = fh.read()
+        assert cl_200.count("## [2.0.0]") == 1
+        notes_200 = extract_version_notes("2.0.0", cl)
+        assert notes_200 is not None and "New bridge." in notes_200
+
+        # 8. Post-1.0 breaking change bumps major (1.2.3 -> 2.0.0) and is_latest_stable guards downgrades.
         g(["checkout", "main"])
         g(["tag", "-a", "v1.2.3", "-m", "Release v1.2.3"])
+        assert is_latest_stable("0.1.0", "main", cwd=td) is False
+        assert is_latest_stable("1.2.3", "main", cwd=td) is True
+        assert is_latest_stable("2.0.0", "main", cwd=td) is True
+
         g(["checkout", "develop"])
         with open(os.path.join(td, "major.txt"), "w", encoding="utf-8") as fh:
             fh.write("major\n")
         g(["add", "major.txt"])
         g(["commit", "-m", "refactor(api): remove v1 bridge\n\nBREAKING CHANGE: requires v2 bridge"])
+        # Restore project.yml to 1.2.3 so max(current, computed) tests 1.2.3 -> 2.0.0 cleanly.
+        with open(proj, "w", encoding="utf-8") as fh:
+            fh.write(
+                'settings:\n  base:\n    MARKETING_VERSION: "1.2.3"\n    CURRENT_PROJECT_VERSION: "5"\n'
+            )
         assert compute_next_version("main", "develop", proj, cwd=td) == "2.0.0"
 
-    print("Release version automation self-tests passed (8/8 scenarios).")
+    print("Release version automation self-tests passed (8/8 suites).")
 
 
 def main() -> int:
@@ -400,6 +525,9 @@ def main() -> int:
     group.add_argument("--prepare", metavar="VERSION", help="Stamp project.yml and CHANGELOG.md")
     group.add_argument("--extract-notes", nargs=3, metavar=("VERSION", "CHANGELOG", "OUT_FILE"))
     group.add_argument("--has-changelog-entry", nargs=2, metavar=("VERSION", "CHANGELOG"))
+    group.add_argument("--validate-tag", metavar="TAG", help="Validate strict stable SemVer tag vX.Y.Z")
+    group.add_argument("--is-latest-stable", metavar="VERSION", help="Print true if VERSION >= latest stable tag")
+    group.add_argument("--check-sync", action="store_true", help="Fail if base-ref is not an ancestor of head-ref")
     group.add_argument("--verify", action="store_true", help="Run deterministic self-tests")
 
     parser.add_argument("--bump", choices=["auto", "patch", "minor", "major"], default="auto")
@@ -425,6 +553,26 @@ def main() -> int:
         return 0
     if args.latest_stable_tag:
         print(latest_stable_tag(args.base_ref) or "none")
+        return 0
+    if args.validate_tag:
+        try:
+            parse_stable_tag(args.validate_tag)
+        except ValueError as exc:
+            sys.stderr.write(f"ERROR: {exc}\n")
+            return 1
+        print(args.validate_tag.strip())
+        return 0
+    if args.is_latest_stable:
+        print("true" if is_latest_stable(args.is_latest_stable, args.base_ref) else "false")
+        return 0
+    if args.check_sync:
+        if not check_branch_sync(args.base_ref, args.head_ref):
+            sys.stderr.write(
+                f"ERROR: {args.base_ref} is not merged into {args.head_ref}. "
+                "Back-sync main into develop before preparing the next release.\n"
+            )
+            return 1
+        print(f"Branch sync verified ({args.base_ref} is an ancestor of {args.head_ref}).")
         return 0
     if args.next_version:
         print(

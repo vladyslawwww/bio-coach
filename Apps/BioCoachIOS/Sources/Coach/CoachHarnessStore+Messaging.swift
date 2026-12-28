@@ -20,8 +20,12 @@ extension CoachHarnessStore {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || !attachments.isEmpty, !isThinking else { return }
 
-        // Reserve the turn synchronously before any await so overlapping sends cannot race.
+        // Reserve the turn and target thread synchronously before any await.
+        let now = Date()
+        let baseThread = activeThread ?? CoachChatThread(createdAt: now)
+        let threadID = baseThread.id
         isThinking = true
+        activeTurnThreadID = threadID
         defer {
             isThinking = false
             activeTurnThreadID = nil
@@ -36,11 +40,8 @@ extension CoachHarnessStore {
 
         onAccepted?()
         errorMessage = nil
-        let now = Date()
-        let baseThread = activeThread ?? CoachChatThread(createdAt: now)
-        let threadID = baseThread.id
-        activeTurnThreadID = threadID
         deletedThreadIDs.remove(threadID)
+        let targetThread = threads.first(where: { $0.id == threadID }) ?? baseThread
         let promptText = trimmed.isEmpty ? "Analyze the attached photo." : trimmed
         let userMsg = CoachChatMessage(
             role: .user,
@@ -48,13 +49,13 @@ extension CoachHarnessStore {
             attachments: attachments,
             createdAt: now
         )
-        await persist(baseThread.appending(userMsg))
+        await persist(targetThread.appending(userMsg))
         activeThreadID = threadID
 
         let request = TurnRequest(
             config: BYOKHarnessConfig(platform: selectedPlatform, model: selectedModel, apiKey: apiKey),
             threadID: threadID,
-            priorHistory: baseThread.messages,
+            priorHistory: targetThread.messages,
             promptText: promptText,
             attachments: attachments
         )

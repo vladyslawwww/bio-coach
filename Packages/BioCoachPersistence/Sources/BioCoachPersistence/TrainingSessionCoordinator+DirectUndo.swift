@@ -22,22 +22,25 @@ public extension TrainingSessionCoordinator {
         }
     }
 
-    /// Restores a deleted set while preserving its original parent workout session metadata.
+    /// Restores a deleted set at its original position while preserving parent session metadata.
     func restoreDirectSet(
         _ set: ExerciseSetLog,
-        templateSession: WorkoutSession
+        templateSession: WorkoutSession,
+        atIndex: Int? = nil
     ) async throws {
         try await serializedDirectWrite {
-            let updated: WorkoutSession = if let existing = state.history.first(where: {
-                $0.id == templateSession.id
-            }) {
+            let updated: WorkoutSession
+            if let existing = state.history.first(where: { $0.id == templateSession.id }) {
                 if existing.sets.contains(where: { $0.id == set.id }) {
-                    existing
+                    updated = existing
                 } else {
-                    replacingSets(in: existing, with: existing.sets + [set], bumpDuration: false)
+                    var sets = existing.sets
+                    let insertionIndex = min(max(0, atIndex ?? sets.count), sets.count)
+                    sets.insert(set, at: insertionIndex)
+                    updated = replacingSets(in: existing, with: sets, bumpDuration: false)
                 }
             } else {
-                replacingSets(in: templateSession, with: [set], bumpDuration: false)
+                updated = replacingSets(in: templateSession, with: [set], bumpDuration: false)
             }
             try await repository.upsert(updated)
             replaceInHistory(updated)

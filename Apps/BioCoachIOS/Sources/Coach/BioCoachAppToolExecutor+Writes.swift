@@ -4,11 +4,6 @@ import BioCoachDomain
 import BioCoachPersistence
 import Foundation
 
-struct CoachSetUndoSnapshot: Codable, Equatable, Sendable {
-    let session: WorkoutSession
-    let set: ExerciseSetLog
-}
-
 extension BioCoachAppToolExecutor {
     func executeWriteTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         if let result = await executeSetWriteTool(call) {

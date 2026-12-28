@@ -48,7 +48,7 @@ struct ProactiveCoachEngineTests {
         #expect(report.stalledExercises == ["Bench Press"])
     }
 
-    @Test("Ignores stale health snapshots and future-dated workouts in lookback windows")
+    @Test("Ignores prior-day health snapshots and future-dated workouts in signals and plateaus")
     func ignoresStaleSnapshotsAndFutureWorkouts() throws {
         let flat = try ExerciseSetLog(
             exerciseName: "Bench Press",
@@ -59,33 +59,32 @@ struct ProactiveCoachEngineTests {
             perceivedTension: 5,
             muscleGroup: .chest
         )
-        let futureSession = WorkoutSession(
-            startedAt: now.addingTimeInterval(3 * 86400),
-            durationMinutes: 45,
-            sets: [flat]
-        )
-        let staleSleep = DailyHealthSnapshot(
-            id: DailyHealthSnapshot.dayIdentifier(
-                for: now.addingTimeInterval(-5 * 86400),
-                calendar: .current
-            ),
-            day: now.addingTimeInterval(-5 * 86400),
+        let futureSessions = [1.0, 3.0, 5.0].map {
+            WorkoutSession(startedAt: now.addingTimeInterval($0 * 86400), durationMinutes: 45, sets: [flat])
+        }
+        let yesterdayMidnight = Calendar.current.startOfDay(for: now).addingTimeInterval(-86400)
+        let earlyMorning = Calendar.current.startOfDay(for: now).addingTimeInterval(6 * 3600)
+        let priorDaySleep = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: yesterdayMidnight, calendar: .current),
+            day: yesterdayMidnight,
             steps: 0,
             activeEnergyKcal: 0,
             sleep: SleepRecord(durationHours: 4.5, bedtimeHour24: 23.5)
         )
         let signals = ProactiveCoachEngine.signals(
-            sessions: [futureSession],
-            snapshots: [staleSleep],
+            sessions: futureSessions,
+            snapshots: [priorDaySleep],
             plans: [],
             busyWindows: [],
-            now: now
+            now: earlyMorning
         )
         #expect(!signals.contains { $0.kind == .recoveryAdjustment })
+        #expect(!signals.contains { $0.kind == .progressPlateau })
 
-        let report = ProactiveCoachEngine.analyzeProgress(sessions: [futureSession], now: now)
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: futureSessions, now: now)
         #expect(report.sessionsLast14Days == 0)
         #expect(report.workingSetsLast7Days == 0)
+        #expect(report.stalledExercises.isEmpty)
     }
 
     private func makeFlatBenchSessions() throws -> [WorkoutSession] {

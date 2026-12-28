@@ -86,6 +86,16 @@ struct DirectWorkoutLoggingTests {
         #expect(coordinator.state.history.count == 1)
         #expect(coordinator.state.history[0].durationMinutes == deletedTemplate.durationMinutes)
         #expect(coordinator.state.history[0].sets.map(\.id) == [logged.set.id])
+
+        let second = try await coordinator.logDirectSet(
+            DirectSetInput(exerciseName: "Bench Press", loadKg: 82.5, reps: 6, rir: 1),
+            on: dayOne,
+            calendar: utc
+        )
+        let twoSetTemplate = coordinator.state.history[0]
+        try await coordinator.deleteDirectSet(sessionID: logged.session.id, setID: logged.set.id)
+        try await coordinator.restoreDirectSet(logged.set, templateSession: twoSetTemplate, atIndex: 0)
+        #expect(coordinator.state.history[0].sets.map(\.id) == [logged.set.id, second.set.id])
     }
 
     @Test("Serializes overlapping direct saves so concurrent writes never lose sets")

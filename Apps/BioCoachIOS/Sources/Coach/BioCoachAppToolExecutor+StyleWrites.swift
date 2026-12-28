@@ -10,12 +10,13 @@ extension BioCoachAppToolExecutor {
         else { return errorOutcome(tool: "delete_set", message: "Invalid session_id or set_id") }
         guard
             let existingSession = trainingStore.state.history.first(where: { $0.id == sID }),
-            let original = existingSession.sets.first(where: { $0.id == setID })
+            let setIndex = existingSession.sets.firstIndex(where: { $0.id == setID })
         else { return errorOutcome(tool: "delete_set", message: "Set not found") }
+        let original = existingSession.sets[setIndex]
         do {
             try await trainingStore.coordinator.deleteDirectSet(sessionID: sID, setID: setID)
             onDataChanged()
-            let snap = CoachSetUndoSnapshot(session: existingSession, set: original)
+            let snap = CoachSetUndoSnapshot(session: existingSession, set: original, index: setIndex)
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true)]),
                 actionRecord: CoachToolActionRecord(

@@ -46,12 +46,11 @@ public enum ProactiveCoachEngine {
         sessions: [WorkoutSession],
         now: Date
     ) -> TrainingProgressReport {
+        let eligible = sessions.filter { $0.startedAt <= now }
         let sevenDaysAgo = now.addingTimeInterval(-7 * 86400)
         let fourteenDaysAgo = now.addingTimeInterval(-14 * 86400)
-        let recent14 = sessions.filter {
-            $0.startedAt >= fourteenDaysAgo && $0.startedAt <= now && !$0.sets.isEmpty
-        }
-        let recent7 = sessions.filter { $0.startedAt >= sevenDaysAgo && $0.startedAt <= now }
+        let recent14 = eligible.filter { $0.startedAt >= fourteenDaysAgo && !$0.sets.isEmpty }
+        let recent7 = eligible.filter { $0.startedAt >= sevenDaysAgo }
         let working7 = recent7.flatMap(\.sets).filter { !$0.isWarmup }
 
         var byMuscle: [String: Int] = [:]
@@ -61,11 +60,11 @@ public enum ProactiveCoachEngine {
             byMuscle[label, default: 0] += 1
         }
 
-        let uniqueNames = Array(Set(sessions.flatMap(\.sets).map(\.exerciseName))).sorted()
+        let uniqueNames = Array(Set(eligible.flatMap(\.sets).map(\.exerciseName))).sorted()
         var progressing: [String] = []
         var stalled: [String] = []
         for name in uniqueNames {
-            let records = ExerciseProgressAnalytics.history(forExerciseName: name, in: sessions)
+            let records = ExerciseProgressAnalytics.history(forExerciseName: name, in: eligible)
             guard records.count >= 3 else { continue }
             let last3 = records.suffix(3).map(\.bestEstimated1RMKg)
             if last3[2] > last3[0] + 0.5 {
@@ -114,9 +113,10 @@ public enum ProactiveCoachEngine {
         snapshots: [DailyHealthSnapshot],
         now: Date
     ) -> ProactiveCoachSignal? {
-        guard let latest = snapshots.max(by: { $0.day < $1.day }) else { return nil }
-        let age = now.timeIntervalSince(latest.day)
-        guard age >= -3600, age <= 36 * 3600 else { return nil }
+        guard let latest = snapshots.max(by: { $0.day < $1.day }), Calendar.current.isDate(
+            latest.day,
+            inSameDayAs: now
+        ) else { return nil }
         let lowSleep = (latest.sleep?.durationHours ?? 8) < 6.0
         let highStress = (latest.mood?.stressScore ?? 1) >= 4
         guard lowSleep || highStress else { return nil }

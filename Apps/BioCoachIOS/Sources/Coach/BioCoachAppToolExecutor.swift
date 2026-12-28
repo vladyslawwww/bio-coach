@@ -18,6 +18,8 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let styleRepository: any TrainingStyleRepositoryProtocol
     let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     let onDataChanged: @MainActor () -> Void
+    var planWriteActive = false
+    var planWriteWaiters: [CheckedContinuation<Void, Never>] = []
 
     nonisolated var toolDefinitions: [BYOKToolDefinition] {
         BioCoachToolCatalog.all
@@ -110,6 +112,25 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         comps.day = parts[2]
         comps.hour = 12
         return Calendar.current.date(from: comps)
+    }
+
+    func serializedPlanWrite<T>(
+        _ operation: @MainActor () async throws -> T
+    ) async throws -> T {
+        if planWriteActive {
+            await withCheckedContinuation { continuation in
+                planWriteWaiters.append(continuation)
+            }
+        }
+        planWriteActive = true
+        defer {
+            if planWriteWaiters.isEmpty {
+                planWriteActive = false
+            } else {
+                planWriteWaiters.removeFirst().resume()
+            }
+        }
+        return try await operation()
     }
 
     func errorOutcome(tool: String, message: String) -> BYOKToolExecutionOutcome {

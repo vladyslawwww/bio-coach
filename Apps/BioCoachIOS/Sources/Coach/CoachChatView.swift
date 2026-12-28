@@ -147,13 +147,14 @@ struct CoachChatView: View {
         let payload = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let attachments = stagedAttachments
         guard !payload.isEmpty || !attachments.isEmpty else { return }
-        let shouldClearDraft = text == draft
+        let sentAttachmentIDs = Set(attachments.map(\.id))
+        let sentFromDraft = text == draft
         Task {
             await store.send(payload, attachments: attachments, executor: executor) {
-                if shouldClearDraft {
+                if sentFromDraft, draft.trimmingCharacters(in: .whitespacesAndNewlines) == payload {
                     draft = ""
                 }
-                stagedAttachments = []
+                stagedAttachments.removeAll { sentAttachmentIDs.contains($0.id) }
             }
         }
     }

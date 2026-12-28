@@ -73,3 +73,19 @@ func shortNightMovesFlexiblePlansAndPreservesWorkout() throws {
     #expect(result.rescheduledActivities.allSatisfy { $0.endDate <= windDown.start })
     #expect(result.preservedActivities == [workout, mvs])
 }
+
+@Test("Next wind-down interval advances to tomorrow when referenceDate equals exact target start")
+func nextWindDownIntervalAdvancesOnExactStartBoundary() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+    let exactTarget = try #require(
+        calendar.date(from: DateComponents(year: 2026, month: 5, day: 10, hour: 22, minute: 0))
+    )
+    let window = SleepWindDownPlanner.nextWindDownInterval(
+        for: SleepRecord(durationHours: 6.0, bedtimeHour24: 22.0),
+        referenceDate: exactTarget,
+        calendar: calendar
+    )
+    #expect(window.start > exactTarget)
+    #expect(calendar.component(.day, from: window.start) == 11)
+}

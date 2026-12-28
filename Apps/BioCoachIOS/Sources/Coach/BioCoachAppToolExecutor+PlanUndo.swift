@@ -13,10 +13,19 @@ extension BioCoachAppToolExecutor {
 
     func undoRestorePlan(base64: String) async -> Bool {
         guard let block: PlannedActivityBlock = decodeUndoPayload(base64: base64) else { return false }
-        let current = await loadPlansSafe().first { $0.id == block.id }
         do {
-            try await planRepository.insert(block)
-            try await syncUpdatedCalendarOrRollback(moved: block, previous: current ?? block)
+            try await serializedPlanWrite {
+                guard let current = await loadPlansSafe().first(where: { $0.id == block.id }) else {
+                    try await restoreMissingPlan(block)
+                    return
+                }
+                let liveLinked = block.withCalendarLink(
+                    eventId: current.calendarEventId,
+                    calendarId: current.targetCalendarId
+                )
+                try await planRepository.insert(liveLinked)
+                try await syncUpdatedCalendarOrRollback(moved: liveLinked, previous: current)
+            }
             onDataChanged()
             return true
         } catch { return false }
@@ -24,20 +33,23 @@ extension BioCoachAppToolExecutor {
 
     func undoRestoreDeletedPlan(base64: String) async -> Bool {
         guard let block: PlannedActivityBlock = decodeUndoPayload(base64: base64) else { return false }
-        if block.calendarEventId != nil, let calendarId = block.targetCalendarId {
-            return await restoreLinkedDeletedPlan(block, inCalendarId: calendarId)
-        }
-        guard await insertPlanSilently(block) else { return false }
-        onDataChanged()
-        return true
+        do {
+            try await serializedPlanWrite {
+                try await restoreMissingPlan(block)
+            }
+            onDataChanged()
+            return true
+        } catch { return false }
     }
 
     func undoDeletePlan(id: UUID) async -> Bool {
-        let existing = await loadPlansSafe().first { $0.id == id }
         do {
-            try await planRepository.delete(id: id)
-            if let existing {
-                try await deleteCalendarEventOrRollback(for: existing)
+            try await serializedPlanWrite {
+                let existing = await loadPlansSafe().first { $0.id == id }
+                try await planRepository.delete(id: id)
+                if let existing {
+                    try await deleteCalendarEventOrRollback(for: existing)
+                }
             }
             onDataChanged()
             return true
@@ -47,22 +59,6 @@ extension BioCoachAppToolExecutor {
     func undoDeleteMemory(id: UUID) async -> Bool {
         do {
             try await memoryRepository.delete(id: id)
-            return true
-        } catch { return false }
-    }
-
-    private func restoreLinkedDeletedPlan(
-        _ block: PlannedActivityBlock,
-        inCalendarId calendarId: String
-    ) async -> Bool {
-        do {
-            let newEventId = try await calendarSource.saveOwnedEvent(for: block, inCalendarId: calendarId)
-            let linked = block.withCalendarLink(eventId: newEventId, calendarId: calendarId)
-            guard await insertPlanSilently(linked) else {
-                await deleteOwnedEventSilently(eventId: newEventId, planId: block.id)
-                return false
-            }
-            onDataChanged()
             return true
         } catch { return false }
     }

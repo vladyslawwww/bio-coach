@@ -27,8 +27,10 @@ extension BioCoachAppToolExecutor {
             createdAt: Date()
         )
         do {
-            try await planRepository.insert(block)
-            let saved = await linkCalendarEventSafely(for: block)
+            let saved = try await serializedPlanWrite {
+                try await planRepository.insert(block)
+                return try await linkCalendarEventOrRollback(for: block)
+            }
             onDataChanged()
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true), "id": .string(saved.id.uuidString)]),
@@ -50,23 +52,32 @@ extension BioCoachAppToolExecutor {
             let id = args["id"]?.stringValue.flatMap(UUID.init),
             let newStart = buildStartDate(args: args)
         else { return errorOutcome(tool: "reschedule_session", message: "Invalid id, date, or hour") }
-        guard let existing = await loadPlansSafe().first(where: { $0.id == id }) else {
-            return errorOutcome(tool: "reschedule_session", message: "Planned block not found")
-        }
-        let duration = max(5, min(args["duration_minutes"]?.intValue ?? existing.durationMinutes, 240))
-        let moved = makeMovedBlock(from: existing, start: newStart, durationMinutes: duration)
         do {
-            try await planRepository.insert(moved)
-            try await syncUpdatedCalendarOrRollback(moved: moved, previous: existing)
+            let pair: (existing: PlannedActivityBlock, moved: PlannedActivityBlock)? =
+                try await serializedPlanWrite {
+                    guard let existing = await loadPlansSafe().first(where: { $0.id == id }) else {
+                        return nil
+                    }
+                    let duration = max(
+                        5, min(args["duration_minutes"]?.intValue ?? existing.durationMinutes, 240)
+                    )
+                    let moved = makeMovedBlock(from: existing, start: newStart, durationMinutes: duration)
+                    try await planRepository.insert(moved)
+                    try await syncUpdatedCalendarOrRollback(moved: moved, previous: existing)
+                    return (existing, moved)
+                }
+            guard let pair else {
+                return errorOutcome(tool: "reschedule_session", message: "Planned block not found")
+            }
             onDataChanged()
             return BYOKToolExecutionOutcome(
-                output: .object(["ok": .bool(true), "id": .string(moved.id.uuidString)]),
+                output: .object(["ok": .bool(true), "id": .string(pair.moved.id.uuidString)]),
                 actionRecord: CoachToolActionRecord(
                     toolName: "reschedule_session",
-                    title: "Rescheduled \(moved.activityKind.rawValue)",
+                    title: "Rescheduled \(pair.moved.activityKind.rawValue)",
                     detail: newStart.formatted(.dateTime.weekday(.abbreviated).hour().minute()),
                     isMutation: true,
-                    undoPayload: encodeUndoPayload(prefix: "restore_plan", value: existing)
+                    undoPayload: encodeUndoPayload(prefix: "restore_plan", value: pair.existing)
                 )
             )
         } catch {
@@ -78,12 +89,18 @@ extension BioCoachAppToolExecutor {
         guard let id = args["id"]?.stringValue.flatMap(UUID.init) else {
             return errorOutcome(tool: "delete_planned_session", message: "Invalid id")
         }
-        guard let existing = await loadPlansSafe().first(where: { $0.id == id }) else {
-            return errorOutcome(tool: "delete_planned_session", message: "Planned block not found")
-        }
         do {
-            try await planRepository.delete(id: id)
-            try await deleteCalendarEventOrRollback(for: existing)
+            let deleted: PlannedActivityBlock? = try await serializedPlanWrite {
+                guard let existing = await loadPlansSafe().first(where: { $0.id == id }) else {
+                    return nil
+                }
+                try await planRepository.delete(id: id)
+                try await deleteCalendarEventOrRollback(for: existing)
+                return existing
+            }
+            guard let existing = deleted else {
+                return errorOutcome(tool: "delete_planned_session", message: "Planned block not found")
+            }
             onDataChanged()
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true)]),

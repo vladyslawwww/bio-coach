@@ -24,20 +24,18 @@ extension BioCoachAppToolExecutor {
         )
     }
 
-    func linkCalendarEventSafely(for block: PlannedActivityBlock) async -> PlannedActivityBlock {
-        guard await calendarSource.permissionStatus() == .authorized else { return block }
+    func linkCalendarEventOrRollback(for block: PlannedActivityBlock) async throws -> PlannedActivityBlock {
+        guard
+            await calendarSource.permissionStatus() == .authorized,
+            let target = try await fetchWritableCalendar() else { return block }
+        let eventId = try await calendarSource.saveOwnedEvent(for: block, inCalendarId: target.id)
+        let linked = block.withCalendarLink(eventId: eventId, calendarId: target.id)
         do {
-            let calendars = try await calendarSource.fetchCalendars()
-            guard let target = calendars.first(where: \.allowsContentModifications) else { return block }
-            let eventId = try await calendarSource.saveOwnedEvent(for: block, inCalendarId: target.id)
-            let linked = block.withCalendarLink(eventId: eventId, calendarId: target.id)
-            if await insertPlanSilently(linked) {
-                return linked
-            }
-            await deleteOwnedEventSilently(eventId: eventId, planId: block.id)
-            return block
+            try await planRepository.insert(linked)
+            return linked
         } catch {
-            return block
+            try await calendarSource.deleteOwnedEvent(eventId: eventId, planId: block.id)
+            throw error
         }
     }
 
@@ -49,7 +47,7 @@ extension BioCoachAppToolExecutor {
         do {
             try await calendarSource.updateOwnedEvent(for: moved)
         } catch {
-            _ = await insertPlanSilently(previous)
+            try await planRepository.insert(previous)
             throw error
         }
     }
@@ -59,23 +57,27 @@ extension BioCoachAppToolExecutor {
         do {
             try await calendarSource.deleteOwnedEvent(eventId: eventId, planId: existing.id)
         } catch {
-            _ = await insertPlanSilently(existing)
+            try await planRepository.insert(existing)
             throw error
         }
     }
 
-    func insertPlanSilently(_ block: PlannedActivityBlock) async -> Bool {
-        do {
+    func restoreMissingPlan(_ block: PlannedActivityBlock) async throws {
+        guard block.calendarEventId != nil, let calendarId = block.targetCalendarId else {
             try await planRepository.insert(block)
-            return true
+            return
+        }
+        let newEventId = try await calendarSource.saveOwnedEvent(for: block, inCalendarId: calendarId)
+        let linked = block.withCalendarLink(eventId: newEventId, calendarId: calendarId)
+        do {
+            try await planRepository.insert(linked)
         } catch {
-            return false
+            try await calendarSource.deleteOwnedEvent(eventId: newEventId, planId: block.id)
+            throw error
         }
     }
 
-    func deleteOwnedEventSilently(eventId: String, planId: UUID) async {
-        do {
-            try await calendarSource.deleteOwnedEvent(eventId: eventId, planId: planId)
-        } catch {}
+    private func fetchWritableCalendar() async throws -> CalendarSourceInfo? {
+        try await calendarSource.fetchCalendars().first(where: \.allowsContentModifications)
     }
 }

@@ -51,8 +51,8 @@ struct AnatomyScene: UIViewRepresentable {
             guard let name = node.name, let group = MuscleGroup(rawValue: name) else { continue }
             let selected = selection == group
             let material = node.geometry?.firstMaterial
-            material?.diffuse.contents = selected ? UIColor.systemOrange : UIColor.systemTeal
-            material?.emission.contents = selected ? UIColor.systemOrange.withAlphaComponent(0.35) : UIColor
+            material?.diffuse.contents = selected ? UIColor.systemYellow : group.anatomyTint
+            material?.emission.contents = selected ? UIColor.systemYellow.withAlphaComponent(0.35) : UIColor
                 .black
             material?.fillMode = selected && UIAccessibility.shouldDifferentiateWithoutColor ? .lines : .fill
         }
@@ -92,14 +92,14 @@ private struct AnatomyFigure {
 
     func makeNode() -> SCNNode {
         root.name = "figure"
-        let bodyFatContour = Float(snapshot.illustrativeBodyFatContourMultiplier ?? 1)
+        let bodyFatContour = Float(min(1.12, snapshot.illustrativeBodyFatContourMultiplier ?? 1))
         let chest = proportion(.chest, baseline: 96)
         let waist = proportion(.waist, baseline: 82)
         let hips = proportion(.hip, baseline: 98)
         let neck = proportion(.neck, baseline: 37)
-        volume(nil, [0, 3.48, 0], [0.39 * bodyFatContour, 0.53, 0.43 * bodyFatContour])
-        volume(nil, [0, 3.26, 0.09], [0.32 * bodyFatContour, 0.36, 0.36 * bodyFatContour])
-        volume(nil, [0, 2.92, 0], [0.24 * neck * bodyFatContour, 0.45, 0.24 * neck * bodyFatContour])
+        volume(nil, [0, 3.48, 0], [0.39, 0.53, 0.43])
+        volume(nil, [0, 3.26, 0.09], [0.32, 0.36, 0.36])
+        volume(nil, [0, 2.92, 0], [0.24 * neck, 0.45, 0.24 * neck])
         volume(nil, [0, 2.05, 0], [0.91 * chest * bodyFatContour, 0.82, 0.43 * chest * bodyFatContour])
         volume(nil, [0, 1.14, 0], [0.64 * waist * bodyFatContour, 0.98, 0.38 * waist * bodyFatContour])
         volume(nil, [0, 0.42, 0], [0.76 * hips * bodyFatContour, 0.59, 0.46 * hips * bodyFatContour])
@@ -146,12 +146,76 @@ private struct AnatomyFigure {
         _ size: SIMD3<Float>,
         _ tilt: Float = 0
     ) {
-        let node = SCNNode(geometry: SCNSphere(radius: 1))
+        let geometry = group.map { muscleSurface(taper: $0.taper) } ?? SCNSphere(radius: 1)
+        let material = SCNMaterial()
+        material.diffuse.contents = UIColor.systemGray
+        material.lightingModel = .blinn
+        material.specular.contents = UIColor.darkGray
+        material.shininess = 0.35
+        geometry.materials = [material]
+        let node = SCNNode(geometry: geometry)
         node.name = group?.rawValue
         node.simdPosition = center
         node.simdScale = size
         node.eulerAngles.z = tilt
-        node.geometry?.firstMaterial?.diffuse.contents = UIColor.systemGray
         root.addChildNode(node)
+    }
+
+    /// Revolve a tapered profile with a broad belly and narrower tendon ends.
+    /// The profile derivative supplies smooth outward normals, including at the poles.
+    private func muscleSurface(taper: Float) -> SCNGeometry {
+        let segments = 32
+        let bands = 20
+        var vertices: [SCNVector3] = []
+        var normals: [SCNVector3] = []
+        var indices: [Int32] = []
+        for band in 0 ... bands {
+            let angle = Float.pi * Float(band) / Float(bands)
+            let height = cos(angle)
+            let radius = sin(angle) * (1 + taper * height)
+            let slope = height + taper * cos(2 * angle)
+            let length = hypot(sin(angle), slope)
+            for segment in 0 ..< segments {
+                let longitude = 2 * Float.pi * Float(segment) / Float(segments)
+                let radial = SCNVector3(cos(longitude), 0, sin(longitude))
+                vertices.append(SCNVector3(radius * radial.x, height, radius * radial.z))
+                let horizontal = sin(angle) / length
+                normals.append(SCNVector3(horizontal * radial.x, slope / length, horizontal * radial.z))
+                guard band < bands else { continue }
+                let current = Int32(band * segments + segment)
+                let next = Int32(band * segments + (segment + 1) % segments)
+                let below = Int32(segments)
+                if band > 0 {
+                    indices += [current, next, current + below]
+                }
+                if band < bands - 1 {
+                    indices += [next, next + below, current + below]
+                }
+            }
+        }
+        return SCNGeometry(
+            sources: [SCNGeometrySource(vertices: vertices), SCNGeometrySource(normals: normals)],
+            elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)]
+        )
+    }
+}
+
+private extension MuscleGroup {
+    var taper: Float {
+        switch self {
+        case .forearms, .calves, .backLats: 0.48
+        case .quads, .hamstrings, .sideDelts, .frontDelts, .rearDelts: 0.28
+        case .chest, .abs, .glutes: -0.12
+        case .biceps, .triceps, .upperBack: 0.16
+        }
+    }
+
+    var anatomyTint: UIColor {
+        switch self {
+        case .chest, .quads, .upperBack, .forearms: .systemTeal
+        case .backLats, .frontDelts, .hamstrings, .abs: .systemBlue
+        case .rearDelts, .biceps, .glutes, .calves: .systemMint
+        case .sideDelts, .triceps: .systemIndigo
+        }
     }
 }

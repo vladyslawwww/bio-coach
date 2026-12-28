@@ -79,9 +79,14 @@ jobs:
           ./scripts/release-version.sh --check-sync --base-ref origin/main --head-ref origin/develop
 
           dev_sha="$(git rev-parse origin/develop)"
-          exp_sha="$(git rev-parse refs/tags/experimental 2>/dev/null || echo '')"
-          if [[ "$EVENT_NAME" == "schedule" && "$dev_sha" != "$exp_sha" ]]; then
-            echo "develop (${dev_sha:0:7}) has not soaked into experimental tag (${exp_sha:0:7}) yet; waiting."
+          exp_sha="$(git rev-parse refs/tags/experimental^{commit} 2>/dev/null || echo '')"
+          if [[ -z "$exp_sha" || "$dev_sha" != "$exp_sha" ]]; then
+            msg="develop (${dev_sha:0:7}) has not soaked into experimental tag (${exp_sha:0:7}) yet."
+            if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+              echo "ERROR: ${msg}" >&2
+              exit 1
+            fi
+            echo "${msg} Waiting for nightly experimental soak."
             exit 0
           fi
 
@@ -123,7 +128,7 @@ jobs:
             echo "| --- | --- |"
             echo "| SemVer & CHANGELOG prepared | \`scripts/release-version.sh --prepare ${next_ver}\` updated \`project.yml\` and \`CHANGELOG.md\`. |"
             echo "| Branch ancestry synced | Verified \`origin/main\` is an ancestor of \`origin/develop\`. |"
-            echo "| Experimental soak verified | \`develop\` matched \`experimental\` tag prior to promotion. |"
+            echo "| Experimental soak verified | Observed \`experimental\` tag at \`${exp_sha:0:7}\` matching \`origin/develop\` (\`${dev_sha:0:7}\`). |"
             echo "| Full CI pyramid | Verified by required GitHub Actions checks on this PR and post-merge \`release.yml\`. |"
             echo ""
             echo "### Hit every surface checklist"

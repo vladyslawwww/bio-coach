@@ -66,14 +66,14 @@ def run_git(
 
 
 def parse_semver(ver: str) -> tuple[int, int, int]:
-    m = SEMVER_RE.match(ver.strip())
+    m = SEMVER_RE.fullmatch(ver)
     if not m:
         raise ValueError(f"Invalid SemVer 2.0.0 version: {ver!r}")
     return int(m.group(1)), int(m.group(2)), int(m.group(3))
 
 
 def parse_stable_tag(tag: str) -> tuple[int, int, int]:
-    m = STABLE_TAG_RE.match(tag.strip())
+    m = STABLE_TAG_RE.fullmatch(tag)
     if not m:
         raise ValueError(f"Invalid stable SemVer tag: {tag!r}")
     return int(m.group(1)), int(m.group(2)), int(m.group(3))
@@ -203,9 +203,10 @@ def compute_next_version(
         return "none"
 
     if tag is None:
+        baseline = max(current_ver, (0, 1, 0))
         if bump == "auto":
-            return format_semver(current_ver)
-        return format_semver(bump_version(current_ver, bump))
+            return format_semver(baseline)
+        return format_semver(bump_version(baseline, bump))
 
     stable_ver = parse_stable_tag(tag)
     if bump == "auto":
@@ -240,7 +241,7 @@ def sanitize_line(text: str) -> str:
 
 def find_version_section(version: str, text: str) -> re.Match[str] | None:
     pattern = re.compile(
-        rf"(^## \[{re.escape(version)}\][^\n]*\n)(.*?)(?=^## \[|\Z)",
+        rf"(^## \[{re.escape(version)}\][^\n]*(?:\n|\Z))(.*?)(?=^## \[|\Z)",
         flags=re.MULTILINE | re.DOTALL,
     )
     return pattern.search(text)
@@ -292,17 +293,24 @@ def prepare_release(
     existing_match = find_version_section(version, cl_text)
     existing_body = existing_match.group(2).strip() if existing_match else ""
 
-    if current_ver == version and existing_match is not None and existing_body:
+    project_rel = os.path.relpath(project_path, cwd) if cwd else project_path
+    tag = latest_stable_tag(base_ref, cwd=cwd)
+    base_build = read_build_at_ref(base_ref, project_rel, cwd=cwd) or 0
+    tag_build = (read_build_at_ref(tag, project_rel, cwd=cwd) or 0) if tag else 0
+    min_released_build = max(base_build, tag_build)
+
+    if (
+        current_ver == version
+        and existing_match is not None
+        and existing_body
+        and current_build > min_released_build
+    ):
         return False
 
     with open(project_path, "r", encoding="utf-8") as fh:
         proj_text = fh.read()
 
-    project_rel = os.path.relpath(project_path, cwd) if cwd else project_path
-    tag = latest_stable_tag(base_ref, cwd=cwd)
-    base_build = read_build_at_ref(base_ref, project_rel, cwd=cwd) or 0
-    tag_build = (read_build_at_ref(tag, project_rel, cwd=cwd) or 0) if tag else 0
-    new_build = max(current_build, base_build, tag_build) + 1
+    new_build = max(current_build, min_released_build) + 1
 
     proj_updated, n_ver = MARKETING_RE.subn(rf"\g<1>{version}\g<3>", proj_text, count=1)
     if n_ver != 1:
@@ -403,19 +411,30 @@ def run_self_tests() -> None:
         g(["add", "feature.txt"])
         g(["commit", "-m", "feat(core): add five pillar scoring"])
 
-        # 1. Strict SemVer validation rejects leading zeros and non-ASCII digits.
-        for bad in ("01.2.3", "1.02.3", "1.2.03", "0.1.0-exp.1", "\u0661.0.0"):
+        # 1. Strict SemVer validation rejects leading zeros, whitespace, and non-ASCII digits.
+        for bad in ("01.2.3", "1.02.3", "1.2.03", "0.1.0-exp.1", "\u0661.0.0", " 0.1.0 ", "0.1.0\n"):
             try:
                 parse_semver(bad)
                 raise AssertionError(f"Expected parse_semver to reject {bad!r}")
             except ValueError:
                 pass
-        for bad_tag in ("v09.0.0", "v0.1.0-exp.1", "0.1.0", "v\u0661.0.0"):
+        for bad_tag in ("v09.0.0", "v0.1.0-exp.1", "0.1.0", "v\u0661.0.0", " v0.1.0 ", "v0.1.0\n"):
             try:
                 parse_stable_tag(bad_tag)
                 raise AssertionError(f"Expected parse_stable_tag to reject {bad_tag!r}")
             except ValueError:
                 pass
+
+        # Below-floor 0.0.9 clamps initial release baseline to 0.1.0.
+        with open(proj, "w", encoding="utf-8") as fh:
+            fh.write(
+                'settings:\n  base:\n    MARKETING_VERSION: "0.0.9"\n    CURRENT_PROJECT_VERSION: "1"\n'
+            )
+        assert compute_next_version("main", "develop", proj, cwd=td) == "0.1.0"
+        with open(proj, "w", encoding="utf-8") as fh:
+            fh.write(
+                'settings:\n  base:\n    MARKETING_VERSION: "0.1.0"\n    CURRENT_PROJECT_VERSION: "1"\n'
+            )
 
         # Invalid tags and prerelease tags must be ignored by latest_stable_tag.
         g(["tag", "-a", "v0.1.0-exp.202612280400", "-m", "exp"])
@@ -481,7 +500,7 @@ def run_self_tests() -> None:
         assert notes_020 is not None and "feat(coach): add weekly recap" in notes_020
         assert extract_version_notes("0.1.0", cl) == notes_010
 
-        # 7. Pre-existing empty version heading is filled in place without duplication.
+        # 7. Pre-existing empty version heading (mid-file and at EOF without newline) is filled in place.
         with open(cl, "w", encoding="utf-8") as fh:
             fh.write(
                 "# Changelog\n\n## [Unreleased]\n\n### Added\n- New bridge.\n\n## [2.0.0]\n\n## [0.1.0] - 2026-12-28\n\n- Old.\n"
@@ -492,6 +511,25 @@ def run_self_tests() -> None:
         assert cl_200.count("## [2.0.0]") == 1
         notes_200 = extract_version_notes("2.0.0", cl)
         assert notes_200 is not None and "New bridge." in notes_200
+
+        with open(cl, "w", encoding="utf-8") as fh:
+            fh.write("# Changelog\n\n## [Unreleased]\n\n### Fixed\n- EOF fix.\n\n## [0.2.1]")
+        assert prepare_release("0.2.1", "2026-12-30", proj, cl, "main", "develop", cwd=td) is True
+        with open(cl, "r", encoding="utf-8") as fh:
+            cl_eof = fh.read()
+        assert cl_eof.count("## [0.2.1]") == 1
+        notes_eof = extract_version_notes("0.2.1", cl)
+        assert notes_eof is not None and "EOF fix." in notes_eof
+
+        # Build floor check: prewritten notes with stale build below released build still bump build, then become idempotent.
+        with open(proj, "w", encoding="utf-8") as fh:
+            fh.write(
+                'settings:\n  base:\n    MARKETING_VERSION: "0.2.1"\n    CURRENT_PROJECT_VERSION: "1"\n'
+            )
+        assert prepare_release("0.2.1", "2026-12-30", proj, cl, "main", "develop", cwd=td) is True
+        assert read_project_versions(proj) == ("0.2.1", 3)
+        assert prepare_release("0.2.1", "2026-12-30", proj, cl, "main", "develop", cwd=td) is False
+        assert read_project_versions(proj) == ("0.2.1", 3)
 
         # 8. Post-1.0 breaking change bumps major (1.2.3 -> 2.0.0) and is_latest_stable guards downgrades.
         g(["checkout", "main"])
@@ -560,7 +598,7 @@ def main() -> int:
         except ValueError as exc:
             sys.stderr.write(f"ERROR: {exc}\n")
             return 1
-        print(args.validate_tag.strip())
+        print(args.validate_tag)
         return 0
     if args.is_latest_stable:
         print("true" if is_latest_stable(args.is_latest_stable, args.base_ref) else "false")

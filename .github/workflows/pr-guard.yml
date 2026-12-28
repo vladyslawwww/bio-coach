@@ -60,14 +60,20 @@ jobs:
 
           git fetch origin "$BASE_REF"
           range_base="origin/${BASE_REF}"
+          use_no_merges="false"
           if [[ "$BASE_REF" == "main" && ( "$HEAD_REF" == "develop" || "$HEAD_REF" == release/v* ) ]]; then
             git fetch origin develop
             accepted_dev="$(git merge-base origin/develop "$HEAD_SHA" 2>/dev/null || true)"
             if [[ -n "$accepted_dev" ]] && git merge-base --is-ancestor "origin/${BASE_REF}" "$accepted_dev"; then
               range_base="$accepted_dev"
+              use_no_merges="true"
             fi
           fi
-          commits="$(git rev-list "${range_base}..${HEAD_SHA}")"
+          if [[ "$use_no_merges" == "true" ]]; then
+            commits="$(git rev-list --no-merges "${range_base}..${HEAD_SHA}")"
+          else
+            commits="$(git rev-list "${range_base}..${HEAD_SHA}")"
+          fi
           for sha in $commits; do
             tmp="$(mktemp)"
             git log -1 --pretty=%B "$sha" > "$tmp"

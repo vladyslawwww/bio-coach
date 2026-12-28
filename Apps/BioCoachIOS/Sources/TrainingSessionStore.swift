@@ -31,7 +31,7 @@ final class TrainingSessionStore: ObservableObject {
     @Published var venuePublicEvidenceNotice: String?
 
     init(
-        scenario: AppLaunchScenario = .training,
+        scenario: AppLaunchScenario = .empty,
         repository: (any WorkoutSessionRepositoryProtocol)? = nil,
         planRepository: (any TrainingPlanRepositoryProtocol)? = nil,
         draftRepository: (any TrainingDraftRepositoryProtocol)? = nil,
@@ -52,7 +52,7 @@ final class TrainingSessionStore: ObservableObject {
             repository: resolvedRepo,
             planRepository: resolvedPlanRepo,
             draftRepository: resolvedDraftRepo,
-            routinePauseIsActive: Self.routinePauseCheck(for: scenario),
+            routinePauseIsActive: { _ in false },
             now: Self.currentTime(for: scenario)
         )
         self.healthWorkoutDeleter = resolvedHealthDeleter
@@ -81,7 +81,6 @@ final class TrainingSessionStore: ObservableObject {
 
     func loadHistory(starterRecommendation: TrainingRecommendation? = nil) async {
         await coordinator.loadHistory()
-        await seedReleaseProofVenue()
         await retryPendingWorkoutDeletions()
         guard let starterRecommendation else { return }
         coordinator.applyStarterRecommendationIfNeeded(starterRecommendation)

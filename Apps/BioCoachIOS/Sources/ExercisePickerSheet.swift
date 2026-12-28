@@ -63,7 +63,6 @@ struct ExercisePickerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", action: onCancel)
-                        .accessibilityIdentifier(AccessibilityID.trainingExerciseCancelButton)
                 }
             }
         }
@@ -105,11 +104,7 @@ struct ExercisePickerSheet: View {
             }
         }
         .buttonStyle(.plain)
-        if isPrimaryButton {
-            button.accessibilityIdentifier(AccessibilityID.trainingExerciseSelectButton)
-        } else {
-            button
-        }
+        button
     }
 
     private func exerciseSubtitle(_ item: ExerciseDefinition) -> String {

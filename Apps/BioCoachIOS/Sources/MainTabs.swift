@@ -1,102 +1,151 @@
 import BioCoachAnalytics
+import BioCoachCoach
 import BioCoachDomain
 import BioCoachPersistence
 import BioCoachSync
 import SwiftUI
 
-struct ContentView: View {
-    @Environment(\.scenePhase) var scenePhase
-    @AppStorage(RecoveryReminderNotificationController.enabledPreferenceKey)
-    var recoveryRemindersEnabled = false
-    @AppStorage(RecoveryReminderNotificationController.quietStartPreferenceKey)
-    var quietStartHour = 22
-    @AppStorage(RecoveryReminderNotificationController.quietEndPreferenceKey)
-    var quietEndHour = 7
-    @AppStorage(RecoveryReminderNotificationController.discreetPreviewPreferenceKey)
-    var discreetRecoveryPreviews = false
-    @AppStorage(SensorySafePreference.storageKey)
-    var sensorySafeMode = false
-    @State var scenario: AppLaunchScenario
-    @State var health: HealthStore
-    @State var wellness: WellnessRoutineStore
-    @StateObject var trainingStore: TrainingSessionStore
-    @State var workouts: [WorkoutSession] = []
-    @State var planChanges: [ActivityPlanChange] = []
-    @State var savedPlans: [PlannedActivityBlock] = []
-    @State var activityMatches: [ActivityMatch] = []
-    @State var reminderModel = RecoveryReminderViewModel()
-    let starterWeek: StarterWeek?
-    @State var selectedTab: Int
-    @State var showsCheckIn = false
-    @State var hasLoadedWidgetInputs = false
-    @State var workoutRefreshGeneration = 0
-    let loadsDeviceWorkouts: Bool
-    let planRepository: any ActivityPlanStoring
-    let initialActivityPlans: [PlannedActivityBlock]
-    let calendarSource: (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)?
-    init(
-        initialScenario: AppLaunchScenario,
-        health: HealthStore,
-        loadsDeviceWorkouts: Bool,
-        starterWeek: StarterWeek? = nil,
-        planRepository: (any ActivityPlanStoring)? = nil,
-        initialActivityPlans: [PlannedActivityBlock] = []
-    ) {
-        self.loadsDeviceWorkouts = loadsDeviceWorkouts
-        self.starterWeek = starterWeek
-        self.planRepository = planRepository ?? ActivityPlanRepository.local
-        self.initialActivityPlans = initialActivityPlans
-        #if DEBUG
-            calendarSource = initialScenario.isReleaseProof
-                ? AppLaunchScenario.releaseProofCalendarSource
-                : Self.defaultCalendarSource(for: initialScenario)
-        #else
-            calendarSource = Self.defaultCalendarSource(for: initialScenario)
-        #endif
-        _scenario = State(initialValue: initialScenario)
+/// Minimal 3-tab ADR-0011 root: Train (FitNotes), Coach (BYOK AI harness), Health (1-tap glance).
+struct MainTabsView: View {
+    @AppStorage(SensorySafePreference.storageKey) private var sensorySafeMode = false
+    @State private var selectedTab: Int
+    @State private var health: HealthStore
+    @State private var wellness: WellnessRoutineStore
+    @State private var measurements = MeasurementCheckInStore()
+    @StateObject private var trainingStore: TrainingSessionStore
+    @StateObject private var fitNotes: FitNotesWorkoutStore
+    @StateObject private var coachStore: CoachHarnessStore
+    private let planRepository: any ActivityPlanStoring
+    private let scenario: AppLaunchScenario?
+
+    init(scenario: AppLaunchScenario?, health: HealthStore) {
+        self.scenario = scenario
+        _selectedTab = State(initialValue: scenario?.defaultTab ?? 0)
         _health = State(initialValue: health)
-        _wellness = State(initialValue: initialScenario.isReleaseProof
-            ? WellnessRoutineStore(repository: WellnessRoutineRepository(file: nil))
-            : WellnessRoutineStore())
-        _trainingStore = StateObject(wrappedValue: TrainingSessionStore(
-            scenario: initialScenario,
-            demoVerifier: TrainingSessionStore.defaultDemoVerifier(for: initialScenario)
-        ))
-        _selectedTab = State(initialValue: initialScenario
-            .isHealthTab ? 1 :
-            ((initialScenario == .starterWeekPlan || initialScenario == .calendarStarterWeek ||
-                    initialScenario == .shortNightWindDown ||
-                    initialScenario == .missedSessionRecovery) ? 3 : 0))
-    }
-
-    private static func defaultCalendarSource(
-        for initialScenario: AppLaunchScenario
-    ) -> (any CalendarDataSourceProtocol & CalendarEventWriterProtocol)? {
-        initialScenario == .calendarStarterWeek
-            ? InMemoryCalendarDataSource(
-                status: .authorized,
-                calendars: [CalendarSourceInfo(id: "synthetic-training", title: "Training")]
-            )
-            : nil
-    }
-
-    var snapshots: [DailyHealthSnapshot] {
-        let currentWorkouts = scenario.isReleaseProof ? trainingStore.state.history : workouts
-        guard scenario == .empty || scenario.isReleaseProof else { return scenario.initialSnapshots }
-        let trainingDays = currentWorkouts.map { session in
-            let day = Calendar.current.startOfDay(for: session.startedAt)
-            return DailyHealthSnapshot(
-                id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: .current),
-                day: day,
-                steps: 0,
-                activeEnergyKcal: 0,
-                workouts: [session]
-            )
-        }
-        return HealthSnapshotMerger().merge(health.snapshots + trainingDays)
+        _wellness = State(initialValue: scenario == nil
+            ? WellnessRoutineStore()
+            : WellnessRoutineStore(repository: WellnessRoutineRepository(file: nil)))
+        let resolvedTraining = TrainingSessionStore(scenario: scenario ?? .empty)
+        _trainingStore = StateObject(wrappedValue: resolvedTraining)
+        _fitNotes = StateObject(wrappedValue: FitNotesWorkoutStore())
+        _coachStore = StateObject(wrappedValue: Self.makeCoachStore(for: scenario))
+        planRepository = scenario == nil ? ActivityPlanRepository.local : ActivityPlanRepository(file: nil)
     }
 
     var body: some View {
-        lifecycleContent
+        let executor = BioCoachAppToolExecutor(
+            trainingStore: trainingStore,
+            fitNotes: fitNotes,
+            health: health,
+            wellness: wellness,
+            measurements: measurements,
+            planRepository: planRepository,
+            memoryRepository: scenario == nil
+                ? FileCoachMemoryRepository.local
+                : InMemoryCoachMemoryRepository(),
+            onDataChanged: { publishWidgetSnapshot() }
+        )
+
+        TabView(selection: $selectedTab) {
+            FitNotesTrainView(
+                trainingStore: trainingStore,
+                fitNotes: fitNotes,
+                onWorkoutSaved: { publishWidgetSnapshot() }
+            )
+            .tabItem { Label("Train", systemImage: "dumbbell.fill") }
+            .tag(0)
+
+            CoachChatView(store: coachStore, executor: executor)
+                .tabItem { Label("Coach", systemImage: "sparkles") }
+                .tag(1)
+
+            MinimalHealthView(
+                health: health,
+                wellness: wellness,
+                measurements: measurements,
+                sensorySafeMode: $sensorySafeMode
+            )
+            .tabItem { Label("Health", systemImage: "heart.fill") }
+            .tag(2)
+        }
+        .tint(BioColor.strength)
+        .environment(\.bioSensorySafe, sensorySafeMode)
+        .task {
+            await fitNotes.loadRoutines()
+            await trainingStore.loadHistory()
+            await health.loadOnAppear()
+            await wellness.refresh()
+            await measurements.refresh()
+            publishWidgetSnapshot()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .bioCoachWatchWorkoutSaved)
+                .receive(on: DispatchQueue.main)
+        ) { _ in
+            Task {
+                await trainingStore.loadHistory()
+                publishWidgetSnapshot()
+            }
+        }
+    }
+
+    private func publishWidgetSnapshot() {
+        let now = Date()
+        let hasWorkout = trainingStore.state.history.contains {
+            Calendar.current.isDate($0.startedAt, inSameDayAs: now)
+        }
+        let snapshot = TodayWidgetSnapshot(
+            date: now,
+            calendar: .current,
+            hasCheckIn: health.todaySnapshot?.mood != nil,
+            hasWorkout: hasWorkout
+        )
+        TodayWidgetSync.publish(snapshot)
+    }
+
+    private static func makeCoachStore(for scenario: AppLaunchScenario?) -> CoachHarnessStore {
+        guard let scenario else { return CoachHarnessStore() }
+        let now = Date()
+        let initialThreads: [CoachChatThread] = if scenario == .coachPopulated {
+            [
+                CoachChatThread(
+                    title: "Upper/Lower Split",
+                    messages: [
+                        CoachChatMessage(
+                            role: .user,
+                            text: "Build me a 4-day Upper/Lower routine",
+                            createdAt: now
+                        ),
+                        CoachChatMessage(
+                            role: .assistant,
+                            text: "Created Upper A and Lower A in your Routines tab. Ready to start anytime.",
+                            toolActions: [
+                                CoachToolActionRecord(
+                                    toolName: "save_routine",
+                                    title: "Saved routine Upper A",
+                                    detail: "5 exercises",
+                                    isMutation: true
+                                ),
+                            ],
+                            createdAt: now.addingTimeInterval(2)
+                        ),
+                    ],
+                    createdAt: now
+                ),
+            ]
+        } else {
+            []
+        }
+        let store = CoachHarnessStore(
+            threadRepo: InMemoryCoachConversationRepository(initial: initialThreads),
+            memoryRepo: InMemoryCoachMemoryRepository(),
+            secrets: KeychainSecretStore.shared
+        )
+        if scenario == .coachOffline {
+            store.errorMessage = "Offline mode. Connect to chat with your BYOK provider."
+        } else if scenario == .coachError {
+            store.errorMessage = "API request failed. Check your API key in settings."
+        }
+        return store
     }
 }

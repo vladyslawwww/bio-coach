@@ -1,68 +1,23 @@
-import BioCoachAnalytics
 import BioCoachDomain
 import BioCoachSync
 import Foundation
 
-/// Deterministic launch scenarios enabling UAT reviewer agents to jump into any UI state via
-/// `--biocoach-scenario <id>` in DEBUG builds without affecting production launches.
+/// Deterministic launch scenarios for autonomous UAT across Train, Coach, and Health.
 enum AppLaunchScenario: String, CaseIterable, Sendable {
     case empty
-    case intake
-    case intakePopulated
-    case intakeOffline
-    case intakeError
-    case intakeComplete
-    case intakeSourcesMissing
-    case intakeSourcesDenied
-    case starterWeek
-    case starterWeekPlan
-    case calendarStarterWeek
-    case todayPlannedActivity
     case populated
-    case midweekPattern
-    case lateBedtimeAlert
-    case shortNightWindDown
-    case adhdLowEnergy
     case offline
     case error
-    case training
-    case trainingOffline
-    case trainingError
-    case calendarPlan
-    case calendarActivityReview
-    case calendarOffline
-    case calendarMovementBreaks
-    case calendarRoutinePause
-    case missedSessionRecovery
-    case planChanged
+    case coachEmpty
+    case coachPopulated
+    case coachOffline
+    case coachError
     case healthEmpty
     case healthPopulated
-    case healthPermissionNotDetermined
-    case healthPermissionDenied
     case healthOffline
     case healthError
-    case healthNutritionIncomplete
-    #if DEBUG
-        case releaseProof
-    #endif
 
     static let fixtureDate = Date(timeIntervalSince1970: 1_760_000_000)
-
-    static let activityReviewPlan = PlannedActivityBlock(
-        id: UUID(uuid: (32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2)),
-        activityKind: .gym,
-        startDate: fixtureDayStart.addingTimeInterval(12 * 3600),
-        endDate: fixtureDayStart.addingTimeInterval(13 * 3600)
-    )
-
-    static let activityReviewLifting = ImportedActivity(
-        id: UUID(uuid: (32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)),
-        activityKind: .gym,
-        startedAt: fixtureDayStart.addingTimeInterval(12 * 3600 + 300),
-        durationMinutes: 60,
-        source: .appleHealth,
-        hasSetDetail: false
-    )
 
     static var fixtureCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -78,59 +33,100 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         DailyHealthSnapshot.dayIdentifier(for: fixtureDayStart, calendar: fixtureCalendar)
     }
 
-    /// Returns a launch scenario ONLY when `--biocoach-scenario <id>` is explicitly passed in DEBUG builds.
-    /// Production launches always return `nil` so real HealthKit and SwiftData adapters are used.
     static func current(arguments: [String] = ProcessInfo.processInfo.arguments) -> Self? {
         #if DEBUG
             guard
                 let flagIdx = arguments.firstIndex(of: "--biocoach-scenario"),
                 arguments.indices.contains(flagIdx + 1),
                 let parsed = Self(rawValue: arguments[flagIdx + 1])
-            else {
-                return nil
-            }
+            else { return nil }
             return parsed
         #else
             return nil
         #endif
     }
 
-    var isReleaseProof: Bool {
-        #if DEBUG
-            self == .releaseProof
-        #else
-            false
-        #endif
+    var defaultTab: Int {
+        switch self {
+        case .coachEmpty, .coachPopulated, .coachOffline, .coachError: 1
+        case .healthEmpty, .healthPopulated, .healthOffline, .healthError: 2
+        default: 0
+        }
     }
 
-    var releaseProofAvailability: DateInterval? {
-        #if DEBUG
-            isReleaseProof ? Self.releaseProofRecoveryWindow : nil
-        #else
-            nil
-        #endif
-    }
-
-    var releaseProofReferenceDate: Date? {
-        #if DEBUG
-            isReleaseProof ? Self.fixtureDate : nil
-        #else
-            nil
-        #endif
-    }
-
-    // Imported HealthKit records staged on the DEBUG fake data source for this scenario.
-}
-
-extension AppLaunchScenario {
     var initialAuthStatus: HealthAuthorizationStatus {
         switch self {
-        case .healthPermissionNotDetermined:
-            .notDetermined
-        case .healthPermissionDenied, .intakeSourcesDenied:
-            .sharingDenied
+        case .healthOffline, .offline: .notAvailable
+        default: .requestCompleted
+        }
+    }
+
+    var simulatesTransientSyncError: Bool {
+        self == .healthError || self == .error
+    }
+
+    var bannerMessage: String? {
+        switch self {
+        case .offline, .coachOffline, .healthOffline:
+            "Offline mode. Local training and check-ins still work."
+        case .error, .coachError, .healthError:
+            "Sync unavailable right now. Local data is safe."
         default:
-            .requestCompleted
+            nil
+        }
+    }
+
+    var initialSnapshots: [DailyHealthSnapshot] {
+        guard self == .populated || self == .healthPopulated || self == .coachPopulated else {
+            return []
+        }
+        return [
+            DailyHealthSnapshot(
+                id: Self.fixtureDayId,
+                day: Self.fixtureDayStart,
+                steps: 9420,
+                activeEnergyKcal: 540,
+                sleep: SleepRecord(durationHours: 7.6, bedtimeHour24: 22.8),
+                nutrition: DailyNutrition(
+                    caloriesKcal: 2350,
+                    proteinGrams: 175,
+                    carbsGrams: 240,
+                    fatGrams: 72,
+                    targetCaloriesKcal: 2400,
+                    targetProteinGrams: 170,
+                    source: .fitatuViaHealthKit
+                ),
+                mood: MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 2),
+                workouts: Self.fixtureWorkouts
+            ),
+        ]
+    }
+
+    static var fixtureWorkouts: [WorkoutSession] {
+        do {
+            let set1 = try ExerciseSetLog(
+                exerciseName: "Incline Dumbbell Press",
+                exerciseID: "incline_db_press",
+                loadKg: 30,
+                reps: 10,
+                rir: 2,
+                mindMuscleConnection: 4,
+                perceivedTension: 4,
+                muscleGroup: .chest
+            )
+            let set2 = try ExerciseSetLog(
+                exerciseName: "Lat Pulldown",
+                exerciseID: "lat_pulldown",
+                loadKg: 65,
+                reps: 10,
+                rir: 2,
+                mindMuscleConnection: 4,
+                perceivedTension: 4,
+                muscleGroup: ExerciseCatalog.match(name: "Lat Pulldown")?.primaryMuscle
+            )
+            return [WorkoutSession(startedAt: Date(), durationMinutes: 35, sets: [set1, set2])]
+        } catch {
+            return []
         }
     }
 }

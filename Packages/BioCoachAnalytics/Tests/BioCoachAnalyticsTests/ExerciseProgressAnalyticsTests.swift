@@ -104,4 +104,27 @@ struct ExerciseProgressAnalyticsTests {
         #expect(dayOneSessions.map(\.id) == [s1.id])
         #expect(ExerciseProgressAnalytics.loggedDayIDs(in: [s1, s2], calendar: utc).count == 2)
     }
+
+    @Test("Set volume at exact prior tolerance boundary does not trigger a Volume PR")
+    func exactVolumeToleranceBoundaryIsNotPR() throws {
+        let priorSet = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let session = WorkoutSession(startedAt: dayOne, durationMinutes: 30, sets: [priorSet])
+        let boundarySet = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 64.005,
+            reps: 10,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let badges = ExerciseProgressAnalytics.prBadges(for: boundarySet, in: [session])
+        #expect(!badges.contains(.maxSetVolume))
+    }
 }

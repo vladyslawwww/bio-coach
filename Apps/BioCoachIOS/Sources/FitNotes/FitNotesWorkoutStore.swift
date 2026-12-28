@@ -1,0 +1,76 @@
+import BioCoachDomain
+import BioCoachPersistence
+import Foundation
+import SwiftUI
+
+/// Manages FitNotes-style daily workout logging, routines, and rest timer on top of `TrainingSessionStore`.
+@MainActor
+final class FitNotesWorkoutStore: ObservableObject {
+    @Published var selectedDate: Date = .init()
+    @Published var routines: [WorkoutRoutine] = []
+    @Published var queuedByDay: [String: [WorkoutRoutineExercise]] = [:]
+    @Published var restTimer: RestTimer?
+    @Published var defaultRestSeconds: Int = 90
+    @Published var statusNotice: String?
+
+    let routineRepository: any WorkoutRoutineRepositoryProtocol
+    let calendar: Calendar
+
+    init(
+        routineRepository: (any WorkoutRoutineRepositoryProtocol)? = nil,
+        calendar: Calendar = .current
+    ) {
+        self.routineRepository = routineRepository ?? Self.defaultRepository()
+        self.calendar = calendar
+    }
+
+    private static func defaultRepository() -> any WorkoutRoutineRepositoryProtocol {
+        if let scenario = AppLaunchScenario.current(), scenario != .empty {
+            return InMemoryWorkoutRoutineRepository(initial: WorkoutRoutine.starterPresets(now: Date()))
+        }
+        return FileWorkoutRoutineRepository.local
+    }
+
+    func loadRoutines() async {
+        do {
+            let loaded = try await routineRepository.loadAll()
+            if loaded.isEmpty {
+                let presets = WorkoutRoutine.starterPresets(now: Date())
+                try await routineRepository.replaceAll(presets)
+                routines = presets
+            } else {
+                routines = loaded
+            }
+        } catch {
+            routines = WorkoutRoutine.starterPresets(now: Date())
+        }
+    }
+
+    func dayKey(for date: Date) -> String {
+        DailyHealthSnapshot.dayIdentifier(for: date, calendar: calendar)
+    }
+
+    func shiftDay(by offset: Int) {
+        if let shifted = calendar.date(byAdding: .day, value: offset, to: selectedDate) {
+            selectedDate = shifted
+        }
+    }
+
+    func jumpToToday() {
+        selectedDate = Date()
+    }
+
+    var isSelectedToday: Bool {
+        calendar.isDateInToday(selectedDate)
+    }
+
+    func dayGroups(for date: Date, history: [WorkoutSession]) -> [FitNotesExerciseGroup] {
+        FitNotesDayGrouper.buildGroups(
+            for: date,
+            history: history,
+            queued: queuedByDay[dayKey(for: date)] ?? [],
+            defaultRestSeconds: defaultRestSeconds,
+            calendar: calendar
+        )
+    }
+}

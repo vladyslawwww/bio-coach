@@ -190,4 +190,22 @@ struct PlannedActivityMatcherTests {
             $0.outcome == .needsReview(candidatePlanIDs: [walkPlan.id], reason: .ambiguousPlan)
         })
     }
+
+    @Test("Gym import without set detail starting at exact plan start includes that plan candidate")
+    func gymWithoutSetDetailAtExactPlanStartIncludesCandidate() {
+        let gymPlan = plan(1, kind: .gym)
+        let exactGym = ImportedActivity(
+            id: identifier("10000000-0000-0000-0000-%012d", 99),
+            activityKind: .gym,
+            startedAt: gymPlan.startDate,
+            durationMinutes: gymPlan.durationMinutes,
+            source: .appleHealth,
+            hasSetDetail: false
+        )
+        let matches = matcher.resolve(plans: [gymPlan], activities: [exactGym])
+        #expect(matches.first?.outcome == .needsReview(
+            candidatePlanIDs: [gymPlan.id],
+            reason: .liftingNeedsSetDetail
+        ))
+    }
 }

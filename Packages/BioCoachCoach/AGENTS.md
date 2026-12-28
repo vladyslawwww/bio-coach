@@ -1,7 +1,6 @@
 # BioCoachCoach package rules
 
 - **Allowed imports:** `Foundation`, `BioCoachDomain`, `BioCoachAnalytics`, `Darwin`, and `Glibc` (plus `FoundationNetworking` only if needed on non-Apple platforms; inject HTTP client protocols instead of `URLSession.shared` in core services).
-- Every API key or bridge pairing token MUST be stored via `SecretStoreProtocol` (Keychain), NEVER `UserDefaults` or plaintext files.
-- Every outbound payload to BYOK or `BioCoachMacBridge` MUST pass through `PrivacyRedactor`.
-- AI coaches narrate deterministic `CoachPillarScores` and `CorrelationFinding` inputs; never let an LLM overwrite deterministic calculations.
-- Apple Foundation Models integration is conditional on iOS 26+ and runtime availability. If unavailable or generation fails, preserve the deterministic offline action and show a calm status; never claim Apple Intelligence ran when it did not.
+- **BYOK-Only AI Harness (ADR-0011):** Support user-supplied API keys (OpenAI, Anthropic, Gemini) stored exclusively via `SecretStoreProtocol` (Keychain), NEVER `UserDefaults` or plaintext files. Do not add new Apple Foundation Models, MacBridge, or local model pathways.
+- **Full Harness Control:** Expose structured read/write tools so the AI can read chat history, progress, training, health, and schedule data and perform every mutation available to the user safely through repositories with undo support.
+- Deterministic analytics (`BioCoachAnalytics`) remain the source of truth for scores, PRs, and correlations; never let an LLM overwrite deterministic calculations.

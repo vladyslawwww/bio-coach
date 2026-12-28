@@ -1,6 +1,6 @@
 # Bio-Coach
 
-Bio-Coach is an open-source, local-first, native Apple ecosystem (iPhone, Apple Watch, macOS) health and gym control plane for busy, ADHD, and AuDHD brains. It connects strength training (RIR, MMC, tension, Minimum Viable Sessions), NEAT/steps, Fitatu calories/macros via HealthKit, sleep, gym ROI, and mood with deterministic 5-pillar scoring, lagged causality detection, and BYO-Sub AI coaching.
+Bio-Coach is an open-source, local-first, native Apple ecosystem health and gym harness for busy, ADHD, and AuDHD brains. It pairs simple, FitNotes-speed training and health tracking with a BYOK-only AI chat harness that remembers history/progress, reads all data, and modifies everything in the app ([ADR-0011](docs/decisions/ADR-0011-faster-than-a-prompt-ui-and-byok-harness.md)).
 
 Read [SCOPE.md](SCOPE.md), [GLOSSARY.md](GLOSSARY.md), [docs/trust-pyramid.md](docs/trust-pyramid.md), [docs/testing-guide.md](docs/testing-guide.md), and [docs/design/audhd-ux-and-apple-hig.md](docs/design/audhd-ux-and-apple-hig.md).
 
@@ -11,7 +11,7 @@ BioCoachDomain (pure Swift 6 value types, Foundation ONLY)
  ├── BioCoachAnalytics   (pure deterministic 5-pillar scoring + causality engine)
  ├── BioCoachSync        (HealthKit/Fitatu/Manual protocols + deduplication)
  ├── BioCoachPersistence (on-device SwiftData, repository protocols + test doubles)
- └── BioCoachCoach       (BYOK / Apple Foundation Models / MacBridge + privacy redaction)
+ └── BioCoachCoach       (BYOK-only AI chat harness, tool calling, memory + redaction)
       └── Apps/BioCoachIOS, Apps/BioCoachWatch, Apps/BioCoachMacBridge (+ future apps)
 ```
 
@@ -22,7 +22,7 @@ Read local `AGENTS.md` files before editing a module. Zero circular imports (`./
 1. **Editing `.xcodeproj` directly.** Edit [project.yml](project.yml), [Package.swift](Package.swift), or [monorepo.json](monorepo.json) and run `./scripts/gen-xcode.sh`.
 2. **Breaking layer boundaries, circular imports, or duplicating helpers.** Check `monorepo.json` and `./scripts/symbol-check.sh --list` first.
 3. **Touching live user data, insecure transport, or pattern kills.** Never `pkill -f`, never touch live HealthKit in tests, never store secrets in `UserDefaults`, never bypass ATS or security scans (`./scripts/security-scan.sh`).
-4. **Lazy shortcuts or non-Apple UI hacks.** No `!`, `try!`, silent `try?`, `print()`, `fatalError()`, `swiftlint:disable:all`, unreasoned disables, bare `TODO` without `(#<issue>)`, `Task.sleep`/`Date()` in tests, or raw `Color(red:)` in `Apps/`. Follow Apple HIG and AuDHD UX rules.
+4. **Lazy shortcuts, non-Apple UI hacks, or bloated UI.** No `!`, `try!`, silent `try?`, `print()`, `fatalError()`, `swiftlint:disable:all`, unreasoned disables, bare `TODO` without `(#<issue>)`, `Task.sleep`/`Date()` in tests, or raw `Color(red:)` in `Apps/`. **Faster-Than-a-Prompt Rule ([ADR-0011](docs/decisions/ADR-0011-faster-than-a-prompt-ui-and-byok-harness.md)):** Build UI ONLY when doing the action (including cognitive load, learning time, and clicks) is faster than writing a prompt (e.g., logging sets); everything else belongs in the BYOK AI chat harness with full read/write app control. No on-device/MacBridge models in iOS.
 5. **Unsigned commits/PRs, missing issues, stale docs, or Markdown walls.** Every commit and PR must be concise, unslopped, reference its issue (`Refs #N` / `Closes #N`), and sign `Agent-Model:` + `Agent-Harness:`. Publish human-facing specs/prototypes via `publish-brief` (GitHub Pages HTML), never walls of Markdown. Delete or update stale docs (`./scripts/docs-freshness.sh`).
 
 ## Model hierarchy, queues, and autonomous delivery

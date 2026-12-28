@@ -23,10 +23,11 @@ SEMVER_NUM = r"(?:0|[1-9][0-9]*)"
 SEMVER_RE = re.compile(rf"^({SEMVER_NUM})\.({SEMVER_NUM})\.({SEMVER_NUM})$", re.ASCII)
 STABLE_TAG_RE = re.compile(rf"^v({SEMVER_NUM})\.({SEMVER_NUM})\.({SEMVER_NUM})$", re.ASCII)
 MARKETING_RE = re.compile(
-    rf'(MARKETING_VERSION:\s*")({SEMVER_NUM}\.{SEMVER_NUM}\.{SEMVER_NUM})(")',
-    re.ASCII,
+    rf'^([ \t]*MARKETING_VERSION:[ \t]*")({SEMVER_NUM}\.{SEMVER_NUM}\.{SEMVER_NUM})(")',
+    re.ASCII | re.MULTILINE,
 )
-BUILD_RE = re.compile(r'(CURRENT_PROJECT_VERSION:\s*")([0-9]+)(")', re.ASCII)
+BUILD_RE = re.compile(r'^([ \t]*CURRENT_PROJECT_VERSION:[ \t]*")([0-9]+)(")', re.ASCII | re.MULTILINE)
+ISO_DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", re.ASCII)
 RELEASE_CHORE_RE = re.compile(r"^chore\((?:release|sync)\):", re.IGNORECASE)
 BREAKING_SUBJECT_RE = re.compile(r"^[a-z]+(?:\([^)]+\))?!:")
 BREAKING_BODY_RE = re.compile(r"^BREAKING[ -]CHANGE:", re.MULTILINE)
@@ -77,6 +78,16 @@ def parse_stable_tag(tag: str) -> tuple[int, int, int]:
     if not m:
         raise ValueError(f"Invalid stable SemVer tag: {tag!r}")
     return int(m.group(1)), int(m.group(2)), int(m.group(3))
+
+
+def parse_iso_date(raw: str) -> str:
+    if not ISO_DATE_RE.fullmatch(raw):
+        raise ValueError(f"Invalid ISO calendar date (expected YYYY-MM-DD): {raw!r}")
+    try:
+        dt.date.fromisoformat(raw)
+    except ValueError as exc:
+        raise ValueError(f"Invalid calendar date: {raw!r}") from exc
+    return raw
 
 
 def format_semver(parts: tuple[int, int, int]) -> str:
@@ -285,6 +296,7 @@ def prepare_release(
 ) -> bool:
     """Update project.yml and CHANGELOG.md for version. Returns True if modified."""
     parse_semver(version)
+    parse_iso_date(release_date)
     current_ver, current_build = read_project_versions(project_path)
 
     with open(changelog_path, "r", encoding="utf-8") as fh:
@@ -306,14 +318,18 @@ def prepare_release(
     existing_match = find_version_section(version, cl_text)
     existing_body = existing_match.group(2).strip() if existing_match else ""
     existing_heading = existing_match.group(1).strip() if existing_match else ""
-    existing_is_dated = bool(
-        existing_match
-        and re.fullmatch(
-            rf"## \[{re.escape(version)}\] - [0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}",
-            existing_heading,
-            re.ASCII,
-        )
+    heading_date_match = re.fullmatch(
+        rf"## \[{re.escape(version)}\] - ([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})",
+        existing_heading,
+        re.ASCII,
     )
+    existing_is_dated = False
+    if heading_date_match:
+        try:
+            parse_iso_date(heading_date_match.group(1))
+            existing_is_dated = True
+        except ValueError:
+            existing_is_dated = False
 
     project_rel = os.path.relpath(project_path, cwd) if cwd else project_path
     tag = latest_stable_tag(base_ref, cwd=cwd)
@@ -447,15 +463,16 @@ def run_self_tests() -> None:
             except ValueError:
                 pass
 
-        # Below-floor 0.0.9 clamps initial release baseline to 0.1.0.
+        # Commented MARKETING_VERSION / CURRENT_PROJECT_VERSION lines must be ignored by read and --prepare.
         with open(proj, "w", encoding="utf-8") as fh:
             fh.write(
-                'settings:\n  base:\n    MARKETING_VERSION: "0.0.9"\n    CURRENT_PROJECT_VERSION: "1"\n'
+                'settings:\n  base:\n    # MARKETING_VERSION: "9.9.9"\n    # CURRENT_PROJECT_VERSION: "99"\n    MARKETING_VERSION: "0.0.9"\n    CURRENT_PROJECT_VERSION: "1"\n'
             )
+        assert read_project_versions(proj) == ("0.0.9", 1)
         assert compute_next_version("main", "develop", proj, cwd=td) == "0.1.0"
         with open(proj, "w", encoding="utf-8") as fh:
             fh.write(
-                'settings:\n  base:\n    MARKETING_VERSION: "0.1.0"\n    CURRENT_PROJECT_VERSION: "1"\n'
+                'settings:\n  base:\n    # MARKETING_VERSION: "9.9.9"\n    # CURRENT_PROJECT_VERSION: "99"\n    MARKETING_VERSION: "0.1.0"\n    CURRENT_PROJECT_VERSION: "1"\n'
             )
 
         # Invalid tags and prerelease tags must be ignored by latest_stable_tag.
@@ -469,10 +486,20 @@ def run_self_tests() -> None:
         # 2. Prepare 0.1.0 updates project.yml + CHANGELOG.md and is idempotent.
         changed = prepare_release("0.1.0", "2026-12-28", proj, cl, "main", "develop", cwd=td)
         assert changed is True
+        # Verify --prepare updated the real YAML lines, not the commented lines above them.
+        with open(proj, "r", encoding="utf-8") as fh:
+            proj_after_010 = fh.read()
+        assert '# MARKETING_VERSION: "9.9.9"' in proj_after_010
+        assert '# CURRENT_PROJECT_VERSION: "99"' in proj_after_010
         assert read_project_versions(proj) == ("0.1.0", 2)
         notes_010 = extract_version_notes("0.1.0", cl)
         assert notes_010 is not None and "Initial native core." in notes_010
         assert prepare_release("0.1.0", "2026-12-28", proj, cl, "main", "develop", cwd=td) is False
+        # Verify --prepare updated the real YAML lines, not the commented lines above them.
+        with open(proj, "r", encoding="utf-8") as fh:
+            proj_after_010 = fh.read()
+        assert '# MARKETING_VERSION: "9.9.9"' in proj_after_010
+        assert '# CURRENT_PROJECT_VERSION: "99"' in proj_after_010
         assert read_project_versions(proj) == ("0.1.0", 2)
 
         g(["checkout", "-b", "release/v0.1.0"])
@@ -586,19 +613,26 @@ def run_self_tests() -> None:
         notes_023 = extract_version_notes("0.2.3", cl)
         assert notes_023 is not None and "feat(coach): add weekly recap" in notes_023
 
-        # Undated populated version heading is normalized with date while preserving notes and becoming idempotent.
+        # Undated or impossible-date version headings are normalized with valid calendar dates; invalid --date rejected.
+        for bad_date in ("not-a-date", "2026-02-31", "2026-13-01", "2026-1-1"):
+            try:
+                prepare_release("0.1.2", bad_date, proj, cl, "main", "develop", cwd=td)
+                raise AssertionError(f"Expected prepare_release to reject {bad_date!r}")
+            except ValueError:
+                pass
         with open(proj, "w", encoding="utf-8") as fh:
             fh.write(
                 'settings:\n  base:\n    MARKETING_VERSION: "0.1.2"\n    CURRENT_PROJECT_VERSION: "5"\n'
             )
         with open(cl, "w", encoding="utf-8") as fh:
-            fh.write("# Changelog\n\n## [Unreleased]\n\n## [0.1.2]\n\n- Prewritten undated note.\n")
+            fh.write("# Changelog\n\n## [Unreleased]\n\n## [0.1.2] - 2026-02-31\n\n- Impossible date note.\n")
         assert prepare_release("0.1.2", "2026-12-30", proj, cl, "main", "develop", cwd=td) is True
         with open(cl, "r", encoding="utf-8") as fh:
             cl_012 = fh.read()
         assert "## [0.1.2] - 2026-12-30" in cl_012
+        assert "2026-02-31" not in cl_012
         notes_012 = extract_version_notes("0.1.2", cl)
-        assert notes_012 is not None and "Prewritten undated note." in notes_012
+        assert notes_012 is not None and "Impossible date note." in notes_012
         assert prepare_release("0.1.2", "2026-12-30", proj, cl, "main", "develop", cwd=td) is False
 
         # 8. Post-1.0 breaking change bumps major (1.2.3 -> 2.0.0) and is_latest_stable guards downgrades.

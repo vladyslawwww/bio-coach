@@ -23,7 +23,7 @@ on:
         default: ""
 
 concurrency:
-  group: stable-release
+  group: stable-release-${{ inputs.tag || github.sha }}
   cancel-in-progress: false
 
 permissions:
@@ -51,9 +51,11 @@ jobs:
         id: resolve
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_TAG: ${{ inputs.tag }}
+          TRIGGER_SHA: ${{ github.sha }}
         run: |
           git fetch origin main --tags
 
@@ -86,8 +88,12 @@ jobs:
             exit 0
           fi
 
-          # Push to main or workflow_dispatch with empty tag: resume or cut main MARKETING_VERSION.
-          git checkout origin/main
+          # Push to main uses the triggering commit; blank dispatch/call resolves origin/main tip.
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            git checkout "$TRIGGER_SHA"
+          else
+            git checkout origin/main
+          fi
           target_sha="$(git rev-parse HEAD)"
           version="$(./scripts/release-version.sh --current)"
           tag="v${version}"
@@ -103,6 +109,14 @@ jobs:
             fi
             target_sha="$tag_sha"
           fi
+
+          git checkout "$target_sha"
+          project_ver="$(./scripts/release-version.sh --current)"
+          if [[ "$project_ver" != "$version" ]]; then
+            echo "ERROR: Tag ${tag} expects MARKETING_VERSION=${version}, but project.yml at ${target_sha:0:7} has ${project_ver}." >&2
+            exit 1
+          fi
+          ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
 
           is_latest="$(./scripts/release-version.sh --is-latest-stable "$version" --base-ref origin/main)"
           release_state="$(gh release view "$tag" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo 'missing')"
@@ -122,13 +136,6 @@ jobs:
             exit 0
           fi
 
-          git checkout "$target_sha"
-          project_ver="$(./scripts/release-version.sh --current)"
-          if [[ "$project_ver" != "$version" ]]; then
-            echo "ERROR: Tag ${tag} expects MARKETING_VERSION=${version}, but project.yml at ${target_sha:0:7} has ${project_ver}." >&2
-            exit 1
-          fi
-          ./scripts/release-version.sh --has-changelog-entry "$version" CHANGELOG.md
           {
             echo "should_release=true"
             echo "tag=${tag}"
@@ -150,6 +157,17 @@ jobs:
         with:
           ref: ${{ needs.resolve-release.outputs.target_sha }}
           fetch-depth: 0
+
+      - name: Confirm checked-out MARKETING_VERSION matches release tag
+        env:
+          TAG: ${{ needs.resolve-release.outputs.tag }}
+          VERSION: ${{ needs.resolve-release.outputs.version }}
+        run: |
+          project_ver="$(./scripts/release-version.sh --current)"
+          if [[ "$project_ver" != "$VERSION" ]]; then
+            echo "ERROR: Tag ${TAG} expects MARKETING_VERSION=${VERSION}, found ${project_ver}." >&2
+            exit 1
+          fi
 
       - name: Install Brewfile tooling
         run: brew bundle --file=Brewfile

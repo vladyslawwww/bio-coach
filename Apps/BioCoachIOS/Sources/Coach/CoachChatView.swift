@@ -8,6 +8,7 @@ struct CoachChatView: View {
     @ObservedObject var store: CoachHarnessStore
     let executor: BioCoachAppToolExecutor
 
+    @FocusState var composing: Bool
     @State var draft = ""
     @State var showSettings = false
     @State var showThreads = false
@@ -17,7 +18,6 @@ struct CoachChatView: View {
     let starterPrompts = [
         "Plan my week around my calendar",
         "Analyze my progress, plateaus & PRs",
-        "Save my style: RIR 0, 4-8 reps, 3 min rest",
         "Review my sleep, recovery & nutrition",
     ]
 
@@ -34,6 +34,10 @@ struct CoachChatView: View {
                     .padding(.top, BioSpacing.xs)
                 }
                 conversationBody
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(TapGesture().onEnded { composing = false })
+                    .scrollDismissesKeyboard(.interactively)
                 if !stagedAttachments.isEmpty {
                     stagedAttachmentsBar
                 }
@@ -43,6 +47,10 @@ struct CoachChatView: View {
             .navigationTitle("Coach")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { composing = false }
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showThreads = true } label: {
                         Image(systemName: "sidebar.left")
@@ -112,76 +120,21 @@ struct CoachChatView: View {
                             messageRow(message).id(message.id)
                         }
                         if store.isThinking {
-                            thinkingIndicator
+                            thinkingIndicator.id("activity")
                         }
                     }
                     .padding(BioSpacing.md)
                 }
-                .onChange(of: messages.count) { _, _ in
+                .onChange(of: store.liveActivitySteps) { _, _ in
+                    if store.isThinking {
+                        proxy.scrollTo("activity", anchor: .bottom)
+                    }
+                }
+                .onChange(of: messages.last?.id, initial: true) { _, _ in
                     if let lastID = messages.last?.id {
                         proxy.scrollTo(lastID, anchor: .bottom)
                     }
                 }
-            }
-        }
-    }
-
-    private var composerBar: some View {
-        let remainingSlots = max(0, Self.maxAttachments - stagedAttachments.count)
-        return HStack(spacing: BioSpacing.xs) {
-            PhotosPicker(
-                selection: $pickerItems,
-                maxSelectionCount: max(1, remainingSlots),
-                matching: .images
-            ) {
-                Image(systemName: "photo.badge.plus")
-                    .font(.title3)
-                    .foregroundStyle(remainingSlots > 0 ? BioColor.strength : BioColor.slateMist)
-                    .frame(width: 34, height: 34)
-            }
-            .disabled(store.isThinking || remainingSlots == 0)
-
-            TextField("Message Coach...", text: $draft, axis: .vertical)
-                .lineLimit(1 ... 4)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(BioColor.surfaceCard, in: Capsule())
-                .accessibilityIdentifier(AccessibilityID.coachInputField)
-
-            Button {
-                sendMessage(draft)
-            } label: {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.title)
-                    .foregroundStyle(canSend ? BioColor.strength : BioColor.slateMist)
-            }
-            .disabled(!canSend)
-            .accessibilityIdentifier(AccessibilityID.coachSendButton)
-        }
-        .padding(.horizontal, BioSpacing.md)
-        .padding(.vertical, BioSpacing.sm)
-    }
-
-    private var canSend: Bool {
-        let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return (hasText || !stagedAttachments.isEmpty) && !store.isThinking
-    }
-
-    static let maxAttachments = 3
-
-    func sendMessage(_ text: String) {
-        let payload = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let attachments = stagedAttachments
-        guard !payload.isEmpty || !attachments.isEmpty else { return }
-        let sentAttachmentIDs = Set(attachments.map(\.id))
-        let sentFromDraft = text == draft
-        let capturedDraft = draft
-        Task {
-            await store.send(payload, attachments: attachments, executor: executor) {
-                if sentFromDraft, draft == capturedDraft {
-                    draft = ""
-                }
-                stagedAttachments.removeAll { sentAttachmentIDs.contains($0.id) }
             }
         }
     }

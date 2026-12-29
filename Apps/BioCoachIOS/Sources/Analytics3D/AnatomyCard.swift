@@ -82,41 +82,6 @@ struct AnatomyCard: View {
         .accessibilityIdentifier("anatomy.facing")
     }
 
-    @ViewBuilder private func measurements(_ snapshot: AnatomySnapshot) -> some View {
-        if snapshot.readings.isEmpty {
-            Text("Neutral proportions. No measurements recorded.").font(.caption)
-        } else {
-            if let fat = snapshot.readings.first(where: { $0.kind == .bodyFatPercent }) {
-                Text(
-                    fat.tapeMethod == nil
-                        ? "Recorded body fat: \(fat.value.formatted())%"
-                        : "Tape estimate: \(fat.value.formatted())% body fat"
-                )
-            }
-            DisclosureGroup("Measurement sources") {
-                Text(
-                    "Measurements and body-fat data shape this illustration; it does not predict your body."
-                )
-                ForEach(snapshot.readings) { reading in
-                    VStack(alignment: .leading) {
-                        Text(
-                            "\(reading.kind.displayName) · \(reading.value.formatted()) \(reading.kind.unit)"
-                        )
-                        Text("\(reading.recordedAt.formatted()) · \(reading.source.rawValue)")
-                        if let method = reading.tapeMethod {
-                            Text("Tape estimate · \(method.rawValue)")
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .font(.subheadline)
-            .accessibilityIdentifier("anatomy.sources")
-        }
-        AnatomyComparisonDetails(readings: snapshot.readings)
-    }
-
     @ViewBuilder private func history(_ group: MuscleGroup) -> some View {
         let sessions = HistoricalAnalytics3DEngine.trainingSlices(
             range: range,

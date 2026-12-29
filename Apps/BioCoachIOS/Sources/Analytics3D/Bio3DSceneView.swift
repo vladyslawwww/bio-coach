@@ -6,6 +6,7 @@ import SwiftUI
 struct Bio3DSceneView: UIViewRepresentable {
     let report: HistoricalAnalyticsLensReport
     let mode: Bio3DVisualMode
+    let isolatedRow: Int?
     @Binding var inspected: Bio3DInspectedPoint?
     let resetToken: Int
     let isDark: Bool
@@ -32,31 +33,27 @@ struct Bio3DSceneView: UIViewRepresentable {
         )
         view.addGestureRecognizer(tap)
         rebuildScene(in: view, coordinator: context.coordinator)
-        context.coordinator.lastSignature = SceneSignature(
+        context.coordinator.lastSignature = signature
+        context.coordinator.lastSelectedID = inspected?.id
+        return view
+    }
+
+    private var signature: SceneSignature {
+        SceneSignature(
             lens: report.lens,
             range: report.range,
             mode: mode,
+            isolatedRow: isolatedRow,
             bars: report.bars,
             scatterPoints: report.scatterPoints,
             isDark: isDark,
             reduceMotion: reduceMotion
         )
-        context.coordinator.lastSelectedID = inspected?.id
-        return view
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
         context.coordinator.parent = self
         view.defaultCameraController.inertiaEnabled = !reduceMotion
-        let signature = SceneSignature(
-            lens: report.lens,
-            range: report.range,
-            mode: mode,
-            bars: report.bars,
-            scatterPoints: report.scatterPoints,
-            isDark: isDark,
-            reduceMotion: reduceMotion
-        )
         if context.coordinator.lastSignature != signature {
             rebuildScene(in: view, coordinator: context.coordinator)
             context.coordinator.lastSignature = signature
@@ -83,7 +80,7 @@ struct Bio3DSceneView: UIViewRepresentable {
         let scene = Bio3DSceneBuilder.makeScene(
             report: report,
             mode: mode,
-            selectedID: inspected?.id,
+            selection: (isolatedRow, inspected?.id),
             isDark: isDark,
             reduceMotion: reduceMotion
         )
@@ -104,56 +101,14 @@ struct Bio3DSceneView: UIViewRepresentable {
         SCNTransaction.commit()
     }
 
-    fileprivate struct SceneSignature: Equatable {
+    struct SceneSignature: Equatable {
         let lens: AnalyticsLens
         let range: AnalyticsTimeRange
         let mode: Bio3DVisualMode
+        let isolatedRow: Int?
         let bars: [SurfaceBarPoint]
         let scatterPoints: [ScatterPoint3D]
         let isDark: Bool
         let reduceMotion: Bool
-    }
-
-    @MainActor
-    final class Coordinator: NSObject {
-        var parent: Bio3DSceneView
-        fileprivate var lastSignature: SceneSignature?
-        var lastSelectedID: String?
-        var lastResetToken = 0
-        var barLookup: [String: SurfaceBarPoint] = [:]
-        var scatterLookup: [String: ScatterPoint3D] = [:]
-
-        init(parent: Bio3DSceneView) {
-            self.parent = parent
-        }
-
-        @objc
-        func handleTap(_ gesture: UITapGestureRecognizer) {
-            guard let scnView = gesture.view as? SCNView else { return }
-            let location = gesture.location(in: scnView)
-            let hits = scnView.hitTest(
-                location,
-                options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]
-            )
-            guard let hitName = hits.first?.node.name else {
-                parent.inspected = nil
-                return
-            }
-            if let bar = barLookup[hitName] {
-                parent.inspected = Bio3DInspectedPoint(
-                    id: bar.id,
-                    headline: bar.headline,
-                    detail: bar.detail,
-                    pillarTag: bar.pillarTag
-                )
-            } else if let pt = scatterLookup[hitName] {
-                parent.inspected = Bio3DInspectedPoint(
-                    id: pt.id,
-                    headline: pt.headline,
-                    detail: pt.detail,
-                    pillarTag: pt.pillarTag
-                )
-            }
-        }
     }
 }

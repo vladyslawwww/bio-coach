@@ -68,15 +68,6 @@ extension CoachChatView {
         }
     }
 
-    var thinkingIndicator: some View {
-        HStack(spacing: 8) {
-            ProgressView().controlSize(.small)
-            Text("Thinking...").font(.caption).foregroundStyle(.secondary)
-            Spacer()
-        }
-        .padding(.horizontal, 6)
-    }
-
     private func encodePhotoItem(_ item: PhotosPickerItem) async -> CoachChatAttachment? {
         do {
             guard let data = try await item.loadTransferable(type: Data.self) else { return nil }

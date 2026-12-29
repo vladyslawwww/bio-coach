@@ -27,7 +27,7 @@ enum Bio3DSceneBuilder {
     static func makeScene(
         report: HistoricalAnalyticsLensReport,
         mode: Bio3DVisualMode,
-        selectedID: String?,
+        selection: (row: Int?, id: String?),
         isDark: Bool,
         reduceMotion: Bool
     ) -> SCNScene {
@@ -40,12 +40,18 @@ enum Bio3DSceneBuilder {
         if mode == .cloud, !report.scatterPoints.isEmpty {
             addScatterCloud(
                 points: report.scatterPoints,
-                selectedID: selectedID,
+                selectedID: selection.id,
                 to: scene,
                 reduceMotion: reduceMotion
             )
         } else {
-            addTerrainBars(report: report, selectedID: selectedID, to: scene, reduceMotion: reduceMotion)
+            addTerrainBars(
+                report: report,
+                isolatedRow: selection.row,
+                selectedID: selection.id,
+                to: scene,
+                reduceMotion: reduceMotion
+            )
         }
         return scene
     }
@@ -76,8 +82,8 @@ enum Bio3DSceneBuilder {
 
         let rimLight = SCNLight()
         rimLight.type = .omni
-        rimLight.intensity = isDark ? 650 : 420
-        rimLight.color = UIColor(BioColor.readiness)
+        rimLight.intensity = isDark ? 280 : 180
+        rimLight.color = UIColor.lightGray
         let rimNode = SCNNode()
         rimNode.light = rimLight
         rimNode.position = SCNVector3(-6, 5, -6)

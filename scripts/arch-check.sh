@@ -411,6 +411,33 @@ def resolve_compiled_swift_via_xcodegen(
         "name": parsed_spec.get("name") or "ArchCheckTemp",
         "targets": stripped_targets,
     }
+    # `xcodegen dump --type parsed-json` omits some spec options such as `defaultSourceDirectoryType`;
+    # read merged options from `--type json` (stripping hook commands so generation has zero side effects).
+    proc_raw = subprocess.run(
+        ["xcodegen", "dump", "--spec", project_yml_path, "--type", "json"],
+        cwd=spec_dir,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    raw_options = None
+    if proc_raw.returncode == 0:
+        try:
+            raw_spec = json.loads(proc_raw.stdout)
+            if isinstance(raw_spec, dict) and isinstance(raw_spec.get("options"), dict):
+                raw_options = raw_spec["options"]
+        except ValueError:
+            raw_options = None
+    if raw_options is None and isinstance(parsed_spec.get("options"), dict):
+        raw_options = parsed_spec["options"]
+    if isinstance(raw_options, dict):
+        safe_options = {
+            k: v
+            for k, v in raw_options.items()
+            if k not in {"preGenCommand", "postGenCommand"} and v is not None
+        }
+        if safe_options:
+            minimal_spec["options"] = safe_options
 
     with tempfile.TemporaryDirectory() as out_dir:
         min_spec_path = os.path.join(out_dir, "minimal-spec.json")
@@ -505,6 +532,13 @@ def resolve_compiled_swift_via_xcodegen(
                 if sync_obj.get("isa") != "PBXFileSystemSynchronizedRootGroup":
                     continue
                 sync_root = resolve_ref_path(sync_id)
+
+                def norm_sync_rel(raw_path: object) -> str:
+                    s = str(raw_path).replace("\\", "/")
+                    while s.startswith("./"):
+                        s = s[2:]
+                    return s
+
                 excluded_rel: set[str] = set()
                 for exc_id in sync_obj.get("exceptions", []):
                     exc_obj = objs.get(exc_id, {})
@@ -513,7 +547,12 @@ def resolve_compiled_swift_via_xcodegen(
                         and exc_obj.get("target") == target_oid
                     ):
                         for rel_ex in exc_obj.get("membershipExceptions", []):
-                            excluded_rel.add(str(rel_ex).replace("\\", "/").lstrip("./"))
+                            excluded_rel.add(norm_sync_rel(rel_ex))
+                explicit_folders: set[str] = {
+                    norm_sync_rel(ef).rstrip("/")
+                    for ef in sync_obj.get("explicitFolders", [])
+                    if norm_sync_rel(ef).rstrip("/")
+                }
                 if os.path.isdir(sync_root):
                     for walk_root, dirnames, files in os.walk(sync_root):
                         dirnames.sort()
@@ -522,8 +561,10 @@ def resolve_compiled_swift_via_xcodegen(
                                 continue
                             fpath = os.path.normpath(os.path.join(walk_root, fname))
                             rel_posix = os.path.relpath(fpath, sync_root).replace(os.sep, "/")
-                            if rel_posix in excluded_rel or any(
-                                rel_posix.startswith(ex.rstrip("/") + "/") for ex in excluded_rel
+                            if (
+                                rel_posix in excluded_rel
+                                or any(rel_posix.startswith(ex.rstrip("/") + "/") for ex in excluded_rel)
+                                or any(rel_posix == ef or rel_posix.startswith(ef + "/") for ef in explicit_folders)
                             ):
                                 continue
                             if fpath not in seen:
@@ -1464,14 +1505,17 @@ let divisionRatio = 100 / 2 + 50 / 5
                 os.environ["ARCH_REVIEW_FILTER"] = prev_filt
 
         # 5g: Filtered sources with Info.plist / nested groups in a separate tree (zero checkout writes,
-        # no FileNotFoundError) AND `type: syncedFolder` with `excludes` honoring membershipExceptions.
+        # no FileNotFoundError), `type: syncedFolder` dot-prefixed membershipExceptions + explicitFolders,
+        # and membership-affecting project `options` (`defaultSourceDirectoryType: folder`).
         with open(os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared", "BadShared.swift"), "w", encoding="utf-8") as fh:
             fh.write("import SwiftUI\nstruct CleanRestShared {}\n")
-        os.makedirs(os.path.join(td, "Synced"))
+        os.makedirs(os.path.join(td, "Synced", "Bundled"))
+        with open(os.path.join(td, "Synced", ".Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct ExcludedDotSynced {}\n")
         with open(os.path.join(td, "Synced", "Clean.swift"), "w", encoding="utf-8") as fh:
-            fh.write("import FoundationModels\nstruct ExcludedSynced {}\n")
-        with open(os.path.join(td, "Synced", "Bad.swift"), "w", encoding="utf-8") as fh:
-            fh.write("import FoundationModels\nstruct BadSynced {}\n")
+            fh.write("import FoundationModels\nstruct SiblingCleanSynced {}\n")
+        with open(os.path.join(td, "Synced", "Bundled", "Bad.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct BundledResourceOnly {}\n")
         missing_plist = os.path.join(td, "Apps", "BioCoachIOS", "ShouldNotBeCreatedInfo.plist")
         assert not os.path.exists(missing_plist)
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
@@ -1492,17 +1536,42 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "      - path: Apps/BioCoachIOS/RestTimerShared\n"
                 "      - path: Synced\n"
                 "        type: syncedFolder\n"
+                "        explicitFolders:\n"
+                "          - Bundled\n"
                 "        excludes:\n"
-                "          - Clean.swift\n"
+                "          - .Clean.swift\n"
             )
         if shutil.which("xcodegen"):
             errs_sync, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
             assert not os.path.exists(missing_plist), "arch-check must never write Info.plist into checkout!"
-            assert any("Synced/Bad.swift" in e and "FoundationModels" in e for e in errs_sync), (
-                f"xcodegen missed syncedFolder Bad.swift: {errs_sync}"
+            assert any("Synced/Clean.swift" in e and "FoundationModels" in e for e in errs_sync), (
+                f"xcodegen missed sibling Synced/Clean.swift when .Clean.swift excluded: {errs_sync}"
             )
-            assert not any("Synced/Clean.swift" in e for e in errs_sync), (
-                f"xcodegen falsely flagged excluded syncedFolder Clean.swift: {errs_sync}"
+            assert not any("Synced/.Clean.swift" in e for e in errs_sync), (
+                f"xcodegen falsely flagged excluded Synced/.Clean.swift: {errs_sync}"
+            )
+            assert not any("Synced/Bundled/Bad.swift" in e for e in errs_sync), (
+                f"xcodegen falsely flagged explicitFolder Synced/Bundled/Bad.swift: {errs_sync}"
+            )
+
+            # `options.defaultSourceDirectoryType: folder` puts directory sources in Resources, not Sources.
+            with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "name: BioCoachTest\n"
+                    "options:\n"
+                    "  defaultSourceDirectoryType: folder\n"
+                    "targets:\n"
+                    "  BioCoachIOS:\n"
+                    "    type: application\n"
+                    "    platform: iOS\n"
+                    "    sources:\n"
+                    "      - path: Extras\n"
+                    "        excludes:\n"
+                    "          - Nonexistent.swift\n"
+                )
+            errs_folder_opt, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+            assert errs_folder_opt == [], (
+                f"defaultSourceDirectoryType: folder should not scan resource folder as Sources: {errs_folder_opt}"
             )
 
     print("Architecture linter self-tests passed (5/5 suites).")

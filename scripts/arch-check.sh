@@ -362,9 +362,10 @@ def load_yaml_file(path: str) -> object:
 
 
 def extract_sources_from_targets_dict(
-    targets: object, spec_label: str
+    targets: object, spec_label: str, allow_modifiers: bool = False
 ) -> dict[str, list[tuple[str, bool]]]:
-    """Return mapping of target -> list of (path, is_optional)."""
+    """Return mapping of target -> list of (path, is_optional).
+    Matches XcodeGen's strict Bool check for `optional` (non-boolean values like `"false"` are False)."""
     if targets is None:
         return {}
     if not isinstance(targets, dict):
@@ -372,8 +373,18 @@ def extract_sources_from_targets_dict(
     result: dict[str, list[tuple[str, bool]]] = {}
     for raw_target_name, target_cfg in targets.items():
         target_name = str(raw_target_name)
+        if not allow_modifiers and ":REPLACE" in target_name:
+            raise RuntimeError(
+                f"XcodeGen merge modifier '{target_name}' in {spec_label} requires xcodegen CLI."
+            )
         if not isinstance(target_cfg, dict):
             continue
+        if not allow_modifiers:
+            for key in target_cfg:
+                if isinstance(key, str) and ":REPLACE" in key:
+                    raise RuntimeError(
+                        f"XcodeGen merge modifier '{key}' on target '{target_name}' in {spec_label} requires xcodegen CLI."
+                    )
         raw_sources = target_cfg.get("sources")
         if raw_sources is None:
             result[target_name] = []
@@ -384,7 +395,8 @@ def extract_sources_from_targets_dict(
             if isinstance(entry, str) and entry.strip():
                 paths.append((entry.strip(), False))
             elif isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"].strip():
-                is_optional = bool(entry.get("optional", False))
+                # Match XcodeGen: only YAML Boolean `true` marks a source optional (quoted "false"/"true" is not Bool).
+                is_optional = entry.get("optional") is True
                 paths.append((entry["path"].strip(), is_optional))
             else:
                 raise RuntimeError(
@@ -394,112 +406,43 @@ def extract_sources_from_targets_dict(
     return result
 
 
-def parse_project_target_sources_via_yaml(
-    project_yml_path: str,
-    repo_root_dir: str,
-    effective_dir: str | None = None,
-    apply_prefix: str = "",
-    visited: set[str] | None = None,
-) -> dict[str, list[tuple[str, bool]]]:
-    """Parse project.yml (and nested `include` specs) matching XcodeGen's bottom-up
-    relativePaths semantics, failing closed on templates."""
-    abs_spec = os.path.realpath(project_yml_path)
-    if visited is None:
-        visited = set()
-    if abs_spec in visited:
-        raise RuntimeError(f"Circular XcodeGen include detected involving {project_yml_path}.")
-    visited.add(abs_spec)
-
+def parse_project_target_sources_via_yaml(project_yml_path: str) -> dict[str, list[tuple[str, bool]]]:
+    """Parse a standalone project.yml via YAML when xcodegen CLI is unavailable.
+    Fails closed on XcodeGen composition features (`include`, `targetTemplates`, `templates`, `:REPLACE`)
+    so target inputs are never misresolved or silently skipped."""
     parsed = load_yaml_file(project_yml_path)
     if not isinstance(parsed, dict):
         raise RuntimeError(f"Expected YAML mapping at root of {project_yml_path}.")
 
-    # Fail closed on XcodeGen template composition when xcodegen CLI is unavailable.
+    for key in parsed:
+        if isinstance(key, str) and ":REPLACE" in key:
+            raise RuntimeError(
+                f"XcodeGen merge modifier '{key}' in {project_yml_path} requires xcodegen CLI."
+            )
+    if parsed.get("include") is not None:
+        raise RuntimeError(
+            f"XcodeGen 'include' in {project_yml_path} requires xcodegen CLI to resolve target sources safely."
+        )
     if parsed.get("targetTemplates"):
         raise RuntimeError(
-            f"Unsupported XcodeGen 'targetTemplates' in {project_yml_path} without xcodegen CLI."
+            f"XcodeGen 'targetTemplates' in {project_yml_path} requires xcodegen CLI."
         )
     targets_raw = parsed.get("targets")
     if isinstance(targets_raw, dict):
         for tname, tcfg in targets_raw.items():
             if isinstance(tcfg, dict) and (tcfg.get("templates") or tcfg.get("templateAttributes")):
                 raise RuntimeError(
-                    f"Unsupported XcodeGen target templates on '{tname}' in {project_yml_path} without xcodegen CLI."
+                    f"XcodeGen target templates on '{tname}' in {project_yml_path} require xcodegen CLI."
                 )
 
-    merged: dict[str, list[tuple[str, bool]]] = {}
-    curr_effective = effective_dir if effective_dir is not None else repo_root_dir
-
-    def merge_entries(
-        into: dict[str, list[tuple[str, bool]]],
-        src_map: dict[str, list[tuple[str, bool]]],
-    ) -> None:
-        for tname, tentries in src_map.items():
-            bucket = into.setdefault(tname, [])
-            for item in tentries:
-                if item not in bucket:
-                    bucket.append(item)
-
-    # Process included specs first (matching XcodeGen include inheritance order and SpecFile path prefixing).
-    raw_includes = parsed.get("include")
-    if raw_includes is not None:
-        inc_entries = raw_includes if isinstance(raw_includes, list) else [raw_includes]
-        for inc in inc_entries:
-            relative_paths = True
-            if isinstance(inc, str):
-                inc_rel = inc
-            elif isinstance(inc, dict) and isinstance(inc.get("path"), str):
-                inc_rel = inc["path"]
-                if isinstance(inc.get("enable"), bool) and not inc["enable"]:
-                    continue
-                if isinstance(inc.get("relativePaths"), bool):
-                    relative_paths = inc["relativePaths"]
-            else:
-                raise RuntimeError(f"Unsupported XcodeGen include entry {inc!r} in {project_yml_path}.")
-            if relative_paths:
-                inc_path = os.path.normpath(os.path.join(curr_effective, inc_rel))
-                child_effective = os.path.dirname(os.path.abspath(inc_path))
-                rel_pref = os.path.relpath(child_effective, curr_effective)
-                child_prefix = "" if rel_pref == "." else rel_pref
-            else:
-                inc_path = os.path.normpath(os.path.join(repo_root_dir, inc_rel))
-                child_effective = repo_root_dir
-                child_prefix = ""
-            if not os.path.isfile(inc_path):
-                raise RuntimeError(
-                    f"Missing XcodeGen included spec '{inc_rel}' referenced from {project_yml_path}."
-                )
-            sub_map = parse_project_target_sources_via_yaml(
-                inc_path,
-                repo_root_dir,
-                effective_dir=child_effective,
-                apply_prefix=child_prefix,
-                visited=visited,
-            )
-            merge_entries(merged, sub_map)
-
-    own_map = extract_sources_from_targets_dict(targets_raw, project_yml_path)
-    merge_entries(merged, own_map)
-
-    if apply_prefix:
-        prefixed: dict[str, list[tuple[str, bool]]] = {}
-        for tname, tentries in merged.items():
-            prefixed[tname] = [
-                (
-                    os.path.normpath(p) if os.path.isabs(p) else os.path.normpath(os.path.join(apply_prefix, p)),
-                    is_opt,
-                )
-                for p, is_opt in tentries
-            ]
-        return prefixed
-    return merged
+    return extract_sources_from_targets_dict(targets_raw, project_yml_path, allow_modifiers=False)
 
 
 def parse_project_target_sources(
     project_yml_path: str, use_xcodegen: bool = True
 ) -> dict[str, list[tuple[str, bool]]]:
     """Resolve XcodeGen target sources via `xcodegen dump --type parsed-json` when available,
-    falling back to recursive YAML parsing (with fail-closed template checks)."""
+    falling back to standalone YAML parsing (failing closed on include/templates/:REPLACE)."""
     if not os.path.isfile(project_yml_path):
         return {}
 
@@ -519,11 +462,9 @@ def parse_project_target_sources(
         parsed = json.loads(proc.stdout)
         if not isinstance(parsed, dict):
             raise RuntimeError(f"Unexpected xcodegen dump payload for {project_yml_path}.")
-        return extract_sources_from_targets_dict(parsed.get("targets"), project_yml_path)
+        return extract_sources_from_targets_dict(parsed.get("targets"), project_yml_path, allow_modifiers=True)
 
-    return parse_project_target_sources_via_yaml(
-        project_yml_path, repo_root_dir, effective_dir=repo_root_dir, apply_prefix=""
-    )
+    return parse_project_target_sources_via_yaml(project_yml_path)
 
 
 def extract_imports(tokens: list[tuple[str, str, int]]) -> list[tuple[str, int]]:
@@ -977,133 +918,8 @@ let divisionRatio = 100 / 2 + 50 / 5
             f"missing flow-sequence Single.swift FoundationModels error: {errs_flow}"
         )
 
-        # 5c: Nested XcodeGen `include` specs (project.yml -> Config/outer.yml -> inner/ios.yml)
-        # verified end-to-end with BOTH xcodegen dump AND YAML fallback (xcodegen absent).
-        os.makedirs(os.path.join(td, "Config", "inner"))
-        os.makedirs(os.path.join(td, "Config", "Config", "inner"))
-        # Clean decoy at the wrong double-rebased path to prove nested rebasing never double-prefixes.
-        with open(
-            os.path.join(td, "Config", "Config", "inner", "ReviewSingle.swift"),
-            "w",
-            encoding="utf-8",
-        ) as fh:
-            fh.write("import SwiftUI\nstruct DecoyClean {}\n")
-        with open(
-            os.path.join(td, "Config", "inner", "ReviewSingle.swift"),
-            "w",
-            encoding="utf-8",
-        ) as fh:
-            fh.write(
-                'let pattern = /["]\\ /\n'
-                'let result = !/["]/.contains(captureNamed: "quote")\n'
-                "import FoundationModels\n"
-                "struct DailyCoachView {}\n"
-            )
-        with open(os.path.join(td, "Config", "inner", "ios.yml"), "w", encoding="utf-8") as fh:
-            fh.write(
-                "targets:\n"
-                "  BioCoachIOS:\n"
-                "    sources:\n"
-                "      - path: ReviewSingle.swift\n"
-            )
-        with open(os.path.join(td, "Config", "outer.yml"), "w", encoding="utf-8") as fh:
-            fh.write("include:\n  - inner/ios.yml\n")
-        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
-            fh.write(
-                "name: BioCoachTest\n"
-                "include:\n"
-                "  - Config/outer.yml\n"
-                "targets:\n"
-                "  BioCoachIOS:\n"
-                "    type: application\n"
-                "    platform: iOS\n"
-                "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
-            )
-        for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
-            errs_inc, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
-            assert any("Config/inner/ReviewSingle.swift" in e and "DailyCoachView" in e for e in errs_inc), (
-                f"{mode_label} missed nested include DailyCoachView error: {errs_inc}"
-            )
-            assert any("Config/inner/ReviewSingle.swift" in e and "FoundationModels" in e for e in errs_inc), (
-                f"{mode_label} missed nested include FoundationModels error: {errs_inc}"
-            )
-
-        # 5c-mixed: Mixed nested `relativePaths` combinations with decoys + missing `optional: true` source.
-        os.makedirs(os.path.join(td, "inner"))
-        # Decoy at repo root (clean) vs actual violation at Config/Mixed.swift (outer=True, inner=False)
-        with open(os.path.join(td, "Mixed.swift"), "w", encoding="utf-8") as fh:
-            fh.write("import SwiftUI\nstruct RootDecoyClean {}\n")
-        with open(os.path.join(td, "Config", "Mixed.swift"), "w", encoding="utf-8") as fh:
-            fh.write("import FoundationModels\nstruct DailyCoachView {}\n")
-        with open(os.path.join(td, "inner", "Mixed.swift"), "w", encoding="utf-8") as fh:
-            fh.write("import FoundationModels\nstruct TrainingView {}\n")
-        with open(os.path.join(td, "inner", "ios.yml"), "w", encoding="utf-8") as fh:
-            fh.write(
-                "targets:\n"
-                "  BioCoachIOS:\n"
-                "    sources:\n"
-                "      - path: Mixed.swift\n"
-                "      - path: MissingOptional.swift\n"
-                "        optional: true\n"
-            )
-        # Case 1: outer relativePaths=true, inner relativePaths=false -> resolves to Config/Mixed.swift
-        with open(os.path.join(td, "Config", "outer.yml"), "w", encoding="utf-8") as fh:
-            fh.write("include:\n  - path: inner/ios.yml\n    relativePaths: false\n")
-        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
-            fh.write(
-                "name: BioCoachTest\n"
-                "include:\n"
-                "  - path: Config/outer.yml\n"
-                "    relativePaths: true\n"
-                "targets:\n"
-                "  BioCoachIOS:\n"
-                "    type: application\n"
-                "    platform: iOS\n"
-                "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
-            )
-        for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
-            errs_m1, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
-            assert any("Config/Mixed.swift" in e and "DailyCoachView" in e for e in errs_m1), (
-                f"{mode_label} (outer=True, inner=False) missed Config/Mixed.swift DailyCoachView: {errs_m1}"
-            )
-            assert any("Config/Mixed.swift" in e and "FoundationModels" in e for e in errs_m1), (
-                f"{mode_label} (outer=True, inner=False) missed Config/Mixed.swift FoundationModels: {errs_m1}"
-            )
-            assert not any("MissingOptional.swift" in e for e in errs_m1), (
-                f"{mode_label} falsely rejected missing optional: true source: {errs_m1}"
-            )
-
-        # Case 2: outer relativePaths=false, inner relativePaths=true -> resolves to inner/Mixed.swift
-        with open(os.path.join(td, "Config", "outer.yml"), "w", encoding="utf-8") as fh:
-            fh.write("include:\n  - path: inner/ios.yml\n    relativePaths: true\n")
-        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
-            fh.write(
-                "name: BioCoachTest\n"
-                "include:\n"
-                "  - path: Config/outer.yml\n"
-                "    relativePaths: false\n"
-                "targets:\n"
-                "  BioCoachIOS:\n"
-                "    type: application\n"
-                "    platform: iOS\n"
-                "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
-            )
-        for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
-            errs_m2, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
-            assert any("inner/Mixed.swift" in e and "TrainingView" in e for e in errs_m2), (
-                f"{mode_label} (outer=False, inner=True) missed inner/Mixed.swift TrainingView: {errs_m2}"
-            )
-            assert any("inner/Mixed.swift" in e and "FoundationModels" in e for e in errs_m2), (
-                f"{mode_label} (outer=False, inner=True) missed inner/Mixed.swift FoundationModels: {errs_m2}"
-            )
-            assert not any("MissingOptional.swift" in e for e in errs_m2), (
-                f"{mode_label} falsely rejected missing optional: true source: {errs_m2}"
-            )
-
-        # Case 3: Missing optional: true passes cleanly while missing required source still fails.
+        # 5c: Missing optional: true passes; missing required, optional: false, and quoted optional: "false" fail
+        # in BOTH xcodegen and YAML-fallback modes.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
                 "name: BioCoachTest\n"
@@ -1120,6 +936,106 @@ let divisionRatio = 100 / 2 + 50 / 5
             errs_opt, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
             assert errs_opt == [], f"{mode_label} should accept missing optional: true source: {errs_opt}"
 
+        for opt_case, opt_yaml in (
+            ("missing_required", ""),
+            ("optional_bool_false", "        optional: false\n"),
+            ("optional_quoted_false", '        optional: "false"\n'),
+        ):
+            with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "name: BioCoachTest\n"
+                    "targets:\n"
+                    "  BioCoachIOS:\n"
+                    "    type: application\n"
+                    "    platform: iOS\n"
+                    "    sources:\n"
+                    "      - path: Apps/BioCoachIOS/Sources\n"
+                    "      - path: MissingRequired.swift\n"
+                    f"{opt_yaml}"
+                )
+            for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
+                errs_req, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
+                assert any("MissingRequired.swift" in e for e in errs_req), (
+                    f"{mode_label} ({opt_case}) should reject missing required source: {errs_req}"
+                )
+
+        # 5d: XcodeGen composition features (`include`, 3-level mixed relativePaths, `sources:REPLACE`,
+        # `targetTemplates`): resolved natively when xcodegen CLI is available, and fail closed when absent.
+        os.makedirs(os.path.join(td, "A", "B"))
+        os.makedirs(os.path.join(td, "A", "C"))
+        os.makedirs(os.path.join(td, "C"))
+        with open(os.path.join(td, "C", "leaf.yml"), "w", encoding="utf-8") as fh:
+            fh.write("targets:\n  BioCoachIOS:\n    sources:\n      - path: Apps/BioCoachIOS/Sources\n")
+        with open(os.path.join(td, "A", "B", "Actual.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                'let pattern = /["]\\ /\n'
+                'let result = !/["]/.contains(captureNamed: "quote")\n'
+                "import FoundationModels\n"
+                "struct DailyCoachView {}\n"
+            )
+        with open(os.path.join(td, "A", "C", "leaf.yml"), "w", encoding="utf-8") as fh:
+            fh.write("targets:\n  BioCoachIOS:\n    sources:\n      - path: Actual.swift\n")
+        with open(os.path.join(td, "A", "B", "mid.yml"), "w", encoding="utf-8") as fh:
+            fh.write("include:\n  - path: C/leaf.yml\n    relativePaths: false\n")
+        with open(os.path.join(td, "A", "outer.yml"), "w", encoding="utf-8") as fh:
+            fh.write("include:\n  - path: B/mid.yml\n    relativePaths: true\n")
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "include:\n"
+                "  - path: A/outer.yml\n"
+                "    relativePaths: true\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+            )
+        if shutil.which("xcodegen"):
+            errs_3lvl, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+            assert any("A/B/Actual.swift" in e and "DailyCoachView" in e for e in errs_3lvl), (
+                f"xcodegen missed 3-level include A/B/Actual.swift DailyCoachView: {errs_3lvl}"
+            )
+            assert any("A/B/Actual.swift" in e and "FoundationModels" in e for e in errs_3lvl), (
+                f"xcodegen missed 3-level include A/B/Actual.swift FoundationModels: {errs_3lvl}"
+            )
+        errs_inc_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+        assert any("include" in e and "requires xcodegen CLI" in e for e in errs_inc_fb), (
+            f"YAML fallback must fail closed on include: {errs_inc_fb}"
+        )
+
+        # `sources:REPLACE` modifier (over an included base target): resolved natively by xcodegen,
+        # fails closed in YAML fallback (both on `include` and standalone `:REPLACE`).
+        with open(os.path.join(td, "Guarded.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct TrainingView {}\n")
+        with open(os.path.join(td, "base-ios.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+            )
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "include:\n"
+                "  - base-ios.yml\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    sources:REPLACE:\n"
+                "      - path: Guarded.swift\n"
+            )
+        if shutil.which("xcodegen"):
+            errs_rep, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+            assert any("Guarded.swift" in e and "TrainingView" in e for e in errs_rep), (
+                f"xcodegen missed sources:REPLACE TrainingView: {errs_rep}"
+            )
+            assert any("Guarded.swift" in e and "FoundationModels" in e for e in errs_rep), (
+                f"xcodegen missed sources:REPLACE FoundationModels: {errs_rep}"
+            )
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
                 "name: BioCoachTest\n"
@@ -1127,17 +1043,15 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "  BioCoachIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
-                "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
-                "      - path: MissingRequired.swift\n"
+                "    sources:REPLACE:\n"
+                "      - path: Guarded.swift\n"
             )
-        for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
-            errs_req, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
-            assert any("MissingRequired.swift" in e for e in errs_req), (
-                f"{mode_label} should reject missing required source: {errs_req}"
-            )
+        errs_rep_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+        assert any(":REPLACE" in e and "requires xcodegen CLI" in e for e in errs_rep_fb), (
+            f"YAML fallback must fail closed on sources:REPLACE: {errs_rep_fb}"
+        )
 
-        # 5d: YAML fallback fails closed on targetTemplates when xcodegen CLI is unavailable.
+        # `targetTemplates`: fails closed in YAML fallback.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
                 "name: BioCoachTest\n"
@@ -1148,11 +1062,10 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "  BioCoachIOS:\n"
                 "    templates: [BaseIOS]\n"
             )
-        try:
-            parse_project_target_sources(os.path.join(td, "project.yml"), use_xcodegen=False)
-            raise AssertionError("Expected YAML fallback to fail closed on targetTemplates")
-        except RuntimeError:
-            pass
+        errs_tpl_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+        assert any("targetTemplates" in e and "requires xcodegen CLI" in e for e in errs_tpl_fb), (
+            f"YAML fallback must fail closed on targetTemplates: {errs_tpl_fb}"
+        )
 
     print("Architecture linter self-tests passed (5/5 suites).")
 

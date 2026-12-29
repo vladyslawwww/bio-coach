@@ -19,6 +19,30 @@ struct HealthMetricBoundaryTests {
         #expect(agreement.minimumDailyTarget == agreement.maximumDailyTarget)
     }
 
+    @Test(arguments: [0.0, -1.0, Double.nan, Double.infinity])
+    func agreementRejectsInvalidProtein(_ protein: Double) {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let valid = NutritionDailyTarget(caloriesKcal: 1800, proteinGrams: 120)
+        #expect(throws: DomainValidationError.invalidNutritionTargetAgreement) {
+            try NutritionTargetAgreement(
+                weekStart: start,
+                weeklyCaloriesKcal: 12600,
+                weeklyProteinGrams: protein,
+                minimumDailyTarget: valid,
+                maximumDailyTarget: valid
+            )
+        }
+        #expect(throws: DomainValidationError.invalidNutritionTargetAgreement) {
+            try NutritionTargetAgreement(
+                weekStart: start,
+                weeklyCaloriesKcal: 12600,
+                weeklyProteinGrams: 840,
+                minimumDailyTarget: NutritionDailyTarget(caloriesKcal: 1800, proteinGrams: protein),
+                maximumDailyTarget: valid
+            )
+        }
+    }
+
     @Test("Training style ignores whitespace-only notes and keeps equal rep bounds")
     func trainingStyleNormalizesNotesAndRepBounds() {
         let preferences = TrainingStylePreferences(

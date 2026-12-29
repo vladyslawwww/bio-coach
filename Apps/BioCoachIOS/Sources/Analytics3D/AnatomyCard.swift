@@ -10,8 +10,9 @@ struct AnatomyCard: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.bioSensorySafe) private var sensorySafe
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var preview = false
+    @Environment(\.dynamicTypeSize) var typeSize
+    @State var preview = false
+    @State var shapeTargets: [BodyMeasurementKind: Double] = [:]
     @State private var reset = 0
     @State private var showsBack = false
 
@@ -26,6 +27,7 @@ struct AnatomyCard: View {
             scenario(snapshot)
             AnatomyScene(
                 snapshot: snapshot,
+                shapeTargets: preview ? shapeTargets : [:],
                 backFacing: showsBack,
                 dark: colorScheme == .dark,
                 reduceMotion: reduceMotion || sensorySafe,
@@ -76,36 +78,6 @@ struct AnatomyCard: View {
         }
         .pickerStyle(.segmented)
         .accessibilityIdentifier("anatomy.facing")
-    }
-
-    @ViewBuilder private func scenario(_ snapshot: AnatomySnapshot) -> some View {
-        if let goal = snapshot.weeklyGoalKg {
-            if typeSize.isAccessibilitySize {
-                scenarioPicker.pickerStyle(.menu)
-            } else {
-                scenarioPicker.pickerStyle(.segmented)
-            }
-            if preview {
-                Text(
-                    "One week at your goal: \(goal.formatted()) kg. " +
-                        "Shape stays unchanged without a body-composition target."
-                )
-                .font(.subheadline)
-            }
-        } else {
-            Text("Current · Log a weight and set a weekly weight goal to preview it.")
-                .font(.subheadline)
-        }
-        Text("Illustrative only. The figure cannot predict your shape or body composition.")
-            .font(.caption).foregroundStyle(.secondary)
-    }
-
-    private var scenarioPicker: some View {
-        Picker("Body scenario", selection: $preview) {
-            Text("Current").tag(false)
-            Text("Goal preview").tag(true)
-        }
-        .accessibilityIdentifier("anatomy.scenario")
     }
 
     @ViewBuilder private func measurements(_ snapshot: AnatomySnapshot) -> some View {

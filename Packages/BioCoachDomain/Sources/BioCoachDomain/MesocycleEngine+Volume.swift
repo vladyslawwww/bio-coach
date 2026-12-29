@@ -133,15 +133,12 @@ extension MesocycleEngine {
     ) -> (day: Int, slot: Int)? {
         let eligible = positions.filter { pos in
             let sets = slotsByDay[pos.day][pos.slot].targetSets
-            return step.signum() == 1 ? sets < 6 : sets > 1
+            return step > 0 ? sets < 6 : sets > 1
         }
         return eligible.min { lhs, rhs in
             let leftSets = slotsByDay[lhs.day][lhs.slot].targetSets
             let rightSets = slotsByDay[rhs.day][rhs.slot].targetSets
-            if step.signum() == 1 {
-                return min(leftSets, rightSets) == leftSets
-            }
-            return max(leftSets, rightSets) == leftSets
+            return step > 0 ? leftSets < rightSets : leftSets > rightSets
         }
     }
 }

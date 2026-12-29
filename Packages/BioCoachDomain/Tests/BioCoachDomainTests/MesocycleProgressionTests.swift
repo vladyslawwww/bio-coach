@@ -201,6 +201,37 @@ struct MesocycleProgressionTests {
         #expect(wrapped.nextDayIndex == 0)
     }
 
+    @Test(arguments: [-1, 1])
+    func volumeAdjustmentPrefersFirstSlotWhenBothHaveEqualSets(_ change: Int) {
+        let equalSlots = ["first", "second"].map { id in
+            PlannedExerciseSlot(
+                id: id,
+                exerciseID: "machine_chest_press",
+                exerciseName: "Machine Chest Press",
+                primaryMuscle: .chest,
+                targetSets: 3,
+                minReps: 8,
+                maxReps: 12,
+                targetRIR: 2
+            )
+        }
+        let plan = MesocyclePlan(
+            name: "Equal slots",
+            template: .fullBody3x,
+            days: [MesocycleDay(id: "day", dayIndex: 0, title: "Day", slots: equalSlots)],
+            createdAt: fixedDate
+        )
+        let adjustment = MesocycleWeekAdjustment(
+            muscleGroup: .chest,
+            setDelta: change,
+            recommendsSwap: false,
+            recommendsDeload: false,
+            rationale: "Adjust volume"
+        )
+        let updated = MesocycleEngine.advanceWeek(plan: plan, adjustments: [adjustment])
+        #expect(updated.days.flatMap(\.slots).map(\.targetSets) == [3 + change, 3])
+    }
+
     @Test func setAdjustmentStopsAtSixAndOneBoundary() {
         let plan = MesocycleEngine.buildPlan(template: .upperLower4x, totalWeeks: 4, createdAt: fixedDate)
         let chestSlots = plan.days.flatMap(\.slots).filter { $0.primaryMuscle == .chest }

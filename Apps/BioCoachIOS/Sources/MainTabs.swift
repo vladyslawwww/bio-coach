@@ -103,7 +103,6 @@ struct MainTabsView: View {
             .tag(2)
         }
         .tint(BioColor.strength)
-        .environment(\.bioSensorySafe, sensorySafeMode)
         .sheet(isPresented: $showMilestones) {
             ProgressMilestonesSheet(milestones: executor.progressMilestones(), goals: goals)
         }
@@ -121,6 +120,7 @@ struct MainTabsView: View {
                 }
             )
         }
+        .environment(\.bioSensorySafe, sensorySafeMode)
         .task {
             await goals.refresh()
             await fitNotes.loadRoutines()

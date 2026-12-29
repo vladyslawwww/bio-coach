@@ -132,4 +132,14 @@ struct PlateCalculatorTests {
             PlateCount(weightKg: 9.003, countPerSide: 9),
         ])
     }
+
+    @Test func sparseSolverPrefersFewerPlatesAtEqualLoad() {
+        let result = PlateCalculator.calculate(targetLoadKg: 262.054, availablePlatesKg: [30, 10, 9.003])
+        #expect(abs(result.achievableLoadKg - 262.054) < 1e-6)
+        #expect(result.platesPerSide == [
+            PlateCount(weightKg: 30, countPerSide: 1),
+            PlateCount(weightKg: 10, countPerSide: 1),
+            PlateCount(weightKg: 9.003, countPerSide: 9),
+        ])
+    }
 }

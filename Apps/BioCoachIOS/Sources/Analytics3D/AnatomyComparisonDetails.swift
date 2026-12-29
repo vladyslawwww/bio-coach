@@ -44,7 +44,8 @@ struct AnatomyComparisonDetails: View {
                 comparisonSexCohort = ""
                 waistProtocolReadingID = ""
             }
-            .disabled(comparisonAgeBand.isEmpty && comparisonSexCohort.isEmpty)
+            .disabled(comparisonAgeBand.isEmpty && comparisonSexCohort.isEmpty && waistProtocolReadingID
+                .isEmpty)
         }
         .font(.subheadline)
         .accessibilityIdentifier("anatomy.waistComparison")
@@ -94,7 +95,7 @@ struct AnatomyComparisonDetails: View {
             measurementProtocol: waistProtocolReadingID == waist.id.uuidString ? .nhanes2017To2018 : nil
         ) {
             Text(
-                "Waist percentile: \(result.band.displayName) for the selected group; not a health target."
+                "Waist percentile: \(result.band.displayName) for the selected group."
             )
             .font(.subheadline)
             Text("\(result.source) · unweighted n = \(result.sampleSize)")

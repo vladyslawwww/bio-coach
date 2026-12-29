@@ -94,6 +94,11 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
         nonlocal i, lineno
         close_delim = "/" + ("#" * hashes)
         while i < n:
+            if source[i] == "\\" and i + 1 < n:
+                if source[i + 1] == "\n":
+                    lineno += 1
+                i += 2
+                continue
             if source.startswith(close_delim, i):
                 i += len(close_delim)
                 return
@@ -108,6 +113,7 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
         if i + 1 >= n or source[i + 1] in " \t\r\n/":
             return False
         # `/` is division after an operand token, not a bare regex literal.
+        # `?` is allowed because ternary `cond ? /a/ : /b/` takes a regex operand.
         if tokens:
             prev_kind, prev_text, _ = tokens[-1]
             if prev_kind in {"backtick_ident", "other"}:
@@ -128,7 +134,7 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 "var",
             }:
                 return False
-            if prev_kind == "punct" and prev_text in {")", "]", "}", "?", "!"}:
+            if prev_kind == "punct" and prev_text in {")", "]", "}", "!"}:
                 return False
         j = i + 1
         in_char_class = False
@@ -275,99 +281,73 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
     return tokens
 
 
-def parse_yaml_scalar(raw: str) -> str:
-    """Parse a single-line YAML scalar, preserving `#` inside quotes and stripping inline comments."""
-    val = raw.strip()
-    if not val:
-        return ""
-    if val[0] == '"':
-        out: list[str] = []
-        i = 1
-        while i < len(val):
-            ch = val[i]
-            if ch == "\\" and i + 1 < len(val):
-                out.append(val[i + 1])
-                i += 2
-                continue
-            if ch == '"':
-                return "".join(out)
-            out.append(ch)
-            i += 1
-        return "".join(out)
-    if val[0] == "'":
-        out = []
-        i = 1
-        while i < len(val):
-            if val[i] == "'":
-                if i + 1 < len(val) and val[i + 1] == "'":
-                    out.append("'")
-                    i += 2
-                    continue
-                return "".join(out)
-            out.append(val[i])
-            i += 1
-        return "".join(out)
-    # Unquoted scalar: strip `#` comment preceded by whitespace (or at start)
-    for idx, ch in enumerate(val):
-        if ch == "#" and (idx == 0 or val[idx - 1] in " \t"):
-            val = val[:idx].rstrip()
-            break
-    return val
+def load_yaml_file(path: str) -> object:
+    """Parse YAML via PyYAML or Ruby stdlib YAML; fail closed if neither is available or YAML is invalid."""
+    try:
+        import yaml  # type: ignore
+
+        with open(path, "r", encoding="utf-8") as fh:
+            return yaml.safe_load(fh)
+    except ImportError:
+        pass
+    except Exception as exc:
+        raise RuntimeError(f"Failed to parse YAML {path}: {exc}") from exc
+
+    proc = subprocess.run(
+        [
+            "ruby",
+            "-ryaml",
+            "-rjson",
+            "-e",
+            "data = YAML.safe_load(File.read(ARGV[0]), aliases: true); puts JSON.generate(data)",
+            path,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"Failed to parse YAML {path} (install PyYAML or ruby): {proc.stderr.strip()}"
+        )
+    return json.loads(proc.stdout)
 
 
 def parse_project_target_sources(project_yml_path: str) -> dict[str, list[str]]:
-    """Extract target source directory or Swift file paths from XcodeGen project.yml."""
+    """Extract target source directory or Swift file paths from XcodeGen project.yml using a real YAML parser."""
     result: dict[str, list[str]] = {}
     if not os.path.isfile(project_yml_path):
         return result
 
-    in_targets = False
-    current_target: str | None = None
-    in_sources = False
-    sources_item_indent: int | None = None
-    with open(project_yml_path, "r", encoding="utf-8") as fh:
-        for raw_line in fh:
-            stripped = raw_line.strip()
-            if not stripped or stripped.startswith("#"):
-                continue
-            indent = len(raw_line) - len(raw_line.lstrip(" "))
-            if indent == 0:
-                in_targets = parse_yaml_scalar(stripped) == "targets:"
-                current_target = None
-                in_sources = False
-                sources_item_indent = None
-                continue
-            if not in_targets:
-                continue
-            if indent == 2 and parse_yaml_scalar(stripped).endswith(":"):
-                current_target = parse_yaml_scalar(stripped)[:-1].strip()
-                result.setdefault(current_target, [])
-                in_sources = False
-                sources_item_indent = None
-                continue
-            if indent == 4 and current_target is not None:
-                in_sources = parse_yaml_scalar(stripped) == "sources:"
-                sources_item_indent = None
-                continue
-            if in_sources and current_target is not None and indent >= 6:
-                if sources_item_indent is None and stripped.startswith("-"):
-                    sources_item_indent = indent
-                if sources_item_indent is not None and indent == sources_item_indent:
-                    m = re.match(r"^-\s+path:\s*(.+)$", stripped)
-                    if m:
-                        path_val = parse_yaml_scalar(m.group(1))
-                        if path_val:
-                            result[current_target].append(path_val)
-                    elif stripped.startswith("- ") and ":" not in parse_yaml_scalar(stripped[2:]):
-                        path_val = parse_yaml_scalar(stripped[2:])
-                        if path_val:
-                            result[current_target].append(path_val)
-                elif sources_item_indent is not None and indent == sources_item_indent + 2:
-                    m = re.match(r"^path:\s*(.+)$", stripped)
-                    if m:
-                        path_val = parse_yaml_scalar(m.group(1))
-                        if path_val:
-                            result[current_target].append(path_val)
+    parsed = load_yaml_file(project_yml_path)
+    if not isinstance(parsed, dict):
+        raise RuntimeError(f"Expected YAML mapping at root of {project_yml_path}.")
+    targets = parsed.get("targets")
+    if targets is None:
+        return result
+    if not isinstance(targets, dict):
+        raise RuntimeError(f"Expected 'targets' mapping in {project_yml_path}.")
+
+    for raw_target_name, target_cfg in targets.items():
+        target_name = str(raw_target_name)
+        if not isinstance(target_cfg, dict):
+            continue
+        raw_sources = target_cfg.get("sources")
+        if raw_sources is None:
+            result[target_name] = []
+            continue
+        entries = raw_sources if isinstance(raw_sources, list) else [raw_sources]
+        paths: list[str] = []
+        for entry in entries:
+            if isinstance(entry, str) and entry.strip():
+                paths.append(entry.strip())
+            elif isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"].strip():
+                paths.append(entry["path"].strip())
+            else:
+                raise RuntimeError(
+                    f"Unsupported source entry {entry!r} under targets.{target_name}.sources in {project_yml_path}."
+                )
+        result[target_name] = paths
     return result
 
 
@@ -511,7 +491,11 @@ def check_repository(root_dir: str, check_git_tracked: bool = True) -> tuple[lis
             dfs(node)
 
     # Discover additional Xcode target source roots and explicit Swift files from project.yml.
-    target_sources = parse_project_target_sources(os.path.join(root_dir, "project.yml"))
+    try:
+        target_sources = parse_project_target_sources(os.path.join(root_dir, "project.yml"))
+    except RuntimeError as exc:
+        fail(str(exc))
+        target_sources = {}
 
     def module_swift_files(mod_name: str, cfg: dict) -> list[str]:
         roots: list[str] = [os.path.join(root_dir, cfg["path"], "Sources")]
@@ -522,7 +506,12 @@ def check_repository(root_dir: str, check_git_tracked: bool = True) -> tuple[lis
         for tgt in extra_targets:
             for rel_src in target_sources.get(tgt, []):
                 abs_src = os.path.normpath(os.path.join(root_dir, rel_src))
-                if abs_src not in seen_roots and (os.path.isdir(abs_src) or os.path.isfile(abs_src)):
+                if not os.path.exists(abs_src):
+                    fail(
+                        f"project.yml target '{tgt}' declares missing source path '{rel_src}'."
+                    )
+                    continue
+                if abs_src not in seen_roots:
                     seen_roots.add(abs_src)
                     roots.append(abs_src)
 
@@ -640,7 +629,9 @@ MacBridgePairing
 struct BYOKView {}
 """#
 let extRegex = #/MacBridgeCoach struct TrainingView {}/#
+let escapedExtRegex = #/abc\/#MacBridgeCoach/#
 let bareRegex = /MacBridgeTransport/
+let ternaryRegex = Bool.random() ? /MacBridgeCoach/ : /normal/
 let divisionRatio = 100 / 2 + 50 / 5
 '''
     toks_clean = tokenize_swift(clean_strings)
@@ -657,7 +648,9 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_raw_string", 'let s = #"quote " /*"#\nstruct DailyCoachView {}'),
         ("after_multiline_string", 'let m = """\n" /*\n"""\nclass CalendarPlanView {}'),
         ("after_extended_regex_quote", 'let pattern = #/["]/#\nstruct TrainingView {}'),
+        ("after_escaped_ext_regex_quote", 'let pattern = #/abc\\/#["]/#\nstruct TrainingView {}'),
         ("after_bare_regex_quote", 'let pattern = /["]/\nstruct DailyCoachView {}'),
+        ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nstruct TrainingView {}'),
         ("typealias", "typealias `BYOKView` = Int"),
     ]
     for label, src in retired_cases:
@@ -687,13 +680,15 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("backtick", "import `FoundationModels`"),
         ("subkind", "import struct FoundationModels.LanguageModelSession"),
         ("after_extended_regex_quote", 'let pattern = #/["]/#\nimport FoundationModels'),
+        ("after_escaped_ext_regex_quote", 'let pattern = #/abc\\/#["]/#\nimport FoundationModels'),
         ("after_bare_regex_quote", 'let pattern = /["]/\nimport FoundationModels'),
+        ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nimport FoundationModels'),
     ]
     for label, src in import_cases:
         found = [m for m, _ in extract_imports(tokenize_swift(src))]
         assert "FoundationModels" in found, f"failed to extract import in '{label}': {found}"
 
-    # 5. End-to-end temporary repo check covering project.yml inline YAML comments and explicit Swift files.
+    # 5. End-to-end temporary repo check covering YAML flow sequences, quoted target keys, inline comments, and explicit files.
     with tempfile.TemporaryDirectory() as td:
         os.makedirs(os.path.join(td, "Apps", "BioCoachIOS", "Sources"))
         os.makedirs(os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared"))
@@ -713,10 +708,11 @@ let divisionRatio = 100 / 2 + 50 / 5
                 },
                 fh,
             )
+        # 5a: Block list with quoted target key, inline YAML comments, and explicit Swift file.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                '  "BioCoachIOS":\n'
                 "    sources:\n"
                 "      - path: Apps/BioCoachIOS/Sources\n"
                 "      - path: Apps/BioCoachIOS/RestTimerShared # shared directory\n"
@@ -740,7 +736,7 @@ let divisionRatio = 100 / 2 + 50 / 5
             encoding="utf-8",
         ) as fh:
             fh.write(
-                'let pattern = #/["]/#\n'
+                'let pattern = #/abc\\/#["]/#\n'
                 "import FoundationModels\n"
                 "struct DailyCoachView {}\n"
             )
@@ -755,11 +751,26 @@ let divisionRatio = 100 / 2 + 50 / 5
         assert "BadShared.swift" in joined and "MacBridgeTransport" in joined, (
             f"missing RestTimerShared MacBridgeTransport error: {errs}"
         )
-        assert "Single.swift" in joined and "DailyCoachView" in joined, (
+        assert any("Single.swift" in e and "DailyCoachView" in e for e in errs), (
             f"missing explicit Single.swift error: {errs}"
         )
         assert any("Single.swift" in e and "FoundationModels" in e for e in errs), (
             f"missing explicit Single.swift FoundationModels error: {errs}"
+        )
+
+        # 5b: YAML flow sequence `sources: [ ... ]` with explicit file.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    sources: [Apps/BioCoachIOS/Sources, Apps/BioCoachIOS/Single.swift]\n"
+            )
+        errs_flow, _ = check_repository(td, check_git_tracked=False)
+        assert any("Single.swift" in e and "DailyCoachView" in e for e in errs_flow), (
+            f"missing flow-sequence Single.swift DailyCoachView error: {errs_flow}"
+        )
+        assert any("Single.swift" in e and "FoundationModels" in e for e in errs_flow), (
+            f"missing flow-sequence Single.swift FoundationModels error: {errs_flow}"
         )
 
     print("Architecture linter self-tests passed (5/5 suites).")

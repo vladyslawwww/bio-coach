@@ -25,6 +25,7 @@ cd "$REPO_ROOT"
 run_silent_check "agent-config" "$REPO_ROOT/scripts/check-agent-config.sh"
 run_silent_check "context-budget" "$REPO_ROOT/scripts/context-budget.sh"
 run_silent_check "arch-check" "$REPO_ROOT/scripts/arch-check.sh"
+run_silent_check "arch-check-verify" "$REPO_ROOT/scripts/arch-check.sh" --verify
 run_silent_check "symbol-check" "$REPO_ROOT/scripts/symbol-check.sh"
 run_silent_check "feature-map" "$REPO_ROOT/scripts/verify-feature-map.sh"
 run_silent_check "docs-drift" "$REPO_ROOT/scripts/gen-docs.sh" --check

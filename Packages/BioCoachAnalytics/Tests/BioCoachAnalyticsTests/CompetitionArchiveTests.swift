@@ -32,5 +32,13 @@ struct CompetitionArchiveTests {
         })
         #expect(archive.placement(of: result, lift: .bench) == nil)
         #expect(archive.placement(of: nil, lift: .bench) == nil)
+        let justUnderThreshold = try #require(archive.entries.first {
+            $0.sex == "F" && $0.band == "18-19" && $0.category == "57"
+        })
+        #expect(archive.placement(of: justUnderThreshold, lift: .bench) == nil)
+        let justOverThreshold = try #require(archive.entries.first {
+            $0.sex == "F" && $0.band == "40-44" && $0.category == "84+"
+        })
+        #expect(archive.placement(of: justOverThreshold, lift: .bench)?.sample == 101)
     }
 }

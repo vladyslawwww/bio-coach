@@ -52,6 +52,7 @@ struct PublicDirectoryReaderTests {
         #expect(evidence.eligibility == .eligible)
         #expect(evidence.sourceURL == url)
         #expect(evidence.excerpt.localizedCaseInsensitiveContains("Active Pass"))
+        #expect(!evidence.excerpt.contains("<p>"))
         #expect(await transport.lastRequestedURL() == url)
     }
 

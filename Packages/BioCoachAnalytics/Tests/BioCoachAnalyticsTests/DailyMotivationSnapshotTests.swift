@@ -61,6 +61,44 @@ struct DailyMotivationSnapshotTests {
         #expect(snapshot.metric(id: "steps")?.band == .noData)
         #expect(snapshot.metric(id: "sleep")?.band == .noData)
         #expect(snapshot.metric(id: "rhr")?.directionality == .lowerIsBetter)
+        #expect(!snapshot.motivationDetail.contains("Caffeine trending up"))
+    }
+
+    @Test("Includes boundary 14-day workout and rejects zero-width wind-down window")
+    func boundaryProactiveAndWindDownChecks() throws {
+        let now = Date(timeIntervalSince1970: 1_765_411_200)
+        let exact14DaysAgo = now.addingTimeInterval(-14 * 86400)
+        let set = try ExerciseSetLog(
+            exerciseName: "Squat",
+            loadKg: 100,
+            reps: 5,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4,
+            muscleGroup: .quads
+        )
+        let session = WorkoutSession(
+            startedAt: exact14DaysAgo,
+            durationMinutes: 45,
+            sets: [set]
+        )
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: [session], now: now)
+        #expect(report.sessionsLast14Days == 1)
+
+        let windDown = DateInterval(start: now, duration: 3600)
+        let activity = PlannedActivityBlock(
+            activityKind: .walk,
+            startDate: now.addingTimeInterval(600),
+            endDate: now.addingTimeInterval(2400)
+        )
+        let plan = SleepWindDownPlanner().plan(
+            sleep: SleepRecord(durationHours: 6.0, bedtimeHour24: 23.5),
+            windDown: windDown,
+            activities: [activity],
+            busy: [],
+            earliestStart: windDown.start
+        )
+        #expect(plan == nil)
     }
 
     private func sampleWeekSnapshots(reference: Date, calendar: Calendar) -> [DailyHealthSnapshot] {

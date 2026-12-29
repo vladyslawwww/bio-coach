@@ -155,9 +155,12 @@ public struct DailyMotivationSnapshot: Equatable, Sendable {
             let dir = focus.directionality.shortLabel.lowercased()
             return (headline, "Focus today: \(focus.title) (\(dir)).")
         }
-        if let win = metrics.first(where: { $0.band == .optimal && $0.isPositiveTrend == true }) {
+        if let win = metrics.first(where: {
+            $0.band == .optimal && $0.isPositiveTrend == true && $0.id != "caffeine" && $0.deltaText != nil
+        }) {
+            let trendPhrase = win.directionality == .lowerIsBetter ? "improving" : "trending up"
             let delta = win.deltaText ?? "on track"
-            return (headline, "\(win.title) trending up (\(delta)). Keep momentum.")
+            return (headline, "\(win.title) \(trendPhrase) (\(delta)). Keep momentum.")
         }
         return (headline, "Overall score \(scores.overall)/100. Stay consistent today.")
     }

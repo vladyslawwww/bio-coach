@@ -3,6 +3,8 @@ import Foundation
 
 extension BYOKHarnessWireCodec {
     static func geminiBody(
+        model: String = "",
+        reasoningEffort: BYOKReasoningEffort = .auto,
         system: String,
         messages: [BYOKHarnessMessage],
         tools: [BYOKToolDefinition]
@@ -11,16 +13,13 @@ extension BYOKHarnessWireCodec {
             "systemInstruction": .object(["parts": .array([.object(["text": .string(system)])])]),
             "contents": .array(geminiContents(messages)),
         ]
+        if let thinkingConfig = geminiThinkingConfig(model: model, effort: reasoningEffort) {
+            body["generationConfig"] = .object(["thinkingConfig": thinkingConfig])
+        }
         if !tools.isEmpty {
             body["tools"] = .array([
                 .object([
-                    "functionDeclarations": .array(tools.map { tool in
-                        .object([
-                            "name": .string(tool.name),
-                            "description": .string(tool.description),
-                            "parameters": tool.parameters,
-                        ])
-                    }),
+                    "functionDeclarations": .array(tools.map(geminiFunctionDeclaration)),
                 ]),
             ])
         }

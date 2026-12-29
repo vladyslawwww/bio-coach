@@ -11,17 +11,36 @@ enum BYOKHarnessWireCodec {
     ) throws -> Data {
         let payload: BYOKJSONValue = switch config.platform {
         case .openAI:
-            openAIBody(model: config.model, system: systemPrompt, messages: messages, tools: tools)
+            openAIBody(
+                model: config.model,
+                reasoningEffort: config.reasoningEffort,
+                system: systemPrompt,
+                messages: messages,
+                tools: tools
+            )
         case .anthropic:
-            anthropicBody(model: config.model, system: systemPrompt, messages: messages, tools: tools)
+            anthropicBody(
+                model: config.model,
+                reasoningEffort: config.reasoningEffort,
+                system: systemPrompt,
+                messages: messages,
+                tools: tools
+            )
         case .gemini:
-            geminiBody(system: systemPrompt, messages: messages, tools: tools)
+            geminiBody(
+                model: config.model,
+                reasoningEffort: config.reasoningEffort,
+                system: systemPrompt,
+                messages: messages,
+                tools: tools
+            )
         }
         return try JSONEncoder().encode(payload)
     }
 
     private static func openAIBody(
         model: String,
+        reasoningEffort: BYOKReasoningEffort,
         system: String,
         messages: [BYOKHarnessMessage],
         tools: [BYOKToolDefinition]
@@ -29,6 +48,9 @@ enum BYOKHarnessWireCodec {
         let wire = [.object(["role": .string("system"), "content": .string(system)])]
             + messages.map(openAIMessage)
         var body: [String: BYOKJSONValue] = ["model": .string(model), "messages": .array(wire)]
+        if reasoningEffort != .auto {
+            body["reasoning_effort"] = .string(reasoningEffort.rawValue)
+        }
         if !tools.isEmpty {
             body["tools"] = .array(tools.map { tool in
                 .object([

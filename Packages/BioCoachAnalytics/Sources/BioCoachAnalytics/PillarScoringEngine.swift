@@ -44,9 +44,14 @@ public struct PillarScoringEngine: Sendable {
     }
 
     private func calculateLongevityScore(_ snapshots: [DailyHealthSnapshot]) -> Int {
-        let stepRatio = snapshots.reduce(0.0) { partial, day in
-            partial + min(1.0, Double(day.measuredSteps ?? 0) / Double(dailyStepGoal))
-        } / Double(snapshots.count)
+        let measuredSteps = snapshots.compactMap(\.measuredSteps)
+        let stepRatio: Double = if measuredSteps.isEmpty {
+            0.0
+        } else {
+            measuredSteps.reduce(0.0) { partial, steps in
+                partial + min(1.0, Double(steps) / Double(dailyStepGoal))
+            } / Double(measuredSteps.count)
+        }
 
         let sleeps = snapshots.compactMap(\.sleep)
         let sleepScore: Double = if sleeps.isEmpty {
@@ -78,8 +83,12 @@ public struct PillarScoringEngine: Sendable {
         let expectedSessions = Double(targetWorkoutsPerWeek) * weeks
         let completedSessions = Double(snapshots.filter(\.didTrain).count)
         let trainingRatio = min(1.0, completedSessions / expectedSessions)
-        let activeDaysRatio = Double(snapshots.filter { ($0.measuredSteps ?? 0) >= dailyStepGoal / 2 }.count)
-            / Double(snapshots.count)
+        let measuredSteps = snapshots.compactMap(\.measuredSteps)
+        let activeDaysRatio = if measuredSteps.isEmpty {
+            0.0
+        } else {
+            Double(measuredSteps.count { $0 >= dailyStepGoal / 2 }) / Double(measuredSteps.count)
+        }
         return Int(((trainingRatio * 0.65 + activeDaysRatio * 0.35) * 100.0).rounded())
     }
 

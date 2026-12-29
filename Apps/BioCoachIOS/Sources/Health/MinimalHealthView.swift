@@ -10,10 +10,13 @@ struct MinimalHealthView: View {
     @Bindable var wellness: WellnessRoutineStore
     @Bindable var measurements: MeasurementCheckInStore
     let goals: ProgressGoalStore
+    let motivation: DailyMotivationSnapshot
     @Binding var sensorySafeMode: Bool
     let onOpenAnalytics: (AnalyticsLens) -> Void
     let onOpenMilestones: () -> Void
 
+    @Environment(\.dynamicTypeSize) var typeSize
+    @ScaledMetric(relativeTo: .caption) var footerHeight: CGFloat = 32
     @Environment(\.colorScheme) var colorScheme
     @State var mood: Int = 3
     @State var energy: Int = 3
@@ -27,20 +30,11 @@ struct MinimalHealthView: View {
     @State private var showSettings = false
     @State var feedbackNotice: String?
 
-    private var today: DailyHealthSnapshot? {
-        health.todaySnapshot
-    }
-
-    private var latestWeightTrend: WeightTrendPoint? {
-        HistoricalAnalytics3DEngine.computeWeightTrend(
-            readings: measurements.snapshot.dailyWeighIns(through: health.now(), calendar: health.calendar)
-        ).last
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: BioSpacing.md) {
+                    HealthScoreHero(snapshot: motivation)
                     if let banner = health.bannerMessage {
                         BioStatusBanner(
                             message: banner,
@@ -57,11 +51,10 @@ struct MinimalHealthView: View {
                         )
                     }
                     metricsGrid
-                    hydrationCard
-                    supplementsAndCaffeineRow
                     quickCheckInCard
                 }
                 .padding(BioSpacing.md)
+                .padding(.bottom, 40)
             }
             .bioCanvasBackground()
             .navigationTitle("Health")
@@ -119,93 +112,6 @@ struct MinimalHealthView: View {
                 QuickNutritionSheet(health: health) { message in
                     feedbackNotice = message
                 }
-            }
-        }
-    }
-
-    private var metricsGrid: some View {
-        let columns = [
-            GridItem(.flexible(), spacing: BioSpacing.sm),
-            GridItem(.flexible(), spacing: BioSpacing.sm),
-        ]
-        let weightValue = latestWeightTrend.map {
-            String(format: "%.1f kg", $0.scaleWeightKg)
-        } ?? "Tap to log"
-        let weightSub = latestWeightTrend.map { String(format: "Trend %.1f kg", $0.trendWeightKg) }
-
-        return LazyVGrid(columns: columns, spacing: BioSpacing.sm) {
-            Button { onOpenAnalytics(.recovery) } label: {
-                statTile(
-                    title: "Steps",
-                    value: today?.measuredSteps.map { $0.formatted() } ?? "No data",
-                    subtitle: nil,
-                    icon: "figure.walk",
-                    accent: BioColor.longevity
-                )
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(AccessibilityID.healthStepsTile)
-
-            Button { onOpenAnalytics(.recovery) } label: {
-                statTile(
-                    title: "Sleep",
-                    value: today?.sleep.map { String(format: "%.1f h", $0.durationHours) } ?? "No data",
-                    subtitle: today?.heart?.hrvMilliseconds.map { String(format: "HRV %.0f ms", $0) },
-                    icon: "bed.double.fill",
-                    accent: BioColor.readiness
-                )
-            }
-            .buttonStyle(.plain)
-
-            Button { showNutritionSheet = true } label: {
-                statTile(
-                    title: "Nutrition",
-                    value: today?.nutrition.map { "\($0.caloriesKcal) kcal" } ?? "Tap to log",
-                    subtitle: today?.nutrition.map { String(format: "%.0f g protein", $0.proteinGrams) },
-                    icon: "fork.knife",
-                    accent: BioColor.physique
-                )
-            }
-            .buttonStyle(.plain)
-
-            Button { showBodySheet = true } label: {
-                statTile(
-                    title: "Body & Photos",
-                    value: weightValue,
-                    subtitle: weightSub,
-                    icon: "scalemass.fill",
-                    accent: BioColor.strength
-                )
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(AccessibilityID.healthWeightTile)
-        }
-    }
-
-    private func statTile(
-        title: String,
-        value: String,
-        subtitle: String?,
-        icon: String,
-        accent: Color
-    ) -> some View {
-        BioSurfaceCard(tint: accent) {
-            HStack(spacing: 6) {
-                Image(systemName: icon).font(.caption.weight(.semibold)).foregroundStyle(accent)
-                Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Spacer()
-            }
-            Text(value)
-                .font(.system(.title3, design: .rounded, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            if let subtitle {
-                Text(subtitle)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
             }
         }
     }

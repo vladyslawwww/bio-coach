@@ -4,39 +4,17 @@ private struct BioCardChromeModifier: ViewModifier {
     let radius: CGFloat
     let tint: Color?
     let sunken: Bool
-    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
-        let baseFill = sunken ? BioColor.surfaceSunken : BioColor.surfaceCard
-        let useHairline = colorScheme == .dark || tint != nil
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
-            .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(baseFill)
-                    .overlay {
-                        if let tint {
-                            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                                .fill(tint.opacity(colorScheme == .dark ? 0.09 : 0.045))
-                        }
-                    }
-            }
+            .background(shape.fill(sunken ? BioColor.surfaceSunken : BioColor.surfaceCard))
             .overlay {
-                if useHairline, !sunken {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(
-                            tint?.opacity(0.18) ?? BioColor.strokeSubtle,
-                            lineWidth: 0.5
-                        )
-                }
+                shape.strokeBorder(
+                    sunken ? tint?.opacity(0.18) ?? .clear : BioColor.strokeSubtle,
+                    lineWidth: 0.5
+                )
             }
-            .shadow(
-                color: sunken || colorScheme == .dark
-                    ? .clear
-                    : Color.black.opacity(0.055),
-                radius: sunken || colorScheme == .dark ? 0 : 16,
-                x: 0,
-                y: sunken || colorScheme == .dark ? 0 : 6
-            )
     }
 }
 

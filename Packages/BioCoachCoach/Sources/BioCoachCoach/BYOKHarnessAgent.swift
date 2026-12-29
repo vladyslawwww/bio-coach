@@ -50,7 +50,8 @@ public struct BYOKHarnessAgent: Sendable {
     /// Runs a full assistant turn including multi-round tool calls and returns the persisted message.
     public func runTurn(
         _ input: BYOKHarnessTurnInput,
-        executor: any BYOKHarnessToolExecutorProtocol
+        executor: any BYOKHarnessToolExecutorProtocol,
+        onEvent: (@Sendable (BYOKTurnEvent) async -> Void)? = nil
     ) async throws -> CoachChatMessage {
         let context = try makeStepContext(input: input, tools: executor.toolDefinitions)
         var wireMessages = Self.initialWireMessages(
@@ -61,12 +62,14 @@ public struct BYOKHarnessAgent: Sendable {
         var recordedActions: [CoachToolActionRecord] = []
 
         for _ in 0 ..< maxToolRounds {
+            await onEvent?(.thinking)
             let turn = try await sendStepPreservingActions(
                 context: context,
                 messages: wireMessages,
                 recordedActions: recordedActions
             )
             if turn.toolCalls.isEmpty {
+                await onEvent?(.replying)
                 let text = turn.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 return CoachChatMessage(
                     role: .assistant,
@@ -84,7 +87,8 @@ public struct BYOKHarnessAgent: Sendable {
                 turn.toolCalls,
                 executor: executor,
                 wireMessages: &wireMessages,
-                recordedActions: &recordedActions
+                recordedActions: &recordedActions,
+                onEvent: onEvent
             )
         }
         return CoachChatMessage(
@@ -121,11 +125,14 @@ public struct BYOKHarnessAgent: Sendable {
         _ calls: [BYOKToolCall],
         executor: any BYOKHarnessToolExecutorProtocol,
         wireMessages: inout [BYOKHarnessMessage],
-        recordedActions: inout [CoachToolActionRecord]
+        recordedActions: inout [CoachToolActionRecord],
+        onEvent: (@Sendable (BYOKTurnEvent) async -> Void)? = nil
     ) async {
         for call in calls {
+            await onEvent?(.callingTool(name: call.name))
             let outcome = await executor.execute(call)
             recordedActions.append(outcome.actionRecord)
+            await onEvent?(.toolCompleted(outcome.actionRecord))
             wireMessages.append(.toolResult(
                 callID: call.id,
                 providerCallID: call.providerCallID,
@@ -153,7 +160,13 @@ public struct BYOKHarnessAgent: Sendable {
                 body: body
             ))
             guard (200 ..< 300).contains(response.statusCode) else {
-                throw BYOKCoachError.requestFailed
+                throw BYOKCoachError.providerRejected(
+                    statusCode: response.statusCode,
+                    message: BYOKCoachError.extractProviderMessage(
+                        from: response.body,
+                        redacting: context.config.apiKey
+                    )
+                )
             }
             return try BYOKHarnessWireCodec.decodeResponse(
                 platform: context.config.platform,

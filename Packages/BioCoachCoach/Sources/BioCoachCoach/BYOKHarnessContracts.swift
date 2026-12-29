@@ -83,32 +83,55 @@ public protocol BYOKHarnessToolExecutorProtocol: Sendable {
     func execute(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome
 }
 
-/// Configuration for the user's BYOK API key, provider, and model.
+/// Configuration for the user's BYOK API key, provider, model, and reasoning effort.
 public struct BYOKHarnessConfig: Equatable, Sendable {
     public let platform: BYOKPlatform
     public let model: String
     public let apiKey: String
+    public let reasoningEffort: BYOKReasoningEffort
 
-    public init(platform: BYOKPlatform, model: String? = nil, apiKey: String) {
+    public init(
+        platform: BYOKPlatform,
+        model: String? = nil,
+        apiKey: String,
+        reasoningEffort: BYOKReasoningEffort = .auto
+    ) {
         let trimmedModel = model?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.platform = platform
         self.model = trimmedModel.isEmpty ? Self.defaultModel(for: platform) : trimmedModel
         self.apiKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.reasoningEffort = reasoningEffort
     }
 
     public static func defaultModel(for platform: BYOKPlatform) -> String {
         switch platform {
-        case .openAI: "gpt-5.4"
-        case .anthropic: "claude-sonnet-4-6"
-        case .gemini: "gemini-2.5-pro"
+        case .openAI: "gpt-6.1-sol"
+        case .anthropic: "claude-sonnet-5-6"
+        case .gemini: "gemini-3.5-flash-lite"
         }
     }
 
     public static func suggestedModels(for platform: BYOKPlatform) -> [String] {
         switch platform {
-        case .openAI: ["gpt-5.4", "gpt-4.1", "gpt-4.1-mini"]
-        case .anthropic: ["claude-sonnet-4-6", "claude-opus-4-6", "claude-haiku-4-5"]
-        case .gemini: ["gemini-2.5-pro", "gemini-2.5-flash"]
+        case .openAI: ["gpt-6.1-sol", "gpt-6.3-astra", "gpt-6-luna", "gpt-5.4"]
+        case .anthropic: ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5", "claude-fable-5-2"]
+        case .gemini:
+            [
+                "gemini-3.5-flash-lite",
+                "gemini-helium",
+                "gemini-3.8-flash",
+                "gemini-4-hydrogen",
+                "gemini-2.5-flash-lite",
+                "gemini-4-neon",
+            ]
+        }
+    }
+
+    public static func modelsListURL(for platform: BYOKPlatform) -> URL? {
+        switch platform {
+        case .openAI: URL(string: "https://api.openai.com/v1/models")
+        case .anthropic: URL(string: "https://api.anthropic.com/v1/models")
+        case .gemini: URL(string: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100")
         }
     }
 

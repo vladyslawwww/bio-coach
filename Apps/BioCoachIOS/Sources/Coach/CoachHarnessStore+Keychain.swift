@@ -18,6 +18,7 @@ extension CoachHarnessStore {
             guard platform == target else { return }
             hasAPIKey = true
             errorMessage = nil
+            await testConnection()
         } catch {
             errorMessage = "Could not save API key to Keychain."
         }
@@ -30,6 +31,8 @@ extension CoachHarnessStore {
             try await secrets.deleteSecret(forKey: target.rawValue)
             guard platform == target else { return }
             hasAPIKey = false
+            connectionState = .idle
+            discoveredModels = BYOKProviderDiagnostics.curatedCatalog(for: target)
         } catch {
             errorMessage = "Could not remove API key."
         }

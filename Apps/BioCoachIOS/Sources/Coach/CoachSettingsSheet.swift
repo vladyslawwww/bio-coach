@@ -12,11 +12,11 @@ extension BYOKPlatform {
     }
 }
 
-/// Simple BYOK API Key + Model + Proactive + Remembered Style/Memory settings sheet.
 struct CoachSettingsSheet: View {
     @ObservedObject var store: CoachHarnessStore
     @Environment(\.dismiss) private var dismiss
 
+    @FocusState private var focused: Bool
     @State private var apiKeyDraft = ""
     @State private var modelDraft = ""
 
@@ -28,6 +28,7 @@ struct CoachSettingsSheet: View {
                         get: { store.platform },
                         set: { next in
                             Task {
+                                apiKeyDraft = ""
                                 await store.selectPlatform(next)
                                 modelDraft = store.model
                             }
@@ -37,27 +38,21 @@ struct CoachSettingsSheet: View {
                             Text(item.displayName).tag(item)
                         }
                     }
-
-                    Picker("Model preset", selection: $modelDraft) {
-                        ForEach(
-                            BYOKHarnessConfig.suggestedModels(for: store.platform),
-                            id: \.self
-                        ) { preset in
-                            Text(preset).tag(preset)
-                        }
-                    }
-                    .onChange(of: modelDraft) { _, newValue in
-                        store.saveModel(newValue)
-                    }
-
+                }
+                connection
+                Section("Model") {
+                    CoachModelPicker(store: store).pickerStyle(.navigationLink).labelsHidden()
                     TextField("Custom model ID", text: $modelDraft)
+                        .focused($focused)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .onSubmit { store.saveModel(modelDraft) }
+                    CoachEffortPicker(store: store)
                 }
 
                 Section("API Key (Keychain)") {
                     SecureField("Paste \(store.platform.displayName) API key", text: $apiKeyDraft)
+                        .focused($focused)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier(AccessibilityID.coachAPIKeyField)
@@ -77,44 +72,23 @@ struct CoachSettingsSheet: View {
                     }
                 }
 
-                Section("Proactive & Training Style") {
+                Section {
                     Toggle("Proactive check-in on open", isOn: Binding(
                         get: { store.proactiveAutoCheckIn },
                         set: { store.setProactiveAutoCheckIn($0) }
                     ))
-                    LabeledContent("Training defaults") {
-                        Text(store.trainingStyle.summaryText)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
                 }
-
-                Section("Remembered Context (\(store.memories.count))") {
-                    if store.memories.isEmpty {
-                        Text("Coach saves your goals, style, injuries, and preferences automatically.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(store.memories) { note in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(note.category.uppercased())
-                                    .font(.caption2.bold())
-                                    .foregroundStyle(.secondary)
-                                Text(note.content).font(.subheadline)
-                            }
-                        }
-                        .onDelete { offsets in
-                            for idx in offsets {
-                                let id = store.memories[idx].id
-                                Task { await store.deleteMemory(id: id) }
-                            }
-                        }
-                    }
-                }
+                CoachTrainingDefaults(store: store, focus: $focused)
+                CoachMemorySection(store: store)
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("AI Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { focused = false }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         store.saveModel(modelDraft)
@@ -123,7 +97,32 @@ struct CoachSettingsSheet: View {
                     .accessibilityIdentifier(AccessibilityID.coachSettingsDoneButton)
                 }
             }
-            .onAppear { modelDraft = store.model }
+            .onChange(of: store.model, initial: true) { _, model in modelDraft = model }
+        }
+    }
+
+    private var connection: some View {
+        let state = store.connectionState
+        return Section("Connection") {
+            HStack {
+                Circle().fill(state.tint).frame(width: 9, height: 9)
+                Text(state.status)
+                Spacer()
+                if state.isConnected {
+                    Text("\(store.discoveredModels.count) models").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if case let .failed(reason) = state {
+                Text(reason).font(.footnote).textSelection(.enabled)
+            }
+            if let error = store.errorMessage {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+            Button("Test & Refresh Models", systemImage: "arrow.clockwise") {
+                store.saveModel(modelDraft)
+                Task { await store.testConnection() }
+            }
+            .disabled(!store.hasAPIKey || state == .testing)
         }
     }
 }

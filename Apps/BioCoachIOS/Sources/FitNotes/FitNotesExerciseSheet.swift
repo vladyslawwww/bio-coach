@@ -102,6 +102,7 @@ struct FitNotesExerciseSheet: View {
             .bioCanvasBackground()
             .navigationTitle(exerciseName)
             .navigationBarTitleDisplayMode(.inline)
+            .bioKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

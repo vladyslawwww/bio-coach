@@ -5,18 +5,21 @@ import SwiftUI
 extension Bio3DSceneBuilder {
     static func addTerrainBars(
         report: HistoricalAnalyticsLensReport,
+        isolatedRow: Int?,
         selectedID: String?,
         to scene: SCNScene,
         reduceMotion: Bool
     ) {
         let colCount = max(1, report.columnLabels.count)
-        let rowCount = max(1, report.rowLabels.count)
+        let rows = Set(report.bars.map(\.rowIndex)).sorted()
+        let rowCount = isolatedRow == nil ? max(1, rows.count) : 1
         let spacingX: Float = min(0.76, 5.2 / Float(colCount))
         let spacingZ: Float = min(0.84, 4.1 / Float(rowCount))
         let barWidth = CGFloat(spacingX * 0.64)
         let barDepth = CGFloat(spacingZ * 0.62)
 
-        for bar in report.bars {
+        for bar in report.bars where isolatedRow == nil || bar.rowIndex == isolatedRow {
+            let row = isolatedRow == nil ? rows.firstIndex(of: bar.rowIndex) ?? 0 : 0
             // Keep zero values inspectable as flat markers without inflating small observations.
             let height = CGFloat(max(0.012, bar.normalizedHeight * 3.15))
             let box = SCNBox(
@@ -33,7 +36,7 @@ extension Bio3DSceneBuilder {
             )]
 
             let xPos = (Float(bar.columnIndex) - Float(colCount - 1) / 2.0) * spacingX
-            let zPos = (Float(bar.rowIndex) - Float(rowCount - 1) / 2.0) * spacingZ
+            let zPos = (Float(row) - Float(rowCount - 1) / 2.0) * spacingZ
             let node = SCNNode(geometry: box)
             node.name = bar.id
             node.position = SCNVector3(xPos, Float(height) / 2.0, zPos)
@@ -103,7 +106,7 @@ extension Bio3DSceneBuilder {
         mat.diffuse.contents = color
         mat.roughness.contents = selected ? 0.16 : 0.30
         mat.metalness.contents = selected ? 0.25 : 0.12
-        let glowAlpha: CGFloat = selected ? 0.55 : CGFloat(max(0.06, intensity * 0.22))
+        let glowAlpha: CGFloat = selected ? 0.22 : CGFloat(max(0.01, intensity * 0.05))
         mat.emission.contents = color.withAlphaComponent(glowAlpha)
         return mat
     }

@@ -8,13 +8,15 @@ struct BYOKHarnessURLSessionTransport: CoachHTTPTransport {
             throw BYOKCoachError.invalidEndpoint
         }
         var urlRequest = URLRequest(url: request.url)
-        urlRequest.httpMethod = "POST"
+        urlRequest.httpMethod = request.method
         urlRequest.timeoutInterval = 45
         for (field, value) in request.headers {
             urlRequest.setValue(value, forHTTPHeaderField: field)
         }
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = request.body
+        if request.method != "GET" {
+            urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            urlRequest.httpBody = request.body
+        }
 
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 45

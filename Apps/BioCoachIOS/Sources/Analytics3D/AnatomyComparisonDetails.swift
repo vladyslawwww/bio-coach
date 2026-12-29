@@ -35,10 +35,7 @@ struct AnatomyComparisonDetails: View {
                     .font(.subheadline)
             }
 
-            Text(
-                "NHANES records male/female sex categories. This optional cohort choice stays on this device."
-            )
-            .font(.caption)
+            Text("Your comparison profile stays on this device.").font(.caption)
             Button("Clear comparison profile", role: .destructive) {
                 comparisonAgeBand = ""
                 comparisonSexCohort = ""
@@ -94,22 +91,18 @@ struct AnatomyComparisonDetails: View {
             sexCohort: sexCohort,
             measurementProtocol: waistProtocolReadingID == waist.id.uuidString ? .nhanes2017To2018 : nil
         ) {
-            Text(
-                "Waist percentile: \(result.band.displayName) for the selected group."
-            )
-            .font(.subheadline)
-            Text("\(result.source) · unweighted n = \(result.sampleSize)")
-                .font(.caption)
-            Text(result.protocolDescription)
-                .font(.caption)
-            Text("Survey-weighted reference estimate; sampling uncertainty is not shown.")
-                .font(.caption)
-            Text(result.sourceURL)
-                .font(.caption2)
-                .textSelection(.enabled)
-            Text(result.protocolURL)
-                .font(.caption2)
-                .textSelection(.enabled)
+            BioSurfaceCard {
+                Text("Waist percentile").font(.caption).foregroundStyle(.secondary)
+                Text(result.band.displayName).font(.title3.bold())
+            }
+            AnalyticsSources {
+                Text(result.source).font(.headline)
+                Text("Unweighted sample · \(result.sampleSize)")
+                Text(result.protocolDescription)
+                Text("Survey weights adjust the estimate. The band omits sampling uncertainty.")
+                citation("Survey data", result.sourceURL)
+                citation("Measurement protocol", result.protocolURL)
+            }
         } else {
             if ageBand == nil || sexCohort == nil {
                 Text("Choose both an age group and the source-matched cohort to see a comparison.")
@@ -118,6 +111,12 @@ struct AnatomyComparisonDetails: View {
                 Text("Confirm this reading used the NHANES waist method before comparing.")
                     .font(.subheadline)
             }
+        }
+    }
+
+    @ViewBuilder private func citation(_ label: String, _ path: String) -> some View {
+        if let url = URL(string: path) {
+            Link(label, destination: url)
         }
     }
 }

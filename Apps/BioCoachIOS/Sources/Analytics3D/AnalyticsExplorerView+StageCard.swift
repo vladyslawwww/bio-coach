@@ -4,7 +4,9 @@ import SwiftUI
 extension AnalyticsExplorerView {
     var stageCard: some View {
         BioSurfaceCard(tint: lensAccent) {
-            stageHeader
+            if visualMode != .chart2D {
+                stageHeader
+            }
             stageContent
         }
     }
@@ -45,7 +47,7 @@ extension AnalyticsExplorerView {
                     dismiss()
                     onAskCoach(prompt)
                 } label: {
-                    Label("Ask AI Coach to Deep-Dive", systemImage: "sparkles")
+                    Label("Ask Coach", systemImage: "sparkles")
                 }
                 .buttonStyle(BioSecondaryButtonStyle(accent: lensAccent))
             }

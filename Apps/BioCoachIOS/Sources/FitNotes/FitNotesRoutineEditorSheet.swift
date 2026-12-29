@@ -50,6 +50,7 @@ struct FitNotesRoutineEditorSheet: View {
             }
             .navigationTitle(existing == nil ? "New Routine" : "Edit Routine")
             .navigationBarTitleDisplayMode(.inline)
+            .bioKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .secondaryAction) {
                     EditButton()

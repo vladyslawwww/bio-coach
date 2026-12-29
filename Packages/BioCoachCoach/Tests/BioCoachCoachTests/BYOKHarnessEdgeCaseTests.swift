@@ -28,11 +28,75 @@ struct BYOKHarnessEdgeCaseTests {
             _ = try await agent.runTurn(input, executor: RecordingExecutor())
             Issue.record("Expected BYOKHarnessTurnError.failed")
         } catch let BYOKHarnessTurnError.failed(underlying, partialActions) {
-            #expect(underlying == .requestFailed)
+            #expect(underlying == .providerRejected(statusCode: 503, message: nil))
             #expect(partialActions.count == 1)
             #expect(partialActions[0].undoPayload == "undo-1")
         } catch {
             Issue.record("Unexpected error: \(error)")
+        }
+    }
+
+    @Test("Normalizes Gemini empty-object tools, nullable union types, and hides thought parts")
+    func geminiSchemaNormalizationAndThoughtFiltering() async throws {
+        let replyWithThought = """
+        {"candidates":[{"content":{"parts":[\
+        {"text":"internal chain of thought","thought":true},\
+        {"text":"Ready to train."}]}}]}
+        """
+        let transport = StatusScriptedTransport(steps: [(200, replyWithThought)])
+        let agent = BYOKHarnessAgent(transport: transport)
+        let config = BYOKHarnessConfig(platform: .gemini, apiKey: "AIza-secret-key")
+        #expect(config.model == "gemini-3.5-flash-lite")
+
+        let reply = try await agent.runTurn(
+            BYOKHarnessTurnInput(
+                config: config,
+                history: [],
+                memories: [],
+                userPrompt: "Status?",
+                now: fixedDate
+            ),
+            executor: GeminiSchemaExecutor()
+        )
+        #expect(reply.text == "Ready to train.")
+
+        let bodyData = try #require(await transport.sentBodies.first)
+        let bodyJSON = try JSONDecoder().decode(BYOKJSONValue.self, from: bodyData)
+        let declarations = bodyJSON.objectValue?["tools"]?.arrayValue?.first?
+            .objectValue?["functionDeclarations"]?.arrayValue ?? []
+        #expect(declarations.count == 2)
+
+        let emptyTool = try #require(declarations.first?.objectValue)
+        #expect(emptyTool["name"]?.stringValue == "get_overview")
+        #expect(emptyTool["parameters"] == nil)
+
+        let nullableTool = try #require(declarations.last?.objectValue)
+        let params = try #require(nullableTool["parameters"]?.objectValue)
+        #expect(params["additionalProperties"] == nil)
+        let refProp = try #require(params["properties"]?.objectValue?["reference"]?.objectValue)
+        #expect(refProp["type"]?.stringValue == "string")
+        #expect(refProp["nullable"]?.boolValue == true)
+    }
+
+    @Test("Surfaces HTTP status and redacts API key from provider error messages")
+    func geminiProviderErrorRedaction() async {
+        let config = BYOKHarnessConfig(platform: .gemini, apiKey: "AIza-secret-key")
+        let errorBody = #"{"error":{"message":"Quota exceeded for key AIza-secret-key on free tier"}}"#
+        let failingAgent = BYOKHarnessAgent(transport: StatusScriptedTransport(steps: [(429, errorBody)]))
+        await #expect(throws: BYOKCoachError.providerRejected(
+            statusCode: 429,
+            message: "Quota exceeded for key [redacted] on free tier"
+        )) {
+            _ = try await failingAgent.runTurn(
+                BYOKHarnessTurnInput(
+                    config: config,
+                    history: [],
+                    memories: [],
+                    userPrompt: "Hi",
+                    now: fixedDate
+                ),
+                executor: RecordingExecutor()
+            )
         }
     }
 
@@ -206,6 +270,39 @@ private actor RecordingExecutor: BYOKHarnessToolExecutorProtocol {
                 isMutation: true,
                 undoPayload: "undo-\(callCount)"
             )
+        )
+    }
+}
+
+private struct GeminiSchemaExecutor: BYOKHarnessToolExecutorProtocol {
+    var toolDefinitions: [BYOKToolDefinition] {
+        [
+            BYOKToolDefinition(
+                name: "get_overview",
+                description: "No-arg read tool",
+                parameters: .object(["type": .string("object"), "properties": .object([:])])
+            ),
+            BYOKToolDefinition(
+                name: "set_competition_result",
+                description: "Nullable arg tool",
+                parameters: .object([
+                    "type": .string("object"),
+                    "additionalProperties": .bool(false),
+                    "properties": .object([
+                        "reference": .object([
+                            "type": .array([.string("string"), .string("null")]),
+                            "description": .string("Exact result key or null"),
+                        ]),
+                    ]),
+                ])
+            ),
+        ]
+    }
+
+    func execute(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        BYOKToolExecutionOutcome(
+            output: .object(["ok": .bool(true)]),
+            actionRecord: CoachToolActionRecord(toolName: call.name, title: call.name, detail: "ok")
         )
     }
 }

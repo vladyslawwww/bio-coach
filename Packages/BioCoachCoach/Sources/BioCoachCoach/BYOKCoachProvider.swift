@@ -2,8 +2,16 @@ public import Foundation
 
 public struct CoachHTTPRequest: Sendable {
     public let url: URL
+    public let method: String
     public let headers: [String: String]
     public let body: Data
+
+    public init(url: URL, method: String = "POST", headers: [String: String], body: Data = Data()) {
+        self.url = url
+        self.method = method
+        self.headers = headers
+        self.body = body
+    }
 
     public var authorization: String {
         headers["Authorization"] ?? ""
@@ -24,8 +32,12 @@ public protocol CoachHTTPTransport: Sendable {
     func send(_ request: CoachHTTPRequest) async throws -> CoachHTTPResponse
 }
 
-public enum BYOKCoachError: Error {
-    case invalidEndpoint, missingKey, requestFailed, invalidResponse
+public enum BYOKCoachError: Error, Equatable, Sendable {
+    case invalidEndpoint
+    case missingKey
+    case requestFailed
+    case providerRejected(statusCode: Int, message: String?)
+    case invalidResponse
 }
 
 public enum BYOKPlatform: String, CaseIterable, Sendable {

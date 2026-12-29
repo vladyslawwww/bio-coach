@@ -84,6 +84,9 @@ extension BYOKHarnessWireCodec {
         var calls: [BYOKToolCall] = []
         for (idx, part) in parts.enumerated() {
             guard let obj = part.objectValue else { continue }
+            if obj["thought"]?.boolValue == true {
+                continue
+            }
             if let text = obj["text"]?.stringValue {
                 textParts.append(text)
             } else if let fn = obj["functionCall"]?.objectValue, let name = fn["name"]?.stringValue {

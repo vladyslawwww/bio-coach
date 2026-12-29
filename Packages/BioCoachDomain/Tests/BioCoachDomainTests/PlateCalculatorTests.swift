@@ -153,4 +153,11 @@ struct PlateCalculatorTests {
             PlateCount(weightKg: 9.003, countPerSide: 9),
         ])
     }
+
+    @Test func ignoresZeroAndNegativePlatesAndTrimsAttachmentCaption() {
+        let result = PlateCalculator.calculate(targetLoadKg: 60, availablePlatesKg: [0, -5, 20])
+        #expect(result.platesPerSide == [PlateCount(weightKg: 20, countPerSide: 1)])
+        #expect(CoachChatAttachment(base64Data: "AA", caption: "   ").caption == nil)
+        #expect(CoachChatAttachment(base64Data: "AA", caption: " Form ").caption == "Form")
+    }
 }

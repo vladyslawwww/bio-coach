@@ -72,7 +72,7 @@ extension CoachHarnessStore {
         guard !cleanContent.isEmpty else { return }
         let note = CoachMemoryNote(category: category, content: cleanContent, updatedAt: Date())
         do {
-            try await memoryRepo.upsert(note)
+            try await memoryRepo.save(note)
             memories = try await memoryRepo.loadMemories()
             errorMessage = nil
         } catch {
@@ -90,7 +90,7 @@ extension CoachHarnessStore {
             updatedAt: Date()
         )
         do {
-            try await memoryRepo.upsert(updated)
+            try await memoryRepo.save(updated)
             memories = try await memoryRepo.loadMemories()
             errorMessage = nil
         } catch {

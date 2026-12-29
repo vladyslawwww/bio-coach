@@ -5,6 +5,10 @@ Releases track moving tags: `experimental` (`develop`) and `stable` / `latest` (
 
 ## [Unreleased]
 
+### Value for athletes and AuDHD brains
+- **Minimal 3-tab FitNotes-speed training redesign (#105, #106):** Streamlined iOS into three tabs (**Train**, **Coach**, **Health**) under the Faster-Than-a-Prompt rule (ADR-0012). Log sets on any date with a compact date switcher, start or save workout routines, pick built-in or custom exercises, inspect **Track | History | Graph** progression and PRs with an auto-starting rest timer and barbell plate calculator, and log 1-tap mood/energy/stress check-ins, water, and supplements or tap to log body weight from Health.
+- **BYOK-only AI chat harness with full app control (#105, #107):** Replaced legacy multi-section planning forms and on-device/MacBridge iOS runtimes with a persistent BYOK chat harness (OpenAI, Anthropic, and Gemini keys stored in Keychain) with multi-thread history, remembered training preferences and memory notes, photo attachments, Apple Calendar conflict checks, and 23 structured read/write app tools with Undo chips on reversible actions.
+
 ### Security, governance & documentation
 - **Dependency & license analyzers (#111):** Added root MIT `LICENSE`, `specs/license-policy.json`, deterministic `scripts/license-dep-audit.sh` across SwiftPM, Homebrew, and GitHub Actions (wired into local hooks, CI, and Security workflows), hardened GitHub Dependency Review license/severity gates, and configured Dependabot for Swift and GitHub Actions.
 - **Editorial README redesign (#111):** Refreshed `README.md` with adaptive dark/light SVG hero banners, live stable/experimental/CI/platform/license badges, scannable feature cards, and clear Stable vs Experimental download guides.

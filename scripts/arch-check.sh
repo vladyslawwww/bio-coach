@@ -481,15 +481,21 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                     emit(op_token_kind(op_text, left_bound, i), op_text, lineno)
                     continue
                 # Postfix `!` (force-unwrap) is directly attached to an operand on its left (`x!`),
-                # whereas prefix `!` (`!/regex/`, `try!/"/`) has trivia or a keyword/delimiter on its left.
+                # whereas prefix `!` (`!/regex/`) and `as!`/`try!` stay `punct`.
                 attached_left = not had_trivia and i > 0
+                is_as_or_try_prev = (
+                    bool(tokens)
+                    and tokens[-1][0] == "ident"
+                    and tokens[-1][1] in {"as", "try"}
+                    and not (len(tokens) >= 2 and tokens[-2][0] == "punct" and tokens[-2][1] == ".")
+                )
                 if (
                     attached_left
                     and tokens
                     and tokens[-1][2] == lineno
                     and (
                         tokens[-1][0] in {"backtick_ident", "other"}
-                        or (tokens[-1][0] == "ident" and tokens[-1][1] not in BARE_REGEX_PREV_KEYWORDS)
+                        or (tokens[-1][0] == "ident" and not is_as_or_try_prev)
                         or (tokens[-1][0] == "punct" and tokens[-1][1] in {")", "]", "}"})
                     )
                 ):
@@ -526,13 +532,19 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 # Postfix `?` (optional pattern `case let x?:`, optional chaining `x?.y`, optional type `T?`)
                 # is attached to an operand on its left, whereas ternary `?`, `try?`, and `as?` stay `punct`.
                 attached_left = not had_trivia and i > 0
+                is_as_or_try_prev = (
+                    bool(tokens)
+                    and tokens[-1][0] == "ident"
+                    and tokens[-1][1] in {"as", "try"}
+                    and not (len(tokens) >= 2 and tokens[-2][0] == "punct" and tokens[-2][1] == ".")
+                )
                 if (
                     attached_left
                     and tokens
                     and tokens[-1][2] == lineno
                     and (
                         tokens[-1][0] in {"backtick_ident", "other"}
-                        or (tokens[-1][0] == "ident" and tokens[-1][1] not in BARE_REGEX_PREV_KEYWORDS)
+                        or (tokens[-1][0] == "ident" and not is_as_or_try_prev)
                         or (tokens[-1][0] == "punct" and tokens[-1][1] in {")", "]", "}"})
                     )
                 ):
@@ -1060,7 +1072,6 @@ ACTOR_CONTINUATION_KEYWORDS = {
     "try",
     "throw",
     "yield",
-    "in",
     "where",
     "if",
     "while",
@@ -1070,15 +1081,6 @@ ACTOR_CONTINUATION_KEYWORDS = {
     "case",
     "let",
     "var",
-    "consume",
-    "copy",
-    "borrowing",
-    "consuming",
-    "sending",
-    "unsafe",
-    "any",
-    "some",
-    "each",
 }
 
 
@@ -1089,7 +1091,7 @@ def is_switch_case_colon(tokens: list[tuple[str, str, int]], colon_idx: int) -> 
     depth = 0
     ternary_colons = 0
     for k in range(colon_idx - 1, -1, -1):
-        tk, tt, _ = tokens[k]
+        tk, tt, tline = tokens[k]
         if tk == "punct":
             if tt in {")", "]", "}"}:
                 depth += 1
@@ -1103,6 +1105,15 @@ def is_switch_case_colon(tokens: list[tuple[str, str, int]], colon_idx: int) -> 
                 if tt == ":":
                     ternary_colons += 1
                 elif tt == "?":
+                    is_as_try_q = (
+                        k >= 1
+                        and tokens[k - 1][0] == "ident"
+                        and tokens[k - 1][1] in {"as", "try"}
+                        and tokens[k - 1][2] == tline
+                        and not (k >= 2 and tokens[k - 2][0] == "punct" and tokens[k - 2][1] == ".")
+                    )
+                    if is_as_try_q:
+                        continue
                     if ternary_colons > 0:
                         ternary_colons -= 1
                     else:
@@ -1130,6 +1141,7 @@ def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) 
                 if prev_kind == "ident" and prev_text == "import":
                     continue
                 if text == "actor":
+                    prev_is_member = idx >= 2 and tokens[idx - 2][0] == "punct" and tokens[idx - 2][1] == "."
                     if prev_kind == "punct" and prev_text == ":":
                         if not is_switch_case_colon(tokens, idx - 1):
                             continue
@@ -1137,7 +1149,11 @@ def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) 
                         is_attr_ident = idx >= 2 and tokens[idx - 2][0] == "punct" and tokens[idx - 2][1] == "@"
                         is_valid_actor_prev = (
                             (prev_kind == "punct" and prev_text in {";", "{", "}", ")"})
-                            or (prev_kind == "ident" and prev_text in ACTOR_DECL_MODIFIERS)
+                            or (
+                                prev_kind == "ident"
+                                and not prev_is_member
+                                and (prev_text in ACTOR_DECL_MODIFIERS or prev_text == "in")
+                            )
                             or is_attr_ident
                         )
                         if not is_valid_actor_prev:
@@ -1152,7 +1168,7 @@ def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) 
                         # Non-postfix `?` / `!` (`as?`, `as!`, `try?`, `try!`, ternary `?`, prefix `!`)
                         # require a following operand/type on the next line.
                         continue
-                    elif prev_kind == "ident" and prev_text in ACTOR_CONTINUATION_KEYWORDS:
+                    elif prev_kind == "ident" and not prev_is_member and prev_text in ACTOR_CONTINUATION_KEYWORDS:
                         continue
             nxt_kind, nxt_text, nxt_line = tokens[idx + 1]
             if nxt_kind in {"ident", "backtick_ident"} and nxt_text in RETIRED_IOS_VIEW_NAMES:
@@ -1507,6 +1523,13 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("switch_default_actor", "func check(_ v: Int) {\n    switch v {\n    default:\n        actor TrainingView {}\n    }\n}"),
         ("switch_case_actor", "func check(_ v: Int) {\n    switch v {\n    case 1:\n        actor TrainingView {}\n    default: break\n    }\n}"),
         ("switch_optional_pattern_actor", "func check(_ v: Int?) {\n    switch v {\n    case let present?:\n        actor TrainingView {}\n        _ = present\n    case nil:\n        break\n    }\n}"),
+        ("switch_optional_copy_pattern_actor", "func check(_ v: Int?) {\n    switch v {\n    case let copy?:\n        actor TrainingView {}\n        _ = copy\n    case nil:\n        break\n    }\n}"),
+        ("switch_where_as_qmark_actor", "func check(_ v: Any) {\n    switch v {\n    case _ where v as? Int == 1:\n        actor TrainingView {}\n    default:\n        break\n    }\n}"),
+        ("closure_in_multiline_actor", "func test() {\n    run { _ in\n        actor TrainingView {}\n    }\n}"),
+        ("closure_in_sameline_actor", "func test() { run { _ in actor TrainingView {} } }"),
+        ("after_member_case_actor", "enum E { static let `case` = 1 }\nfunc test() {\n    _ = E.case\n    actor TrainingView {}\n}"),
+        ("after_copy_ident_actor", "func test() {\n    let copy = 1\n    _ = copy\n    actor TrainingView {}\n}"),
+        ("after_copy_bang_actor", "func test(_ copy: Int?) {\n    _ = copy!\n    actor TrainingView {}\n}"),
         ("switch_default_struct", "func check(_ v: Int) {\n    switch v {\n    default:\n        struct TrainingView {}\n    }\n}"),
         ("multiline_generic_struct", "struct TrainingView<\n    Element\n> {}"),
         ("multiline_generic_actor", "actor TrainingView<\n    Element\n> {}"),

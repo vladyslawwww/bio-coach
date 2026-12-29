@@ -90,6 +90,72 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 lineno += 1
             i += 1
 
+    def consume_extended_regex(hashes: int) -> None:
+        nonlocal i, lineno
+        close_delim = "/" + ("#" * hashes)
+        while i < n:
+            if source.startswith(close_delim, i):
+                i += len(close_delim)
+                return
+            if source[i] == "\n":
+                lineno += 1
+            i += 1
+
+    def try_consume_bare_regex() -> bool:
+        """Consume a Swift bare regex literal `/.../` on a single line when lexically valid."""
+        nonlocal i
+        # Bare regex cannot start with whitespace/newline or be empty `//`.
+        if i + 1 >= n or source[i + 1] in " \t\r\n/":
+            return False
+        # `/` is division after an operand token, not a bare regex literal.
+        if tokens:
+            prev_kind, prev_text, _ = tokens[-1]
+            if prev_kind in {"backtick_ident", "other"}:
+                return False
+            if prev_kind == "ident" and prev_text not in {
+                "return",
+                "case",
+                "in",
+                "where",
+                "try",
+                "await",
+                "throw",
+                "if",
+                "while",
+                "guard",
+                "switch",
+                "let",
+                "var",
+            }:
+                return False
+            if prev_kind == "punct" and prev_text in {")", "]", "}", "?", "!"}:
+                return False
+        j = i + 1
+        in_char_class = False
+        while j < n:
+            c = source[j]
+            if c in "\r\n":
+                return False
+            if c == "\\" and j + 1 < n and source[j + 1] not in "\r\n":
+                j += 2
+                continue
+            if in_char_class:
+                if c == "]":
+                    in_char_class = False
+                j += 1
+                continue
+            if c == "[":
+                in_char_class = True
+                j += 1
+                continue
+            if c == "/":
+                # Bare regex cannot end with trailing unescaped space before `/`? Swift allows spaces inside;
+                # closing `/` ends the literal.
+                i = j + 1
+                return True
+            j += 1
+        return False
+
     def lex_code(stop_on_close_paren: bool = False) -> None:
         nonlocal i, lineno
         paren_depth = 0
@@ -130,12 +196,22 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                         i += 1
                 continue
 
-            # String literal (optional raw #...# prefix, single-line or multiline)
+            # Bare regex literal `/.../`
+            if ch == "/" and try_consume_bare_regex():
+                tokens.append(("other", "/regex/", lineno))
+                continue
+
+            # String literal or extended regex literal (optional raw #...# prefix)
             if ch == "#" or ch == '"':
                 j = i
                 while j < n and source[j] == "#":
                     j += 1
                 hashes = j - i
+                if hashes > 0 and j < n and source[j] == "/":
+                    i = j + 1
+                    consume_extended_regex(hashes)
+                    tokens.append(("other", "#/regex/#", lineno))
+                    continue
                 if j < n and source[j] == '"':
                     is_multiline = False
                     if source.startswith('"""', j):
@@ -150,6 +226,7 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                     else:
                         i = j + 1
                         consume_string(hashes, multiline=False)
+                    tokens.append(("other", '""', lineno))
                     continue
 
             # Backticked identifier
@@ -198,8 +275,48 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
     return tokens
 
 
+def parse_yaml_scalar(raw: str) -> str:
+    """Parse a single-line YAML scalar, preserving `#` inside quotes and stripping inline comments."""
+    val = raw.strip()
+    if not val:
+        return ""
+    if val[0] == '"':
+        out: list[str] = []
+        i = 1
+        while i < len(val):
+            ch = val[i]
+            if ch == "\\" and i + 1 < len(val):
+                out.append(val[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                return "".join(out)
+            out.append(ch)
+            i += 1
+        return "".join(out)
+    if val[0] == "'":
+        out = []
+        i = 1
+        while i < len(val):
+            if val[i] == "'":
+                if i + 1 < len(val) and val[i + 1] == "'":
+                    out.append("'")
+                    i += 2
+                    continue
+                return "".join(out)
+            out.append(val[i])
+            i += 1
+        return "".join(out)
+    # Unquoted scalar: strip `#` comment preceded by whitespace (or at start)
+    for idx, ch in enumerate(val):
+        if ch == "#" and (idx == 0 or val[idx - 1] in " \t"):
+            val = val[:idx].rstrip()
+            break
+    return val
+
+
 def parse_project_target_sources(project_yml_path: str) -> dict[str, list[str]]:
-    """Extract target source directory paths from XcodeGen project.yml without third-party YAML deps."""
+    """Extract target source directory or Swift file paths from XcodeGen project.yml."""
     result: dict[str, list[str]] = {}
     if not os.path.isfile(project_yml_path):
         return result
@@ -207,6 +324,7 @@ def parse_project_target_sources(project_yml_path: str) -> dict[str, list[str]]:
     in_targets = False
     current_target: str | None = None
     in_sources = False
+    sources_item_indent: int | None = None
     with open(project_yml_path, "r", encoding="utf-8") as fh:
         for raw_line in fh:
             stripped = raw_line.strip()
@@ -214,28 +332,42 @@ def parse_project_target_sources(project_yml_path: str) -> dict[str, list[str]]:
                 continue
             indent = len(raw_line) - len(raw_line.lstrip(" "))
             if indent == 0:
-                in_targets = stripped == "targets:"
+                in_targets = parse_yaml_scalar(stripped) == "targets:"
                 current_target = None
                 in_sources = False
+                sources_item_indent = None
                 continue
             if not in_targets:
                 continue
-            if indent == 2 and stripped.endswith(":"):
-                current_target = stripped[:-1].strip()
+            if indent == 2 and parse_yaml_scalar(stripped).endswith(":"):
+                current_target = parse_yaml_scalar(stripped)[:-1].strip()
                 result.setdefault(current_target, [])
                 in_sources = False
+                sources_item_indent = None
                 continue
             if indent == 4 and current_target is not None:
-                in_sources = stripped == "sources:"
+                in_sources = parse_yaml_scalar(stripped) == "sources:"
+                sources_item_indent = None
                 continue
             if in_sources and current_target is not None and indent >= 6:
-                m = re.match(r"^-\s+path:\s*(.+)$", stripped)
-                if m:
-                    path_val = m.group(1).strip().strip('"').strip("'")
-                    result[current_target].append(path_val)
-                elif stripped.startswith("- ") and ":" not in stripped:
-                    path_val = stripped[2:].strip().strip('"').strip("'")
-                    result[current_target].append(path_val)
+                if sources_item_indent is None and stripped.startswith("-"):
+                    sources_item_indent = indent
+                if sources_item_indent is not None and indent == sources_item_indent:
+                    m = re.match(r"^-\s+path:\s*(.+)$", stripped)
+                    if m:
+                        path_val = parse_yaml_scalar(m.group(1))
+                        if path_val:
+                            result[current_target].append(path_val)
+                    elif stripped.startswith("- ") and ":" not in parse_yaml_scalar(stripped[2:]):
+                        path_val = parse_yaml_scalar(stripped[2:])
+                        if path_val:
+                            result[current_target].append(path_val)
+                elif sources_item_indent is not None and indent == sources_item_indent + 2:
+                    m = re.match(r"^path:\s*(.+)$", stripped)
+                    if m:
+                        path_val = parse_yaml_scalar(m.group(1))
+                        if path_val:
+                            result[current_target].append(path_val)
     return result
 
 
@@ -378,22 +510,40 @@ def check_repository(root_dir: str, check_git_tracked: bool = True) -> tuple[lis
         if color[node] == WHITE:
             dfs(node)
 
-    # Discover additional Xcode target source roots from project.yml (e.g., RestTimerShared, WidgetShared, RestWidget).
+    # Discover additional Xcode target source roots and explicit Swift files from project.yml.
     target_sources = parse_project_target_sources(os.path.join(root_dir, "project.yml"))
 
-    def module_source_dirs(mod_name: str, cfg: dict) -> list[str]:
-        dirs: list[str] = [os.path.join(root_dir, cfg["path"], "Sources")]
+    def module_swift_files(mod_name: str, cfg: dict) -> list[str]:
+        roots: list[str] = [os.path.join(root_dir, cfg["path"], "Sources")]
         extra_targets = [mod_name]
         if mod_name == "BioCoachIOS":
             extra_targets.append("BioCoachRestWidget")
-        seen = {os.path.normpath(d) for d in dirs}
+        seen_roots = {os.path.normpath(r) for r in roots}
         for tgt in extra_targets:
             for rel_src in target_sources.get(tgt, []):
                 abs_src = os.path.normpath(os.path.join(root_dir, rel_src))
-                if abs_src not in seen and os.path.isdir(abs_src):
-                    seen.add(abs_src)
-                    dirs.append(abs_src)
-        return dirs
+                if abs_src not in seen_roots and (os.path.isdir(abs_src) or os.path.isfile(abs_src)):
+                    seen_roots.add(abs_src)
+                    roots.append(abs_src)
+
+        swift_files: list[str] = []
+        seen_files: set[str] = set()
+        for src_entry in roots:
+            if os.path.isfile(src_entry):
+                if src_entry.endswith(".swift") and src_entry not in seen_files:
+                    seen_files.add(src_entry)
+                    swift_files.append(src_entry)
+                continue
+            for walk_root, dirnames, files in os.walk(src_entry):
+                dirnames.sort()
+                for fname in sorted(files):
+                    if not fname.endswith(".swift"):
+                        continue
+                    fpath = os.path.normpath(os.path.join(walk_root, fname))
+                    if fpath not in seen_files:
+                        seen_files.add(fpath)
+                        swift_files.append(fpath)
+        return swift_files
 
     # 4. Scan actual Swift imports across every module's Swift inputs and enforce purity + ADR-0012 iOS guards.
     actual_edges: dict[str, set[str]] = {name: set() for name in modules}
@@ -404,49 +554,40 @@ def check_repository(root_dir: str, check_git_tracked: bool = True) -> tuple[lis
             fail(f"Module '{name}' is missing Sources/ directory at {cfg['path']}/Sources.")
             continue
 
-        scanned_files: set[str] = set()
-        for src_dir in module_source_dirs(name, cfg):
-            for walk_root, dirnames, files in os.walk(src_dir):
-                dirnames.sort()
-                for fname in sorted(files):
-                    if not fname.endswith(".swift"):
-                        continue
-                    fpath = os.path.normpath(os.path.join(walk_root, fname))
-                    if fpath in scanned_files:
-                        continue
-                    scanned_files.add(fpath)
-                    rel_file = os.path.relpath(fpath, root_dir)
+        for fpath in module_swift_files(name, cfg):
+            fname = os.path.basename(fpath)
+            rel_file = os.path.relpath(fpath, root_dir)
 
-                    if name == "BioCoachIOS" and fname in RETIRED_IOS_VIEW_FILES:
-                        fail(
-                            f"{rel_file}: retired pre-ADR-0012 view '{fname}' cannot be reintroduced in BioCoachIOS "
-                            "(use FitNotes/BYOK surfaces and keep specs/feature-map.json in sync)."
-                        )
+            if name == "BioCoachIOS" and fname in RETIRED_IOS_VIEW_FILES:
+                fail(
+                    f"{rel_file}: retired pre-ADR-0012 view '{fname}' cannot be reintroduced in BioCoachIOS "
+                    "(use FitNotes/BYOK surfaces and keep specs/feature-map.json in sync)."
+                )
 
-                    with open(fpath, "r", encoding="utf-8") as fh:
-                        content = fh.read()
-                    tokens = tokenize_swift(content)
+            with open(fpath, "r", encoding="utf-8") as fh:
+                content = fh.read()
+            tokens = tokenize_swift(content)
 
-                    for imported, lineno in extract_imports(tokens):
-                        if imported in modules:
-                            actual_edges[name].add(imported)
-                            if imported == name:
-                                fail(f"{rel_file}:{lineno}: module '{name}' cannot self-import.")
-                        if imported not in allowed:
-                            fail(
-                                f"{rel_file}:{lineno}: '{name}' cannot import '{imported}' "
-                                f"(allowed: {', '.join(sorted(allowed))})"
-                            )
+            for imported, lineno in extract_imports(tokens):
+                if imported in modules:
+                    actual_edges[name].add(imported)
+                    if imported == name:
+                        fail(f"{rel_file}:{lineno}: module '{name}' cannot self-import.")
+                if imported not in allowed:
+                    fail(
+                        f"{rel_file}:{lineno}: '{name}' cannot import '{imported}' "
+                        f"(allowed: {', '.join(sorted(allowed))})"
+                    )
 
-                    if name == "BioCoachIOS":
-                        errors.extend(check_ios_adr0012_tokens(rel_file, tokens))
+            if name == "BioCoachIOS":
+                errors.extend(check_ios_adr0012_tokens(rel_file, tokens))
 
-                    if cfg.get("deterministicSourcesOnly"):
-                        if re.search(r"\b(Date\(\)|UUID\(\))", content):
-                            fail(
-                                f"{rel_file}: '{name}' must stay deterministic "
-                                "(pass explicit dates/IDs instead of calling Date() or UUID())."
-                            )
+            if cfg.get("deterministicSourcesOnly"):
+                if re.search(r"\b(Date\(\)|UUID\(\))", content):
+                    fail(
+                        f"{rel_file}: '{name}' must stay deterministic "
+                        "(pass explicit dates/IDs instead of calling Date() or UUID())."
+                    )
 
         if cfg.get("requiresUnitTests"):
             tests_dir = os.path.join(root_dir, cfg["path"], "Tests")
@@ -498,20 +639,25 @@ let rawMulti = #"""
 MacBridgePairing
 struct BYOKView {}
 """#
+let extRegex = #/MacBridgeCoach struct TrainingView {}/#
+let bareRegex = /MacBridgeTransport/
+let divisionRatio = 100 / 2 + 50 / 5
 '''
     toks_clean = tokenize_swift(clean_strings)
     assert extract_imports(toks_clean) == [("SwiftUI", 2)], f"unexpected imports: {extract_imports(toks_clean)}"
     assert check_ios_adr0012_tokens("Clean.swift", toks_clean) == [], (
-        f"false positive on strings/comments: {check_ios_adr0012_tokens('Clean.swift', toks_clean)}"
+        f"false positive on strings/comments/regexes: {check_ios_adr0012_tokens('Clean.swift', toks_clean)}"
     )
 
-    # 2. Retired view declarations across comments, newlines, backticks, and after raw/multiline strings.
+    # 2. Retired view declarations across comments, newlines, backticks, raw/multiline strings, and regexes.
     retired_cases = [
         ("inline_comment", "struct/**/TrainingView {}"),
         ("newline", "struct\nTrainingView {}"),
         ("backtick", "struct `TrainingView` {}"),
         ("after_raw_string", 'let s = #"quote " /*"#\nstruct DailyCoachView {}'),
         ("after_multiline_string", 'let m = """\n" /*\n"""\nclass CalendarPlanView {}'),
+        ("after_extended_regex_quote", 'let pattern = #/["]/#\nstruct TrainingView {}'),
+        ("after_bare_regex_quote", 'let pattern = /["]/\nstruct DailyCoachView {}'),
         ("typealias", "typealias `BYOKView` = Int"),
     ]
     for label, src in retired_cases:
@@ -534,18 +680,20 @@ struct BYOKView {}
             f"failed to catch MacBridge case '{label}': {issues}"
         )
 
-    # 4. Comment-prefixed, newline, backticked, and submodule-kind FoundationModels imports.
+    # 4. Comment-prefixed, newline, backticked, regex-preceded, and submodule-kind FoundationModels imports.
     import_cases = [
         ("block_comment", "/* comment */ import FoundationModels"),
         ("newline", "import\nFoundationModels"),
         ("backtick", "import `FoundationModels`"),
         ("subkind", "import struct FoundationModels.LanguageModelSession"),
+        ("after_extended_regex_quote", 'let pattern = #/["]/#\nimport FoundationModels'),
+        ("after_bare_regex_quote", 'let pattern = /["]/\nimport FoundationModels'),
     ]
     for label, src in import_cases:
         found = [m for m, _ in extract_imports(tokenize_swift(src))]
         assert "FoundationModels" in found, f"failed to extract import in '{label}': {found}"
 
-    # 5. End-to-end temporary repo check covering project.yml extra iOS target sources (RestTimerShared).
+    # 5. End-to-end temporary repo check covering project.yml inline YAML comments and explicit Swift files.
     with tempfile.TemporaryDirectory() as td:
         os.makedirs(os.path.join(td, "Apps", "BioCoachIOS", "Sources"))
         os.makedirs(os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared"))
@@ -571,7 +719,8 @@ struct BYOKView {}
                 "  BioCoachIOS:\n"
                 "    sources:\n"
                 "      - path: Apps/BioCoachIOS/Sources\n"
-                "      - path: Apps/BioCoachIOS/RestTimerShared\n"
+                "      - path: Apps/BioCoachIOS/RestTimerShared # shared directory\n"
+                "      - path: Apps/BioCoachIOS/Single.swift # explicit Swift file\n"
             )
         with open(os.path.join(td, "Apps", "BioCoachIOS", "Sources", "App.swift"), "w", encoding="utf-8") as fh:
             fh.write("import SwiftUI\nstruct CleanApp {}\n")
@@ -585,11 +734,33 @@ struct BYOKView {}
                 "struct/**/TrainingView {}\n"
                 "let transport: MacBridgeTransport? = nil\n"
             )
+        with open(
+            os.path.join(td, "Apps", "BioCoachIOS", "Single.swift"),
+            "w",
+            encoding="utf-8",
+        ) as fh:
+            fh.write(
+                'let pattern = #/["]/#\n'
+                "import FoundationModels\n"
+                "struct DailyCoachView {}\n"
+            )
         errs, _ = check_repository(td, check_git_tracked=False)
         joined = "\n".join(errs)
-        assert "FoundationModels" in joined, f"missing FoundationModels error in RestTimerShared: {errs}"
-        assert "TrainingView" in joined, f"missing TrainingView error in RestTimerShared: {errs}"
-        assert "MacBridgeTransport" in joined, f"missing MacBridgeTransport error in RestTimerShared: {errs}"
+        assert "BadShared.swift" in joined and "FoundationModels" in joined, (
+            f"missing RestTimerShared FoundationModels error: {errs}"
+        )
+        assert "BadShared.swift" in joined and "TrainingView" in joined, (
+            f"missing RestTimerShared TrainingView error: {errs}"
+        )
+        assert "BadShared.swift" in joined and "MacBridgeTransport" in joined, (
+            f"missing RestTimerShared MacBridgeTransport error: {errs}"
+        )
+        assert "Single.swift" in joined and "DailyCoachView" in joined, (
+            f"missing explicit Single.swift error: {errs}"
+        )
+        assert any("Single.swift" in e and "FoundationModels" in e for e in errs), (
+            f"missing explicit Single.swift FoundationModels error: {errs}"
+        )
 
     print("Architecture linter self-tests passed (5/5 suites).")
 

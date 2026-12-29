@@ -59,6 +59,9 @@ extension BioCoachAppToolExecutor {
             return restored
         }
         guard let id = UUID(uuidString: value) else { return false }
+        if let wellnessRemoved = await undoWellnessOrMeasurementDelete(kind: kind, id: id) {
+            return wellnessRemoved
+        }
         switch kind {
         case "delete_routine": return await fitNotes.deleteRoutine(id: id)
         case "delete_plan": return await undoDeletePlan(id: id)
@@ -68,14 +71,27 @@ extension BioCoachAppToolExecutor {
     }
 
     private func undoRestorePayload(kind: String, value: String) async -> Bool? {
-        switch kind {
-        case "restore_set": await undoRestoreEditedSet(base64: value)
-        case "restore_deleted_set": await undoRestoreDeletedSet(base64: value)
-        case "restore_style": await undoRestoreStyle(base64: value)
-        case "restore_plan": await undoRestorePlan(base64: value)
-        case "restore_deleted_plan": await undoRestoreDeletedPlan(base64: value)
-        default: nil
+        if let wellnessResult = await undoWellnessOrExercisePayload(kind: kind, value: value) {
+            return wellnessResult
         }
+        switch kind {
+        case "restore_daily_checkin": return await undoRestoreDailyCheckIn(base64: value)
+        case "restore_set": return await undoRestoreEditedSet(base64: value)
+        case "restore_deleted_set": return await undoRestoreDeletedSet(base64: value)
+        case "restore_style": return await undoRestoreStyle(base64: value)
+        case "restore_plan": return await undoRestorePlan(base64: value)
+        case "restore_deleted_plan": return await undoRestoreDeletedPlan(base64: value)
+        default: return nil
+        }
+    }
+
+    private func undoRestoreDailyCheckIn(base64: String) async -> Bool {
+        guard
+            let snap: DailyCheckInUndoSnapshot = decodeUndoPayload(base64: base64),
+            await health.restoreManualCheckIn(dayID: snap.dayID, previous: snap.previousManual)
+        else { return false }
+        onDataChanged()
+        return true
     }
 
     func undoDeleteSet(sessionText: String, setText: String) async -> Bool {

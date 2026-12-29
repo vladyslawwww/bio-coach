@@ -9,6 +9,7 @@ import SwiftUI
 struct MainTabsView: View {
     @AppStorage(SensorySafePreference.storageKey) private var sensorySafeMode = false
     @State private var selectedTab: Int
+    @State private var analyticsSheetLens: AnalyticsLens?
     @State private var health: HealthStore
     @State private var wellness: WellnessRoutineStore
     @State private var measurements = MeasurementCheckInStore()
@@ -66,7 +67,8 @@ struct MainTabsView: View {
             FitNotesTrainView(
                 trainingStore: trainingStore,
                 fitNotes: fitNotes,
-                onWorkoutSaved: { publishWidgetSnapshot() }
+                onWorkoutSaved: { publishWidgetSnapshot() },
+                onOpenAnalytics: { analyticsSheetLens = .training }
             )
             .tabItem { Label("Train", systemImage: "dumbbell.fill") }
             .tag(0)
@@ -79,12 +81,27 @@ struct MainTabsView: View {
                 health: health,
                 wellness: wellness,
                 measurements: measurements,
-                sensorySafeMode: $sensorySafeMode
+                sensorySafeMode: $sensorySafeMode,
+                onOpenAnalytics: { lens in analyticsSheetLens = lens }
             )
             .tabItem { Label("Health", systemImage: "heart.fill") }
             .tag(2)
         }
         .tint(BioColor.strength)
+        .sheet(item: $analyticsSheetLens) { lens in
+            AnalyticsExplorerView(
+                initialLens: lens,
+                trainingStore: trainingStore,
+                health: health,
+                wellness: wellness,
+                measurements: measurements,
+                onAskCoach: { prompt in
+                    coachStore.pendingPromptDraft = prompt
+                    selectedTab = 1
+                }
+            )
+            .environment(\.bioSensorySafe, sensorySafeMode)
+        }
         .environment(\.bioSensorySafe, sensorySafeMode)
         .task {
             await fitNotes.loadRoutines()

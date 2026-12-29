@@ -5,6 +5,7 @@ public protocol MeasurementCheckInStoring: Sendable {
     func snapshot() async throws -> MeasurementCheckInSnapshot
     func saveSchedule(_ schedule: MeasurementCheckInSchedule) async throws
     func save(_ checkIn: MeasurementCheckIn) async throws
+    func delete(id: UUID) async throws
     func select(_ readingID: UUID, for checkInID: UUID, kind: BodyMeasurementKind) async throws
     func removePhoto(_ photoID: UUID, from checkInID: UUID) async throws
 }
@@ -48,6 +49,17 @@ public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
             schedule: current.schedule,
             checkIns: retained + [checkIn],
             selections: current.selections
+        ))
+    }
+
+    public func delete(id: UUID) throws {
+        let current = try read()
+        let retained = current.checkIns.filter { $0.id != id }
+        let retainedSelections = current.selections.filter { $0.checkInID != id }
+        try write(MeasurementCheckInSnapshot(
+            schedule: current.schedule,
+            checkIns: retained,
+            selections: retainedSelections
         ))
     }
 

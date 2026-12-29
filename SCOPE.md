@@ -5,7 +5,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
 ## In Scope (v1.0 & Core Roadmap)
 
 1. **Native Apple Ecosystem Clients (Faster-Than-a-Prompt UI Rule, ADR-0012)**
-   - iPhone app (`Apps/BioCoachIOS`): simple, FitNotes-speed training logger (date-navigable log, routines, fast set entry, auto rest timer, PR detection, per-exercise history and charts), glanceable health/readiness metrics, and a full BYOK AI chat harness for everything slower than writing a prompt.
+   - iPhone app (`Apps/BioCoachIOS`): simple, FitNotes-speed training logger (date-navigable log, routines, fast set entry, auto rest timer, PR detection, per-exercise history and charts), calm health/hydration/supplement/biometric tracking with focused drill-down sheets, deep interactive 2D/3D historical data visualizations across all domains (exempt from the action-only Faster-Than-a-Prompt rule), and a full BYOK AI chat harness for actions slower than writing a prompt.
    - Apple Watch companion (`Apps/BioCoachWatch`): wrist set logging and live workout session sync.
 
 2. **Unified Health & Training Data**

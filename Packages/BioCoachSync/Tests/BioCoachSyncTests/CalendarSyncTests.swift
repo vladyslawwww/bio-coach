@@ -85,6 +85,34 @@ struct CalendarSyncTests {
         #expect(!fetchedIds.contains("w3"))
     }
 
+    @Test("An event with a changed ID can be recovered at the end of the ownership search window")
+    func recoversLinkedEventAtSearchBoundary() async throws {
+        let plannedEnd = day.addingTimeInterval(3600)
+        let movedStart = plannedEnd.addingTimeInterval(30 * 24 * 60 * 60)
+        let plan = PlannedActivityBlock(
+            activityKind: .gym,
+            startDate: movedStart,
+            endDate: movedStart.addingTimeInterval(3600),
+            calendarEventId: "current-id",
+            targetCalendarId: "work"
+        )
+        let source = InMemoryCalendarDataSource(
+            calendars: [CalendarSourceInfo(id: "work", title: "Work")],
+            ownedPlans: [plan]
+        )
+
+        let lookup = try await source.fetchLinkedEvent(
+            eventId: "old-id",
+            calendarId: "work",
+            planID: plan.id,
+            planStartDate: day,
+            planEndDate: plannedEnd
+        )
+
+        let event = try #require(await source.eventWindow(for: "current-id"))
+        #expect(lookup == .located(event, eventId: "current-id", calendarId: "work"))
+    }
+
     @Test("AC-1: Error propagation throws expected CalendarSyncError")
     func propagatesErrorsProperly() async {
         let source = InMemoryCalendarDataSource(status: .authorized, shouldThrowError: true)

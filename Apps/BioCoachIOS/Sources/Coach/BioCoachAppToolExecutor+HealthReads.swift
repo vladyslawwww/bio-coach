@@ -1,3 +1,4 @@
+import BioCoachAnalytics
 import BioCoachCoach
 import BioCoachDomain
 import Foundation
@@ -46,21 +47,82 @@ extension BioCoachAppToolExecutor {
                 "mood": snap.mood.map { .number(Double($0.moodScore)) } ?? .null,
                 "energy": snap.mood.map { .number(Double($0.energyScore)) } ?? .null,
                 "stress": snap.mood.map { .number(Double($0.stressScore)) } ?? .null,
+                "tags": .array((snap.mood?.tags ?? []).map { .string($0) }),
             ])
         }
-        let weights: [BYOKJSONValue] = measurements.snapshot.checkIns.suffix(10).compactMap { item in
-            guard let reading = item.readings.first(where: { $0.kind == .weight }) else { return nil }
-            let day = DailyHealthSnapshot.dayIdentifier(for: reading.recordedAt, calendar: .current)
-            return .object(["date": .string(day), "weight_kg": .number(reading.value)])
-        }
+        let bodySummary = buildBodyHealthJSON()
+        let wellnessSummary = buildWellnessHealthJSON()
         return BYOKToolExecutionOutcome(
-            output: .object(["days": .array(rows), "body_weights": .array(weights)]),
+            output: .object([
+                "days": .array(rows),
+                "body_metrics": bodySummary,
+                "hydration_and_caffeine": wellnessSummary,
+            ]),
             actionRecord: CoachToolActionRecord(
                 toolName: "get_health",
                 title: "Read health data",
                 detail: "\(rows.count) day\(rows.count == 1 ? "" : "s")"
             )
         )
+    }
+
+    private func buildBodyHealthJSON() -> BYOKJSONValue {
+        let trend = HistoricalAnalytics3DEngine.computeWeightTrend(
+            readings: measurements.snapshot.selectedTrend(for: .weight)
+        )
+        let weights: [BYOKJSONValue] = trend.suffix(10).map { pt in
+            let day = DailyHealthSnapshot.dayIdentifier(for: pt.date, calendar: .current)
+            return .object([
+                "date": .string(day),
+                "weight_kg": .number(pt.scaleWeightKg),
+                "trend_weight_kg": .number(pt.trendWeightKg),
+            ])
+        }
+        let latestBF = measurements.snapshot.selectedTrend(for: .bodyFatPercent).last?.value
+        let latestWaist = measurements.snapshot.selectedTrend(for: .waist).last?.value
+        let latestHip = measurements.snapshot.selectedTrend(for: .hip).last?.value
+        let photoCount = measurements.snapshot.checkIns.reduce(0) { $0 + $1.progressPhotoIDs.count }
+        return .object([
+            "weights": .array(weights),
+            "latest_body_fat_percent": latestBF.map { .number($0) } ?? .null,
+            "latest_waist_cm": latestWaist.map { .number($0) } ?? .null,
+            "latest_hip_cm": latestHip.map { .number($0) } ?? .null,
+            "progress_photo_count": .number(Double(photoCount)),
+        ])
+    }
+
+    private func buildWellnessHealthJSON() -> BYOKJSONValue {
+        let iso = ISO8601DateFormatter()
+        let takenIDs = wellness.todayTakenSupplementIDs()
+        let stack: [BYOKJSONValue] = wellness.snapshot.allSupplements.map { item in
+            .object([
+                "name": .string(item.name),
+                "dose": .string("\(item.amount) \(item.unit)"),
+                "timing": .string(item.timingSlot.rawValue),
+                "taken_today": .bool(takenIDs.contains(item.id)),
+            ])
+        }
+        let caffeineLogs: [BYOKJSONValue] = wellness.todayCaffeineLogs().map { log in
+            .object([
+                "id": .string(log.id.uuidString),
+                "mg": .number(Double(log.milligrams)),
+                "source": .string(log.displaySourceName),
+                "logged_at": .string(iso.string(from: log.loggedAt)),
+            ])
+        }
+        let policy = wellness.snapshot.effectiveCaffeinePolicy
+        return .object([
+            "water_bottle_ml": .number(Double(wellness.todayBottleSizeMl)),
+            "water_daily_bottle_goal": .number(Double(wellness.todayBottleGoal)),
+            "water_today_effective_ml": .number(Double(wellness.todayEffectiveWaterMl())),
+            "water_today_bottles": .number(wellness.todayBottlesCompleted()),
+            "supplement_stack": .array(stack),
+            "caffeine_today_mg": .number(Double(wellness.todayCaffeineMg())),
+            "caffeine_daily_limit_mg": .number(Double(policy.dailyLimitMg)),
+            "caffeine_cutoff_hour": .number(Double(policy.cutoffMinuteOfDay / 60)),
+            "caffeine_estimated_bedtime_mg": .number(Double(wellness.estimatedBedtimeCaffeineMg())),
+            "caffeine_today_logs": .array(caffeineLogs),
+        ])
     }
 
     func readSchedule() async -> BYOKToolExecutionOutcome {

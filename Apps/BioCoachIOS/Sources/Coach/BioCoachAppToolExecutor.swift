@@ -84,6 +84,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         case "analyze_training_progress": await readTrainingProgressAnalysis()
         case "get_routines": readRoutines(args: call.arguments)
         case "get_health": readHealth(args: call.arguments)
+        case "get_deep_analytics": readDeepAnalytics(args: call.arguments)
         case "get_schedule": await readSchedule()
         case "get_calendar_conflicts": await readCalendarConflicts()
         default: await executeWriteTool(call)

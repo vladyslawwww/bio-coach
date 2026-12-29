@@ -65,12 +65,20 @@ struct CoachChatView: View {
             .onChange(of: pickerItems) { _, items in
                 Task { await loadPickedPhotos(items) }
             }
+            .onChange(of: store.pendingPromptDraft) { _, _ in consumePendingPrompt() }
             .task {
+                consumePendingPrompt()
                 await store.load()
                 executor.fitNotes.applyTrainingStyle(store.trainingStyle)
                 await store.refreshProactiveSignals(executor: executor)
             }
         }
+    }
+
+    private func consumePendingPrompt() {
+        guard let pending = store.pendingPromptDraft, !pending.isEmpty else { return }
+        draft = pending
+        store.pendingPromptDraft = nil
     }
 
     @ViewBuilder

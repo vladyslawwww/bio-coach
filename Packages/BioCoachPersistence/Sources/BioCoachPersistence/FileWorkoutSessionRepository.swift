@@ -32,6 +32,14 @@ public actor FileWorkoutSessionRepository: WorkoutSessionRepositoryProtocol {
         }
     }
 
+    public func applyBatch(upserts: [WorkoutSession], deleteIDs: [UUID]) throws {
+        var sessions = try read()
+        let affectedIDs = Set(upserts.map(\.id)).union(deleteIDs)
+        sessions.removeAll { affectedIDs.contains($0.id) }
+        sessions.append(contentsOf: upserts)
+        try write(sessions)
+    }
+
     private func read() throws -> [WorkoutSession] {
         do {
             let data = try Data(contentsOf: file)

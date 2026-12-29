@@ -21,18 +21,64 @@ extension PortableBackupRepository {
 
     func appendWellnessRecords(to records: inout [PortableBackup.Record], at timestamp: Date) async throws {
         let snapshot = try await wellness.snapshot()
+        try appendWellnessSettings(snapshot, to: &records, at: timestamp)
+        try appendWellnessLogs(snapshot, to: &records)
+    }
+
+    private func appendWellnessSettings(
+        _ snapshot: WellnessRoutineSnapshot,
+        to records: inout [PortableBackup.Record],
+        at timestamp: Date
+    ) throws {
         if let routine = snapshot.waterRoutine {
             try records.append(record(
-                "water-routine", .settings, revision: 0, updatedAt: timestamp, payload: routine
+                "water-routine",
+                .settings,
+                revision: 0,
+                updatedAt: timestamp,
+                payload: routine
             ))
         }
-        if let schedule = snapshot.activeSupplementSchedule {
+        if let policy = snapshot.caffeinePolicy {
+            try records.append(record(
+                "caffeine-policy",
+                .settings,
+                revision: 0,
+                updatedAt: timestamp,
+                payload: policy
+            ))
+        }
+        for schedule in snapshot.allSupplements {
             try records.append(record(
                 "supplement-schedule:\(schedule.id.uuidString)",
                 .settings,
                 revision: 0,
                 updatedAt: timestamp,
                 payload: schedule
+            ))
+        }
+        if let active = snapshot.activeSupplementSchedule {
+            try records.append(record(
+                "active-supplement-schedule",
+                .settings,
+                revision: 0,
+                updatedAt: timestamp,
+                payload: active
+            ))
+        }
+    }
+
+    private func appendWellnessLogs(
+        _ snapshot: WellnessRoutineSnapshot,
+        to records: inout [PortableBackup.Record]
+    ) throws {
+        for log in snapshot.allCaffeineLogs {
+            try records.append(record(
+                "caffeine:\(log.id.uuidString)",
+                .logs,
+                revision: Self.revision(log.loggedAt),
+                updatedAt: log.loggedAt,
+                payload: log
             ))
         }
         for log in snapshot.waterLogs where log.source == .manualEntry {

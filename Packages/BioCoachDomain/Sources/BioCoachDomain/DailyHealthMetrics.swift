@@ -156,15 +156,37 @@ public struct HeartMetrics: Codable, Equatable, Sendable {
     }
 }
 
-/// Daily subjective mood and ADHD friction check-in (1...5 scale).
+/// Daily subjective mood and ADHD friction check-in (1...5 scale) with optional context tags.
 public struct MoodCheckIn: Codable, Equatable, Sendable {
     public let moodScore: Int
     public let energyScore: Int
     public let stressScore: Int
+    public let tags: [String]
 
-    public init(moodScore: Int, energyScore: Int, stressScore: Int) {
+    private enum CodingKeys: String, CodingKey {
+        case moodScore, energyScore, stressScore, tags
+    }
+
+    public init(moodScore: Int, energyScore: Int, stressScore: Int, tags: [String] = []) {
         self.moodScore = min(max(moodScore, 1), 5)
         self.energyScore = min(max(energyScore, 1), 5)
         self.stressScore = min(max(stressScore, 1), 5)
+        var seen: Set<String> = []
+        self.tags = tags.compactMap { raw in
+            let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty else { return nil }
+            let key = cleaned.lowercased()
+            guard seen.insert(key).inserted else { return nil }
+            return cleaned
+        }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let mood = try container.decode(Int.self, forKey: .moodScore)
+        let energy = try container.decode(Int.self, forKey: .energyScore)
+        let stress = try container.decode(Int.self, forKey: .stressScore)
+        let tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
+        self.init(moodScore: mood, energyScore: energy, stressScore: stress, tags: tags)
     }
 }

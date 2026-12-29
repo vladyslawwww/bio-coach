@@ -3,7 +3,8 @@ import BioCoachPersistence
 import Foundation
 
 extension WellnessRoutineStore {
-    func deleteWaterLog(_ log: WaterIntakeLog) async {
+    @discardableResult
+    func deleteWaterLog(_ log: WaterIntakeLog) async -> Bool {
         do {
             try await repository.deleteWaterLog(id: log.id)
             deletedWaterLog = log
@@ -11,12 +12,15 @@ extension WellnessRoutineStore {
             canUndoDeletion = true
             await refresh()
             status = "Water log deleted."
+            return true
         } catch {
             status = "Could not delete this water log."
+            return false
         }
     }
 
-    func deleteSupplementLog(_ log: SupplementIntakeLog) async {
+    @discardableResult
+    func deleteSupplementLog(_ log: SupplementIntakeLog) async -> Bool {
         do {
             try await repository.deleteSupplementLog(id: log.id)
             deletedWaterLog = nil
@@ -24,8 +28,10 @@ extension WellnessRoutineStore {
             canUndoDeletion = true
             await refresh()
             status = "Supplement log deleted."
+            return true
         } catch {
             status = "Could not delete this supplement log."
+            return false
         }
     }
 

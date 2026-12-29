@@ -12,7 +12,7 @@ private struct RecoveryReminderPlanningFixture {
 
 @Suite("Recovery reminder action source")
 struct RecoveryReminderActionSourceTests {
-    @Test("AC-1 groups only current check-in, incomplete evidence, and feasible missed-plan actions")
+    @Test("AC-1 includes a missed plan at its end time alongside check-in and nutrition")
     func buildsPrioritizedTodayActions() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
@@ -100,7 +100,7 @@ struct RecoveryReminderActionSourceTests {
     }
 
     private func planningFixture(now: Date) -> RecoveryReminderPlanningFixture {
-        let missed = plan(id: 1, start: now - 7200, end: now - 3600)
+        let missed = plan(id: 1, start: now - 3600, end: now)
         let completed = plan(id: 2, start: now - 14400, end: now - 10800)
         let skipped = plan(id: 3, start: now - 10800, end: now - 7200)
         let future = plan(id: 4, start: now + 600, end: now + 3600)

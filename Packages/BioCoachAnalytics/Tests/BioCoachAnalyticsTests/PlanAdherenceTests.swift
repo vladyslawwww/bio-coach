@@ -29,6 +29,31 @@ struct PlanAdherenceTests {
         #expect(result == [original])
     }
 
+    @Test("Weekly review includes a plan deletion at the exact cutoff")
+    func planDeletionAtCutoff() {
+        let original = plan(8)
+        let edited = original.rescheduled(by: 86400)
+        let cutoff = date(12)
+        let changes = [
+            ActivityPlanChange(
+                planID: original.id,
+                before: original,
+                after: edited,
+                reason: "The saved time changed.",
+                changedAt: date(11)
+            ),
+            ActivityPlanChange(
+                planID: original.id,
+                before: edited,
+                after: nil,
+                reason: "The plan was cancelled.",
+                changedAt: cutoff
+            ),
+        ]
+
+        #expect(PlanAdherence.plansInForce(currentPlans: [], changes: changes, through: cutoff).isEmpty)
+    }
+
     @Test("AC-3 counts elapsed strength plans and only workouts starting in their window")
     func elapsedPlans() {
         let plans = [plan(8), plan(10, kind: .minimumViableSession), plan(12, kind: .walk), plan(21)]

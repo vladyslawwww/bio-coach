@@ -19,6 +19,7 @@
         "biocoach.train.datePicker",
         "biocoach.train.nextDay",
         "biocoach.train.routinesButton",
+        "biocoach.train.analyticsButton",
         "biocoach.train.addExerciseButton",
         "biocoach.train.emptyState",
         "biocoach.train.emptyAddButton",
@@ -30,6 +31,7 @@
         "biocoach.train.datePicker",
         "biocoach.train.nextDay",
         "biocoach.train.routinesButton",
+        "biocoach.train.analyticsButton",
         "biocoach.train.addExerciseButton",
         "biocoach.train.emptyAddButton",
         "biocoach.train.emptyRoutinesButton"
@@ -44,6 +46,7 @@
             "biocoach.train.datePicker",
             "biocoach.train.nextDay",
             "biocoach.train.routinesButton",
+            "biocoach.train.analyticsButton",
             "biocoach.train.addExerciseButton",
             "biocoach.train.emptyState",
             "biocoach.train.emptyAddButton",
@@ -59,6 +62,7 @@
             "biocoach.train.datePicker",
             "biocoach.train.nextDay",
             "biocoach.train.routinesButton",
+            "biocoach.train.analyticsButton",
             "biocoach.train.addExerciseButton"
           ]
         },
@@ -72,6 +76,7 @@
             "biocoach.train.datePicker",
             "biocoach.train.nextDay",
             "biocoach.train.routinesButton",
+            "biocoach.train.analyticsButton",
             "biocoach.train.addExerciseButton",
             "biocoach.train.emptyState",
             "biocoach.train.emptyAddButton",
@@ -88,6 +93,7 @@
             "biocoach.train.datePicker",
             "biocoach.train.nextDay",
             "biocoach.train.routinesButton",
+            "biocoach.train.analyticsButton",
             "biocoach.train.addExerciseButton",
             "biocoach.train.emptyState",
             "biocoach.train.emptyAddButton",
@@ -100,6 +106,7 @@
         { "id": "train-next-day", "from": "empty", "to": "empty", "action": "tap:biocoach.train.nextDay" },
         { "id": "train-open-date", "from": "empty", "to": "empty", "action": "tap:biocoach.train.datePicker" },
         { "id": "train-open-routines", "from": "empty", "to": "populated", "action": "tap:biocoach.train.routinesButton" },
+        { "id": "train-open-analytics", "from": "empty", "to": "empty", "action": "tap:biocoach.train.analyticsButton" },
         { "id": "train-open-add", "from": "empty", "to": "populated", "action": "tap:biocoach.train.addExerciseButton" },
         { "id": "train-empty-add", "from": "empty", "to": "populated", "action": "tap:biocoach.train.emptyAddButton" },
         { "id": "train-empty-routines", "from": "empty", "to": "populated", "action": "tap:biocoach.train.emptyRoutinesButton" },
@@ -107,11 +114,13 @@
         { "id": "train-pop-next", "from": "populated", "to": "empty", "action": "tap:biocoach.train.nextDay" },
         { "id": "train-pop-date", "from": "populated", "to": "populated", "action": "tap:biocoach.train.datePicker" },
         { "id": "train-pop-routines", "from": "populated", "to": "populated", "action": "tap:biocoach.train.routinesButton" },
+        { "id": "train-pop-analytics", "from": "populated", "to": "populated", "action": "tap:biocoach.train.analyticsButton" },
         { "id": "train-pop-add", "from": "populated", "to": "populated", "action": "tap:biocoach.train.addExerciseButton" },
         { "id": "train-offline-prev", "from": "offline", "to": "offline", "action": "tap:biocoach.train.prevDay" },
         { "id": "train-offline-next", "from": "offline", "to": "offline", "action": "tap:biocoach.train.nextDay" },
         { "id": "train-offline-date", "from": "offline", "to": "offline", "action": "tap:biocoach.train.datePicker" },
         { "id": "train-offline-routines", "from": "offline", "to": "populated", "action": "tap:biocoach.train.routinesButton" },
+        { "id": "train-offline-analytics", "from": "offline", "to": "offline", "action": "tap:biocoach.train.analyticsButton" },
         { "id": "train-offline-add", "from": "offline", "to": "populated", "action": "tap:biocoach.train.addExerciseButton" },
         { "id": "train-offline-empty-add", "from": "offline", "to": "populated", "action": "tap:biocoach.train.emptyAddButton" },
         { "id": "train-offline-empty-routines", "from": "offline", "to": "populated", "action": "tap:biocoach.train.emptyRoutinesButton" },
@@ -119,6 +128,7 @@
         { "id": "train-error-next", "from": "error", "to": "error", "action": "tap:biocoach.train.nextDay" },
         { "id": "train-error-date", "from": "error", "to": "error", "action": "tap:biocoach.train.datePicker" },
         { "id": "train-error-routines", "from": "error", "to": "populated", "action": "tap:biocoach.train.routinesButton" },
+        { "id": "train-error-analytics", "from": "error", "to": "error", "action": "tap:biocoach.train.analyticsButton" },
         { "id": "train-error-add", "from": "error", "to": "populated", "action": "tap:biocoach.train.addExerciseButton" },
         { "id": "train-error-empty-add", "from": "error", "to": "populated", "action": "tap:biocoach.train.emptyAddButton" },
         { "id": "train-error-empty-routines", "from": "error", "to": "populated", "action": "tap:biocoach.train.emptyRoutinesButton" }
@@ -251,45 +261,65 @@
       "featureDoc": ".agents/skills/verify-app/references/features/health.md",
       "accessibilityIDs": [
         "biocoach.health.settingsButton",
+        "biocoach.health.analyticsButton",
         "biocoach.health.statusBanner",
         "biocoach.health.stepsTile",
         "biocoach.health.weightTile",
         "biocoach.health.waterQuickLog",
         "biocoach.health.supplementQuickLog",
+        "biocoach.health.caffeineCard",
         "biocoach.health.settingsDoneButton",
-        "biocoach.settings.sensorySafeMode"
+        "biocoach.settings.sensorySafeMode",
+        "biocoach.analytics.viewport3D",
+        "biocoach.analytics.doneButton"
       ],
       "interactiveIDs": [
         "biocoach.health.settingsButton",
+        "biocoach.health.analyticsButton",
+        "biocoach.health.stepsTile",
         "biocoach.health.weightTile",
         "biocoach.health.waterQuickLog",
         "biocoach.health.supplementQuickLog",
+        "biocoach.health.caffeineCard",
         "biocoach.health.settingsDoneButton",
-        "biocoach.settings.sensorySafeMode"
+        "biocoach.settings.sensorySafeMode",
+        "biocoach.analytics.doneButton"
       ],
       "states": [
         {
           "id": "empty",
           "scenario": "healthEmpty",
-          "expectation": "Minimal 2x2 health tiles, 1-tap Mood/Energy/Stress strip, and quick log pills.",
+          "expectation": "Minimal 2x2 health tiles, bottle hydration card, supplement stack & caffeine cards, and 1-tap check-in.",
           "expectedVisible": [
             "biocoach.health.settingsButton",
+            "biocoach.health.analyticsButton",
             "biocoach.health.stepsTile",
             "biocoach.health.weightTile",
             "biocoach.health.waterQuickLog",
-            "biocoach.health.supplementQuickLog"
+            "biocoach.health.supplementQuickLog",
+            "biocoach.health.caffeineCard"
           ]
         },
         {
           "id": "populated",
           "scenario": "healthPopulated",
-          "expectation": "Populated steps, sleep, nutrition, and weight tiles with 1-tap check-in.",
+          "expectation": "Populated steps, sleep, nutrition, weight/trend, hydration, stack, and caffeine cards with 1-tap check-in.",
           "expectedVisible": [
             "biocoach.health.settingsButton",
+            "biocoach.health.analyticsButton",
             "biocoach.health.stepsTile",
             "biocoach.health.weightTile",
             "biocoach.health.waterQuickLog",
-            "biocoach.health.supplementQuickLog"
+            "biocoach.health.supplementQuickLog",
+            "biocoach.health.caffeineCard"
+          ]
+        },
+        {
+          "id": "analytics",
+          "expectation": "Interactive 3D SceneKit historical analytics studio with lens and time-range filters.",
+          "expectedVisible": [
+            "biocoach.analytics.viewport3D",
+            "biocoach.analytics.doneButton"
           ]
         },
         {
@@ -306,11 +336,13 @@
           "expectation": "Offline banner shown while 1-tap check-ins and logging remain usable.",
           "expectedVisible": [
             "biocoach.health.settingsButton",
+            "biocoach.health.analyticsButton",
             "biocoach.health.statusBanner",
             "biocoach.health.stepsTile",
             "biocoach.health.weightTile",
             "biocoach.health.waterQuickLog",
-            "biocoach.health.supplementQuickLog"
+            "biocoach.health.supplementQuickLog",
+            "biocoach.health.caffeineCard"
           ]
         },
         {
@@ -319,33 +351,48 @@
           "expectation": "Sync error banner shown while local health logging stays available.",
           "expectedVisible": [
             "biocoach.health.settingsButton",
+            "biocoach.health.analyticsButton",
             "biocoach.health.statusBanner",
             "biocoach.health.stepsTile",
             "biocoach.health.weightTile",
             "biocoach.health.waterQuickLog",
-            "biocoach.health.supplementQuickLog"
+            "biocoach.health.supplementQuickLog",
+            "biocoach.health.caffeineCard"
           ]
         }
       ],
       "transitions": [
         { "id": "health-open-settings", "from": "empty", "to": "settings", "action": "tap:biocoach.health.settingsButton" },
+        { "id": "health-open-analytics", "from": "empty", "to": "analytics", "action": "tap:biocoach.health.analyticsButton" },
+        { "id": "health-steps-analytics", "from": "empty", "to": "analytics", "action": "tap:biocoach.health.stepsTile" },
         { "id": "health-log-weight", "from": "empty", "to": "populated", "action": "tap:biocoach.health.weightTile" },
         { "id": "health-log-water", "from": "empty", "to": "populated", "action": "tap:biocoach.health.waterQuickLog" },
         { "id": "health-log-supp", "from": "empty", "to": "populated", "action": "tap:biocoach.health.supplementQuickLog" },
+        { "id": "health-open-caffeine", "from": "empty", "to": "populated", "action": "tap:biocoach.health.caffeineCard" },
         { "id": "health-pop-settings", "from": "populated", "to": "settings", "action": "tap:biocoach.health.settingsButton" },
+        { "id": "health-pop-analytics", "from": "populated", "to": "analytics", "action": "tap:biocoach.health.analyticsButton" },
+        { "id": "health-pop-steps", "from": "populated", "to": "analytics", "action": "tap:biocoach.health.stepsTile" },
         { "id": "health-pop-weight", "from": "populated", "to": "populated", "action": "tap:biocoach.health.weightTile" },
         { "id": "health-pop-water", "from": "populated", "to": "populated", "action": "tap:biocoach.health.waterQuickLog" },
         { "id": "health-pop-supp", "from": "populated", "to": "populated", "action": "tap:biocoach.health.supplementQuickLog" },
+        { "id": "health-pop-caffeine", "from": "populated", "to": "populated", "action": "tap:biocoach.health.caffeineCard" },
+        { "id": "health-close-analytics", "from": "analytics", "to": "empty", "action": "tap:biocoach.analytics.doneButton", "isReverseState": true },
         { "id": "health-toggle-sensory", "from": "settings", "to": "settings", "action": "tap:biocoach.settings.sensorySafeMode" },
         { "id": "health-close-settings", "from": "settings", "to": "empty", "action": "tap:biocoach.health.settingsDoneButton", "isReverseState": true },
         { "id": "health-offline-settings", "from": "offline", "to": "settings", "action": "tap:biocoach.health.settingsButton" },
+        { "id": "health-offline-analytics", "from": "offline", "to": "analytics", "action": "tap:biocoach.health.analyticsButton" },
+        { "id": "health-offline-steps", "from": "offline", "to": "analytics", "action": "tap:biocoach.health.stepsTile" },
         { "id": "health-offline-weight", "from": "offline", "to": "offline", "action": "tap:biocoach.health.weightTile" },
         { "id": "health-offline-water", "from": "offline", "to": "offline", "action": "tap:biocoach.health.waterQuickLog" },
         { "id": "health-offline-supp", "from": "offline", "to": "offline", "action": "tap:biocoach.health.supplementQuickLog" },
+        { "id": "health-offline-caffeine", "from": "offline", "to": "offline", "action": "tap:biocoach.health.caffeineCard" },
         { "id": "health-error-settings", "from": "error", "to": "settings", "action": "tap:biocoach.health.settingsButton" },
+        { "id": "health-error-analytics", "from": "error", "to": "analytics", "action": "tap:biocoach.health.analyticsButton" },
+        { "id": "health-error-steps", "from": "error", "to": "analytics", "action": "tap:biocoach.health.stepsTile" },
         { "id": "health-error-weight", "from": "error", "to": "error", "action": "tap:biocoach.health.weightTile" },
         { "id": "health-error-water", "from": "error", "to": "error", "action": "tap:biocoach.health.waterQuickLog" },
-        { "id": "health-error-supp", "from": "error", "to": "error", "action": "tap:biocoach.health.supplementQuickLog" }
+        { "id": "health-error-supp", "from": "error", "to": "error", "action": "tap:biocoach.health.supplementQuickLog" },
+        { "id": "health-error-caffeine", "from": "error", "to": "error", "action": "tap:biocoach.health.caffeineCard" }
       ]
     }
   ]

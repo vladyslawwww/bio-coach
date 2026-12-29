@@ -34,9 +34,9 @@ struct PlateauGoalPlannerTests {
         #expect(declining.proposal == nil)
     }
 
-    @Test("A strength trend exactly at the plateau tolerance remains eligible")
+    @Test("Plateau review includes the exact strength tolerance and minimum planned sessions")
     func includesTrendAtTolerance() {
-        let boundary = review(values: [100, 101, 101, 102, 102, 103], completed: 8, planned: 8, score: 70)
+        let boundary = review(values: [100, 101, 101, 102, 102, 103], completed: 6, planned: 6, score: 70)
         #expect(boundary.proposal != nil)
     }
 

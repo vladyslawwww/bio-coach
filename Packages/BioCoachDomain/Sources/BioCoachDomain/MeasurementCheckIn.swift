@@ -2,11 +2,25 @@ public import Foundation
 
 public enum BodyMeasurementKind: String, Codable, CaseIterable, Sendable {
     case weight
+    case bodyFatPercent
     case waist
     case hip
 
     public var unit: String {
-        self == .weight ? "kg" : "cm"
+        switch self {
+        case .weight: "kg"
+        case .bodyFatPercent: "%"
+        case .waist, .hip: "cm"
+        }
+    }
+
+    public var displayName: String {
+        switch self {
+        case .weight: "Weight"
+        case .bodyFatPercent: "Body Fat"
+        case .waist: "Waist"
+        case .hip: "Hip"
+        }
     }
 }
 

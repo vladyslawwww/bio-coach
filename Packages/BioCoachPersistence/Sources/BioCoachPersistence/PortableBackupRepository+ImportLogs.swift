@@ -11,6 +11,8 @@ extension PortableBackupRepository {
             try await applyWaterLog(record)
         } else if record.id.hasPrefix("supplement:") {
             try await applySupplementLog(record)
+        } else if record.id.hasPrefix("caffeine:") {
+            try await applyCaffeineLog(record)
         } else if record.id.hasPrefix("measurement:") {
             try await applyMeasurement(record)
         } else if record.id.hasPrefix("measurement-selection:") {
@@ -70,5 +72,13 @@ extension PortableBackupRepository {
             throw PortableBackupError.invalidRecord
         }
         try await wellness.restoreSupplementLog(log)
+    }
+
+    func applyCaffeineLog(_ record: PortableBackup.Record) async throws {
+        let log = try decode(record, as: CaffeineIntakeLog.self)
+        guard record.id == "caffeine:\(log.id.uuidString)" else {
+            throw PortableBackupError.invalidRecord
+        }
+        try await wellness.restoreCaffeineLog(log)
     }
 }

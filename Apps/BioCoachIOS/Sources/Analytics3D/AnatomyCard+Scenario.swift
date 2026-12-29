@@ -26,8 +26,11 @@ extension AnatomyCard {
             }
             .font(.subheadline)
             .accessibilityIdentifier("anatomy.previewMeasurements")
-            Text("Preview measurements are temporary.")
-                .font(.caption).foregroundStyle(.secondary)
+            Text(
+                "Illustrative preview only; cannot predict your shape or body composition. " +
+                    "Preview measurements are temporary."
+            )
+            .font(.caption).foregroundStyle(.secondary)
         } else {
             Text("Illustrative proportions from your measurements.")
                 .font(.caption).foregroundStyle(.secondary)

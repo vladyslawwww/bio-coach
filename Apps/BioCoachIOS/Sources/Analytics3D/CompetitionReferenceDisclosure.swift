@@ -3,6 +3,7 @@ import BioCoachPersistence
 import SwiftUI
 
 struct CompetitionReferenceDisclosure: View {
+    @Environment(\.bioSensorySafe) private var sensorySafe
     @State private var showResults = false
     @AppStorage(CompetitionBookmark.key) private var reference: String?
     @State private var loadFailed = false
@@ -34,6 +35,7 @@ struct CompetitionReferenceDisclosure: View {
         .accessibilityIdentifier("anatomy.exerciseComparison")
         .sheet(isPresented: $showResults) {
             CompetitionResultPicker(archive: $archive, reference: $reference)
+                .environment(\.bioSensorySafe, sensorySafe)
         }
         .task(id: expanded && reference != nil) {
             guard expanded, reference != nil, archive == nil else { return }

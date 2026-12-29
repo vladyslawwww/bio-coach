@@ -101,50 +101,95 @@ struct DailyMotivationSnapshotTests {
         #expect(plan == nil)
     }
 
-    @Test("Scores workout-only days and deduplicates merged sessions by ID")
-    func scoresWorkoutOnlyAndPartiallyPopulatedDays() throws {
+    @Test("Scores workout-only days without diluting measured step averages")
+    func workoutOnlyDayDoesNotDiluteMeasuredSteps() throws {
         let cal = utcCalendar
         let reference = Date(timeIntervalSince1970: 1_765_411_200)
-        let set = try ExerciseSetLog(
-            exerciseName: "Bench Press",
-            loadKg: 80,
-            reps: 8,
-            rir: 1,
-            mindMuscleConnection: 4,
-            perceivedTension: 4,
-            muscleGroup: .chest
-        )
-        let first = WorkoutSession(startedAt: reference, durationMinutes: 45, sets: [set])
-        let second = WorkoutSession(
+        let highSet = try makeTestSet(name: "Bench Press", rir: 1, quality: 5)
+        let first = WorkoutSession(startedAt: reference, durationMinutes: 45, sets: [highSet])
+        let priorDay = WorkoutSession(
             startedAt: reference.addingTimeInterval(-86400),
             durationMinutes: 40,
-            sets: [set]
+            sets: [highSet]
         )
-        let workoutOnly = buildMotivation(
-            workouts: [first, second],
-            snapshots: [],
-            reference: reference,
-            calendar: cal
-        )
-        #expect(workoutOnly.scores.strength > 0)
-        #expect(workoutOnly.scores.consistency > 0)
-
         let todayID = DailyHealthSnapshot.dayIdentifier(for: reference, calendar: cal)
-        let partialSnap = DailyHealthSnapshot(
+        let measured = DailyHealthSnapshot(
             id: todayID,
             day: reference,
             steps: 9000,
             activeEnergyKcal: 500,
             workouts: [first]
         )
-        let merged = buildMotivation(
-            workouts: [first, second],
-            snapshots: [partialSnap],
+        let baseline = buildMotivation(
+            workouts: [],
+            snapshots: [measured],
             reference: reference,
             calendar: cal
         )
-        #expect(merged.scores.strength > 0)
-        #expect(merged.scores.consistency >= workoutOnly.scores.consistency)
+        let withWorkout = buildMotivation(
+            workouts: [first, priorDay],
+            snapshots: [measured],
+            reference: reference,
+            calendar: cal
+        )
+        #expect(withWorkout.scores.longevity == baseline.scores.longevity)
+        #expect(withWorkout.scores.consistency > baseline.scores.consistency)
+    }
+
+    @Test("Deduplicates merged same-day sessions with different set quality")
+    func deduplicatesMergedSameDaySessions() throws {
+        let cal = utcCalendar
+        let reference = Date(timeIntervalSince1970: 1_765_411_200)
+        let first = try WorkoutSession(
+            startedAt: reference,
+            durationMinutes: 45,
+            sets: [makeTestSet(name: "Bench Press", rir: 1, quality: 5)]
+        )
+        let second = try WorkoutSession(
+            startedAt: reference,
+            durationMinutes: 20,
+            sets: [makeTestSet(name: "Lateral Raise", rir: 4, quality: 2)]
+        )
+        let todayID = DailyHealthSnapshot.dayIdentifier(for: reference, calendar: cal)
+        let partial = DailyHealthSnapshot(
+            id: todayID,
+            day: reference,
+            steps: 9000,
+            activeEnergyKcal: 500,
+            workouts: [first]
+        )
+        let canonicalSnap = DailyHealthSnapshot(
+            id: todayID,
+            day: reference,
+            steps: 9000,
+            activeEnergyKcal: 500,
+            workouts: [first, second]
+        )
+        let merged = buildMotivation(
+            workouts: [first, second],
+            snapshots: [partial],
+            reference: reference,
+            calendar: cal
+        )
+        let canonical = buildMotivation(
+            workouts: [],
+            snapshots: [canonicalSnap],
+            reference: reference,
+            calendar: cal
+        )
+        #expect(merged.scores == canonical.scores)
+    }
+
+    private func makeTestSet(name: String, rir: Int, quality: Int) throws -> ExerciseSetLog {
+        try ExerciseSetLog(
+            exerciseName: name,
+            loadKg: 80,
+            reps: 8,
+            rir: rir,
+            mindMuscleConnection: quality,
+            perceivedTension: quality,
+            muscleGroup: .chest
+        )
     }
 
     private func buildMotivation(

@@ -46,12 +46,128 @@ NON_IMPORT_PREV_KEYWORDS = {
 }
 
 
+SWIFT_WHITESPACE = " \t\r\n\x0b\x0c\x00\xa0"
+SWIFT_HORIZ_WHITESPACE = " \t\x0b\x0c\x00\xa0"
+
+
+def is_swift_identifier_head(c: str) -> bool:
+    """Match Swift Lexical Structure `identifier-head`."""
+    cp = ord(c)
+    if (0x41 <= cp <= 0x5A) or (0x61 <= cp <= 0x7A) or cp == 0x5F:
+        return True
+    if cp < 0x80:
+        return False
+    return (
+        cp in {0x00A8, 0x00AA, 0x00AD, 0x00AF, 0x2054}
+        or (0x00B2 <= cp <= 0x00B5)
+        or (0x00B7 <= cp <= 0x00BA)
+        or (0x00BC <= cp <= 0x00BE)
+        or (0x00C0 <= cp <= 0x00D6)
+        or (0x00D8 <= cp <= 0x00F6)
+        or (0x00F8 <= cp <= 0x02FF)
+        or (0x0370 <= cp <= 0x167F)
+        or (0x1681 <= cp <= 0x180D)
+        or (0x180F <= cp <= 0x1DBF)
+        or (0x1E00 <= cp <= 0x1FFF)
+        or (0x200B <= cp <= 0x200D)
+        or (0x202A <= cp <= 0x202E)
+        or (0x203F <= cp <= 0x2040)
+        or (0x2060 <= cp <= 0x20CF)
+        or (0x2100 <= cp <= 0x218F)
+        or (0x2460 <= cp <= 0x24FF)
+        or (0x2776 <= cp <= 0x2793)
+        or (0x2C00 <= cp <= 0x2DFF)
+        or (0x2E80 <= cp <= 0x2FFF)
+        or (0x3004 <= cp <= 0x3007)
+        or (0x3021 <= cp <= 0x302F)
+        or (0x3031 <= cp <= 0xD7FF)
+        or (0xF900 <= cp <= 0xFD3D)
+        or (0xFD40 <= cp <= 0xFDCF)
+        or (0xFDF0 <= cp <= 0xFE1F)
+        or (0xFE30 <= cp <= 0xFE44)
+        or (0xFE47 <= cp <= 0xFFFD)
+        or (0x10000 <= cp <= 0xEFFFD and (cp & 0xFFFF) <= 0xFFFD)
+    )
+
+
+def is_swift_identifier_char(c: str) -> bool:
+    """Match Swift Lexical Structure `identifier-character`."""
+    cp = ord(c)
+    if 0x30 <= cp <= 0x39:
+        return True
+    if (
+        (0x0300 <= cp <= 0x036F)
+        or (0x1DC0 <= cp <= 0x1DFF)
+        or (0x20D0 <= cp <= 0x20FF)
+        or (0xFE20 <= cp <= 0xFE2F)
+    ):
+        return True
+    return is_swift_identifier_head(c)
+
+
+def is_swift_operator_head(c: str) -> bool:
+    """Match Swift Lexical Structure `operator-head` (excluding `.`, handled separately)."""
+    cp = ord(c)
+    if cp < 0x80:
+        return c in "/=-+!*%<>&|^~?"
+    return (
+        cp
+        in {
+            0x00A1,
+            0x00A2,
+            0x00A3,
+            0x00A4,
+            0x00A5,
+            0x00A6,
+            0x00A7,
+            0x00A9,
+            0x00AB,
+            0x00AC,
+            0x00AE,
+            0x00B0,
+            0x00B1,
+            0x00B6,
+            0x00BB,
+            0x00BF,
+            0x00D7,
+            0x00F7,
+            0x3030,
+        }
+        or (0x2016 <= cp <= 0x2017)
+        or (0x2020 <= cp <= 0x2027)
+        or (0x2030 <= cp <= 0x203E)
+        or (0x2041 <= cp <= 0x2053)
+        or (0x2055 <= cp <= 0x205E)
+        or (0x2190 <= cp <= 0x23FF)
+        or (0x2500 <= cp <= 0x2775)
+        or (0x2794 <= cp <= 0x2BFF)
+        or (0x2E00 <= cp <= 0x2E7F)
+        or (0x3001 <= cp <= 0x3003)
+        or (0x3008 <= cp <= 0x3020)
+    )
+
+
+def is_swift_operator_char(c: str) -> bool:
+    """Match Swift Lexical Structure `operator-character`."""
+    cp = ord(c)
+    if (
+        (0x0300 <= cp <= 0x036F)
+        or (0x1DC0 <= cp <= 0x1DFF)
+        or (0x20D0 <= cp <= 0x20FF)
+        or (0xFE00 <= cp <= 0xFE0F)
+        or (0xFE20 <= cp <= 0xFE2F)
+        or (0xE0100 <= cp <= 0xE01EF)
+    ):
+        return True
+    return is_swift_operator_head(c)
+
+
 def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
     """Lex Swift source into (kind, text, lineno), skipping comments and string text
     while still lexing expressions inside string interpolations."""
     tokens: list[tuple[str, str, int]] = []
     n = len(source)
-    i = 0
+    i = 1 if source.startswith("\ufeff") else 0
     lineno = 1
 
     def consume_string(hashes: int, multiline: bool) -> None:
@@ -133,7 +249,7 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
         """Consume a Swift bare regex literal `/.../` on a single line when lexically valid."""
         nonlocal i
         # Bare regex cannot start with whitespace/newline or be empty `//`.
-        if i + 1 >= n or source[i + 1] in " \t\r\n/":
+        if i + 1 >= n or source[i + 1] in SWIFT_WHITESPACE or source[i + 1] == "/":
             return False
         # `/` is division after an operand token on the same line, not a bare regex literal.
         # `?` is allowed because ternary `cond ? /a/ : /b/` takes a regex operand.
@@ -172,24 +288,13 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 j += 1
                 continue
             if c == "/":
-                if not last_was_escaped and source[j - 1] in " \t":
+                if not last_was_escaped and source[j - 1] in SWIFT_HORIZ_WHITESPACE:
                     return False
                 i = j + 1
                 return True
             last_was_escaped = False
             j += 1
         return False
-
-    SWIFT_DELIMITERS = set("()[]{}:;,@?`\"'\\#!")
-
-    def is_swift_op_char(c: str) -> bool:
-        return (
-            not c.isspace()
-            and not c.isalnum()
-            and c != "_"
-            and c not in SWIFT_DELIMITERS
-            and c != "."
-        )
 
     def lex_code(stop_on_close_paren: bool = False) -> None:
         nonlocal i, lineno
@@ -198,17 +303,17 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
             ch = source[i]
             nxt = source[i + 1] if i + 1 < n else ""
 
-            # Whitespace
-            if ch in " \t\r\n":
-                if ch == "\n":
+            # Whitespace (Swift Lexical Structure: space, tab, CR, LF, VT, FF, NUL, NBSP)
+            if ch in SWIFT_WHITESPACE:
+                if ch == "\n" or (ch == "\r" and nxt != "\n"):
                     lineno += 1
                 i += 1
                 continue
 
-            # Line comment
+            # Line comment (ends at LF or CR)
             if ch == "/" and nxt == "/":
                 i += 2
-                while i < n and source[i] != "\n":
+                while i < n and source[i] not in "\r\n":
                     i += 1
                 continue
 
@@ -226,7 +331,7 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                         depth -= 1
                         i += 2
                     else:
-                        if c0 == "\n":
+                        if c0 == "\n" or (c0 == "\r" and c1 != "\n"):
                             lineno += 1
                         i += 1
                 continue
@@ -251,7 +356,7 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                     is_multiline = False
                     if source.startswith('"""', j):
                         k = j + 3
-                        while k < n and source[k] in " \t":
+                        while k < n and source[k] in SWIFT_HORIZ_WHITESPACE:
                             k += 1
                         if k < n and source[k] in "\r\n":
                             is_multiline = True
@@ -266,25 +371,35 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
 
             # Backticked identifier
             if ch == "`":
-                end = source.find("`", i + 1)
-                nl = source.find("\n", i + 1)
-                if end != -1 and (nl == -1 or end < nl):
-                    inner = source[i + 1 : end]
+                j = i + 1
+                while j < n and source[j] not in "`\r\n":
+                    j += 1
+                if j < n and source[j] == "`":
+                    inner = source[i + 1 : j]
                     tokens.append(("backtick_ident", inner, lineno))
-                    i = end + 1
+                    i = j + 1
                     continue
 
-            # Regular identifier / keyword
-            if ch.isalpha() or ch == "_":
+            # Dollar-prefixed identifier ($0, $import, projected property wrapper values)
+            if ch == "$":
                 start = i
                 i += 1
-                while i < n and (source[i].isalnum() or source[i] == "_"):
+                while i < n and is_swift_identifier_char(source[i]):
+                    i += 1
+                tokens.append(("other", source[start:i], lineno))
+                continue
+
+            # Regular identifier / keyword (Swift Lexical Structure Unicode ranges + combining marks)
+            if is_swift_identifier_head(ch):
+                start = i
+                i += 1
+                while i < n and is_swift_identifier_char(source[i]):
                     i += 1
                 tokens.append(("ident", source[start:i], lineno))
                 continue
 
             # Numeric literal
-            if ch.isdigit():
+            if ch.isascii() and ch.isdigit():
                 start = i
                 i += 1
                 while i < n and (source[i].isalnum() or source[i] == "_"):
@@ -304,9 +419,25 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                     paren_depth -= 1
 
             if ch == "!":
+                if (
+                    i + 1 < n
+                    and source[i + 1] != "/"
+                    and is_swift_operator_char(source[i + 1])
+                ):
+                    start = i
+                    i += 1
+                    while i < n:
+                        if source.startswith("//", i) or source.startswith("/*", i):
+                            break
+                        if is_swift_operator_char(source[i]):
+                            i += 1
+                        else:
+                            break
+                    tokens.append(("op", source[start:i], lineno))
+                    continue
                 # Postfix `!` (force-unwrap) is directly attached to an operand on its left (`x!`),
                 # whereas prefix `!` (`!/regex/`) has whitespace or an operator/delimiter on its left.
-                attached_left = i > 0 and source[i - 1] not in " \t\r\n"
+                attached_left = i > 0 and source[i - 1] not in SWIFT_WHITESPACE
                 if (
                     attached_left
                     and tokens
@@ -323,8 +454,30 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 i += 1
                 continue
 
+            if ch == "?":
+                if (
+                    i + 1 < n
+                    and not source.startswith("//", i + 1)
+                    and not source.startswith("/*", i + 1)
+                    and is_swift_operator_char(source[i + 1])
+                ):
+                    start = i
+                    i += 1
+                    while i < n:
+                        if source.startswith("//", i) or source.startswith("/*", i):
+                            break
+                        if is_swift_operator_char(source[i]):
+                            i += 1
+                        else:
+                            break
+                    tokens.append(("op", source[start:i], lineno))
+                    continue
+                tokens.append(("punct", "?", lineno))
+                i += 1
+                continue
+
             # Coalesce Swift multi-character operators per Swift Lexical Structure:
-            # - An operator starting with `.` may contain `.`, `?`, `!`, or any ASCII/Unicode operator char
+            # - An operator starting with `.` may contain `.` or any Swift operator char
             #   (e.g. `...`, `..<`, `.+.`, `.⊕.`, `.?.`, `.!.`); a lone `.` remains `("punct", ".")`.
             # - An operator not starting with `.` cannot contain `.` (so `x=.import` keeps `.` separate).
             if ch == ".":
@@ -332,14 +485,14 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                     i + 1 < n
                     and not source.startswith("//", i + 1)
                     and not source.startswith("/*", i + 1)
-                    and (source[i + 1] in ".?!" or is_swift_op_char(source[i + 1]))
+                    and (source[i + 1] == "." or is_swift_operator_char(source[i + 1]))
                 ):
                     start = i
                     i += 1
                     while i < n:
                         if source.startswith("//", i) or source.startswith("/*", i):
                             break
-                        if source[i] in ".?!" or is_swift_op_char(source[i]):
+                        if source[i] == "." or is_swift_operator_char(source[i]):
                             i += 1
                         else:
                             break
@@ -349,13 +502,13 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 i += 1
                 continue
 
-            if is_swift_op_char(ch):
+            if is_swift_operator_head(ch):
                 start = i
                 i += 1
                 while i < n:
                     if source.startswith("//", i) or source.startswith("/*", i):
                         break
-                    if is_swift_op_char(source[i]):
+                    if is_swift_operator_char(source[i]):
                         i += 1
                     else:
                         break
@@ -1100,6 +1253,13 @@ let memberImportComment = a ./* comment */import
 let afterMember = FoundationModels.self
 let memberImportLineComment = a .// comment
 import
+let combiningAccentMember = sample.e\u0301import
+let afterCombining = 1
+let emojiMember = sample.🐶import
+let afterEmoji = 1
+let dollarProjected = $import
+let afterDollar = 1
+let midFeff = import\ufeffFoundation
 let divisionRatio = 100 / 2 + 50 / 5
 '''
     toks_clean = tokenize_swift(clean_strings)
@@ -1148,6 +1308,12 @@ let divisionRatio = 100 / 2 + 50 / 5
     import_cases = [
         ("block_comment", "/* comment */ import FoundationModels"),
         ("newline", "import\nFoundationModels"),
+        ("vtab_whitespace", "import\x0bFoundationModels"),
+        ("ff_whitespace", "import\x0cFoundationModels"),
+        ("nul_whitespace", "import\x00FoundationModels"),
+        ("nbsp_whitespace", "import\xa0FoundationModels"),
+        ("utf8_bom", "\ufeffimport FoundationModels"),
+        ("cr_line_comment", "// comment\rimport FoundationModels"),
         ("backtick", "import `FoundationModels`"),
         ("subkind", "import struct FoundationModels.LanguageModelSession"),
         ("after_extended_regex_quote", 'let pattern = #/["]/#\nimport FoundationModels'),
@@ -1157,6 +1323,7 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_partial_range", "let offsets = 1...\nimport FoundationModels"),
         ("after_dot_ended_operator", "postfix operator .+.\nimport FoundationModels"),
         ("after_unicode_dot_operator", "postfix operator .⊕.\nimport FoundationModels"),
+        ("after_combining_unicode_dot_operator", "postfix operator .⊕\u0301.\nimport FoundationModels"),
         ("after_question_dot_operator", "postfix operator .?.\nimport FoundationModels"),
         ("after_bang_dot_operator", "postfix operator .!.\nimport FoundationModels"),
         (

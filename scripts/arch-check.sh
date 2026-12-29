@@ -1,267 +1,612 @@
 #!/usr/bin/env bash
 # Custom deterministic monorepo architecture, cycle-detection, and anti-shortcut linter.
-# Enforces monorepo.json boundaries, DFS acyclic dependency graph, purity, and test presence.
+# Enforces monorepo.json boundaries, DFS acyclic dependency graph, purity, test presence,
+# and ADR-0012 iOS boundaries via a Swift lexical scanner.
+# Usage:
+#   ./scripts/arch-check.sh            (verify repository architecture)
+#   ./scripts/arch-check.sh --verify   (run deterministic self-tests)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 cd "$REPO_ROOT"
 
-python3 - "$REPO_ROOT" <<'PY'
+python3 - "$REPO_ROOT" "$@" <<'PY'
 from __future__ import annotations
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 
 repo_root = sys.argv[1]
-manifest_path = os.path.join(repo_root, "monorepo.json")
-errors: list[str] = []
+cli_args = sys.argv[2:]
 
-def fail(msg: str) -> None:
-    errors.append(msg)
-
-# 1. Never track generated .xcodeproj bundles in git.
-tracked = subprocess.check_output(["git", "ls-files"], cwd=repo_root, text=True).splitlines()
-for f in tracked:
-    if re.search(r"\.xcodeproj(/|$)", f):
-        fail(f"Tracked .xcodeproj file found in git: {f}. Edit project.yml and run ./scripts/gen-xcode.sh.")
-
-# 2. Load monorepo.json manifest and verify every directory under Packages/ and Apps/ is declared.
-if not os.path.isfile(manifest_path):
-    fail("Missing monorepo.json manifest at repository root.")
-    sys.stderr.write("\n".join(f"ARCH ERROR: {e}" for e in errors) + "\n")
-    sys.exit(1)
-
-with open(manifest_path, "r", encoding="utf-8") as fh:
-    manifest = json.load(fh)
-
-layer_rank = {layer["name"]: layer["rank"] for layer in manifest.get("layers", [])}
-modules: dict[str, dict] = manifest.get("modules", {})
-
-declared_paths = {m["path"] for m in modules.values()}
-for root_dir in ("Packages", "Apps"):
-    abs_root = os.path.join(repo_root, root_dir)
-    if not os.path.isdir(abs_root):
-        continue
-    for entry in sorted(os.listdir(abs_root)):
-        rel = f"{root_dir}/{entry}"
-        if os.path.isdir(os.path.join(repo_root, rel)) and rel not in declared_paths:
-            fail(f"Undeclared monorepo module directory '{rel}'. Register it in monorepo.json.")
-
-# 3. Verify layer rank monotonicity and ZERO circular dependencies (DFS 3-color cycle detector).
-graph: dict[str, list[str]] = {}
-for name, cfg in modules.items():
-    deps = cfg.get("allowedInternalDeps", [])
-    graph[name] = deps
-    my_rank = layer_rank.get(cfg.get("layer", ""), -1)
-    if my_rank < 0:
-        fail(f"Module '{name}' references unknown layer '{cfg.get('layer')}'.")
-    for dep in deps:
-        if dep not in modules:
-            fail(f"Module '{name}' declares unknown internal dependency '{dep}'.")
-            continue
-        dep_rank = layer_rank.get(modules[dep].get("layer", ""), -1)
-        if dep_rank >= my_rank and not (cfg.get("layer") == "engine" and modules[dep].get("layer") == "domain"):
-            if dep_rank > my_rank:
-                fail(
-                    f"Layer violation: '{name}' (layer {cfg['layer']}, rank {my_rank}) "
-                    f"cannot depend on higher-rank '{dep}' (layer {modules[dep]['layer']}, rank {dep_rank})."
-                )
-            elif dep_rank == my_rank:
-                fail(
-                    f"Same-layer coupling violation: '{name}' cannot depend on sibling '{dep}' "
-                    f"in layer '{cfg['layer']}'. Extract shared types to a lower layer."
-                )
-
-WHITE, GRAY, BLACK = 0, 1, 2
-color = {node: WHITE for node in graph}
-stack: list[str] = []
-
-def dfs(node: str) -> None:
-    color[node] = GRAY
-    stack.append(node)
-    for nxt in graph.get(node, []):
-        if nxt not in color:
-            continue
-        if color[nxt] == GRAY:
-            cycle_start = stack.index(nxt)
-            cycle = " -> ".join(stack[cycle_start:] + [nxt])
-            fail(f"Circular module dependency detected in monorepo.json: {cycle}")
-        elif color[nxt] == WHITE:
-            dfs(nxt)
-    stack.pop()
-    color[node] = BLACK
-
-for node in sorted(graph):
-    if color[node] == WHITE:
-        dfs(node)
-
-# 4. Scan actual Swift imports across every module's Sources/ and verify against monorepo.json + cycle check.
-IMPORT_RE = re.compile(r"^\s*(?:public\s+|internal\s+|private\s+|@testable\s+)?import\s+([A-Za-z0-9_]+)")
-actual_edges: dict[str, set[str]] = {name: set() for name in modules}
-
-for name, cfg in modules.items():
-    src_dir = os.path.join(repo_root, cfg["path"], "Sources")
-    allowed = set(cfg.get("allowedInternalDeps", [])) | set(cfg.get("allowedExternalImports", []))
-    if not os.path.isdir(src_dir):
-        fail(f"Module '{name}' is missing Sources/ directory at {cfg['path']}/Sources.")
-        continue
-
-    for root, _, files in os.walk(src_dir):
-        for fname in sorted(files):
-            if not fname.endswith(".swift"):
-                continue
-            fpath = os.path.join(root, fname)
-            rel_file = os.path.relpath(fpath, repo_root)
-            with open(fpath, "r", encoding="utf-8") as fh:
-                content = fh.read()
-
-            for lineno, line in enumerate(content.splitlines(), start=1):
-                match = IMPORT_RE.match(line)
-                if match:
-                    imported = match.group(1)
-                    if imported in modules:
-                        actual_edges[name].add(imported)
-                        if imported == name:
-                            fail(f"{rel_file}:{lineno}: module '{name}' cannot self-import.")
-                    if imported not in allowed:
-                        fail(
-                            f"{rel_file}:{lineno}: '{name}' cannot import '{imported}' "
-                            f"(allowed: {', '.join(sorted(allowed))})"
-                        )
-
-            if cfg.get("deterministicSourcesOnly"):
-                if re.search(r"\b(Date\(\)|UUID\(\))", content):
-                    fail(
-                        f"{rel_file}: '{name}' must stay deterministic "
-                        "(pass explicit dates/IDs instead of calling Date() or UUID())."
-                    )
-
-    if cfg.get("requiresUnitTests"):
-        tests_dir = os.path.join(repo_root, cfg["path"], "Tests")
-        test_files = []
-        if os.path.isdir(tests_dir):
-            for r, _, fs in os.walk(tests_dir):
-                test_files.extend(f for f in fs if f.endswith("Tests.swift"))
-        if not test_files:
-            fail(f"Module '{name}' is missing unit tests under {cfg['path']}/Tests/*Tests.swift.")
-
-# 5. Also run DFS cycle detection on actual observed Swift imports (belt-and-suspenders).
-obs_color = {node: WHITE for node in actual_edges}
-obs_stack: list[str] = []
-
-def obs_dfs(node: str) -> None:
-    obs_color[node] = GRAY
-    obs_stack.append(node)
-    for nxt in sorted(actual_edges.get(node, set())):
-        if obs_color[nxt] == GRAY:
-            idx = obs_stack.index(nxt)
-            fail("Circular Swift import graph detected: " + " -> ".join(obs_stack[idx:] + [nxt]))
-        elif obs_color[nxt] == WHITE:
-            obs_dfs(nxt)
-    obs_stack.pop()
-    obs_color[node] = BLACK
-
-for node in sorted(actual_edges):
-    if obs_color[node] == WHITE:
-        obs_dfs(node)
-
-# 6. Enforce ADR-0012 iOS boundaries (no retired pre-ADR-0012 root views or MacBridge runtimes in BioCoachIOS).
-RETIRED_IOS_VIEWS = {
-    "TrainingView.swift",
-    "DailyCoachView.swift",
-    "CalendarPlanView.swift",
-    "BYOKView.swift",
+RETIRED_IOS_VIEW_NAMES = {
+    "TrainingView",
+    "DailyCoachView",
+    "CalendarPlanView",
+    "BYOKView",
 }
-RETIRED_IOS_VIEW_DECL_RE = re.compile(
-    r"\b(?:struct|class|actor|enum|typealias)\s+(TrainingView|DailyCoachView|CalendarPlanView|BYOKView)\b"
-)
-NON_BYOK_IOS_RE = re.compile(r"\b(MacBridgeCoach|MacBridgeService|MacBridgePairing)\b")
+RETIRED_IOS_VIEW_FILES = {f"{name}.swift" for name in RETIRED_IOS_VIEW_NAMES}
+TYPE_DECL_KEYWORDS = {"struct", "class", "actor", "enum", "typealias"}
+IMPORT_SUBKIND_KEYWORDS = {
+    "typealias",
+    "struct",
+    "class",
+    "enum",
+    "protocol",
+    "let",
+    "var",
+    "func",
+}
+NON_IMPORT_PREV_KEYWORDS = {
+    "case",
+    "func",
+    "let",
+    "var",
+    "enum",
+    "struct",
+    "class",
+    "actor",
+    "protocol",
+    "typealias",
+    "associatedtype",
+}
 
-def strip_swift_comments(source: str) -> str:
-    out: list[str] = []
-    i = 0
+
+def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
+    """Lex Swift source into (kind, text, lineno), skipping comments and string text
+    while still lexing expressions inside string interpolations."""
+    tokens: list[tuple[str, str, int]] = []
     n = len(source)
-    block_depth = 0
-    in_string = False
-    while i < n:
-        ch = source[i]
-        nxt = source[i + 1] if i + 1 < n else ""
-        if block_depth > 0:
-            if ch == "/" and nxt == "*":
-                block_depth += 1
-                i += 2
-            elif ch == "*" and nxt == "/":
-                block_depth -= 1
-                i += 2
-            else:
-                if ch == "\n":
-                    out.append("\n")
-                i += 1
-            continue
-        if in_string:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(nxt)
-                i += 2
-                continue
-            if ch == '"':
-                in_string = False
-            i += 1
-            continue
-        if ch == '"':
-            in_string = True
-            out.append(ch)
-            i += 1
-        elif ch == "/" and nxt == "/":
-            i += 2
-            while i < n and source[i] != "\n":
-                i += 1
-        elif ch == "/" and nxt == "*":
-            block_depth = 1
-            i += 2
-        else:
-            out.append(ch)
-            i += 1
-    return "".join(out)
+    i = 0
+    lineno = 1
 
-ios_cfg = modules.get("BioCoachIOS")
-if ios_cfg:
-    ios_src_dir = os.path.join(repo_root, ios_cfg["path"], "Sources")
-    if os.path.isdir(ios_src_dir):
-        for root, _, files in os.walk(ios_src_dir):
-            for fname in sorted(files):
-                if not fname.endswith(".swift"):
+    def consume_string(hashes: int, multiline: bool) -> None:
+        nonlocal i, lineno
+        close_delim = ('"""' if multiline else '"') + ("#" * hashes)
+        esc_prefix = "\\" + ("#" * hashes)
+        while i < n:
+            if source.startswith(close_delim, i):
+                i += len(close_delim)
+                return
+            if source.startswith(esc_prefix, i):
+                after_esc = i + len(esc_prefix)
+                if after_esc < n and source[after_esc] == "(":
+                    i = after_esc + 1
+                    tokens.append(("punct", "(", lineno))
+                    lex_code(stop_on_close_paren=True)
                     continue
-                fpath = os.path.join(root, fname)
-                rel_file = os.path.relpath(fpath, repo_root)
-                if fname in RETIRED_IOS_VIEWS:
+                # Escaped character inside string literal
+                i = after_esc
+                if i < n:
+                    if source[i] == "\n":
+                        lineno += 1
+                    i += 1
+                continue
+            ch = source[i]
+            if ch == "\n":
+                lineno += 1
+            i += 1
+
+    def lex_code(stop_on_close_paren: bool = False) -> None:
+        nonlocal i, lineno
+        paren_depth = 0
+        while i < n:
+            ch = source[i]
+            nxt = source[i + 1] if i + 1 < n else ""
+
+            # Whitespace
+            if ch in " \t\r\n":
+                if ch == "\n":
+                    lineno += 1
+                i += 1
+                continue
+
+            # Line comment
+            if ch == "/" and nxt == "/":
+                i += 2
+                while i < n and source[i] != "\n":
+                    i += 1
+                continue
+
+            # Nested block comment
+            if ch == "/" and nxt == "*":
+                i += 2
+                depth = 1
+                while i < n and depth > 0:
+                    c0 = source[i]
+                    c1 = source[i + 1] if i + 1 < n else ""
+                    if c0 == "/" and c1 == "*":
+                        depth += 1
+                        i += 2
+                    elif c0 == "*" and c1 == "/":
+                        depth -= 1
+                        i += 2
+                    else:
+                        if c0 == "\n":
+                            lineno += 1
+                        i += 1
+                continue
+
+            # String literal (optional raw #...# prefix, single-line or multiline)
+            if ch == "#" or ch == '"':
+                j = i
+                while j < n and source[j] == "#":
+                    j += 1
+                hashes = j - i
+                if j < n and source[j] == '"':
+                    is_multiline = False
+                    if source.startswith('"""', j):
+                        k = j + 3
+                        while k < n and source[k] in " \t":
+                            k += 1
+                        if k < n and source[k] in "\r\n":
+                            is_multiline = True
+                    if is_multiline:
+                        i = j + 3
+                        consume_string(hashes, multiline=True)
+                    else:
+                        i = j + 1
+                        consume_string(hashes, multiline=False)
+                    continue
+
+            # Backticked identifier
+            if ch == "`":
+                end = source.find("`", i + 1)
+                nl = source.find("\n", i + 1)
+                if end != -1 and (nl == -1 or end < nl):
+                    inner = source[i + 1 : end]
+                    tokens.append(("backtick_ident", inner, lineno))
+                    i = end + 1
+                    continue
+
+            # Regular identifier / keyword
+            if ch.isalpha() or ch == "_":
+                start = i
+                i += 1
+                while i < n and (source[i].isalnum() or source[i] == "_"):
+                    i += 1
+                tokens.append(("ident", source[start:i], lineno))
+                continue
+
+            # Numeric literal
+            if ch.isdigit():
+                start = i
+                i += 1
+                while i < n and (source[i].isalnum() or source[i] == "_"):
+                    i += 1
+                tokens.append(("other", source[start:i], lineno))
+                continue
+
+            # Track parens inside string interpolation
+            if stop_on_close_paren:
+                if ch == "(":
+                    paren_depth += 1
+                elif ch == ")":
+                    if paren_depth == 0:
+                        tokens.append(("punct", ")", lineno))
+                        i += 1
+                        return
+                    paren_depth -= 1
+
+            tokens.append(("punct", ch, lineno))
+            i += 1
+
+    lex_code(stop_on_close_paren=False)
+    return tokens
+
+
+def parse_project_target_sources(project_yml_path: str) -> dict[str, list[str]]:
+    """Extract target source directory paths from XcodeGen project.yml without third-party YAML deps."""
+    result: dict[str, list[str]] = {}
+    if not os.path.isfile(project_yml_path):
+        return result
+
+    in_targets = False
+    current_target: str | None = None
+    in_sources = False
+    with open(project_yml_path, "r", encoding="utf-8") as fh:
+        for raw_line in fh:
+            stripped = raw_line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            indent = len(raw_line) - len(raw_line.lstrip(" "))
+            if indent == 0:
+                in_targets = stripped == "targets:"
+                current_target = None
+                in_sources = False
+                continue
+            if not in_targets:
+                continue
+            if indent == 2 and stripped.endswith(":"):
+                current_target = stripped[:-1].strip()
+                result.setdefault(current_target, [])
+                in_sources = False
+                continue
+            if indent == 4 and current_target is not None:
+                in_sources = stripped == "sources:"
+                continue
+            if in_sources and current_target is not None and indent >= 6:
+                m = re.match(r"^-\s+path:\s*(.+)$", stripped)
+                if m:
+                    path_val = m.group(1).strip().strip('"').strip("'")
+                    result[current_target].append(path_val)
+                elif stripped.startswith("- ") and ":" not in stripped:
+                    path_val = stripped[2:].strip().strip('"').strip("'")
+                    result[current_target].append(path_val)
+    return result
+
+
+def extract_imports(tokens: list[tuple[str, str, int]]) -> list[tuple[str, int]]:
+    """Return list of (module_name, lineno) for Swift import declarations."""
+    imports: list[tuple[str, int]] = []
+    count = len(tokens)
+    for idx, (kind, text, lineno) in enumerate(tokens):
+        if kind != "ident" or text != "import":
+            continue
+        if idx > 0:
+            prev_kind, prev_text, _ = tokens[idx - 1]
+            if prev_kind == "punct" and prev_text in {".", ":", "(", ","}:
+                continue
+            if prev_kind == "ident" and prev_text in NON_IMPORT_PREV_KEYWORDS:
+                continue
+        if idx + 1 >= count:
+            continue
+        nxt_kind, nxt_text, _ = tokens[idx + 1]
+        if nxt_kind == "punct" and nxt_text in {":", "(", "=", ".", ",", ")", "}", "]"}:
+            continue
+        target_idx = idx + 1
+        if (
+            nxt_kind == "ident"
+            and nxt_text in IMPORT_SUBKIND_KEYWORDS
+            and idx + 2 < count
+            and tokens[idx + 2][0] in {"ident", "backtick_ident"}
+        ):
+            target_idx = idx + 2
+        mod_kind, mod_name, mod_line = tokens[target_idx]
+        if mod_kind in {"ident", "backtick_ident"}:
+            imports.append((mod_name, mod_line))
+    return imports
+
+
+def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) -> list[str]:
+    """Check tokenized Swift file for retired pre-ADR-0012 views and non-BYOK MacBridge references."""
+    issues: list[str] = []
+    count = len(tokens)
+    for idx, (kind, text, lineno) in enumerate(tokens):
+        if kind == "ident" and text in TYPE_DECL_KEYWORDS and idx + 1 < count:
+            nxt_kind, nxt_text, nxt_line = tokens[idx + 1]
+            if nxt_kind in {"ident", "backtick_ident"} and nxt_text in RETIRED_IOS_VIEW_NAMES:
+                issues.append(
+                    f"{rel_file}:{nxt_line}: retired pre-ADR-0012 view type '{nxt_text}' "
+                    "cannot be reintroduced in BioCoachIOS (use FitNotes/BYOK surfaces and sync specs/feature-map.json)."
+                )
+        if kind in {"ident", "backtick_ident"} and text.startswith("MacBridge"):
+            issues.append(
+                f"{rel_file}:{lineno}: BioCoachIOS cannot reference non-BYOK runtime symbol '{text}' "
+                "(ADR-0012 requires BYOK-only AI runtime in iOS)."
+            )
+    return issues
+
+
+def check_repository(root_dir: str, check_git_tracked: bool = True) -> tuple[list[str], int]:
+    manifest_path = os.path.join(root_dir, "monorepo.json")
+    errors: list[str] = []
+
+    def fail(msg: str) -> None:
+        errors.append(msg)
+
+    # 1. Never track generated .xcodeproj bundles in git.
+    if check_git_tracked:
+        tracked = subprocess.check_output(["git", "ls-files"], cwd=root_dir, text=True).splitlines()
+        for f in tracked:
+            if re.search(r"\.xcodeproj(/|$)", f):
+                fail(
+                    f"Tracked .xcodeproj file found in git: {f}. Edit project.yml and run ./scripts/gen-xcode.sh."
+                )
+
+    # 2. Load monorepo.json manifest and verify every directory under Packages/ and Apps/ is declared.
+    if not os.path.isfile(manifest_path):
+        fail("Missing monorepo.json manifest at repository root.")
+        return errors, 0
+
+    with open(manifest_path, "r", encoding="utf-8") as fh:
+        manifest = json.load(fh)
+
+    layer_rank = {layer["name"]: layer["rank"] for layer in manifest.get("layers", [])}
+    modules: dict[str, dict] = manifest.get("modules", {})
+
+    declared_paths = {m["path"] for m in modules.values()}
+    for container in ("Packages", "Apps"):
+        abs_root = os.path.join(root_dir, container)
+        if not os.path.isdir(abs_root):
+            continue
+        for entry in sorted(os.listdir(abs_root)):
+            rel = f"{container}/{entry}"
+            if os.path.isdir(os.path.join(root_dir, rel)) and rel not in declared_paths:
+                fail(f"Undeclared monorepo module directory '{rel}'. Register it in monorepo.json.")
+
+    # 3. Verify layer rank monotonicity and ZERO circular dependencies (DFS 3-color cycle detector).
+    graph: dict[str, list[str]] = {}
+    for name, cfg in modules.items():
+        deps = cfg.get("allowedInternalDeps", [])
+        graph[name] = deps
+        my_rank = layer_rank.get(cfg.get("layer", ""), -1)
+        if my_rank < 0:
+            fail(f"Module '{name}' references unknown layer '{cfg.get('layer')}'.")
+        for dep in deps:
+            if dep not in modules:
+                fail(f"Module '{name}' declares unknown internal dependency '{dep}'.")
+                continue
+            dep_rank = layer_rank.get(modules[dep].get("layer", ""), -1)
+            if dep_rank >= my_rank and not (
+                cfg.get("layer") == "engine" and modules[dep].get("layer") == "domain"
+            ):
+                if dep_rank > my_rank:
                     fail(
-                        f"{rel_file}: retired pre-ADR-0012 view '{fname}' cannot be reintroduced in BioCoachIOS "
-                        "(use FitNotes/BYOK surfaces and keep specs/feature-map.json in sync)."
+                        f"Layer violation: '{name}' (layer {cfg['layer']}, rank {my_rank}) "
+                        f"cannot depend on higher-rank '{dep}' (layer {modules[dep]['layer']}, rank {dep_rank})."
                     )
-                with open(fpath, "r", encoding="utf-8") as fh:
-                    cleaned = strip_swift_comments(fh.read())
-                for lineno, line in enumerate(cleaned.splitlines(), start=1):
-                    m_decl = RETIRED_IOS_VIEW_DECL_RE.search(line)
-                    if m_decl:
+                elif dep_rank == my_rank:
+                    fail(
+                        f"Same-layer coupling violation: '{name}' cannot depend on sibling '{dep}' "
+                        f"in layer '{cfg['layer']}'. Extract shared types to a lower layer."
+                    )
+
+    WHITE, GRAY, BLACK = 0, 1, 2
+    color = {node: WHITE for node in graph}
+    stack: list[str] = []
+
+    def dfs(node: str) -> None:
+        color[node] = GRAY
+        stack.append(node)
+        for nxt in graph.get(node, []):
+            if nxt not in color:
+                continue
+            if color[nxt] == GRAY:
+                cycle_start = stack.index(nxt)
+                cycle = " -> ".join(stack[cycle_start:] + [nxt])
+                fail(f"Circular module dependency detected in monorepo.json: {cycle}")
+            elif color[nxt] == WHITE:
+                dfs(nxt)
+        stack.pop()
+        color[node] = BLACK
+
+    for node in sorted(graph):
+        if color[node] == WHITE:
+            dfs(node)
+
+    # Discover additional Xcode target source roots from project.yml (e.g., RestTimerShared, WidgetShared, RestWidget).
+    target_sources = parse_project_target_sources(os.path.join(root_dir, "project.yml"))
+
+    def module_source_dirs(mod_name: str, cfg: dict) -> list[str]:
+        dirs: list[str] = [os.path.join(root_dir, cfg["path"], "Sources")]
+        extra_targets = [mod_name]
+        if mod_name == "BioCoachIOS":
+            extra_targets.append("BioCoachRestWidget")
+        seen = {os.path.normpath(d) for d in dirs}
+        for tgt in extra_targets:
+            for rel_src in target_sources.get(tgt, []):
+                abs_src = os.path.normpath(os.path.join(root_dir, rel_src))
+                if abs_src not in seen and os.path.isdir(abs_src):
+                    seen.add(abs_src)
+                    dirs.append(abs_src)
+        return dirs
+
+    # 4. Scan actual Swift imports across every module's Swift inputs and enforce purity + ADR-0012 iOS guards.
+    actual_edges: dict[str, set[str]] = {name: set() for name in modules}
+    for name, cfg in modules.items():
+        primary_src = os.path.join(root_dir, cfg["path"], "Sources")
+        allowed = set(cfg.get("allowedInternalDeps", [])) | set(cfg.get("allowedExternalImports", []))
+        if not os.path.isdir(primary_src):
+            fail(f"Module '{name}' is missing Sources/ directory at {cfg['path']}/Sources.")
+            continue
+
+        scanned_files: set[str] = set()
+        for src_dir in module_source_dirs(name, cfg):
+            for walk_root, dirnames, files in os.walk(src_dir):
+                dirnames.sort()
+                for fname in sorted(files):
+                    if not fname.endswith(".swift"):
+                        continue
+                    fpath = os.path.normpath(os.path.join(walk_root, fname))
+                    if fpath in scanned_files:
+                        continue
+                    scanned_files.add(fpath)
+                    rel_file = os.path.relpath(fpath, root_dir)
+
+                    if name == "BioCoachIOS" and fname in RETIRED_IOS_VIEW_FILES:
                         fail(
-                            f"{rel_file}:{lineno}: retired pre-ADR-0012 view type '{m_decl.group(1)}' "
-                            "cannot be reintroduced in BioCoachIOS (use FitNotes/BYOK surfaces and sync specs/feature-map.json)."
-                        )
-                    m = NON_BYOK_IOS_RE.search(line)
-                    if m:
-                        fail(
-                            f"{rel_file}:{lineno}: BioCoachIOS cannot reference non-BYOK runtime '{m.group(1)}' "
-                            "(ADR-0012 requires BYOK-only AI runtime in iOS)."
+                            f"{rel_file}: retired pre-ADR-0012 view '{fname}' cannot be reintroduced in BioCoachIOS "
+                            "(use FitNotes/BYOK surfaces and keep specs/feature-map.json in sync)."
                         )
 
+                    with open(fpath, "r", encoding="utf-8") as fh:
+                        content = fh.read()
+                    tokens = tokenize_swift(content)
+
+                    for imported, lineno in extract_imports(tokens):
+                        if imported in modules:
+                            actual_edges[name].add(imported)
+                            if imported == name:
+                                fail(f"{rel_file}:{lineno}: module '{name}' cannot self-import.")
+                        if imported not in allowed:
+                            fail(
+                                f"{rel_file}:{lineno}: '{name}' cannot import '{imported}' "
+                                f"(allowed: {', '.join(sorted(allowed))})"
+                            )
+
+                    if name == "BioCoachIOS":
+                        errors.extend(check_ios_adr0012_tokens(rel_file, tokens))
+
+                    if cfg.get("deterministicSourcesOnly"):
+                        if re.search(r"\b(Date\(\)|UUID\(\))", content):
+                            fail(
+                                f"{rel_file}: '{name}' must stay deterministic "
+                                "(pass explicit dates/IDs instead of calling Date() or UUID())."
+                            )
+
+        if cfg.get("requiresUnitTests"):
+            tests_dir = os.path.join(root_dir, cfg["path"], "Tests")
+            test_files = []
+            if os.path.isdir(tests_dir):
+                for _, _, fs in os.walk(tests_dir):
+                    test_files.extend(f for f in fs if f.endswith("Tests.swift"))
+            if not test_files:
+                fail(f"Module '{name}' is missing unit tests under {cfg['path']}/Tests/*Tests.swift.")
+
+    # 5. Also run DFS cycle detection on actual observed Swift imports (belt-and-suspenders).
+    obs_color = {node: WHITE for node in actual_edges}
+    obs_stack: list[str] = []
+
+    def obs_dfs(node: str) -> None:
+        obs_color[node] = GRAY
+        obs_stack.append(node)
+        for nxt in sorted(actual_edges.get(node, set())):
+            if obs_color[nxt] == GRAY:
+                idx = obs_stack.index(nxt)
+                fail("Circular Swift import graph detected: " + " -> ".join(obs_stack[idx:] + [nxt]))
+            elif obs_color[nxt] == WHITE:
+                obs_dfs(nxt)
+        obs_stack.pop()
+        obs_color[node] = BLACK
+
+    for node in sorted(actual_edges):
+        if obs_color[node] == WHITE:
+            obs_dfs(node)
+
+    return errors, len(modules)
+
+
+def run_self_tests() -> None:
+    # 1. Lexer & token checks for comments, multiline/raw strings, interpolation, backticks, and imports.
+    clean_strings = '''
+import SwiftUI
+// MacBridgeCoach TrainingView
+/* nested /* MacBridgeTransport struct TrainingView {} */ comment */
+let plain = "MacBridgeCoach struct TrainingView {}"
+let raw = #"quote " /* MacBridgeTransport struct DailyCoachView {}"#
+let multi = """
+" /*
+MacBridgeService
+struct CalendarPlanView {}
+"""
+let rawMulti = #"""
+""" /*
+MacBridgePairing
+struct BYOKView {}
+"""#
+'''
+    toks_clean = tokenize_swift(clean_strings)
+    assert extract_imports(toks_clean) == [("SwiftUI", 2)], f"unexpected imports: {extract_imports(toks_clean)}"
+    assert check_ios_adr0012_tokens("Clean.swift", toks_clean) == [], (
+        f"false positive on strings/comments: {check_ios_adr0012_tokens('Clean.swift', toks_clean)}"
+    )
+
+    # 2. Retired view declarations across comments, newlines, backticks, and after raw/multiline strings.
+    retired_cases = [
+        ("inline_comment", "struct/**/TrainingView {}"),
+        ("newline", "struct\nTrainingView {}"),
+        ("backtick", "struct `TrainingView` {}"),
+        ("after_raw_string", 'let s = #"quote " /*"#\nstruct DailyCoachView {}'),
+        ("after_multiline_string", 'let m = """\n" /*\n"""\nclass CalendarPlanView {}'),
+        ("typealias", "typealias `BYOKView` = Int"),
+    ]
+    for label, src in retired_cases:
+        issues = check_ios_adr0012_tokens(f"{label}.swift", tokenize_swift(src))
+        assert len(issues) == 1 and "retired pre-ADR-0012 view type" in issues[0], (
+            f"failed to catch retired view case '{label}': {issues}"
+        )
+
+    # 3. Non-BYOK MacBridge symbols in code and string interpolation (including MacBridgeTransport).
+    macbridge_cases = [
+        ("transport", "let t: MacBridgeTransport? = nil"),
+        ("backtick_symbol", "let x = `MacBridgeCoach`.self"),
+        ("interpolation", 'let msg = "\\(MacBridgeTransport.self)"'),
+        ("raw_interpolation", 'let msg = #"prefix \\#(MacBridgeService.self) suffix"#'),
+        ("multiline_interpolation", 'let msg = """\n\\(MacBridgePairing.self)\n"""'),
+    ]
+    for label, src in macbridge_cases:
+        issues = check_ios_adr0012_tokens(f"{label}.swift", tokenize_swift(src))
+        assert len(issues) == 1 and "MacBridge" in issues[0], (
+            f"failed to catch MacBridge case '{label}': {issues}"
+        )
+
+    # 4. Comment-prefixed, newline, backticked, and submodule-kind FoundationModels imports.
+    import_cases = [
+        ("block_comment", "/* comment */ import FoundationModels"),
+        ("newline", "import\nFoundationModels"),
+        ("backtick", "import `FoundationModels`"),
+        ("subkind", "import struct FoundationModels.LanguageModelSession"),
+    ]
+    for label, src in import_cases:
+        found = [m for m, _ in extract_imports(tokenize_swift(src))]
+        assert "FoundationModels" in found, f"failed to extract import in '{label}': {found}"
+
+    # 5. End-to-end temporary repo check covering project.yml extra iOS target sources (RestTimerShared).
+    with tempfile.TemporaryDirectory() as td:
+        os.makedirs(os.path.join(td, "Apps", "BioCoachIOS", "Sources"))
+        os.makedirs(os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared"))
+        with open(os.path.join(td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "layers": [{"rank": 4, "name": "apps"}],
+                    "modules": {
+                        "BioCoachIOS": {
+                            "path": "Apps/BioCoachIOS",
+                            "layer": "apps",
+                            "allowedInternalDeps": [],
+                            "allowedExternalImports": ["Foundation", "SwiftUI"],
+                            "requiresUnitTests": False,
+                        }
+                    },
+                },
+                fh,
+            )
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Apps/BioCoachIOS/RestTimerShared\n"
+            )
+        with open(os.path.join(td, "Apps", "BioCoachIOS", "Sources", "App.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import SwiftUI\nstruct CleanApp {}\n")
+        with open(
+            os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared", "BadShared.swift"),
+            "w",
+            encoding="utf-8",
+        ) as fh:
+            fh.write(
+                "/* sneaky */ import FoundationModels\n"
+                "struct/**/TrainingView {}\n"
+                "let transport: MacBridgeTransport? = nil\n"
+            )
+        errs, _ = check_repository(td, check_git_tracked=False)
+        joined = "\n".join(errs)
+        assert "FoundationModels" in joined, f"missing FoundationModels error in RestTimerShared: {errs}"
+        assert "TrainingView" in joined, f"missing TrainingView error in RestTimerShared: {errs}"
+        assert "MacBridgeTransport" in joined, f"missing MacBridgeTransport error in RestTimerShared: {errs}"
+
+    print("Architecture linter self-tests passed (5/5 suites).")
+
+
+if cli_args == ["--verify"]:
+    run_self_tests()
+    sys.exit(0)
+elif cli_args:
+    sys.stderr.write(f"Unknown arguments: {' '.join(cli_args)} (expected none or --verify)\n")
+    sys.exit(2)
+
+errors, module_count = check_repository(repo_root, check_git_tracked=True)
 if errors:
     for err in errors:
         sys.stderr.write(f"ARCH ERROR: {err}\n")
     sys.stderr.write(f"Architecture check failed with {len(errors)} violation(s).\n")
     sys.exit(1)
 
-print(f"Architecture and monorepo DAG verified ({len(modules)} modules, 0 cycles, 0 violations).")
+print(f"Architecture and monorepo DAG verified ({module_count} modules, 0 cycles, 0 violations).")
 PY

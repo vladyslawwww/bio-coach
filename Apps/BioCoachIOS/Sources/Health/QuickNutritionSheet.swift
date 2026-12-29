@@ -10,10 +10,18 @@ struct QuickNutritionSheet: View {
     @State private var protein = ""
     @State private var carbs = ""
     @State private var fat = ""
+    @State private var saveError: String?
 
     var body: some View {
         NavigationStack {
             Form {
+                if let saveError {
+                    Section {
+                        Text(saveError)
+                            .font(.caption)
+                            .foregroundStyle(BioColor.physique)
+                    }
+                }
                 Section("Today's Intake (Manual Fallback)") {
                     BioDecimalInputRow(label: "Calories (kcal)", placeholder: "e.g. 2350", text: $calories)
                     BioDecimalInputRow(label: "Protein (g)", placeholder: "e.g. 165", text: $protein)
@@ -39,9 +47,13 @@ struct QuickNutritionSheet: View {
                         health.draft.carbsText = carbs
                         health.draft.fatText = fat
                         Task {
-                            await health.saveCheckIn()
-                            onSaved("Nutrition saved.")
-                            dismiss()
+                            if await health.saveCheckIn() {
+                                saveError = nil
+                                onSaved("Nutrition saved.")
+                                dismiss()
+                            } else {
+                                saveError = "Could not save nutrition. Please try again."
+                            }
                         }
                     }
                 }

@@ -88,7 +88,6 @@ struct MainTabsView: View {
             .tag(2)
         }
         .tint(BioColor.strength)
-        .environment(\.bioSensorySafe, sensorySafeMode)
         .sheet(item: $analyticsSheetLens) { lens in
             AnalyticsExplorerView(
                 initialLens: lens,
@@ -101,7 +100,9 @@ struct MainTabsView: View {
                     selectedTab = 1
                 }
             )
+            .environment(\.bioSensorySafe, sensorySafeMode)
         }
+        .environment(\.bioSensorySafe, sensorySafeMode)
         .task {
             await fitNotes.loadRoutines()
             do {

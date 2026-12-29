@@ -2,6 +2,11 @@ import BioCoachDomain
 import BioCoachPersistence
 import Foundation
 
+struct QuickSupplementUndoSnapshot: Codable, Equatable, Sendable {
+    let logID: UUID
+    let createdScheduleID: UUID
+}
+
 extension BioCoachAppToolExecutor {
     func undoWellnessOrMeasurementDelete(kind: String, id: UUID) async -> Bool? {
         switch kind {
@@ -31,6 +36,7 @@ extension BioCoachAppToolExecutor {
         case "restore_caffeine_policy": await undoRestoreCaffeinePolicy(base64: value)
         case "restore_stack_item": await undoRestoreStackItem(base64: value)
         case "delete_supplement_logs": await undoDeleteSupplementLogs(base64: value)
+        case "undo_quick_supplement": await undoQuickSupplement(base64: value)
         case "restore_deleted_exercise": await undoRestoreDeletedExercise(base64: value)
         default: nil
         }
@@ -64,6 +70,16 @@ extension BioCoachAppToolExecutor {
             allRemoved = allRemoved && removed
         }
         return allRemoved
+    }
+
+    private func undoQuickSupplement(base64: String) async -> Bool {
+        guard let snap: QuickSupplementUndoSnapshot = decodeUndoPayload(base64: base64) else { return false }
+        var ok = true
+        if let log = wellness.snapshot.supplementLogs.first(where: { $0.id == snap.logID }) {
+            ok = await wellness.deleteSupplementLog(log) && ok
+        }
+        let removedSchedule = await wellness.deleteSupplementStackItem(id: snap.createdScheduleID)
+        return ok && removedSchedule
     }
 
     private func undoRestoreDeletedExercise(base64: String) async -> Bool {

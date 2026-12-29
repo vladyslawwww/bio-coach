@@ -19,11 +19,10 @@
   { "name": "area:domain", "color": "c2e0c6", "description": "Packages/BioCoachDomain" },
   { "name": "area:analytics", "color": "c2e0c6", "description": "Packages/BioCoachAnalytics (scores, ROI, correlations)" },
   { "name": "area:sync", "color": "c2e0c6", "description": "Packages/BioCoachSync (HealthKit, Fitatu, deduplication)" },
-  { "name": "area:coach-ai", "color": "c2e0c6", "description": "Packages/BioCoachCoach (BYO-Sub, BYOK, privacy)" },
+  { "name": "area:coach-ai", "color": "c2e0c6", "description": "Packages/BioCoachCoach (BYOK, privacy)" },
   { "name": "area:persistence", "color": "c2e0c6", "description": "Packages/BioCoachPersistence (SwiftData, CloudKit)" },
   { "name": "area:ios", "color": "bfdadc", "description": "Apps/BioCoachIOS (iPhone SwiftUI, Live Activities, Widgets)" },
   { "name": "area:watch", "color": "bfdadc", "description": "Apps/BioCoachWatch (watchOS companion)" },
-  { "name": "area:mac-bridge", "color": "bfdadc", "description": "Apps/BioCoachMacBridge (macOS CLI subscription bridge)" },
 
   { "name": "size:xs", "color": "ededed", "description": "<= 100 LOC, ideal for small/fast models" },
   { "name": "size:s", "color": "d4d4d4", "description": "100-300 LOC, single focused session" },

@@ -27,21 +27,11 @@ struct FitNotesRoutineEditorSheet: View {
                         .textInputAutocapitalization(.words)
                 }
                 Section("Exercises (\(exercises.count))") {
-                    ForEach(exercises) { item in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.exerciseName).font(.subheadline.weight(.semibold))
-                                let summary = "\(item.defaultSets) sets × \(item.defaultReps) reps"
-                                Text("\(summary) · \(item.restSeconds)s rest")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                        }
+                    ForEach($exercises) { $item in
+                        FitNotesRoutineTargetEditor(item: $item)
                     }
-                    .onDelete { offsets in
-                        exercises.remove(atOffsets: offsets)
-                    }
+                    .onDelete { exercises.remove(atOffsets: $0) }
+                    .onMove { exercises.move(fromOffsets: $0, toOffset: $1) }
                     Button { showCatalogPicker = true } label: {
                         Label("Add from Exercise Catalog", systemImage: "plus.circle.fill")
                     }
@@ -61,6 +51,9 @@ struct FitNotesRoutineEditorSheet: View {
             .navigationTitle(existing == nil ? "New Routine" : "Edit Routine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .secondaryAction) {
+                    EditButton()
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }

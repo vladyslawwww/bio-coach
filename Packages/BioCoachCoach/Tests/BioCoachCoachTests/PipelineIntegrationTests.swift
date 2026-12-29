@@ -8,7 +8,7 @@ import Foundation
 import Testing
 
 private struct StubCoachProvider: CoachProviderProtocol {
-    let backendKind: CoachBackendKind = .macCompanionBridge
+    let backendKind: CoachBackendKind = .byokAnthropic
     let dataCategories: Set<CoachDataCategory> = [.scoreBands]
 
     func generateDailyBrief(request: CoachingBriefRequest) async throws -> CoachingBriefResponse {

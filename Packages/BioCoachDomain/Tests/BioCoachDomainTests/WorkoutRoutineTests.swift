@@ -6,6 +6,26 @@ import Testing
 struct WorkoutRoutineTests {
     private let fixedDate = Date(timeIntervalSince1970: 1_765_000_000)
 
+    @Test("Routine upgrades retain fixed-target backups and round-trip new plan targets")
+    func planTargetCompatibility() throws {
+        let current = WorkoutRoutineExercise(
+            exerciseName: "Bench Press",
+            defaultReps: 8,
+            maximumReps: 12,
+            targetRIR: 2
+        )
+        let encoded = try JSONEncoder().encode(current)
+        #expect(try JSONDecoder().decode(WorkoutRoutineExercise.self, from: encoded) == current)
+        var legacy = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        legacy.removeValue(forKey: "maximumReps")
+        legacy.removeValue(forKey: "targetRIR")
+        let data = try JSONSerialization.data(withJSONObject: legacy)
+        let restored = try JSONDecoder().decode(WorkoutRoutineExercise.self, from: data)
+        #expect(restored.defaultReps == 8)
+        #expect(restored.maximumReps == nil)
+        #expect(restored.targetRIR == nil)
+    }
+
     @Test("Builds a routine from a logged workout preserving unique order and ignoring warmups for defaults")
     func buildRoutineFromSession() throws {
         let sets = try [

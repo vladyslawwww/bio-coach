@@ -99,16 +99,19 @@ extension WellnessRoutineStore {
         source: CaffeineSource,
         customSourceLabel: String? = nil,
         loggedAt: Date = Date(),
-        notes: String? = nil
+        notes: String? = nil,
+        servingMillilitres: Int? = nil
     ) async -> CaffeineIntakeLog? {
         do {
-            let log = try await repository.logCaffeine(
+            let log = try CaffeineIntakeLog(
                 milligrams: milligrams,
                 source: source,
                 customSourceLabel: customSourceLabel,
                 loggedAt: loggedAt,
-                notes: notes
+                notes: notes,
+                servingMillilitres: servingMillilitres
             )
+            try await repository.restoreCaffeineLog(log)
             await refresh()
             status = "Logged \(log.milligrams) mg \(log.displaySourceName)."
             return log

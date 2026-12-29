@@ -22,7 +22,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
 
 4. **Local-First Storage & BYOK-Only AI Harness (ADR-0012)**
    - Local-first persistence on device with full offline support: every training, routine, PR, chart, and health screen works **100% offline without an API key**.
-   - **BYOK-Only AI Harness:** User-supplied API keys (OpenAI, Anthropic, Gemini) stored exclusively in Keychain. No on-device Apple Foundation Models, MacBridge, or other local model runtimes in iOS.
+   - **BYOK-Only AI Harness:** User-supplied API keys (OpenAI, Anthropic, Gemini) stored exclusively in Keychain. No local AI model runtimes or subscription bridges. See [ADR-0013](docs/decisions/ADR-0013-retire-mac-bridge.md).
    - The AI chat harness remembers conversation history and user progress, reads all app data, and can modify everything in the app that the user can modify via structured tools with safe persistence and undo.
    - Apple HealthKit integration requests health, nutrition, workout, sleep, heart, and body-measurement types with user consent and deterministic write-back deduplication.
 
@@ -33,4 +33,4 @@ This file defines strict product boundaries. Agents and contributors must judge 
 - **No scraping or reverse-engineering Fitatu private APIs** (violates ToS and breaks silently; use HealthKit two-way sync + manual/CSV import).
 - **No medical diagnosis or prescription claims** (Bio-Coach is a personal performance and habit coach, never a clinical diagnostic tool).
 - **No Android or Web client in this repository** (Apple ecosystem native only).
-- **No subscription paywall or SaaS billing server** (open-source personal + community project; BYO-Sub).
+- **No subscription paywall or SaaS billing server** (open-source personal + community project; BYOK).

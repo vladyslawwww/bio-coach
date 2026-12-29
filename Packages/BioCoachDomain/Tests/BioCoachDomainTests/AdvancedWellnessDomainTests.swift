@@ -69,16 +69,16 @@ struct AdvancedWellnessDomainTests {
         #expect(mood.tags == ["Sore", "Great Sleep"])
     }
 
-    @Test("WellnessRoutineSnapshot merges legacy active schedule and multi-supplement stack sorted by slot")
-    func mergedSupplementStackSorting() throws {
-        let evening = try SupplementSchedule(
-            name: "Magnesium",
-            amount: "400",
+    @Test("Supplement stack sorting breaks equal slot and minute ties by normalized name")
+    func supplementSortTiesByName() throws {
+        let first = try SupplementSchedule(
+            name: "Zinc",
+            amount: "10",
             unit: "mg",
-            scheduledMinuteOfDay: 1290,
-            timingSlot: .evening
+            scheduledMinuteOfDay: 480,
+            timingSlot: .morning
         )
-        let morning = try SupplementSchedule(
+        let second = try SupplementSchedule(
             name: "Creatine",
             amount: "5",
             unit: "g",
@@ -86,11 +86,53 @@ struct AdvancedWellnessDomainTests {
             timingSlot: .morning
         )
         let snapshot = WellnessRoutineSnapshot(
+            activeSupplementSchedule: first,
+            supplementStack: [first, second]
+        )
+        #expect(snapshot.allSupplements.map(\.name) == ["Creatine", "Zinc"])
+    }
+
+    @Test("WellnessRoutineSnapshot merges legacy active schedule and multi-supplement stack sorted by slot")
+    func mergedSupplementStackSorting() throws {
+        let evening = try SupplementSchedule(
+            name: "Creatine",
+            amount: "400",
+            unit: "mg",
+            scheduledMinuteOfDay: 540,
+            timingSlot: .evening
+        )
+        let morning = try SupplementSchedule(
+            name: "Zinc",
+            amount: "5",
+            unit: "g",
+            scheduledMinuteOfDay: 540,
+            timingSlot: .morning
+        )
+        let snapshot = WellnessRoutineSnapshot(
             activeSupplementSchedule: evening,
             supplementStack: [morning]
         )
-        #expect(snapshot.allSupplements.map(\.name) == ["Creatine", "Magnesium"])
+        #expect(snapshot.allSupplements.map(\.name) == ["Zinc", "Creatine"])
         #expect(BodyMeasurementKind.bodyFatPercent.unit == "%")
+    }
+
+    @Test("AC-2: V60 retains serving volume alongside an adjusted caffeine amount")
+    func v60ServingRetainsVolumeAndBrewRatio() throws {
+        let serving = try #require(V60Serving(millilitres: 300))
+        #expect(serving.coffeeGrams == 18)
+        #expect(serving.estimatedCaffeineMilligrams == 135)
+        #expect(V60Serving(millilitres: 0) == nil)
+
+        let log = try CaffeineIntakeLog(
+            milligrams: 120,
+            source: .v60Filter,
+            loggedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            servingMillilitres: serving.millilitres
+        )
+        let data = try JSONEncoder().encode(log)
+        let reopened = try JSONDecoder().decode(CaffeineIntakeLog.self, from: data)
+        #expect(reopened.servingMillilitres == 300)
+        #expect(reopened.milligrams == 120)
     }
 
     @Test("Bottle-based water goal and caffeine exponential half-life decay work deterministically")

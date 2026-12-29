@@ -7,6 +7,13 @@ extension BioCoachAppToolExecutor {
     func readDeepAnalytics(args: [String: BYOKJSONValue]) -> BYOKToolExecutionOutcome {
         let lens = args["lens"]?.stringValue.flatMap(AnalyticsLens.init(rawValue:)) ?? .training
         let range = args["range"]?.stringValue.flatMap(AnalyticsTimeRange.init(rawValue:)) ?? .month
+        let muscle = requestedMuscle(named: args["muscle"]?.stringValue)
+        if lens == .training, args["muscle"] != nil, muscle == nil {
+            return errorOutcome(
+                tool: "get_deep_analytics",
+                message: "Choose a recognized training muscle group."
+            )
+        }
         let report = HistoricalAnalytics3DEngine.buildReport(
             lens: lens,
             range: range,
@@ -15,7 +22,9 @@ extension BioCoachAppToolExecutor {
                 healthSnapshots: health.snapshots,
                 wellnessSnapshot: wellness.snapshot,
                 measurements: measurements.snapshot,
-                referenceDate: Date()
+                referenceDate: lens == .training ? Date() : health.now(),
+                calendar: health.calendar,
+                trainingMuscle: muscle
             )
         )
         let kpis: [BYOKJSONValue] = report.kpis.map {
@@ -28,6 +37,7 @@ extension BioCoachAppToolExecutor {
         return BYOKToolExecutionOutcome(
             output: .object([
                 "lens": .string(lens.rawValue),
+                "muscle": muscle.map { .string($0.displayName) } ?? .null,
                 "range": .string(range.shortLabel),
                 "insight": .string(report.summaryInsight),
                 "kpis": .array(kpis),
@@ -39,5 +49,13 @@ extension BioCoachAppToolExecutor {
                 detail: report.summaryInsight
             )
         )
+    }
+
+    private func requestedMuscle(named name: String?) -> MuscleGroup? {
+        guard let name else { return nil }
+        return MuscleGroup.allCases.first {
+            $0.rawValue.caseInsensitiveCompare(name) == .orderedSame
+                || $0.displayName.caseInsensitiveCompare(name) == .orderedSame
+        }
     }
 }

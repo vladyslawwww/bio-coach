@@ -47,14 +47,28 @@ extension BioCoachAppToolExecutor {
 
     private func toolLogCaffeine(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
         let source = args["source"]?.stringValue.flatMap(CaffeineSource.init(rawValue:)) ?? .dripCoffee
-        let mg = max(1, min(args["milligrams"]?.intValue ?? source.defaultMilligrams, 1200))
+        let volume = args["serving_ml"]?.intValue
+            ?? (source == .v60Filter ? V60Serving.defaultMillilitres : nil)
+        let serving = volume.flatMap(V60Serving.init(millilitres:))
+        if
+            (volume != nil && serving == nil) ||
+            (args["serving_ml"] != nil && args["serving_ml"]?.intValue == nil)
+        {
+            return errorOutcome(
+                tool: "log_caffeine",
+                message: "serving_ml must be a whole number from 1 to 2000"
+            )
+        }
+        let estimate = source == .v60Filter ? serving?.estimatedCaffeineMilligrams : nil
+        let mg = max(1, min(args["milligrams"]?.intValue ?? estimate ?? source.defaultMilligrams, 1200))
         let timestamp = parseCaffeineTimestamp(args["logged_at"]?.stringValue) ?? Date()
         guard let log = await wellness.logCaffeine(
             milligrams: mg,
             source: source,
             customSourceLabel: args["custom_source"]?.stringValue,
             loggedAt: timestamp,
-            notes: args["notes"]?.stringValue
+            notes: args["notes"]?.stringValue,
+            servingMillilitres: serving?.millilitres
         ) else {
             return errorOutcome(tool: "log_caffeine", message: "Could not log caffeine")
         }
@@ -63,6 +77,7 @@ extension BioCoachAppToolExecutor {
                 "ok": .bool(true),
                 "id": .string(log.id.uuidString),
                 "mg": .number(Double(log.milligrams)),
+                "serving_ml": log.servingMillilitres.map { .number(Double($0)) } ?? .null,
                 "estimated_bedtime_mg": .number(Double(wellness.estimatedBedtimeCaffeineMg())),
             ]),
             actionRecord: CoachToolActionRecord(

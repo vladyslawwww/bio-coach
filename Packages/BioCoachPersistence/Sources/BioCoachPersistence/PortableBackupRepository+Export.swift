@@ -1,3 +1,4 @@
+import BioCoachDomain
 public import Foundation
 
 public extension PortableBackupRepository {
@@ -18,6 +19,16 @@ public extension PortableBackupRepository {
         var records: [PortableBackup.Record] = []
         let timestamp = Date(timeIntervalSince1970: 0)
         try await appendProfileAndSettings(to: &records, at: timestamp)
+        let goals = try await progressGoals.load()
+        if goals != ProgressGoals() {
+            try records.append(record(
+                "progress-goals",
+                .settings,
+                revision: 0,
+                updatedAt: timestamp,
+                payload: goals
+            ))
+        }
         try await appendTrainingRecords(
             to: &records,
             at: timestamp,

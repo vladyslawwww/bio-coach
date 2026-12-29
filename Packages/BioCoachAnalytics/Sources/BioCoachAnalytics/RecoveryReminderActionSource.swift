@@ -145,8 +145,7 @@ public struct RecoveryReminderActionSource: Sendable {
             guard
                 !input.evidence.skippedActionIDs.contains(actionID),
                 !matchedPlanIDs.contains(plan.id),
-                !closedPlanIDs.contains(plan.id),
-                !hasWorkout(for: plan, in: workouts) else { continue }
+                !closedPlanIDs.contains(plan.id) else { continue }
             let busy = plans.filter { $0.id != plan.id }.map {
                 DateInterval(start: $0.startDate, end: $0.endDate)
             }
@@ -175,9 +174,5 @@ public struct RecoveryReminderActionSource: Sendable {
     ) -> Bool {
         (plan.activityKind == .gym || plan.activityKind == .minimumViableSession) &&
             plan.endDate <= now && calendar.isDate(plan.endDate, inSameDayAs: now)
-    }
-
-    private func hasWorkout(for plan: PlannedActivityBlock, in workouts: [WorkoutSession]) -> Bool {
-        workouts.contains { $0.startedAt >= plan.startDate && $0.startedAt < plan.endDate }
     }
 }

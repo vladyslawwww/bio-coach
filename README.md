@@ -85,7 +85,7 @@ Built local-first in Swift 6 for busy, ADHD, and AuDHD brains with zero cloud lo
 | Channel | Tag | What you get |
 | --- | --- | --- |
 | **Stable** | [`latest` / `stable`](https://github.com/vladyslawwww/bio-coach/releases/latest) | SemVer releases (`v0.1.0+`) promoted from soaked `develop` to `main` after full verification pyramid, `SHA256SUMS` checksum manifest, and release app archives |
-| **Experimental** | [`experimental`](https://github.com/vladyslawwww/bio-coach/releases?q=exp&expanded=true) | Nightly prereleases (`vX.Y.Z-exp.YYYYMMDDHHMM`) from `develop` with iOS Simulator and macOS Mac Bridge archives + `SHA256SUMS` |
+| **Experimental** | [`experimental`](https://github.com/vladyslawwww/bio-coach/releases?q=exp&expanded=true) | Nightly prereleases (`vX.Y.Z-exp.YYYYMMDDHHMM`) from `develop` with an iOS Simulator archive + `SHA256SUMS` |
 
 Verify any downloaded release archive before running:
 
@@ -94,7 +94,6 @@ shasum -a 256 -c SHA256SUMS
 ```
 
 - **iPhone Simulator (Apple silicon):** Unzip `BioCoachIOS-simulator-arm64.zip` and drag `BioCoachIOS.app` onto a booted iPhone Simulator.
-- **Mac Bridge:** Unzip `BioCoachMacBridge-arm64.zip` on macOS 15+ (Apple silicon) or run `BioCoachMacBridgeApp` from Xcode.
 - **Physical iPhone &amp; Apple Watch:** Follow the signing guide in [docs/getting-started.md](docs/getting-started.md#install-an-experimental-build).
 
 ## Architecture
@@ -107,7 +106,7 @@ flowchart LR
     Sync --> Persist["BioCoachPersistence (On-device SwiftData)"]
     Persist --> Analytics["BioCoachAnalytics (5 Pillars + Hypertrophy + Causality)"]
     Analytics --> Coach["BioCoachCoach (BYOK AI Harness + Tool Calling + Keychain)"]
-    Analytics --> Apps["BioCoachIOS / BioCoachWatch / BioCoachMacBridge"]
+    Analytics --> Apps["BioCoachIOS / BioCoachWatch"]
     Coach --> Apps
 ```
 

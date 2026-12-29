@@ -7,35 +7,11 @@ import SwiftUI
 struct MeasurementEntryDraft {
     let id: UUID
     let date: Date
-    let weight: Double?
-    let bodyFatPercent: Double?
-    let waist: Double?
-    let hip: Double?
+    let values: [BodyMeasurementKind: Double]
     let appleHealthWeight: BodyMassSample?
     let photoIDs: [UUID]
     let skippedPhoto: Bool
-
-    init(
-        id: UUID,
-        date: Date,
-        weight: Double?,
-        bodyFatPercent: Double? = nil,
-        waist: Double?,
-        hip: Double?,
-        appleHealthWeight: BodyMassSample?,
-        photoIDs: [UUID],
-        skippedPhoto: Bool
-    ) {
-        self.id = id
-        self.date = date
-        self.weight = weight
-        self.bodyFatPercent = bodyFatPercent
-        self.waist = waist
-        self.hip = hip
-        self.appleHealthWeight = appleHealthWeight
-        self.photoIDs = photoIDs
-        self.skippedPhoto = skippedPhoto
-    }
+    var tapeMethod: BodyFatTapeMethod?
 }
 
 @MainActor

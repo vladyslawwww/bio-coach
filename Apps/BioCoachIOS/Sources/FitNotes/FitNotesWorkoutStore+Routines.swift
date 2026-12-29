@@ -41,15 +41,18 @@ extension FitNotesWorkoutStore {
             calendar: calendar
         )
         let sets = daySessions.flatMap(\.sets)
-        let routine: WorkoutRoutine
-        if !sets.isEmpty {
-            let combined = WorkoutSession(startedAt: selectedDate, durationMinutes: 30, sets: sets)
-            routine = WorkoutRoutine.from(session: combined, name: name, updatedAt: Date())
-        } else {
-            let queued = queuedByDay[dayKey(for: selectedDate)] ?? []
-            guard !queued.isEmpty else { return }
-            routine = WorkoutRoutine(name: name, exercises: queued, updatedAt: Date())
+        let queued = queuedByDay[dayKey(for: selectedDate)] ?? []
+        let queuedKeys = Set(queued.map {
+            FitNotesDayGrouper.normalizedKey(name: $0.exerciseName, id: $0.exerciseID)
+        })
+        let combined = WorkoutSession(startedAt: selectedDate, durationMinutes: 30, sets: sets)
+        let now = Date()
+        let derived = WorkoutRoutine.from(session: combined, name: name, updatedAt: now)
+        let exercises = queued + derived.exercises.filter {
+            !queuedKeys.contains(FitNotesDayGrouper.normalizedKey(name: $0.exerciseName, id: $0.exerciseID))
         }
+        guard !exercises.isEmpty else { return }
+        let routine = WorkoutRoutine(name: name, exercises: exercises, updatedAt: now)
         await saveRoutine(routine)
         statusNotice = "Saved routine \"\(routine.name)\""
     }

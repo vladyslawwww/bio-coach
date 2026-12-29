@@ -61,7 +61,7 @@ enum Bio3DSceneBuilder {
         }
     }
 
-    private static func addStudioLights(to scene: SCNScene, isDark: Bool) {
+    static func addStudioLights(to scene: SCNScene, isDark: Bool) {
         let keyLight = SCNLight()
         keyLight.type = .directional
         keyLight.intensity = isDark ? 1250 : 1050

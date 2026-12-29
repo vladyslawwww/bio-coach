@@ -9,8 +9,10 @@ struct MinimalHealthView: View {
     @Bindable var health: HealthStore
     @Bindable var wellness: WellnessRoutineStore
     @Bindable var measurements: MeasurementCheckInStore
+    let goals: ProgressGoalStore
     @Binding var sensorySafeMode: Bool
     let onOpenAnalytics: (AnalyticsLens) -> Void
+    let onOpenMilestones: () -> Void
 
     @Environment(\.colorScheme) var colorScheme
     @State var mood: Int = 3
@@ -31,7 +33,7 @@ struct MinimalHealthView: View {
 
     private var latestWeightTrend: WeightTrendPoint? {
         HistoricalAnalytics3DEngine.computeWeightTrend(
-            readings: measurements.snapshot.selectedTrend(for: .weight)
+            readings: measurements.snapshot.dailyWeighIns(through: health.now(), calendar: health.calendar)
         ).last
     }
 
@@ -72,6 +74,9 @@ struct MinimalHealthView: View {
                     .accessibilityLabel("Open 3D Analytics")
                     .accessibilityIdentifier(AccessibilityID.healthAnalyticsButton)
 
+                    Button(action: onOpenMilestones) {
+                        Label("Progress & Awards", systemImage: "trophy")
+                    }
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape")
                     }
@@ -90,7 +95,11 @@ struct MinimalHealthView: View {
                 }
             }
             .sheet(isPresented: $showSettings) {
-                MinimalHealthSettingsSheet(health: health, sensorySafeMode: $sensorySafeMode)
+                MinimalHealthSettingsSheet(
+                    health: health,
+                    measurements: measurements,
+                    sensorySafeMode: $sensorySafeMode
+                )
             }
             .sheet(isPresented: $showHydrationSheet) {
                 HydrationSheet(wellness: wellness)
@@ -102,7 +111,7 @@ struct MinimalHealthView: View {
                 CaffeineSheet(wellness: wellness)
             }
             .sheet(isPresented: $showBodySheet) {
-                BodyMetricsSheet(measurements: measurements) { message in
+                BodyMetricsSheet(measurements: measurements, health: health, goals: goals) { message in
                     feedbackNotice = message
                 }
             }

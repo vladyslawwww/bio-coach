@@ -13,6 +13,7 @@ public actor PortableBackupRepository {
     let measurements: any MeasurementCheckInStoring
     let progressPhotos: LocalProgressPhotoStore
     let userSettings: PortableUserSettingsStore
+    let progressGoals: ProgressGoalRepository
 
     public init(
         healthSnapshots: any HealthSnapshotRepositoryProtocol,
@@ -25,7 +26,8 @@ public actor PortableBackupRepository {
         wellness: any WellnessRoutineRepositoryProtocol,
         measurements: any MeasurementCheckInStoring,
         progressPhotos: LocalProgressPhotoStore,
-        userSettings: PortableUserSettingsStore = .local
+        userSettings: PortableUserSettingsStore = .local,
+        progressGoals: ProgressGoalRepository = ProgressGoalRepository()
     ) {
         self.healthSnapshots = healthSnapshots
         self.workouts = workouts
@@ -38,6 +40,7 @@ public actor PortableBackupRepository {
         self.measurements = measurements
         self.progressPhotos = progressPhotos
         self.userSettings = userSettings
+        self.progressGoals = progressGoals
     }
 
     public static func local(
@@ -54,7 +57,8 @@ public actor PortableBackupRepository {
             coachPreferences: .local,
             wellness: WellnessRoutineRepository.local,
             measurements: MeasurementCheckInRepository.local,
-            progressPhotos: LocalProgressPhotoStore.local
+            progressPhotos: LocalProgressPhotoStore.local,
+            progressGoals: .local
         )
     }
 }

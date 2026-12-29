@@ -119,6 +119,7 @@ struct BioCoachSyncTests {
 
         #expect(try await source.fetchBodyMass(from: start, to: start + 60) == [sample])
         #expect(try await source.fetchBodyMass(from: start + 31, to: start + 60).isEmpty)
+        #expect(try await source.fetchBodyMass(from: start + 30, to: start + 30) == [sample])
     }
 
     @Test("HealthSnapshotMerger merges heart metrics, manual mood, and nutrition precedence")

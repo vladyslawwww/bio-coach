@@ -1,4 +1,5 @@
 import BioCoachCoach
+import BioCoachDomain
 import Foundation
 
 extension BioCoachToolCatalog {
@@ -73,11 +74,13 @@ extension BioCoachToolCatalog {
             "log_caffeine",
             "Log caffeine intake with milligrams, source, and timestamp.",
             props: [
-                "milligrams": prop("integer", "Caffeine amount in mg"),
+                "milligrams": prop("integer", "Caffeine amount in mg. Omit for a source estimate."),
                 "source": prop(
                     "string",
-                    "espresso, doubleEspresso, dripCoffee, coldBrew, matcha, tea, energyDrink, preWorkout"
+                    "espresso, doubleEspresso, dripCoffee, v60Filter, coldBrew, matcha, tea, "
+                        + "energyDrink, preWorkout, custom"
                 ),
+                "serving_ml": prop("integer", "Serving volume in mL. V60 uses 6 g of coffee per 100 mL."),
                 "custom_source": prop("string", "Custom source label when source is custom"),
                 "logged_at": prop("string", "Optional ISO-8601 timestamp or HH:MM local time"),
                 "notes": prop("string", "Optional short note"),
@@ -107,13 +110,15 @@ extension BioCoachToolCatalog {
         ),
         tool(
             "log_body_weight",
-            "Log body weight (kg), body fat (%), waist (cm), and/or hip (cm).",
-            props: [
-                "weight_kg": prop("number", "Body weight in kg"),
-                "body_fat_percent": prop("number", "Body fat percentage"),
-                "waist_cm": prop("number", "Waist circumference in cm"),
-                "hip_cm": prop("number", "Hip circumference in cm"),
-            ]
+            "Log body composition and circumference. BMI uses weight and height.",
+            props: Dictionary(uniqueKeysWithValues: BodyMeasurementKind.allCases.map { kind in
+                (kind.coachField, prop("number", "\(kind.displayName) in \(kind.unit)"))
+            }).merging([
+                "tape_method": prop(
+                    "string",
+                    "Optional navy_men or navy_women estimate instead of entered body fat"
+                ),
+            ]) { current, _ in current }
         ),
         tool(
             "log_nutrition",

@@ -15,7 +15,8 @@ extension CaffeineSheet {
                         Image(systemName: log.source.systemImage)
                             .foregroundStyle(BioColor.consistency)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(log.milligrams) mg · \(log.displaySourceName)")
+                            Text("\(log.milligrams) mg · \(log.displaySourceName)"
+                                + (log.servingMillilitres.map { " · \($0) mL" } ?? ""))
                                 .font(.subheadline.weight(.semibold))
                             Text(log.loggedAt.formatted(date: .omitted, time: .shortened)
                                 + (log.notes.map { " · \($0)" } ?? ""))

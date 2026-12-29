@@ -1,3 +1,4 @@
+import BioCoachAnalytics
 import BioCoachCoach
 import BioCoachDomain
 import Foundation
@@ -92,34 +93,52 @@ extension BioCoachAppToolExecutor {
     }
 
     func toolLogBodyWeight(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
-        let kg = args["weight_kg"]?.doubleValue.flatMap { ($0 > 20 && $0 < 350) ? $0 : nil }
-        let bf = args["body_fat_percent"]?.doubleValue.flatMap { ($0 > 2 && $0 < 70) ? $0 : nil }
-        let waist = args["waist_cm"]?.doubleValue.flatMap { ($0 > 35 && $0 < 220) ? $0 : nil }
-        let hip = args["hip_cm"]?.doubleValue.flatMap { ($0 > 45 && $0 < 240) ? $0 : nil }
-        guard kg != nil || bf != nil || waist != nil || hip != nil else {
-            return errorOutcome(
-                tool: "log_body_weight",
-                message: "Provide weight_kg, body_fat_percent, waist_cm, or hip_cm"
-            )
+        var values: [BodyMeasurementKind: Double] = [:]
+        for kind in BodyMeasurementKind.allCases {
+            guard let argument = args[kind.coachField] else { continue }
+            guard let value = argument.doubleValue, kind.accepts(value) else {
+                return errorOutcome(tool: "log_body_weight", message: "Invalid \(kind.coachField)")
+            }
+            values[kind] = value
+        }
+        guard !values.isEmpty else {
+            return errorOutcome(tool: "log_body_weight", message: "Provide at least one body measurement")
+        }
+        var method: BodyFatTapeMethod?
+        if let source = args["tape_method"] {
+            var tape = values
+            tape[.height] = tape[.height] ?? measurements.snapshot.selectedTrend(for: .height).last?.value
+            guard
+                let requested = source.stringValue.flatMap(BodyFatTapeMethod.init(rawValue:)),
+                values[.bodyFatPercent] == nil,
+                let estimate = CircumferenceBodyFat.estimate(method: requested, measurements: tape)
+            else {
+                return errorOutcome(
+                    tool: "log_body_weight",
+                    message: "Check the tape formula and measurements."
+                )
+            }
+            values[.bodyFatPercent] = estimate
+            method = requested
         }
         let entry = MeasurementEntryDraft(
             id: UUID(),
-            date: Date(),
-            weight: kg,
-            bodyFatPercent: bf,
-            waist: waist,
-            hip: hip,
+            date: health.now(),
+            values: values,
             appleHealthWeight: nil,
             photoIDs: [],
-            skippedPhoto: true
+            skippedPhoto: true,
+            tapeMethod: method
         )
         guard await measurements.saveCheckIn(entry) else {
             return errorOutcome(tool: "log_body_weight", message: "Could not save body metrics")
         }
-        let summary = kg.map { String(format: "%.1f kg", $0) }
-            ?? bf.map { String(format: "%.1f%% BF", $0) }
-            ?? waist.map { String(format: "%.1f cm waist", $0) }
-            ?? "Body metrics"
+        return bodyMeasurementOutcome(for: entry)
+    }
+
+    private func bodyMeasurementOutcome(for entry: MeasurementEntryDraft) -> BYOKToolExecutionOutcome {
+        let summary = BodyMeasurementKind.allCases.filter { entry.values[$0] != nil }
+            .map(\.displayName).joined(separator: ", ")
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true)]),
             actionRecord: CoachToolActionRecord(

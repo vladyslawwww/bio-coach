@@ -8,6 +8,7 @@ struct FitNotesTrainView: View {
     @ObservedObject var fitNotes: FitNotesWorkoutStore
     let onWorkoutSaved: () -> Void
     let onOpenAnalytics: () -> Void
+    let onOpenMilestones: () -> Void
 
     @State var showAddExercise = false
     @State var showRoutines = false
@@ -127,6 +128,10 @@ struct FitNotesTrainView: View {
                     .foregroundStyle(.secondary)
                 }
             }
+            Button(action: onOpenMilestones) {
+                Label("Progress & Awards", systemImage: "trophy")
+                    .font(.subheadline.weight(.medium))
+            }
             Spacer()
         }
         .padding(.horizontal, BioSpacing.lg)
@@ -178,6 +183,10 @@ struct FitNotesTrainView: View {
                     Label("Save as Routine", systemImage: "square.and.arrow.down")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(BioColor.strength)
+                }
+                .listRowBackground(Color.clear)
+                Button(action: onOpenMilestones) {
+                    Label("Progress & Awards", systemImage: "trophy")
                 }
                 .listRowBackground(Color.clear)
             }

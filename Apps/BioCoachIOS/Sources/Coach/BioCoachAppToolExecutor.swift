@@ -37,6 +37,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let health: HealthStore
     let wellness: WellnessRoutineStore
     let measurements: MeasurementCheckInStore
+    let goals: ProgressGoalStore
     let planRepository: any ActivityPlanStoring
     let memoryRepository: any CoachMemoryRepositoryProtocol
     let styleRepository: any TrainingStyleRepositoryProtocol
@@ -54,6 +55,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         health: HealthStore,
         wellness: WellnessRoutineStore,
         measurements: MeasurementCheckInStore,
+        goals: ProgressGoalStore = ProgressGoalStore(),
         planRepository: any ActivityPlanStoring,
         memoryRepository: any CoachMemoryRepositoryProtocol,
         styleRepository: any TrainingStyleRepositoryProtocol =
@@ -68,6 +70,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         self.health = health
         self.wellness = wellness
         self.measurements = measurements
+        self.goals = goals
         self.planRepository = planRepository
         self.memoryRepository = memoryRepository
         self.styleRepository = styleRepository

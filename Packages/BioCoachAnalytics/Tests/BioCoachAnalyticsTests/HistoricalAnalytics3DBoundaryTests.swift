@@ -1,7 +1,9 @@
-import BioCoachAnalytics
 import BioCoachDomain
 import Foundation
 import Testing
+
+// WHITEBOX: Public reports use fixed positive limits and cannot exercise the zero-limit fallback.
+@testable import BioCoachAnalytics
 
 @Suite("Historical 3D Analytics Boundary & Stability Regressions")
 struct HistoricalAnalytics3DBoundaryTests {
@@ -11,6 +13,12 @@ struct HistoricalAnalytics3DBoundaryTests {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
         return cal
+    }
+
+    @Test("AC-5 A zero sampling limit preserves every historical point in order")
+    func zeroSamplingLimit() {
+        let points = [6, 2, 6, 3]
+        #expect(HistoricalAnalytics3DEngine.downsample(points, maxCount: 0) == points)
     }
 
     @Test("Future snapshots and future workouts past referenceDate are excluded from historical reports")
@@ -161,6 +169,35 @@ struct HistoricalAnalytics3DBoundaryTests {
         #expect(body.columnLabels.count == 3)
         #expect(body.bars.filter { $0.rowLabel == "Scale Weight" }.map(\.columnIndex) == [0, 2])
         #expect(body.bars.filter { $0.rowLabel == "Hip" }.map(\.columnIndex) == [1, 2])
+    }
+
+    @Test("AC-3: BMI uses only height available by the weigh-in")
+    func bodyMassIndexUsesHistoricallyKnownHeight() throws {
+        let cal = try Self.utcCalendar()
+        let first = Self.fixedNow.addingTimeInterval(-172_800)
+        let later = Self.fixedNow.addingTimeInterval(-86400)
+        let checkIns = try [
+            Self.makeCheckIn(date: first, pairs: [(.weight, 80)]),
+            Self.makeCheckIn(date: later, pairs: [(.height, 200)]),
+            Self.makeCheckIn(
+                date: Self.fixedNow,
+                pairs: [(.weight, 80), (.estimatedMuscleMass, 33), (.biceps, 36)]
+            ),
+        ]
+        let snapshot = MeasurementCheckInSnapshot(checkIns: checkIns)
+        let bmi = HistoricalAnalytics3DEngine.bodyMassIndexTrend(measurements: snapshot, calendar: cal)
+        #expect(bmi.map(\.date) == [Self.fixedNow])
+        #expect(bmi.map(\.primaryValue) == [20])
+        let report = HistoricalAnalytics3DEngine.buildReport(lens: .body, range: .week, input: .init(
+            workouts: [],
+            healthSnapshots: [],
+            wellnessSnapshot: .init(),
+            measurements: snapshot,
+            referenceDate: Self.fixedNow,
+            calendar: cal
+        ))
+        #expect(report.bars.contains { $0.rowLabel == "Est. Muscle Mass" && $0.detail == "33.0 kg" })
+        #expect(report.bars.contains { $0.rowLabel == "Biceps" && $0.detail == "36.0 cm" })
     }
 
     private static func makeCheckIn(

@@ -33,6 +33,6 @@ Mark every surface as handled or explicitly `N/A (reason)`:
 - [ ] **iOS (`Apps/BioCoachIOS`, Apple HIG components, Dynamic Type, Dark Mode, AuDHD <=2-tap):**
 - [ ] **Apple Watch (`Apps/BioCoachWatch`):**
 - [ ] **Sync and deduplication (`BioCoachSync`, HealthKit / Fitatu):**
-- [ ] **BYO-Sub and privacy (`BioCoachCoach`, offline fallback + PII redaction):**
+- [ ] **BYOK and privacy (`BioCoachCoach`, offline fallback + PII redaction):**
 - [ ] **Reverse states (edit / undo / delete):**
 - [ ] **Docs, briefs, and glossary (`docs/briefs/`, `GLOSSARY.md`):**

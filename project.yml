@@ -1,9 +1,4 @@
 name: BioCoach
-schemes:
-  BioCoachMacBridgeApp:
-    build:
-      targets:
-        BioCoachMacBridge: all
 options:
   bundleIdPrefix: dev.biocoach
   deploymentTarget:
@@ -133,23 +128,3 @@ targets:
         product: BioCoachDomain
       - package: BioCoachWorkspace
         product: BioCoachSync
-
-  BioCoachMacBridge:
-    type: application
-    platform: macOS
-    scheme: {}
-    sources:
-      - path: Apps/BioCoachMacBridge/Sources
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.macbridge
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: BioCoach Bridge
-        INFOPLIST_KEY_LSUIElement: YES
-    dependencies:
-      - package: BioCoachWorkspace
-        product: BioCoachDomain
-      - package: BioCoachWorkspace
-        product: BioCoachAnalytics
-      - package: BioCoachWorkspace
-        product: BioCoachCoach

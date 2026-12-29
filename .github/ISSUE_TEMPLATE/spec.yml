@@ -21,7 +21,7 @@ body:
     id: design
     attributes:
       label: Domain, Sync & Privacy Design
-      description: Types (per GLOSSARY.md), HealthKit/Fitatu deduplication, offline behavior, and BYO-Sub privacy boundary.
+      description: Types (per GLOSSARY.md), HealthKit/Fitatu deduplication, offline behavior, and BYOK privacy boundary.
     validations:
       required: true
   - type: textarea

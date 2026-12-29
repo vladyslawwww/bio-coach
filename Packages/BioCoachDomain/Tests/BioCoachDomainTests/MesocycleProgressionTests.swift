@@ -88,6 +88,29 @@ struct MesocycleProgressionTests {
         #expect(MesocycleEngine.advanceWeek(plan: scheduledDeload, adjustments: []).isCompleted)
     }
 
+    @Test("A negative weekly set adjustment reduces the targeted muscle volume")
+    func negativeSetAdjustmentReducesVolume() {
+        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, totalWeeks: 4, createdAt: fixedDate)
+        let chestBefore = plan.days.flatMap(\.slots)
+            .filter { $0.primaryMuscle == .chest }
+            .reduce(0) { $0 + $1.targetSets }
+        let adjustment = MesocycleWeekAdjustment(
+            muscleGroup: .chest,
+            setDelta: -2,
+            recommendsSwap: false,
+            recommendsDeload: false,
+            rationale: "Reduce weekly chest volume."
+        )
+
+        let nextWeek = MesocycleEngine.advanceWeek(plan: plan, adjustments: [adjustment])
+        let chestAfter = nextWeek.days.flatMap(\.slots)
+            .filter { $0.primaryMuscle == .chest }
+            .reduce(0) { $0 + $1.targetSets }
+
+        #expect(chestBefore > MuscleGroup.chest.defaultLandmarks.mv + 2)
+        #expect(chestAfter == chestBefore - 2)
+    }
+
     @Test("FAC-4: Swapping an exercise updates only the target slot")
     func swapExercisePreservesSetsAndRIR() throws {
         let plan = MesocycleEngine.buildPlan(template: .adhdMVS3x, totalWeeks: 4, createdAt: fixedDate)
@@ -124,6 +147,28 @@ struct MesocycleProgressionTests {
         #expect(split.daysPerWeek == 5)
     }
 
+    @Test func earlyDeloadRequiresTwoDeloadVotesAndStillAcceptsOneRepeatedVote() {
+        let adjustments = [
+            MesocycleWeekAdjustment(
+                muscleGroup: .chest,
+                setDelta: 0,
+                recommendsSwap: false,
+                recommendsDeload: true,
+                rationale: "Deload"
+            ),
+            MesocycleWeekAdjustment(
+                muscleGroup: .backLats,
+                setDelta: 0,
+                recommendsSwap: false,
+                recommendsDeload: true,
+                rationale: "Deload"
+            ),
+        ]
+        #expect(MesocycleAutoregulationEngine.shouldTriggerEarlyDeload(adjustments: adjustments))
+        #expect(MesocycleAutoregulationEngine
+            .shouldTriggerEarlyDeload(adjustments: Array(adjustments.prefix(1))))
+    }
+
     @Test("FAC-6: muscles exactly at maintenance cannot displace a muscle below maintenance")
     func mvsDoesNotPrioritizeMetMaintenance() throws {
         let plan = MesocycleEngine.buildPlan(template: .upperLower4x, createdAt: fixedDate)
@@ -154,5 +199,58 @@ struct MesocycleProgressionTests {
         #expect(day1.nextDayIndex == 1)
         #expect(day2.nextDayIndex == 2)
         #expect(wrapped.nextDayIndex == 0)
+    }
+
+    @Test(arguments: [-1, 1])
+    func volumeAdjustmentPrefersFirstSlotWhenBothHaveEqualSets(_ change: Int) {
+        let equalSlots = ["first", "second"].map { id in
+            PlannedExerciseSlot(
+                id: id,
+                exerciseID: "machine_chest_press",
+                exerciseName: "Machine Chest Press",
+                primaryMuscle: .chest,
+                targetSets: 3,
+                minReps: 8,
+                maxReps: 12,
+                targetRIR: 2
+            )
+        }
+        let plan = MesocyclePlan(
+            name: "Equal slots",
+            template: .fullBody3x,
+            days: [MesocycleDay(id: "day", dayIndex: 0, title: "Day", slots: equalSlots)],
+            createdAt: fixedDate
+        )
+        let adjustment = MesocycleWeekAdjustment(
+            muscleGroup: .chest,
+            setDelta: change,
+            recommendsSwap: false,
+            recommendsDeload: false,
+            rationale: "Adjust volume"
+        )
+        let updated = MesocycleEngine.advanceWeek(plan: plan, adjustments: [adjustment])
+        #expect(updated.days.flatMap(\.slots).map(\.targetSets) == [3 + change, 3])
+    }
+
+    @Test func setAdjustmentStopsAtSixAndOneBoundary() {
+        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, totalWeeks: 4, createdAt: fixedDate)
+        let chestSlots = plan.days.flatMap(\.slots).filter { $0.primaryMuscle == .chest }
+        #expect(!chestSlots.isEmpty)
+        #expect(chestSlots.allSatisfy { $0.targetSets >= 1 && $0.targetSets <= 6 })
+        let adjusted = MesocycleEngine.advanceWeek(
+            plan: plan,
+            adjustments: [
+                MesocycleWeekAdjustment(
+                    muscleGroup: .chest,
+                    setDelta: 20,
+                    recommendsSwap: false,
+                    recommendsDeload: false,
+                    rationale: "Large positive adjustment"
+                ),
+            ]
+        )
+        let adjustedChest = adjusted.days.flatMap(\.slots).filter { $0.primaryMuscle == .chest }
+        #expect(adjustedChest.allSatisfy { $0.targetSets <= 6 })
+        #expect(adjustedChest.allSatisfy { $0.targetSets >= 1 })
     }
 }

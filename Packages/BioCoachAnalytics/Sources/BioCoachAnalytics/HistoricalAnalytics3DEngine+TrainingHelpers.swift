@@ -1,18 +1,16 @@
-import BioCoachDomain
-import Foundation
+public import BioCoachDomain
+public import Foundation
 
 extension HistoricalAnalytics3DEngine {
-    static func resolvePrimaryMuscle(for exerciseName: String) -> MuscleGroup {
-        let lower = exerciseName.lowercased()
-        if let exact = ExerciseCatalog.all.first(where: { $0.name.lowercased() == lower }) {
-            return exact.primaryMuscle
-        }
-        if let partial = ExerciseCatalog.all.first(where: {
-            lower.contains($0.name.lowercased()) || $0.name.lowercased().contains(lower)
-        }) {
-            return partial.primaryMuscle
-        }
-        return inferMuscleByKeyword(lower)
+    public struct TrainingSlice: Sendable {
+        public let date: Date
+        public let sets: [ExerciseSetLog]
+    }
+
+    static func primaryMuscle(of set: ExerciseSetLog) -> MuscleGroup? {
+        set.muscleGroup
+            ?? ExerciseCatalog.match(name: set.exerciseName)?.primaryMuscle
+            ?? keywordMuscleMap.first { set.exerciseName.lowercased().contains($0.0) }?.1
     }
 
     private static let keywordMuscleMap: [(String, MuscleGroup)] = [
@@ -25,15 +23,11 @@ extension HistoricalAnalytics3DEngine {
         ("calf", .calves), ("glute", .glutes), ("hip thrust", .glutes),
     ]
 
-    private static func inferMuscleByKeyword(_ lower: String) -> MuscleGroup {
-        keywordMuscleMap.first { lower.contains($0.0) }?.1 ?? .upperBack
-    }
-
-    static func buildTrainingScatter(sessions: [WorkoutSession]) -> [ScatterPoint3D] {
+    static func buildTrainingScatter(sessions: [TrainingSlice]) -> [ScatterPoint3D] {
         let timedSets: [(date: Date, set: ExerciseSetLog)] = sessions
-            .sorted { $0.startedAt < $1.startedAt }
+            .sorted { $0.date < $1.date }
             .flatMap { session in
-                session.sets.filter { !$0.isWarmup && $0.loadKg > 0 }.map { (session.startedAt, $0) }
+                session.sets.filter { $0.loadKg > 0 }.map { (session.date, $0) }
             }
         let sample = downsample(timedSets, maxCount: 36)
         guard
@@ -67,8 +61,8 @@ extension HistoricalAnalytics3DEngine {
         }
     }
 
-    static func buildTrainingKPIs(sessions: [WorkoutSession]) -> [AnalyticsKPI] {
-        let working = sessions.flatMap { $0.sets.filter { !$0.isWarmup } }
+    static func buildTrainingKPIs(sessions: [TrainingSlice]) -> [AnalyticsKPI] {
+        let working = sessions.flatMap(\.sets)
         let tonnage = working.reduce(0.0) { $0 + $1.loadKg * Double($1.reps) }
         let topE1RM = working.map { ($0.exerciseName, $0.estimatedOneRepMaxKg) }.max { $0.1 < $1.1 }
         let avgRIR: String = working.isEmpty
@@ -77,7 +71,7 @@ extension HistoricalAnalytics3DEngine {
         return [
             AnalyticsKPI(
                 id: "train-sets",
-                title: "Hard Sets",
+                title: "Working Sets",
                 value: "\(working.count)",
                 subtitle: "\(sessions.count) sessions",
                 pillarTag: "strength"

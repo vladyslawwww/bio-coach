@@ -26,7 +26,9 @@ extension BioCoachAppToolExecutor {
                 defaultSets: obj["sets"]?.intValue ?? 3,
                 defaultReps: obj["reps"]?.intValue ?? style.repRangeMax,
                 defaultLoadKg: obj["load_kg"]?.doubleValue,
-                restSeconds: obj["rest_seconds"]?.intValue ?? style.defaultRestSeconds
+                restSeconds: obj["rest_seconds"]?.intValue ?? style.defaultRestSeconds,
+                maximumReps: obj["max_reps"]?.intValue,
+                targetRIR: obj["target_rir"]?.intValue
             )
         }
         guard !items.isEmpty else { return errorOutcome(tool: "save_routine", message: "No valid exercises") }

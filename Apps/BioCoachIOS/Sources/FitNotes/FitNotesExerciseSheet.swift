@@ -35,14 +35,14 @@ struct FitNotesExerciseSheet: View {
     @State var editingEntry: FitNotesLoggedEntry?
     @State var showPlates = false
     @State var saveTick = 0
-    @State private var didSeedInputs = false
+    @State var didSeedInputs = false
 
     var loadStepKg: Double {
         let step = ExerciseCatalog.match(name: exerciseName)?.equipment.defaultLoadStepKg ?? 2.5
         return step > 0 ? step : 2.5
     }
 
-    var todayEntries: [FitNotesLoggedEntry] {
+    var exerciseGroup: FitNotesExerciseGroup? {
         fitNotes.dayGroups(for: fitNotes.selectedDate, history: trainingStore.state.history)
             .first { group in
                 if let firstSet = group.entries.first?.loggedSet {
@@ -53,8 +53,11 @@ struct FitNotesExerciseSheet: View {
                     )
                 }
                 return group.exerciseName.lowercased() == exerciseName.lowercased()
-            }?
-            .entries ?? []
+            }
+    }
+
+    var todayEntries: [FitNotesLoggedEntry] {
+        exerciseGroup?.entries ?? []
     }
 
     var lastPriorSession: ExerciseSessionRecord? {
@@ -118,32 +121,19 @@ struct FitNotesExerciseSheet: View {
                 if let prior = lastPriorSession {
                     lastSessionStrip(prior)
                 }
+                if let target = exerciseGroup?.target {
+                    FitNotesSessionTargetCard(
+                        target: target,
+                        today: todayEntries.map(\.loggedSet),
+                        prior: lastPriorSession?.sets ?? [],
+                        loadStepKg: loadStepKg,
+                        onApply: { loadKg = $0 }
+                    )
+                }
                 inputCard
                 todaySetsCard
             }
             .padding(BioSpacing.md)
-        }
-    }
-
-    private func seedInitialInputs() {
-        guard !didSeedInputs else { return }
-        didSeedInputs = true
-        restSeconds = initialRestSeconds ?? fitNotes.trainingStyle.defaultRestSeconds
-        if let lastToday = todayEntries.last?.loggedSet {
-            loadKg = lastToday.loadKg
-            reps = lastToday.reps
-            rir = lastToday.rir
-        } else if
-            let lastPrior = lastPriorSession?.sets.last(where: { !$0.isWarmup })
-            ?? lastPriorSession?.sets.last
-        {
-            loadKg = lastPrior.loadKg
-            reps = lastPrior.reps
-            rir = lastPrior.rir
-        } else {
-            loadKg = initialLoadKg ?? 20
-            reps = initialReps ?? fitNotes.trainingStyle.repRangeMax
-            rir = fitNotes.trainingStyle.preferredRIR
         }
     }
 

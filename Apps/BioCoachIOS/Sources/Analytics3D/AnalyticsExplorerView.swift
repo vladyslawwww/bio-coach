@@ -8,14 +8,17 @@ struct AnalyticsExplorerView: View {
     @Bindable var health: HealthStore
     @Bindable var wellness: WellnessRoutineStore
     @Bindable var measurements: MeasurementCheckInStore
+    let goals: ProgressGoalStore
     let onAskCoach: ((String) -> Void)?
 
     @Environment(\.dismiss) var dismiss
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.bioSensorySafe) var sensorySafe
 
     @State var selectedLens: AnalyticsLens
+    @State var selectedMuscle: MuscleGroup?
     @State var selectedRange: AnalyticsTimeRange = .month
     @State var visualMode: Bio3DVisualMode = .terrain
     @State var inspected: Bio3DInspectedPoint?
@@ -27,6 +30,7 @@ struct AnalyticsExplorerView: View {
         health: HealthStore,
         wellness: WellnessRoutineStore,
         measurements: MeasurementCheckInStore,
+        goals: ProgressGoalStore,
         onAskCoach: ((String) -> Void)? = nil
     ) {
         _selectedLens = State(initialValue: initialLens)
@@ -34,6 +38,7 @@ struct AnalyticsExplorerView: View {
         self.health = health
         self.wellness = wellness
         self.measurements = measurements
+        self.goals = goals
         self.onAskCoach = onAskCoach
     }
 
@@ -41,13 +46,19 @@ struct AnalyticsExplorerView: View {
         HistoricalAnalytics3DEngine.buildReport(
             lens: selectedLens,
             range: selectedRange,
-            input: HistoricalAnalytics3DEngine.Input(
-                workouts: trainingStore.state.history,
-                healthSnapshots: health.snapshots,
-                wellnessSnapshot: wellness.snapshot,
-                measurements: measurements.snapshot,
-                referenceDate: Date()
-            )
+            input: analyticsInput
+        )
+    }
+
+    private var analyticsInput: HistoricalAnalytics3DEngine.Input {
+        HistoricalAnalytics3DEngine.Input(
+            workouts: trainingStore.state.history,
+            healthSnapshots: health.snapshots,
+            wellnessSnapshot: wellness.snapshot,
+            measurements: measurements.snapshot,
+            referenceDate: selectedLens == .training ? Date() : health.now(),
+            calendar: health.calendar,
+            trainingMuscle: selectedMuscle
         )
     }
 
@@ -68,8 +79,22 @@ struct AnalyticsExplorerView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: BioSpacing.md) {
-                    lensPicker
-                    rangeAndModeRow
+                    if dynamicTypeSize.isAccessibilitySize {
+                        accessibleFilters
+                    } else {
+                        lensPicker
+                    }
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        rangeAndModeRow
+                    }
+                    if selectedLens == .training || selectedLens == .body {
+                        AnatomyCard(
+                            input: analyticsInput,
+                            goals: goals.current,
+                            range: selectedRange,
+                            selection: $selectedMuscle
+                        )
+                    }
                     stageCard
                     kpiStrip
                     if visualMode != .chart2D {
@@ -98,6 +123,21 @@ struct AnalyticsExplorerView: View {
         }
     }
 
+    private var accessibleFilters: some View {
+        VStack(alignment: .leading, spacing: BioSpacing.xs) {
+            Picker("Analysis", selection: $selectedLens) {
+                ForEach(AnalyticsLens.allCases) { lens in Text(lens.title).tag(lens) }
+            }
+            Picker("Date range", selection: $selectedRange) {
+                ForEach(AnalyticsTimeRange.allCases) { range in Text(range.shortLabel).tag(range) }
+            }
+            modePicker
+        }
+        .pickerStyle(.menu)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tint(lensAccent)
+    }
+
     private var lensPicker: some View {
         HStack(spacing: 6) {
             ForEach(AnalyticsLens.allCases) { lens in
@@ -105,7 +145,8 @@ struct AnalyticsExplorerView: View {
                 Button { selectedLens = lens } label: {
                     HStack(spacing: 5) {
                         Image(systemName: lens.systemImage).font(.caption2.weight(.bold))
-                        Text(lens.title).font(.caption.weight(.semibold))
+                        Text(lens.title).font(.caption.weight(.semibold)).lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
@@ -132,12 +173,16 @@ struct AnalyticsExplorerView: View {
                 }
             }
             Spacer()
-            Picker("Mode", selection: $visualMode) {
-                ForEach(availableModes) { mode in Text(mode.rawValue).tag(mode) }
-            }
-            .pickerStyle(.menu)
-            .tint(lensAccent)
+            modePicker
         }
+    }
+
+    private var modePicker: some View {
+        Picker("Mode", selection: $visualMode) {
+            ForEach(availableModes) { mode in Text(mode.rawValue).tag(mode) }
+        }
+        .pickerStyle(.menu)
+        .tint(lensAccent)
     }
 
     private var selectedPillTextColor: Color {

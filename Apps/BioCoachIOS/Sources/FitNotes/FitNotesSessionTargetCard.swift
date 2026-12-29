@@ -1,0 +1,40 @@
+import BioCoachDomain
+import SwiftUI
+
+struct FitNotesSessionTargetCard: View {
+    let target: WorkoutRoutineExercise
+    let today: [ExerciseSetLog]
+    let prior: [ExerciseSetLog]
+    let loadStepKg: Double
+    let onApply: (Double) -> Void
+
+    var body: some View {
+        BioSurfaceCard(tint: BioColor.strength) {
+            let finished = today.filter { !$0.isWarmup }.count
+            let minReps = target.defaultReps
+            let maxReps = target.maximumReps ?? minReps
+            let reps = minReps == maxReps ? "\(minReps)" : "\(minReps)–\(maxReps)"
+            LabeledContent("Working sets", value: "\(finished) / \(target.defaultSets)")
+            ProgressView(value: Double(min(finished, target.defaultSets)), total: Double(target.defaultSets))
+                .accessibilityLabel("Working sets completed")
+            LabeledContent("Target", value: "\(reps) reps" + (target.targetRIR.map { " · \($0) RIR" } ?? ""))
+            if finished == 0, let nextLoad {
+                Button("Use \(nextLoad.formatted(.number)) kg this session") { onApply(nextLoad) }
+                    .font(.subheadline)
+            }
+        }
+    }
+
+    private var nextLoad: Double? {
+        guard let ceiling = target.maximumReps, ceiling > target.defaultReps else { return nil }
+        let working = prior.filter { !$0.isWarmup }
+        guard
+            working.count >= target.defaultSets,
+            let baseLoad = target.defaultLoadKg ?? working.first?.loadKg, baseLoad > 0 else { return nil }
+        let first = working.prefix(target.defaultSets)
+        guard first.allSatisfy({
+            $0.loadKg == baseLoad && $0.reps >= ceiling && $0.rir >= (target.targetRIR ?? 0)
+        }) else { return nil }
+        return baseLoad + loadStepKg
+    }
+}

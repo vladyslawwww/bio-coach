@@ -17,21 +17,17 @@ build_app() {
 
 build_app BioCoachIOS 'iOS Simulator'
 build_app BioCoachIOS iOS
-build_app BioCoachMacBridgeApp macOS
 
 products="$output/derived/Build/Products"
 xcrun lipo "$products/Release-iphoneos/BioCoachIOS.app/BioCoachIOS" -verify_arch arm64
 iphone_archive="BioCoachIOS-simulator-$(uname -m).zip"
-mac_archive="BioCoachMacBridge-$(uname -m).zip"
 stage="$(mktemp -d "$output/stage.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 ditto -c -k --keepParent "$products/Release-iphonesimulator/BioCoachIOS.app" "$stage/$iphone_archive"
-ditto -c -k --keepParent "$products/Release/BioCoachMacBridge.app" "$stage/$mac_archive"
 
 (
     cd "$stage"
     unzip -tq "$iphone_archive"
-    unzip -tq "$mac_archive"
-    shasum -a 256 "$iphone_archive" "$mac_archive" > SHA256SUMS
-    mv "$iphone_archive" "$mac_archive" SHA256SUMS "$output"
+    shasum -a 256 "$iphone_archive" > SHA256SUMS
+    mv "$iphone_archive" SHA256SUMS "$output"
 )

@@ -14,7 +14,15 @@ struct HealthPatternTests {
                 exerciseName: "Squat",
                 loadKg: loads[index],
                 reps: 5,
-                rir: index < 4 ? 1 : 3,
+                rir: index < 4 ? 0 : 2,
+                mindMuscleConnection: 4,
+                perceivedTension: 4
+            )
+            let secondLift = try ExerciseSetLog(
+                exerciseName: "Bench Press",
+                loadKg: loads[index] / 2,
+                reps: 8,
+                rir: index < 4 ? 2 : 4,
                 mindMuscleConnection: 4,
                 perceivedTension: 4
             )
@@ -32,7 +40,7 @@ struct HealthPatternTests {
                     targetCaloriesKcal: 2000,
                     targetProteinGrams: 150
                 ),
-                workouts: [WorkoutSession(startedAt: day, durationMinutes: 30, sets: [lift])]
+                workouts: [WorkoutSession(startedAt: day, durationMinutes: 30, sets: [lift, secondLift])]
             )
         }
         let findings = engine.analyzeHealthPatterns(snapshots: snapshots.reversed())

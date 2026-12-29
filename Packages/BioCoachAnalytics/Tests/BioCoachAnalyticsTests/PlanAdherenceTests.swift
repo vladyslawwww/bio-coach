@@ -166,6 +166,19 @@ struct PlanAdherenceTests {
         ).pattern == nil)
     }
 
+    @Test("Noon belongs to the afternoon adherence cohort")
+    func noonCountsAfterNoon() {
+        let summary = PlanAdherence.evaluate(
+            plans: [plan(8), plan(9), plan(11), plan(12), plan(15), plan(16)],
+            workouts: [workout(12)],
+            through: date(20),
+            calendar: utc
+        )
+        #expect(summary.pattern?.beforeNoon.planned == 3)
+        #expect(summary.pattern?.beforeNoon.completed == 0)
+        #expect(summary.pattern?.afterNoon.completed == 1)
+    }
+
     @Test("AC-3 consumes one workout line only once across overlapping inputs")
     func noDoubleCount() {
         let summary = PlanAdherence.evaluate(

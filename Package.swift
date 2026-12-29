@@ -74,6 +74,7 @@ let package = Package(
             name: "BioCoachAnalytics",
             dependencies: ["BioCoachDomain"],
             path: "Packages/BioCoachAnalytics/Sources/BioCoachAnalytics",
+            resources: [.copy("OpenIPF.json")],
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(

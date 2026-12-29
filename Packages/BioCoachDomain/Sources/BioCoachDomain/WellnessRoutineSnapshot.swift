@@ -50,12 +50,10 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
         }
         return byID.values.sorted {
             if $0.timingSlot.sortOrder != $1.timingSlot.sortOrder {
-                let order = [$0.timingSlot.sortOrder, $1.timingSlot.sortOrder].sorted()
-                return order.first == $0.timingSlot.sortOrder
+                return $0.timingSlot.sortOrder < $1.timingSlot.sortOrder
             }
             if $0.scheduledMinuteOfDay != $1.scheduledMinuteOfDay {
-                let minutes = [$0.scheduledMinuteOfDay, $1.scheduledMinuteOfDay].sorted()
-                return minutes.first == $0.scheduledMinuteOfDay
+                return $0.scheduledMinuteOfDay < $1.scheduledMinuteOfDay
             }
             return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }

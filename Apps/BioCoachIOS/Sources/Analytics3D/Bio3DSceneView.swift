@@ -31,6 +31,17 @@ struct Bio3DSceneView: UIViewRepresentable {
             action: #selector(Coordinator.handleTap(_:))
         )
         view.addGestureRecognizer(tap)
+        rebuildScene(in: view, coordinator: context.coordinator)
+        context.coordinator.lastSignature = SceneSignature(
+            lens: report.lens,
+            range: report.range,
+            mode: mode,
+            bars: report.bars,
+            scatterPoints: report.scatterPoints,
+            isDark: isDark,
+            reduceMotion: reduceMotion
+        )
+        context.coordinator.lastSelectedID = inspected?.id
         return view
     }
 
@@ -49,16 +60,19 @@ struct Bio3DSceneView: UIViewRepresentable {
         if context.coordinator.lastSignature != signature {
             rebuildScene(in: view, coordinator: context.coordinator)
             context.coordinator.lastSignature = signature
-        } else if context.coordinator.selection != inspected?.id {
-            highlight(
-                context.coordinator.selection,
-                selected: false,
-                in: view,
-                coordinator: context.coordinator
-            )
-            highlight(inspected?.id, selected: true, in: view, coordinator: context.coordinator)
+            context.coordinator.lastSelectedID = inspected?.id
+        } else if context.coordinator.lastSelectedID != inspected?.id {
+            if let scene = view.scene {
+                Bio3DSceneBuilder.updateSelection(
+                    in: scene,
+                    previousID: context.coordinator.lastSelectedID,
+                    selectedID: inspected?.id,
+                    barLookup: context.coordinator.barLookup,
+                    scatterLookup: context.coordinator.scatterLookup
+                )
+            }
+            context.coordinator.lastSelectedID = inspected?.id
         }
-        context.coordinator.selection = inspected?.id
         if context.coordinator.lastResetToken != resetToken {
             context.coordinator.lastResetToken = resetToken
             resetCamera(in: view)
@@ -79,22 +93,6 @@ struct Bio3DSceneView: UIViewRepresentable {
         }
         coordinator.barLookup = Dictionary(uniqueKeysWithValues: report.bars.map { ($0.id, $0) })
         coordinator.scatterLookup = Dictionary(uniqueKeysWithValues: report.scatterPoints.map { ($0.id, $0) })
-    }
-
-    private func highlight(_ id: String?, selected: Bool, in view: SCNView, coordinator: Coordinator) {
-        guard let id, let node = view.scene?.rootNode.childNode(withName: id, recursively: false) else {
-            return
-        }
-        let bar = coordinator.barLookup[id]
-        guard let tag = bar?.pillarTag ?? coordinator.scatterLookup[id]?.pillarTag else { return }
-        node.geometry?.materials = [Bio3DSceneBuilder.makePBRMaterial(
-            color: UIColor(Bio3DSceneBuilder.color(for: tag)),
-            intensity: bar?.intensity ?? 0.85,
-            selected: selected
-        )]
-        if let sphere = node.geometry as? SCNSphere {
-            sphere.radius = selected ? 0.20 : 0.14
-        }
     }
 
     private func resetCamera(in view: SCNView) {
@@ -120,7 +118,7 @@ struct Bio3DSceneView: UIViewRepresentable {
     final class Coordinator: NSObject {
         var parent: Bio3DSceneView
         fileprivate var lastSignature: SceneSignature?
-        var selection: String?
+        var lastSelectedID: String?
         var lastResetToken = 0
         var barLookup: [String: SurfaceBarPoint] = [:]
         var scatterLookup: [String: ScatterPoint3D] = [:]

@@ -107,6 +107,7 @@ public extension WellnessRoutineRepository {
         return try WaterRoutine(
             bottleAmountMillilitres: water.bottleAmountMillilitres,
             dailyGoalMillilitres: water.dailyGoalMillilitres,
+            dailyBottleGoal: water.dailyBottleGoal,
             cue: water.cue?.movingAnchor(to: time)
         )
     }

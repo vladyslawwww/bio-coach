@@ -7,17 +7,23 @@ import SwiftUI
 @MainActor
 struct AnatomyFigure {
     let snapshot: AnatomySnapshot
+    let shapeTargets: [BodyMeasurementKind: Double]
     private let root = SCNNode()
 
     private func proportion(_ kind: BodyMeasurementKind, baseline: Double) -> Float {
-        guard let reading = snapshot.readings.first(where: { $0.kind == kind }) else { return 1 }
+        guard let value = shapeTargets[kind] ?? snapshot.readings.first(where: { $0.kind == kind })?.value
+        else {
+            return 1
+        }
         let height = snapshot.readings.first(where: { $0.kind == .height })?.value ?? 175
-        return Float(min(1.15, max(0.85, reading.value / baseline * 175 / height)))
+        return Float(min(1.15, max(0.85, value / baseline * 175 / height)))
     }
 
     func makeNode() -> SCNNode {
         root.name = "figure"
-        let bodyFatContour = Float(min(1.12, snapshot.illustrativeBodyFatContourMultiplier ?? 1))
+        let fatContour = shapeTargets[.bodyFatPercent].map { 1 + $0 / 250 }
+            ?? snapshot.illustrativeBodyFatContourMultiplier
+        let bodyFatContour = Float(min(1.22, fatContour ?? 1))
         let chest = proportion(.chest, baseline: 96)
         let waist = proportion(.waist, baseline: 82)
         let hips = proportion(.hip, baseline: 98)
@@ -28,12 +34,14 @@ struct AnatomyFigure {
         volume(nil, [0, 2.05, 0], [0.91 * chest * bodyFatContour, 0.82, 0.43 * chest * bodyFatContour])
         volume(nil, [0, 1.14, 0], [0.64 * waist * bodyFatContour, 0.98, 0.38 * waist * bodyFatContour])
         volume(nil, [0, 0.42, 0], [0.76 * hips * bodyFatContour, 0.59, 0.46 * hips * bodyFatContour])
+        let chestDepth = chest * bodyFatContour
+        let waistDepth = waist * bodyFatContour
         for side: Float in [-1, 1] {
-            volume(.chest, [side * 0.39 * chest, 2.22, 0.32 * chest], [0.43 * chest, 0.35, 0.2])
-            volume(.upperBack, [side * 0.33, 2.38, -0.3 * chest], [0.43, 0.46, 0.19], -side * 0.55)
-            volume(.backLats, [side * 0.5 * chest, 1.86, -0.22 * chest], [0.33, 0.73, 0.22], -side * 0.3)
+            volume(.chest, [side * 0.39 * chest, 2.22, 0.32 * chestDepth], [0.43 * chest, 0.35, 0.2])
+            volume(.upperBack, [side * 0.33, 2.38, -0.3 * chestDepth], [0.43, 0.46, 0.19], -side * 0.55)
+            volume(.backLats, [side * 0.5 * chest, 1.86, -0.24 * chestDepth], [0.33, 0.73, 0.22], -side * 0.3)
             for row in 0 ..< 4 {
-                volume(.abs, [side * 0.17, 1.69 - Float(row) * 0.29, 0.34 * waist], [0.18, 0.16, 0.12])
+                volume(.abs, [side * 0.17, 1.69 - Float(row) * 0.29, 0.36 * waistDepth], [0.18, 0.16, 0.12])
             }
             arm(side, chest: chest)
             leg(side, hips: hips)

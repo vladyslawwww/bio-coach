@@ -176,4 +176,32 @@ struct RecoveryReminderActionSourceTests {
         let uuid = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, id))
         return PlannedActivityBlock(id: uuid, activityKind: .gym, startDate: start, endDate: end)
     }
+
+    @Test("Equal-priority recovery actions sort deterministically by identifier")
+    func equalPriorityActionsSortByID() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let second = plan(id: 2, start: now - 7200, end: now - 3600)
+        let first = plan(id: 1, start: now - 5400, end: now - 1800)
+        let actions = try RecoveryReminderActionSource().actions(for: RecoveryReminderActionSourceInput(
+            now: now,
+            calendar: calendar,
+            evidence: RecoveryReminderEvidenceState(
+                dailyCheckInComplete: true,
+                nutrition: nil,
+                nutritionReviewed: true,
+                skippedActionIDs: []
+            ),
+            planning: RecoveryReminderPlanningState(
+                plans: [second, first],
+                planChanges: [],
+                workouts: []
+            )
+        ))
+        #expect(actions.map(\.id) == [
+            "recovery-plan-\(first.id.uuidString)",
+            "recovery-plan-\(second.id.uuidString)",
+        ])
+    }
 }

@@ -71,9 +71,15 @@ struct RecoveryReminderCoordinatorTests {
             priority: 1,
             usefulUntil: now.addingTimeInterval(12 * 3600)
         )
+        let tieAction = try RecoveryReminderAction(
+            id: "alpha",
+            title: "Stretch",
+            priority: 1,
+            usefulUntil: now.addingTimeInterval(12 * 3600)
+        )
 
         let result = RecoveryReminderPolicy.schedule(
-            actions: [action],
+            actions: [action, tieAction],
             now: now,
             quietHours: RecoveryQuietHours(startHour: 22, endHour: 7),
             snoozedUntil: nil,
@@ -82,6 +88,7 @@ struct RecoveryReminderCoordinatorTests {
 
         let quietHoursEnd = calendar.date(from: DateComponents(year: 2027, month: 1, day: 17, hour: 7))
         #expect(result?.fireDate == quietHoursEnd)
+        #expect(result?.actionIDs == ["alpha", "walk"])
     }
 
     @Test("AC-1 groups Today actions and schedules only incomplete evidence for follow-up")

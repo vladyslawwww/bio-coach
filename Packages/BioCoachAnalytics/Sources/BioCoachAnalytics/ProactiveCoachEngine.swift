@@ -46,15 +46,11 @@ public enum ProactiveCoachEngine {
         sessions: [WorkoutSession],
         now: Date
     ) -> TrainingProgressReport {
-        let eligible = sessions.filter { $0.startedAt.compare(now) != .orderedDescending }
+        let eligible = sessions.filter { $0.startedAt <= now }
         let sevenDaysAgo = now.addingTimeInterval(-7 * 86400)
         let fourteenDaysAgo = now.addingTimeInterval(-14 * 86400)
-        let recent14 = eligible.filter {
-            $0.startedAt.compare(fourteenDaysAgo) != .orderedAscending && !$0.sets.isEmpty
-        }
-        let recent7 = eligible.filter {
-            $0.startedAt.compare(sevenDaysAgo) != .orderedAscending
-        }
+        let recent14 = eligible.filter { $0.startedAt >= fourteenDaysAgo && !$0.sets.isEmpty }
+        let recent7 = eligible.filter { $0.startedAt >= sevenDaysAgo }
         let working7 = recent7.flatMap(\.sets).filter { !$0.isWarmup }
 
         var byMuscle: [String: Int] = [:]

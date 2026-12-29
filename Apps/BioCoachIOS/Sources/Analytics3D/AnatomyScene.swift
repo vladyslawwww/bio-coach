@@ -5,6 +5,7 @@ import SwiftUI
 
 struct AnatomyScene: UIViewRepresentable {
     let snapshot: AnatomySnapshot
+    let shapeTargets: [BodyMeasurementKind: Double]
     let backFacing: Bool
     let dark: Bool
     let reduceMotion: Bool
@@ -29,7 +30,8 @@ struct AnatomyScene: UIViewRepresentable {
     func updateUIView(_ view: SCNView, context: Context) {
         let previous = context.coordinator.parent
         context.coordinator.parent = self
-        if view.scene == nil || previous.dark != dark || previous.snapshot != snapshot {
+        let rebuildScene = view.scene == nil || previous.dark != dark
+        if rebuildScene {
             let scene = SCNScene()
             Bio3DSceneBuilder.addStudioLights(to: scene, isDark: dark)
             let camera = SCNNode()
@@ -38,10 +40,16 @@ struct AnatomyScene: UIViewRepresentable {
             camera.camera?.orthographicScale = 5.8
             camera.position = SCNVector3(0, 0, 12)
             scene.rootNode.addChildNode(camera)
-            scene.rootNode.addChildNode(AnatomyFigure(snapshot: snapshot).makeNode())
             view.scene = scene
             view.pointOfView = camera
             view.defaultCameraController.target = SCNVector3Zero
+        }
+        if
+            rebuildScene || previous.snapshot != snapshot || previous.shapeTargets != shapeTargets,
+            let root = view.scene?.rootNode
+        {
+            root.childNode(withName: "figure", recursively: false)?.removeFromParentNode()
+            root.addChildNode(AnatomyFigure(snapshot: snapshot, shapeTargets: shapeTargets).makeNode())
         }
         view.defaultCameraController.inertiaEnabled = !reduceMotion
         guard let figure = view.scene?.rootNode.childNode(withName: "figure", recursively: false)

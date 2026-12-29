@@ -124,9 +124,7 @@
             )
             let matches = try await descriptor.result(for: healthStore)
             guard let workout = matches.first else { return true }
-            guard Set([sourceBundleIdentifier]).contains(
-                workout.sourceRevision.source.bundleIdentifier
-            ) else {
+            guard workout.sourceRevision.source.bundleIdentifier == sourceBundleIdentifier else {
                 return false
             }
             try await healthStore.delete([workout])
@@ -166,7 +164,7 @@
                     var records: [BodyMassSample] = []
                     for sample in samples as? [HKQuantitySample] ?? [] {
                         let value = sample.quantity.doubleValue(for: .gramUnit(with: .kilo))
-                        guard value.isFinite, value.sign == .plus, value != 0 else { continue }
+                        guard value.isFinite, value > 0 else { continue }
                         do {
                             try records.append(BodyMassSample(
                                 id: sample.uuid,

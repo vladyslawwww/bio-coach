@@ -19,7 +19,7 @@ struct AnatomyComparisonDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: BioSpacing.sm) {
             waistComparison
-            exerciseComparisonDisclosure
+            CompetitionReferenceDisclosure()
         }
     }
 
@@ -44,7 +44,8 @@ struct AnatomyComparisonDetails: View {
                 comparisonSexCohort = ""
                 waistProtocolReadingID = ""
             }
-            .disabled(comparisonAgeBand.isEmpty && comparisonSexCohort.isEmpty)
+            .disabled(comparisonAgeBand.isEmpty && comparisonSexCohort.isEmpty && waistProtocolReadingID
+                .isEmpty)
         }
         .font(.subheadline)
         .accessibilityIdentifier("anatomy.waistComparison")
@@ -94,7 +95,7 @@ struct AnatomyComparisonDetails: View {
             measurementProtocol: waistProtocolReadingID == waist.id.uuidString ? .nhanes2017To2018 : nil
         ) {
             Text(
-                "Waist percentile: \(result.band.displayName) for the selected group; not a health target."
+                "Waist percentile: \(result.band.displayName) for the selected group."
             )
             .font(.subheadline)
             Text("\(result.source) · unweighted n = \(result.sampleSize)")
@@ -118,17 +119,5 @@ struct AnatomyComparisonDetails: View {
                     .font(.subheadline)
             }
         }
-    }
-
-    private var exerciseComparisonDisclosure: some View {
-        DisclosureGroup("Exercise comparisons") {
-            Text(
-                "No exercise ranking is shown. Workout logs do not establish a tested competition lift " +
-                    "or its equipment protocol, so those results are not comparable."
-            )
-            .font(.subheadline)
-        }
-        .font(.subheadline)
-        .accessibilityIdentifier("anatomy.exerciseComparison")
     }
 }

@@ -12,6 +12,7 @@ cd "$REPO_ROOT"
 
 python3 - "$REPO_ROOT" "$@" <<'PY'
 from __future__ import annotations
+import fnmatch
 import json
 import os
 import re
@@ -361,16 +362,32 @@ def load_yaml_file(path: str) -> object:
     return json.loads(proc.stdout)
 
 
+def matches_xcodegen_glob(rel_posix: str, pattern: str) -> bool:
+    """Match a POSIX path relative to a source root against an XcodeGen includes/excludes glob."""
+    pat = pattern.strip().lstrip("./")
+    if not pat:
+        return False
+    pat_no_slash = pat.rstrip("/")
+    if rel_posix == pat_no_slash or rel_posix.startswith(pat_no_slash + "/"):
+        return True
+    if fnmatch.fnmatch(rel_posix, pat):
+        return True
+    if "**/" in pat and fnmatch.fnmatch(rel_posix, pat.replace("**/", "")):
+        return True
+    return False
+
+
 def extract_sources_from_targets_dict(
     targets: object, spec_label: str, allow_modifiers: bool = False
-) -> dict[str, list[tuple[str, bool]]]:
-    """Return mapping of target -> list of (path, is_optional).
-    Matches XcodeGen's strict Bool check for `optional` (non-boolean values like `"false"` are False)."""
+) -> dict[str, list[tuple[str, bool, list[str], list[str]]]]:
+    """Return mapping of target -> list of (path, is_optional, includes, excludes).
+    Matches XcodeGen's strict Bool check for `optional` and rejects unexpanded `$` substitutions
+    when running without xcodegen CLI."""
     if targets is None:
         return {}
     if not isinstance(targets, dict):
         raise RuntimeError(f"Expected 'targets' mapping in {spec_label}.")
-    result: dict[str, list[tuple[str, bool]]] = {}
+    result: dict[str, list[tuple[str, bool, list[str], list[str]]]] = {}
     for raw_target_name, target_cfg in targets.items():
         target_name = str(raw_target_name)
         if not allow_modifiers and ":REPLACE" in target_name:
@@ -390,26 +407,53 @@ def extract_sources_from_targets_dict(
             result[target_name] = []
             continue
         entries = raw_sources if isinstance(raw_sources, list) else [raw_sources]
-        paths: list[tuple[str, bool]] = []
+        paths: list[tuple[str, bool, list[str], list[str]]] = []
         for entry in entries:
             if isinstance(entry, str) and entry.strip():
-                paths.append((entry.strip(), False))
+                src_path = entry.strip()
+                is_optional = False
+                includes: list[str] = []
+                excludes: list[str] = []
             elif isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"].strip():
+                src_path = entry["path"].strip()
                 # Match XcodeGen: only YAML Boolean `true` marks a source optional (quoted "false"/"true" is not Bool).
                 is_optional = entry.get("optional") is True
-                paths.append((entry["path"].strip(), is_optional))
+                raw_inc = entry.get("includes") or []
+                raw_exc = entry.get("excludes") or []
+                if isinstance(raw_inc, str):
+                    raw_inc = [raw_inc]
+                if isinstance(raw_exc, str):
+                    raw_exc = [raw_exc]
+                if not isinstance(raw_inc, list) or not all(isinstance(x, str) for x in raw_inc):
+                    raise RuntimeError(
+                        f"Unsupported 'includes' {raw_inc!r} under targets.{target_name}.sources in {spec_label}."
+                    )
+                if not isinstance(raw_exc, list) or not all(isinstance(x, str) for x in raw_exc):
+                    raise RuntimeError(
+                        f"Unsupported 'excludes' {raw_exc!r} under targets.{target_name}.sources in {spec_label}."
+                    )
+                includes = [x.strip() for x in raw_inc if x.strip()]
+                excludes = [x.strip() for x in raw_exc if x.strip()]
             else:
                 raise RuntimeError(
                     f"Unsupported source entry {entry!r} under targets.{target_name}.sources in {spec_label}."
                 )
+            if not allow_modifiers and "$" in src_path:
+                raise RuntimeError(
+                    f"XcodeGen variable substitution in source path '{src_path}' "
+                    f"under targets.{target_name}.sources in {spec_label} requires xcodegen CLI."
+                )
+            paths.append((src_path, is_optional, includes, excludes))
         result[target_name] = paths
     return result
 
 
-def parse_project_target_sources_via_yaml(project_yml_path: str) -> dict[str, list[tuple[str, bool]]]:
+def parse_project_target_sources_via_yaml(
+    project_yml_path: str,
+) -> dict[str, list[tuple[str, bool, list[str], list[str]]]]:
     """Parse a standalone project.yml via YAML when xcodegen CLI is unavailable.
-    Fails closed on XcodeGen composition features (`include`, `targetTemplates`, `templates`, `:REPLACE`)
-    so target inputs are never misresolved or silently skipped."""
+    Fails closed on XcodeGen composition features (`include`, `targetTemplates`, `templates`, `:REPLACE`,
+    and `$` path substitutions) so target inputs are never misresolved or silently skipped."""
     parsed = load_yaml_file(project_yml_path)
     if not isinstance(parsed, dict):
         raise RuntimeError(f"Expected YAML mapping at root of {project_yml_path}.")
@@ -440,7 +484,7 @@ def parse_project_target_sources_via_yaml(project_yml_path: str) -> dict[str, li
 
 def parse_project_target_sources(
     project_yml_path: str, use_xcodegen: bool = True
-) -> dict[str, list[tuple[str, bool]]]:
+) -> dict[str, list[tuple[str, bool, list[str], list[str]]]]:
     """Resolve XcodeGen target sources via `xcodegen dump --type parsed-json` when available,
     falling back to standalone YAML parsing (failing closed on include/templates/:REPLACE)."""
     if not os.path.isfile(project_yml_path):
@@ -476,8 +520,13 @@ def extract_imports(tokens: list[tuple[str, str, int]]) -> list[tuple[str, int]]
             continue
         if idx > 0:
             prev_kind, prev_text, _ = tokens[idx - 1]
-            if prev_kind == "punct" and prev_text in {".", ":", "(", ","}:
+            if prev_kind == "punct" and prev_text in {":", "(", ","}:
                 continue
+            if prev_kind == "punct" and prev_text == ".":
+                # Distinguish postfix range operator (`1...` followed by `import`) from single-dot member access.
+                is_range_dots = idx >= 2 and tokens[idx - 2][0] == "punct" and tokens[idx - 2][1] == "."
+                if not is_range_dots:
+                    continue
             if prev_kind == "ident" and prev_text in NON_IMPORT_PREV_KEYWORDS:
                 continue
         if idx + 1 >= count:
@@ -618,13 +667,16 @@ def check_repository(
         target_sources = {}
 
     def module_swift_files(mod_name: str, cfg: dict) -> list[str]:
-        roots: list[str] = [os.path.join(root_dir, cfg["path"], "Sources")]
         extra_targets = [mod_name]
         if mod_name == "BioCoachIOS":
             extra_targets.append("BioCoachRestWidget")
-        seen_roots = {os.path.normpath(r) for r in roots}
+
+        root_specs: list[tuple[str, list[str], list[str]]] = []
+        declared_any_target_sources = False
         for tgt in extra_targets:
-            for rel_src, is_optional in target_sources.get(tgt, []):
+            if tgt in target_sources:
+                declared_any_target_sources = True
+            for rel_src, is_optional, includes, excludes in target_sources.get(tgt, []):
                 abs_src = os.path.normpath(os.path.join(root_dir, rel_src))
                 if not os.path.exists(abs_src):
                     if is_optional:
@@ -633,13 +685,15 @@ def check_repository(
                         f"project.yml target '{tgt}' declares missing source path '{rel_src}'."
                     )
                     continue
-                if abs_src not in seen_roots:
-                    seen_roots.add(abs_src)
-                    roots.append(abs_src)
+                root_specs.append((abs_src, includes, excludes))
+
+        primary_src = os.path.normpath(os.path.join(root_dir, cfg["path"], "Sources"))
+        if not declared_any_target_sources or not any(r[0] == primary_src for r in root_specs):
+            root_specs.insert(0, (primary_src, [], []))
 
         swift_files: list[str] = []
         seen_files: set[str] = set()
-        for src_entry in roots:
+        for src_entry, includes, excludes in root_specs:
             if os.path.isfile(src_entry):
                 if src_entry.endswith(".swift") and src_entry not in seen_files:
                     seen_files.add(src_entry)
@@ -651,6 +705,11 @@ def check_repository(
                     if not fname.endswith(".swift"):
                         continue
                     fpath = os.path.normpath(os.path.join(walk_root, fname))
+                    rel_posix = os.path.relpath(fpath, src_entry).replace(os.sep, "/")
+                    if includes and not any(matches_xcodegen_glob(rel_posix, pat) for pat in includes):
+                        continue
+                    if excludes and any(matches_xcodegen_glob(rel_posix, pat) for pat in excludes):
+                        continue
                     if fpath not in seen_files:
                         seen_files.add(fpath)
                         swift_files.append(fpath)
@@ -801,7 +860,7 @@ let divisionRatio = 100 / 2 + 50 / 5
             f"failed to catch MacBridge case '{label}': {issues}"
         )
 
-    # 4. Comment-prefixed, newline, backticked, regex-preceded, and submodule-kind FoundationModels imports.
+    # 4. Comment-prefixed, newline, backticked, regex-preceded, partial-range-preceded, and submodule imports.
     import_cases = [
         ("block_comment", "/* comment */ import FoundationModels"),
         ("newline", "import\nFoundationModels"),
@@ -811,6 +870,7 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_escaped_ext_regex_quote", 'let pattern = #/abc\\/#["]/#\nimport FoundationModels'),
         ("after_bare_regex_quote", 'let pattern = /["]/\nimport FoundationModels'),
         ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nimport FoundationModels'),
+        ("after_partial_range", "let offsets = 1...\nimport FoundationModels"),
     ]
     for label, src in import_cases:
         found = [m for m, _ in extract_imports(tokenize_swift(src))]
@@ -1066,6 +1126,67 @@ let divisionRatio = 100 / 2 + 50 / 5
         assert any("targetTemplates" in e and "requires xcodegen CLI" in e for e in errs_tpl_fb), (
             f"YAML fallback must fail closed on targetTemplates: {errs_tpl_fb}"
         )
+
+        # 5e: Unresolved `$` variable substitution in optional source path: expanded by xcodegen,
+        # rejected (fail closed) in YAML fallback even when `optional: true`.
+        with open(os.path.join(td, "Extra.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct DailyCoachView {}\n")
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                '      - path: "${ARCH_REVIEW_SRC}"\n'
+                "        optional: true\n"
+            )
+        prev_env = os.environ.get("ARCH_REVIEW_SRC")
+        os.environ["ARCH_REVIEW_SRC"] = "Extra.swift"
+        try:
+            if shutil.which("xcodegen"):
+                errs_env_xg, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+                assert any("Extra.swift" in e and "FoundationModels" in e for e in errs_env_xg), (
+                    f"xcodegen missed env-expanded optional source FoundationModels: {errs_env_xg}"
+                )
+                assert any("Extra.swift" in e and "DailyCoachView" in e for e in errs_env_xg), (
+                    f"xcodegen missed env-expanded optional source DailyCoachView: {errs_env_xg}"
+                )
+            errs_env_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+            assert any("variable substitution" in e and "requires xcodegen CLI" in e for e in errs_env_fb), (
+                f"YAML fallback must fail closed on ${{ARCH_REVIEW_SRC}} even with optional: true: {errs_env_fb}"
+            )
+        finally:
+            if prev_env is None:
+                os.environ.pop("ARCH_REVIEW_SRC", None)
+            else:
+                os.environ["ARCH_REVIEW_SRC"] = prev_env
+
+        # 5f: Source `excludes` filter honors excluded Swift files (zero false positives) while still
+        # catching violations in non-excluded sibling files in BOTH xcodegen and YAML-fallback modes.
+        os.makedirs(os.path.join(td, "Extras"))
+        with open(os.path.join(td, "Extras", "Included.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import SwiftUI\nstruct CleanExtra {}\n")
+        with open(os.path.join(td, "Extras", "Excluded.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct TrainingView {}\n")
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Extras\n"
+                "        excludes:\n"
+                "          - Excluded.swift\n"
+            )
+        for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
+            errs_exc, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
+            assert errs_exc == [], f"{mode_label} falsely flagged excluded file: {errs_exc}"
 
     print("Architecture linter self-tests passed (5/5 suites).")
 

@@ -140,8 +140,9 @@ extension HistoricalAnalytics3DEngine {
                     intensity: min(max(1.0 - (avgRIR / 5.0), 0.2), 1.0),
                     headline: "\(row) · \(bucket.label)",
                     detail: String(
-                        format: "%d sets · %@ · avg RIR %.1f",
+                        format: "%d %@ · %@ · avg RIR %.1f",
                         sets.count,
+                        sets.count == 1 ? "set" : "sets",
                         formatTonnes(volume),
                         avgRIR
                     ),
@@ -149,19 +150,5 @@ extension HistoricalAnalytics3DEngine {
                 )
             }
         }
-    }
-
-    private static func trainingInsight(
-        sessions: [TrainingSlice],
-        leadingRow: String?,
-        range: AnalyticsTimeRange
-    ) -> String {
-        let workingCount = sessions.reduce(0) { $0 + $1.sets.count }
-        guard workingCount > 0 else {
-            return "No working sets match this muscle and time range."
-        }
-        let lead = leadingRow ?? "Training"
-        let summary = "\(workingCount) sets across \(sessions.count) sessions (\(range.shortLabel))"
-        return "\(summary). Top: \(lead)."
     }
 }

@@ -72,6 +72,7 @@ struct MainTabsView: View {
             styleRepository: styleRepository,
             calendarSource: calendarSource,
             planWriteQueue: planWriteQueue,
+            approve: { await coachStore.approveTool($0) },
             onDataChanged: { publishWidgetSnapshot() }
         )
 

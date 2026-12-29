@@ -1,3 +1,4 @@
+import BioCoachCoach
 import BioCoachDomain
 import SwiftUI
 
@@ -18,6 +19,26 @@ struct FitNotesSessionTargetCard: View {
             ProgressView(value: Double(min(finished, target.defaultSets)), total: Double(target.defaultSets))
                 .accessibilityLabel("Working sets completed")
             LabeledContent("Target", value: "\(reps) reps" + (target.targetRIR.map { " · \($0) RIR" } ?? ""))
+            if let cue = target.coachingCue {
+                Text(cue).font(.callout)
+            }
+            if
+                let image = target.demoImage, image.hasPrefix("https://upload.wikimedia.org/wikipedia/"),
+                let url = URL(string: image), url.host == "upload.wikimedia.org",
+                let source = target.demoSource, source.hasPrefix("https://en.wikipedia.org/?curid="),
+                let article = URL(string: source)
+            {
+                HStack {
+                    Link("View photo", destination: url).accessibilityIdentifier("exercise.photo")
+                    Link("Wikipedia source", destination: article).accessibilityIdentifier("exercise.source")
+                }
+            }
+            if
+                let video = target.demoVideo,
+                let url = YouTubeExerciseDemoVerifier.normalizedYouTubeURL(video)
+            {
+                Link("Watch on YouTube", destination: url).accessibilityIdentifier("exercise.video")
+            }
             if finished == 0, let nextLoad {
                 Button("Use \(nextLoad.formatted(.number)) kg this session") { onApply(nextLoad) }
                     .font(.subheadline)

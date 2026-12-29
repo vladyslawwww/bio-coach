@@ -18,29 +18,29 @@ extension BioCoachAppToolExecutor {
             let rawList = args["exercises"]?.arrayValue,
             !rawList.isEmpty
         else { return errorOutcome(tool: "save_routine", message: "Routine requires name and exercises") }
-        let style = fitNotes.trainingStyle
-        let items: [WorkoutRoutineExercise] = rawList.compactMap { entry in
-            guard let obj = entry.objectValue, let exName = obj["name"]?.stringValue else { return nil }
-            return WorkoutRoutineExercise(
-                exerciseName: exName,
-                defaultSets: obj["sets"]?.intValue ?? 3,
-                defaultReps: obj["reps"]?.intValue ?? style.repRangeMax,
-                defaultLoadKg: obj["load_kg"]?.doubleValue,
-                restSeconds: obj["rest_seconds"]?.intValue ?? style.defaultRestSeconds,
-                maximumReps: obj["max_reps"]?.intValue,
-                targetRIR: obj["target_rir"]?.intValue
+        let existingID = args["id"]?.stringValue.flatMap(UUID.init)
+        let previous = fitNotes.routines.first { $0.id == existingID }
+        guard args["id"] == nil || previous != nil else {
+            return errorOutcome(tool: "save_routine", message: "Unknown routine ID")
+        }
+        let items = routineItems(rawList, previous: previous)
+        guard items.count == rawList.count else {
+            return errorOutcome(
+                tool: "save_routine",
+                message: "Invalid exercise or unverified media. Nothing saved."
             )
         }
-        guard !items.isEmpty else { return errorOutcome(tool: "save_routine", message: "No valid exercises") }
-        let existingID = args["id"]?.stringValue.flatMap(UUID.init)
         let routine = WorkoutRoutine(
             id: existingID ?? UUID(),
             name: name,
             exercises: items,
-            notes: args["notes"]?.stringValue,
+            notes: args["notes"]?.stringValue ?? previous?.notes,
             updatedAt: Date()
         )
         await fitNotes.saveRoutine(routine)
+        guard fitNotes.routines.contains(where: { $0.id == routine.id && $0.exercises == items }) else {
+            return errorOutcome(tool: "save_routine", message: "Could not verify routine save")
+        }
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true), "id": .string(routine.id.uuidString)]),
             actionRecord: CoachToolActionRecord(
@@ -48,9 +48,27 @@ extension BioCoachAppToolExecutor {
                 title: "Saved routine \(routine.name)",
                 detail: "\(items.count) exercises",
                 isMutation: true,
-                undoPayload: existingID == nil ? "delete_routine:\(routine.id.uuidString)" : nil
+                undoPayload: encodeUndoPayload(
+                    prefix: "undo_routine",
+                    value: RoutineChange(previous: previous, applied: routine)
+                )
             )
         )
+    }
+
+    private struct RoutineChange: Codable {
+        let previous: WorkoutRoutine?
+        let applied: WorkoutRoutine
+    }
+
+    func undoRoutineChange(_ payload: String) async -> Bool {
+        guard
+            let change: RoutineChange = decodeUndoPayload(base64: payload),
+            fitNotes.routines.contains(change.applied) else { return false }
+        guard let previous = change.previous
+        else { return await fitNotes.deleteRoutine(id: change.applied.id) }
+        await fitNotes.saveRoutine(previous)
+        return fitNotes.routines.contains(previous)
     }
 
     private func toolDeleteRoutine(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {

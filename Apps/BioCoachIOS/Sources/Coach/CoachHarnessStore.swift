@@ -9,6 +9,9 @@ import SwiftUI
 /// signals.
 @MainActor
 final class CoachHarnessStore: ObservableObject {
+    @Published var pendingApproval: String?
+    var approvalReply: CheckedContinuation<Bool, Never>?
+    var chatVisible = false
     @Published var threads: [CoachChatThread] = []
     @Published var activeThreadID: UUID?
     @Published var memories: [CoachMemoryNote] = []

@@ -15,6 +15,7 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Physique Score** | `CoachPillarScores.physique` | 0 to 100 score combining protein/macro adherence and hypertrophy stimulus quality. |
 | **Longevity Score** | `CoachPillarScores.longevity` | 0 to 100 score combining sleep duration, bedtime regularity, cardio/HRV markers, and NEAT steps. |
 | **Strength Score** | `CoachPillarScores.strength` | 0 to 100 score combining hard-set ratio (RIR <= 3), stimulus quality, and e1RM progression. |
+| **Streak** | `ProgressMilestones.Streak` | Counts completed periods. One missed period preserves the run without credit. Two consecutive misses end it. Training uses the current weekly target (default one day), body check-ins count weekly, and other tracks count daily. |
 | **Consistency Score** | `CoachPillarScores.consistency` | 0 to 100 ADHD-friendly momentum score rewarding showing up (including MVS) without cliff-drop streak resets. |
 | **Readiness Score** | `CoachPillarScores.readiness` | 0 to 100 mind and recovery score combining mood, energy, stress, and sleep debt. |
 | **Correlation Finding** | `CorrelationFinding` | Deterministic lagged behavioral relationship (e.g., bedtime > 23:00 -> next-day gym skip rate delta) with explicit `sampleSize` and `actionableNudge`. |

@@ -38,6 +38,20 @@ extension CoachHarnessStore {
 
     func refreshProactiveSignals(executor: BioCoachAppToolExecutor) async {
         proactiveSignals = await executor.computeProactiveSignals()
+        if let due = CoachFollowUp.due, due <= Date(), !isThinking {
+            CoachFollowUp.consume()
+            if proactiveAutoCheckIn, hasAPIKey {
+                executor.reviewOnly = true
+                defer { executor.reviewOnly = false }
+                await send(
+                    "Review my goals, recent training and recovery. Read only. Suggest one next step.",
+                    executor: executor
+                )
+            } else {
+                pendingPromptDraft = "Review my recent training and progress toward my goals."
+            }
+            return
+        }
         guard
             proactiveAutoCheckIn,
             hasAPIKey,
@@ -49,6 +63,8 @@ extension CoachHarnessStore {
         guard lastProactiveDayID != todayID else { return }
         lastProactiveDayID = todayID
         UserDefaults.standard.set(todayID, forKey: Self.lastProactiveDayDefaultsKey)
+        executor.reviewOnly = true
+        defer { executor.reviewOnly = false }
         await send(topSignal.prompt, attachments: [], executor: executor)
     }
 }

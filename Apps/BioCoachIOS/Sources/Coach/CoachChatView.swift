@@ -4,6 +4,7 @@ import SwiftUI
 
 /// Clean BYOK-only AI chat harness screen: conversation stream, vision photo picker, and composer.
 struct CoachChatView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var store: CoachHarnessStore
     let executor: BioCoachAppToolExecutor
 
@@ -62,6 +63,23 @@ struct CoachChatView: View {
             }
             .sheet(isPresented: $showSettings) { CoachSettingsSheet(store: store) }
             .sheet(isPresented: $showThreads) { CoachThreadsSheet(store: store) }
+            .onAppear { store.chatVisible = true }
+            .onDisappear {
+                store.chatVisible = false
+                store.resolveApproval(false)
+            }
+            .alert("Coach request", isPresented: Binding(
+                get: { store.pendingApproval != nil }, set: { _ in }
+            )) {
+                Button("Allow once") { store.resolveApproval(true) }
+                Button("Cancel", role: .cancel) { store.resolveApproval(false) }
+            } message: { Text(store.pendingApproval ?? "") }
+            .onChange(of: scenePhase) { _, phase in
+                guard
+                    phase == .active, store.chatVisible,
+                    let due = CoachFollowUp.due, due <= Date() else { return }
+                Task { await store.refreshProactiveSignals(executor: executor) }
+            }
             .onChange(of: pickerItems) { _, items in
                 Task { await loadPickedPhotos(items) }
             }

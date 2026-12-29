@@ -6,6 +6,39 @@ public struct ProgressMilestones: Equatable, Sendable {
         public let id: String
         public let title: String
         public let count: Int
+        fileprivate let periods: [Int: Int]
+
+        public let weekly: Bool
+
+        public func streak(workoutDaysPerWeek: Int? = nil) -> Streak {
+            let target = id == "training" ? max(1, min(7, workoutDaysPerWeek ?? 1)) : 1
+            return Streak(periods: periods, target: target)
+        }
+
+        fileprivate init(
+            _ id: String,
+            _ title: String,
+            days: Set<Date>,
+            input: HistoricalAnalytics3DEngine.Input
+        ) {
+            self.id = id
+            self.title = title
+            count = days.count
+            let calendar = input.calendar
+            weekly = id == "training" || id == "body"
+            let unit: Calendar.Component = weekly ? .weekOfYear : .day
+            let today = input.referenceDate
+            let anchor = calendar.dateInterval(of: unit, for: today)?.start ?? calendar.startOfDay(for: today)
+            var totals: [Int: Int] = [:]
+            for day in days {
+                guard
+                    let start = calendar.dateInterval(of: unit, for: day)?.start,
+                    let distance = calendar.dateComponents([.day], from: start, to: anchor).day
+                else { continue }
+                totals[weekly ? distance / 7 : distance, default: 0] += 1
+            }
+            periods = totals
+        }
 
         public var earned: [Int] {
             Self.thresholds.filter { count >= $0 }
@@ -15,7 +48,17 @@ public struct ProgressMilestones: Equatable, Sendable {
             Self.thresholds.first { count < $0 }
         }
 
-        private static let thresholds = [1, 5, 10, 25, 50, 100, 250, 500, 1000]
+        public var remainingDays: Int? {
+            next.map { $0 - count }
+        }
+
+        public var tierFraction: Double {
+            guard let next else { return 1 }
+            let start = earned.last ?? 0
+            return Double(count - start) / Double(next - start)
+        }
+
+        public static let thresholds = [1, 5, 10, 25, 50, 100, 250, 500, 1000]
     }
 
     public let tracks: [Track]
@@ -31,25 +74,18 @@ public struct ProgressMilestones: Equatable, Sendable {
         let bodyDates = input.measurements.checkIns.filter { checkIn in
             !checkIn.progressPhotoIDs.isEmpty || checkIn.readings.contains { $0.source == .manualEntry }
         }.map(\.scheduledAt)
+        let hydration = input.wellnessSnapshot.waterLogs.map(\.loggedAt)
+        let supplements = input.wellnessSnapshot.supplementLogs.map(\.loggedAt)
+        func track(_ id: String, _ title: String, _ dates: [Date]) -> Track {
+            Track(id, title, days: Self.days(dates, input: input), input: input)
+        }
         tracks = [
-            Track(id: "training", title: "Strength training days", count: trainingDays.count),
-            Track(id: "hydration", title: "Hydration log days", count: Self.days(
-                input.wellnessSnapshot.waterLogs.map(\.loggedAt), input: input
-            ).count),
-            Track(id: "supplements", title: "Supplement log days", count: Self.days(
-                input.wellnessSnapshot.supplementLogs.map(\.loggedAt), input: input
-            ).count),
-            Track(
-                id: "health",
-                title: "Health check-in days",
-                count: Self.days(healthDays, input: input).count
-            ),
-            Track(
-                id: "nutrition",
-                title: "Food log days",
-                count: Self.days(nutritionDays, input: input).count
-            ),
-            Track(id: "body", title: "Body check-in days", count: Self.days(bodyDates, input: input).count),
+            Track("training", "Strength training days", days: trainingDays, input: input),
+            track("hydration", "Hydration log days", hydration),
+            track("supplements", "Supplement log days", supplements),
+            track("health", "Health check-in days", healthDays),
+            track("nutrition", "Food log days", nutritionDays),
+            track("body", "Body check-in days", bodyDates),
         ]
         let week = input.calendar.dateInterval(of: .weekOfYear, for: input.referenceDate)
         trainingDaysThisWeek = trainingDays.count { day in week?.contains(day) == true }
@@ -57,5 +93,37 @@ public struct ProgressMilestones: Equatable, Sendable {
 
     private static func days(_ dates: [Date], input: HistoricalAnalytics3DEngine.Input) -> Set<Date> {
         Set(dates.lazy.filter { $0 <= input.referenceDate }.map { input.calendar.startOfDay(for: $0) })
+    }
+}
+
+public extension ProgressMilestones {
+    struct Streak: Equatable, Sendable {
+        public let current: Int
+        public let best: Int
+        public let isProtected: Bool
+        /// Oldest first, ending with the open day or week.
+        public let recent: [Bool]
+        public let target: Int
+
+        fileprivate init(periods: [Int: Int], target: Int) {
+            self.target = target
+            let hits = periods.filter { $0.value >= target }.keys.sorted(by: >)
+            recent = (0 ... 6).reversed().map { periods[$0, default: 0] >= target }
+            var run = 0
+            var longest = 0
+            var previous: Int?
+            for offset in hits {
+                // A single gap preserves the run without adding unearned credit.
+                if let previous, previous - offset > 2 {
+                    run = 0
+                }
+                run += 1
+                longest = max(longest, run)
+                previous = offset
+            }
+            best = longest
+            current = (previous ?? 3) <= 2 ? run : 0
+            isProtected = previous == 2
+        }
     }
 }

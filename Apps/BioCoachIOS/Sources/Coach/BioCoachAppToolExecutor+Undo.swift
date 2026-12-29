@@ -63,6 +63,7 @@ extension BioCoachAppToolExecutor {
             return wellnessRemoved
         }
         switch kind {
+        case "cancel_check_in": return CoachFollowUp.cancel(id)
         case "delete_routine": return await fitNotes.deleteRoutine(id: id)
         case "delete_plan": return await undoDeletePlan(id: id)
         case "delete_memory": return await undoDeleteMemory(id: id)
@@ -74,9 +75,10 @@ extension BioCoachAppToolExecutor {
         if let wellnessResult = await undoWellnessOrExercisePayload(kind: kind, value: value) {
             return wellnessResult
         }
+        if let progressResult = await undoProgressPayload(kind: kind, value: value) {
+            return progressResult
+        }
         switch kind {
-        case "restore_competition": return undoCompetitionResult(value)
-        case "restore_progress_goals": return await undoProgressGoals(base64: value)
         case "restore_daily_checkin": return await undoRestoreDailyCheckIn(base64: value)
         case "restore_set": return await undoRestoreEditedSet(base64: value)
         case "restore_deleted_set": return await undoRestoreDeletedSet(base64: value)

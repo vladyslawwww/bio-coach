@@ -15,6 +15,36 @@ struct HistoricalAnalytics3DBoundaryTests {
         return cal
     }
 
+    @Test("AC-3 A protein-only entry shows its protein bar without a zero-calorie bar")
+    func proteinOnlyNutritionBars() throws {
+        let calendar = try Self.utcCalendar()
+        let snapshot = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: Self.fixedNow, calendar: calendar),
+            day: Self.fixedNow,
+            steps: 0,
+            activeEnergyKcal: 0,
+            nutrition: DailyNutrition(
+                caloriesKcal: 0,
+                proteinGrams: 40,
+                carbsGrams: 0,
+                fatGrams: 0,
+                targetCaloriesKcal: 2000,
+                targetProteinGrams: 160
+            )
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [snapshot],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: Self.fixedNow,
+            calendar: calendar
+        )
+        let report = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
+        #expect(report.bars.map(\.rowLabel) == ["Protein"])
+        #expect(report.bars.first?.normalizedHeight == 0.25)
+    }
+
     @Test("AC-5 A zero sampling limit preserves every historical point in order")
     func zeroSamplingLimit() {
         let points = [6, 2, 6, 3]
@@ -216,4 +246,52 @@ struct HistoricalAnalytics3DBoundaryTests {
         }
         return MeasurementCheckIn(id: checkInID, scheduledAt: date, readings: readings)
     }
+}
+
+@Test("Nutrition window includes exact cutoff day and ignores zero-protein days in average")
+func nutritionCutoffAndZeroProteinKPI() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+    let now = Date(timeIntervalSince1970: 1_735_600_000)
+    let cutoff = try #require(AnalyticsTimeRange.week.cutoffDate(from: now, calendar: calendar))
+    let cutoffDay = DailyHealthSnapshot(
+        id: DailyHealthSnapshot.dayIdentifier(for: cutoff, calendar: calendar),
+        day: cutoff,
+        steps: 0,
+        activeEnergyKcal: 0,
+        nutrition: DailyNutrition(
+            caloriesKcal: 100,
+            proteinGrams: 0,
+            carbsGrams: 25,
+            fatGrams: 0,
+            targetCaloriesKcal: 2000,
+            targetProteinGrams: 160
+        )
+    )
+    let today = DailyHealthSnapshot(
+        id: DailyHealthSnapshot.dayIdentifier(for: now, calendar: calendar),
+        day: now,
+        steps: 0,
+        activeEnergyKcal: 0,
+        nutrition: DailyNutrition(
+            caloriesKcal: 2000,
+            proteinGrams: 160,
+            carbsGrams: 200,
+            fatGrams: 60,
+            targetCaloriesKcal: 2000,
+            targetProteinGrams: 160
+        )
+    )
+    let input = HistoricalAnalytics3DEngine.Input(
+        workouts: [],
+        healthSnapshots: [cutoffDay, today],
+        wellnessSnapshot: WellnessRoutineSnapshot(),
+        measurements: MeasurementCheckInSnapshot(),
+        referenceDate: now,
+        calendar: calendar
+    )
+    let report = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
+    #expect(report.trendSeries.count == 2)
+    #expect(report.kpis.first(where: { $0.title == "Avg Protein" })?.value == "160 g")
+    #expect(report.summaryInsight == "Tracked 0 hydration days and 2 total intake days in 7D.")
 }

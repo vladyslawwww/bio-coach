@@ -73,7 +73,7 @@ extension HistoricalAnalytics3DEngine {
                 id: "train-sets",
                 title: "Working Sets",
                 value: "\(working.count)",
-                subtitle: "\(sessions.count) sessions",
+                subtitle: sessions.count == 1 ? "1 session" : "\(sessions.count) sessions",
                 pillarTag: "strength"
             ),
             AnalyticsKPI(
@@ -91,5 +91,24 @@ extension HistoricalAnalytics3DEngine {
                 pillarTag: "consistency"
             ),
         ]
+    }
+
+    static func trainingInsight(
+        sessions: [TrainingSlice],
+        leadingRow: String?,
+        range: AnalyticsTimeRange
+    ) -> String {
+        let workingCount = sessions.reduce(0) { $0 + $1.sets.count }
+        guard workingCount > 0 else {
+            return "No working sets match this muscle and time range."
+        }
+        let lead = leadingRow ?? "Training"
+        let setsText = pluralCount(workingCount, "set")
+        let sessionsText = pluralCount(sessions.count, "session")
+        return "\(setsText) across \(sessionsText) (\(range.shortLabel)). Top: \(lead)."
+    }
+
+    private static func pluralCount(_ count: Int, _ noun: String) -> String {
+        count == 1 ? "1 \(noun)" : "\(count) \(noun)s"
     }
 }

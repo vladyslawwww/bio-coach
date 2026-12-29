@@ -17,8 +17,14 @@ extension Bio3DSceneBuilder {
         let barDepth = CGFloat(spacingZ * 0.62)
 
         for bar in report.bars {
-            let height = CGFloat(max(0.22, bar.normalizedHeight * 3.15))
-            let box = SCNBox(width: barWidth, height: height, length: barDepth, chamferRadius: 0.055)
+            // Keep zero values inspectable as flat markers without inflating small observations.
+            let height = CGFloat(max(0.012, bar.normalizedHeight * 3.15))
+            let box = SCNBox(
+                width: barWidth,
+                height: height,
+                length: barDepth,
+                chamferRadius: min(0.055, height / 3, barWidth / 3, barDepth / 3)
+            )
             let baseColor = UIColor(color(for: bar.pillarTag))
             box.materials = [makePBRMaterial(
                 color: baseColor,
@@ -34,10 +40,15 @@ extension Bio3DSceneBuilder {
 
             if !reduceMotion {
                 node.scale = SCNVector3(1, 0.05, 1)
-                let rise = SCNAction.scale(to: 1.0, duration: 0.38)
+                let destination = node.position
+                node.position.y *= 0.05
+                let rise = SCNAction.group([
+                    .scale(to: 1, duration: 0.38),
+                    .move(to: destination, duration: 0.38),
+                ])
                 rise.timingMode = .easeOut
                 let delay = Double(bar.columnIndex) * 0.025 + Double(bar.rowIndex) * 0.02
-                node.runAction(.sequence([.wait(duration: delay), rise]))
+                node.runAction(.sequence([.wait(duration: min(delay, 0.35)), rise]))
             }
             scene.rootNode.addChildNode(node)
         }
@@ -76,7 +87,7 @@ extension Bio3DSceneBuilder {
                 orb.scale = SCNVector3(0.05, 0.05, 0.05)
                 let pop = SCNAction.scale(to: 1.0, duration: 0.34)
                 pop.timingMode = .easeOut
-                orb.runAction(.sequence([.wait(duration: Double(idx) * 0.015), pop]))
+                orb.runAction(.sequence([.wait(duration: min(Double(idx) * 0.015, 0.35)), pop]))
             }
             scene.rootNode.addChildNode(orb)
         }

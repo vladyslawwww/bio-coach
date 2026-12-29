@@ -4,7 +4,7 @@ import Foundation
 /// JSON Schema definitions for all read and write tools exposed to the BYOK AI harness.
 enum BioCoachToolCatalog {
     static let all: [BYOKToolDefinition] = readTools + trainingWriteTools + healthAndMemoryWriteTools +
-        progressTools
+        progressTools + coachingTools
 
     private static let readTools: [BYOKToolDefinition] = [
         tool(
@@ -124,6 +124,12 @@ enum BioCoachToolCatalog {
                         "type": .string("object"),
                         "properties": .object([
                             "name": prop("string", "Exercise name"),
+                            "cue": prop(
+                                "string",
+                                "Setup, execution and why this exercise fits, max 480 chars"
+                            ),
+                            "video": prop("string", "Canonical YouTube URL returned by verify_demo"),
+                            "image": prop("string", "Relevant exact image URL from research_topic"),
                             "sets": prop("integer", "Target sets (default 3)"),
                             "reps": prop("integer", "Minimum or fixed reps (defaults to user style)"),
                             "max_reps": prop("integer", "Optional upper rep target"),

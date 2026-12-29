@@ -55,7 +55,9 @@ Built local-first in Swift 6 for busy, ADHD, and AuDHD brains with zero cloud lo
     </td>
     <td width="50%" valign="top">
       <h3>BYOK AI chat harness with app tool calling</h3>
-      Core training and health tracking stay 100% offline without a key. Add an OpenAI, Anthropic, or Gemini API key in Keychain to enable a multi-turn AI chat harness with persistent threads and memories that reads your on-device training, health, and schedule data and runs structured tools to update sets, routines, plans, and preferences (with undo on supported actions).
+      Training, health logs and 3D awards work offline. Progress &amp; Awards shows your current and best streaks. A missed day or training week leaves your streak intact. With an OpenAI, Anthropic or Gemini key in Keychain, Coach can compare your logs, calculate changes, save routines with exercise cues and schedule sessions. Approve individual searches of Europe PMC or Wikipedia and YouTube metadata checks before attaching media links.
+      <br><br>
+      Ask for a check-in to schedule one local reminder. Enable proactive check-ins for a read-only review using your API key when you next open Coach after the reminder.
     </td>
   </tr>
   <tr>

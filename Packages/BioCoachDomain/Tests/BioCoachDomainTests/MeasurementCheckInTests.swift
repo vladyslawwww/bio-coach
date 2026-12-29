@@ -87,5 +87,7 @@ struct MeasurementCheckInTests {
         #expect(BodyMeasurementKind.weight.unit == "kg")
         #expect(BodyMeasurementKind.waist.unit == "cm")
         #expect(BodyMeasurementKind.hip.unit == "cm")
+        #expect(BodyMeasurementKind.bodyFatPercent.accepts(100))
+        #expect(!BodyMeasurementKind.bodyFatPercent.accepts(100.1))
     }
 }

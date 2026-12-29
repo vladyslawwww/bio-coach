@@ -45,8 +45,8 @@ struct AnatomyCard: View {
                     musclePicker
                 }
             }
-            if let selection {
-                history(selection)
+            if let group = input.trainingMuscle {
+                history(group)
             }
             measurements(snapshot)
         }
@@ -60,6 +60,7 @@ struct AnatomyCard: View {
             }
         }
         .pickerStyle(.menu)
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityIdentifier("anatomy.muscle")
     }
 
@@ -68,6 +69,7 @@ struct AnatomyCard: View {
             showsBack = false
             reset += 1
         }
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityIdentifier("anatomy.reset")
     }
 
@@ -124,7 +126,8 @@ struct AnatomyCard: View {
         if sessions.isEmpty {
             Text("No \(group.displayName) working sets in this range.").font(.subheadline)
         } else {
-            DisclosureGroup("\(group.displayName) · \(sessions.count) workouts") {
+            let count = sessions.count == 1 ? "1 workout" : "\(sessions.count) workouts"
+            DisclosureGroup("\(group.displayName) · \(count)") {
                 LazyVStack(alignment: .leading, spacing: BioSpacing.sm) {
                     ForEach(Array(sessions.enumerated()), id: \.offset) { _, session in
                         Text(session.date.formatted()).font(.subheadline.bold())

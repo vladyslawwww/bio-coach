@@ -24,8 +24,8 @@ struct TrainingMuscleProgressTests {
     @Test("AC-5 Muscle deep dive isolates the matching working sets and shows exercise rows")
     func trainingMuscleDrillDown() throws {
         let sets = try [
-            Self.makeSet("Bench Press", 60, 10, 2),
-            Self.makeSet("Bench Press", 65, 8, 2),
+            Self.makeSet("Bench Press", 60, 10, 3),
+            Self.makeSet("Bench Press", 65, 8, 1),
             Self.makeSet("Squat", 90, 8, 2),
         ]
         let reference = Date(timeIntervalSince1970: 1_735_600_000)
@@ -48,9 +48,48 @@ struct TrainingMuscleProgressTests {
         #expect(history.first?.date == reference)
         #expect(history.flatMap(\.sets).map(\.loadKg) == [60, 65])
         #expect(report.rowLabels == ["Bench Press"])
+        let bar = try #require(report.bars.first)
+        #expect(bar.detail.contains("avg RIR 2.0"))
+        #expect(bar.intensity == 0.6)
         #expect(report.scatterPoints.count == 2)
+        #expect(report.kpis.first?.subtitle == "1 session")
+        #expect(report.kpis[1].subtitle == "Avg RIR 2.0")
+        #expect(report.summaryInsight.hasPrefix("2 sets across 1 session (30D)."))
         #expect(report.trendSeries.first?.primaryValue == 1120)
-        #expect(ProgressMilestones(input: input).trainingDaysThisWeek == 1)
+        let progress = ProgressMilestones(input: input)
+        #expect(progress.trainingDaysThisWeek == 1)
+        let training = try #require(progress.tracks.first)
+        #expect(training.earned == [1])
+        #expect(training.remainingDays == 4)
+        #expect(training.tierFraction == 0)
+        #expect(progress.tracks.last?.remainingDays == 1)
+    }
+
+    @Test("AC-5 selected anatomy history excludes unrelated sessions and orders mixed sessions by date")
+    func selectedMuscleHistory() throws {
+        let now = Date(timeIntervalSince1970: 1_735_600_000)
+        let squat = try Self.makeSet("Squat", 90, 8, 2)
+        let first = try Self.makeSet("Bench Press", 45, 10, 3)
+        let last = try Self.makeSet("Bench Press", 50, 8, 2)
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [
+                WorkoutSession(startedAt: now, durationMinutes: 20, sets: [squat, last]),
+                WorkoutSession(startedAt: now.addingTimeInterval(-3600), durationMinutes: 20, sets: [squat]),
+                WorkoutSession(
+                    startedAt: now.addingTimeInterval(-7200),
+                    durationMinutes: 20,
+                    sets: [first, squat]
+                ),
+            ],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: now,
+            calendar: Calendar(identifier: .iso8601),
+            trainingMuscle: .chest
+        )
+        let slices = HistoricalAnalytics3DEngine.trainingSlices(range: .month, input: input)
+        #expect(slices.map(\.sets) == [[first], [last]])
     }
 
     @Test("AC-5 Muscle drill-down excludes unrelated and unclassified sets")
@@ -82,6 +121,21 @@ struct TrainingMuscleProgressTests {
         )
 
         #expect(history.flatMap(\.sets).map(\.exerciseName) == ["Bench Press"])
+        let single = HistoricalAnalytics3DEngine.Input(
+            workouts: input.workouts,
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: reference,
+            calendar: Calendar(identifier: .iso8601),
+            trainingMuscle: .chest
+        )
+        let singleReport = HistoricalAnalytics3DEngine.buildReport(
+            lens: .training,
+            range: .month,
+            input: single
+        )
+        #expect(singleReport.summaryInsight.hasPrefix("1 set across 1 session (30D)."))
     }
 
     @Test("AC-5 Muscle drill-down excludes warmups and orders multi-session history chronologically")

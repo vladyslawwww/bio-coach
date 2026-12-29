@@ -13,6 +13,10 @@ extension BioCoachAppToolExecutor {
                 "exercises": .array(routine.exercises.map { ex in
                     .object([
                         "name": .string(ex.exerciseName),
+                        "cue": ex.coachingCue.map(BYOKJSONValue.string) ?? .null,
+                        "video": ex.demoVideo.map(BYOKJSONValue.string) ?? .null,
+                        "image": ex.demoImage.map(BYOKJSONValue.string) ?? .null,
+                        "source": ex.demoSource.map(BYOKJSONValue.string) ?? .null,
                         "sets": .number(Double(ex.defaultSets)),
                         "reps": .number(Double(ex.defaultReps)),
                         "rest_seconds": .number(Double(ex.restSeconds)),

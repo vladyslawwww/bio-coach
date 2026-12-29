@@ -147,38 +147,46 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
             return False
         # `/` is division after an operand token on the same line, not a bare regex literal.
         # `?` is allowed because ternary `cond ? /a/ : /b/` takes a regex operand.
+        # Prefix `!` (`!/regex/`) is distinct from `postfix_bang` (`x! / 2`).
         if tokens:
             prev_kind, prev_text, prev_line = tokens[-1]
             if prev_line == lineno:
-                if prev_kind in {"backtick_ident", "other"}:
+                if prev_kind in {"backtick_ident", "other", "postfix_bang"}:
                     return False
                 if prev_kind == "ident" and prev_text not in BARE_REGEX_PREV_KEYWORDS:
                     return False
-                if prev_kind == "punct" and prev_text in {")", "]", "}", "!"}:
+                if prev_kind == "punct" and prev_text in {")", "]", "}"}:
                     return False
         j = i + 1
-        in_char_class = False
+        char_class_depth = 0
+        last_was_escaped = False
         while j < n:
             c = source[j]
             if c in "\r\n":
                 return False
             if c == "\\" and j + 1 < n and source[j + 1] not in "\r\n":
+                last_was_escaped = True
                 j += 2
                 continue
-            if in_char_class:
-                if c == "]":
-                    in_char_class = False
+            if char_class_depth > 0:
+                if c == "[":
+                    char_class_depth += 1
+                elif c == "]":
+                    char_class_depth -= 1
+                last_was_escaped = False
                 j += 1
                 continue
             if c == "[":
-                in_char_class = True
+                char_class_depth = 1
+                last_was_escaped = False
                 j += 1
                 continue
             if c == "/":
-                if source[j - 1] in " \t":
+                if not last_was_escaped and source[j - 1] in " \t":
                     return False
                 i = j + 1
                 return True
+            last_was_escaped = False
             j += 1
         return False
 
@@ -294,6 +302,26 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                         return
                     paren_depth -= 1
 
+            if ch == "!":
+                # Postfix `!` (force-unwrap) is directly attached to an operand on its left (`x!`),
+                # whereas prefix `!` (`!/regex/`) has whitespace or an operator/delimiter on its left.
+                attached_left = i > 0 and source[i - 1] not in " \t\r\n"
+                if (
+                    attached_left
+                    and tokens
+                    and tokens[-1][2] == lineno
+                    and (
+                        tokens[-1][0] in {"backtick_ident", "other"}
+                        or (tokens[-1][0] == "ident" and tokens[-1][1] not in BARE_REGEX_PREV_KEYWORDS)
+                        or (tokens[-1][0] == "punct" and tokens[-1][1] in {")", "]", "}"})
+                    )
+                ):
+                    tokens.append(("postfix_bang", "!", lineno))
+                else:
+                    tokens.append(("punct", "!", lineno))
+                i += 1
+                continue
+
             tokens.append(("punct", ch, lineno))
             i += 1
 
@@ -367,9 +395,11 @@ def extract_sources_from_targets_dict(
 def parse_project_target_sources_via_yaml(
     project_yml_path: str,
     repo_root_dir: str,
+    source_base_dir: str | None = None,
     visited: set[str] | None = None,
 ) -> dict[str, list[str]]:
-    """Parse project.yml (and recursive `include` specs) via YAML, failing closed on templates."""
+    """Parse project.yml (and arbitrarily nested `include` specs) via YAML, resolving each
+    declared source path once to an absolute path and failing closed on templates."""
     abs_spec = os.path.realpath(project_yml_path)
     if visited is None:
         visited = set()
@@ -396,6 +426,7 @@ def parse_project_target_sources_via_yaml(
 
     merged: dict[str, list[str]] = {}
     spec_dir = os.path.dirname(os.path.abspath(project_yml_path))
+    effective_base = source_base_dir if source_base_dir is not None else spec_dir
 
     def merge_paths(into: dict[str, list[str]], src_map: dict[str, list[str]]) -> None:
         for tname, tpaths in src_map.items():
@@ -405,6 +436,7 @@ def parse_project_target_sources_via_yaml(
                     bucket.append(p)
 
     # Process included specs first (matching XcodeGen include inheritance order).
+    # Child calls return already-resolved absolute paths so nested includes are never rebased twice.
     raw_includes = parsed.get("include")
     if raw_includes is not None:
         inc_entries = raw_includes if isinstance(raw_includes, list) else [raw_includes]
@@ -423,23 +455,21 @@ def parse_project_target_sources_via_yaml(
             inc_path = os.path.normpath(os.path.join(spec_dir, inc_rel))
             if not os.path.isfile(inc_path):
                 raise RuntimeError(f"Missing XcodeGen included spec '{inc_rel}' referenced from {project_yml_path}.")
-            sub_map = parse_project_target_sources_via_yaml(inc_path, repo_root_dir, visited)
-            if relative_paths:
-                inc_dir = os.path.dirname(os.path.abspath(inc_path))
-                rebased: dict[str, list[str]] = {}
-                for tname, tpaths in sub_map.items():
-                    rebased[tname] = [
-                        os.path.relpath(os.path.normpath(os.path.join(inc_dir, p)), repo_root_dir)
-                        if not os.path.isabs(p)
-                        else p
-                        for p in tpaths
-                    ]
-                merge_paths(merged, rebased)
-            else:
-                merge_paths(merged, sub_map)
+            inc_dir = os.path.dirname(os.path.abspath(inc_path))
+            child_base = inc_dir if relative_paths else repo_root_dir
+            sub_map = parse_project_target_sources_via_yaml(
+                inc_path, repo_root_dir, source_base_dir=child_base, visited=visited
+            )
+            merge_paths(merged, sub_map)
 
     own_map = extract_sources_from_targets_dict(targets_raw, project_yml_path)
-    merge_paths(merged, own_map)
+    resolved_own: dict[str, list[str]] = {}
+    for tname, tpaths in own_map.items():
+        resolved_own[tname] = [
+            os.path.normpath(p) if os.path.isabs(p) else os.path.normpath(os.path.join(effective_base, p))
+            for p in tpaths
+        ]
+    merge_paths(merged, resolved_own)
     return merged
 
 
@@ -469,7 +499,13 @@ def parse_project_target_sources(
             raise RuntimeError(f"Unexpected xcodegen dump payload for {project_yml_path}.")
         return extract_sources_from_targets_dict(parsed.get("targets"), project_yml_path)
 
-    return parse_project_target_sources_via_yaml(project_yml_path, repo_root_dir)
+    abs_map = parse_project_target_sources_via_yaml(
+        project_yml_path, repo_root_dir, source_base_dir=repo_root_dir
+    )
+    return {
+        tname: [os.path.relpath(p, repo_root_dir) for p in tpaths]
+        for tname, tpaths in abs_map.items()
+    }
 
 
 def extract_imports(tokens: list[tuple[str, str, int]]) -> list[tuple[str, int]]:
@@ -524,7 +560,9 @@ def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) 
     return issues
 
 
-def check_repository(root_dir: str, check_git_tracked: bool = True) -> tuple[list[str], int]:
+def check_repository(
+    root_dir: str, check_git_tracked: bool = True, use_xcodegen: bool = True
+) -> tuple[list[str], int]:
     manifest_path = os.path.join(root_dir, "monorepo.json")
     errors: list[str] = []
 
@@ -613,7 +651,9 @@ def check_repository(root_dir: str, check_git_tracked: bool = True) -> tuple[lis
 
     # Discover additional Xcode target source roots and explicit Swift files from project.yml.
     try:
-        target_sources = parse_project_target_sources(os.path.join(root_dir, "project.yml"))
+        target_sources = parse_project_target_sources(
+            os.path.join(root_dir, "project.yml"), use_xcodegen=use_xcodegen
+        )
     except RuntimeError as exc:
         fail(str(exc))
         target_sources = {}
@@ -754,6 +794,8 @@ let escapedExtRegex = #/abc\/#MacBridgeCoach/#
 let bareRegex = /MacBridgeTransport/
 let ternaryRegex = Bool.random() ? /MacBridgeCoach/ : /normal/
 var yieldRegex: Regex<Substring> { _read { yield /MacBridgeCoach/ } }
+let escapedTrailingSpaceRegex = /MacBridgeCoach\ /
+let prefixBangRegex = !/MacBridgeCoach/.contains(captureNamed: "ok")
 let divisionRatio = 100 / 2 + 50 / 5
 '''
     toks_clean = tokenize_swift(clean_strings)
@@ -772,6 +814,8 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_extended_regex_quote", 'let pattern = #/["]/#\nstruct TrainingView {}'),
         ("after_escaped_ext_regex_quote", 'let pattern = #/abc\\/#["]/#\nstruct TrainingView {}'),
         ("after_bare_regex_quote", 'let pattern = /["]/\nstruct DailyCoachView {}'),
+        ("after_escaped_trailing_space_regex", 'let pattern = /["]\\ /\nstruct TrainingView {}'),
+        ("after_prefix_bang_regex", 'let result = !/["]/.contains(captureNamed: "quote")\nstruct TrainingView {}'),
         ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nstruct TrainingView {}'),
         ("after_yield_bare_regex_quote", 'var pattern: Regex<Substring> { _read { yield /["]/ } }\nstruct TrainingView {}'),
         ("typealias", "typealias `BYOKView` = Int"),
@@ -913,19 +957,42 @@ let divisionRatio = 100 / 2 + 50 / 5
             f"missing flow-sequence Single.swift FoundationModels error: {errs_flow}"
         )
 
-        # 5c: XcodeGen `include` spec adding Single.swift (verified via both xcodegen dump and YAML fallback).
-        with open(os.path.join(td, "included-ios.yml"), "w", encoding="utf-8") as fh:
+        # 5c: Nested XcodeGen `include` specs (project.yml -> Config/outer.yml -> inner/ios.yml)
+        # verified end-to-end with BOTH xcodegen dump AND YAML fallback (xcodegen absent).
+        os.makedirs(os.path.join(td, "Config", "inner"))
+        os.makedirs(os.path.join(td, "Config", "Config", "inner"))
+        # Clean decoy at the wrong double-rebased path to prove nested rebasing never double-prefixes.
+        with open(
+            os.path.join(td, "Config", "Config", "inner", "ReviewSingle.swift"),
+            "w",
+            encoding="utf-8",
+        ) as fh:
+            fh.write("import SwiftUI\nstruct DecoyClean {}\n")
+        with open(
+            os.path.join(td, "Config", "inner", "ReviewSingle.swift"),
+            "w",
+            encoding="utf-8",
+        ) as fh:
+            fh.write(
+                'let pattern = /["]\\ /\n'
+                'let result = !/["]/.contains(captureNamed: "quote")\n'
+                "import FoundationModels\n"
+                "struct DailyCoachView {}\n"
+            )
+        with open(os.path.join(td, "Config", "inner", "ios.yml"), "w", encoding="utf-8") as fh:
             fh.write(
                 "targets:\n"
                 "  BioCoachIOS:\n"
                 "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Single.swift\n"
+                "      - path: ReviewSingle.swift\n"
             )
+        with open(os.path.join(td, "Config", "outer.yml"), "w", encoding="utf-8") as fh:
+            fh.write("include:\n  - inner/ios.yml\n")
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
                 "name: BioCoachTest\n"
                 "include:\n"
-                "  - included-ios.yml\n"
+                "  - Config/outer.yml\n"
                 "targets:\n"
                 "  BioCoachIOS:\n"
                 "    type: application\n"
@@ -933,17 +1000,14 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "    sources:\n"
                 "      - path: Apps/BioCoachIOS/Sources\n"
             )
-        errs_inc, _ = check_repository(td, check_git_tracked=False)
-        assert any("Single.swift" in e and "DailyCoachView" in e for e in errs_inc), (
-            f"missing include-spec Single.swift DailyCoachView error: {errs_inc}"
-        )
-        assert any("Single.swift" in e and "FoundationModels" in e for e in errs_inc), (
-            f"missing include-spec Single.swift FoundationModels error: {errs_inc}"
-        )
-        yaml_inc_map = parse_project_target_sources(os.path.join(td, "project.yml"), use_xcodegen=False)
-        assert "Apps/BioCoachIOS/Single.swift" in yaml_inc_map.get("BioCoachIOS", []), (
-            f"YAML fallback missed included spec source: {yaml_inc_map}"
-        )
+        for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
+            errs_inc, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
+            assert any("Config/inner/ReviewSingle.swift" in e and "DailyCoachView" in e for e in errs_inc), (
+                f"{mode_label} missed nested include DailyCoachView error: {errs_inc}"
+            )
+            assert any("Config/inner/ReviewSingle.swift" in e and "FoundationModels" in e for e in errs_inc), (
+                f"{mode_label} missed nested include FoundationModels error: {errs_inc}"
+            )
 
         # 5d: YAML fallback fails closed on targetTemplates when xcodegen CLI is unavailable.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:

@@ -352,28 +352,82 @@ def load_yaml_file(path: str) -> object:
 
 
 def resolve_compiled_swift_via_xcodegen(
-    project_yml_path: str, target_names: list[str]
+    project_yml_path: str, target_names: list[str], parsed_spec: dict | None = None
 ) -> list[str]:
-    """Generate a temporary .xcodeproj via XcodeGen and read the authoritative
-    PBXSourcesBuildPhase Swift files via plutil so source filters match Xcode 100%."""
+    """Generate a temporary .xcodeproj in an isolated temp dir from a stripped spec
+    (no Info.plist / entitlements / script side effects into the checkout) and read
+    authoritative PBXSourcesBuildPhase + PBXFileSystemSynchronizedRootGroup Swift files via plutil."""
     if not shutil.which("plutil"):
         raise RuntimeError(
             f"XcodeGen source filters (includes/excludes) in {project_yml_path} require plutil on PATH."
         )
     spec_dir = os.path.dirname(os.path.abspath(project_yml_path))
+    if parsed_spec is None:
+        proc_dump = subprocess.run(
+            ["xcodegen", "dump", "--spec", project_yml_path, "--type", "parsed-json"],
+            cwd=spec_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc_dump.returncode != 0:
+            raise RuntimeError(
+                f"xcodegen dump failed for {project_yml_path}: {proc_dump.stderr.strip() or proc_dump.stdout.strip()}"
+            )
+        parsed_spec = json.loads(proc_dump.stdout)
+
+    targets_all = parsed_spec.get("targets") if isinstance(parsed_spec, dict) else None
+    if not isinstance(targets_all, dict):
+        return []
+
+    target_set = set(target_names)
+    stripped_targets: dict[str, dict] = {}
+    for tname, tcfg in targets_all.items():
+        if tname not in target_set or not isinstance(tcfg, dict):
+            continue
+        raw_sources = tcfg.get("sources") or []
+        src_entries = raw_sources if isinstance(raw_sources, list) else [raw_sources]
+        norm_sources: list[dict] = []
+        for entry in src_entries:
+            if isinstance(entry, str) and entry.strip():
+                p = entry.strip()
+                abs_p = p if os.path.isabs(p) else os.path.normpath(os.path.join(spec_dir, p))
+                norm_sources.append({"path": abs_p})
+            elif isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"].strip():
+                copied = dict(entry)
+                p = entry["path"].strip()
+                copied["path"] = p if os.path.isabs(p) else os.path.normpath(os.path.join(spec_dir, p))
+                norm_sources.append(copied)
+        stripped_targets[tname] = {
+            "type": tcfg.get("type") or "application",
+            "platform": tcfg.get("platform") or "iOS",
+            "sources": norm_sources,
+        }
+
+    if not stripped_targets:
+        return []
+
+    minimal_spec: dict[str, object] = {
+        "name": parsed_spec.get("name") or "ArchCheckTemp",
+        "targets": stripped_targets,
+    }
+
     with tempfile.TemporaryDirectory() as out_dir:
+        min_spec_path = os.path.join(out_dir, "minimal-spec.json")
+        with open(min_spec_path, "w", encoding="utf-8") as fh:
+            json.dump(minimal_spec, fh)
         proc = subprocess.run(
             [
                 "xcodegen",
                 "generate",
                 "--spec",
-                project_yml_path,
+                min_spec_path,
                 "--project",
                 out_dir,
                 "--project-root",
-                spec_dir,
+                out_dir,
             ],
-            cwd=spec_dir,
+            cwd=out_dir,
             capture_output=True,
             text=True,
             check=False,
@@ -396,41 +450,44 @@ def resolve_compiled_swift_via_xcodegen(
             raise RuntimeError(f"plutil failed on generated {pbx_path}: {p_plutil.stderr.strip()}")
         data = json.loads(p_plutil.stdout)
 
-    objs = data.get("objects", {})
-    root_obj = objs.get(data.get("rootObject", ""), {})
-    main_group_id = root_obj.get("mainGroup")
-    parent_of: dict[str, str] = {}
-    for oid, obj in objs.items():
-        if obj.get("isa") == "PBXGroup":
-            for child_id in obj.get("children", []):
-                parent_of[child_id] = oid
+        objs = data.get("objects", {})
+        root_obj = objs.get(data.get("rootObject", ""), {})
+        main_group_id = root_obj.get("mainGroup")
+        parent_of: dict[str, str] = {}
+        for oid, obj in objs.items():
+            if obj.get("isa") == "PBXGroup":
+                for child_id in obj.get("children", []):
+                    parent_of[child_id] = oid
 
-    def resolve_ref_path(ref_id: str) -> str:
-        parts: list[str] = []
-        cur: str | None = ref_id
-        while cur:
-            obj = objs.get(cur, {})
-            if obj.get("path"):
-                parts.append(obj["path"])
-            if obj.get("sourceTree") == "<absolute>":
-                break
-            cur = parent_of.get(cur)
-            if cur == main_group_id:
-                mg = objs.get(main_group_id, {})
-                if mg.get("path"):
-                    parts.append(mg["path"])
-                break
-        parts.reverse()
-        full = os.path.join(*parts) if parts else ""
-        if not os.path.isabs(full):
-            full = os.path.normpath(os.path.join(spec_dir, full))
-        return os.path.normpath(full)
+        def resolve_ref_path(ref_id: str) -> str:
+            parts: list[str] = []
+            cur: str | None = ref_id
+            while cur:
+                obj = objs.get(cur, {})
+                if obj.get("path"):
+                    parts.append(obj["path"])
+                source_tree = obj.get("sourceTree")
+                if source_tree == "<absolute>":
+                    break
+                if source_tree == "SOURCE_ROOT":
+                    break
+                cur = parent_of.get(cur)
+                if cur == main_group_id:
+                    mg = objs.get(main_group_id, {})
+                    if mg.get("path"):
+                        parts.append(mg["path"])
+                    break
+            parts.reverse()
+            full = os.path.join(*parts) if parts else ""
+            if not os.path.isabs(full):
+                full = os.path.normpath(os.path.join(out_dir, full))
+            return os.path.normpath(full)
 
-    target_set = set(target_names)
-    swift_files: list[str] = []
-    seen: set[str] = set()
-    for obj in objs.values():
-        if obj.get("isa") == "PBXNativeTarget" and obj.get("name") in target_set:
+        swift_files: list[str] = []
+        seen: set[str] = set()
+        for target_oid, obj in objs.items():
+            if obj.get("isa") != "PBXNativeTarget" or obj.get("name") not in target_set:
+                continue
             for bp_id in obj.get("buildPhases", []):
                 bp = objs.get(bp_id, {})
                 if bp.get("isa") == "PBXSourcesBuildPhase":
@@ -443,7 +500,36 @@ def resolve_compiled_swift_via_xcodegen(
                         if resolved.endswith(".swift") and resolved not in seen:
                             seen.add(resolved)
                             swift_files.append(resolved)
-    return sorted(swift_files)
+            for sync_id in obj.get("fileSystemSynchronizedGroups", []):
+                sync_obj = objs.get(sync_id, {})
+                if sync_obj.get("isa") != "PBXFileSystemSynchronizedRootGroup":
+                    continue
+                sync_root = resolve_ref_path(sync_id)
+                excluded_rel: set[str] = set()
+                for exc_id in sync_obj.get("exceptions", []):
+                    exc_obj = objs.get(exc_id, {})
+                    if (
+                        exc_obj.get("isa") == "PBXFileSystemSynchronizedBuildFileExceptionSet"
+                        and exc_obj.get("target") == target_oid
+                    ):
+                        for rel_ex in exc_obj.get("membershipExceptions", []):
+                            excluded_rel.add(str(rel_ex).replace("\\", "/").lstrip("./"))
+                if os.path.isdir(sync_root):
+                    for walk_root, dirnames, files in os.walk(sync_root):
+                        dirnames.sort()
+                        for fname in sorted(files):
+                            if not fname.endswith(".swift"):
+                                continue
+                            fpath = os.path.normpath(os.path.join(walk_root, fname))
+                            rel_posix = os.path.relpath(fpath, sync_root).replace(os.sep, "/")
+                            if rel_posix in excluded_rel or any(
+                                rel_posix.startswith(ex.rstrip("/") + "/") for ex in excluded_rel
+                            ):
+                                continue
+                            if fpath not in seen:
+                                seen.add(fpath)
+                                swift_files.append(fpath)
+        return sorted(swift_files)
 
 
 def extract_sources_from_targets_dict(
@@ -1376,6 +1462,48 @@ let divisionRatio = 100 / 2 + 50 / 5
                 os.environ.pop("ARCH_REVIEW_FILTER", None)
             else:
                 os.environ["ARCH_REVIEW_FILTER"] = prev_filt
+
+        # 5g: Filtered sources with Info.plist / nested groups in a separate tree (zero checkout writes,
+        # no FileNotFoundError) AND `type: syncedFolder` with `excludes` honoring membershipExceptions.
+        with open(os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared", "BadShared.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import SwiftUI\nstruct CleanRestShared {}\n")
+        os.makedirs(os.path.join(td, "Synced"))
+        with open(os.path.join(td, "Synced", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct ExcludedSynced {}\n")
+        with open(os.path.join(td, "Synced", "Bad.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct BadSynced {}\n")
+        missing_plist = os.path.join(td, "Apps", "BioCoachIOS", "ShouldNotBeCreatedInfo.plist")
+        assert not os.path.exists(missing_plist)
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    info:\n"
+                "      path: Apps/BioCoachIOS/ShouldNotBeCreatedInfo.plist\n"
+                "      properties:\n"
+                "        CFBundleDisplayName: Test\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "        excludes:\n"
+                "          - Nonexistent.swift\n"
+                "      - path: Apps/BioCoachIOS/RestTimerShared\n"
+                "      - path: Synced\n"
+                "        type: syncedFolder\n"
+                "        excludes:\n"
+                "          - Clean.swift\n"
+            )
+        if shutil.which("xcodegen"):
+            errs_sync, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+            assert not os.path.exists(missing_plist), "arch-check must never write Info.plist into checkout!"
+            assert any("Synced/Bad.swift" in e and "FoundationModels" in e for e in errs_sync), (
+                f"xcodegen missed syncedFolder Bad.swift: {errs_sync}"
+            )
+            assert not any("Synced/Clean.swift" in e for e in errs_sync), (
+                f"xcodegen falsely flagged excluded syncedFolder Clean.swift: {errs_sync}"
+            )
 
     print("Architecture linter self-tests passed (5/5 suites).")
 

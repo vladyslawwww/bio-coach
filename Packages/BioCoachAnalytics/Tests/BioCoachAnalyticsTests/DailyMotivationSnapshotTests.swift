@@ -45,7 +45,7 @@ struct DailyMotivationSnapshotTests {
     }
 
     @Test("Handles empty snapshots safely without division by zero")
-    func handlesEmptyDataGracefully() {
+    func handlesEmptyDataGracefully() throws {
         let reference = Date(timeIntervalSince1970: 1_765_411_200)
         let input = HistoricalAnalytics3DEngine.Input(
             workouts: [],
@@ -61,7 +61,26 @@ struct DailyMotivationSnapshotTests {
         #expect(snapshot.metric(id: "steps")?.band == .noData)
         #expect(snapshot.metric(id: "sleep")?.band == .noData)
         #expect(snapshot.metric(id: "rhr")?.directionality == .lowerIsBetter)
+        #expect(snapshot.metric(id: "caffeine")?.band == .optimal)
         #expect(!snapshot.motivationDetail.contains("Caffeine trending up"))
+
+        let steadyCaffeine = try CaffeineIntakeLog(
+            milligrams: 150,
+            source: .espresso,
+            loggedAt: reference
+        )
+        let steadySnap = DailyMotivationSnapshot.build(
+            input: HistoricalAnalytics3DEngine.Input(
+                workouts: [],
+                healthSnapshots: [],
+                wellnessSnapshot: WellnessRoutineSnapshot(caffeineLogs: [steadyCaffeine]),
+                measurements: MeasurementCheckInSnapshot(),
+                referenceDate: reference,
+                calendar: utcCalendar
+            ),
+            goals: ProgressGoals()
+        )
+        #expect(steadySnap.metric(id: "caffeine")?.band == .steady)
     }
 
     @Test("Includes boundary 14-day workout and rejects zero-width wind-down window")
@@ -82,8 +101,9 @@ struct DailyMotivationSnapshotTests {
             durationMinutes: 45,
             sets: [set]
         )
-        let report = ProactiveCoachEngine.analyzeProgress(sessions: [session], now: now)
-        #expect(report.sessionsLast14Days == 1)
+        let nowSession = WorkoutSession(startedAt: now, durationMinutes: 30, sets: [set])
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: [session, nowSession], now: now)
+        #expect(report.sessionsLast14Days == 2)
 
         let windDown = DateInterval(start: now, duration: 3600)
         let activity = PlannedActivityBlock(

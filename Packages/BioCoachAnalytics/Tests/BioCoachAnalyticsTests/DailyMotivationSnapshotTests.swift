@@ -101,6 +101,71 @@ struct DailyMotivationSnapshotTests {
         #expect(plan == nil)
     }
 
+    @Test("Scores workout-only days and deduplicates merged sessions by ID")
+    func scoresWorkoutOnlyAndPartiallyPopulatedDays() throws {
+        let cal = utcCalendar
+        let reference = Date(timeIntervalSince1970: 1_765_411_200)
+        let set = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 1,
+            mindMuscleConnection: 4,
+            perceivedTension: 4,
+            muscleGroup: .chest
+        )
+        let first = WorkoutSession(startedAt: reference, durationMinutes: 45, sets: [set])
+        let second = WorkoutSession(
+            startedAt: reference.addingTimeInterval(-86400),
+            durationMinutes: 40,
+            sets: [set]
+        )
+        let workoutOnly = buildMotivation(
+            workouts: [first, second],
+            snapshots: [],
+            reference: reference,
+            calendar: cal
+        )
+        #expect(workoutOnly.scores.strength > 0)
+        #expect(workoutOnly.scores.consistency > 0)
+
+        let todayID = DailyHealthSnapshot.dayIdentifier(for: reference, calendar: cal)
+        let partialSnap = DailyHealthSnapshot(
+            id: todayID,
+            day: reference,
+            steps: 9000,
+            activeEnergyKcal: 500,
+            workouts: [first]
+        )
+        let merged = buildMotivation(
+            workouts: [first, second],
+            snapshots: [partialSnap],
+            reference: reference,
+            calendar: cal
+        )
+        #expect(merged.scores.strength > 0)
+        #expect(merged.scores.consistency >= workoutOnly.scores.consistency)
+    }
+
+    private func buildMotivation(
+        workouts: [WorkoutSession],
+        snapshots: [DailyHealthSnapshot],
+        reference: Date,
+        calendar: Calendar
+    ) -> DailyMotivationSnapshot {
+        DailyMotivationSnapshot.build(
+            input: HistoricalAnalytics3DEngine.Input(
+                workouts: workouts,
+                healthSnapshots: snapshots,
+                wellnessSnapshot: WellnessRoutineSnapshot(),
+                measurements: MeasurementCheckInSnapshot(),
+                referenceDate: reference,
+                calendar: calendar
+            ),
+            goals: ProgressGoals(workoutDaysPerWeek: 4)
+        )
+    }
+
     private func sampleWeekSnapshots(reference: Date, calendar: Calendar) -> [DailyHealthSnapshot] {
         (-6 ... 0).map { offset in
             let day = calendar.date(byAdding: .day, value: offset, to: reference) ?? reference

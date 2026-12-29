@@ -51,7 +51,7 @@ extension BYOKProviderDiagnostics {
             else { continue }
             ids.append(id)
         }
-        return ids.sorted(by: >).prefix(25).map { BYOKModelDescriptor(id: $0) }
+        return ids.sorted(by: >).map { BYOKModelDescriptor(id: $0) }
     }
 
     private static func parseAnthropicModels(_ root: BYOKJSONValue) -> [BYOKModelDescriptor] {

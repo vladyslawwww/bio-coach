@@ -53,6 +53,24 @@ struct BYOKProviderDiagnosticsTests {
         #expect(thinking["thinkingLevel"] == nil)
     }
 
+    @Test("Preserves valid OpenAI model ranked past 25th in live discovery")
+    func preservesOpenAIModelBeyondTwentyFive() async {
+        let items = (1 ... 26)
+            .map { idx in
+                let suffix = String(format: "%02d", idx)
+                return #"{"id":"gpt-5.4-r\#(suffix)"}"#
+            }
+            .joined(separator: ",")
+        let transport = DiagnosticsTransport(status: 200, body: #"{"data":[\#(items)]}"#)
+        let config = BYOKHarnessConfig(platform: .openAI, model: "gpt-5.4-r01", apiKey: "sk-live")
+
+        let result = await BYOKProviderDiagnostics.testConnection(config: config, transport: transport)
+
+        #expect(result.isConnected)
+        #expect(result.discoveredModels.count == 26)
+        #expect(result.recommendedModel == nil)
+    }
+
     @Test("Surfaces rejected API key in connection test and redacts secret")
     func connectionTestReportsAuthFailure() async {
         let errorJSON = #"{"error":{"message":"API key AIza-bad is not valid."}}"#

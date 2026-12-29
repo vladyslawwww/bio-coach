@@ -28,7 +28,12 @@ public struct DailyMotivationSnapshot: Equatable, Sendable {
         let window7 = recentWindow(sorted, days: 7, through: input.referenceDate, calendar: input.calendar)
         let scoringEngine = PillarScoringEngine(targetWorkoutsPerWeek: targetWorkouts)
         let scores = scoringEngine.score(
-            window: mergeWorkouts(input.workouts, into: window7, calendar: input.calendar)
+            window: mergeWorkouts(
+                input.workouts,
+                into: window7,
+                through: input.referenceDate,
+                calendar: input.calendar
+            )
         )
         let milestones = ProgressMilestones(input: input)
         let streak = milestones.tracks
@@ -73,65 +78,6 @@ public struct DailyMotivationSnapshot: Equatable, Sendable {
             return .steady
         }
         return .needsFocus
-    }
-
-    private static func recentWindow(
-        _ sorted: [DailyHealthSnapshot],
-        days: Int,
-        through referenceDate: Date,
-        calendar: Calendar
-    ) -> [DailyHealthSnapshot] {
-        let end = calendar.startOfDay(for: referenceDate)
-        guard let start = calendar.date(byAdding: .day, value: -(days - 1), to: end) else {
-            return sorted
-        }
-        return sorted.filter {
-            let day = calendar.startOfDay(for: $0.day)
-            return day >= start && day <= end
-        }
-    }
-
-    private static func mergeWorkouts(
-        _ workouts: [WorkoutSession],
-        into snapshots: [DailyHealthSnapshot],
-        calendar: Calendar
-    ) -> [DailyHealthSnapshot] {
-        let grouped = Dictionary(grouping: workouts.filter { !$0.sets.isEmpty }) {
-            DailyHealthSnapshot.dayIdentifier(for: $0.startedAt, calendar: calendar)
-        }
-        return snapshots.map { snap in
-            let extra = grouped[snap.id] ?? []
-            guard !extra.isEmpty, snap.workouts.isEmpty else { return snap }
-            return DailyHealthSnapshot(
-                id: snap.id,
-                day: snap.day,
-                steps: snap.steps,
-                activeEnergyKcal: snap.activeEnergyKcal,
-                sleep: snap.sleep,
-                nutrition: snap.nutrition,
-                mood: snap.mood,
-                workouts: extra,
-                importedActivities: snap.importedActivities,
-                heart: snap.heart,
-                hasMeasuredSteps: snap.hasMeasuredSteps,
-                hasMeasuredActiveEnergy: snap.hasMeasuredActiveEnergy
-            )
-        }
-    }
-
-    private static func hydrationBottleCount(
-        wellness: WellnessRoutineSnapshot,
-        on date: Date,
-        calendar: Calendar
-    ) -> Double {
-        let effectiveML = wellness.waterLogs
-            .filter { calendar.isDate($0.loggedAt, inSameDayAs: date) }
-            .reduce(0) { $0 + $1.effectiveHydrationMillilitres }
-        let bottle = max(
-            1,
-            wellness.waterRoutine?.bottleAmountMillilitres ?? WaterRoutine.defaultBottleMillilitres
-        )
-        return Double(effectiveML) / Double(bottle)
     }
 
     private static func buildMotivationCopy(

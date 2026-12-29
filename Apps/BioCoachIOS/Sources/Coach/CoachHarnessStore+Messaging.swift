@@ -37,16 +37,19 @@ extension CoachHarnessStore {
         }
 
         let selectedPlatform = platform
+        let selectedModel = model
+        let selectedEffort = reasoningEffort
         guard let apiKey = await readStoredKey(for: selectedPlatform), !apiKey.isEmpty else {
             errorMessage = "Add your \(selectedPlatform.displayName) API key in settings to chat."
             return
         }
+        guard platform == selectedPlatform else { return }
 
         let config = BYOKHarnessConfig(
-            platform: platform,
-            model: model,
+            platform: selectedPlatform,
+            model: selectedModel,
             apiKey: apiKey,
-            reasoningEffort: reasoningEffort
+            reasoningEffort: selectedEffort
         )
         let targetThread = await prepareOutgoingTurn(
             baseThread: baseThread,
@@ -174,28 +177,5 @@ extension CoachHarnessStore {
         )
         await persist(recovery)
         activeThreadID = recovery.id
-    }
-
-    private func syncPostTurnState(executor: BioCoachAppToolExecutor) async {
-        do {
-            memories = try await memoryRepo.loadMemories()
-            trainingStyle = try await styleRepo.load() ?? .standard
-            executor.fitNotes.applyTrainingStyle(trainingStyle)
-        } catch {}
-        proactiveSignals = await executor.computeProactiveSignals()
-    }
-
-    private func persist(_ thread: CoachChatThread) async {
-        guard !deletedThreadIDs.contains(thread.id) else { return }
-        if let idx = threads.firstIndex(where: { $0.id == thread.id }) {
-            threads[idx] = thread
-        } else {
-            threads.insert(thread, at: 0)
-        }
-        do {
-            try await threadRepo.save(thread)
-        } catch {
-            errorMessage = "Could not save conversation."
-        }
     }
 }

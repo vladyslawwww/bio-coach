@@ -67,4 +67,27 @@ extension CoachHarnessStore {
         defer { executor.reviewOnly = false }
         await send(topSignal.prompt, attachments: [], executor: executor)
     }
+
+    func syncPostTurnState(executor: BioCoachAppToolExecutor) async {
+        do {
+            memories = try await memoryRepo.loadMemories()
+            trainingStyle = try await styleRepo.load() ?? .standard
+            executor.fitNotes.applyTrainingStyle(trainingStyle)
+        } catch {}
+        proactiveSignals = await executor.computeProactiveSignals()
+    }
+
+    func persist(_ thread: CoachChatThread) async {
+        guard !deletedThreadIDs.contains(thread.id) else { return }
+        if let idx = threads.firstIndex(where: { $0.id == thread.id }) {
+            threads[idx] = thread
+        } else {
+            threads.insert(thread, at: 0)
+        }
+        do {
+            try await threadRepo.save(thread)
+        } catch {
+            errorMessage = "Could not save conversation."
+        }
+    }
 }

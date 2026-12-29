@@ -27,29 +27,29 @@ extension CoachHarnessStore {
     func testConnection() async {
         let targetPlatform = platform
         let targetModel = model
+        let targetEffort = reasoningEffort
         guard let apiKey = await readStoredKey(for: targetPlatform), !apiKey.isEmpty else {
-            connectionState = .idle
+            if platform == targetPlatform {
+                connectionState = .idle
+            }
             return
         }
+        guard platform == targetPlatform else { return }
         connectionState = .testing
         let config = BYOKHarnessConfig(
             platform: targetPlatform,
             model: targetModel,
             apiKey: apiKey,
-            reasoningEffort: reasoningEffort
+            reasoningEffort: targetEffort
         )
         let result = await BYOKProviderDiagnostics.testConnection(config: config, transport: transport)
         guard platform == targetPlatform else { return }
         discoveredModels = result.discoveredModels
         if result.isConnected {
-            if let recommended = result.recommendedModel, targetModel == model {
-                saveModel(recommended)
-            }
-            let detail = result.recommendedModel.map { "Auto-selected \($0)." } ?? result.detail
             connectionState = .connected(
                 latencyMs: result.latencyMs,
                 summary: result.summary,
-                detail: detail
+                detail: result.detail
             )
         } else {
             connectionState = .failed(result.detail ?? result.summary)

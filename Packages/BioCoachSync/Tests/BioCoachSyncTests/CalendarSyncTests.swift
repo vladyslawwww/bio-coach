@@ -85,6 +85,27 @@ struct CalendarSyncTests {
         #expect(!fetchedIds.contains("w3"))
     }
 
+    @Test("Busy window starting at the exact query end boundary is included")
+    func includesBusyWindowAtExactEndBoundary() async throws {
+        let edgeWindow = CalendarBusyWindow(
+            id: "edge",
+            calendarId: "work",
+            startDate: day.addingTimeInterval(3600),
+            endDate: day.addingTimeInterval(7200)
+        )
+        let source = InMemoryCalendarDataSource(
+            status: .authorized,
+            calendars: [CalendarSourceInfo(id: "work", title: "Work")],
+            busyWindows: [edgeWindow]
+        )
+        let boundary = try await source.fetchBusyWindows(
+            calendarIds: ["work"],
+            startDate: day,
+            endDate: edgeWindow.startDate
+        )
+        #expect(boundary.map(\.id) == ["edge"])
+    }
+
     @Test("An event with a changed ID can be recovered at the end of the ownership search window")
     func recoversLinkedEventAtSearchBoundary() async throws {
         let plannedEnd = day.addingTimeInterval(3600)

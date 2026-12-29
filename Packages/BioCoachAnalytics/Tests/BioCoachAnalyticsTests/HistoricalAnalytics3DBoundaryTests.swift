@@ -293,4 +293,5 @@ func nutritionCutoffAndZeroProteinKPI() throws {
     let report = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
     #expect(report.trendSeries.count == 2)
     #expect(report.kpis.first(where: { $0.title == "Avg Protein" })?.value == "160 g")
+    #expect(report.summaryInsight == "Tracked 0 hydration days and 2 total intake days in 7D.")
 }

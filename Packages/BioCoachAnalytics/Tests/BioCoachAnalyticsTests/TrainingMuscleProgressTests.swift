@@ -53,6 +53,7 @@ struct TrainingMuscleProgressTests {
         #expect(bar.intensity == 0.6)
         #expect(report.scatterPoints.count == 2)
         #expect(report.kpis.first?.subtitle == "1 session")
+        #expect(report.kpis[1].subtitle == "Avg RIR 2.0")
         #expect(report.summaryInsight.hasPrefix("2 sets across 1 session (30D)."))
         #expect(report.trendSeries.first?.primaryValue == 1120)
         let progress = ProgressMilestones(input: input)

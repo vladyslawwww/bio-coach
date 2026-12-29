@@ -167,6 +167,96 @@ for node in sorted(actual_edges):
     if obs_color[node] == WHITE:
         obs_dfs(node)
 
+# 6. Enforce ADR-0012 iOS boundaries (no retired pre-ADR-0012 root views or MacBridge runtimes in BioCoachIOS).
+RETIRED_IOS_VIEWS = {
+    "TrainingView.swift",
+    "DailyCoachView.swift",
+    "CalendarPlanView.swift",
+    "BYOKView.swift",
+}
+RETIRED_IOS_VIEW_DECL_RE = re.compile(
+    r"\b(?:struct|class|actor|enum|typealias)\s+(TrainingView|DailyCoachView|CalendarPlanView|BYOKView)\b"
+)
+NON_BYOK_IOS_RE = re.compile(r"\b(MacBridgeCoach|MacBridgeService|MacBridgePairing)\b")
+
+def strip_swift_comments(source: str) -> str:
+    out: list[str] = []
+    i = 0
+    n = len(source)
+    block_depth = 0
+    in_string = False
+    while i < n:
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < n else ""
+        if block_depth > 0:
+            if ch == "/" and nxt == "*":
+                block_depth += 1
+                i += 2
+            elif ch == "*" and nxt == "/":
+                block_depth -= 1
+                i += 2
+            else:
+                if ch == "\n":
+                    out.append("\n")
+                i += 1
+            continue
+        if in_string:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(nxt)
+                i += 2
+                continue
+            if ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+        elif ch == "/" and nxt == "/":
+            i += 2
+            while i < n and source[i] != "\n":
+                i += 1
+        elif ch == "/" and nxt == "*":
+            block_depth = 1
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+ios_cfg = modules.get("BioCoachIOS")
+if ios_cfg:
+    ios_src_dir = os.path.join(repo_root, ios_cfg["path"], "Sources")
+    if os.path.isdir(ios_src_dir):
+        for root, _, files in os.walk(ios_src_dir):
+            for fname in sorted(files):
+                if not fname.endswith(".swift"):
+                    continue
+                fpath = os.path.join(root, fname)
+                rel_file = os.path.relpath(fpath, repo_root)
+                if fname in RETIRED_IOS_VIEWS:
+                    fail(
+                        f"{rel_file}: retired pre-ADR-0012 view '{fname}' cannot be reintroduced in BioCoachIOS "
+                        "(use FitNotes/BYOK surfaces and keep specs/feature-map.json in sync)."
+                    )
+                with open(fpath, "r", encoding="utf-8") as fh:
+                    cleaned = strip_swift_comments(fh.read())
+                for lineno, line in enumerate(cleaned.splitlines(), start=1):
+                    m_decl = RETIRED_IOS_VIEW_DECL_RE.search(line)
+                    if m_decl:
+                        fail(
+                            f"{rel_file}:{lineno}: retired pre-ADR-0012 view type '{m_decl.group(1)}' "
+                            "cannot be reintroduced in BioCoachIOS (use FitNotes/BYOK surfaces and sync specs/feature-map.json)."
+                        )
+                    m = NON_BYOK_IOS_RE.search(line)
+                    if m:
+                        fail(
+                            f"{rel_file}:{lineno}: BioCoachIOS cannot reference non-BYOK runtime '{m.group(1)}' "
+                            "(ADR-0012 requires BYOK-only AI runtime in iOS)."
+                        )
+
 if errors:
     for err in errors:
         sys.stderr.write(f"ARCH ERROR: {err}\n")

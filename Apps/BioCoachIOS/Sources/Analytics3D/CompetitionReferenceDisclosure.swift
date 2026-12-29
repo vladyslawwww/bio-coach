@@ -14,11 +14,7 @@ struct CompetitionReferenceDisclosure: View {
     var body: some View {
         DisclosureGroup("Exercise comparisons", isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: BioSpacing.sm) {
-                Text("OpenPowerlifting · Public competition cohort").font(.headline)
-                Text("2025 sanctioned IPF affiliate meets · Raw full power · Adults with exact ages")
-                Text("Tested division only. Individual drug tests are unknown. Gym sets are excluded.")
-                Text("Only the reference is saved locally. Selecting a result does not claim it as yours.")
-                    .font(.caption)
+                Text("OpenPowerlifting · Public results").font(.headline)
                 Button(reference == nil ? "Find a competition result" : "Change result") {
                     showResults = true
                 }
@@ -28,7 +24,7 @@ struct CompetitionReferenceDisclosure: View {
                     Button("Clear result") { self.reference = nil }
                         .accessibilityIdentifier("anatomy.clearResult")
                 }
-                provenance
+                CompetitionSources(reference: reference, archive: archive, lift: lift)
             }
         }
         .font(.subheadline)
@@ -61,40 +57,20 @@ struct CompetitionReferenceDisclosure: View {
     @ViewBuilder
     private func comparison(_ entry: CompetitionArchive.Entry, archive: CompetitionArchive) -> some View {
         CompetitionResultLabel(entry: entry)
-        if let reference = archive.reference(for: entry) {
-            Text("Result reference · \(reference)").font(.caption).textSelection(.enabled)
-        }
         Picker("Lift", selection: $lift) {
             ForEach(CompetitionArchive.Lift.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }
         .accessibilityIdentifier("anatomy.competitionLift")
         Text("\(entry.sex) · Ages \(entry.band) · \(entry.category) kg class")
         if let result = archive.placement(of: entry, lift: lift) {
-            Text("Best \(lift.rawValue.lowercased()) · \(entry.best(lift).formatted()) kg")
-                .font(.headline)
-            Text(
-                "Of \(result.sample) matching entries, \(result.below) lifted less and \(result.equal) tied."
-            )
-            Text("Includes this result. Competitors may appear at multiple meets.").font(.caption)
+            BioSurfaceCard {
+                Text("Best \(lift.rawValue.lowercased()) · \(entry.best(lift).formatted()) kg")
+                    .font(.headline)
+                let rank = result.sample - result.below - result.equal + 1
+                Text("Cohort rank · #\(rank)\(result.equal > 1 ? " (tied)" : "")")
+            }
         } else {
             Text("Comparison unavailable. At least 100 matching competition entries are required.")
         }
-    }
-
-    private var provenance: some View {
-        VStack(alignment: .leading, spacing: BioSpacing.xs) {
-            Text("OpenIPF · 25 Dec 2026 · revision a3d94123 · 25,035 eligible entries")
-            if let source = URL(string: "https://openpowerlifting.gitlab.io/opl-csv/bulk-csv.html") {
-                Link("OpenPowerlifting data archive", destination: source)
-                    .accessibilityIdentifier("anatomy.competitionSource")
-            }
-            if let license = URL(
-                string: "https://gitlab.com/openpowerlifting/opl-data/-/blob/main/LICENSE-DATA"
-            ) {
-                Link("Public domain data license", destination: license)
-                    .accessibilityIdentifier("anatomy.competitionLicense")
-            }
-        }
-        .font(.caption)
     }
 }

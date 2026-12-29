@@ -10,7 +10,9 @@ extension AnalyticsExplorerView {
             emptyStage
         } else {
             sceneViewport
-            rowLegendStrip
+            if visualMode == .terrain {
+                rowLegendStrip
+            }
             dataPointList
         }
     }
@@ -20,6 +22,7 @@ extension AnalyticsExplorerView {
             Bio3DSceneView(
                 report: report,
                 mode: visualMode,
+                isolatedRow: isolatedRow,
                 inspected: $inspected,
                 resetToken: resetToken,
                 isDark: colorScheme == .dark,
@@ -66,21 +69,6 @@ extension AnalyticsExplorerView {
         .background(.ultraThinMaterial, in: Capsule())
     }
 
-    private var rowLegendStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(report.rowLabels, id: \.self) { label in
-                    Text(label)
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(BioColor.surfaceSunken, in: Capsule())
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
     private var dataPointList: some View {
         DisclosureGroup("Data Points") {
             if visualMode == .cloud {
@@ -88,7 +76,7 @@ extension AnalyticsExplorerView {
                     dataPointRow(headline: point.headline, detail: point.detail)
                 }
             } else {
-                ForEach(report.bars) { point in
+                ForEach(report.bars.filter { isolatedRow == nil || $0.rowIndex == isolatedRow }) { point in
                     dataPointRow(headline: point.headline, detail: point.detail)
                 }
             }
@@ -117,25 +105,5 @@ extension AnalyticsExplorerView {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 220)
-    }
-
-    var kpiStrip: some View {
-        let count = dynamicTypeSize.isAccessibilitySize ? 1 : (report.kpis.count > 3 ? 2 : 3)
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: count)) {
-            ForEach(report.kpis) { kpi in
-                let accent = Bio3DSceneBuilder.color(for: kpi.pillarTag)
-                BioSurfaceCard(tint: accent) {
-                    Text(kpi.title).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(kpi.value)
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                    if let subtitle = kpi.subtitle {
-                        Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-            }
-        }
     }
 }

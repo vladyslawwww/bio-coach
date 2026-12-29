@@ -36,10 +36,11 @@ extension CoachChatView {
             Image(systemName: action.isMutation ? "checkmark.circle.fill" : "magnifyingglass")
                 .font(.caption2)
                 .foregroundStyle(action.isMutation ? BioColor.longevity : BioColor.readiness)
-            Text(action.isUndone ? "\(action.title) · Undone" : "\(action.title) · \(action.detail)")
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            VStack(alignment: .leading) {
+                Text(action.title).font(.subheadline.weight(.medium))
+                Text(action.isUndone ? "Undone" : action.detail).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
             if action.undoPayload != nil, !action.isUndone {
                 Button("Undo") {
                     Task { await store.undo(action: action, in: message, executor: executor) }
@@ -51,7 +52,6 @@ extension CoachChatView {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(BioColor.surfaceSunken, in: Capsule())
     }
 
     private func signalIcon(for kind: ProactiveSignalKind) -> String {
@@ -60,6 +60,29 @@ extension CoachChatView {
         case .recoveryAdjustment: "moon.zzz.fill"
         case .progressPlateau: "chart.line.uptrend.xyaxis"
         case .weekPlanning: "calendar.badge.plus"
+        }
+    }
+
+    var thinkingIndicator: some View {
+        BioSurfaceCard {
+            if store.liveActivitySteps.isEmpty {
+                ProgressView("Thinking")
+            }
+            ForEach(store.liveActivitySteps) { step in
+                HStack {
+                    if step.isCompleted {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(BioColor.longevity)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                    VStack(alignment: .leading) {
+                        Text(step.title).font(.subheadline.weight(.medium))
+                        if let detail = step.detail {
+                            Text(detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
         }
     }
 }

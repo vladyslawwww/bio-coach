@@ -20,7 +20,8 @@ struct AnalyticsExplorerView: View {
     @State var selectedLens: AnalyticsLens
     @State var selectedMuscle: MuscleGroup?
     @State var selectedRange: AnalyticsTimeRange = .month
-    @State var visualMode: Bio3DVisualMode = .terrain
+    @State var visualMode: Bio3DVisualMode = .chart2D
+    @State var isolatedRow: Int?
     @State var inspected: Bio3DInspectedPoint?
     @State var resetToken = 0
 
@@ -50,7 +51,7 @@ struct AnalyticsExplorerView: View {
         )
     }
 
-    private var analyticsInput: HistoricalAnalytics3DEngine.Input {
+    var analyticsInput: HistoricalAnalytics3DEngine.Input {
         HistoricalAnalytics3DEngine.Input(
             workouts: trainingStore.state.history,
             healthSnapshots: health.snapshots,
@@ -71,7 +72,7 @@ struct AnalyticsExplorerView: View {
         }
     }
 
-    private var availableModes: [Bio3DVisualMode] {
+    var availableModes: [Bio3DVisualMode] {
         report.scatterPoints.isEmpty ? [.terrain, .chart2D] : [.terrain, .cloud, .chart2D]
     }
 
@@ -87,6 +88,8 @@ struct AnalyticsExplorerView: View {
                     if !dynamicTypeSize.isAccessibilitySize {
                         rangeAndModeRow
                     }
+                    stageCard
+                    kpiStrip
                     if selectedLens == .training || selectedLens == .body {
                         AnatomyCard(
                             input: analyticsInput,
@@ -95,17 +98,12 @@ struct AnalyticsExplorerView: View {
                             selection: $selectedMuscle
                         )
                     }
-                    stageCard
-                    kpiStrip
-                    if visualMode != .chart2D {
-                        detailChart2DCard
-                    }
                     insightFooter
                 }
                 .padding(BioSpacing.md)
             }
             .bioCanvasBackground()
-            .navigationTitle("3D Analytics")
+            .navigationTitle("Analytics")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -115,77 +113,12 @@ struct AnalyticsExplorerView: View {
             }
             .onChange(of: report) { _, updated in
                 inspected = nil
+                isolatedRow = nil
                 if updated.scatterPoints.isEmpty, visualMode == .cloud {
                     visualMode = .terrain
                 }
             }
-            .onChange(of: visualMode) { _, _ in inspected = nil }
+            .onChange(of: visualMode) { _, _ in inspected = nil; isolatedRow = nil }
         }
-    }
-
-    private var accessibleFilters: some View {
-        VStack(alignment: .leading, spacing: BioSpacing.xs) {
-            Picker("Analysis", selection: $selectedLens) {
-                ForEach(AnalyticsLens.allCases) { lens in Text(lens.title).tag(lens) }
-            }
-            Picker("Date range", selection: $selectedRange) {
-                ForEach(AnalyticsTimeRange.allCases) { range in Text(range.shortLabel).tag(range) }
-            }
-            modePicker
-        }
-        .pickerStyle(.menu)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tint(lensAccent)
-    }
-
-    private var lensPicker: some View {
-        HStack(spacing: 6) {
-            ForEach(AnalyticsLens.allCases) { lens in
-                let isSelected = selectedLens == lens
-                Button { selectedLens = lens } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: lens.systemImage).font(.caption2.weight(.bold))
-                        Text(lens.title).font(.caption.weight(.semibold)).lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .background(isSelected ? lensAccent : BioColor.surfaceCard, in: Capsule())
-                    .foregroundStyle(isSelected ? selectedPillTextColor : Color.primary)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-    private var rangeAndModeRow: some View {
-        HStack(spacing: BioSpacing.sm) {
-            HStack(spacing: 4) {
-                ForEach(AnalyticsTimeRange.allCases) { range in
-                    let active = selectedRange == range
-                    Button(range.shortLabel) { selectedRange = range }
-                        .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(active ? lensAccent.opacity(0.22) : Color.clear, in: Capsule())
-                        .foregroundStyle(active ? lensAccent : .secondary)
-                        .buttonStyle(.plain)
-                }
-            }
-            Spacer()
-            modePicker
-        }
-    }
-
-    private var modePicker: some View {
-        Picker("Mode", selection: $visualMode) {
-            ForEach(availableModes) { mode in Text(mode.rawValue).tag(mode) }
-        }
-        .pickerStyle(.menu)
-        .tint(lensAccent)
-    }
-
-    private var selectedPillTextColor: Color {
-        colorScheme == .dark ? BioColor.canvasPrimary : .white
     }
 }

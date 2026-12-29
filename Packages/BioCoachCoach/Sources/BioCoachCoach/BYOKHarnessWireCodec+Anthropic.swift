@@ -4,16 +4,30 @@ import Foundation
 extension BYOKHarnessWireCodec {
     static func anthropicBody(
         model: String,
+        reasoningEffort: BYOKReasoningEffort = .auto,
         system: String,
         messages: [BYOKHarnessMessage],
         tools: [BYOKToolDefinition]
     ) -> BYOKJSONValue {
+        let thinkingBudget: Int? = switch reasoningEffort {
+        case .auto: nil
+        case .low: 1024
+        case .medium: 4096
+        case .high: 8192
+        }
+        let maxTokens = thinkingBudget.map { $0 + 2048 } ?? 2048
         var body: [String: BYOKJSONValue] = [
             "model": .string(model),
-            "max_tokens": .number(1600),
+            "max_tokens": .number(Double(maxTokens)),
             "system": .string(system),
             "messages": .array(anthropicMessages(messages)),
         ]
+        if let thinkingBudget {
+            body["thinking"] = .object([
+                "type": .string("enabled"),
+                "budget_tokens": .number(Double(thinkingBudget)),
+            ])
+        }
         if !tools.isEmpty {
             body["tools"] = .array(tools.map { tool in
                 .object([

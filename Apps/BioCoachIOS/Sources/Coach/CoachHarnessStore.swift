@@ -19,6 +19,10 @@ final class CoachHarnessStore: ObservableObject {
     @Published var proactiveSignals: [ProactiveCoachSignal] = []
     @Published var platform: BYOKPlatform
     @Published var model: String
+    @Published var reasoningEffort: BYOKReasoningEffort
+    @Published var discoveredModels: [BYOKModelDescriptor]
+    @Published var connectionState: CoachConnectionState = .idle
+    @Published var liveActivitySteps: [CoachLiveActivityStep] = []
     @Published var hasAPIKey = false
     @Published var isThinking = false
     @Published var errorMessage: String?
@@ -29,13 +33,16 @@ final class CoachHarnessStore: ObservableObject {
     let memoryRepo: any CoachMemoryRepositoryProtocol
     let styleRepo: any TrainingStyleRepositoryProtocol
     let secrets: any SecretStoreProtocol
+    let transport: any CoachHTTPTransport
     let agent: BYOKHarnessAgent
     var deletedThreadIDs: Set<UUID> = []
     var activeTurnThreadID: UUID?
     var lastProactiveDayID: String?
+    var onTrainingStyleChanged: ((TrainingStylePreferences) -> Void)?
 
     private static let platformDefaultsKey = "biocoach.harness.platform"
     private static let modelDefaultsKey = "biocoach.harness.model"
+    private static let effortDefaultsKey = "biocoach.harness.reasoningEffort"
     private static let proactiveDefaultsKey = "biocoach.harness.proactiveAutoCheckIn"
     static let lastProactiveDayDefaultsKey = "biocoach.harness.lastProactiveDayID"
 
@@ -50,14 +57,19 @@ final class CoachHarnessStore: ObservableObject {
         self.memoryRepo = memoryRepo ?? FileCoachMemoryRepository.local
         self.styleRepo = styleRepo ?? FileTrainingStyleRepository.local
         self.secrets = secrets
+        self.transport = transport
         agent = BYOKHarnessAgent(transport: transport)
 
         let savedPlatform = UserDefaults.standard.string(forKey: Self.platformDefaultsKey)
-            .flatMap(BYOKPlatform.init(rawValue:)) ?? .openAI
+            .flatMap(BYOKPlatform.init(rawValue:)) ?? .gemini
         let savedModel = UserDefaults.standard.string(forKey: Self.modelDefaultsKey)
             ?? BYOKHarnessConfig.defaultModel(for: savedPlatform)
+        let savedEffort = UserDefaults.standard.string(forKey: Self.effortDefaultsKey)
+            .flatMap(BYOKReasoningEffort.init(rawValue:)) ?? .auto
         platform = savedPlatform
         model = savedModel
+        reasoningEffort = savedEffort
+        discoveredModels = BYOKProviderDiagnostics.curatedCatalog(for: savedPlatform)
         proactiveAutoCheckIn = UserDefaults.standard.bool(forKey: Self.proactiveDefaultsKey)
         lastProactiveDayID = UserDefaults.standard.string(forKey: Self.lastProactiveDayDefaultsKey)
     }
@@ -78,20 +90,33 @@ final class CoachHarnessStore: ObservableObject {
             errorMessage = "Could not load chat history."
         }
         await refreshKeyStatus()
+        if hasAPIKey, case .idle = connectionState {
+            await testConnection()
+        }
     }
 
     func selectPlatform(_ next: BYOKPlatform) async {
         platform = next
         model = BYOKHarnessConfig.defaultModel(for: next)
+        discoveredModels = BYOKProviderDiagnostics.curatedCatalog(for: next)
+        connectionState = .idle
         UserDefaults.standard.set(next.rawValue, forKey: Self.platformDefaultsKey)
         UserDefaults.standard.set(model, forKey: Self.modelDefaultsKey)
         await refreshKeyStatus()
+        if hasAPIKey {
+            await testConnection()
+        }
     }
 
     func saveModel(_ nextModel: String) {
         let trimmed = nextModel.trimmingCharacters(in: .whitespacesAndNewlines)
         model = trimmed.isEmpty ? BYOKHarnessConfig.defaultModel(for: platform) : trimmed
         UserDefaults.standard.set(model, forKey: Self.modelDefaultsKey)
+    }
+
+    func saveReasoningEffort(_ effort: BYOKReasoningEffort) {
+        reasoningEffort = effort
+        UserDefaults.standard.set(effort.rawValue, forKey: Self.effortDefaultsKey)
     }
 
     func setProactiveAutoCheckIn(_ enabled: Bool) {

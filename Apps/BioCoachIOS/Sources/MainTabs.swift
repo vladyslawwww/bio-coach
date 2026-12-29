@@ -125,6 +125,9 @@ struct MainTabsView: View {
         }
         .environment(\.bioSensorySafe, sensorySafeMode)
         .task {
+            coachStore.onTrainingStyleChanged = { [fitNotes] updated in
+                fitNotes.applyTrainingStyle(updated)
+            }
             await goals.refresh()
             await fitNotes.loadRoutines()
             do {

@@ -5,7 +5,10 @@ struct CoachModelPicker: View {
     @ObservedObject var store: CoachHarnessStore
 
     var body: some View {
-        Picker("Model", selection: Binding(get: { store.model }, set: store.saveModel)) {
+        Picker("Model", selection: Binding(
+            get: { store.model },
+            set: { store.saveModel($0) }
+        )) {
             if !store.discoveredModels.contains(where: { $0.id == store.model }) {
                 Text(store.model).tag(store.model)
             }
@@ -21,7 +24,8 @@ struct CoachEffortPicker: View {
 
     var body: some View {
         Picker("Reasoning effort", selection: Binding(
-            get: { store.reasoningEffort }, set: store.saveReasoningEffort
+            get: { store.reasoningEffort },
+            set: { store.saveReasoningEffort($0) }
         )) {
             ForEach(BYOKReasoningEffort.allCases, id: \.self) { effort in
                 Text(effort.displayName).tag(effort)

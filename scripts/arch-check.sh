@@ -188,12 +188,12 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 # Escaped character inside string literal
                 i = after_esc
                 if i < n:
-                    if source[i] == "\n":
+                    if source[i] == "\n" or (source[i] == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
                         lineno += 1
                     i += 1
                 continue
             ch = source[i]
-            if ch == "\n":
+            if ch == "\n" or (ch == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
                 lineno += 1
             i += 1
 
@@ -202,14 +202,16 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
         close_delim = "/" + ("#" * hashes)
         while i < n:
             if source[i] == "\\" and i + 1 < n:
-                if source[i + 1] == "\n":
+                if source[i + 1] == "\n" or (
+                    source[i + 1] == "\r" and (i + 2 >= n or source[i + 2] != "\n")
+                ):
                     lineno += 1
                 i += 2
                 continue
             if source.startswith(close_delim, i):
                 i += len(close_delim)
                 return
-            if source[i] == "\n":
+            if source[i] == "\n" or (source[i] == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
                 lineno += 1
             i += 1
 
@@ -246,10 +248,13 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
     }
 
     def try_consume_bare_regex() -> bool:
-        """Consume a Swift bare regex literal `/.../` on a single line when lexically valid."""
+        """Consume a Swift SE-0354 bare regex literal `/.../` on a single line.
+        Per SE-0354, bare regex delimiters forbid ASCII horizontal whitespace (` `, `\\t`, `\\v`, `\\f`)
+        at the opening/closing boundary (NOT U+00A0 NBSP or U+0000 NUL), and unescaped `/` always
+        terminates the bare regex (even inside `[...]`, `(?#...)`, or `\\Q...\\E`)."""
         nonlocal i
-        # Bare regex cannot start with whitespace/newline or be empty `//`.
-        if i + 1 >= n or source[i + 1] in SWIFT_WHITESPACE or source[i + 1] == "/":
+        # Bare regex cannot start with ASCII horizontal whitespace, newline, or be empty `//`.
+        if i + 1 >= n or source[i + 1] in " \t\x0b\x0c\r\n/":
             return False
         # `/` is division after an operand token on the same line, not a bare regex literal.
         # `?` is allowed because ternary `cond ? /a/ : /b/` takes a regex operand.
@@ -264,7 +269,6 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 if prev_kind == "punct" and prev_text in {")", "]", "}"}:
                     return False
         j = i + 1
-        char_class_depth = 0
         last_was_escaped = False
         while j < n:
             c = source[j]
@@ -274,21 +278,8 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 last_was_escaped = True
                 j += 2
                 continue
-            if char_class_depth > 0:
-                if c == "[":
-                    char_class_depth += 1
-                elif c == "]":
-                    char_class_depth -= 1
-                last_was_escaped = False
-                j += 1
-                continue
-            if c == "[":
-                char_class_depth = 1
-                last_was_escaped = False
-                j += 1
-                continue
             if c == "/":
-                if not last_was_escaped and source[j - 1] in SWIFT_HORIZ_WHITESPACE:
+                if not last_was_escaped and source[j - 1] in " \t\x0b\x0c":
                     return False
                 i = j + 1
                 return True
@@ -972,12 +963,30 @@ def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) 
     count = len(tokens)
     for idx, (kind, text, lineno) in enumerate(tokens):
         if kind == "ident" and text in TYPE_DECL_KEYWORDS and idx + 1 < count:
+            if idx > 0:
+                prev_kind, prev_text, _ = tokens[idx - 1]
+                if prev_kind == "punct" and prev_text in {".", ":", ",", "("}:
+                    continue
+                if prev_kind == "ident" and prev_text == "import":
+                    continue
             nxt_kind, nxt_text, nxt_line = tokens[idx + 1]
             if nxt_kind in {"ident", "backtick_ident"} and nxt_text in RETIRED_IOS_VIEW_NAMES:
-                issues.append(
-                    f"{rel_file}:{nxt_line}: retired pre-ADR-0012 view type '{nxt_text}' "
-                    "cannot be reintroduced in BioCoachIOS (use FitNotes/BYOK surfaces and sync specs/feature-map.json)."
-                )
+                is_valid_decl = False
+                if idx + 2 < count:
+                    after_kind, after_text, _ = tokens[idx + 2]
+                    if text == "typealias":
+                        is_valid_decl = after_kind == "op" and after_text in {"=", "<"}
+                    else:
+                        is_valid_decl = (
+                            (after_kind == "punct" and after_text in {"{", ":"})
+                            or (after_kind == "op" and after_text == "<")
+                            or (after_kind == "ident" and after_text == "where")
+                        )
+                if is_valid_decl:
+                    issues.append(
+                        f"{rel_file}:{nxt_line}: retired pre-ADR-0012 view type '{nxt_text}' "
+                        "cannot be reintroduced in BioCoachIOS (use FitNotes/BYOK surfaces and sync specs/feature-map.json)."
+                    )
         if kind in {"ident", "backtick_ident"} and text.startswith("MacBridge"):
             issues.append(
                 f"{rel_file}:{lineno}: BioCoachIOS cannot reference non-BYOK runtime symbol '{text}' "
@@ -1260,6 +1269,14 @@ let afterEmoji = 1
 let dollarProjected = $import
 let afterDollar = 1
 let midFeff = import\ufeffFoundation
+enum Selector { static let `struct` = 0 }
+func TrainingView() {}
+func cleanCalls(actor: Int) {
+    _ = Selector.struct
+    TrainingView()
+    _ = actor
+    TrainingView()
+}
 let divisionRatio = 100 / 2 + 50 / 5
 '''
     toks_clean = tokenize_swift(clean_strings)
@@ -1319,6 +1336,11 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_extended_regex_quote", 'let pattern = #/["]/#\nimport FoundationModels'),
         ("after_escaped_ext_regex_quote", 'let pattern = #/abc\\/#["]/#\nimport FoundationModels'),
         ("after_bare_regex_quote", 'let pattern = /["]/\nimport FoundationModels'),
+        ("after_bare_regex_trailing_nbsp", 'let pattern = /"\xa0/\nimport FoundationModels'),
+        ("after_bare_regex_leading_nbsp", 'let pattern = /\xa0"/\nimport FoundationModels'),
+        ("after_bare_regex_comment_bracket", 'let pattern = /(?# [)"/\nimport FoundationModels'),
+        ("after_bare_regex_qe_bracket", 'let pattern = /\\Q[\\E"/\nimport FoundationModels'),
+        ("after_bare_regex_x_comment_bracket", 'let pattern = /(?x: # [ )"/\nimport FoundationModels'),
         ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nimport FoundationModels'),
         ("after_partial_range", "let offsets = 1...\nimport FoundationModels"),
         ("after_dot_ended_operator", "postfix operator .+.\nimport FoundationModels"),

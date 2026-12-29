@@ -247,18 +247,38 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
         "sending",
     }
 
-    def try_consume_bare_regex() -> bool:
-        """Consume a Swift SE-0354 bare regex literal `/.../` on a single line.
+    def bare_regex_end(pos: int) -> int | None:
+        """If `source[pos]` starts a syntactically valid SE-0354 bare regex `/.../` on a single line,
+        return the index immediately after its closing `/`; otherwise return None.
         Per SE-0354, bare regex delimiters forbid ASCII horizontal whitespace (` `, `\\t`, `\\v`, `\\f`)
         at the opening/closing boundary (NOT U+00A0 NBSP or U+0000 NUL), and unescaped `/` always
         terminates the bare regex (even inside `[...]`, `(?#...)`, or `\\Q...\\E`)."""
+        if pos + 1 >= n or source[pos + 1] in " \t\x0b\x0c\r\n/":
+            return None
+        j = pos + 1
+        last_was_escaped = False
+        while j < n:
+            c = source[j]
+            if c in "\r\n":
+                return None
+            if c == "\\" and j + 1 < n and source[j + 1] not in "\r\n":
+                last_was_escaped = True
+                j += 2
+                continue
+            if c == "/":
+                if not last_was_escaped and source[j - 1] in " \t\x0b\x0c":
+                    return None
+                return j + 1
+            last_was_escaped = False
+            j += 1
+        return None
+
+    def try_consume_bare_regex() -> bool:
+        """Consume a Swift SE-0354 bare regex literal `/.../` on a single line."""
         nonlocal i
-        # Bare regex cannot start with ASCII horizontal whitespace, newline, or be empty `//`.
-        if i + 1 >= n or source[i + 1] in " \t\x0b\x0c\r\n/":
-            return False
         # `/` is division after an operand token on the same line, not a bare regex literal.
-        # `?` is allowed because ternary `cond ? /a/ : /b/` takes a regex operand.
-        # Prefix `!` (`!/regex/`) is distinct from `postfix_bang` (`x! / 2`).
+        # `?` is allowed because ternary `cond ? /a/ : /b/` and `try? /a/` take a regex operand.
+        # Prefix `!` (`!/regex/`, `try! /a/`) is distinct from `postfix_bang` (`x! / 2`).
         if tokens:
             prev_kind, prev_text, prev_line = tokens[-1]
             if prev_line == lineno:
@@ -268,23 +288,25 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                     return False
                 if prev_kind == "punct" and prev_text in {")", "]", "}"}:
                     return False
-        j = i + 1
-        last_was_escaped = False
-        while j < n:
-            c = source[j]
-            if c in "\r\n":
-                return False
-            if c == "\\" and j + 1 < n and source[j + 1] not in "\r\n":
-                last_was_escaped = True
-                j += 2
-                continue
-            if c == "/":
-                if not last_was_escaped and source[j - 1] in " \t\x0b\x0c":
-                    return False
-                i = j + 1
-                return True
-            last_was_escaped = False
-            j += 1
+        end_idx = bare_regex_end(i)
+        if end_idx is None:
+            return False
+        i = end_idx
+        return True
+
+    def is_prefix_op_pos(start: int, first_ch: str) -> bool:
+        """True when an operator starting at `start` is in prefix (or `try?`/`try!`) position
+        where SE-0354 splits an immediately following bare regex literal `/.../`."""
+        if start == 0 or source[start - 1] in SWIFT_WHITESPACE or source[start - 1] in "([{,:;?":
+            return True
+        if (
+            first_ch in {"?", "!"}
+            and tokens
+            and tokens[-1][0] == "ident"
+            and tokens[-1][1] == "try"
+            and tokens[-1][2] == lineno
+        ):
+            return True
         return False
 
     def lex_code(stop_on_close_paren: bool = False) -> None:
@@ -410,15 +432,20 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                     paren_depth -= 1
 
             if ch == "!":
+                prefix_op = is_prefix_op_pos(i, ch)
                 if (
                     i + 1 < n
-                    and source[i + 1] != "/"
+                    and not source.startswith("//", i + 1)
+                    and not source.startswith("/*", i + 1)
+                    and not (prefix_op and source[i + 1] == "/" and bare_regex_end(i + 1) is not None)
                     and is_swift_operator_char(source[i + 1])
                 ):
                     start = i
                     i += 1
                     while i < n:
                         if source.startswith("//", i) or source.startswith("/*", i):
+                            break
+                        if prefix_op and source[i] == "/" and bare_regex_end(i) is not None:
                             break
                         if is_swift_operator_char(source[i]):
                             i += 1
@@ -427,7 +454,7 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                     tokens.append(("op", source[start:i], lineno))
                     continue
                 # Postfix `!` (force-unwrap) is directly attached to an operand on its left (`x!`),
-                # whereas prefix `!` (`!/regex/`) has whitespace or an operator/delimiter on its left.
+                # whereas prefix `!` (`!/regex/`, `try!/"/`) has whitespace or a keyword/delimiter on its left.
                 attached_left = i > 0 and source[i - 1] not in SWIFT_WHITESPACE
                 if (
                     attached_left
@@ -446,16 +473,20 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 continue
 
             if ch == "?":
+                prefix_op = is_prefix_op_pos(i, ch)
                 if (
                     i + 1 < n
                     and not source.startswith("//", i + 1)
                     and not source.startswith("/*", i + 1)
+                    and not (prefix_op and source[i + 1] == "/" and bare_regex_end(i + 1) is not None)
                     and is_swift_operator_char(source[i + 1])
                 ):
                     start = i
                     i += 1
                     while i < n:
                         if source.startswith("//", i) or source.startswith("/*", i):
+                            break
+                        if prefix_op and source[i] == "/" and bare_regex_end(i) is not None:
                             break
                         if is_swift_operator_char(source[i]):
                             i += 1
@@ -472,16 +503,20 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
             #   (e.g. `...`, `..<`, `.+.`, `.⊕.`, `.?.`, `.!.`); a lone `.` remains `("punct", ".")`.
             # - An operator not starting with `.` cannot contain `.` (so `x=.import` keeps `.` separate).
             if ch == ".":
+                prefix_op = is_prefix_op_pos(i, ch)
                 if (
                     i + 1 < n
                     and not source.startswith("//", i + 1)
                     and not source.startswith("/*", i + 1)
+                    and not (prefix_op and source[i + 1] == "/" and bare_regex_end(i + 1) is not None)
                     and (source[i + 1] == "." or is_swift_operator_char(source[i + 1]))
                 ):
                     start = i
                     i += 1
                     while i < n:
                         if source.startswith("//", i) or source.startswith("/*", i):
+                            break
+                        if prefix_op and source[i] == "/" and bare_regex_end(i) is not None:
                             break
                         if source[i] == "." or is_swift_operator_char(source[i]):
                             i += 1
@@ -494,10 +529,13 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 continue
 
             if is_swift_operator_head(ch):
+                prefix_op = is_prefix_op_pos(i, ch)
                 start = i
                 i += 1
                 while i < n:
                     if source.startswith("//", i) or source.startswith("/*", i):
+                        break
+                    if prefix_op and source[i] == "/" and bare_regex_end(i) is not None:
                         break
                     if is_swift_operator_char(source[i]):
                         i += 1
@@ -957,6 +995,18 @@ def extract_imports(tokens: list[tuple[str, str, int]]) -> list[tuple[str, int]]
     return imports
 
 
+ACTOR_DECL_MODIFIERS = {
+    "public",
+    "private",
+    "fileprivate",
+    "internal",
+    "package",
+    "open",
+    "distributed",
+    "nonisolated",
+}
+
+
 def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) -> list[str]:
     """Check tokenized Swift file for retired pre-ADR-0012 views and non-BYOK MacBridge references."""
     issues: list[str] = []
@@ -964,11 +1014,25 @@ def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) 
     for idx, (kind, text, lineno) in enumerate(tokens):
         if kind == "ident" and text in TYPE_DECL_KEYWORDS and idx + 1 < count:
             if idx > 0:
-                prev_kind, prev_text, _ = tokens[idx - 1]
-                if prev_kind == "punct" and prev_text in {".", ":", ",", "("}:
+                prev_kind, prev_text, prev_line = tokens[idx - 1]
+                if prev_kind == "punct" and prev_text in {".", ":", ",", "(", "["}:
                     continue
                 if prev_kind == "ident" and prev_text == "import":
                     continue
+                if text == "actor":
+                    if prev_line == lineno:
+                        is_attr_ident = idx >= 2 and tokens[idx - 2][0] == "punct" and tokens[idx - 2][1] == "@"
+                        is_valid_actor_prev = (
+                            (prev_kind == "punct" and prev_text in {";", "{", "}", ")"})
+                            or (prev_kind == "ident" and prev_text in ACTOR_DECL_MODIFIERS)
+                            or is_attr_ident
+                        )
+                        if not is_valid_actor_prev:
+                            continue
+                    elif prev_kind == "op":
+                        is_op_decl = idx >= 2 and tokens[idx - 2][0] == "ident" and tokens[idx - 2][1] == "operator"
+                        if not is_op_decl:
+                            continue
             nxt_kind, nxt_text, nxt_line = tokens[idx + 1]
             if nxt_kind in {"ident", "backtick_ident"} and nxt_text in RETIRED_IOS_VIEW_NAMES:
                 is_valid_decl = False
@@ -1270,12 +1334,15 @@ let dollarProjected = $import
 let afterDollar = 1
 let midFeff = import\ufeffFoundation
 enum Selector { static let `struct` = 0 }
-func TrainingView() {}
+func TrainingView(_ body: () -> Void = {}) { body() }
 func cleanCalls(actor: Int) {
     _ = Selector.struct
     TrainingView()
     _ = actor
-    TrainingView()
+    TrainingView {}
+    _ =
+        actor
+    TrainingView {}
 }
 let divisionRatio = 100 / 2 + 50 / 5
 '''
@@ -1299,6 +1366,10 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_prefix_bang_regex", 'let result = !/["]/.contains(captureNamed: "quote")\nstruct TrainingView {}'),
         ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nstruct TrainingView {}'),
         ("after_yield_bare_regex_quote", 'var pattern: Regex<Substring> { _read { yield /["]/ } }\nstruct TrainingView {}'),
+        ("actor_decl", "actor TrainingView {}"),
+        ("mainactor_actor_decl", "@MainActor actor TrainingView {}"),
+        ("public_actor_decl", "public actor TrainingView {}"),
+        ("after_op_decl_actor", "postfix operator .⊕.\nactor TrainingView {}"),
         ("typealias", "typealias `BYOKView` = Int"),
     ]
     for label, src in retired_cases:
@@ -1341,6 +1412,10 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_bare_regex_comment_bracket", 'let pattern = /(?# [)"/\nimport FoundationModels'),
         ("after_bare_regex_qe_bracket", 'let pattern = /\\Q[\\E"/\nimport FoundationModels'),
         ("after_bare_regex_x_comment_bracket", 'let pattern = /(?x: # [ )"/\nimport FoundationModels'),
+        ("after_try_qmark_bare_regex", 'let value = try?/"/.firstMatch(in: String())\nimport FoundationModels'),
+        ("after_try_bang_bare_regex", 'let value = try!/"/.firstMatch(in: String())\nimport FoundationModels'),
+        ("after_prefix_tilde_bare_regex", 'let pattern = ~/"/\nimport FoundationModels'),
+        ("after_prefix_dot_op_bare_regex", 'let pattern = .~./"/\nimport FoundationModels'),
         ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nimport FoundationModels'),
         ("after_partial_range", "let offsets = 1...\nimport FoundationModels"),
         ("after_dot_ended_operator", "postfix operator .+.\nimport FoundationModels"),

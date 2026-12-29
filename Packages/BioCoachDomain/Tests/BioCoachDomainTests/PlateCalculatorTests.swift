@@ -132,4 +132,15 @@ struct PlateCalculatorTests {
             PlateCount(weightKg: 9.003, countPerSide: 9),
         ])
     }
+
+    @Test func tieBreaksEqualPlateCountTowardHeavierPlate() {
+        let result = PlateCalculator.calculate(
+            targetLoadKg: 64,
+            availablePlatesKg: [10, 9, 8, 6, 5]
+        )
+        #expect(result.platesPerSide == [
+            PlateCount(weightKg: 10, countPerSide: 1),
+            PlateCount(weightKg: 6, countPerSide: 2),
+        ])
+    }
 }

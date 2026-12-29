@@ -104,9 +104,9 @@ struct MainTabsView: View {
             .tag(2)
         }
         .tint(BioColor.strength)
-        .environment(\.bioSensorySafe, sensorySafeMode)
         .sheet(isPresented: $showMilestones) {
             ProgressMilestonesSheet(milestones: executor.progressMilestones(), goals: goals)
+                .environment(\.bioSensorySafe, sensorySafeMode)
         }
         .sheet(item: $analyticsSheetLens) { lens in
             AnalyticsExplorerView(
@@ -121,7 +121,9 @@ struct MainTabsView: View {
                     selectedTab = 1
                 }
             )
+            .environment(\.bioSensorySafe, sensorySafeMode)
         }
+        .environment(\.bioSensorySafe, sensorySafeMode)
         .task {
             await goals.refresh()
             await fitNotes.loadRoutines()

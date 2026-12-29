@@ -151,18 +151,4 @@ extension HistoricalAnalytics3DEngine {
             }
         }
     }
-
-    private static func trainingInsight(
-        sessions: [TrainingSlice],
-        leadingRow: String?,
-        range: AnalyticsTimeRange
-    ) -> String {
-        let workingCount = sessions.reduce(0) { $0 + $1.sets.count }
-        guard workingCount > 0 else {
-            return "No working sets match this muscle and time range."
-        }
-        let lead = leadingRow ?? "Training"
-        let summary = "\(workingCount) sets across \(sessions.count) sessions (\(range.shortLabel))"
-        return "\(summary). Top: \(lead)."
-    }
 }

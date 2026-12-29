@@ -150,4 +150,49 @@ struct GymMachineIdentityTests {
         #expect(set.machineID == nil)
         #expect(set.venueID == nil)
     }
+
+    @Test("Progression keeps loads separate across different venues")
+    func progressionIsScopedToVenue() throws {
+        let homeSet = try ExerciseSetLog(
+            exerciseName: "Lat Pulldown",
+            exerciseID: "lat-pulldown",
+            venueID: "home-gym",
+            loadKg: 45,
+            reps: 10,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let commercialSet = try ExerciseSetLog(
+            exerciseName: "Lat Pulldown",
+            exerciseID: "lat-pulldown",
+            venueID: "commercial-gym",
+            loadKg: 80,
+            reps: 12,
+            rir: 1,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let history = [
+            WorkoutSession(
+                startedAt: Date(timeIntervalSince1970: 1_760_000_000),
+                durationMinutes: 30,
+                sets: [homeSet],
+                venueID: "home-gym"
+            ),
+            WorkoutSession(
+                startedAt: Date(timeIntervalSince1970: 1_760_100_000),
+                durationMinutes: 30,
+                sets: [commercialSet],
+                venueID: "commercial-gym"
+            ),
+        ]
+        let recommendation = TrainingProgressionEngine.recommend(
+            history: history,
+            exerciseName: "Lat Pulldown",
+            venueID: "home-gym"
+        )
+        #expect(recommendation.target.loadKg == 45)
+        #expect(recommendation.action == .addReps)
+    }
 }

@@ -58,6 +58,7 @@ struct AnatomyCard: View {
             }
         }
         .pickerStyle(.menu)
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityIdentifier("anatomy.muscle")
     }
 
@@ -66,6 +67,7 @@ struct AnatomyCard: View {
             showsBack = false
             reset += 1
         }
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityIdentifier("anatomy.reset")
     }
 

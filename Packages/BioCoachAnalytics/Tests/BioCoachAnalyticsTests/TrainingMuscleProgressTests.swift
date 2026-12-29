@@ -53,6 +53,7 @@ struct TrainingMuscleProgressTests {
         #expect(bar.intensity == 0.6)
         #expect(report.scatterPoints.count == 2)
         #expect(report.kpis.first?.subtitle == "1 session")
+        #expect(report.summaryInsight.hasPrefix("2 sets across 1 session (30D)."))
         #expect(report.trendSeries.first?.primaryValue == 1120)
         let progress = ProgressMilestones(input: input)
         #expect(progress.trainingDaysThisWeek == 1)
@@ -119,6 +120,21 @@ struct TrainingMuscleProgressTests {
         )
 
         #expect(history.flatMap(\.sets).map(\.exerciseName) == ["Bench Press"])
+        let single = HistoricalAnalytics3DEngine.Input(
+            workouts: input.workouts,
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: reference,
+            calendar: Calendar(identifier: .iso8601),
+            trainingMuscle: .chest
+        )
+        let singleReport = HistoricalAnalytics3DEngine.buildReport(
+            lens: .training,
+            range: .month,
+            input: single
+        )
+        #expect(singleReport.summaryInsight.hasPrefix("1 set across 1 session (30D)."))
     }
 
     @Test("AC-5 Preview uses the chosen weigh-in and only an explicit weekly goal")

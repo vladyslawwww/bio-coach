@@ -12,7 +12,6 @@ cd "$REPO_ROOT"
 
 python3 - "$REPO_ROOT" "$@" <<'PY'
 from __future__ import annotations
-import fnmatch
 import json
 import os
 import re
@@ -44,16 +43,6 @@ IMPORT_SUBKIND_KEYWORDS = {
 }
 NON_IMPORT_PREV_KEYWORDS = {
     "case",
-    "func",
-    "let",
-    "var",
-    "enum",
-    "struct",
-    "class",
-    "actor",
-    "protocol",
-    "typealias",
-    "associatedtype",
 }
 
 
@@ -362,18 +351,87 @@ def load_yaml_file(path: str) -> object:
     return json.loads(proc.stdout)
 
 
+def expand_glob_braces(pattern: str) -> list[str]:
+    """Expand POSIX brace expressions like `{A,B}.swift` (including nested braces)."""
+    depth = 0
+    start = -1
+    parts: list[str] = []
+    part_start = -1
+    for idx, ch in enumerate(pattern):
+        if ch == "{":
+            if depth == 0:
+                start = idx
+                part_start = idx + 1
+                parts = []
+            depth += 1
+        elif ch == "," and depth == 1:
+            parts.append(pattern[part_start:idx])
+            part_start = idx + 1
+        elif ch == "}":
+            if depth > 0:
+                depth -= 1
+                if depth == 0 and start != -1 and parts:
+                    parts.append(pattern[part_start:idx])
+                    prefix = pattern[:start]
+                    suffix = pattern[idx + 1 :]
+                    expanded: list[str] = []
+                    for opt in parts:
+                        expanded.extend(expand_glob_braces(prefix + opt + suffix))
+                    return expanded
+    return [pattern]
+
+
+def glob_to_regex(pattern: str) -> re.Pattern[str]:
+    """Translate a single brace-expanded XcodeGen/POSIX glob into a regex.
+    `*` and `?` do not cross `/` and do not match a leading `.` at a path segment start."""
+    pat = pattern.rstrip("/")
+    out: list[str] = ["^"]
+    i = 0
+    n = len(pat)
+    while i < n:
+        at_seg_start = i == 0 or pat[i - 1] == "/"
+        if pat.startswith("**/", i):
+            out.append("(?:.*/)?")
+            i += 3
+            continue
+        if pat.startswith("**", i):
+            out.append(".*")
+            i += 2
+            continue
+        ch = pat[i]
+        if ch == "*":
+            out.append("(?![.])[^/]*" if at_seg_start else "[^/]*")
+            i += 1
+        elif ch == "?":
+            out.append("[^./]" if at_seg_start else "[^/]")
+            i += 1
+        elif ch == "[":
+            end = pat.find("]", i + 1)
+            if end != -1:
+                body = pat[i + 1 : end]
+                if body.startswith("!") or body.startswith("^"):
+                    out.append("[^/" + body[1:] + "]")
+                else:
+                    out.append("[" + body + "]")
+                i = end + 1
+            else:
+                out.append(re.escape(ch))
+                i += 1
+        else:
+            out.append(re.escape(ch))
+            i += 1
+    out.append("(?:$|/)")
+    return re.compile("".join(out))
+
+
 def matches_xcodegen_glob(rel_posix: str, pattern: str) -> bool:
     """Match a POSIX path relative to a source root against an XcodeGen includes/excludes glob."""
-    pat = pattern.strip().lstrip("./")
+    pat = pattern.strip()
     if not pat:
         return False
-    pat_no_slash = pat.rstrip("/")
-    if rel_posix == pat_no_slash or rel_posix.startswith(pat_no_slash + "/"):
-        return True
-    if fnmatch.fnmatch(rel_posix, pat):
-        return True
-    if "**/" in pat and fnmatch.fnmatch(rel_posix, pat.replace("**/", "")):
-        return True
+    for expanded in expand_glob_braces(pat):
+        if glob_to_regex(expanded).match(rel_posix):
+            return True
     return False
 
 
@@ -438,11 +496,19 @@ def extract_sources_from_targets_dict(
                 raise RuntimeError(
                     f"Unsupported source entry {entry!r} under targets.{target_name}.sources in {spec_label}."
                 )
-            if not allow_modifiers and "$" in src_path:
-                raise RuntimeError(
-                    f"XcodeGen variable substitution in source path '{src_path}' "
-                    f"under targets.{target_name}.sources in {spec_label} requires xcodegen CLI."
-                )
+            if not allow_modifiers:
+                if "$" in src_path:
+                    raise RuntimeError(
+                        f"XcodeGen variable substitution in source path '{src_path}' "
+                        f"under targets.{target_name}.sources in {spec_label} requires xcodegen CLI."
+                    )
+                for filter_name, filter_vals in (("includes", includes), ("excludes", excludes)):
+                    for fpat in filter_vals:
+                        if "$" in fpat:
+                            raise RuntimeError(
+                                f"XcodeGen variable substitution in source {filter_name} filter '{fpat}' "
+                                f"under targets.{target_name}.sources in {spec_label} requires xcodegen CLI."
+                            )
             paths.append((src_path, is_optional, includes, excludes))
         result[target_name] = paths
     return result
@@ -528,7 +594,10 @@ def extract_imports(tokens: list[tuple[str, str, int]]) -> list[tuple[str, int]]
                 if not is_range_dots:
                     continue
             if prev_kind == "ident" and prev_text in NON_IMPORT_PREV_KEYWORDS:
-                continue
+                # Ignore `case` only when it is a real keyword, not member access like `ReviewOption.case`.
+                is_member_kw = idx >= 2 and tokens[idx - 2][0] == "punct" and tokens[idx - 2][1] == "."
+                if not is_member_kw:
+                    continue
         if idx + 1 >= count:
             continue
         nxt_kind, nxt_text, _ = tokens[idx + 1]
@@ -871,6 +940,18 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_bare_regex_quote", 'let pattern = /["]/\nimport FoundationModels'),
         ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nimport FoundationModels'),
         ("after_partial_range", "let offsets = 1...\nimport FoundationModels"),
+        (
+            "after_keyword_member_access",
+            "enum ReviewOption { static let `let` = 0; static let `case` = 1 }\n"
+            "let selected = ReviewOption.let\n"
+            "import FoundationModels",
+        ),
+        (
+            "after_case_member_access",
+            "enum ReviewOption { static let `case` = 1 }\n"
+            "let selected = ReviewOption.case\n"
+            "import FoundationModels",
+        ),
     ]
     for label, src in import_cases:
         found = [m for m, _ in extract_imports(tokenize_swift(src))]
@@ -1164,13 +1245,43 @@ let divisionRatio = 100 / 2 + 50 / 5
             else:
                 os.environ["ARCH_REVIEW_SRC"] = prev_env
 
-        # 5f: Source `excludes` filter honors excluded Swift files (zero false positives) while still
-        # catching violations in non-excluded sibling files in BOTH xcodegen and YAML-fallback modes.
-        os.makedirs(os.path.join(td, "Extras"))
+        # 5f: Source `excludes` / `includes` glob fidelity:
+        # - `excludes: ["*.swift"]` excludes top-level `Top.swift` but NOT `Nested/NestedBad.swift` or `.Hidden.swift`
+        # - `includes: ["{A,B}.swift"]` and `includes: [".Hidden.swift"]` match brace and dot-prefixed files
+        # - `includes: ["${ARCH_REVIEW_FILTER}"]` expands under xcodegen and fails closed in YAML fallback
+        os.makedirs(os.path.join(td, "Extras", "Nested"))
         with open(os.path.join(td, "Extras", "Included.swift"), "w", encoding="utf-8") as fh:
             fh.write("import SwiftUI\nstruct CleanExtra {}\n")
         with open(os.path.join(td, "Extras", "Excluded.swift"), "w", encoding="utf-8") as fh:
             fh.write("import FoundationModels\nstruct TrainingView {}\n")
+        with open(os.path.join(td, "Extras", "Nested", "NestedBad.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct NestedClean {}\n")
+        with open(os.path.join(td, "Extras", ".Hidden.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct HiddenClean {}\n")
+        with open(os.path.join(td, "Extras", "EnvIncluded.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct EnvClean {}\n")
+
+        # Literal exclusion omits Excluded.swift with zero false positives when only clean files remain.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Extras\n"
+                "        includes:\n"
+                "          - '{Included,Excluded}.swift'\n"
+                "        excludes:\n"
+                "          - Excluded.swift\n"
+            )
+        for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
+            errs_exc, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
+            assert errs_exc == [], f"{mode_label} falsely flagged excluded file: {errs_exc}"
+
+        # Wildcard `excludes: ["*.swift"]` must NOT skip Nested/NestedBad.swift or .Hidden.swift.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
                 "name: BioCoachTest\n"
@@ -1182,11 +1293,75 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "      - path: Apps/BioCoachIOS/Sources\n"
                 "      - path: Extras\n"
                 "        excludes:\n"
-                "          - Excluded.swift\n"
+                '          - "*.swift"\n'
             )
         for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
-            errs_exc, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
-            assert errs_exc == [], f"{mode_label} falsely flagged excluded file: {errs_exc}"
+            errs_wild, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
+            assert any("NestedBad.swift" in e and "FoundationModels" in e for e in errs_wild), (
+                f"{mode_label} missed NestedBad.swift under excludes: ['*.swift']: {errs_wild}"
+            )
+            assert any(".Hidden.swift" in e and "FoundationModels" in e for e in errs_wild), (
+                f"{mode_label} missed .Hidden.swift under excludes: ['*.swift']: {errs_wild}"
+            )
+            assert not any("Excluded.swift" in e for e in errs_wild), (
+                f"{mode_label} should have excluded top-level Excluded.swift: {errs_wild}"
+            )
+
+        # Dot-prefixed include `.Hidden.swift` and brace include `{Included,EnvIncluded}.swift`.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Extras\n"
+                "        includes:\n"
+                '          - ".Hidden.swift"\n'
+                '          - "{Included,EnvIncluded}.swift"\n'
+            )
+        for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
+            errs_inc_globs, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
+            assert any(".Hidden.swift" in e and "FoundationModels" in e for e in errs_inc_globs), (
+                f"{mode_label} missed dot-prefixed include .Hidden.swift: {errs_inc_globs}"
+            )
+            assert any("EnvIncluded.swift" in e and "FoundationModels" in e for e in errs_inc_globs), (
+                f"{mode_label} missed brace include EnvIncluded.swift: {errs_inc_globs}"
+            )
+
+        # Env var inside `includes` filter: expanded by xcodegen, fails closed in YAML fallback.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Extras\n"
+                "        includes:\n"
+                '          - "${ARCH_REVIEW_FILTER}"\n'
+            )
+        prev_filt = os.environ.get("ARCH_REVIEW_FILTER")
+        os.environ["ARCH_REVIEW_FILTER"] = "EnvIncluded.swift"
+        try:
+            if shutil.which("xcodegen"):
+                errs_fenv_xg, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+                assert any("EnvIncluded.swift" in e and "FoundationModels" in e for e in errs_fenv_xg), (
+                    f"xcodegen missed env-expanded includes filter: {errs_fenv_xg}"
+                )
+            errs_fenv_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+            assert any("includes filter" in e and "requires xcodegen CLI" in e for e in errs_fenv_fb), (
+                f"YAML fallback must fail closed on env var in includes filter: {errs_fenv_fb}"
+            )
+        finally:
+            if prev_filt is None:
+                os.environ.pop("ARCH_REVIEW_FILTER", None)
+            else:
+                os.environ["ARCH_REVIEW_FILTER"] = prev_filt
 
     print("Architecture linter self-tests passed (5/5 suites).")
 

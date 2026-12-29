@@ -5,6 +5,17 @@ import Foundation
 
 extension BioCoachToolCatalog {
     static let progressTools = [
+        tool(
+            "get_competition_result",
+            "Compare a supplied OpenIPF reference or omit it to read the saved selection.",
+            props: ["reference": prop("string", "Result reference shown under Exercise comparisons")]
+        ),
+        tool(
+            "set_competition_result",
+            "Save a supplied OpenIPF result reference locally, or send null to clear. Never infer ownership.",
+            props: ["reference": nullableGoal(type: "string", description: "Exact result key or null")],
+            required: ["reference"]
+        ),
         tool("get_progress", "Read goals, this week's training days, and lifetime milestones.", props: [:]),
         tool(
             "set_progress_goals",
@@ -46,6 +57,8 @@ extension BioCoachAppToolExecutor {
 
     func executeProgressTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
         switch call.name {
+        case "set_competition_result": await saveCompetitionResult(call.arguments)
+        case "get_competition_result": await readCompetitionResult(call.arguments)
         case "get_progress": await readProgress()
         case "set_progress_goals": await writeProgressGoals(call.arguments)
         default: nil

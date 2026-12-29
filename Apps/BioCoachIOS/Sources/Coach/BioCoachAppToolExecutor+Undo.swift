@@ -75,6 +75,7 @@ extension BioCoachAppToolExecutor {
             return wellnessResult
         }
         switch kind {
+        case "restore_competition": return undoCompetitionResult(value)
         case "restore_progress_goals": return await undoProgressGoals(base64: value)
         case "restore_daily_checkin": return await undoRestoreDailyCheckIn(base64: value)
         case "restore_set": return await undoRestoreEditedSet(base64: value)

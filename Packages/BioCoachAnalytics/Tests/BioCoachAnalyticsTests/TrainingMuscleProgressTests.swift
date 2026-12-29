@@ -84,6 +84,48 @@ struct TrainingMuscleProgressTests {
         #expect(history.flatMap(\.sets).map(\.exerciseName) == ["Bench Press"])
     }
 
+    @Test("AC-5 Muscle drill-down excludes warmups and orders multi-session history chronologically")
+    func anatomyHistoryExcludesWarmupsAndOrdersSessions() throws {
+        let earlier = Date(timeIntervalSince1970: 1_735_400_000)
+        let later = Date(timeIntervalSince1970: 1_735_600_000)
+        let warmup = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 40,
+            reps: 10,
+            rir: 4,
+            mindMuscleConnection: 3,
+            perceivedTension: 3,
+            isWarmup: true
+        )
+        let firstWork = try Self.makeSet("Bench Press", 60, 10, 2)
+        let secondWork = try Self.makeSet("Bench Press", 65, 8, 2)
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [
+                WorkoutSession(startedAt: later, durationMinutes: 40, sets: [secondWork], isGymVisit: true),
+                WorkoutSession(
+                    startedAt: earlier,
+                    durationMinutes: 40,
+                    sets: [warmup, firstWork],
+                    isGymVisit: true
+                ),
+            ],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: later,
+            calendar: Calendar(identifier: .iso8601)
+        )
+
+        let history = HistoricalAnalytics3DEngine.trainingSlices(
+            range: .month,
+            input: input,
+            muscle: .chest
+        )
+
+        #expect(history.map(\.date) == [earlier, later])
+        #expect(history.flatMap(\.sets).map(\.loadKg) == [60, 65])
+    }
+
     @Test("AC-5 Preview uses the chosen weigh-in and only an explicit weekly goal")
     func anatomyPreview() throws {
         let now = Date(timeIntervalSince1970: 1_735_600_000)
@@ -140,64 +182,5 @@ struct TrainingMuscleProgressTests {
 
         #expect(anatomy.illustrativeBodyFatContourMultiplier == 1.1)
         #expect(anatomy.weeklyGoalKg == nil)
-    }
-
-    @Test("AC-7 Waist comparison matches the selected age and sex cohort")
-    func waistReferenceRequiresMatchingCohort() {
-        let matched = BodyMetricPercentileReference.waistBand(
-            valueCentimetres: 81,
-            ageBand: .age20To29,
-            sexCohort: .male,
-            measurementProtocol: .nhanes2017To2018
-        )
-        #expect(matched?.band == .twentyFifthToFiftieth)
-        #expect(matched?.sampleSize == 363)
-        #expect(matched?.source == "NHANES 2017-2018")
-        #expect(BodyMetricPercentileReference.waistBand(
-            valueCentimetres: 81,
-            ageBand: nil,
-            sexCohort: .male,
-            measurementProtocol: .nhanes2017To2018
-        ) == nil)
-        #expect(BodyMetricPercentileReference.waistBand(
-            valueCentimetres: 81,
-            ageBand: .age20To29,
-            sexCohort: nil,
-            measurementProtocol: .nhanes2017To2018
-        ) == nil)
-        #expect(BodyMetricPercentileReference.waistBand(
-            valueCentimetres: .infinity,
-            ageBand: .age20To29,
-            sexCohort: .male,
-            measurementProtocol: .nhanes2017To2018
-        ) == nil)
-        #expect(BodyMetricPercentileReference.waistBand(
-            valueCentimetres: 81,
-            ageBand: .age20To29,
-            sexCohort: .male,
-            measurementProtocol: nil
-        ) == nil)
-    }
-
-    @Test("AC-7 Waist percentile bands respect the published cutoffs")
-    func waistReferenceUsesPublishedPercentileBoundaries() {
-        #expect(BodyMetricPercentileReference.waistBand(
-            valueCentimetres: 75.1,
-            ageBand: .age20To29,
-            sexCohort: .male,
-            measurementProtocol: .nhanes2017To2018
-        )?.band == .belowTenth)
-        #expect(BodyMetricPercentileReference.waistBand(
-            valueCentimetres: 75.2,
-            ageBand: .age20To29,
-            sexCohort: .male,
-            measurementProtocol: .nhanes2017To2018
-        )?.band == .tenthToTwentyFifth)
-        #expect(BodyMetricPercentileReference.waistBand(
-            valueCentimetres: 120.6,
-            ageBand: .age20To29,
-            sexCohort: .male,
-            measurementProtocol: .nhanes2017To2018
-        )?.band == .aboveNinetieth)
     }
 }

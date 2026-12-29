@@ -36,6 +36,7 @@ struct QuickNutritionSheet: View {
             }
             .navigationTitle("Quick Nutrition")
             .navigationBarTitleDisplayMode(.inline)
+            .bioKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

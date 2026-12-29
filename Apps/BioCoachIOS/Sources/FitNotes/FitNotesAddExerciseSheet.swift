@@ -16,9 +16,9 @@ struct FitNotesAddExerciseSheet: View {
     let onSelect: (FitNotesExerciseSelection) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) var colorScheme
     @State private var query = ""
-    @State private var selectedMuscle: MuscleGroup?
+    @State var selectedMuscle: MuscleGroup?
 
     private var customHistoryNames: [String] {
         var seen: Set<String> = []
@@ -122,40 +122,12 @@ struct FitNotesAddExerciseSheet: View {
             .searchable(text: $query, prompt: "Search or type new exercise")
             .navigationTitle("Add Exercise")
             .navigationBarTitleDisplayMode(.inline)
+            .bioKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
             }
         }
-    }
-
-    private var muscleFilterStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                musclePill(title: "All", muscle: nil)
-                ForEach(MuscleGroup.allCases) { muscle in
-                    musclePill(title: muscle.displayName, muscle: muscle)
-                }
-            }
-            .padding(.horizontal, BioSpacing.md)
-            .padding(.vertical, BioSpacing.xs)
-        }
-    }
-
-    private func musclePill(title: String, muscle: MuscleGroup?) -> some View {
-        let active = selectedMuscle == muscle
-        let activeText: Color = colorScheme == .dark ? BioColor.canvasPrimary : .white
-        return Button {
-            selectedMuscle = muscle
-        } label: {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(active ? BioColor.strength : BioColor.surfaceCard, in: Capsule())
-                .foregroundStyle(active ? activeText : Color.primary)
-        }
-        .buttonStyle(.plain)
     }
 }

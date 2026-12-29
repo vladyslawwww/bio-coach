@@ -110,43 +110,6 @@ extension FitNotesTrainView {
         .background(BioColor.surfaceSunken, in: Capsule())
     }
 
-    var datePickerSheet: some View {
-        NavigationStack {
-            VStack {
-                DatePicker("Date", selection: $fitNotes.selectedDate, displayedComponents: [.date])
-                    .datePickerStyle(.graphical)
-                    .padding()
-                Spacer()
-            }
-            .navigationTitle("Select Date")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if !fitNotes.isSelectedToday {
-                        Button("Today") {
-                            fitNotes.jumpToToday()
-                            showDatePicker = false
-                        }
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { showDatePicker = false }
-                }
-            }
-        }
-        .presentationDetents([.medium])
-    }
-
-    var dateHeading: String {
-        if Calendar.current.isDateInToday(fitNotes.selectedDate) {
-            return "Today, \(fitNotes.selectedDate.formatted(.dateTime.month(.abbreviated).day()))"
-        }
-        if Calendar.current.isDateInYesterday(fitNotes.selectedDate) {
-            return "Yesterday, \(fitNotes.selectedDate.formatted(.dateTime.month(.abbreviated).day()))"
-        }
-        return fitNotes.selectedDate.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-    }
-
     private func rowMeta(_ group: FitNotesExerciseGroup) -> String {
         if group.entries.isEmpty {
             return group.targetSets.map { "0/\($0) sets" } ?? "Tap to log"

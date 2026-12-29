@@ -328,8 +328,11 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
             #   (e.g. `...`, `..<`, `.+.`, `.⊕.`, `.?.`, `.!.`); a lone `.` remains `("punct", ".")`.
             # - An operator not starting with `.` cannot contain `.` (so `x=.import` keeps `.` separate).
             if ch == ".":
-                if i + 1 < n and (
-                    source[i + 1] in ".?!" or is_swift_op_char(source[i + 1])
+                if (
+                    i + 1 < n
+                    and not source.startswith("//", i + 1)
+                    and not source.startswith("/*", i + 1)
+                    and (source[i + 1] in ".?!" or is_swift_op_char(source[i + 1]))
                 ):
                     start = i
                     i += 1
@@ -1093,6 +1096,10 @@ let ternaryRegex = Bool.random() ? /MacBridgeCoach/ : /normal/
 var yieldRegex: Regex<Substring> { _read { yield /MacBridgeCoach/ } }
 let escapedTrailingSpaceRegex = /MacBridgeCoach\ /
 let prefixBangRegex = !/MacBridgeCoach/.contains(captureNamed: "ok")
+let memberImportComment = a ./* comment */import
+let afterMember = FoundationModels.self
+let memberImportLineComment = a .// comment
+import
 let divisionRatio = 100 / 2 + 50 / 5
 '''
     toks_clean = tokenize_swift(clean_strings)

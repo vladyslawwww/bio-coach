@@ -1,135 +1,1399 @@
 #!/usr/bin/env bash
 # Custom deterministic monorepo architecture, cycle-detection, and anti-shortcut linter.
-# Enforces monorepo.json boundaries, DFS acyclic dependency graph, purity, and test presence.
+# Enforces monorepo.json boundaries, DFS acyclic dependency graph, purity, test presence,
+# and ADR-0012 iOS boundaries via a Swift lexical scanner.
+# Usage:
+#   ./scripts/arch-check.sh            (verify repository architecture)
+#   ./scripts/arch-check.sh --verify   (run deterministic self-tests)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 cd "$REPO_ROOT"
 
-python3 - "$REPO_ROOT" <<'PY'
+python3 - "$REPO_ROOT" "$@" <<'PY'
 from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 repo_root = sys.argv[1]
-manifest_path = os.path.join(repo_root, "monorepo.json")
-errors: list[str] = []
+cli_args = sys.argv[2:]
 
-def fail(msg: str) -> None:
-    errors.append(msg)
+RETIRED_IOS_VIEW_NAMES = {
+    "TrainingView",
+    "DailyCoachView",
+    "CalendarPlanView",
+    "BYOKView",
+}
+RETIRED_IOS_VIEW_FILES = {f"{name}.swift" for name in RETIRED_IOS_VIEW_NAMES}
+TYPE_DECL_KEYWORDS = {"struct", "class", "actor", "enum", "typealias"}
+IMPORT_SUBKIND_KEYWORDS = {
+    "typealias",
+    "struct",
+    "class",
+    "enum",
+    "protocol",
+    "let",
+    "var",
+    "func",
+}
+NON_IMPORT_PREV_KEYWORDS = {
+    "case",
+}
 
-# 1. Never track generated .xcodeproj bundles in git.
-tracked = subprocess.check_output(["git", "ls-files"], cwd=repo_root, text=True).splitlines()
-for f in tracked:
-    if re.search(r"\.xcodeproj(/|$)", f):
-        fail(f"Tracked .xcodeproj file found in git: {f}. Edit project.yml and run ./scripts/gen-xcode.sh.")
 
-# 2. Load monorepo.json manifest and verify every directory under Packages/ and Apps/ is declared.
-if not os.path.isfile(manifest_path):
-    fail("Missing monorepo.json manifest at repository root.")
-    sys.stderr.write("\n".join(f"ARCH ERROR: {e}" for e in errors) + "\n")
-    sys.exit(1)
+SWIFT_WHITESPACE = " \t\r\n\x0b\x0c\x00\xa0"
+SWIFT_HORIZ_WHITESPACE = " \t\x0b\x0c\x00\xa0"
 
-with open(manifest_path, "r", encoding="utf-8") as fh:
-    manifest = json.load(fh)
 
-layer_rank = {layer["name"]: layer["rank"] for layer in manifest.get("layers", [])}
-modules: dict[str, dict] = manifest.get("modules", {})
+def is_swift_identifier_head(c: str) -> bool:
+    """Match Swift Lexical Structure `identifier-head`."""
+    cp = ord(c)
+    if (0x41 <= cp <= 0x5A) or (0x61 <= cp <= 0x7A) or cp == 0x5F:
+        return True
+    if cp < 0x80:
+        return False
+    return (
+        cp in {0x00A8, 0x00AA, 0x00AD, 0x00AF, 0x2054}
+        or (0x00B2 <= cp <= 0x00B5)
+        or (0x00B7 <= cp <= 0x00BA)
+        or (0x00BC <= cp <= 0x00BE)
+        or (0x00C0 <= cp <= 0x00D6)
+        or (0x00D8 <= cp <= 0x00F6)
+        or (0x00F8 <= cp <= 0x02FF)
+        or (0x0370 <= cp <= 0x167F)
+        or (0x1681 <= cp <= 0x180D)
+        or (0x180F <= cp <= 0x1DBF)
+        or (0x1E00 <= cp <= 0x1FFF)
+        or (0x200B <= cp <= 0x200D)
+        or (0x202A <= cp <= 0x202E)
+        or (0x203F <= cp <= 0x2040)
+        or (0x2060 <= cp <= 0x20CF)
+        or (0x2100 <= cp <= 0x218F)
+        or (0x2460 <= cp <= 0x24FF)
+        or (0x2776 <= cp <= 0x2793)
+        or (0x2C00 <= cp <= 0x2DFF)
+        or (0x2E80 <= cp <= 0x2FFF)
+        or (0x3004 <= cp <= 0x3007)
+        or (0x3021 <= cp <= 0x302F)
+        or (0x3031 <= cp <= 0xD7FF)
+        or (0xF900 <= cp <= 0xFD3D)
+        or (0xFD40 <= cp <= 0xFDCF)
+        or (0xFDF0 <= cp <= 0xFE1F)
+        or (0xFE30 <= cp <= 0xFE44)
+        or (0xFE47 <= cp <= 0xFFFD)
+        or (0x10000 <= cp <= 0xEFFFD and (cp & 0xFFFF) <= 0xFFFD)
+    )
 
-declared_paths = {m["path"] for m in modules.values()}
-for root_dir in ("Packages", "Apps"):
-    abs_root = os.path.join(repo_root, root_dir)
-    if not os.path.isdir(abs_root):
-        continue
-    for entry in sorted(os.listdir(abs_root)):
-        rel = f"{root_dir}/{entry}"
-        if os.path.isdir(os.path.join(repo_root, rel)) and rel not in declared_paths:
-            fail(f"Undeclared monorepo module directory '{rel}'. Register it in monorepo.json.")
 
-# 3. Verify layer rank monotonicity and ZERO circular dependencies (DFS 3-color cycle detector).
-graph: dict[str, list[str]] = {}
-for name, cfg in modules.items():
-    deps = cfg.get("allowedInternalDeps", [])
-    graph[name] = deps
-    my_rank = layer_rank.get(cfg.get("layer", ""), -1)
-    if my_rank < 0:
-        fail(f"Module '{name}' references unknown layer '{cfg.get('layer')}'.")
-    for dep in deps:
-        if dep not in modules:
-            fail(f"Module '{name}' declares unknown internal dependency '{dep}'.")
-            continue
-        dep_rank = layer_rank.get(modules[dep].get("layer", ""), -1)
-        if dep_rank >= my_rank and not (cfg.get("layer") == "engine" and modules[dep].get("layer") == "domain"):
-            if dep_rank > my_rank:
-                fail(
-                    f"Layer violation: '{name}' (layer {cfg['layer']}, rank {my_rank}) "
-                    f"cannot depend on higher-rank '{dep}' (layer {modules[dep]['layer']}, rank {dep_rank})."
-                )
-            elif dep_rank == my_rank:
-                fail(
-                    f"Same-layer coupling violation: '{name}' cannot depend on sibling '{dep}' "
-                    f"in layer '{cfg['layer']}'. Extract shared types to a lower layer."
-                )
+def is_swift_identifier_char(c: str) -> bool:
+    """Match Swift Lexical Structure `identifier-character`."""
+    cp = ord(c)
+    if 0x30 <= cp <= 0x39:
+        return True
+    if (
+        (0x0300 <= cp <= 0x036F)
+        or (0x1DC0 <= cp <= 0x1DFF)
+        or (0x20D0 <= cp <= 0x20FF)
+        or (0xFE20 <= cp <= 0xFE2F)
+    ):
+        return True
+    return is_swift_identifier_head(c)
 
-WHITE, GRAY, BLACK = 0, 1, 2
-color = {node: WHITE for node in graph}
-stack: list[str] = []
 
-def dfs(node: str) -> None:
-    color[node] = GRAY
-    stack.append(node)
-    for nxt in graph.get(node, []):
-        if nxt not in color:
-            continue
-        if color[nxt] == GRAY:
-            cycle_start = stack.index(nxt)
-            cycle = " -> ".join(stack[cycle_start:] + [nxt])
-            fail(f"Circular module dependency detected in monorepo.json: {cycle}")
-        elif color[nxt] == WHITE:
-            dfs(nxt)
-    stack.pop()
-    color[node] = BLACK
+def is_swift_operator_head(c: str) -> bool:
+    """Match Swift Lexical Structure `operator-head` (excluding `.`, handled separately)."""
+    cp = ord(c)
+    if cp < 0x80:
+        return c in "/=-+!*%<>&|^~?"
+    return (
+        cp
+        in {
+            0x00A1,
+            0x00A2,
+            0x00A3,
+            0x00A4,
+            0x00A5,
+            0x00A6,
+            0x00A7,
+            0x00A9,
+            0x00AB,
+            0x00AC,
+            0x00AE,
+            0x00B0,
+            0x00B1,
+            0x00B6,
+            0x00BB,
+            0x00BF,
+            0x00D7,
+            0x00F7,
+            0x3030,
+        }
+        or (0x2016 <= cp <= 0x2017)
+        or (0x2020 <= cp <= 0x2027)
+        or (0x2030 <= cp <= 0x203E)
+        or (0x2041 <= cp <= 0x2053)
+        or (0x2055 <= cp <= 0x205E)
+        or (0x2190 <= cp <= 0x23FF)
+        or (0x2500 <= cp <= 0x2775)
+        or (0x2794 <= cp <= 0x2BFF)
+        or (0x2E00 <= cp <= 0x2E7F)
+        or (0x3001 <= cp <= 0x3003)
+        or (0x3008 <= cp <= 0x3020)
+    )
 
-for node in sorted(graph):
-    if color[node] == WHITE:
-        dfs(node)
 
-# 4. Scan actual Swift imports across every module's Sources/ and verify against monorepo.json + cycle check.
-IMPORT_RE = re.compile(r"^\s*(?:public\s+|internal\s+|private\s+|@testable\s+)?import\s+([A-Za-z0-9_]+)")
-actual_edges: dict[str, set[str]] = {name: set() for name in modules}
+def is_swift_operator_char(c: str) -> bool:
+    """Match Swift Lexical Structure `operator-character`."""
+    cp = ord(c)
+    if (
+        (0x0300 <= cp <= 0x036F)
+        or (0x1DC0 <= cp <= 0x1DFF)
+        or (0x20D0 <= cp <= 0x20FF)
+        or (0xFE00 <= cp <= 0xFE0F)
+        or (0xFE20 <= cp <= 0xFE2F)
+        or (0xE0100 <= cp <= 0xE01EF)
+    ):
+        return True
+    return is_swift_operator_head(c)
 
-for name, cfg in modules.items():
-    src_dir = os.path.join(repo_root, cfg["path"], "Sources")
-    allowed = set(cfg.get("allowedInternalDeps", [])) | set(cfg.get("allowedExternalImports", []))
-    if not os.path.isdir(src_dir):
-        fail(f"Module '{name}' is missing Sources/ directory at {cfg['path']}/Sources.")
-        continue
 
-    for root, _, files in os.walk(src_dir):
-        for fname in sorted(files):
-            if not fname.endswith(".swift"):
+def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
+    """Lex Swift source into (kind, text, lineno), skipping comments and string text
+    while still lexing expressions inside string interpolations."""
+    tokens: list[tuple[str, str, int]] = []
+    n = len(source)
+    i = 1 if source.startswith("\ufeff") else 0
+    lineno = 1
+
+    def consume_string(hashes: int, multiline: bool) -> None:
+        nonlocal i, lineno
+        close_delim = ('"""' if multiline else '"') + ("#" * hashes)
+        esc_prefix = "\\" + ("#" * hashes)
+        while i < n:
+            if source.startswith(close_delim, i):
+                i += len(close_delim)
+                return
+            if source.startswith(esc_prefix, i):
+                after_esc = i + len(esc_prefix)
+                if after_esc < n and source[after_esc] == "(":
+                    i = after_esc + 1
+                    tokens.append(("punct", "(", lineno))
+                    lex_code(stop_on_close_paren=True)
+                    continue
+                # Escaped character inside string literal
+                i = after_esc
+                if i < n:
+                    if source[i] == "\n" or (source[i] == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
+                        lineno += 1
+                    i += 1
                 continue
-            fpath = os.path.join(root, fname)
-            rel_file = os.path.relpath(fpath, repo_root)
+            ch = source[i]
+            if ch == "\n" or (ch == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
+                lineno += 1
+            i += 1
+
+    def consume_extended_regex(hashes: int) -> None:
+        nonlocal i, lineno
+        close_delim = "/" + ("#" * hashes)
+        while i < n:
+            if source[i] == "\\" and i + 1 < n:
+                if source[i + 1] == "\n" or (
+                    source[i + 1] == "\r" and (i + 2 >= n or source[i + 2] != "\n")
+                ):
+                    lineno += 1
+                i += 2
+                continue
+            if source.startswith(close_delim, i):
+                i += len(close_delim)
+                return
+            if source[i] == "\n" or (source[i] == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
+                lineno += 1
+            i += 1
+
+    BARE_REGEX_PREV_KEYWORDS = {
+        "return",
+        "case",
+        "in",
+        "where",
+        "try",
+        "await",
+        "throw",
+        "if",
+        "else",
+        "while",
+        "repeat",
+        "guard",
+        "switch",
+        "do",
+        "for",
+        "let",
+        "var",
+        "yield",
+        "consume",
+        "copy",
+        "borrowing",
+        "consuming",
+        "each",
+        "any",
+        "some",
+        "as",
+        "is",
+        "unsafe",
+        "sending",
+    }
+
+    def bare_regex_end(pos: int) -> int | None:
+        """If `source[pos]` starts a syntactically valid SE-0354 bare regex `/.../` on a single line,
+        return the index immediately after its closing `/`; otherwise return None.
+        Per SE-0354, bare regex delimiters forbid ASCII horizontal whitespace (` `, `\\t`, `\\v`, `\\f`)
+        at the opening/closing boundary (NOT U+00A0 NBSP or U+0000 NUL), and unescaped `/` always
+        terminates the bare regex (even inside `[...]`, `(?#...)`, or `\\Q...\\E`)."""
+        if pos + 1 >= n or source[pos + 1] in " \t\x0b\x0c\r\n/":
+            return None
+        j = pos + 1
+        last_was_escaped = False
+        while j < n:
+            c = source[j]
+            if c in "\r\n":
+                return None
+            if c == "\\" and j + 1 < n and source[j + 1] not in "\r\n":
+                last_was_escaped = True
+                j += 2
+                continue
+            if c == "/":
+                if not last_was_escaped and source[j - 1] in " \t\x0b\x0c":
+                    return None
+                return j + 1
+            last_was_escaped = False
+            j += 1
+        return None
+
+    def try_consume_bare_regex() -> bool:
+        """Consume a Swift SE-0354 bare regex literal `/.../` on a single line."""
+        nonlocal i
+        # `/` is division after an operand token on the same line, not a bare regex literal.
+        # `?` is allowed because ternary `cond ? /a/ : /b/` and `try? /a/` take a regex operand.
+        # Prefix `!` (`!/regex/`, `try! /a/`) is distinct from `postfix_bang` (`x! / 2`).
+        if tokens:
+            prev_kind, prev_text, prev_line = tokens[-1]
+            if prev_line == lineno:
+                if prev_kind in {"backtick_ident", "other", "postfix_bang", "postfix_op"}:
+                    return False
+                if prev_kind == "ident" and prev_text not in BARE_REGEX_PREV_KEYWORDS:
+                    return False
+                if prev_kind == "punct" and prev_text in {")", "]", "}"}:
+                    return False
+        end_idx = bare_regex_end(i)
+        if end_idx is None:
+            return False
+        i = end_idx
+        return True
+
+    def is_prefix_op_pos(start: int, first_ch: str, prev_was_trivia: bool) -> bool:
+        """True when an operator starting at `start` is in prefix (or `try?`/`try!`) position
+        where SE-0354 splits an immediately following bare regex literal `/.../`."""
+        if prev_was_trivia or start == 0 or source[start - 1] in "([{,:;?":
+            return True
+        if (
+            first_ch in {"?", "!"}
+            and tokens
+            and tokens[-1][0] == "ident"
+            and tokens[-1][1] == "try"
+            and tokens[-1][2] == lineno
+        ):
+            return True
+        return False
+
+    def is_left_bound(start: int, prev_was_trivia: bool) -> bool:
+        return not prev_was_trivia and start > 0 and source[start - 1] not in "([{,:;"
+
+    def op_token_kind(op_text: str, left_bound: bool, end_pos: int) -> str:
+        if op_text in {"=", "->"}:
+            return "op"
+        right_bound = (
+            end_pos < n
+            and source[end_pos] not in SWIFT_WHITESPACE
+            and source[end_pos] not in ")]}:;,"
+            and not source.startswith("//", end_pos)
+            and not source.startswith("/*", end_pos)
+        )
+        return "postfix_op" if (left_bound and not right_bound) else "op"
+
+    def lex_code(stop_on_close_paren: bool = False) -> None:
+        nonlocal i, lineno
+        paren_depth = 0
+        had_trivia = True
+
+        def emit(kind: str, text: str, line: int) -> None:
+            nonlocal had_trivia
+            tokens.append((kind, text, line))
+            had_trivia = False
+
+        while i < n:
+            ch = source[i]
+            nxt = source[i + 1] if i + 1 < n else ""
+
+            # Whitespace (Swift Lexical Structure: space, tab, CR, LF, VT, FF, NUL, NBSP)
+            if ch in SWIFT_WHITESPACE:
+                if ch == "\n" or (ch == "\r" and nxt != "\n"):
+                    lineno += 1
+                i += 1
+                had_trivia = True
+                continue
+
+            # Line comment (ends at LF or CR; counts as whitespace trivia in Swift)
+            if ch == "/" and nxt == "/":
+                i += 2
+                while i < n and source[i] not in "\r\n":
+                    i += 1
+                had_trivia = True
+                continue
+
+            # Nested block comment (counts as whitespace trivia in Swift)
+            if ch == "/" and nxt == "*":
+                i += 2
+                depth = 1
+                while i < n and depth > 0:
+                    c0 = source[i]
+                    c1 = source[i + 1] if i + 1 < n else ""
+                    if c0 == "/" and c1 == "*":
+                        depth += 1
+                        i += 2
+                    elif c0 == "*" and c1 == "/":
+                        depth -= 1
+                        i += 2
+                    else:
+                        if c0 == "\n" or (c0 == "\r" and c1 != "\n"):
+                            lineno += 1
+                        i += 1
+                had_trivia = True
+                continue
+
+            # Bare regex literal `/.../`
+            if ch == "/" and try_consume_bare_regex():
+                emit("other", "/regex/", lineno)
+                continue
+
+            # String literal or extended regex literal (optional raw #...# prefix)
+            if ch == "#" or ch == '"':
+                j = i
+                while j < n and source[j] == "#":
+                    j += 1
+                hashes = j - i
+                if hashes > 0 and j < n and source[j] == "/":
+                    i = j + 1
+                    consume_extended_regex(hashes)
+                    emit("other", "#/regex/#", lineno)
+                    continue
+                if j < n and source[j] == '"':
+                    is_multiline = False
+                    if source.startswith('"""', j):
+                        k = j + 3
+                        while k < n and source[k] in SWIFT_HORIZ_WHITESPACE:
+                            k += 1
+                        if k < n and source[k] in "\r\n":
+                            is_multiline = True
+                    if is_multiline:
+                        i = j + 3
+                        consume_string(hashes, multiline=True)
+                    else:
+                        i = j + 1
+                        consume_string(hashes, multiline=False)
+                    emit("other", '""', lineno)
+                    continue
+
+            # Backticked identifier
+            if ch == "`":
+                j = i + 1
+                while j < n and source[j] not in "`\r\n":
+                    j += 1
+                if j < n and source[j] == "`":
+                    inner = source[i + 1 : j]
+                    emit("backtick_ident", inner, lineno)
+                    i = j + 1
+                    continue
+
+            # Dollar-prefixed identifier ($0, $import, projected property wrapper values)
+            if ch == "$":
+                start = i
+                i += 1
+                while i < n and is_swift_identifier_char(source[i]):
+                    i += 1
+                emit("other", source[start:i], lineno)
+                continue
+
+            # Regular identifier / keyword (Swift Lexical Structure Unicode ranges + combining marks)
+            if is_swift_identifier_head(ch):
+                start = i
+                i += 1
+                while i < n and is_swift_identifier_char(source[i]):
+                    i += 1
+                emit("ident", source[start:i], lineno)
+                continue
+
+            # Numeric literal
+            if ch.isascii() and ch.isdigit():
+                start = i
+                i += 1
+                while i < n and (source[i].isalnum() or source[i] == "_"):
+                    i += 1
+                emit("other", source[start:i], lineno)
+                continue
+
+            # Track parens inside string interpolation
+            if stop_on_close_paren:
+                if ch == "(":
+                    paren_depth += 1
+                elif ch == ")":
+                    if paren_depth == 0:
+                        emit("punct", ")", lineno)
+                        i += 1
+                        return
+                    paren_depth -= 1
+
+            if ch == "!":
+                prefix_op = is_prefix_op_pos(i, ch, had_trivia)
+                left_bound = is_left_bound(i, had_trivia)
+                if (
+                    i + 1 < n
+                    and not source.startswith("//", i + 1)
+                    and not source.startswith("/*", i + 1)
+                    and not (prefix_op and source[i + 1] == "/" and bare_regex_end(i + 1) is not None)
+                    and is_swift_operator_char(source[i + 1])
+                ):
+                    start = i
+                    i += 1
+                    while i < n:
+                        if source.startswith("//", i) or source.startswith("/*", i):
+                            break
+                        if prefix_op and source[i] == "/" and bare_regex_end(i) is not None:
+                            break
+                        if is_swift_operator_char(source[i]):
+                            i += 1
+                        else:
+                            break
+                    op_text = source[start:i]
+                    emit(op_token_kind(op_text, left_bound, i), op_text, lineno)
+                    continue
+                # Postfix `!` (force-unwrap) is directly attached to an operand on its left (`x!`),
+                # whereas prefix `!` (`!/regex/`) and `as!`/`try!` stay `punct`.
+                attached_left = not had_trivia and i > 0
+                is_as_or_try_prev = (
+                    bool(tokens)
+                    and tokens[-1][0] == "ident"
+                    and tokens[-1][1] in {"as", "try"}
+                    and not (len(tokens) >= 2 and tokens[-2][0] == "punct" and tokens[-2][1] == ".")
+                )
+                if (
+                    attached_left
+                    and tokens
+                    and tokens[-1][2] == lineno
+                    and (
+                        tokens[-1][0] in {"backtick_ident", "other"}
+                        or (tokens[-1][0] == "ident" and not is_as_or_try_prev)
+                        or (tokens[-1][0] == "punct" and tokens[-1][1] in {")", "]", "}"})
+                    )
+                ):
+                    emit("postfix_bang", "!", lineno)
+                else:
+                    emit("punct", "!", lineno)
+                i += 1
+                continue
+
+            if ch == "?":
+                prefix_op = is_prefix_op_pos(i, ch, had_trivia)
+                left_bound = is_left_bound(i, had_trivia)
+                if (
+                    i + 1 < n
+                    and not source.startswith("//", i + 1)
+                    and not source.startswith("/*", i + 1)
+                    and not (prefix_op and source[i + 1] == "/" and bare_regex_end(i + 1) is not None)
+                    and is_swift_operator_char(source[i + 1])
+                ):
+                    start = i
+                    i += 1
+                    while i < n:
+                        if source.startswith("//", i) or source.startswith("/*", i):
+                            break
+                        if prefix_op and source[i] == "/" and bare_regex_end(i) is not None:
+                            break
+                        if is_swift_operator_char(source[i]):
+                            i += 1
+                        else:
+                            break
+                    op_text = source[start:i]
+                    emit(op_token_kind(op_text, left_bound, i), op_text, lineno)
+                    continue
+                # Postfix `?` (optional pattern `case let x?:`, optional chaining `x?.y`, optional type `T?`)
+                # is attached to an operand on its left, whereas ternary `?`, `try?`, and `as?` stay `punct`.
+                attached_left = not had_trivia and i > 0
+                is_as_or_try_prev = (
+                    bool(tokens)
+                    and tokens[-1][0] == "ident"
+                    and tokens[-1][1] in {"as", "try"}
+                    and not (len(tokens) >= 2 and tokens[-2][0] == "punct" and tokens[-2][1] == ".")
+                )
+                if (
+                    attached_left
+                    and tokens
+                    and tokens[-1][2] == lineno
+                    and (
+                        tokens[-1][0] in {"backtick_ident", "other"}
+                        or (tokens[-1][0] == "ident" and not is_as_or_try_prev)
+                        or (tokens[-1][0] == "punct" and tokens[-1][1] in {")", "]", "}"})
+                    )
+                ):
+                    emit("postfix_qmark", "?", lineno)
+                else:
+                    emit("punct", "?", lineno)
+                i += 1
+                continue
+
+            # Coalesce Swift multi-character operators per Swift Lexical Structure:
+            # - An operator starting with `.` may contain `.` or any Swift operator char
+            #   (e.g. `...`, `..<`, `.+.`, `.⊕.`, `.?.`, `.!.`); a lone `.` remains `("punct", ".")`.
+            # - An operator not starting with `.` cannot contain `.` (so `x=.import` keeps `.` separate).
+            if ch == ".":
+                prefix_op = is_prefix_op_pos(i, ch, had_trivia)
+                left_bound = is_left_bound(i, had_trivia)
+                if (
+                    i + 1 < n
+                    and not source.startswith("//", i + 1)
+                    and not source.startswith("/*", i + 1)
+                    and not (prefix_op and source[i + 1] == "/" and bare_regex_end(i + 1) is not None)
+                    and (source[i + 1] == "." or is_swift_operator_char(source[i + 1]))
+                ):
+                    start = i
+                    i += 1
+                    while i < n:
+                        if source.startswith("//", i) or source.startswith("/*", i):
+                            break
+                        if prefix_op and source[i] == "/" and bare_regex_end(i) is not None:
+                            break
+                        if source[i] == "." or is_swift_operator_char(source[i]):
+                            i += 1
+                        else:
+                            break
+                    op_text = source[start:i]
+                    emit(op_token_kind(op_text, left_bound, i), op_text, lineno)
+                    continue
+                emit("punct", ".", lineno)
+                i += 1
+                continue
+
+            if is_swift_operator_head(ch):
+                prefix_op = is_prefix_op_pos(i, ch, had_trivia)
+                left_bound = is_left_bound(i, had_trivia)
+                start = i
+                i += 1
+                while i < n:
+                    if source.startswith("//", i) or source.startswith("/*", i):
+                        break
+                    if prefix_op and source[i] == "/" and bare_regex_end(i) is not None:
+                        break
+                    if is_swift_operator_char(source[i]):
+                        i += 1
+                    else:
+                        break
+                op_text = source[start:i]
+                emit(op_token_kind(op_text, left_bound, i), op_text, lineno)
+                continue
+
+            emit("punct", ch, lineno)
+            i += 1
+
+    lex_code(stop_on_close_paren=False)
+    return tokens
+
+
+def load_yaml_file(path: str) -> object:
+    """Parse YAML via PyYAML or Ruby stdlib YAML; fail closed if neither is available or YAML is invalid."""
+    try:
+        import yaml  # type: ignore
+
+        with open(path, "r", encoding="utf-8") as fh:
+            return yaml.safe_load(fh)
+    except ImportError:
+        pass
+    except Exception as exc:
+        raise RuntimeError(f"Failed to parse YAML {path}: {exc}") from exc
+
+    proc = subprocess.run(
+        [
+            "ruby",
+            "-ryaml",
+            "-rjson",
+            "-e",
+            "data = YAML.safe_load(File.read(ARGV[0]), aliases: true); puts JSON.generate(data)",
+            path,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"Failed to parse YAML {path} (install PyYAML or ruby): {proc.stderr.strip()}"
+        )
+    return json.loads(proc.stdout)
+
+
+def resolve_compiled_swift_via_xcodegen(
+    project_yml_path: str, target_names: list[str], parsed_spec: dict | None = None
+) -> list[str]:
+    """Generate a temporary .xcodeproj in an isolated temp dir from a stripped spec
+    (no Info.plist / entitlements / script side effects into the checkout) and read
+    authoritative PBXSourcesBuildPhase + PBXFileSystemSynchronizedRootGroup Swift files via plutil."""
+    if not shutil.which("plutil"):
+        raise RuntimeError(
+            f"XcodeGen source filters (includes/excludes) in {project_yml_path} require plutil on PATH."
+        )
+    spec_dir = os.path.dirname(os.path.abspath(project_yml_path))
+    if parsed_spec is None:
+        proc_dump = subprocess.run(
+            ["xcodegen", "dump", "--spec", project_yml_path, "--type", "parsed-json"],
+            cwd=spec_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc_dump.returncode != 0:
+            raise RuntimeError(
+                f"xcodegen dump failed for {project_yml_path}: {proc_dump.stderr.strip() or proc_dump.stdout.strip()}"
+            )
+        parsed_spec = json.loads(proc_dump.stdout)
+
+    targets_all = parsed_spec.get("targets") if isinstance(parsed_spec, dict) else None
+    if not isinstance(targets_all, dict):
+        return []
+
+    target_set = set(target_names)
+    stripped_targets: dict[str, dict] = {}
+    for tname, tcfg in targets_all.items():
+        if tname not in target_set or not isinstance(tcfg, dict):
+            continue
+        raw_sources = tcfg.get("sources") or []
+        src_entries = raw_sources if isinstance(raw_sources, list) else [raw_sources]
+        norm_sources: list[dict] = []
+        for entry in src_entries:
+            if isinstance(entry, str) and entry.strip():
+                p = entry.strip()
+                abs_p = p if os.path.isabs(p) else os.path.normpath(os.path.join(spec_dir, p))
+                norm_sources.append({"path": abs_p})
+            elif isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"].strip():
+                copied = dict(entry)
+                p = entry["path"].strip()
+                abs_p = p if os.path.isabs(p) else os.path.normpath(os.path.join(spec_dir, p))
+                if copied.get("optional") is True and not os.path.exists(abs_p):
+                    continue
+                copied["path"] = abs_p
+                norm_sources.append(copied)
+        stripped_targets[tname] = {
+            "type": tcfg.get("type") or "application",
+            "platform": tcfg.get("platform") or "iOS",
+            "sources": norm_sources,
+        }
+
+    if not stripped_targets:
+        return []
+
+    minimal_spec: dict[str, object] = {
+        "name": parsed_spec.get("name") or "ArchCheckTemp",
+        "targets": stripped_targets,
+    }
+    # `xcodegen dump --type parsed-json` omits some spec options such as `defaultSourceDirectoryType`;
+    # read merged options from `--type json` (stripping hook commands so generation has zero side effects).
+    proc_raw = subprocess.run(
+        ["xcodegen", "dump", "--spec", project_yml_path, "--type", "json"],
+        cwd=spec_dir,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    raw_options = None
+    if proc_raw.returncode == 0:
+        try:
+            raw_spec = json.loads(proc_raw.stdout)
+            if isinstance(raw_spec, dict) and isinstance(raw_spec.get("options"), dict):
+                raw_options = raw_spec["options"]
+        except ValueError:
+            raw_options = None
+    if raw_options is None and isinstance(parsed_spec.get("options"), dict):
+        raw_options = parsed_spec["options"]
+    if isinstance(raw_options, dict):
+        safe_options = {
+            k: v
+            for k, v in raw_options.items()
+            if k not in {"preGenCommand", "postGenCommand"} and v is not None
+        }
+        if safe_options:
+            minimal_spec["options"] = safe_options
+
+    with tempfile.TemporaryDirectory() as out_dir:
+        min_spec_path = os.path.join(out_dir, "minimal-spec.json")
+        with open(min_spec_path, "w", encoding="utf-8") as fh:
+            json.dump(minimal_spec, fh)
+        proc = subprocess.run(
+            [
+                "xcodegen",
+                "generate",
+                "--spec",
+                min_spec_path,
+                "--project",
+                out_dir,
+                "--project-root",
+                out_dir,
+            ],
+            cwd=out_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"xcodegen generate failed for {project_yml_path}: {proc.stderr.strip() or proc.stdout.strip()}"
+            )
+        projs = [x for x in sorted(os.listdir(out_dir)) if x.endswith(".xcodeproj")]
+        if not projs:
+            raise RuntimeError(f"xcodegen generate produced no .xcodeproj for {project_yml_path}.")
+        pbx_path = os.path.join(out_dir, projs[0], "project.pbxproj")
+        p_plutil = subprocess.run(
+            ["plutil", "-convert", "json", "-o", "-", pbx_path],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if p_plutil.returncode != 0:
+            raise RuntimeError(f"plutil failed on generated {pbx_path}: {p_plutil.stderr.strip()}")
+        data = json.loads(p_plutil.stdout)
+
+        objs = data.get("objects", {})
+        root_obj = objs.get(data.get("rootObject", ""), {})
+        main_group_id = root_obj.get("mainGroup")
+        parent_of: dict[str, str] = {}
+        for oid, obj in objs.items():
+            if obj.get("isa") == "PBXGroup":
+                for child_id in obj.get("children", []):
+                    parent_of[child_id] = oid
+
+        def resolve_ref_path(ref_id: str) -> str:
+            parts: list[str] = []
+            cur: str | None = ref_id
+            while cur:
+                obj = objs.get(cur, {})
+                if obj.get("path"):
+                    parts.append(obj["path"])
+                source_tree = obj.get("sourceTree")
+                if source_tree == "<absolute>":
+                    break
+                if source_tree == "SOURCE_ROOT":
+                    break
+                cur = parent_of.get(cur)
+                if cur == main_group_id:
+                    mg = objs.get(main_group_id, {})
+                    if mg.get("path"):
+                        parts.append(mg["path"])
+                    break
+            parts.reverse()
+            full = os.path.join(*parts) if parts else ""
+            if not os.path.isabs(full):
+                full = os.path.normpath(os.path.join(out_dir, full))
+            return os.path.normpath(full)
+
+        swift_files: list[str] = []
+        seen: set[str] = set()
+        for target_oid, obj in objs.items():
+            if obj.get("isa") != "PBXNativeTarget" or obj.get("name") not in target_set:
+                continue
+            for bp_id in obj.get("buildPhases", []):
+                bp = objs.get(bp_id, {})
+                if bp.get("isa") == "PBXSourcesBuildPhase":
+                    for bf_id in bp.get("files", []):
+                        bf = objs.get(bf_id, {})
+                        ref_id = bf.get("fileRef")
+                        if not ref_id:
+                            continue
+                        resolved = resolve_ref_path(ref_id)
+                        if resolved.endswith(".swift") and resolved not in seen:
+                            seen.add(resolved)
+                            swift_files.append(resolved)
+            for sync_id in obj.get("fileSystemSynchronizedGroups", []):
+                sync_obj = objs.get(sync_id, {})
+                if sync_obj.get("isa") != "PBXFileSystemSynchronizedRootGroup":
+                    continue
+                sync_root = resolve_ref_path(sync_id)
+
+                def norm_sync_rel(raw_path: object) -> str:
+                    s = str(raw_path).replace("\\", "/")
+                    while s.startswith("./"):
+                        s = s[2:]
+                    return s
+
+                excluded_rel: set[str] = set()
+                for exc_id in sync_obj.get("exceptions", []):
+                    exc_obj = objs.get(exc_id, {})
+                    if (
+                        exc_obj.get("isa") == "PBXFileSystemSynchronizedBuildFileExceptionSet"
+                        and exc_obj.get("target") == target_oid
+                    ):
+                        for rel_ex in exc_obj.get("membershipExceptions", []):
+                            excluded_rel.add(norm_sync_rel(rel_ex))
+                explicit_folders: set[str] = {
+                    norm_sync_rel(ef).rstrip("/")
+                    for ef in sync_obj.get("explicitFolders", [])
+                    if norm_sync_rel(ef).rstrip("/")
+                }
+                if os.path.isdir(sync_root):
+                    for walk_root, dirnames, files in os.walk(sync_root):
+                        dirnames.sort()
+                        for fname in sorted(files):
+                            if not fname.endswith(".swift"):
+                                continue
+                            fpath = os.path.normpath(os.path.join(walk_root, fname))
+                            rel_posix = os.path.relpath(fpath, sync_root).replace(os.sep, "/")
+                            if (
+                                rel_posix in excluded_rel
+                                or any(rel_posix.startswith(ex.rstrip("/") + "/") for ex in excluded_rel)
+                                or any(rel_posix == ef or rel_posix.startswith(ef + "/") for ef in explicit_folders)
+                            ):
+                                continue
+                            if fpath not in seen:
+                                seen.add(fpath)
+                                swift_files.append(fpath)
+        return sorted(swift_files)
+
+
+def extract_sources_from_targets_dict(
+    targets: object, spec_label: str, allow_modifiers: bool = False
+) -> dict[str, list[tuple[str, bool]]]:
+    """Return mapping of target -> list of (path, is_optional).
+    Matches XcodeGen's strict Bool check for `optional` and fails closed in YAML fallback
+    on `$` substitutions, `:REPLACE` modifiers, `includes`/`excludes` filters, `type`,
+    `explicitFolders`, and `buildPhase`."""
+    if targets is None:
+        return {}
+    if not isinstance(targets, dict):
+        raise RuntimeError(f"Expected 'targets' mapping in {spec_label}.")
+    result: dict[str, list[tuple[str, bool]]] = {}
+    for raw_target_name, target_cfg in targets.items():
+        target_name = str(raw_target_name)
+        if not allow_modifiers and ":REPLACE" in target_name:
+            raise RuntimeError(
+                f"XcodeGen merge modifier '{target_name}' in {spec_label} requires xcodegen CLI."
+            )
+        if not isinstance(target_cfg, dict):
+            continue
+        if not allow_modifiers:
+            for key in target_cfg:
+                if isinstance(key, str) and ":REPLACE" in key:
+                    raise RuntimeError(
+                        f"XcodeGen merge modifier '{key}' on target '{target_name}' in {spec_label} requires xcodegen CLI."
+                    )
+        raw_sources = target_cfg.get("sources")
+        if raw_sources is None:
+            result[target_name] = []
+            continue
+        entries = raw_sources if isinstance(raw_sources, list) else [raw_sources]
+        paths: list[tuple[str, bool]] = []
+        for entry in entries:
+            if isinstance(entry, str) and entry.strip():
+                src_path = entry.strip()
+                is_optional = False
+            elif isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"].strip():
+                src_path = entry["path"].strip()
+                # Match XcodeGen: only YAML Boolean `true` marks a source optional (quoted "false"/"true" is not Bool).
+                is_optional = entry.get("optional") is True
+                if not allow_modifiers:
+                    raw_inc = entry.get("includes")
+                    raw_exc = entry.get("excludes")
+                    if (raw_inc is not None and raw_inc != []) or (raw_exc is not None and raw_exc != []):
+                        raise RuntimeError(
+                            f"XcodeGen source filters (includes/excludes) on '{src_path}' "
+                            f"under targets.{target_name}.sources in {spec_label} require xcodegen CLI."
+                        )
+                    if entry.get("type") not in {None, "group"}:
+                        raise RuntimeError(
+                            f"XcodeGen source type '{entry.get('type')}' on '{src_path}' "
+                            f"under targets.{target_name}.sources in {spec_label} requires xcodegen CLI."
+                        )
+                    raw_ef = entry.get("explicitFolders")
+                    if raw_ef is not None and raw_ef != []:
+                        raise RuntimeError(
+                            f"XcodeGen explicitFolders on '{src_path}' "
+                            f"under targets.{target_name}.sources in {spec_label} require xcodegen CLI."
+                        )
+                    if entry.get("buildPhase") is not None:
+                        raise RuntimeError(
+                            f"XcodeGen buildPhase override on '{src_path}' "
+                            f"under targets.{target_name}.sources in {spec_label} requires xcodegen CLI."
+                        )
+            else:
+                raise RuntimeError(
+                    f"Unsupported source entry {entry!r} under targets.{target_name}.sources in {spec_label}."
+                )
+            if not allow_modifiers and "$" in src_path:
+                raise RuntimeError(
+                    f"XcodeGen variable substitution in source path '{src_path}' "
+                    f"under targets.{target_name}.sources in {spec_label} requires xcodegen CLI."
+                )
+            paths.append((src_path, is_optional))
+        result[target_name] = paths
+    return result
+
+
+def parse_project_target_sources_via_yaml(
+    project_yml_path: str,
+) -> dict[str, list[tuple[str, bool]]]:
+    """Parse a standalone project.yml via YAML when xcodegen CLI is unavailable.
+    Fails closed on XcodeGen composition/filter/membership features (`include`, `targetTemplates`,
+    `templates`, `:REPLACE`, `$` substitutions, `includes`/`excludes`, non-group `type`,
+    `explicitFolders`, `buildPhase`, and `options.defaultSourceDirectoryType`)."""
+    parsed = load_yaml_file(project_yml_path)
+    if not isinstance(parsed, dict):
+        raise RuntimeError(f"Expected YAML mapping at root of {project_yml_path}.")
+
+    for key in parsed:
+        if isinstance(key, str) and ":REPLACE" in key:
+            raise RuntimeError(
+                f"XcodeGen merge modifier '{key}' in {project_yml_path} requires xcodegen CLI."
+            )
+    if parsed.get("include") is not None:
+        raise RuntimeError(
+            f"XcodeGen 'include' in {project_yml_path} requires xcodegen CLI to resolve target sources safely."
+        )
+    if parsed.get("targetTemplates"):
+        raise RuntimeError(
+            f"XcodeGen 'targetTemplates' in {project_yml_path} requires xcodegen CLI."
+        )
+    raw_opts = parsed.get("options")
+    if isinstance(raw_opts, dict) and raw_opts.get("defaultSourceDirectoryType") not in {None, "group"}:
+        raise RuntimeError(
+            f"XcodeGen options.defaultSourceDirectoryType='{raw_opts.get('defaultSourceDirectoryType')}' "
+            f"in {project_yml_path} requires xcodegen CLI."
+        )
+    targets_raw = parsed.get("targets")
+    if isinstance(targets_raw, dict):
+        for tname, tcfg in targets_raw.items():
+            if isinstance(tcfg, dict) and (tcfg.get("templates") or tcfg.get("templateAttributes")):
+                raise RuntimeError(
+                    f"XcodeGen target templates on '{tname}' in {project_yml_path} require xcodegen CLI."
+                )
+
+    return extract_sources_from_targets_dict(targets_raw, project_yml_path, allow_modifiers=False)
+
+
+def parse_project_target_sources(
+    project_yml_path: str, use_xcodegen: bool = True
+) -> tuple[dict[str, list[tuple[str, bool]]], dict | None]:
+    """Resolve XcodeGen target sources via `xcodegen dump --type parsed-json` when available,
+    falling back to standalone YAML parsing (failing closed on composition/filter features).
+    Returns (target_sources, parsed_spec_or_none)."""
+    if not os.path.isfile(project_yml_path):
+        return {}, None
+
+    repo_root_dir = os.path.dirname(os.path.abspath(project_yml_path))
+    if use_xcodegen and shutil.which("xcodegen"):
+        proc = subprocess.run(
+            ["xcodegen", "dump", "--spec", project_yml_path, "--type", "parsed-json"],
+            cwd=repo_root_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"xcodegen dump failed for {project_yml_path}: {proc.stderr.strip() or proc.stdout.strip()}"
+            )
+        parsed = json.loads(proc.stdout)
+        if not isinstance(parsed, dict):
+            raise RuntimeError(f"Unexpected xcodegen dump payload for {project_yml_path}.")
+        return (
+            extract_sources_from_targets_dict(parsed.get("targets"), project_yml_path, allow_modifiers=True),
+            parsed,
+        )
+
+    return parse_project_target_sources_via_yaml(project_yml_path), None
+
+
+def extract_imports(tokens: list[tuple[str, str, int]]) -> list[tuple[str, int]]:
+    """Return list of (module_name, lineno) for Swift import declarations."""
+    imports: list[tuple[str, int]] = []
+    count = len(tokens)
+    for idx, (kind, text, lineno) in enumerate(tokens):
+        if kind != "ident" or text != "import":
+            continue
+        if idx > 0:
+            prev_kind, prev_text, _ = tokens[idx - 1]
+            if prev_kind == "punct" and prev_text in {".", ":", "(", ","}:
+                continue
+            if prev_kind == "ident" and prev_text in NON_IMPORT_PREV_KEYWORDS:
+                # Ignore `case` only when it is a real keyword, not member access like `ReviewOption.case`.
+                is_member_kw = idx >= 2 and tokens[idx - 2][0] == "punct" and tokens[idx - 2][1] == "."
+                if not is_member_kw:
+                    continue
+        if idx + 1 >= count:
+            continue
+        nxt_kind, nxt_text, _ = tokens[idx + 1]
+        if nxt_kind == "punct" and nxt_text in {":", "(", "=", ".", ",", ")", "}", "]"}:
+            continue
+        target_idx = idx + 1
+        if (
+            nxt_kind == "ident"
+            and nxt_text in IMPORT_SUBKIND_KEYWORDS
+            and idx + 2 < count
+            and tokens[idx + 2][0] in {"ident", "backtick_ident"}
+        ):
+            target_idx = idx + 2
+        mod_kind, mod_name, mod_line = tokens[target_idx]
+        if mod_kind in {"ident", "backtick_ident"}:
+            imports.append((mod_name, mod_line))
+    return imports
+
+
+ACTOR_DECL_MODIFIERS = {
+    "public",
+    "private",
+    "fileprivate",
+    "internal",
+    "package",
+    "open",
+    "distributed",
+    "nonisolated",
+}
+ACTOR_CONTINUATION_KEYWORDS = {
+    "as",
+    "is",
+    "await",
+    "try",
+    "throw",
+    "yield",
+    "where",
+    "if",
+    "while",
+    "guard",
+    "switch",
+    "for",
+    "case",
+    "let",
+    "var",
+}
+
+
+def is_switch_case_colon(tokens: list[tuple[str, str, int]], colon_idx: int) -> bool:
+    """True when `tokens[colon_idx]` is the `:` closing a `default:` or `case ...:` switch label."""
+    if colon_idx >= 1 and tokens[colon_idx - 1][0] == "ident" and tokens[colon_idx - 1][1] == "default":
+        return True
+    depth = 0
+    ternary_colons = 0
+    for k in range(colon_idx - 1, -1, -1):
+        tk, tt, tline = tokens[k]
+        if tk == "punct":
+            if tt in {")", "]", "}"}:
+                depth += 1
+                continue
+            if tt in {"(", "[", "{"}:
+                if depth == 0:
+                    return False
+                depth -= 1
+                continue
+            if depth == 0:
+                if tt == ":":
+                    ternary_colons += 1
+                elif tt == "?":
+                    is_as_try_q = (
+                        k >= 1
+                        and tokens[k - 1][0] == "ident"
+                        and tokens[k - 1][1] in {"as", "try"}
+                        and tokens[k - 1][2] == tline
+                        and not (k >= 2 and tokens[k - 2][0] == "punct" and tokens[k - 2][1] == ".")
+                    )
+                    if is_as_try_q:
+                        continue
+                    if ternary_colons > 0:
+                        ternary_colons -= 1
+                    else:
+                        return False
+                elif tt == ";":
+                    return False
+        elif depth == 0:
+            if tk == "ident" and tt == "case":
+                return True
+            if tk == "op" and tt == "=":
+                return False
+    return False
+
+
+def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) -> list[str]:
+    """Check tokenized Swift file for retired pre-ADR-0012 views and non-BYOK MacBridge references."""
+    issues: list[str] = []
+    count = len(tokens)
+    for idx, (kind, text, lineno) in enumerate(tokens):
+        if kind == "ident" and text in TYPE_DECL_KEYWORDS and idx + 1 < count:
+            if idx > 0:
+                prev_kind, prev_text, prev_line = tokens[idx - 1]
+                if prev_kind == "punct" and prev_text in {".", ",", "(", "["}:
+                    continue
+                if prev_kind == "ident" and prev_text == "import":
+                    continue
+                if text == "actor":
+                    prev_is_member = idx >= 2 and tokens[idx - 2][0] == "punct" and tokens[idx - 2][1] == "."
+                    if prev_kind == "punct" and prev_text == ":":
+                        if not is_switch_case_colon(tokens, idx - 1):
+                            continue
+                    elif prev_line == lineno:
+                        is_attr_ident = idx >= 2 and tokens[idx - 2][0] == "punct" and tokens[idx - 2][1] == "@"
+                        is_valid_actor_prev = (
+                            (prev_kind == "punct" and prev_text in {";", "{", "}", ")"})
+                            or (
+                                prev_kind == "ident"
+                                and not prev_is_member
+                                and (prev_text in ACTOR_DECL_MODIFIERS or prev_text == "in")
+                            )
+                            or is_attr_ident
+                        )
+                        if not is_valid_actor_prev:
+                            continue
+                    elif prev_kind == "op":
+                        # Postfix operators (`1+++`) emit `postfix_op` and complete a statement,
+                        # whereas infix operators (`_ =\nactor`) continue an expression.
+                        is_op_decl = idx >= 2 and tokens[idx - 2][0] == "ident" and tokens[idx - 2][1] == "operator"
+                        if not is_op_decl:
+                            continue
+                    elif prev_kind == "punct" and prev_text in {"?", "!"}:
+                        # Non-postfix `?` / `!` (`as?`, `as!`, `try?`, `try!`, ternary `?`, prefix `!`)
+                        # require a following operand/type on the next line.
+                        continue
+                    elif prev_kind == "ident" and not prev_is_member and prev_text in ACTOR_CONTINUATION_KEYWORDS:
+                        continue
+            nxt_kind, nxt_text, nxt_line = tokens[idx + 1]
+            if nxt_kind in {"ident", "backtick_ident"} and nxt_text in RETIRED_IOS_VIEW_NAMES:
+                is_valid_decl = False
+                if idx + 2 < count:
+                    after_kind, after_text, _ = tokens[idx + 2]
+                    if text == "typealias":
+                        is_valid_decl = after_kind in {"op", "postfix_op"} and after_text in {"=", "<"}
+                    else:
+                        is_valid_decl = (
+                            (after_kind == "punct" and after_text in {"{", ":"})
+                            or (after_kind in {"op", "postfix_op"} and after_text == "<")
+                            or (after_kind == "ident" and after_text == "where")
+                        )
+                if is_valid_decl:
+                    issues.append(
+                        f"{rel_file}:{nxt_line}: retired pre-ADR-0012 view type '{nxt_text}' "
+                        "cannot be reintroduced in BioCoachIOS (use FitNotes/BYOK surfaces and sync specs/feature-map.json)."
+                    )
+        if kind in {"ident", "backtick_ident"} and text.startswith("MacBridge"):
+            issues.append(
+                f"{rel_file}:{lineno}: BioCoachIOS cannot reference non-BYOK runtime symbol '{text}' "
+                "(ADR-0012 requires BYOK-only AI runtime in iOS)."
+            )
+    return issues
+
+
+def check_repository(
+    root_dir: str, check_git_tracked: bool = True, use_xcodegen: bool = True
+) -> tuple[list[str], int]:
+    manifest_path = os.path.join(root_dir, "monorepo.json")
+    errors: list[str] = []
+
+    def fail(msg: str) -> None:
+        errors.append(msg)
+
+    # 1. Never track generated .xcodeproj bundles in git.
+    if check_git_tracked:
+        tracked = subprocess.check_output(["git", "ls-files"], cwd=root_dir, text=True).splitlines()
+        for f in tracked:
+            if re.search(r"\.xcodeproj(/|$)", f):
+                fail(
+                    f"Tracked .xcodeproj file found in git: {f}. Edit project.yml and run ./scripts/gen-xcode.sh."
+                )
+
+    # 2. Load monorepo.json manifest and verify every directory under Packages/ and Apps/ is declared.
+    if not os.path.isfile(manifest_path):
+        fail("Missing monorepo.json manifest at repository root.")
+        return errors, 0
+
+    with open(manifest_path, "r", encoding="utf-8") as fh:
+        manifest = json.load(fh)
+
+    layer_rank = {layer["name"]: layer["rank"] for layer in manifest.get("layers", [])}
+    modules: dict[str, dict] = manifest.get("modules", {})
+
+    declared_paths = {m["path"] for m in modules.values()}
+    for container in ("Packages", "Apps"):
+        abs_root = os.path.join(root_dir, container)
+        if not os.path.isdir(abs_root):
+            continue
+        for entry in sorted(os.listdir(abs_root)):
+            rel = f"{container}/{entry}"
+            if os.path.isdir(os.path.join(root_dir, rel)) and rel not in declared_paths:
+                fail(f"Undeclared monorepo module directory '{rel}'. Register it in monorepo.json.")
+
+    # 3. Verify layer rank monotonicity and ZERO circular dependencies (DFS 3-color cycle detector).
+    graph: dict[str, list[str]] = {}
+    for name, cfg in modules.items():
+        deps = cfg.get("allowedInternalDeps", [])
+        graph[name] = deps
+        my_rank = layer_rank.get(cfg.get("layer", ""), -1)
+        if my_rank < 0:
+            fail(f"Module '{name}' references unknown layer '{cfg.get('layer')}'.")
+        for dep in deps:
+            if dep not in modules:
+                fail(f"Module '{name}' declares unknown internal dependency '{dep}'.")
+                continue
+            dep_rank = layer_rank.get(modules[dep].get("layer", ""), -1)
+            if dep_rank >= my_rank and not (
+                cfg.get("layer") == "engine" and modules[dep].get("layer") == "domain"
+            ):
+                if dep_rank > my_rank:
+                    fail(
+                        f"Layer violation: '{name}' (layer {cfg['layer']}, rank {my_rank}) "
+                        f"cannot depend on higher-rank '{dep}' (layer {modules[dep]['layer']}, rank {dep_rank})."
+                    )
+                elif dep_rank == my_rank:
+                    fail(
+                        f"Same-layer coupling violation: '{name}' cannot depend on sibling '{dep}' "
+                        f"in layer '{cfg['layer']}'. Extract shared types to a lower layer."
+                    )
+
+    WHITE, GRAY, BLACK = 0, 1, 2
+    color = {node: WHITE for node in graph}
+    stack: list[str] = []
+
+    def dfs(node: str) -> None:
+        color[node] = GRAY
+        stack.append(node)
+        for nxt in graph.get(node, []):
+            if nxt not in color:
+                continue
+            if color[nxt] == GRAY:
+                cycle_start = stack.index(nxt)
+                cycle = " -> ".join(stack[cycle_start:] + [nxt])
+                fail(f"Circular module dependency detected in monorepo.json: {cycle}")
+            elif color[nxt] == WHITE:
+                dfs(nxt)
+        stack.pop()
+        color[node] = BLACK
+
+    for node in sorted(graph):
+        if color[node] == WHITE:
+            dfs(node)
+
+    project_yml_path = os.path.join(root_dir, "project.yml")
+    # Discover additional Xcode target source roots and explicit Swift files from project.yml.
+    parsed_xcodegen_spec: dict | None = None
+    try:
+        target_sources, parsed_xcodegen_spec = parse_project_target_sources(
+            project_yml_path, use_xcodegen=use_xcodegen
+        )
+    except RuntimeError as exc:
+        fail(str(exc))
+        target_sources = {}
+
+    def module_swift_files(mod_name: str, cfg: dict) -> list[str]:
+        extra_targets = [mod_name]
+        if mod_name == "BioCoachIOS":
+            extra_targets.append("BioCoachRestWidget")
+
+        root_paths: list[str] = []
+        declared_any_target_sources = False
+        has_missing_required = False
+        for tgt in extra_targets:
+            if tgt in target_sources:
+                declared_any_target_sources = True
+            for rel_src, is_optional in target_sources.get(tgt, []):
+                abs_src = os.path.normpath(os.path.join(root_dir, rel_src))
+                if not os.path.exists(abs_src):
+                    if is_optional:
+                        continue
+                    has_missing_required = True
+                    fail(
+                        f"project.yml target '{tgt}' declares missing source path '{rel_src}'."
+                    )
+                    continue
+                if abs_src not in root_paths:
+                    root_paths.append(abs_src)
+
+        if (
+            declared_any_target_sources
+            and not has_missing_required
+            and use_xcodegen
+            and parsed_xcodegen_spec is not None
+            and shutil.which("xcodegen")
+        ):
+            try:
+                return resolve_compiled_swift_via_xcodegen(
+                    project_yml_path, extra_targets, parsed_spec=parsed_xcodegen_spec
+                )
+            except RuntimeError as exc:
+                fail(str(exc))
+                return []
+
+        primary_src = os.path.normpath(os.path.join(root_dir, cfg["path"], "Sources"))
+        if not declared_any_target_sources or primary_src not in root_paths:
+            root_paths.insert(0, primary_src)
+
+        swift_files: list[str] = []
+        seen_files: set[str] = set()
+        for src_entry in root_paths:
+            if os.path.isfile(src_entry):
+                if src_entry.endswith(".swift") and src_entry not in seen_files:
+                    seen_files.add(src_entry)
+                    swift_files.append(src_entry)
+                continue
+            for walk_root, dirnames, files in os.walk(src_entry):
+                dirnames.sort()
+                for fname in sorted(files):
+                    if not fname.endswith(".swift"):
+                        continue
+                    fpath = os.path.normpath(os.path.join(walk_root, fname))
+                    if fpath not in seen_files:
+                        seen_files.add(fpath)
+                        swift_files.append(fpath)
+        return swift_files
+
+    # 4. Scan actual Swift imports across every module's Swift inputs and enforce purity + ADR-0012 iOS guards.
+    actual_edges: dict[str, set[str]] = {name: set() for name in modules}
+    for name, cfg in modules.items():
+        primary_src = os.path.join(root_dir, cfg["path"], "Sources")
+        allowed = set(cfg.get("allowedInternalDeps", [])) | set(cfg.get("allowedExternalImports", []))
+        if not os.path.isdir(primary_src):
+            fail(f"Module '{name}' is missing Sources/ directory at {cfg['path']}/Sources.")
+            continue
+
+        for fpath in module_swift_files(name, cfg):
+            fname = os.path.basename(fpath)
+            rel_file = os.path.relpath(fpath, root_dir)
+
+            if name == "BioCoachIOS" and fname in RETIRED_IOS_VIEW_FILES:
+                fail(
+                    f"{rel_file}: retired pre-ADR-0012 view '{fname}' cannot be reintroduced in BioCoachIOS "
+                    "(use FitNotes/BYOK surfaces and keep specs/feature-map.json in sync)."
+                )
+
             with open(fpath, "r", encoding="utf-8") as fh:
                 content = fh.read()
+            tokens = tokenize_swift(content)
 
-            for lineno, line in enumerate(content.splitlines(), start=1):
-                match = IMPORT_RE.match(line)
-                if match:
-                    imported = match.group(1)
-                    if imported in modules:
-                        actual_edges[name].add(imported)
-                        if imported == name:
-                            fail(f"{rel_file}:{lineno}: module '{name}' cannot self-import.")
-                    if imported not in allowed:
-                        fail(
-                            f"{rel_file}:{lineno}: '{name}' cannot import '{imported}' "
-                            f"(allowed: {', '.join(sorted(allowed))})"
-                        )
+            for imported, lineno in extract_imports(tokens):
+                if imported in modules:
+                    actual_edges[name].add(imported)
+                    if imported == name:
+                        fail(f"{rel_file}:{lineno}: module '{name}' cannot self-import.")
+                if imported not in allowed:
+                    fail(
+                        f"{rel_file}:{lineno}: '{name}' cannot import '{imported}' "
+                        f"(allowed: {', '.join(sorted(allowed))})"
+                    )
+
+            if name == "BioCoachIOS":
+                errors.extend(check_ios_adr0012_tokens(rel_file, tokens))
 
             if cfg.get("deterministicSourcesOnly"):
                 if re.search(r"\b(Date\(\)|UUID\(\))", content):
@@ -138,40 +1402,738 @@ for name, cfg in modules.items():
                         "(pass explicit dates/IDs instead of calling Date() or UUID())."
                     )
 
-    if cfg.get("requiresUnitTests"):
-        tests_dir = os.path.join(repo_root, cfg["path"], "Tests")
-        test_files = []
-        if os.path.isdir(tests_dir):
-            for r, _, fs in os.walk(tests_dir):
-                test_files.extend(f for f in fs if f.endswith("Tests.swift"))
-        if not test_files:
-            fail(f"Module '{name}' is missing unit tests under {cfg['path']}/Tests/*Tests.swift.")
+        if cfg.get("requiresUnitTests"):
+            tests_dir = os.path.join(root_dir, cfg["path"], "Tests")
+            test_files = []
+            if os.path.isdir(tests_dir):
+                for _, _, fs in os.walk(tests_dir):
+                    test_files.extend(f for f in fs if f.endswith("Tests.swift"))
+            if not test_files:
+                fail(f"Module '{name}' is missing unit tests under {cfg['path']}/Tests/*Tests.swift.")
 
-# 5. Also run DFS cycle detection on actual observed Swift imports (belt-and-suspenders).
-obs_color = {node: WHITE for node in actual_edges}
-obs_stack: list[str] = []
+    # 5. Also run DFS cycle detection on actual observed Swift imports (belt-and-suspenders).
+    obs_color = {node: WHITE for node in actual_edges}
+    obs_stack: list[str] = []
 
-def obs_dfs(node: str) -> None:
-    obs_color[node] = GRAY
-    obs_stack.append(node)
-    for nxt in sorted(actual_edges.get(node, set())):
-        if obs_color[nxt] == GRAY:
-            idx = obs_stack.index(nxt)
-            fail("Circular Swift import graph detected: " + " -> ".join(obs_stack[idx:] + [nxt]))
-        elif obs_color[nxt] == WHITE:
-            obs_dfs(nxt)
-    obs_stack.pop()
-    obs_color[node] = BLACK
+    def obs_dfs(node: str) -> None:
+        obs_color[node] = GRAY
+        obs_stack.append(node)
+        for nxt in sorted(actual_edges.get(node, set())):
+            if obs_color[nxt] == GRAY:
+                idx = obs_stack.index(nxt)
+                fail("Circular Swift import graph detected: " + " -> ".join(obs_stack[idx:] + [nxt]))
+            elif obs_color[nxt] == WHITE:
+                obs_dfs(nxt)
+        obs_stack.pop()
+        obs_color[node] = BLACK
 
-for node in sorted(actual_edges):
-    if obs_color[node] == WHITE:
-        obs_dfs(node)
+    for node in sorted(actual_edges):
+        if obs_color[node] == WHITE:
+            obs_dfs(node)
 
+    return errors, len(modules)
+
+
+def run_self_tests() -> None:
+    # 1. Lexer & token checks for comments, multiline/raw strings, interpolation, backticks, and imports.
+    clean_strings = '''
+import SwiftUI
+// MacBridgeCoach TrainingView
+/* nested /* MacBridgeTransport struct TrainingView {} */ comment */
+let plain = "MacBridgeCoach struct TrainingView {}"
+let raw = #"quote " /* MacBridgeTransport struct DailyCoachView {}"#
+let multi = """
+" /*
+MacBridgeService
+struct CalendarPlanView {}
+"""
+let rawMulti = #"""
+""" /*
+MacBridgePairing
+struct BYOKView {}
+"""#
+let extRegex = #/MacBridgeCoach struct TrainingView {}/#
+let escapedExtRegex = #/abc\/#MacBridgeCoach/#
+let bareRegex = /MacBridgeTransport/
+let ternaryRegex = Bool.random() ? /MacBridgeCoach/ : /normal/
+var yieldRegex: Regex<Substring> { _read { yield /MacBridgeCoach/ } }
+let escapedTrailingSpaceRegex = /MacBridgeCoach\ /
+let prefixBangRegex = !/MacBridgeCoach/.contains(captureNamed: "ok")
+let memberImportComment = a ./* comment */import
+let afterMember = FoundationModels.self
+let memberImportLineComment = a .// comment
+import
+let combiningAccentMember = sample.e\u0301import
+let afterCombining = 1
+let emojiMember = sample.🐶import
+let afterEmoji = 1
+let dollarProjected = $import
+let afterDollar = 1
+let midFeff = import\ufeffFoundation
+enum Selector { static let `struct` = 0 }
+func TrainingView(_ body: () -> Void = {}) { body() }
+func cleanCalls(actor: Int) {
+    _ = Selector.struct
+    TrainingView()
+    _ = actor
+    TrainingView {}
+    _ =
+        actor
+    TrainingView {}
+    _ = Bool.random() ? 1 :
+        actor
+    TrainingView {}
+}
+func cleanMultilineCast(_ value: Any) {
+    typealias actor = Int
+    _ = value as?
+        actor
+    TrainingView {}
+    _ = value as!
+        actor
+    TrainingView {}
+}
+let divisionRatio = 100 / 2 + 50 / 5
+'''
+    toks_clean = tokenize_swift(clean_strings)
+    assert extract_imports(toks_clean) == [("SwiftUI", 2)], f"unexpected imports: {extract_imports(toks_clean)}"
+    assert check_ios_adr0012_tokens("Clean.swift", toks_clean) == [], (
+        f"false positive on strings/comments/regexes: {check_ios_adr0012_tokens('Clean.swift', toks_clean)}"
+    )
+
+    # 2. Retired view declarations across comments, newlines, backticks, raw/multiline strings, and regexes.
+    retired_cases = [
+        ("inline_comment", "struct/**/TrainingView {}"),
+        ("newline", "struct\nTrainingView {}"),
+        ("backtick", "struct `TrainingView` {}"),
+        ("after_raw_string", 'let s = #"quote " /*"#\nstruct DailyCoachView {}'),
+        ("after_multiline_string", 'let m = """\n" /*\n"""\nclass CalendarPlanView {}'),
+        ("after_extended_regex_quote", 'let pattern = #/["]/#\nstruct TrainingView {}'),
+        ("after_escaped_ext_regex_quote", 'let pattern = #/abc\\/#["]/#\nstruct TrainingView {}'),
+        ("after_bare_regex_quote", 'let pattern = /["]/\nstruct DailyCoachView {}'),
+        ("after_escaped_trailing_space_regex", 'let pattern = /["]\\ /\nstruct TrainingView {}'),
+        ("after_prefix_bang_regex", 'let result = !/["]/.contains(captureNamed: "quote")\nstruct TrainingView {}'),
+        ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nstruct TrainingView {}'),
+        ("after_yield_bare_regex_quote", 'var pattern: Regex<Substring> { _read { yield /["]/ } }\nstruct TrainingView {}'),
+        ("actor_decl", "actor TrainingView {}"),
+        ("mainactor_actor_decl", "@MainActor actor TrainingView {}"),
+        ("public_actor_decl", "public actor TrainingView {}"),
+        ("after_op_decl_actor", "postfix operator .⊕.\nactor TrainingView {}"),
+        ("after_postfix_expr_actor", "postfix operator +++\nlet x = 1+++\nactor TrainingView {}"),
+        ("switch_default_actor", "func check(_ v: Int) {\n    switch v {\n    default:\n        actor TrainingView {}\n    }\n}"),
+        ("switch_case_actor", "func check(_ v: Int) {\n    switch v {\n    case 1:\n        actor TrainingView {}\n    default: break\n    }\n}"),
+        ("switch_optional_pattern_actor", "func check(_ v: Int?) {\n    switch v {\n    case let present?:\n        actor TrainingView {}\n        _ = present\n    case nil:\n        break\n    }\n}"),
+        ("switch_optional_copy_pattern_actor", "func check(_ v: Int?) {\n    switch v {\n    case let copy?:\n        actor TrainingView {}\n        _ = copy\n    case nil:\n        break\n    }\n}"),
+        ("switch_where_as_qmark_actor", "func check(_ v: Any) {\n    switch v {\n    case _ where v as? Int == 1:\n        actor TrainingView {}\n    default:\n        break\n    }\n}"),
+        ("closure_in_multiline_actor", "func test() {\n    run { _ in\n        actor TrainingView {}\n    }\n}"),
+        ("closure_in_sameline_actor", "func test() { run { _ in actor TrainingView {} } }"),
+        ("after_member_case_actor", "enum E { static let `case` = 1 }\nfunc test() {\n    _ = E.case\n    actor TrainingView {}\n}"),
+        ("after_copy_ident_actor", "func test() {\n    let copy = 1\n    _ = copy\n    actor TrainingView {}\n}"),
+        ("after_copy_bang_actor", "func test(_ copy: Int?) {\n    _ = copy!\n    actor TrainingView {}\n}"),
+        ("switch_default_struct", "func check(_ v: Int) {\n    switch v {\n    default:\n        struct TrainingView {}\n    }\n}"),
+        ("multiline_generic_struct", "struct TrainingView<\n    Element\n> {}"),
+        ("multiline_generic_actor", "actor TrainingView<\n    Element\n> {}"),
+        ("multiline_generic_typealias", "typealias BYOKView<\n    Element\n> = [Element]"),
+        ("typealias", "typealias `BYOKView` = Int"),
+    ]
+    for label, src in retired_cases:
+        issues = check_ios_adr0012_tokens(f"{label}.swift", tokenize_swift(src))
+        assert len(issues) == 1 and "retired pre-ADR-0012 view type" in issues[0], (
+            f"failed to catch retired view case '{label}': {issues}"
+        )
+
+    # 3. Non-BYOK MacBridge symbols in code and string interpolation (including MacBridgeTransport).
+    macbridge_cases = [
+        ("transport", "let t: MacBridgeTransport? = nil"),
+        ("backtick_symbol", "let x = `MacBridgeCoach`.self"),
+        ("interpolation", 'let msg = "\\(MacBridgeTransport.self)"'),
+        ("raw_interpolation", 'let msg = #"prefix \\#(MacBridgeService.self) suffix"#'),
+        ("multiline_interpolation", 'let msg = """\n\\(MacBridgePairing.self)\n"""'),
+    ]
+    for label, src in macbridge_cases:
+        issues = check_ios_adr0012_tokens(f"{label}.swift", tokenize_swift(src))
+        assert len(issues) == 1 and "MacBridge" in issues[0], (
+            f"failed to catch MacBridge case '{label}': {issues}"
+        )
+
+    # 4. Comment-prefixed, newline, backticked, regex-preceded, partial-range-preceded, and submodule imports.
+    import_cases = [
+        ("block_comment", "/* comment */ import FoundationModels"),
+        ("newline", "import\nFoundationModels"),
+        ("vtab_whitespace", "import\x0bFoundationModels"),
+        ("ff_whitespace", "import\x0cFoundationModels"),
+        ("nul_whitespace", "import\x00FoundationModels"),
+        ("nbsp_whitespace", "import\xa0FoundationModels"),
+        ("utf8_bom", "\ufeffimport FoundationModels"),
+        ("cr_line_comment", "// comment\rimport FoundationModels"),
+        ("backtick", "import `FoundationModels`"),
+        ("subkind", "import struct FoundationModels.LanguageModelSession"),
+        ("after_extended_regex_quote", 'let pattern = #/["]/#\nimport FoundationModels'),
+        ("after_escaped_ext_regex_quote", 'let pattern = #/abc\\/#["]/#\nimport FoundationModels'),
+        ("after_bare_regex_quote", 'let pattern = /["]/\nimport FoundationModels'),
+        ("after_bare_regex_trailing_nbsp", 'let pattern = /"\xa0/\nimport FoundationModels'),
+        ("after_bare_regex_leading_nbsp", 'let pattern = /\xa0"/\nimport FoundationModels'),
+        ("after_bare_regex_comment_bracket", 'let pattern = /(?# [)"/\nimport FoundationModels'),
+        ("after_bare_regex_qe_bracket", 'let pattern = /\\Q[\\E"/\nimport FoundationModels'),
+        ("after_bare_regex_x_comment_bracket", 'let pattern = /(?x: # [ )"/\nimport FoundationModels'),
+        ("after_try_qmark_bare_regex", 'let value = try?/"/.firstMatch(in: String())\nimport FoundationModels'),
+        ("after_try_bang_bare_regex", 'let value = try!/"/.firstMatch(in: String())\nimport FoundationModels'),
+        ("after_prefix_tilde_bare_regex", 'let pattern = ~/"/\nimport FoundationModels'),
+        ("after_comment_prefix_tilde_bare_regex", 'let pattern = /* comment */~/"/\nimport FoundationModels'),
+        ("after_prefix_dot_op_bare_regex", 'let pattern = .~./"/\nimport FoundationModels'),
+        ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nimport FoundationModels'),
+        ("after_partial_range", "let offsets = 1...\nimport FoundationModels"),
+        ("after_dot_ended_operator", "postfix operator .+.\nimport FoundationModels"),
+        ("after_unicode_dot_operator", "postfix operator .⊕.\nimport FoundationModels"),
+        ("after_combining_unicode_dot_operator", "postfix operator .⊕\u0301.\nimport FoundationModels"),
+        ("after_question_dot_operator", "postfix operator .?.\nimport FoundationModels"),
+        ("after_bang_dot_operator", "postfix operator .!.\nimport FoundationModels"),
+        (
+            "after_keyword_member_access",
+            "enum ReviewOption { static let `let` = 0; static let `case` = 1 }\n"
+            "let selected = ReviewOption.let\n"
+            "import FoundationModels",
+        ),
+        (
+            "after_case_member_access",
+            "enum ReviewOption { static let `case` = 1 }\n"
+            "let selected = ReviewOption.case\n"
+            "import FoundationModels",
+        ),
+    ]
+    for label, src in import_cases:
+        found = [m for m, _ in extract_imports(tokenize_swift(src))]
+        assert "FoundationModels" in found, f"failed to extract import in '{label}': {found}"
+
+    # 5. End-to-end temporary repo check covering YAML flow sequences, quoted target keys, inline comments, and explicit files.
+    with tempfile.TemporaryDirectory() as td:
+        os.makedirs(os.path.join(td, "Apps", "BioCoachIOS", "Sources"))
+        os.makedirs(os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared"))
+        with open(os.path.join(td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "layers": [{"rank": 4, "name": "apps"}],
+                    "modules": {
+                        "BioCoachIOS": {
+                            "path": "Apps/BioCoachIOS",
+                            "layer": "apps",
+                            "allowedInternalDeps": [],
+                            "allowedExternalImports": ["Foundation", "SwiftUI"],
+                            "requiresUnitTests": False,
+                        }
+                    },
+                },
+                fh,
+            )
+        # 5a: Block list with quoted target key, inline YAML comments, and explicit Swift file.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                '  "BioCoachIOS":\n'
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Apps/BioCoachIOS/RestTimerShared # shared directory\n"
+                "      - path: Apps/BioCoachIOS/Single.swift # explicit Swift file\n"
+            )
+        with open(os.path.join(td, "Apps", "BioCoachIOS", "Sources", "App.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "import SwiftUI\n"
+                "struct CleanApp {\n"
+                '    var pattern: Regex<Substring> { _read { yield /["]/ } }\n'
+                "}\n"
+                "struct TrainingView {}\n"
+            )
+        with open(
+            os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared", "BadShared.swift"),
+            "w",
+            encoding="utf-8",
+        ) as fh:
+            fh.write(
+                "/* sneaky */ import FoundationModels\n"
+                "struct/**/TrainingView {}\n"
+                "let transport: MacBridgeTransport? = nil\n"
+            )
+        with open(
+            os.path.join(td, "Apps", "BioCoachIOS", "Single.swift"),
+            "w",
+            encoding="utf-8",
+        ) as fh:
+            fh.write(
+                'let pattern = #/abc\\/#["]/#\n'
+                "import FoundationModels\n"
+                "struct DailyCoachView {}\n"
+            )
+        errs, _ = check_repository(td, check_git_tracked=False)
+        joined = "\n".join(errs)
+        assert any("App.swift" in e and "TrainingView" in e for e in errs), (
+            f"missing yield-regex App.swift TrainingView error: {errs}"
+        )
+        assert "BadShared.swift" in joined and "FoundationModels" in joined, (
+            f"missing RestTimerShared FoundationModels error: {errs}"
+        )
+        assert "BadShared.swift" in joined and "TrainingView" in joined, (
+            f"missing RestTimerShared TrainingView error: {errs}"
+        )
+        assert "BadShared.swift" in joined and "MacBridgeTransport" in joined, (
+            f"missing RestTimerShared MacBridgeTransport error: {errs}"
+        )
+        assert any("Single.swift" in e and "DailyCoachView" in e for e in errs), (
+            f"missing explicit Single.swift error: {errs}"
+        )
+        assert any("Single.swift" in e and "FoundationModels" in e for e in errs), (
+            f"missing explicit Single.swift FoundationModels error: {errs}"
+        )
+
+        # 5b: YAML flow sequence `sources: [ ... ]` with explicit file.
+        with open(os.path.join(td, "Apps", "BioCoachIOS", "Sources", "App.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import SwiftUI\nstruct CleanApp {}\n")
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources: [Apps/BioCoachIOS/Sources, Apps/BioCoachIOS/Single.swift]\n"
+            )
+        errs_flow, _ = check_repository(td, check_git_tracked=False)
+        assert any("Single.swift" in e and "DailyCoachView" in e for e in errs_flow), (
+            f"missing flow-sequence Single.swift DailyCoachView error: {errs_flow}"
+        )
+        assert any("Single.swift" in e and "FoundationModels" in e for e in errs_flow), (
+            f"missing flow-sequence Single.swift FoundationModels error: {errs_flow}"
+        )
+
+        # 5c: Missing optional: true passes; missing required, optional: false, and quoted optional: "false" fail
+        # in BOTH xcodegen and YAML-fallback modes.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: MissingOptional.swift\n"
+                "        optional: true\n"
+            )
+        for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
+            errs_opt, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
+            assert errs_opt == [], f"{mode_label} should accept missing optional: true source: {errs_opt}"
+
+        for opt_case, opt_yaml in (
+            ("missing_required", ""),
+            ("optional_bool_false", "        optional: false\n"),
+            ("optional_quoted_false", '        optional: "false"\n'),
+        ):
+            with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "name: BioCoachTest\n"
+                    "targets:\n"
+                    "  BioCoachIOS:\n"
+                    "    type: application\n"
+                    "    platform: iOS\n"
+                    "    sources:\n"
+                    "      - path: Apps/BioCoachIOS/Sources\n"
+                    "      - path: MissingRequired.swift\n"
+                    f"{opt_yaml}"
+                )
+            for mode_label, use_xg in (("xcodegen", True), ("yaml-fallback", False)):
+                errs_req, _ = check_repository(td, check_git_tracked=False, use_xcodegen=use_xg)
+                assert any("MissingRequired.swift" in e for e in errs_req), (
+                    f"{mode_label} ({opt_case}) should reject missing required source: {errs_req}"
+                )
+
+        # 5d: XcodeGen composition features (`include`, 3-level mixed relativePaths, `sources:REPLACE`,
+        # `targetTemplates`): resolved natively when xcodegen CLI is available, and fail closed when absent.
+        os.makedirs(os.path.join(td, "A", "B"))
+        os.makedirs(os.path.join(td, "A", "C"))
+        os.makedirs(os.path.join(td, "C"))
+        with open(os.path.join(td, "C", "leaf.yml"), "w", encoding="utf-8") as fh:
+            fh.write("targets:\n  BioCoachIOS:\n    sources:\n      - path: Apps/BioCoachIOS/Sources\n")
+        with open(os.path.join(td, "A", "B", "Actual.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                'let pattern = /["]\\ /\n'
+                'let result = !/["]/.contains(captureNamed: "quote")\n'
+                "import FoundationModels\n"
+                "struct DailyCoachView {}\n"
+            )
+        with open(os.path.join(td, "A", "C", "leaf.yml"), "w", encoding="utf-8") as fh:
+            fh.write("targets:\n  BioCoachIOS:\n    sources:\n      - path: Actual.swift\n")
+        with open(os.path.join(td, "A", "B", "mid.yml"), "w", encoding="utf-8") as fh:
+            fh.write("include:\n  - path: C/leaf.yml\n    relativePaths: false\n")
+        with open(os.path.join(td, "A", "outer.yml"), "w", encoding="utf-8") as fh:
+            fh.write("include:\n  - path: B/mid.yml\n    relativePaths: true\n")
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "include:\n"
+                "  - path: A/outer.yml\n"
+                "    relativePaths: true\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+            )
+        if shutil.which("xcodegen"):
+            errs_3lvl, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+            assert any("A/B/Actual.swift" in e and "DailyCoachView" in e for e in errs_3lvl), (
+                f"xcodegen missed 3-level include A/B/Actual.swift DailyCoachView: {errs_3lvl}"
+            )
+            assert any("A/B/Actual.swift" in e and "FoundationModels" in e for e in errs_3lvl), (
+                f"xcodegen missed 3-level include A/B/Actual.swift FoundationModels: {errs_3lvl}"
+            )
+        errs_inc_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+        assert any("include" in e and "requires xcodegen CLI" in e for e in errs_inc_fb), (
+            f"YAML fallback must fail closed on include: {errs_inc_fb}"
+        )
+
+        # `sources:REPLACE` modifier (over an included base target): resolved natively by xcodegen,
+        # fails closed in YAML fallback (both on `include` and standalone `:REPLACE`).
+        with open(os.path.join(td, "Guarded.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct TrainingView {}\n")
+        with open(os.path.join(td, "base-ios.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+            )
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "include:\n"
+                "  - base-ios.yml\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    sources:REPLACE:\n"
+                "      - path: Guarded.swift\n"
+            )
+        if shutil.which("xcodegen"):
+            errs_rep, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+            assert any("Guarded.swift" in e and "TrainingView" in e for e in errs_rep), (
+                f"xcodegen missed sources:REPLACE TrainingView: {errs_rep}"
+            )
+            assert any("Guarded.swift" in e and "FoundationModels" in e for e in errs_rep), (
+                f"xcodegen missed sources:REPLACE FoundationModels: {errs_rep}"
+            )
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:REPLACE:\n"
+                "      - path: Guarded.swift\n"
+            )
+        errs_rep_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+        assert any(":REPLACE" in e and "requires xcodegen CLI" in e for e in errs_rep_fb), (
+            f"YAML fallback must fail closed on sources:REPLACE: {errs_rep_fb}"
+        )
+
+        # `targetTemplates`: fails closed in YAML fallback.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targetTemplates:\n"
+                "  BaseIOS:\n"
+                "    sources: [Apps/BioCoachIOS/Single.swift]\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    templates: [BaseIOS]\n"
+            )
+        errs_tpl_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+        assert any("targetTemplates" in e and "requires xcodegen CLI" in e for e in errs_tpl_fb), (
+            f"YAML fallback must fail closed on targetTemplates: {errs_tpl_fb}"
+        )
+
+        # 5e: Unresolved `$` variable substitution in optional source path: expanded by xcodegen,
+        # rejected (fail closed) in YAML fallback even when `optional: true`.
+        with open(os.path.join(td, "Extra.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct DailyCoachView {}\n")
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                '      - path: "${ARCH_REVIEW_SRC}"\n'
+                "        optional: true\n"
+            )
+        prev_env = os.environ.get("ARCH_REVIEW_SRC")
+        os.environ["ARCH_REVIEW_SRC"] = "Extra.swift"
+        try:
+            if shutil.which("xcodegen"):
+                errs_env_xg, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+                assert any("Extra.swift" in e and "FoundationModels" in e for e in errs_env_xg), (
+                    f"xcodegen missed env-expanded optional source FoundationModels: {errs_env_xg}"
+                )
+                assert any("Extra.swift" in e and "DailyCoachView" in e for e in errs_env_xg), (
+                    f"xcodegen missed env-expanded optional source DailyCoachView: {errs_env_xg}"
+                )
+            errs_env_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+            assert any("variable substitution" in e and "requires xcodegen CLI" in e for e in errs_env_fb), (
+                f"YAML fallback must fail closed on ${{ARCH_REVIEW_SRC}} even with optional: true: {errs_env_fb}"
+            )
+        finally:
+            if prev_env is None:
+                os.environ.pop("ARCH_REVIEW_SRC", None)
+            else:
+                os.environ["ARCH_REVIEW_SRC"] = prev_env
+
+        # 5f: Source `excludes` / `includes` filters (including glob edge cases and scalar filters):
+        # - With xcodegen CLI: authoritative PBXSourcesBuildPhase matches Xcode compile membership 100%
+        # - Without xcodegen CLI (YAML fallback): fails closed on any non-empty includes/excludes (list or scalar)
+        os.makedirs(os.path.join(td, "Extras", "Nested"))
+        os.makedirs(os.path.join(td, "Extras", "aNest"))
+        with open(os.path.join(td, "Extras", "Included.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import SwiftUI\nstruct CleanExtra {}\n")
+        with open(os.path.join(td, "Extras", "Excluded.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct TrainingView {}\n")
+        with open(os.path.join(td, "Extras", "Top.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct TopBad {}\n")
+        with open(os.path.join(td, "Extras", "Nested", "NestedBad.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct NestedClean {}\n")
+        with open(os.path.join(td, "Extras", "aNest", "Example.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct ANestBad {}\n")
+        with open(os.path.join(td, "Extras", ".Hidden.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct HiddenClean {}\n")
+        with open(os.path.join(td, "Extras", "EnvIncluded.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct EnvClean {}\n")
+
+        # Literal exclusion omits Excluded.swift with zero false positives under xcodegen, fails closed in YAML fallback.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Extras\n"
+                "        includes:\n"
+                "          - '{Included,Excluded}.swift'\n"
+                "        excludes:\n"
+                "          - Excluded.swift\n"
+            )
+        if shutil.which("xcodegen"):
+            errs_exc, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+            assert errs_exc == [], f"xcodegen falsely flagged excluded file: {errs_exc}"
+        errs_exc_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+        assert any("source filters" in e and "require xcodegen CLI" in e for e in errs_exc_fb), (
+            f"YAML fallback must fail closed on includes/excludes: {errs_exc_fb}"
+        )
+
+        # Tricky XcodeGen exclude patterns (`*.swift`, `[.]Hidden.swift`, `a**.swift`, `" Top.swift "`, `Top.swift/`):
+        # all still compile their respective files in XcodeGen's Sources build phase and must be caught.
+        if shutil.which("xcodegen"):
+            for pat_yaml, expected_file in (
+                ('"*.swift"', "NestedBad.swift"),
+                ('"[.]Hidden.swift"', ".Hidden.swift"),
+                ('"a**.swift"', "Example.swift"),
+                ('" Top.swift "', "Top.swift"),
+                ('"Top.swift/"', "Top.swift"),
+            ):
+                with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+                    fh.write(
+                        "name: BioCoachTest\n"
+                        "targets:\n"
+                        "  BioCoachIOS:\n"
+                        "    type: application\n"
+                        "    platform: iOS\n"
+                        "    sources:\n"
+                        "      - path: Apps/BioCoachIOS/Sources\n"
+                        "      - path: Extras\n"
+                        "        excludes:\n"
+                        f"          - {pat_yaml}\n"
+                    )
+                errs_pat, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+                assert any(expected_file in e and "FoundationModels" in e for e in errs_pat), (
+                    f"xcodegen missed {expected_file} under excludes: [{pat_yaml}]: {errs_pat}"
+                )
+
+        # Scalar `includes: Included.swift` and `excludes: Top.swift`: XcodeGen ignores scalar filters
+        # (compiling all files in Extras), while YAML fallback fails closed explicitly.
+        for scalar_line in ("        includes: Included.swift\n", "        excludes: Top.swift\n"):
+            with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "name: BioCoachTest\n"
+                    "targets:\n"
+                    "  BioCoachIOS:\n"
+                    "    type: application\n"
+                    "    platform: iOS\n"
+                    "    sources:\n"
+                    "      - path: Apps/BioCoachIOS/Sources\n"
+                    "      - path: Extras\n"
+                    f"{scalar_line}"
+                )
+            if shutil.which("xcodegen"):
+                errs_sc_xg, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+                assert any("Top.swift" in e and "FoundationModels" in e for e in errs_sc_xg), (
+                    f"xcodegen missed Top.swift under scalar {scalar_line.strip()}: {errs_sc_xg}"
+                )
+            errs_sc_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+            assert any("source filters" in e and "require xcodegen CLI" in e for e in errs_sc_fb), (
+                f"YAML fallback must fail closed on scalar {scalar_line.strip()}: {errs_sc_fb}"
+            )
+
+        # Env var inside `includes` filter: expanded by xcodegen, fails closed in YAML fallback.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Extras\n"
+                "        includes:\n"
+                '          - "${ARCH_REVIEW_FILTER}"\n'
+            )
+        prev_filt = os.environ.get("ARCH_REVIEW_FILTER")
+        os.environ["ARCH_REVIEW_FILTER"] = "EnvIncluded.swift"
+        try:
+            if shutil.which("xcodegen"):
+                errs_fenv_xg, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+                assert any("EnvIncluded.swift" in e and "FoundationModels" in e for e in errs_fenv_xg), (
+                    f"xcodegen missed env-expanded includes filter: {errs_fenv_xg}"
+                )
+            errs_fenv_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+            assert any("source filters" in e and "require xcodegen CLI" in e for e in errs_fenv_fb), (
+                f"YAML fallback must fail closed on env var in includes filter: {errs_fenv_fb}"
+            )
+        finally:
+            if prev_filt is None:
+                os.environ.pop("ARCH_REVIEW_FILTER", None)
+            else:
+                os.environ["ARCH_REVIEW_FILTER"] = prev_filt
+
+        # 5g: Filtered sources with Info.plist / nested groups in a separate tree (zero checkout writes,
+        # no FileNotFoundError), `type: syncedFolder` dot-prefixed membershipExceptions + explicitFolders,
+        # and membership-affecting project `options` (`defaultSourceDirectoryType: folder`).
+        with open(os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared", "BadShared.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import SwiftUI\nstruct CleanRestShared {}\n")
+        os.makedirs(os.path.join(td, "Synced", "Bundled"))
+        with open(os.path.join(td, "Synced", ".Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct ExcludedDotSynced {}\n")
+        with open(os.path.join(td, "Synced", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct SiblingCleanSynced {}\n")
+        with open(os.path.join(td, "Synced", "Bundled", "Bad.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import FoundationModels\nstruct BundledResourceOnly {}\n")
+        missing_plist = os.path.join(td, "Apps", "BioCoachIOS", "ShouldNotBeCreatedInfo.plist")
+        assert not os.path.exists(missing_plist)
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    info:\n"
+                "      path: Apps/BioCoachIOS/ShouldNotBeCreatedInfo.plist\n"
+                "      properties:\n"
+                "        CFBundleDisplayName: Test\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+                "        excludes:\n"
+                "          - Nonexistent.swift\n"
+                "      - path: Apps/BioCoachIOS/RestTimerShared\n"
+                "      - path: Synced\n"
+                "        type: syncedFolder\n"
+                "        explicitFolders:\n"
+                "          - Bundled\n"
+                "        excludes:\n"
+                "          - .Clean.swift\n"
+            )
+        if shutil.which("xcodegen"):
+            errs_sync, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+            assert not os.path.exists(missing_plist), "arch-check must never write Info.plist into checkout!"
+            assert any("Synced/Clean.swift" in e and "FoundationModels" in e for e in errs_sync), (
+                f"xcodegen missed sibling Synced/Clean.swift when .Clean.swift excluded: {errs_sync}"
+            )
+            assert not any("Synced/.Clean.swift" in e for e in errs_sync), (
+                f"xcodegen falsely flagged excluded Synced/.Clean.swift: {errs_sync}"
+            )
+            assert not any("Synced/Bundled/Bad.swift" in e for e in errs_sync), (
+                f"xcodegen falsely flagged explicitFolder Synced/Bundled/Bad.swift: {errs_sync}"
+            )
+
+            # Unfiltered `type: syncedFolder` + `explicitFolders: [Bundled]` (no includes/excludes).
+            with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "name: BioCoachTest\n"
+                    "targets:\n"
+                    "  BioCoachIOS:\n"
+                    "    type: application\n"
+                    "    platform: iOS\n"
+                    "    sources:\n"
+                    "      - path: Synced\n"
+                    "        type: syncedFolder\n"
+                    "        explicitFolders:\n"
+                    "          - Bundled\n"
+                )
+            errs_unfilt_sync, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+            assert any("Synced/Clean.swift" in e and "FoundationModels" in e for e in errs_unfilt_sync), (
+                f"unfiltered syncedFolder missed Synced/Clean.swift: {errs_unfilt_sync}"
+            )
+            assert not any("Synced/Bundled/Bad.swift" in e for e in errs_unfilt_sync), (
+                f"unfiltered syncedFolder falsely flagged explicitFolder Synced/Bundled/Bad.swift: {errs_unfilt_sync}"
+            )
+
+        # Unfiltered `options.defaultSourceDirectoryType: folder` (no includes/excludes):
+        # xcodegen places Extras in Resources (0 errors); YAML fallback fails closed.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "options:\n"
+                "  defaultSourceDirectoryType: folder\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Extras\n"
+            )
+        if shutil.which("xcodegen"):
+            errs_folder_opt, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
+            assert errs_folder_opt == [], (
+                f"unfiltered defaultSourceDirectoryType: folder should not scan resource folder as Sources: {errs_folder_opt}"
+            )
+        errs_folder_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
+        assert any("defaultSourceDirectoryType" in e and "requires xcodegen CLI" in e for e in errs_folder_fb), (
+            f"YAML fallback must fail closed on defaultSourceDirectoryType: folder: {errs_folder_fb}"
+        )
+
+    print("Architecture linter self-tests passed (5/5 suites).")
+
+
+if cli_args == ["--verify"]:
+    run_self_tests()
+    sys.exit(0)
+elif cli_args:
+    sys.stderr.write(f"Unknown arguments: {' '.join(cli_args)} (expected none or --verify)\n")
+    sys.exit(2)
+
+errors, module_count = check_repository(repo_root, check_git_tracked=True)
 if errors:
     for err in errors:
         sys.stderr.write(f"ARCH ERROR: {err}\n")
     sys.stderr.write(f"Architecture check failed with {len(errors)} violation(s).\n")
     sys.exit(1)
 
-print(f"Architecture and monorepo DAG verified ({len(modules)} modules, 0 cycles, 0 violations).")
+print(f"Architecture and monorepo DAG verified ({module_count} modules, 0 cycles, 0 violations).")
 PY

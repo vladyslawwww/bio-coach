@@ -180,6 +180,17 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
             j += 1
         return False
 
+    SWIFT_DELIMITERS = set("()[]{}:;,@?`\"'\\#!")
+
+    def is_swift_op_char(c: str) -> bool:
+        return (
+            not c.isspace()
+            and not c.isalnum()
+            and c != "_"
+            and c not in SWIFT_DELIMITERS
+            and c != "."
+        )
+
     def lex_code(stop_on_close_paren: bool = False) -> None:
         nonlocal i, lineno
         paren_depth = 0
@@ -310,6 +321,42 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 else:
                     tokens.append(("punct", "!", lineno))
                 i += 1
+                continue
+
+            # Coalesce Swift multi-character operators per Swift Lexical Structure:
+            # - An operator starting with `.` may contain `.`, `?`, `!`, or any ASCII/Unicode operator char
+            #   (e.g. `...`, `..<`, `.+.`, `.⊕.`, `.?.`, `.!.`); a lone `.` remains `("punct", ".")`.
+            # - An operator not starting with `.` cannot contain `.` (so `x=.import` keeps `.` separate).
+            if ch == ".":
+                if i + 1 < n and (
+                    source[i + 1] in ".?!" or is_swift_op_char(source[i + 1])
+                ):
+                    start = i
+                    i += 1
+                    while i < n:
+                        if source.startswith("//", i) or source.startswith("/*", i):
+                            break
+                        if source[i] in ".?!" or is_swift_op_char(source[i]):
+                            i += 1
+                        else:
+                            break
+                    tokens.append(("op", source[start:i], lineno))
+                    continue
+                tokens.append(("punct", ".", lineno))
+                i += 1
+                continue
+
+            if is_swift_op_char(ch):
+                start = i
+                i += 1
+                while i < n:
+                    if source.startswith("//", i) or source.startswith("/*", i):
+                        break
+                    if is_swift_op_char(source[i]):
+                        i += 1
+                    else:
+                        break
+                tokens.append(("op", source[start:i], lineno))
                 continue
 
             tokens.append(("punct", ch, lineno))
@@ -737,17 +784,8 @@ def extract_imports(tokens: list[tuple[str, str, int]]) -> list[tuple[str, int]]
             continue
         if idx > 0:
             prev_kind, prev_text, _ = tokens[idx - 1]
-            if prev_kind == "punct" and prev_text in {":", "(", ","}:
+            if prev_kind == "punct" and prev_text in {".", ":", "(", ","}:
                 continue
-            if prev_kind == "punct" and prev_text == ".":
-                # Distinguish dot-ended operators (`1...`, `postfix operator .+.`) from single-dot member access.
-                is_dot_operator = (
-                    idx >= 2
-                    and tokens[idx - 2][0] == "punct"
-                    and tokens[idx - 2][1] in set("/.=-+!*%<>&|^~?")
-                )
-                if not is_dot_operator:
-                    continue
             if prev_kind == "ident" and prev_text in NON_IMPORT_PREV_KEYWORDS:
                 # Ignore `case` only when it is a real keyword, not member access like `ReviewOption.case`.
                 is_member_kw = idx >= 2 and tokens[idx - 2][0] == "punct" and tokens[idx - 2][1] == "."
@@ -1111,6 +1149,9 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nimport FoundationModels'),
         ("after_partial_range", "let offsets = 1...\nimport FoundationModels"),
         ("after_dot_ended_operator", "postfix operator .+.\nimport FoundationModels"),
+        ("after_unicode_dot_operator", "postfix operator .⊕.\nimport FoundationModels"),
+        ("after_question_dot_operator", "postfix operator .?.\nimport FoundationModels"),
+        ("after_bang_dot_operator", "postfix operator .!.\nimport FoundationModels"),
         (
             "after_keyword_member_access",
             "enum ReviewOption { static let `let` = 0; static let `case` = 1 }\n"

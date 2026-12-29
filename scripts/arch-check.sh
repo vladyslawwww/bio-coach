@@ -523,7 +523,22 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                     op_text = source[start:i]
                     emit(op_token_kind(op_text, left_bound, i), op_text, lineno)
                     continue
-                emit("punct", "?", lineno)
+                # Postfix `?` (optional pattern `case let x?:`, optional chaining `x?.y`, optional type `T?`)
+                # is attached to an operand on its left, whereas ternary `?`, `try?`, and `as?` stay `punct`.
+                attached_left = not had_trivia and i > 0
+                if (
+                    attached_left
+                    and tokens
+                    and tokens[-1][2] == lineno
+                    and (
+                        tokens[-1][0] in {"backtick_ident", "other"}
+                        or (tokens[-1][0] == "ident" and tokens[-1][1] not in BARE_REGEX_PREV_KEYWORDS)
+                        or (tokens[-1][0] == "punct" and tokens[-1][1] in {")", "]", "}"})
+                    )
+                ):
+                    emit("postfix_qmark", "?", lineno)
+                else:
+                    emit("punct", "?", lineno)
                 i += 1
                 continue
 
@@ -1038,6 +1053,33 @@ ACTOR_DECL_MODIFIERS = {
     "distributed",
     "nonisolated",
 }
+ACTOR_CONTINUATION_KEYWORDS = {
+    "as",
+    "is",
+    "await",
+    "try",
+    "throw",
+    "yield",
+    "in",
+    "where",
+    "if",
+    "while",
+    "guard",
+    "switch",
+    "for",
+    "case",
+    "let",
+    "var",
+    "consume",
+    "copy",
+    "borrowing",
+    "consuming",
+    "sending",
+    "unsafe",
+    "any",
+    "some",
+    "each",
+}
 
 
 def is_switch_case_colon(tokens: list[tuple[str, str, int]], colon_idx: int) -> bool:
@@ -1106,17 +1148,23 @@ def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) 
                         is_op_decl = idx >= 2 and tokens[idx - 2][0] == "ident" and tokens[idx - 2][1] == "operator"
                         if not is_op_decl:
                             continue
+                    elif prev_kind == "punct" and prev_text in {"?", "!"}:
+                        # Non-postfix `?` / `!` (`as?`, `as!`, `try?`, `try!`, ternary `?`, prefix `!`)
+                        # require a following operand/type on the next line.
+                        continue
+                    elif prev_kind == "ident" and prev_text in ACTOR_CONTINUATION_KEYWORDS:
+                        continue
             nxt_kind, nxt_text, nxt_line = tokens[idx + 1]
             if nxt_kind in {"ident", "backtick_ident"} and nxt_text in RETIRED_IOS_VIEW_NAMES:
                 is_valid_decl = False
                 if idx + 2 < count:
                     after_kind, after_text, _ = tokens[idx + 2]
                     if text == "typealias":
-                        is_valid_decl = after_kind == "op" and after_text in {"=", "<"}
+                        is_valid_decl = after_kind in {"op", "postfix_op"} and after_text in {"=", "<"}
                     else:
                         is_valid_decl = (
                             (after_kind == "punct" and after_text in {"{", ":"})
-                            or (after_kind == "op" and after_text == "<")
+                            or (after_kind in {"op", "postfix_op"} and after_text == "<")
                             or (after_kind == "ident" and after_text == "where")
                         )
                 if is_valid_decl:
@@ -1420,6 +1468,15 @@ func cleanCalls(actor: Int) {
         actor
     TrainingView {}
 }
+func cleanMultilineCast(_ value: Any) {
+    typealias actor = Int
+    _ = value as?
+        actor
+    TrainingView {}
+    _ = value as!
+        actor
+    TrainingView {}
+}
 let divisionRatio = 100 / 2 + 50 / 5
 '''
     toks_clean = tokenize_swift(clean_strings)
@@ -1449,7 +1506,11 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_postfix_expr_actor", "postfix operator +++\nlet x = 1+++\nactor TrainingView {}"),
         ("switch_default_actor", "func check(_ v: Int) {\n    switch v {\n    default:\n        actor TrainingView {}\n    }\n}"),
         ("switch_case_actor", "func check(_ v: Int) {\n    switch v {\n    case 1:\n        actor TrainingView {}\n    default: break\n    }\n}"),
+        ("switch_optional_pattern_actor", "func check(_ v: Int?) {\n    switch v {\n    case let present?:\n        actor TrainingView {}\n        _ = present\n    case nil:\n        break\n    }\n}"),
         ("switch_default_struct", "func check(_ v: Int) {\n    switch v {\n    default:\n        struct TrainingView {}\n    }\n}"),
+        ("multiline_generic_struct", "struct TrainingView<\n    Element\n> {}"),
+        ("multiline_generic_actor", "actor TrainingView<\n    Element\n> {}"),
+        ("multiline_generic_typealias", "typealias BYOKView<\n    Element\n> = [Element]"),
         ("typealias", "typealias `BYOKView` = Int"),
     ]
     for label, src in retired_cases:

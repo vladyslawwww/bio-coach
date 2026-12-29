@@ -23,25 +23,25 @@ extension WellnessRoutineStore {
     @discardableResult
     func logQuickSupplement(name: String? = nil, at date: Date) async -> SupplementIntakeLog? {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if let schedule = snapshot.activeSupplementSchedule {
-            return await logActiveSupplement(schedule, requestedName: trimmed, at: date)
+        if !trimmed.isEmpty {
+            if let matched = snapshot.allSupplements.first(where: {
+                $0.name.caseInsensitiveCompare(trimmed) == .orderedSame
+            }) {
+                return await logExistingSupplement(matched, at: date)
+            }
+            return await createAndLogSupplement(name: trimmed, at: date)
         }
-        guard !trimmed.isEmpty else {
-            status = "No supplement schedule yet. Tell Coach what you take."
-            return nil
+        if let schedule = snapshot.activeSupplementSchedule ?? snapshot.allSupplements.first {
+            return await logExistingSupplement(schedule, at: date)
         }
-        return await createAndLogSupplement(name: trimmed, at: date)
+        status = "No supplement schedule yet. Tell Coach what you take."
+        return nil
     }
 
-    private func logActiveSupplement(
+    private func logExistingSupplement(
         _ schedule: SupplementSchedule,
-        requestedName: String,
         at date: Date
     ) async -> SupplementIntakeLog? {
-        if !requestedName.isEmpty, requestedName.lowercased() != schedule.name.lowercased() {
-            status = "Active supplement schedule is \(schedule.name), not \(requestedName)."
-            return nil
-        }
         do {
             let log = try await repository.logScheduledSupplement(id: schedule.id, at: date)
             await refresh()

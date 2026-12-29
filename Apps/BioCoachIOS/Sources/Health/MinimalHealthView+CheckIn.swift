@@ -199,8 +199,11 @@ extension MinimalHealthView {
         health.draft.stress = stress
         health.draft.tags = Array(selectedTags).sorted()
         Task {
-            await health.saveCheckIn()
-            feedbackNotice = "Check-in saved"
+            if await health.saveCheckIn() {
+                feedbackNotice = "Check-in saved"
+            } else {
+                feedbackNotice = nil
+            }
         }
     }
 }

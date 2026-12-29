@@ -105,6 +105,7 @@ struct MainTabsView: View {
         .tint(BioColor.strength)
         .sheet(isPresented: $showMilestones) {
             ProgressMilestonesSheet(milestones: executor.progressMilestones(), goals: goals)
+                .environment(\.bioSensorySafe, sensorySafeMode)
         }
         .sheet(item: $analyticsSheetLens) { lens in
             AnalyticsExplorerView(
@@ -119,6 +120,7 @@ struct MainTabsView: View {
                     selectedTab = 1
                 }
             )
+            .environment(\.bioSensorySafe, sensorySafeMode)
         }
         .environment(\.bioSensorySafe, sensorySafeMode)
         .task {

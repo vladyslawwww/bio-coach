@@ -32,6 +32,16 @@ struct Bio3DSceneView: UIViewRepresentable {
         )
         view.addGestureRecognizer(tap)
         rebuildScene(in: view, coordinator: context.coordinator)
+        context.coordinator.lastSignature = SceneSignature(
+            lens: report.lens,
+            range: report.range,
+            mode: mode,
+            bars: report.bars,
+            scatterPoints: report.scatterPoints,
+            isDark: isDark,
+            reduceMotion: reduceMotion
+        )
+        context.coordinator.lastSelectedID = inspected?.id
         return view
     }
 
@@ -44,13 +54,24 @@ struct Bio3DSceneView: UIViewRepresentable {
             mode: mode,
             bars: report.bars,
             scatterPoints: report.scatterPoints,
-            selectedID: inspected?.id,
             isDark: isDark,
             reduceMotion: reduceMotion
         )
         if context.coordinator.lastSignature != signature {
             rebuildScene(in: view, coordinator: context.coordinator)
             context.coordinator.lastSignature = signature
+            context.coordinator.lastSelectedID = inspected?.id
+        } else if context.coordinator.lastSelectedID != inspected?.id {
+            if let scene = view.scene {
+                Bio3DSceneBuilder.updateSelection(
+                    in: scene,
+                    previousID: context.coordinator.lastSelectedID,
+                    selectedID: inspected?.id,
+                    barLookup: context.coordinator.barLookup,
+                    scatterLookup: context.coordinator.scatterLookup
+                )
+            }
+            context.coordinator.lastSelectedID = inspected?.id
         }
         if context.coordinator.lastResetToken != resetToken {
             context.coordinator.lastResetToken = resetToken
@@ -89,7 +110,6 @@ struct Bio3DSceneView: UIViewRepresentable {
         let mode: Bio3DVisualMode
         let bars: [SurfaceBarPoint]
         let scatterPoints: [ScatterPoint3D]
-        let selectedID: String?
         let isDark: Bool
         let reduceMotion: Bool
     }
@@ -98,6 +118,7 @@ struct Bio3DSceneView: UIViewRepresentable {
     final class Coordinator: NSObject {
         var parent: Bio3DSceneView
         fileprivate var lastSignature: SceneSignature?
+        var lastSelectedID: String?
         var lastResetToken = 0
         var barLookup: [String: SurfaceBarPoint] = [:]
         var scatterLookup: [String: ScatterPoint3D] = [:]

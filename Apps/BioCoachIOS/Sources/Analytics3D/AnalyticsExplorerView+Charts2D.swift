@@ -31,7 +31,7 @@ extension AnalyticsExplorerView {
         Chart {
             ForEach(report.trendSeries) { point in
                 AreaMark(
-                    x: .value("Date", point.label),
+                    x: .value("Date", point.date),
                     y: .value(report.primarySeriesName, point.primaryValue)
                 )
                 .foregroundStyle(
@@ -44,7 +44,7 @@ extension AnalyticsExplorerView {
                 .interpolationMethod(.catmullRom)
 
                 LineMark(
-                    x: .value("Date", point.label),
+                    x: .value("Date", point.date),
                     y: .value(report.primarySeriesName, point.primaryValue)
                 )
                 .foregroundStyle(lensAccent)
@@ -52,7 +52,7 @@ extension AnalyticsExplorerView {
                 .interpolationMethod(.catmullRom)
 
                 PointMark(
-                    x: .value("Date", point.label),
+                    x: .value("Date", point.date),
                     y: .value(report.primarySeriesName, point.primaryValue)
                 )
                 .foregroundStyle(lensAccent)
@@ -60,7 +60,7 @@ extension AnalyticsExplorerView {
 
                 if let secondary = point.secondaryValue, report.lens == .body {
                     LineMark(
-                        x: .value("Date", point.label),
+                        x: .value("Date", point.date),
                         y: .value("Trend", secondary)
                     )
                     .foregroundStyle(BioColor.longevity)

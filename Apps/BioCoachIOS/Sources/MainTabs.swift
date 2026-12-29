@@ -11,17 +11,17 @@ struct MainTabsView: View {
     @State private var selectedTab: Int
     @State private var analyticsSheetLens: AnalyticsLens?
     @State private var showMilestones = false
-    @State private var goals: ProgressGoalStore
-    @State private var health: HealthStore
-    @State private var wellness: WellnessRoutineStore
+    @State var goals: ProgressGoalStore
+    @State var health: HealthStore
+    @State var wellness: WellnessRoutineStore
     @Environment(\.scenePhase) private var scenePhase
-    @State private var measurements: MeasurementCheckInStore
+    @State var measurements: MeasurementCheckInStore
     @State private var planWriteQueue = PlanWriteQueue()
-    @StateObject private var trainingStore: TrainingSessionStore
-    @StateObject private var fitNotes: FitNotesWorkoutStore
-    @StateObject private var coachStore: CoachHarnessStore
+    @StateObject var trainingStore: TrainingSessionStore
+    @StateObject var fitNotes: FitNotesWorkoutStore
+    @StateObject var coachStore: CoachHarnessStore
     private let planRepository: any ActivityPlanStoring
-    private let styleRepository: any TrainingStyleRepositoryProtocol
+    let styleRepository: any TrainingStyleRepositoryProtocol
     private let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     private let scenario: AppLaunchScenario?
 
@@ -76,10 +76,14 @@ struct MainTabsView: View {
             onDataChanged: { publishWidgetSnapshot() }
         )
 
+        let shouldSync = scenePhase == .active && health.authStatus.canQueryHealthData
+            && health.sourceConnections.shouldFetchAppleHealth
+        let motivation = dailyMotivation
         TabView(selection: $selectedTab) {
             FitNotesTrainView(
                 trainingStore: trainingStore,
                 fitNotes: fitNotes,
+                motivation: motivation,
                 onWorkoutSaved: { publishWidgetSnapshot() },
                 onOpenAnalytics: { analyticsSheetLens = .training },
                 onOpenMilestones: { showMilestones = true }
@@ -96,6 +100,7 @@ struct MainTabsView: View {
                 wellness: wellness,
                 measurements: measurements,
                 goals: goals,
+                motivation: motivation,
                 sensorySafeMode: $sensorySafeMode,
                 onOpenAnalytics: { lens in analyticsSheetLens = lens },
                 onOpenMilestones: { showMilestones = true }
@@ -124,31 +129,8 @@ struct MainTabsView: View {
             .environment(\.bioSensorySafe, sensorySafeMode)
         }
         .environment(\.bioSensorySafe, sensorySafeMode)
-        .task {
-            coachStore.onTrainingStyleChanged = { [fitNotes] updated in
-                fitNotes.applyTrainingStyle(updated)
-            }
-            await goals.refresh()
-            await fitNotes.loadRoutines()
-            do {
-                if let savedStyle = try await styleRepository.load() {
-                    fitNotes.applyTrainingStyle(savedStyle)
-                }
-            } catch {}
-            await trainingStore.loadHistory()
-            await health.loadOnAppear()
-            await wellness.refresh()
-            await measurements.refresh()
-            publishWidgetSnapshot()
-        }
-        .task(id: scenePhase == .active && health.authStatus.canQueryHealthData
-            && health.sourceConnections.shouldFetchAppleHealth)
-        {
-            guard
-                scenePhase == .active, health.authStatus.canQueryHealthData,
-                health.sourceConnections.shouldFetchAppleHealth else { return }
-            await measurements.syncWeighIns(from: health.dataSource, through: health.now())
-        }
+        .task { await loadTrainingAndHealth() }
+        .task(id: shouldSync) { await syncWeighInsIfNeeded(active: shouldSync) }
         .onReceive(
             NotificationCenter.default.publisher(for: .bioCoachWatchWorkoutSaved)
                 .receive(on: DispatchQueue.main)
@@ -158,19 +140,5 @@ struct MainTabsView: View {
                 publishWidgetSnapshot()
             }
         }
-    }
-
-    private func publishWidgetSnapshot() {
-        let now = Date()
-        let hasWorkout = trainingStore.state.history.contains {
-            Calendar.current.isDate($0.startedAt, inSameDayAs: now)
-        }
-        let snapshot = TodayWidgetSnapshot(
-            date: now,
-            calendar: .current,
-            hasCheckIn: health.todaySnapshot?.mood != nil,
-            hasWorkout: hasWorkout
-        )
-        TodayWidgetSync.publish(snapshot)
     }
 }

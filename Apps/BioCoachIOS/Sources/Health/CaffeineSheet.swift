@@ -39,6 +39,7 @@ struct CaffeineSheet: View {
             .listStyle(.insetGrouped)
             .navigationTitle("Caffeine")
             .navigationBarTitleDisplayMode(.inline)
+            .bioKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(showPolicyEditor ? "Hide Limits" : "Limits") {

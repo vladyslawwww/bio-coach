@@ -43,6 +43,7 @@ struct SupplementStackSheet: View {
             .listStyle(.insetGrouped)
             .navigationTitle("Supplement Stack")
             .navigationBarTitleDisplayMode(.inline)
+            .bioKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(showAddForm ? "Close" : "Custom") { showAddForm.toggle() }

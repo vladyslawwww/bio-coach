@@ -6,14 +6,14 @@ struct HydrationSheet: View {
     @Bindable var wellness: WellnessRoutineStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var selectedBeverage: BeverageKind = .water
+    @State var selectedBeverage: BeverageKind = .water
     @State private var bottleSizeMl: Int = 750
     @State private var dailyBottles: Int = 2
-    @State private var customAmountText = ""
+    @State var customAmountText = ""
     @State private var showGoalEditor = false
 
     private let bottlePresets = [500, 750, 1000, 1200]
-    private let vesselPresets = [150, 250, 350, 500, 750]
+    let vesselPresets = [150, 250, 350, 500, 750]
 
     var body: some View {
         NavigationStack {
@@ -28,6 +28,7 @@ struct HydrationSheet: View {
             .listStyle(.insetGrouped)
             .navigationTitle("Hydration")
             .navigationBarTitleDisplayMode(.inline)
+            .bioKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(showGoalEditor ? "Hide Goal" : "Bottle Goal") {
@@ -114,93 +115,6 @@ struct HydrationSheet: View {
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(BioColor.longevity)
-        }
-    }
-
-    private var beverageLogSection: some View {
-        Section("Log Other Drink") {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(BeverageKind.allCases) { kind in
-                        let selected = selectedBeverage == kind
-                        Button {
-                            selectedBeverage = kind
-                        } label: {
-                            VStack(spacing: 3) {
-                                Image(systemName: kind.systemImage).font(.subheadline)
-                                Text(kind.displayName).font(.caption2.weight(.semibold))
-                                Text("\(kind.hydrationPercent)%").font(.caption2).foregroundStyle(.secondary)
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(
-                                selected ? BioColor.longevity.opacity(0.2) : BioColor.surfaceSunken,
-                                in: Capsule()
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            HStack(spacing: 8) {
-                ForEach(vesselPresets, id: \.self) { ml in
-                    Button("+\(ml)") {
-                        Task { _ = await wellness.logBeverage(amountMillilitres: ml, kind: selectedBeverage) }
-                    }
-                    .font(.caption.weight(.bold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(BioColor.surfaceSunken, in: Capsule())
-                    .buttonStyle(.plain)
-                }
-            }
-
-            HStack {
-                TextField("Custom mL", text: $customAmountText)
-                    .keyboardType(.numberPad)
-                Button("Add") {
-                    guard let ml = Int(customAmountText), ml > 0 else { return }
-                    customAmountText = ""
-                    Task { _ = await wellness.logBeverage(amountMillilitres: ml, kind: selectedBeverage) }
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(BioColor.longevity)
-            }
-        }
-    }
-
-    private var todayLogsSection: some View {
-        let logs = wellness.todayWaterLogs()
-        return Section("Today's Drinks (\(logs.count))") {
-            if logs.isEmpty {
-                Text("No drinks logged yet today.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(logs) { log in
-                    HStack {
-                        Image(systemName: log.beverageKind.systemImage)
-                            .foregroundStyle(BioColor.longevity)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(log.amountMillilitres) mL \(log.beverageKind.displayName)")
-                                .font(.subheadline.weight(.medium))
-                            let time = log.loggedAt.formatted(date: .omitted, time: .shortened)
-                            Text("\(log.effectiveHydrationMillilitres) mL net · \(time)")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) {
-                            Task { await wellness.deleteWaterLog(log) }
-                        } label: {
-                            Label("Delete", systemImage: "trash")
-                        }
-                    }
-                }
-            }
         }
     }
 }

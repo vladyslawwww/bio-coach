@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -106,36 +107,55 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 lineno += 1
             i += 1
 
+    BARE_REGEX_PREV_KEYWORDS = {
+        "return",
+        "case",
+        "in",
+        "where",
+        "try",
+        "await",
+        "throw",
+        "if",
+        "else",
+        "while",
+        "repeat",
+        "guard",
+        "switch",
+        "do",
+        "for",
+        "let",
+        "var",
+        "yield",
+        "consume",
+        "copy",
+        "borrowing",
+        "consuming",
+        "each",
+        "any",
+        "some",
+        "as",
+        "is",
+        "unsafe",
+        "sending",
+    }
+
     def try_consume_bare_regex() -> bool:
         """Consume a Swift bare regex literal `/.../` on a single line when lexically valid."""
         nonlocal i
         # Bare regex cannot start with whitespace/newline or be empty `//`.
         if i + 1 >= n or source[i + 1] in " \t\r\n/":
             return False
-        # `/` is division after an operand token, not a bare regex literal.
+        # `/` is division after an operand token on the same line, not a bare regex literal.
         # `?` is allowed because ternary `cond ? /a/ : /b/` takes a regex operand.
         if tokens:
-            prev_kind, prev_text, _ = tokens[-1]
-            if prev_kind in {"backtick_ident", "other"}:
-                return False
-            if prev_kind == "ident" and prev_text not in {
-                "return",
-                "case",
-                "in",
-                "where",
-                "try",
-                "await",
-                "throw",
-                "if",
-                "while",
-                "guard",
-                "switch",
-                "let",
-                "var",
-            }:
-                return False
-            if prev_kind == "punct" and prev_text in {")", "]", "}", "!"}:
-                return False
+            prev_kind, prev_text, prev_line = tokens[-1]
+            if prev_line == lineno:
+                if prev_kind in {"backtick_ident", "other"}:
+                    return False
+                if prev_kind == "ident" and prev_text not in BARE_REGEX_PREV_KEYWORDS:
+                    return False
+                if prev_kind == "punct" and prev_text in {")", "]", "}", "!"}:
+                    return False
         j = i + 1
         in_char_class = False
         while j < n:
@@ -155,8 +175,8 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 j += 1
                 continue
             if c == "/":
-                # Bare regex cannot end with trailing unescaped space before `/`? Swift allows spaces inside;
-                # closing `/` ends the literal.
+                if source[j - 1] in " \t":
+                    return False
                 i = j + 1
                 return True
             j += 1
@@ -313,21 +333,14 @@ def load_yaml_file(path: str) -> object:
     return json.loads(proc.stdout)
 
 
-def parse_project_target_sources(project_yml_path: str) -> dict[str, list[str]]:
-    """Extract target source directory or Swift file paths from XcodeGen project.yml using a real YAML parser."""
-    result: dict[str, list[str]] = {}
-    if not os.path.isfile(project_yml_path):
-        return result
-
-    parsed = load_yaml_file(project_yml_path)
-    if not isinstance(parsed, dict):
-        raise RuntimeError(f"Expected YAML mapping at root of {project_yml_path}.")
-    targets = parsed.get("targets")
+def extract_sources_from_targets_dict(
+    targets: object, spec_label: str
+) -> dict[str, list[str]]:
     if targets is None:
-        return result
+        return {}
     if not isinstance(targets, dict):
-        raise RuntimeError(f"Expected 'targets' mapping in {project_yml_path}.")
-
+        raise RuntimeError(f"Expected 'targets' mapping in {spec_label}.")
+    result: dict[str, list[str]] = {}
     for raw_target_name, target_cfg in targets.items():
         target_name = str(raw_target_name)
         if not isinstance(target_cfg, dict):
@@ -345,10 +358,118 @@ def parse_project_target_sources(project_yml_path: str) -> dict[str, list[str]]:
                 paths.append(entry["path"].strip())
             else:
                 raise RuntimeError(
-                    f"Unsupported source entry {entry!r} under targets.{target_name}.sources in {project_yml_path}."
+                    f"Unsupported source entry {entry!r} under targets.{target_name}.sources in {spec_label}."
                 )
         result[target_name] = paths
     return result
+
+
+def parse_project_target_sources_via_yaml(
+    project_yml_path: str,
+    repo_root_dir: str,
+    visited: set[str] | None = None,
+) -> dict[str, list[str]]:
+    """Parse project.yml (and recursive `include` specs) via YAML, failing closed on templates."""
+    abs_spec = os.path.realpath(project_yml_path)
+    if visited is None:
+        visited = set()
+    if abs_spec in visited:
+        raise RuntimeError(f"Circular XcodeGen include detected involving {project_yml_path}.")
+    visited.add(abs_spec)
+
+    parsed = load_yaml_file(project_yml_path)
+    if not isinstance(parsed, dict):
+        raise RuntimeError(f"Expected YAML mapping at root of {project_yml_path}.")
+
+    # Fail closed on XcodeGen template composition when xcodegen CLI is unavailable.
+    if parsed.get("targetTemplates"):
+        raise RuntimeError(
+            f"Unsupported XcodeGen 'targetTemplates' in {project_yml_path} without xcodegen CLI."
+        )
+    targets_raw = parsed.get("targets")
+    if isinstance(targets_raw, dict):
+        for tname, tcfg in targets_raw.items():
+            if isinstance(tcfg, dict) and (tcfg.get("templates") or tcfg.get("templateAttributes")):
+                raise RuntimeError(
+                    f"Unsupported XcodeGen target templates on '{tname}' in {project_yml_path} without xcodegen CLI."
+                )
+
+    merged: dict[str, list[str]] = {}
+    spec_dir = os.path.dirname(os.path.abspath(project_yml_path))
+
+    def merge_paths(into: dict[str, list[str]], src_map: dict[str, list[str]]) -> None:
+        for tname, tpaths in src_map.items():
+            bucket = into.setdefault(tname, [])
+            for p in tpaths:
+                if p not in bucket:
+                    bucket.append(p)
+
+    # Process included specs first (matching XcodeGen include inheritance order).
+    raw_includes = parsed.get("include")
+    if raw_includes is not None:
+        inc_entries = raw_includes if isinstance(raw_includes, list) else [raw_includes]
+        for inc in inc_entries:
+            relative_paths = True
+            if isinstance(inc, str):
+                inc_rel = inc
+            elif isinstance(inc, dict) and isinstance(inc.get("path"), str):
+                inc_rel = inc["path"]
+                if isinstance(inc.get("enable"), bool) and not inc["enable"]:
+                    continue
+                if isinstance(inc.get("relativePaths"), bool):
+                    relative_paths = inc["relativePaths"]
+            else:
+                raise RuntimeError(f"Unsupported XcodeGen include entry {inc!r} in {project_yml_path}.")
+            inc_path = os.path.normpath(os.path.join(spec_dir, inc_rel))
+            if not os.path.isfile(inc_path):
+                raise RuntimeError(f"Missing XcodeGen included spec '{inc_rel}' referenced from {project_yml_path}.")
+            sub_map = parse_project_target_sources_via_yaml(inc_path, repo_root_dir, visited)
+            if relative_paths:
+                inc_dir = os.path.dirname(os.path.abspath(inc_path))
+                rebased: dict[str, list[str]] = {}
+                for tname, tpaths in sub_map.items():
+                    rebased[tname] = [
+                        os.path.relpath(os.path.normpath(os.path.join(inc_dir, p)), repo_root_dir)
+                        if not os.path.isabs(p)
+                        else p
+                        for p in tpaths
+                    ]
+                merge_paths(merged, rebased)
+            else:
+                merge_paths(merged, sub_map)
+
+    own_map = extract_sources_from_targets_dict(targets_raw, project_yml_path)
+    merge_paths(merged, own_map)
+    return merged
+
+
+def parse_project_target_sources(
+    project_yml_path: str, use_xcodegen: bool = True
+) -> dict[str, list[str]]:
+    """Resolve XcodeGen target sources via `xcodegen dump --type parsed-json` when available,
+    falling back to recursive YAML parsing (with fail-closed template checks)."""
+    if not os.path.isfile(project_yml_path):
+        return {}
+
+    repo_root_dir = os.path.dirname(os.path.abspath(project_yml_path))
+    if use_xcodegen and shutil.which("xcodegen"):
+        proc = subprocess.run(
+            ["xcodegen", "dump", "--spec", project_yml_path, "--type", "parsed-json"],
+            cwd=repo_root_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"xcodegen dump failed for {project_yml_path}: {proc.stderr.strip() or proc.stdout.strip()}"
+            )
+        parsed = json.loads(proc.stdout)
+        if not isinstance(parsed, dict):
+            raise RuntimeError(f"Unexpected xcodegen dump payload for {project_yml_path}.")
+        return extract_sources_from_targets_dict(parsed.get("targets"), project_yml_path)
+
+    return parse_project_target_sources_via_yaml(project_yml_path, repo_root_dir)
 
 
 def extract_imports(tokens: list[tuple[str, str, int]]) -> list[tuple[str, int]]:
@@ -632,6 +753,7 @@ let extRegex = #/MacBridgeCoach struct TrainingView {}/#
 let escapedExtRegex = #/abc\/#MacBridgeCoach/#
 let bareRegex = /MacBridgeTransport/
 let ternaryRegex = Bool.random() ? /MacBridgeCoach/ : /normal/
+var yieldRegex: Regex<Substring> { _read { yield /MacBridgeCoach/ } }
 let divisionRatio = 100 / 2 + 50 / 5
 '''
     toks_clean = tokenize_swift(clean_strings)
@@ -651,6 +773,7 @@ let divisionRatio = 100 / 2 + 50 / 5
         ("after_escaped_ext_regex_quote", 'let pattern = #/abc\\/#["]/#\nstruct TrainingView {}'),
         ("after_bare_regex_quote", 'let pattern = /["]/\nstruct DailyCoachView {}'),
         ("after_ternary_bare_regex_quote", 'let pattern = Bool.random() ? /["]/ : /normal/\nstruct TrainingView {}'),
+        ("after_yield_bare_regex_quote", 'var pattern: Regex<Substring> { _read { yield /["]/ } }\nstruct TrainingView {}'),
         ("typealias", "typealias `BYOKView` = Int"),
     ]
     for label, src in retired_cases:
@@ -711,15 +834,24 @@ let divisionRatio = 100 / 2 + 50 / 5
         # 5a: Block list with quoted target key, inline YAML comments, and explicit Swift file.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
+                "name: BioCoachTest\n"
                 "targets:\n"
                 '  "BioCoachIOS":\n'
+                "    type: application\n"
+                "    platform: iOS\n"
                 "    sources:\n"
                 "      - path: Apps/BioCoachIOS/Sources\n"
                 "      - path: Apps/BioCoachIOS/RestTimerShared # shared directory\n"
                 "      - path: Apps/BioCoachIOS/Single.swift # explicit Swift file\n"
             )
         with open(os.path.join(td, "Apps", "BioCoachIOS", "Sources", "App.swift"), "w", encoding="utf-8") as fh:
-            fh.write("import SwiftUI\nstruct CleanApp {}\n")
+            fh.write(
+                "import SwiftUI\n"
+                "struct CleanApp {\n"
+                '    var pattern: Regex<Substring> { _read { yield /["]/ } }\n'
+                "}\n"
+                "struct TrainingView {}\n"
+            )
         with open(
             os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared", "BadShared.swift"),
             "w",
@@ -742,6 +874,9 @@ let divisionRatio = 100 / 2 + 50 / 5
             )
         errs, _ = check_repository(td, check_git_tracked=False)
         joined = "\n".join(errs)
+        assert any("App.swift" in e and "TrainingView" in e for e in errs), (
+            f"missing yield-regex App.swift TrainingView error: {errs}"
+        )
         assert "BadShared.swift" in joined and "FoundationModels" in joined, (
             f"missing RestTimerShared FoundationModels error: {errs}"
         )
@@ -759,10 +894,15 @@ let divisionRatio = 100 / 2 + 50 / 5
         )
 
         # 5b: YAML flow sequence `sources: [ ... ]` with explicit file.
+        with open(os.path.join(td, "Apps", "BioCoachIOS", "Sources", "App.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import SwiftUI\nstruct CleanApp {}\n")
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
+                "name: BioCoachTest\n"
                 "targets:\n"
                 "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
                 "    sources: [Apps/BioCoachIOS/Sources, Apps/BioCoachIOS/Single.swift]\n"
             )
         errs_flow, _ = check_repository(td, check_git_tracked=False)
@@ -772,6 +912,55 @@ let divisionRatio = 100 / 2 + 50 / 5
         assert any("Single.swift" in e and "FoundationModels" in e for e in errs_flow), (
             f"missing flow-sequence Single.swift FoundationModels error: {errs_flow}"
         )
+
+        # 5c: XcodeGen `include` spec adding Single.swift (verified via both xcodegen dump and YAML fallback).
+        with open(os.path.join(td, "included-ios.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Single.swift\n"
+            )
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "include:\n"
+                "  - included-ios.yml\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    type: application\n"
+                "    platform: iOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachIOS/Sources\n"
+            )
+        errs_inc, _ = check_repository(td, check_git_tracked=False)
+        assert any("Single.swift" in e and "DailyCoachView" in e for e in errs_inc), (
+            f"missing include-spec Single.swift DailyCoachView error: {errs_inc}"
+        )
+        assert any("Single.swift" in e and "FoundationModels" in e for e in errs_inc), (
+            f"missing include-spec Single.swift FoundationModels error: {errs_inc}"
+        )
+        yaml_inc_map = parse_project_target_sources(os.path.join(td, "project.yml"), use_xcodegen=False)
+        assert "Apps/BioCoachIOS/Single.swift" in yaml_inc_map.get("BioCoachIOS", []), (
+            f"YAML fallback missed included spec source: {yaml_inc_map}"
+        )
+
+        # 5d: YAML fallback fails closed on targetTemplates when xcodegen CLI is unavailable.
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targetTemplates:\n"
+                "  BaseIOS:\n"
+                "    sources: [Apps/BioCoachIOS/Single.swift]\n"
+                "targets:\n"
+                "  BioCoachIOS:\n"
+                "    templates: [BaseIOS]\n"
+            )
+        try:
+            parse_project_target_sources(os.path.join(td, "project.yml"), use_xcodegen=False)
+            raise AssertionError("Expected YAML fallback to fail closed on targetTemplates")
+        except RuntimeError:
+            pass
 
     print("Architecture linter self-tests passed (5/5 suites).")
 

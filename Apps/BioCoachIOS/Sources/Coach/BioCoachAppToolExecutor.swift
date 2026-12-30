@@ -49,6 +49,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let styleRepository: any TrainingStyleRepositoryProtocol
     let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     let planWriteQueue: PlanWriteQueue
+    weak var coachStore: CoachHarnessStore?
     let onDataChanged: @MainActor () -> Void
 
     nonisolated var toolDefinitions: [BYOKToolDefinition] {
@@ -70,10 +71,12 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol =
             EventKitCalendarDataSource(),
         planWriteQueue: PlanWriteQueue = PlanWriteQueue(),
+        coachStore: CoachHarnessStore? = nil,
         approve: @escaping @MainActor (String) async -> Bool = { _ in false },
         onDataChanged: @escaping @MainActor () -> Void
     ) {
         self.approve = approve
+        self.coachStore = coachStore
         self.trainingStore = trainingStore
         self.fitNotes = fitNotes
         self.health = health
@@ -90,8 +93,12 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     }
 
     func execute(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
-        let safe = call.name.hasPrefix("get_") || ["calculate", "analyze_training_progress"]
-            .contains(call.name)
+        let safe = call.name.hasPrefix("get_") || [
+            "calculate",
+            "analyze_training_progress",
+            "read_progress_photos",
+        ]
+        .contains(call.name)
         if reviewOnly, !safe {
             return errorOutcome(tool: call.name, message: "Automatic reviews are read-only.")
         }
@@ -127,6 +134,31 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         case "get_deep_analytics": readDeepAnalytics(args: call.arguments)
         case "get_schedule": await readSchedule()
         case "get_calendar_conflicts": await readCalendarConflicts()
+        default: await executeDataAndSettingsTool(call)
+        }
+    }
+
+    private func executeDataAndSettingsTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        switch call.name {
+        case "get_app_records": await readAppRecords(call)
+        case "get_app_settings": readAppSettings(call)
+        case "update_app_settings": await writeAppSettings(call)
+        case "set_health_source": await writeHealthSource(call)
+        case "set_nutrition_targets": await writeNutritionTargets(call)
+        case "request_data_access": await requestAppDataAccess(call)
+        case "set_measurement_schedule": await writeMeasurementSchedule(call)
+        default: await executePrivateDataRead(call)
+        }
+    }
+
+    private func executePrivateDataRead(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        switch call.name {
+        case "get_progress_photos": await listProgressPhotos(call)
+        case "read_progress_photos": await readProgressPhotos(call)
+        case "get_apple_health_clinical_record": await readAppleHealthClinicalRecord(call)
+        case "get_apple_health_series": await readAppleHealthSeries(call)
+        case "get_apple_health_types": listAppleHealthTypes(call)
+        case "get_apple_health_samples": await readAppleHealthSamples(call)
         default: await executeWriteTool(call)
         }
     }

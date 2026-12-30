@@ -14,16 +14,18 @@ extension HealthStore {
         }
     }
 
-    func saveNutritionAgreement(_ agreement: NutritionTargetAgreement) async {
+    @discardableResult
+    func saveNutritionAgreement(_ agreement: NutritionTargetAgreement?) async -> Bool {
         if let nutritionRepository {
             do {
                 try await nutritionRepository.saveTargetAgreement(agreement)
             } catch {
                 bannerMessage = "Could not save your weekly nutrition targets."
-                return
+                return false
             }
         }
         nutritionAgreement = agreement
+        return true
     }
 
     func reviewTodayNutrition() async {

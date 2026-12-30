@@ -55,4 +55,23 @@ struct MeasurementCheckInRepositoryTests {
             .progressPhotoIDs.isEmpty == true)
         try FileManager.default.removeItem(at: base)
     }
+
+    @Test("Clearing the measurement schedule preserves check-ins")
+    func clearSchedulePreservesCheckIns() async throws {
+        let repository = MeasurementCheckInRepository(file: nil)
+        let checkIn = MeasurementCheckIn(scheduledAt: Date(timeIntervalSince1970: 1_760_000_000))
+        let schedule = try MeasurementCheckInSchedule(
+            weekdays: [2],
+            minuteOfDay: 480,
+            includesProgressPhoto: false
+        )
+        try await repository.save(checkIn)
+        try await repository.saveSchedule(schedule)
+        try await repository.saveSchedule(nil)
+        let cleared = try await repository.snapshot()
+        #expect(cleared.schedule == nil)
+        #expect(cleared.checkIns == [checkIn])
+        try await repository.saveSchedule(schedule)
+        #expect(try await repository.snapshot().schedule == schedule)
+    }
 }

@@ -7,7 +7,7 @@
     /// nutrition.
     public actor AppleHealthKitDataSource: HealthDataSourceProtocol, HealthWorkoutDeletionSourceProtocol {
         public let sourceKind: DataSourceKind = .appleHealth
-        let backend: any HealthKitBackendProtocol
+        nonisolated let backend: any HealthKitBackendProtocol
         let calendar: Calendar
 
         static var readTypes: Set<HKObjectType> {

@@ -32,7 +32,7 @@
     }
 
     struct LiveHealthKitBackend: HealthKitBackendProtocol {
-        private let healthStore: HKHealthStore?
+        let healthStore: HKHealthStore?
 
         init(healthStore: HKHealthStore? = nil) {
             if let healthStore {

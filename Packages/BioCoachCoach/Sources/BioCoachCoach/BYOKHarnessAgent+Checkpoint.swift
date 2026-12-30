@@ -32,6 +32,8 @@ extension BYOKHarnessAgent {
         private(set) var messages: [BYOKHarnessMessage]
         private(set) var actions: [CoachToolActionRecord] = []
         var pendingCalls: [BYOKToolCall] = []
+        var pendingAttachments: [CoachChatAttachment] = []
+        var pendingAttachmentRefs: [String] = []
         var executingCall = false
         var reply: CoachChatMessage?
         var appliedSteering: Set<UUID> = []
@@ -89,6 +91,7 @@ extension BYOKHarnessAgent {
                 ))
             }
             pendingCalls.removeAll()
+            flushPendingAttachments()
             messages.append(contentsOf: new.map {
                 .user(BYOKHarnessAgent.datedPrompt($0.text, at: $0.createdAt), attachments: $0.attachments)
             })
@@ -103,8 +106,26 @@ extension BYOKHarnessAgent {
                 name: call.name,
                 output: outcome.output
             ))
+            if !outcome.attachments.isEmpty {
+                pendingAttachmentRefs.append("\(outcome.attachments.count) from tool call \(call.id)")
+                pendingAttachments.append(contentsOf: outcome.attachments)
+            }
             pendingCalls.removeFirst()
             executingCall = false
+            if pendingCalls.isEmpty {
+                flushPendingAttachments()
+            }
+        }
+
+        private mutating func flushPendingAttachments() {
+            guard !pendingAttachments.isEmpty else { return }
+            messages.append(.user(
+                "Images supplied by Bio-Coach in tool-result order: "
+                    + pendingAttachmentRefs.joined(separator: ", "),
+                attachments: pendingAttachments
+            ))
+            pendingAttachments.removeAll()
+            pendingAttachmentRefs.removeAll()
         }
     }
 

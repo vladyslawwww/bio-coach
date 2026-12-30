@@ -11,21 +11,25 @@ extension HealthStore {
     }
 
     /// Stops new sync for `source`. Retained records and provenance are preserved.
-    func disconnect(_ source: HealthSource) async {
+    @discardableResult
+    func disconnect(_ source: HealthSource) async -> Bool {
         invalidateHealthFetches()
-        sourceConnections = sourceConnections.disconnecting(source)
+        let previous = sourceConnections
+        sourceConnections = previous.disconnecting(source)
         do {
             sourceConnections = try await sourceConnectionStore.setDisconnected(source, true)
         } catch {
+            sourceConnections = previous
             bannerMessage = "Couldn't update \(source.displayName) connection. Records are unchanged."
+            return false
         }
         rebuildSnapshots()
+        return true
     }
 
     /// Re-enables sync for `source`; retained + newly fetched records deduplicate by day.
     func reconnect(_ source: HealthSource) async throws {
         invalidateHealthFetches()
-        sourceConnections = sourceConnections.connecting(source)
         do {
             sourceConnections = try await sourceConnectionStore.setDisconnected(source, false)
         } catch {

@@ -47,10 +47,16 @@ public struct BYOKToolCall: Codable, Equatable, Sendable {
 public struct BYOKToolExecutionOutcome: Equatable, Sendable {
     public let output: BYOKJSONValue
     public let actionRecord: CoachToolActionRecord
+    public let attachments: [CoachChatAttachment]
 
-    public init(output: BYOKJSONValue, actionRecord: CoachToolActionRecord) {
+    public init(
+        output: BYOKJSONValue,
+        actionRecord: CoachToolActionRecord,
+        attachments: [CoachChatAttachment] = []
+    ) {
         self.output = output
         self.actionRecord = actionRecord
+        self.attachments = attachments
     }
 }
 

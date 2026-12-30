@@ -25,19 +25,25 @@ struct MainTabsView: View {
     let styleRepository: any TrainingStyleRepositoryProtocol
     private let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     private let scenario: AppLaunchScenario?
+    private let refreshAppleHealth: @MainActor () async -> Void
+    private let updateHealthObservation: @MainActor (Bool) async -> Void
 
-    init(scenario: AppLaunchScenario?, health: HealthStore) {
+    init(
+        scenario: AppLaunchScenario?,
+        health: HealthStore,
+        measurements: MeasurementCheckInStore,
+        refreshAppleHealth: @escaping @MainActor () async -> Void,
+        updateHealthObservation: @escaping @MainActor (Bool) async -> Void
+    ) {
+        self.refreshAppleHealth = refreshAppleHealth
+        self.updateHealthObservation = updateHealthObservation
         self.scenario = scenario
         _selectedTab = State(initialValue: scenario?.defaultTab ?? 0)
         _health = State(initialValue: health)
         _goals =
             State(initialValue: ProgressGoalStore(repository: scenario == nil ? .local :
                     ProgressGoalRepository()))
-        _measurements = State(initialValue: MeasurementCheckInStore(
-            repository: scenario == nil ? MeasurementCheckInRepository
-                .local : MeasurementCheckInRepository(file: nil),
-            healthSource: health.dataSource
-        ))
+        _measurements = State(initialValue: measurements)
         _wellness = State(initialValue: scenario == nil
             ? WellnessRoutineStore()
             : WellnessRoutineStore(repository: WellnessRoutineRepository(file: nil)))
@@ -77,12 +83,12 @@ struct MainTabsView: View {
             styleRepository: styleRepository,
             calendarSource: calendarSource,
             planWriteQueue: planWriteQueue,
+            coachStore: coachStore,
             approve: { await coachStore.approveTool($0) },
             onDataChanged: { publishWidgetSnapshot() }
         )
 
-        let shouldSync = scenePhase == .active && health.authStatus.canQueryHealthData
-            && health.sourceConnections.shouldFetchAppleHealth
+        let shouldSync = scenePhase == .active && health.canRefreshAppleHealth
         let motivation = dailyMotivation
         let milestones = executor.progressMilestones()
         let analyticsInput = HistoricalAnalytics3DEngine.Input(
@@ -168,7 +174,15 @@ struct MainTabsView: View {
         }
         .environment(\.bioSensorySafe, sensorySafeMode)
         .task { await loadTrainingAndHealth() }
-        .task(id: shouldSync) { await syncWeighInsIfNeeded(active: shouldSync) }
+        .task(id: shouldSync) {
+            if shouldSync {
+                await refreshAppleHealth()
+            }
+        }
+        .task(id: health.appleHealthBackgroundDelivery) {
+            guard let enabled = health.appleHealthBackgroundDelivery else { return }
+            await updateHealthObservation(enabled)
+        }
         .onReceive(
             NotificationCenter.default.publisher(for: .bioCoachWatchWorkoutSaved)
                 .receive(on: DispatchQueue.main)

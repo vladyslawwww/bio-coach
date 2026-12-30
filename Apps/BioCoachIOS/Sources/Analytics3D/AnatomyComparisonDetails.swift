@@ -3,9 +3,9 @@ import BioCoachDomain
 import SwiftUI
 
 struct AnatomyComparisonDetails: View {
-    @AppStorage("analytics.population.ageBand") private var comparisonAgeBand = ""
-    @AppStorage("analytics.population.sexCohort") private var comparisonSexCohort = ""
-    @AppStorage("analytics.population.waistProtocolReadingID") private var waistProtocolReadingID = ""
+    @AppStorage(WaistComparisonPreference.ageBandKey) private var comparisonAgeBand = ""
+    @AppStorage(WaistComparisonPreference.sexCohortKey) private var comparisonSexCohort = ""
+    @AppStorage(WaistComparisonPreference.readingIDKey) private var waistProtocolReadingID = ""
     let readings: [BodyMeasurementReading]
 
     private var ageBand: ReferenceAgeBand? {

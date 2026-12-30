@@ -54,24 +54,29 @@
             dayStart: Date,
             dayEnd: Date
         ) async -> DailyHealthSnapshot? {
-            let steps = await safeOptional { try await backend.queryStepCount(start: dayStart, end: dayEnd) }
-            let energy = await safeOptional {
+            async let daySteps = safeOptional {
+                try await backend.queryStepCount(start: dayStart, end: dayEnd)
+            }
+            async let dayEnergy = safeOptional {
                 try await backend.queryActiveEnergy(start: dayStart, end: dayEnd)
             }
-            let sleepSamples = await safeSleepSamples(wakeDayStart: dayStart)
-            let sleep = HealthKitSleepQuery.computeSleepRecord(
+            async let sleepSamples = safeSleepSamples(wakeDayStart: dayStart)
+            async let dayHeart = backend.queryHeartMetrics(start: dayStart, end: dayEnd)
+            async let nutritionSamples = backend.queryNutritionSamples(start: dayStart, end: dayEnd)
+            async let dayWorkouts = strengthSessions(start: dayStart, end: dayEnd)
+            async let dayActivities = importedActivities(start: dayStart, end: dayEnd)
+
+            let (steps, energy, heart, workouts, importedActivities) = await (
+                daySteps, dayEnergy, dayHeart, dayWorkouts, dayActivities
+            )
+            let sleep = await HealthKitSleepQuery.computeSleepRecord(
                 from: sleepSamples,
                 wakeDayStart: dayStart,
                 calendar: calendar
             )
-            let heart = await backend.queryHeartMetrics(start: dayStart, end: dayEnd)
-            let nutritionSamples = await backend.queryNutritionSamples(start: dayStart, end: dayEnd)
-            let nutrition = HealthKitNutritionQuery.selectPreferredNutrition(from: nutritionSamples)
-
+            let nutrition = await HealthKitNutritionQuery.selectPreferredNutrition(from: nutritionSamples)
             let hasAnyMetric = steps != nil || energy != nil || sleep != nil || heart != nil || nutrition !=
                 nil
-            let workouts = await strengthSessions(start: dayStart, end: dayEnd)
-            let importedActivities = await importedActivities(start: dayStart, end: dayEnd)
             guard hasAnyMetric || !workouts.isEmpty || !importedActivities.isEmpty else {
                 return nil
             }

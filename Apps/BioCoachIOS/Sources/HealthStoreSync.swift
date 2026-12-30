@@ -2,13 +2,22 @@ import BioCoachSync
 
 extension HealthStore {
     func loadOnAppear() async {
+        if let initialLoadTask {
+            await initialLoadTask.value
+            return
+        }
         guard !hasLoadedInitialData else { return }
-        hasLoadedInitialData = true
-        await loadSourceConnections()
-        await loadFitatuHistory()
-        await loadNutritionPlan()
-        authStatus = await dataSource.authorizationStatus()
-        await reload()
+        let task = Task {
+            await loadSourceConnections()
+            await loadFitatuHistory()
+            await loadNutritionPlan()
+            authStatus = await dataSource.authorizationStatus()
+            await reload()
+            hasLoadedInitialData = true
+            initialLoadTask = nil
+        }
+        initialLoadTask = task
+        await task.value
     }
 
     func requestAuthorization() async throws {

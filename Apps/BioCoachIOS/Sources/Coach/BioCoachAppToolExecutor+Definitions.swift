@@ -3,8 +3,12 @@ import Foundation
 
 /// JSON Schema definitions for all read and write tools exposed to the BYOK AI harness.
 enum BioCoachToolCatalog {
-    static let all: [BYOKToolDefinition] = readTools + trainingWriteTools + healthAndMemoryWriteTools +
-        progressTools + dailyRoutineTools + coachingTools
+    static let all: [BYOKToolDefinition] = readTools + [
+        appRecordsTool,
+        appleHealthSeriesTool,
+        clinicalRecordTool,
+    ] + appleHealthReadTools + progressPhotoTools + appSettingsTools + [nutritionSettingsTool]
+        + trainingWriteTools + healthAndMemoryWriteTools + progressTools + dailyRoutineTools + coachingTools
 
     private static let readTools: [BYOKToolDefinition] = [
         tool(

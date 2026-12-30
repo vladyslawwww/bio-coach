@@ -78,6 +78,9 @@ extension BioCoachAppToolExecutor {
         if let progressResult = await undoProgressPayload(kind: kind, value: value) {
             return progressResult
         }
+        if let result = await undoAppSetting(kind: kind, payload: value) {
+            return result
+        }
         switch kind {
         case "restore_daily_checkin": return await undoRestoreDailyCheckIn(base64: value)
         case "restore_set": return await undoRestoreEditedSet(base64: value)

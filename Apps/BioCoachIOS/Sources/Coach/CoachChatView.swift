@@ -9,11 +9,11 @@ struct CoachChatView: View {
     let executor: BioCoachAppToolExecutor
 
     @FocusState var composing: Bool
-    @State var draft = ""
+    @State var draftsByThread: [UUID?: String] = [:]
     @State var showSettings = false
     @State var showThreads = false
     @State var pickerItems: [PhotosPickerItem] = []
-    @State var stagedAttachments: [CoachChatAttachment] = []
+    @State var photosByThread: [UUID?: [CoachChatAttachment]] = [:]
 
     let starterPrompts = [
         "Plan my week around my calendar",

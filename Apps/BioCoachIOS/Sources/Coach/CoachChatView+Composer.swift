@@ -1,11 +1,22 @@
 import BioCoachCoach
+import BioCoachDomain
 import PhotosUI
 import SwiftUI
 
 extension CoachChatView {
+    var draft: String {
+        get { draftsByThread[store.activeThread?.id, default: ""] }
+        nonmutating set { draftsByThread[store.activeThread?.id] = newValue }
+    }
+
+    var stagedAttachments: [CoachChatAttachment] {
+        get { photosByThread[store.activeThread?.id, default: []] }
+        nonmutating set { photosByThread[store.activeThread?.id] = newValue }
+    }
+
     var composerBar: some View {
         VStack(spacing: 6) {
-            TextField("Message Coach...", text: $draft, axis: .vertical)
+            TextField("Message Coach...", text: Binding(get: { draft }, set: { draft = $0 }), axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1 ... 5)
                 .focused($composing)
@@ -107,16 +118,18 @@ extension CoachChatView {
         let payload = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let attachments = stagedAttachments
         guard !payload.isEmpty || !attachments.isEmpty else { return }
+        let threadID = store.activeThread?.id
         let sentAttachmentIDs = Set(attachments.map(\.id))
         let sentFromDraft = text == draft
         let capturedDraft = draft
         let clearDraft = {
-            if sentFromDraft, draft == capturedDraft {
-                draft = ""
+            if sentFromDraft, draftsByThread[threadID, default: ""] == capturedDraft {
+                draftsByThread[threadID] = nil
             }
-            stagedAttachments.removeAll { sentAttachmentIDs.contains($0.id) }
+            photosByThread[threadID, default: []].removeAll { sentAttachmentIDs.contains($0.id) }
         }
         Task {
+            guard store.activeThread?.id == threadID else { return }
             if store.isThinking {
                 if await store.queueSteering(payload, attachments: attachments) {
                     clearDraft()

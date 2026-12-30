@@ -3,7 +3,7 @@ import SwiftUI
 extension CoachChatView {
     @ViewBuilder
     private var runStatus: some View {
-        if store.isThinking, store.activeTurnThreadID == store.activeThread?.id {
+        if isActiveTurnThread {
             if !store.draftResponse.isEmpty {
                 BioSurfaceCard { Text(store.draftResponse).textSelection(.enabled) }
             }
@@ -71,11 +71,17 @@ extension CoachChatView {
                     }
                 }
                 .onChange(of: messages.last?.id, initial: true) { _, _ in
-                    if let lastID = messages.last?.id {
-                        proxy.scrollTo(lastID, anchor: .bottom)
-                    }
+                    scrollToLatest(proxy, lastID: messages.last?.id)
                 }
             }
+        }
+    }
+
+    private func scrollToLatest(_ proxy: ScrollViewProxy, lastID: UUID?) {
+        if isActiveTurnThread {
+            proxy.scrollTo("activity", anchor: .bottom)
+        } else if let lastID {
+            proxy.scrollTo(lastID, anchor: .bottom)
         }
     }
 }

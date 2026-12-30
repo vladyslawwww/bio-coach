@@ -16,6 +16,7 @@ struct RoutineScheduleSheet: View {
     @State private var weeklyWorkoutTarget: Int = 4
     @State private var itemEnabled: [String: Bool] = [:]
     @State private var itemSlot: [String: RoutineSlot] = [:]
+    @State private var itemCadenceDays: [String: Int] = [:]
     @State private var errorNotice: String?
 
     var body: some View {
@@ -150,6 +151,10 @@ struct RoutineScheduleSheet: View {
             cfg.items.map { ($0.id, $0.slot) },
             uniquingKeysWith: { first, _ in first }
         )
+        itemCadenceDays = Dictionary(
+            cfg.items.map { ($0.id, $0.cadenceDays) },
+            uniquingKeysWith: { first, _ in first }
+        )
     }
 
     private func saveAndDismiss() {
@@ -164,7 +169,9 @@ struct RoutineScheduleSheet: View {
                 minimumStrengthWorkingSets: cfg.pillarThresholds.minimumStrengthWorkingSets
             )
             let updatedItems = try cfg.items.map { item -> RoutineItem in
-                let cadence = item.kind == .bodyMeasurements ? measurementCadenceDays : item.cadenceDays
+                let cadence = item.kind == .bodyMeasurements
+                    ? measurementCadenceDays
+                    : (itemCadenceDays[item.id] ?? item.cadenceDays)
                 return try RoutineItem(
                     id: item.id,
                     kind: item.kind,

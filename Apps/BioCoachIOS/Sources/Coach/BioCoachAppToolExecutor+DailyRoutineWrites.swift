@@ -3,11 +3,6 @@ import BioCoachDomain
 import BioCoachPersistence
 import Foundation
 
-struct RoutineConfigUndo: Codable {
-    let previous: DailyRoutineConfig
-    let applied: DailyRoutineConfig
-}
-
 struct RoutineItemStatusUndo: Codable {
     let itemID: String
     let dayID: String
@@ -34,11 +29,13 @@ extension BioCoachAppToolExecutor {
                 guard current.items.contains(where: { $0.id == itemID }) else {
                     return errorOutcome(tool: "update_daily_routine", message: "Unknown routine item_id.")
                 }
-                let parsedSlot = args["slot"]?.stringValue.flatMap(RoutineSlot.init(rawValue:))
+                let parsedSlot = try optionalSlot("slot", in: args)
+                let parsedCadence = try optionalInt("cadence_days", in: args)
+                let parsedEnabled = try optionalBool("enabled", in: args)
                 nextConfig = try nextConfig.updatingItem(
                     id: itemID,
-                    cadenceDays: args["cadence_days"]?.intValue,
-                    isEnabled: args["enabled"]?.boolValue,
+                    cadenceDays: parsedCadence,
+                    isEnabled: parsedEnabled,
                     slot: parsedSlot
                 )
             }
@@ -49,7 +46,7 @@ extension BioCoachAppToolExecutor {
                 )
             }
             onDataChanged()
-            let undo = RoutineConfigUndo(previous: current, applied: nextConfig)
+            let patch = DailyRoutineConfigPatch.diff(from: current, to: nextConfig)
             return BYOKToolExecutionOutcome(
                 output: .object([
                     "ok": .bool(true),
@@ -60,7 +57,7 @@ extension BioCoachAppToolExecutor {
                     title: "Updated daily routine",
                     detail: "Routine schedule and thresholds saved",
                     isMutation: true,
-                    undoPayload: encodeUndoPayload(prefix: "restore_daily_routine_config", value: undo)
+                    undoPayload: encodeUndoPayload(prefix: "restore_daily_routine_config", value: patch)
                 )
             )
         } catch {
@@ -77,21 +74,26 @@ extension BioCoachAppToolExecutor {
     ) throws -> DailyRoutineConfig {
         let oldThresholds = current.pillarThresholds
         let thresholds = try PillarGoalThresholds(
-            dailyStepGoal: args["daily_step_goal"]?.intValue ?? oldThresholds.dailyStepGoal,
-            sleepHoursGoal: args["sleep_hours_goal"]?.doubleValue ?? oldThresholds.sleepHoursGoal,
+            dailyStepGoal: optionalInt("daily_step_goal", in: args) ?? oldThresholds.dailyStepGoal,
+            sleepHoursGoal: optionalDouble("sleep_hours_goal", in: args)
+                ?? oldThresholds.sleepHoursGoal,
             proteinTargetRatio: oldThresholds.proteinTargetRatio,
             hydrationTargetRatio: oldThresholds.hydrationTargetRatio,
-            weeklyWorkoutTarget: args["weekly_workout_target"]?.intValue
+            weeklyWorkoutTarget: optionalInt("weekly_workout_target", in: args)
                 ?? oldThresholds.weeklyWorkoutTarget,
             minimumStrengthWorkingSets: oldThresholds.minimumStrengthWorkingSets
         )
         return try DailyRoutineConfig(
-            morningStartHour: args["morning_start_hour"]?.intValue ?? current.morningStartHour,
-            daytimeStartHour: args["daytime_start_hour"]?.intValue ?? current.daytimeStartHour,
-            eveningStartHour: args["evening_start_hour"]?.intValue ?? current.eveningStartHour,
+            morningStartHour: optionalInt("morning_start_hour", in: args)
+                ?? current.morningStartHour,
+            daytimeStartHour: optionalInt("daytime_start_hour", in: args)
+                ?? current.daytimeStartHour,
+            eveningStartHour: optionalInt("evening_start_hour", in: args)
+                ?? current.eveningStartHour,
             items: current.items,
             pillarThresholds: thresholds,
-            preferredMVSMinutes: args["preferred_mvs_minutes"]?.intValue ?? current.preferredMVSMinutes
+            preferredMVSMinutes: optionalInt("preferred_mvs_minutes", in: args)
+                ?? current.preferredMVSMinutes
         )
     }
 

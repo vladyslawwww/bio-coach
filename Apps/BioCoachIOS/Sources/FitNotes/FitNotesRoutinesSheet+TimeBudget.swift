@@ -41,9 +41,10 @@ extension FitNotesRoutinesSheet {
     }
 
     private var presetButtons: some View {
-        HStack(spacing: 6) {
+        let presets = Array(Set([20, 30, 45, 60, defaultMVSMinutes])).sorted()
+        return HStack(spacing: 6) {
             budgetPill(label: "Full", minutes: nil)
-            ForEach([20, 30, 45, 60], id: \.self) { mins in
+            ForEach(presets, id: \.self) { mins in
                 budgetPill(label: "\(mins)m", minutes: mins)
             }
         }

@@ -4,12 +4,24 @@ import SwiftUI
 /// Browse, launch, create, edit, or delete reusable FitNotes workout routines.
 struct FitNotesRoutinesSheet: View {
     @ObservedObject var fitNotes: FitNotesWorkoutStore
-    let onStartRoutine: (WorkoutRoutine) -> Void
+    let defaultMVSMinutes: Int
+    let onStartRoutine: (WorkoutRoutine, Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var editingRoutine: WorkoutRoutine?
     @State private var showNewRoutine = false
     @State var timeBudgetMinutes: Int?
+
+    init(
+        fitNotes: FitNotesWorkoutStore,
+        defaultMVSMinutes: Int = 30,
+        onStartRoutine: @escaping (WorkoutRoutine, Bool) -> Void
+    ) {
+        self.fitNotes = fitNotes
+        self.defaultMVSMinutes = min(max(defaultMVSMinutes, 10), 120)
+        self.onStartRoutine = onStartRoutine
+        _timeBudgetMinutes = State(initialValue: min(max(defaultMVSMinutes, 10), 120))
+    }
 
     var body: some View {
         NavigationStack {
@@ -91,7 +103,7 @@ struct FitNotesRoutinesSheet: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
             Button {
-                onStartRoutine(activeRoutine)
+                onStartRoutine(activeRoutine, mvsPlan != nil)
                 dismiss()
             } label: {
                 Label(buttonTitle, systemImage: "play.fill")

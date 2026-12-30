@@ -137,6 +137,26 @@ struct DirectWorkoutLoggingTests {
         #expect(stored[0].sets.count == 3)
         #expect(stored[0].sets.map(\.loadKg) == [80, 82.5, 85])
     }
+
+    @Test("Marks new direct-logged session as MVS when DirectSetInput specifies isMinimumViableSession")
+    func directLogPreservesMinimumViableSessionFlag() async throws {
+        let repo = InMemoryWorkoutSessionRepository()
+        let coordinator = TrainingSessionCoordinator(repository: repo, now: { dayOne })
+        await coordinator.loadHistory()
+
+        let logged = try await coordinator.logDirectSet(
+            DirectSetInput(
+                exerciseName: "Bench Press",
+                loadKg: 80,
+                reps: 8,
+                isMinimumViableSession: true
+            ),
+            on: dayOne,
+            calendar: utc
+        )
+        #expect(logged.session.isMinimumViableSession)
+        #expect(coordinator.state.history[0].isMinimumViableSession)
+    }
 }
 
 private actor SuspendedUpsertWorkoutRepository: WorkoutSessionRepositoryProtocol {

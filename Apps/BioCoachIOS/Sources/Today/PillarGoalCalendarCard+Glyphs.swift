@@ -14,8 +14,7 @@ extension PillarGoalCalendarCard {
 
     @ViewBuilder
     private func allPillarsGlyph(for day: PillarCalendarDay) -> some View {
-        switch day.isFuture ? .open : day.overallStatus {
-        case .met:
+        if !day.isFuture, day.metCount == day.pillars.count {
             HStack(spacing: 2) {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 8.5, weight: .bold))
@@ -26,34 +25,12 @@ extension PillarGoalCalendarCard {
                         .foregroundStyle(BioColor.strength)
                 }
             }
-        case .protected where day.protectedCount == day.pillars.count:
+        } else if !day.isFuture, day.protectedCount == day.pillars.count {
             Image(systemName: "shield.fill")
                 .font(.system(size: 8, weight: .semibold))
                 .foregroundStyle(BioColor.consistency.opacity(0.85))
-        case .protected, .partial, .open:
+        } else {
             pillarDotRow(for: day)
-        }
-    }
-
-    @ViewBuilder
-    private func singlePillarGlyph(for day: PillarCalendarDay, pillar: PillarKind) -> some View {
-        let status = day.detail(for: pillar)?.status ?? .open
-        let tint = BioPillar(kind: pillar).color
-        switch status {
-        case .met:
-            Image(systemName: pillar == .strength ? "dumbbell.fill" : "heart.fill")
-                .font(.system(size: 8.5, weight: .bold))
-                .foregroundStyle(tint)
-        case .partial:
-            Image(systemName: "heart")
-                .font(.system(size: 8.5, weight: .semibold))
-                .foregroundStyle(tint.opacity(0.75))
-        case .protected:
-            Image(systemName: "shield.fill")
-                .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(tint.opacity(0.75))
-        case .open:
-            Circle().fill(Color.secondary.opacity(0.16)).frame(width: 4, height: 4)
         }
     }
 

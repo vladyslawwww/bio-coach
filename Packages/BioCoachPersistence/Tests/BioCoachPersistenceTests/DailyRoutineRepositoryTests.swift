@@ -81,4 +81,51 @@ struct DailyRoutineRepositoryTests {
             #expect(combined.skippedItemIDs == ["caffeineLog"])
         }
     }
+
+    @Test("Symlinked missing parents share one lock and patch undo keeps sibling edits")
+    func symlinkedParentConcurrencyAndFieldScopedConfigUndo() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appending(path: "biocoach-daily-symlink-\(UUID().uuidString)")
+        let realDir = root.appending(path: "real")
+        let linkDir = root.appending(path: "link")
+        try FileManager.default.createDirectory(at: realDir, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: linkDir, withDestinationURL: realDir)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        for trial in 0 ..< 15 {
+            let sub = "trial-\(trial)"
+            let realFile = realDir.appending(path: "\(sub)/daily-routine.json")
+            let linkFile = linkDir.appending(path: "\(sub)/daily-routine.json")
+            let writerA = DailyRoutineRepository(file: realFile)
+            let writerB = DailyRoutineRepository(file: linkFile)
+            async let first = writerA.markCompleted(itemID: "weighIn", dayID: "2026-06-01")
+            async let second = writerB.markSkipped(itemID: "caffeineLog", dayID: "2026-06-01")
+            _ = try await (first, second)
+            let combined = try await writerA.loadArchive().override(for: "2026-06-01")
+            #expect(combined.completedItemIDs == ["weighIn"])
+            #expect(combined.skippedItemIDs == ["caffeineLog"])
+        }
+
+        let repo = DailyRoutineRepository(file: nil)
+        let base = try await repo.loadArchive().config
+        let caffeineEdited = try base.updatingItem(id: RoutineItemKind.caffeineLog.rawValue, cadenceDays: 7)
+        _ = try await repo.saveConfig(caffeineEdited)
+        let caffeinePatch = DailyRoutineConfigPatch.diff(from: base, to: caffeineEdited)
+
+        let weighInEdited = try caffeineEdited.updatingItem(
+            id: RoutineItemKind.weighIn.rawValue,
+            cadenceDays: 2
+        )
+        _ = try await repo.saveConfig(weighInEdited)
+
+        // Undoing caffeine edit must succeed while preserving the later weighIn edit.
+        let reverted = try await repo.revertConfigPatch(caffeinePatch)
+        #expect(reverted)
+        let afterRevert = try await repo.loadArchive().config
+        #expect(afterRevert.item(kind: .caffeineLog)?.cadenceDays == 1)
+        #expect(afterRevert.item(kind: .weighIn)?.cadenceDays == 2)
+
+        // Re-applying the stale patch must fail because caffeine is no longer 7.
+        #expect(try await !repo.revertConfigPatch(caffeinePatch))
+    }
 }

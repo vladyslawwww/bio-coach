@@ -72,7 +72,10 @@ extension DailyRoutineEvaluator {
     ) -> EvaluatedRoutineItem {
         let cal = input.calendar
         let workingSets = input.workouts
-            .filter { cal.isDate($0.startedAt, inSameDayAs: input.referenceDate) }
+            .filter {
+                $0.startedAt <= input.referenceDate
+                    && cal.isDate($0.startedAt, inSameDayAs: input.referenceDate)
+            }
             .flatMap(\.sets)
             .count { !$0.isWarmup }
         guard workingSets > 0 else {

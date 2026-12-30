@@ -11,8 +11,21 @@ extension FitNotesWorkoutStore {
         onWorkoutSaved: @escaping () -> Void
     ) async {
         do {
+            let effectiveInput = DirectSetInput(
+                exerciseName: input.exerciseName,
+                exerciseID: input.exerciseID,
+                loadKg: input.loadKg,
+                reps: input.reps,
+                rir: input.rir,
+                mindMuscleConnection: input.mindMuscleConnection,
+                perceivedTension: input.perceivedTension,
+                isWarmup: input.isWarmup,
+                note: input.note,
+                isMinimumViableSession: input.isMinimumViableSession
+                    || mvsDays.contains(dayKey(for: selectedDate))
+            )
             let result = try await trainingStore.coordinator.logDirectSet(
-                input,
+                effectiveInput,
                 on: selectedDate,
                 calendar: calendar
             )

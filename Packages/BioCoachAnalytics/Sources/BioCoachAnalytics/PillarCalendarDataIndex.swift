@@ -27,8 +27,11 @@ struct PillarCalendarDataIndex {
             input.healthSnapshots.map { ($0.id, $0) },
             uniquingKeysWith: { _, latest in latest }
         )
-        let todayID = DailyHealthSnapshot.dayIdentifier(for: input.referenceDate, calendar: cal)
-        let activeWorkouts = Self.activeWorkouts(from: input.workouts, todayID: todayID, calendar: cal)
+        let activeWorkouts = Self.activeWorkouts(
+            from: input.workouts,
+            referenceDate: input.referenceDate,
+            calendar: cal
+        )
         workingSetsByDayID = activeWorkouts.reduce(into: [:]) {
             $0[$1.dayID, default: 0] += $1.workingSets
         }
@@ -78,14 +81,13 @@ struct PillarCalendarDataIndex {
 
     private static func activeWorkouts(
         from workouts: [WorkoutSession],
-        todayID: String,
+        referenceDate: Date,
         calendar: Calendar
     ) -> [ActiveWorkoutDay] {
         workouts.compactMap { workout -> ActiveWorkoutDay? in
             let working = workout.sets.count { !$0.isWarmup }
-            guard working > 0 else { return nil }
+            guard working > 0, workout.startedAt <= referenceDate else { return nil }
             let dayID = DailyHealthSnapshot.dayIdentifier(for: workout.startedAt, calendar: calendar)
-            guard dayID <= todayID else { return nil }
             return ActiveWorkoutDay(
                 dayID: dayID,
                 dayStart: calendar.startOfDay(for: workout.startedAt),

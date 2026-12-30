@@ -66,4 +66,87 @@ struct TimeBudgetedMVSPlannerTests {
         #expect(mediumDay.title.contains("45-min MVS"))
         #expect(shortSets < mediumSets)
     }
+
+    @Test("Handles duplicate exercise and slot IDs without trapping")
+    func handlesDuplicateIDsSafely() {
+        let now = Date(timeIntervalSince1970: 1_760_000_000)
+        let dupID = UUID()
+        let routine = WorkoutRoutine(
+            name: "Duplicate IDs",
+            exercises: [
+                WorkoutRoutineExercise(
+                    id: dupID,
+                    exerciseName: "Bench Press",
+                    defaultSets: 4,
+                    restSeconds: 90
+                ),
+                WorkoutRoutineExercise(
+                    id: dupID,
+                    exerciseName: "Barbell Row",
+                    defaultSets: 4,
+                    restSeconds: 90
+                ),
+            ],
+            updatedAt: now
+        )
+        let planned = TimeBudgetedMVSPlanner.plan(from: routine, availableMinutes: 30)
+        #expect(planned.routine.exercises.count == 2)
+        #expect(planned.totalWorkingSets >= 4)
+    }
+
+    @Test("Mesocycle time-budget compression handles duplicate slot IDs safely")
+    func mesocycleHandlesDuplicateSlotIDs() {
+        let slotA = PlannedExerciseSlot(
+            id: "dup-slot",
+            exerciseID: "bench_press",
+            exerciseName: "Bench Press",
+            primaryMuscle: .chest,
+            targetSets: 4,
+            minReps: 6,
+            maxReps: 10,
+            targetRIR: 2,
+            priority: 1
+        )
+        let slotB = PlannedExerciseSlot(
+            id: "dup-slot",
+            exerciseID: "barbell_row",
+            exerciseName: "Barbell Row",
+            primaryMuscle: .upperBack,
+            targetSets: 3,
+            minReps: 8,
+            maxReps: 12,
+            targetRIR: 2,
+            priority: 2
+        )
+        let day = MesocycleDay(id: "d1", dayIndex: 0, title: "Upper", slots: [slotA, slotB])
+        let compressed = MesocycleEngine.compressForTimeBudget(day: day, availableMinutes: 30)
+        #expect(compressed.slots.count == 2)
+    }
+
+    @Test("Uses per-exercise rest for short-rest sets and keeps working sets monotonic across budgets")
+    func respectsShortRestsAndMonotonicVolume() {
+        let now = Date(timeIntervalSince1970: 1_760_000_000)
+        let shortRestRoutine = WorkoutRoutine(
+            name: "Short Rest",
+            exercises: [
+                WorkoutRoutineExercise(
+                    exerciseName: "Lateral Raise",
+                    defaultSets: 6,
+                    defaultReps: 12,
+                    restSeconds: 15
+                ),
+            ],
+            updatedAt: now
+        )
+        let tenMin = TimeBudgetedMVSPlanner.plan(from: shortRestRoutine, availableMinutes: 10)
+        #expect(tenMin.totalWorkingSets == 6)
+
+        let upper = Self.sampleUpperRoutine()
+        var previousSets = 0
+        for mins in 10 ... 120 {
+            let current = TimeBudgetedMVSPlanner.plan(from: upper, availableMinutes: mins)
+            #expect(current.totalWorkingSets >= previousSets)
+            previousSets = current.totalWorkingSets
+        }
+    }
 }

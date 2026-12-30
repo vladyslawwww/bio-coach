@@ -116,6 +116,7 @@ struct MainTabsView: View {
                 trainingStore: trainingStore,
                 fitNotes: fitNotes,
                 motivation: motivation,
+                preferredMVSMinutes: dailyRoutine.archive.config.preferredMVSMinutes,
                 onWorkoutSaved: { publishWidgetSnapshot() },
                 onOpenAnalytics: { analyticsSheetLens = .training },
                 onOpenMilestones: { showMilestones = true }

@@ -21,14 +21,6 @@ extension DailyRoutineEvaluator {
                 detailText: String(format: "%.1f kg logged", todayWeight.1)
             )
         }
-        if let cadenceResult = cadenceNotDueStatus(
-            item: item,
-            lastLoggedAt: weightReadings.map(\.0).max(),
-            referenceDate: input.referenceDate,
-            calendar: cal
-        ) {
-            return cadenceResult
-        }
         return EvaluatedRoutineItem(item: item, status: .due, detailText: "Log morning weight")
     }
 
@@ -50,14 +42,6 @@ extension DailyRoutineEvaluator {
                 status: .completedAuto,
                 detailText: "Measurements logged"
             )
-        }
-        if let cadenceResult = cadenceNotDueStatus(
-            item: item,
-            lastLoggedAt: tapeDates.max(),
-            referenceDate: input.referenceDate,
-            calendar: cal
-        ) {
-            return cadenceResult
         }
         return EvaluatedRoutineItem(
             item: item,

@@ -97,12 +97,26 @@ extension BioCoachAppToolExecutor {
         guard let baseRoutine = fitNotes.routines.first(where: {
             $0.name.lowercased() == query || $0.name.lowercased().contains(query)
         }) else { return errorOutcome(tool: "start_routine_today", message: "Routine not found") }
-        let mvsPlan = args["available_minutes"]?.intValue.map {
-            TimeBudgetedMVSPlanner.plan(from: baseRoutine, availableMinutes: $0)
+        let mvsPlan: TimeBudgetedMVSPlan?
+        if let rawBudget = args["available_minutes"], rawBudget != .null {
+            guard let minutes = rawBudget.intValue, (10 ... 120).contains(minutes) else {
+                return errorOutcome(
+                    tool: "start_routine_today",
+                    message: "available_minutes must be an integer between 10 and 120."
+                )
+            }
+            mvsPlan = TimeBudgetedMVSPlanner.plan(from: baseRoutine, availableMinutes: minutes)
+        } else {
+            mvsPlan = nil
         }
         let routine = mvsPlan?.routine ?? baseRoutine
         fitNotes.jumpToToday()
-        fitNotes.startRoutine(routine, on: fitNotes.selectedDate)
+        fitNotes.startRoutine(
+            routine,
+            on: fitNotes.selectedDate,
+            replaceExisting: mvsPlan != nil,
+            isMinimumViableSession: mvsPlan != nil
+        )
         var payload: [String: BYOKJSONValue] = ["ok": .bool(true), "loaded": .string(routine.name)]
         if let mvsPlan {
             payload["estimated_minutes"] = .number(Double(mvsPlan.estimatedMinutes))

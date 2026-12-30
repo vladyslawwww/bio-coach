@@ -214,4 +214,40 @@ struct DailyRoutineEvaluatorTests {
         let status = evalManual.items.first { $0.item.kind == .eveningCloseout }?.status
         #expect(status == .notDueYet(daysUntilDue: 6))
     }
+
+    @Test("Auto-completed caffeine honors multi-day cadence and same-day future workout stays due")
+    func autoCompletionCadenceForCaffeineAndSameDayFutureWorkout() throws {
+        let cal = Self.utcCalendar
+        let day1 = Date(timeIntervalSince1970: 1_775_030_400) // 2026-04-01 08:00 UTC
+        let day2Morning = Date(timeIntervalSince1970: 1_775_116_800) // 2026-04-02 08:00 UTC
+        let day2Evening = Date(timeIntervalSince1970: 1_775_152_800) // 2026-04-02 18:00 UTC
+        let config = try DailyRoutineConfig.standard.updatingItem(
+            id: RoutineItemKind.caffeineLog.rawValue,
+            cadenceDays: 7
+        )
+        let caffeine = try CaffeineIntakeLog(milligrams: 120, source: .espresso, loggedAt: day1)
+        let set = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [WorkoutSession(startedAt: day2Evening, durationMinutes: 40, sets: [set])],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(caffeineLogs: [caffeine]),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: day2Morning,
+            calendar: cal
+        )
+        let eval = DailyRoutineEvaluator.evaluate(
+            archive: DailyRoutineArchive(config: config),
+            input: input
+        )
+        let byKind = Dictionary(uniqueKeysWithValues: eval.items.map { ($0.item.kind, $0.status) })
+        #expect(byKind[.caffeineLog] == .notDueYet(daysUntilDue: 6))
+        #expect(byKind[.workoutOrMVS] == .due)
+    }
 }

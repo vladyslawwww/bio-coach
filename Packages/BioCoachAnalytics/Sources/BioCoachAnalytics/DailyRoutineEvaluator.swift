@@ -54,18 +54,28 @@ public enum DailyRoutineEvaluator {
                 detailText: "Skipped today · zero shame"
             )
         }
-        if let manualCadence = cadenceNotDueStatus(
-            item: item,
-            lastLoggedAt: latestManualCompletionDate(
+        if item.cadenceDays > 1 {
+            let latestAuto = latestAutoCompletionDate(
+                for: item,
+                before: context.dayID,
+                input: context.input,
+                thresholds: context.thresholds
+            )
+            let latestManual = latestManualCompletionDate(
                 itemID: item.id,
                 before: context.dayID,
                 overrides: context.dayOverrides,
                 calendar: context.input.calendar
-            ),
-            referenceDate: context.input.referenceDate,
-            calendar: context.input.calendar
-        ) {
-            return manualCadence
+            )
+            let lastLoggedAt = [latestAuto, latestManual].compactMap(\.self).max()
+            if let cadence = cadenceNotDueStatus(
+                item: item,
+                lastLoggedAt: lastLoggedAt,
+                referenceDate: context.input.referenceDate,
+                calendar: context.input.calendar
+            ) {
+                return cadence
+            }
         }
         return detected
     }
@@ -126,6 +136,17 @@ public enum DailyRoutineEvaluator {
         return calendar.date(from: comps) ?? date
     }
 
+    static func dayDate(for dayID: String, calendar: Calendar) -> Date? {
+        let parts = dayID.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        var comps = DateComponents()
+        comps.year = parts[0]
+        comps.month = parts[1]
+        comps.day = parts[2]
+        comps.hour = 12
+        return calendar.date(from: comps)
+    }
+
     private static func latestManualCompletionDate(
         itemID: String,
         before todayID: String,
@@ -136,14 +157,6 @@ public enum DailyRoutineEvaluator {
             .filter { $0.dayID < todayID && $0.completedItemIDs.contains(itemID) }
             .map(\.dayID)
             .max()
-        guard let latestDayID else { return nil }
-        let parts = latestDayID.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
-        var comps = DateComponents()
-        comps.year = parts[0]
-        comps.month = parts[1]
-        comps.day = parts[2]
-        comps.hour = 12
-        return calendar.date(from: comps)
+        return latestDayID.flatMap { dayDate(for: $0, calendar: calendar) }
     }
 }

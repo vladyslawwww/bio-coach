@@ -36,7 +36,7 @@ public extension TrainingSessionCoordinator {
                     startedAt: date,
                     durationMinutes: 15,
                     sets: [newSet],
-                    isMinimumViableSession: false,
+                    isMinimumViableSession: input.isMinimumViableSession,
                     isGymVisit: true,
                     venueID: state.venuePreferences.defaultVenueID,
                     source: .manualEntry

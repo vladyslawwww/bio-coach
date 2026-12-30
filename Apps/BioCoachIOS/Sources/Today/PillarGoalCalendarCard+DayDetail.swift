@@ -51,4 +51,26 @@ extension PillarGoalCalendarCard {
         }
         .frame(width: 28, height: 28)
     }
+
+    @ViewBuilder
+    func singlePillarGlyph(for day: PillarCalendarDay, pillar: PillarKind) -> some View {
+        let status = day.detail(for: pillar)?.status ?? .open
+        let tint = BioPillar(kind: pillar).color
+        switch status {
+        case .met:
+            Image(systemName: pillar == .strength ? "dumbbell.fill" : "heart.fill")
+                .font(.system(size: 8.5, weight: .bold))
+                .foregroundStyle(tint)
+        case .partial:
+            Image(systemName: "heart")
+                .font(.system(size: 8.5, weight: .semibold))
+                .foregroundStyle(tint.opacity(0.75))
+        case .protected:
+            Image(systemName: "shield.fill")
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(tint.opacity(0.75))
+        case .open:
+            Circle().fill(Color.secondary.opacity(0.16)).frame(width: 4, height: 4)
+        }
+    }
 }

@@ -8,7 +8,7 @@ extension PillarGoalCalendarCard {
             Divider().padding(.vertical, 2)
             HStack {
                 Text(formattedDayHeader(day.date)).font(.subheadline.weight(.semibold))
-                if day.overallStatus == .met {
+                if day.metCount == day.pillars.count {
                     Image(systemName: "heart.fill").font(.caption).foregroundStyle(BioColor.longevity)
                 }
                 Spacer()
@@ -104,6 +104,9 @@ extension PillarGoalCalendarCard {
     func dayAccessibilityValue(_ day: PillarCalendarDay) -> String {
         if let focusedPillar, let detail = day.detail(for: focusedPillar) {
             return "\(focusedPillar.title): \(detail.status.label)"
+        }
+        if day.protectedCount > 0 {
+            return "\(day.metCount) of 5 pillars met, \(day.protectedCount) protected"
         }
         return "\(day.metCount) of 5 pillars met"
     }

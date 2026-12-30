@@ -7,6 +7,7 @@ struct FitNotesTrainView: View {
     @ObservedObject var trainingStore: TrainingSessionStore
     @ObservedObject var fitNotes: FitNotesWorkoutStore
     let motivation: DailyMotivationSnapshot
+    let preferredMVSMinutes: Int
     let onWorkoutSaved: () -> Void
     let onOpenAnalytics: () -> Void
     let onOpenMilestones: () -> Void
@@ -67,6 +68,7 @@ struct FitNotesTrainView: View {
             .modifier(FitNotesSheetsModifier(
                 fitNotes: fitNotes,
                 trainingStore: trainingStore,
+                defaultMVSMinutes: preferredMVSMinutes,
                 showAddExercise: $showAddExercise,
                 showRoutines: $showRoutines,
                 showSaveRoutineAlert: $showSaveRoutineAlert,

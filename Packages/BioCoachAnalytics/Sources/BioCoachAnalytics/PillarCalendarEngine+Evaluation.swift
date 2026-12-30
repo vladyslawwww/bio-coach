@@ -10,11 +10,14 @@ extension PillarCalendarEngine {
         let goal = goalLabel(for: .physique, thresholds: thresholds)
         let nutrition = index.snapshotsByDayID[dayID]?.nutrition
         let hasBody = index.bodyDays.contains(dayID)
-        if let nutrition, nutrition.proteinGrams > 0 {
-            let targetProtein = max(1, nutrition.targetProteinGrams)
-            let ratio = nutrition.proteinGrams / targetProtein
-            let grams = Int(nutrition.proteinGrams.rounded())
-            let target = Int(targetProtein.rounded())
+        if let nutrition, nutrition.proteinGrams.isFinite, nutrition.proteinGrams > 0 {
+            let safeTarget = nutrition.targetProteinGrams.isFinite
+                ? max(1, nutrition.targetProteinGrams)
+                : 1
+            let rawRatio = nutrition.proteinGrams / safeTarget
+            let ratio = rawRatio.isFinite ? max(0, rawRatio) : 0
+            let grams = safeRoundedInt(nutrition.proteinGrams)
+            let target = safeRoundedInt(safeTarget)
             let status: PillarGoalStatus = ratio >= thresholds.proteinTargetRatio
                 ? .met
                 : (ratio >= 0.5 ? .partial : .open)
@@ -43,7 +46,8 @@ extension PillarCalendarEngine {
     ) -> PillarDayDetail {
         let snap = index.snapshotsByDayID[dayID]
         let steps = snap?.measuredSteps ?? 0
-        let sleepHours = snap?.sleep?.durationHours
+        let rawSleep = snap?.sleep?.durationHours
+        let sleepHours = rawSleep.flatMap { $0.isFinite ? $0 : nil }
         let goal = sleepHours == nil
             ? "\(thresholds.dailyStepGoal) steps"
             : goalLabel(for: .longevity, thresholds: thresholds)
@@ -77,9 +81,15 @@ extension PillarCalendarEngine {
             parts.append(String(format: "%.1fh sleep", sleepHours))
         }
         if parts.isEmpty, waterRatio > 0 {
-            parts.append("\(Int((waterRatio * 100).rounded()))% water")
+            parts.append("\(safeRoundedInt(waterRatio * 100, maxValue: 1000))% water")
         }
         return parts.isEmpty ? "No steps or sleep" : parts.joined(separator: " · ")
+    }
+
+    private static func safeRoundedInt(_ value: Double, maxValue: Int = 100_000) -> Int {
+        guard value.isFinite else { return 0 }
+        let clamped = min(max(value, 0), Double(maxValue))
+        return Int(clamped.rounded())
     }
 
     static func evaluateStrength(

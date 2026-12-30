@@ -12,6 +12,8 @@ public protocol DailyRoutineRepositoryProtocol: Sendable {
         ifCurrent expected: DailyRoutineConfig
     ) async throws -> Bool
     @discardableResult
+    func revertConfigPatch(_ patch: DailyRoutineConfigPatch) async throws -> Bool
+    @discardableResult
     func markCompleted(itemID: String, dayID: String) async throws -> DailyRoutineArchive
     @discardableResult
     func markSkipped(itemID: String, dayID: String) async throws -> DailyRoutineArchive
@@ -75,6 +77,16 @@ public actor DailyRoutineRepository: DailyRoutineRepositoryProtocol {
     }
 
     @discardableResult
+    public func revertConfigPatch(_ patch: DailyRoutineConfigPatch) throws -> Bool {
+        try withFileLock {
+            let current = try readUnlocked()
+            guard let reverted = patch.reverting(from: current.config) else { return false }
+            try persistUnlocked(DailyRoutineArchive(config: reverted, dayOverrides: current.dayOverrides))
+            return true
+        }
+    }
+
+    @discardableResult
     public func markCompleted(itemID: String, dayID: String) throws -> DailyRoutineArchive {
         try mutateOverride(dayID: dayID) { Self.applyState(.completed, itemID: itemID, to: $0) }
     }
@@ -130,7 +142,7 @@ public actor DailyRoutineRepository: DailyRoutineRepositoryProtocol {
 
     private func withFileLock<T>(_ body: () throws -> T) throws -> T {
         guard let file else { return try body() }
-        let fileLock = DailyRoutineFileLockRegistry.shared.lock(for: file)
+        let fileLock = CanonicalFileLockRegistry.shared.lock(for: file)
         fileLock.lock()
         defer { fileLock.unlock() }
         return try body()

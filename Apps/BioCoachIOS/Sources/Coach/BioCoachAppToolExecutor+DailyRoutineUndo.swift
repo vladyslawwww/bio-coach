@@ -23,6 +23,7 @@ extension BioCoachAppToolExecutor {
         guard
             parts.count == 3,
             parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+            parts.allSatisfy({ $0.unicodeScalars.allSatisfy { $0.value >= 48 && $0.value <= 57 } }),
             let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2])
         else { return nil }
         var comps = DateComponents()
@@ -45,8 +46,8 @@ extension BioCoachAppToolExecutor {
     }
 
     private func undoRestoreDailyRoutineConfig(base64: String) async -> Bool {
-        guard let snap: RoutineConfigUndo = decodeUndoPayload(base64: base64) else { return false }
-        let ok = await dailyRoutine.replaceConfig(snap.previous, ifCurrent: snap.applied)
+        guard let patch: DailyRoutineConfigPatch = decodeUndoPayload(base64: base64) else { return false }
+        let ok = await dailyRoutine.revertConfigPatch(patch)
         if ok {
             onDataChanged()
         }
@@ -65,5 +66,37 @@ extension BioCoachAppToolExecutor {
             onDataChanged()
         }
         return ok
+    }
+
+    func optionalInt(_ key: String, in args: [String: BYOKJSONValue]) throws -> Int? {
+        guard let raw = args[key], raw != .null else { return nil }
+        guard let value = raw.intValue else {
+            throw DomainValidationError.outOfRange(field: key, value: 0, min: 0, max: 0)
+        }
+        return value
+    }
+
+    func optionalDouble(_ key: String, in args: [String: BYOKJSONValue]) throws -> Double? {
+        guard let raw = args[key], raw != .null else { return nil }
+        guard let value = raw.doubleValue, value.isFinite else {
+            throw DomainValidationError.outOfRange(field: key, value: 0, min: 0, max: 0)
+        }
+        return value
+    }
+
+    func optionalBool(_ key: String, in args: [String: BYOKJSONValue]) throws -> Bool? {
+        guard let raw = args[key], raw != .null else { return nil }
+        guard let value = raw.boolValue else {
+            throw DomainValidationError.outOfRange(field: key, value: 0, min: 0, max: 1)
+        }
+        return value
+    }
+
+    func optionalSlot(_ key: String, in args: [String: BYOKJSONValue]) throws -> RoutineSlot? {
+        guard let raw = args[key], raw != .null else { return nil }
+        guard let text = raw.stringValue, let slot = RoutineSlot(rawValue: text) else {
+            throw DomainValidationError.outOfRange(field: key, value: 0, min: 0, max: 2)
+        }
+        return slot
     }
 }

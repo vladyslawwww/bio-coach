@@ -9,6 +9,7 @@ public struct DirectSetInput: Equatable, Sendable {
     public let perceivedTension: Int
     public let isWarmup: Bool
     public let note: String?
+    public let isMinimumViableSession: Bool
 
     public init(
         exerciseName: String,
@@ -19,7 +20,8 @@ public struct DirectSetInput: Equatable, Sendable {
         mindMuscleConnection: Int = 4,
         perceivedTension: Int = 4,
         isWarmup: Bool = false,
-        note: String? = nil
+        note: String? = nil,
+        isMinimumViableSession: Bool = false
     ) {
         self.exerciseName = exerciseName
         self.exerciseID = exerciseID
@@ -30,5 +32,6 @@ public struct DirectSetInput: Equatable, Sendable {
         self.perceivedTension = perceivedTension
         self.isWarmup = isWarmup
         self.note = note
+        self.isMinimumViableSession = isMinimumViableSession
     }
 }

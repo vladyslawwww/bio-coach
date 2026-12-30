@@ -8,22 +8,18 @@ extension WellnessRoutineStore {
         at date: Date = Date(),
         calendar: Calendar = .current
     ) async -> [SupplementIntakeLog]? {
-        let takenIDs = todayTakenSupplementIDs(on: date, calendar: calendar)
-        let due = snapshot.allSupplements.filter {
-            slots.contains($0.timingSlot) && !takenIDs.contains($0.id)
-        }
-        guard !due.isEmpty else {
-            status = "All supplements in this window are already taken today."
-            return []
-        }
-        var created: [SupplementIntakeLog] = []
         do {
-            for item in due {
-                let log = try await repository.logScheduledSupplement(id: item.id, at: date)
-                created.append(log)
-            }
+            let created = try await repository.logDueSupplements(
+                for: slots,
+                on: date,
+                calendar: calendar
+            )
             await refresh()
-            status = "Logged \(created.count) supplement\(created.count == 1 ? "" : "s")."
+            if created.isEmpty {
+                status = "All supplements in this window are already taken today."
+            } else {
+                status = "Logged \(created.count) supplement\(created.count == 1 ? "" : "s")."
+            }
             return created
         } catch {
             await refresh()

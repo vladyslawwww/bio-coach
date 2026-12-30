@@ -127,9 +127,21 @@ public extension WellnessRoutineRepository {
     }
 
     func logAllDueSupplements(on date: Date, calendar: Calendar) throws -> [SupplementIntakeLog] {
+        try logDueSupplements(
+            for: Set(SupplementTimingSlot.allCases),
+            on: date,
+            calendar: calendar
+        )
+    }
+
+    func logDueSupplements(
+        for slots: Set<SupplementTimingSlot>,
+        on date: Date,
+        calendar: Calendar
+    ) throws -> [SupplementIntakeLog] {
         try withFileLock {
             let current = try read()
-            let stack = current.allSupplements
+            let stack = current.allSupplements.filter { slots.contains($0.timingSlot) }
             guard !stack.isEmpty else { return [] }
             let takenIDs = Set(current.supplementLogs.compactMap { log -> UUID? in
                 calendar.isDate(log.loggedAt, inSameDayAs: date) ? log.scheduleID : nil

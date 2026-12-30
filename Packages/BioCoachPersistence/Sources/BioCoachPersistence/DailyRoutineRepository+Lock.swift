@@ -8,28 +8,6 @@ public enum RoutineOverrideState: String, Codable, Equatable, Sendable {
     case open
 }
 
-/// Process-wide per-file lock serializing read-modify-write transactions across actor instances.
-final class DailyRoutineFileLockRegistry:
-    // SAFETY: Mutable lock dictionary is synchronized by registryLock.
-    @unchecked Sendable
-{
-    static let shared = DailyRoutineFileLockRegistry()
-    private let registryLock = NSLock()
-    private var locks: [String: NSRecursiveLock] = [:]
-
-    func lock(for file: URL) -> NSRecursiveLock {
-        let key = file.standardizedFileURL.resolvingSymlinksInPath().path
-        registryLock.lock()
-        defer { registryLock.unlock() }
-        if let existing = locks[key] {
-            return existing
-        }
-        let created = NSRecursiveLock()
-        locks[key] = created
-        return created
-    }
-}
-
 extension DailyRoutineRepository {
     static func currentState(
         itemID: String,

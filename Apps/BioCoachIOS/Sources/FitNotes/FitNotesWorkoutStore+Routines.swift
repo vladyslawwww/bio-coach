@@ -15,9 +15,24 @@ extension FitNotesWorkoutStore {
         queuedByDay[key] = current
     }
 
-    func startRoutine(_ routine: WorkoutRoutine, on date: Date) {
-        for item in routine.exercises {
-            queueExercise(item, on: date)
+    func startRoutine(
+        _ routine: WorkoutRoutine,
+        on date: Date,
+        replaceExisting: Bool = false,
+        isMinimumViableSession: Bool = false
+    ) {
+        let key = dayKey(for: date)
+        if replaceExisting || isMinimumViableSession {
+            queuedByDay[key] = routine.exercises
+        } else {
+            for item in routine.exercises {
+                queueExercise(item, on: date)
+            }
+        }
+        if isMinimumViableSession {
+            mvsDays.insert(key)
+        } else {
+            mvsDays.remove(key)
         }
         statusNotice = "Loaded \(routine.name) (\(routine.exercises.count) exercises)"
     }

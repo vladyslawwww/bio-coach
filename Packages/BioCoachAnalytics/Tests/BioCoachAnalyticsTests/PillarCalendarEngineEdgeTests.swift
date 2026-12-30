@@ -1,0 +1,119 @@
+import BioCoachAnalytics
+import BioCoachDomain
+import Foundation
+import Testing
+
+@Suite("PillarCalendarEngine edge cases")
+struct PillarCalendarEngineEdgeTests {
+    private static func utcCalendar() -> Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return cal
+    }
+
+    @Test("Handles extreme nutrition values without trapping and ignores same-day future workouts")
+    func extremeNutritionAndSameDayFutureWorkout() throws {
+        let cal = Self.utcCalendar()
+        let morning = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 10, hour: 8)))
+        let evening = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 10, hour: 18)))
+        let set = try ExerciseSetLog(
+            exerciseName: "Deadlift",
+            loadKg: 140,
+            reps: 5,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let extremeSnap = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: morning, calendar: cal),
+            day: morning,
+            steps: 8000,
+            activeEnergyKcal: 400,
+            sleep: SleepRecord(durationHours: 7.5, bedtimeHour24: 22.5),
+            nutrition: DailyNutrition(
+                caloriesKcal: 2200,
+                proteinGrams: 1e30,
+                carbsGrams: 200,
+                fatGrams: 60,
+                targetCaloriesKcal: 2300,
+                targetProteinGrams: 1e30
+            ),
+            mood: MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 2)
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [WorkoutSession(startedAt: evening, durationMinutes: 45, sets: [set])],
+            healthSnapshots: [extremeSnap],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: morning,
+            calendar: cal
+        )
+        let day = PillarCalendarEngine.range(from: morning, to: morning, input: input)[0]
+        #expect(day.detail(for: .physique)?.status == .met)
+        #expect(day.detail(for: .physique)?.progress.isFinite == true)
+        #expect(day.detail(for: .strength)?.status == .open)
+    }
+
+    @Test("Half of daily step goal satisfies the steps consistency habit at the exact boundary")
+    func halfDailyStepGoalBoundary() throws {
+        let cal = Self.utcCalendar()
+        let dayDate = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 12, hour: 12)))
+        let halfStepSnap = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: dayDate, calendar: cal),
+            day: dayDate,
+            steps: 4000,
+            activeEnergyKcal: 200
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [halfStepSnap],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: dayDate,
+            calendar: cal
+        )
+        let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
+        #expect(day.habitHits["steps"] == true)
+    }
+
+    @Test("Training 3D bars normalize heights by dividing by the maximum working set count")
+    func trainingBarsNormalizeHeightsWithinUnitRange() throws {
+        let cal = Self.utcCalendar()
+        let now = Date(timeIntervalSince1970: 1_735_600_000)
+        let chestSet = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4,
+            muscleGroup: .chest
+        )
+        let backSet = try ExerciseSetLog(
+            exerciseName: "Barbell Row",
+            loadKg: 70,
+            reps: 10,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4,
+            muscleGroup: .upperBack
+        )
+        let session = WorkoutSession(
+            startedAt: now,
+            durationMinutes: 45,
+            sets: [chestSet, chestSet, chestSet, chestSet, backSet, backSet]
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [session],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: now,
+            calendar: cal
+        )
+        let report = HistoricalAnalytics3DEngine.buildReport(lens: .training, range: .week, input: input)
+        #expect(report.bars.count == 2)
+        #expect(report.bars.allSatisfy { $0.normalizedHeight > 0 && $0.normalizedHeight <= 1.0 })
+        #expect(report.bars.contains { abs($0.normalizedHeight - 0.5) < 0.001 })
+    }
+}

@@ -137,6 +137,42 @@ struct DirectWorkoutLoggingTests {
         #expect(stored[0].sets.count == 3)
         #expect(stored[0].sets.map(\.loadKg) == [80, 82.5, 85])
     }
+
+    @Test("Marks new direct-logged session as MVS when DirectSetInput specifies isMinimumViableSession")
+    func directLogPreservesMinimumViableSessionFlag() async throws {
+        let repo = InMemoryWorkoutSessionRepository()
+        let coordinator = TrainingSessionCoordinator(repository: repo, now: { dayOne })
+        await coordinator.loadHistory()
+
+        let logged = try await coordinator.logDirectSet(
+            DirectSetInput(
+                exerciseName: "Bench Press",
+                loadKg: 80,
+                reps: 8,
+                isMinimumViableSession: true
+            ),
+            on: dayOne,
+            calendar: utc
+        )
+        #expect(logged.session.isMinimumViableSession)
+        #expect(coordinator.state.history[0].isMinimumViableSession)
+
+        // Logging an MVS set after an earlier regular session on the same day creates a separate MVS session.
+        let dayTwo = dayOne.addingTimeInterval(86400)
+        let regular = try await coordinator.logDirectSet(
+            DirectSetInput(exerciseName: "Squat", loadKg: 100, reps: 5, isMinimumViableSession: false),
+            on: dayTwo,
+            calendar: utc
+        )
+        let laterMVS = try await coordinator.logDirectSet(
+            DirectSetInput(exerciseName: "Row", loadKg: 70, reps: 10, isMinimumViableSession: true),
+            on: dayTwo.addingTimeInterval(3600),
+            calendar: utc
+        )
+        #expect(!regular.session.isMinimumViableSession)
+        #expect(laterMVS.session.isMinimumViableSession)
+        #expect(regular.session.id != laterMVS.session.id)
+    }
 }
 
 private actor SuspendedUpsertWorkoutRepository: WorkoutSessionRepositoryProtocol {

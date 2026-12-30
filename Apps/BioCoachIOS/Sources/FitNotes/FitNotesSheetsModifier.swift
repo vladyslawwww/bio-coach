@@ -5,6 +5,7 @@ import SwiftUI
 struct FitNotesSheetsModifier: ViewModifier {
     @ObservedObject var fitNotes: FitNotesWorkoutStore
     @ObservedObject var trainingStore: TrainingSessionStore
+    let defaultMVSMinutes: Int
     @Binding var showAddExercise: Bool
     @Binding var showRoutines: Bool
     @Binding var showSaveRoutineAlert: Bool
@@ -18,8 +19,16 @@ struct FitNotesSheetsModifier: ViewModifier {
                 FitNotesAddExerciseSheet(history: trainingStore.state.history, onSelect: handleSelection)
             }
             .sheet(isPresented: $showRoutines) {
-                FitNotesRoutinesSheet(fitNotes: fitNotes) { routine in
-                    fitNotes.startRoutine(routine, on: fitNotes.selectedDate)
+                FitNotesRoutinesSheet(
+                    fitNotes: fitNotes,
+                    defaultMVSMinutes: defaultMVSMinutes
+                ) { routine, isMVS in
+                    fitNotes.startRoutine(
+                        routine,
+                        on: fitNotes.selectedDate,
+                        replaceExisting: isMVS,
+                        isMinimumViableSession: isMVS
+                    )
                 }
             }
             .sheet(item: $activeExercise) { item in

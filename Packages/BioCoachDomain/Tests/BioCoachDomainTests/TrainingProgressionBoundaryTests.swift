@@ -167,7 +167,9 @@ struct TrainingProgressionBoundaryTests {
             feedback: TrainingRecoveryFeedback(soreness: 4, energy: 4)
         )
         #expect(benchRecovery.target.sets == 1)
+        #expect(benchRecovery.explanation.contains("hold at 1 set"))
         #expect(squatRecovery.target.sets == 2)
+        #expect(squatRecovery.explanation.contains("drop to 2 set(s)"))
     }
 
     @Test("AC-3: MVS caps volume at two sets on every path")

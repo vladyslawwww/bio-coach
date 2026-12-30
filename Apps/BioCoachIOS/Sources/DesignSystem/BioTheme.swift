@@ -1,4 +1,17 @@
+import BioCoachDomain
 import SwiftUI
+
+extension BioPillar {
+    init(kind: PillarKind) {
+        switch kind {
+        case .physique: self = .physique
+        case .longevity: self = .longevity
+        case .strength: self = .strength
+        case .consistency: self = .consistency
+        case .readiness: self = .readiness
+        }
+    }
+}
 
 enum BioColor {
     static let canvasPrimary = Color("CanvasPrimary")

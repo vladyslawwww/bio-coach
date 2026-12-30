@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "BioCoachIOS",
   "launchFlag": "--biocoach-scenario",
-  "description": "ADR-0012 Faster-Than-a-Prompt 3-tab feature map: Train (FitNotes-grade workout log), Coach (BYOK-only AI chat harness with memory and full read/write tools), and Health (minimal 1-tap glance and check-in).",
+  "description": "ADR-0012 Faster-Than-a-Prompt 4-tab feature map: Today (blunt time-of-day routines, zero-shame streaks, and 5-pillar goal calendar), Train (FitNotes-grade workout log), Coach (BYOK-only AI chat harness with memory and full read/write tools), and Health (minimal 1-tap glance and check-in).",
   "requiredBaselineStates": [
     "empty",
     "populated",
@@ -10,6 +10,170 @@
     "error"
   ],
   "screens": [
+    {
+      "id": "today",
+      "name": "Today",
+      "featureDoc": ".agents/skills/verify-app/references/features/dashboard.md",
+      "accessibilityIDs": [
+        "biocoach.today.statusBanner",
+        "biocoach.today.slotPicker",
+        "biocoach.today.routineSettingsButton",
+        "biocoach.today.milestonesButton",
+        "biocoach.today.analyticsButton",
+        "biocoach.today.primaryRoutineAction",
+        "biocoach.today.streakCard",
+        "biocoach.today.calendarModeToggle",
+        "biocoach.today.calendarPrevMonth",
+        "biocoach.today.calendarNextMonth",
+        "biocoach.today.routineSettingsDone"
+      ],
+      "interactiveIDs": [
+        "biocoach.today.slotPicker",
+        "biocoach.today.routineSettingsButton",
+        "biocoach.today.milestonesButton",
+        "biocoach.today.analyticsButton",
+        "biocoach.today.primaryRoutineAction",
+        "biocoach.today.streakCard",
+        "biocoach.today.calendarModeToggle",
+        "biocoach.today.calendarPrevMonth",
+        "biocoach.today.calendarNextMonth",
+        "biocoach.today.routineSettingsDone"
+      ],
+      "states": [
+        {
+          "id": "empty",
+          "scenario": "todayEmpty",
+          "expectation": "Blunt time-of-day routine card, zero-shame streaks card, and monthly 5-pillar goal calendar.",
+          "expectedVisible": [
+            "biocoach.today.slotPicker",
+            "biocoach.today.routineSettingsButton",
+            "biocoach.today.milestonesButton",
+            "biocoach.today.analyticsButton",
+            "biocoach.today.primaryRoutineAction",
+            "biocoach.today.streakCard",
+            "biocoach.today.calendarModeToggle",
+            "biocoach.today.calendarPrevMonth",
+            "biocoach.today.calendarNextMonth"
+          ]
+        },
+        {
+          "id": "populated",
+          "scenario": "todayPopulated",
+          "expectation": "Routine completions detected automatically, active weekly streaks, and monthly pillar calendar with heart badges and rings.",
+          "expectedVisible": [
+            "biocoach.today.slotPicker",
+            "biocoach.today.routineSettingsButton",
+            "biocoach.today.milestonesButton",
+            "biocoach.today.analyticsButton",
+            "biocoach.today.primaryRoutineAction",
+            "biocoach.today.streakCard",
+            "biocoach.today.calendarModeToggle",
+            "biocoach.today.calendarPrevMonth",
+            "biocoach.today.calendarNextMonth"
+          ]
+        },
+        {
+          "id": "weekView",
+          "expectation": "Compact 7-day pillar calendar strip with selected day goal vs actual breakdown.",
+          "expectedVisible": [
+            "biocoach.today.slotPicker",
+            "biocoach.today.routineSettingsButton",
+            "biocoach.today.milestonesButton",
+            "biocoach.today.analyticsButton",
+            "biocoach.today.primaryRoutineAction",
+            "biocoach.today.streakCard",
+            "biocoach.today.calendarModeToggle"
+          ]
+        },
+        {
+          "id": "schedule",
+          "expectation": "Offline routine schedule sheet with slot hours, biweekly measurement cadence, and pillar targets.",
+          "expectedVisible": [
+            "biocoach.today.routineSettingsDone"
+          ]
+        },
+        {
+          "id": "offline",
+          "scenario": "todayOffline",
+          "expectation": "Offline notice displayed while daily routines, skips, and pillar calendar work on device.",
+          "expectedVisible": [
+            "biocoach.today.statusBanner",
+            "biocoach.today.slotPicker",
+            "biocoach.today.routineSettingsButton",
+            "biocoach.today.milestonesButton",
+            "biocoach.today.analyticsButton",
+            "biocoach.today.primaryRoutineAction",
+            "biocoach.today.streakCard",
+            "biocoach.today.calendarModeToggle",
+            "biocoach.today.calendarPrevMonth",
+            "biocoach.today.calendarNextMonth"
+          ]
+        },
+        {
+          "id": "error",
+          "scenario": "todayError",
+          "expectation": "Sync error banner displayed while local routines and pillar calendar stay safe.",
+          "expectedVisible": [
+            "biocoach.today.statusBanner",
+            "biocoach.today.slotPicker",
+            "biocoach.today.routineSettingsButton",
+            "biocoach.today.milestonesButton",
+            "biocoach.today.analyticsButton",
+            "biocoach.today.primaryRoutineAction",
+            "biocoach.today.streakCard",
+            "biocoach.today.calendarModeToggle",
+            "biocoach.today.calendarPrevMonth",
+            "biocoach.today.calendarNextMonth"
+          ]
+        }
+      ],
+      "transitions": [
+        { "id": "today-switch-slot", "from": "empty", "to": "empty", "action": "tap:biocoach.today.slotPicker" },
+        { "id": "today-open-schedule", "from": "empty", "to": "schedule", "action": "tap:biocoach.today.routineSettingsButton" },
+        { "id": "today-open-milestones", "from": "empty", "to": "empty", "action": "tap:biocoach.today.milestonesButton" },
+        { "id": "today-open-analytics", "from": "empty", "to": "empty", "action": "tap:biocoach.today.analyticsButton" },
+        { "id": "today-primary-action", "from": "empty", "to": "populated", "action": "tap:biocoach.today.primaryRoutineAction" },
+        { "id": "today-open-streaks", "from": "empty", "to": "empty", "action": "tap:biocoach.today.streakCard" },
+        { "id": "today-toggle-week", "from": "empty", "to": "weekView", "action": "tap:biocoach.today.calendarModeToggle" },
+        { "id": "today-prev-month", "from": "empty", "to": "empty", "action": "tap:biocoach.today.calendarPrevMonth", "isReverseState": true },
+        { "id": "today-next-month", "from": "empty", "to": "empty", "action": "tap:biocoach.today.calendarNextMonth" },
+        { "id": "today-pop-slot", "from": "populated", "to": "populated", "action": "tap:biocoach.today.slotPicker" },
+        { "id": "today-pop-schedule", "from": "populated", "to": "schedule", "action": "tap:biocoach.today.routineSettingsButton" },
+        { "id": "today-pop-milestones", "from": "populated", "to": "populated", "action": "tap:biocoach.today.milestonesButton" },
+        { "id": "today-pop-analytics", "from": "populated", "to": "populated", "action": "tap:biocoach.today.analyticsButton" },
+        { "id": "today-pop-primary", "from": "populated", "to": "populated", "action": "tap:biocoach.today.primaryRoutineAction" },
+        { "id": "today-pop-streaks", "from": "populated", "to": "populated", "action": "tap:biocoach.today.streakCard" },
+        { "id": "today-pop-week", "from": "populated", "to": "weekView", "action": "tap:biocoach.today.calendarModeToggle" },
+        { "id": "today-pop-prev-month", "from": "populated", "to": "populated", "action": "tap:biocoach.today.calendarPrevMonth", "isReverseState": true },
+        { "id": "today-pop-next-month", "from": "populated", "to": "populated", "action": "tap:biocoach.today.calendarNextMonth" },
+        { "id": "today-week-slot", "from": "weekView", "to": "weekView", "action": "tap:biocoach.today.slotPicker" },
+        { "id": "today-week-schedule", "from": "weekView", "to": "schedule", "action": "tap:biocoach.today.routineSettingsButton" },
+        { "id": "today-week-milestones", "from": "weekView", "to": "weekView", "action": "tap:biocoach.today.milestonesButton" },
+        { "id": "today-week-analytics", "from": "weekView", "to": "weekView", "action": "tap:biocoach.today.analyticsButton" },
+        { "id": "today-week-primary", "from": "weekView", "to": "weekView", "action": "tap:biocoach.today.primaryRoutineAction" },
+        { "id": "today-week-streaks", "from": "weekView", "to": "weekView", "action": "tap:biocoach.today.streakCard" },
+        { "id": "today-week-to-month", "from": "weekView", "to": "empty", "action": "tap:biocoach.today.calendarModeToggle", "isReverseState": true },
+        { "id": "today-close-schedule", "from": "schedule", "to": "empty", "action": "tap:biocoach.today.routineSettingsDone", "isReverseState": true },
+        { "id": "today-offline-slot", "from": "offline", "to": "offline", "action": "tap:biocoach.today.slotPicker" },
+        { "id": "today-offline-schedule", "from": "offline", "to": "schedule", "action": "tap:biocoach.today.routineSettingsButton" },
+        { "id": "today-offline-milestones", "from": "offline", "to": "offline", "action": "tap:biocoach.today.milestonesButton" },
+        { "id": "today-offline-analytics", "from": "offline", "to": "offline", "action": "tap:biocoach.today.analyticsButton" },
+        { "id": "today-offline-primary", "from": "offline", "to": "populated", "action": "tap:biocoach.today.primaryRoutineAction" },
+        { "id": "today-offline-streaks", "from": "offline", "to": "offline", "action": "tap:biocoach.today.streakCard" },
+        { "id": "today-offline-week", "from": "offline", "to": "weekView", "action": "tap:biocoach.today.calendarModeToggle" },
+        { "id": "today-offline-prev", "from": "offline", "to": "offline", "action": "tap:biocoach.today.calendarPrevMonth" },
+        { "id": "today-offline-next", "from": "offline", "to": "offline", "action": "tap:biocoach.today.calendarNextMonth" },
+        { "id": "today-error-slot", "from": "error", "to": "error", "action": "tap:biocoach.today.slotPicker" },
+        { "id": "today-error-schedule", "from": "error", "to": "schedule", "action": "tap:biocoach.today.routineSettingsButton" },
+        { "id": "today-error-milestones", "from": "error", "to": "error", "action": "tap:biocoach.today.milestonesButton" },
+        { "id": "today-error-analytics", "from": "error", "to": "error", "action": "tap:biocoach.today.analyticsButton" },
+        { "id": "today-error-primary", "from": "error", "to": "populated", "action": "tap:biocoach.today.primaryRoutineAction" },
+        { "id": "today-error-streaks", "from": "error", "to": "error", "action": "tap:biocoach.today.streakCard" },
+        { "id": "today-error-week", "from": "error", "to": "weekView", "action": "tap:biocoach.today.calendarModeToggle" },
+        { "id": "today-error-prev", "from": "error", "to": "error", "action": "tap:biocoach.today.calendarPrevMonth" },
+        { "id": "today-error-next", "from": "error", "to": "error", "action": "tap:biocoach.today.calendarNextMonth" }
+      ]
+    },
     {
       "id": "train",
       "name": "Train",

@@ -31,6 +31,7 @@ extension MainTabsView {
         await health.loadOnAppear()
         await wellness.refresh()
         await measurements.refresh()
+        await dailyRoutine.refresh()
         publishWidgetSnapshot()
     }
 

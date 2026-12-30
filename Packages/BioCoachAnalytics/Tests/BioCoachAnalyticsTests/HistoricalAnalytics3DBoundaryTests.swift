@@ -295,3 +295,50 @@ func nutritionCutoffAndZeroProteinKPI() throws {
     #expect(report.kpis.first(where: { $0.title == "Avg Protein" })?.value == "160 g")
     #expect(report.summaryInsight == "Tracked 0 hydration days and 2 total intake days in 7D.")
 }
+
+@Test("Exact start of tomorrow is excluded from historical analytics window and zero delta reads higher")
+func excludesExactStartOfTomorrowAndFormatsZeroChange() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+    let now = Date(timeIntervalSince1970: 1_735_600_000)
+    let startOfToday = calendar.startOfDay(for: now)
+    let startOfTomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: startOfToday))
+    let input = HistoricalAnalytics3DEngine.Input(
+        workouts: [],
+        healthSnapshots: [],
+        wellnessSnapshot: WellnessRoutineSnapshot(),
+        measurements: MeasurementCheckInSnapshot(),
+        referenceDate: now,
+        calendar: calendar
+    )
+    #expect(!HistoricalAnalytics3DEngine.isInWindow(startOfTomorrow, cutoff: nil, input: input))
+    #expect(ObservedComparison.changeDescription(0.0) == "0.0 higher")
+    #expect(HistoricalAnalytics3DEngine.downsample([0, 1, 2, 3, 4], maxCount: 3) == [0, 2, 4])
+    let emptyTraining = HistoricalAnalytics3DEngine.buildReport(lens: .training, range: .week, input: input)
+    #expect(emptyTraining.summaryInsight == "No working sets match this muscle and time range.")
+
+    let checkInID = UUID()
+    let checkIn = try MeasurementCheckIn(
+        id: checkInID,
+        scheduledAt: now,
+        readings: [
+            BodyMeasurementReading(
+                checkInID: checkInID,
+                kind: .bodyFatPercent,
+                value: 15,
+                recordedAt: now,
+                source: .manualEntry
+            ),
+        ]
+    )
+    let bodyInput = HistoricalAnalytics3DEngine.Input(
+        workouts: [],
+        healthSnapshots: [],
+        wellnessSnapshot: WellnessRoutineSnapshot(),
+        measurements: MeasurementCheckInSnapshot(checkIns: [checkIn]),
+        referenceDate: now,
+        calendar: calendar
+    )
+    let bodyReport = HistoricalAnalytics3DEngine.buildReport(lens: .body, range: .week, input: bodyInput)
+    #expect(bodyReport.bars.contains { $0.rowIndex == 2 })
+}

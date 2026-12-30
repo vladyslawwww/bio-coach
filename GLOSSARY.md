@@ -8,7 +8,7 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **MMC** | `ExerciseSetLog.mindMuscleConnection` | Mind-Muscle Connection rating (1 to 5) measuring target muscle focus during a set. |
 | **Mechanical Tension** | `ExerciseSetLog.perceivedTension` | Subjective perceived tension rating (1 to 5) on the target muscle during a set. |
 | **Stimulus Quality** | `ExerciseSetLog.stimulusQuality` | Deterministic 0.0 to 1.0 score combining RIR proximity, MMC, and perceived tension. |
-| **Minimum Viable Session (MVS)** | `WorkoutSession.isMinimumViableSession` | Short, low-friction gym or home session (e.g., 15 min) logged on high-friction ADHD days to protect Consistency without shame spirals. |
+| **Minimum Viable Session (MVS)** | `WorkoutSession.isMinimumViableSession`, `TimeBudgetedMVSPlanner` | Time-budgeted workout session (calculated from the user's available gym minutes via `TimeBudgetedMVSPlanner` and `MesocycleEngine.compressForTimeBudget`) maximizing high-SFR working sets to protect Consistency without shame spirals. |
 | **NEAT** | `DailyHealthSnapshot.steps`, `activeEnergyKcal` | Non-Exercise Activity Thermogenesis: daily walking steps and non-workout movement. |
 | **Daily Snapshot** | `DailyHealthSnapshot` | Canonical merged record for a single local calendar day (`yyyy-MM-dd` id) across HealthKit, Watch, Fitatu, and manual inputs. |
 | **Gym ROI** | `GymMembershipROI` | Financial return on gym membership: `monthlyFee / visitsInPeriod` (`costPerVisit`). |
@@ -25,3 +25,5 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Mesocycle** | `MesocyclePlan` | Multi-week hypertrophy block (4 to 8 weeks) ramping target RIR from 3 down to 0 across accumulation weeks, followed by a deload week. |
 | **SFR** | `ExerciseDefinition.stimulusToFatigueRatio` | Stimulus-to-Fatigue Ratio (1 to 5) measuring hypertrophy yield relative to systemic and joint fatigue for smart exercise selection and swaps. |
 | **Set Technique** | `SetTechnique` | Hypertrophy execution modifier on `ExerciseSetLog` (`straight`, `myoRep`, `myoRepMatch`, `dropSet`, `lengthenedPartial`, `restPause`). |
+| **Daily Routine** | `DailyRoutineConfig` | User-configurable Morning, Daytime, and Evening routine checklist with per-item cadences (such as daily weigh-ins and 14-day body measurements), automatic log detection, and zero-shame skips. |
+| **Pillar Goal Calendar** | `PillarCalendarEngine` | Deterministic daily calendar of `met`, `partial`, `protected`, and `open` statuses across all five Bio-Coach pillars for any month or date range. |

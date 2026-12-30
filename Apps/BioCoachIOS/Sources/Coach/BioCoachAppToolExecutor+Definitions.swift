@@ -4,7 +4,7 @@ import Foundation
 /// JSON Schema definitions for all read and write tools exposed to the BYOK AI harness.
 enum BioCoachToolCatalog {
     static let all: [BYOKToolDefinition] = readTools + trainingWriteTools + healthAndMemoryWriteTools +
-        progressTools + coachingTools
+        progressTools + dailyRoutineTools + coachingTools
 
     private static let readTools: [BYOKToolDefinition] = [
         tool(
@@ -150,8 +150,14 @@ enum BioCoachToolCatalog {
         ),
         tool(
             "start_routine_today",
-            "Load a saved routine's exercises directly onto today's Train log.",
-            props: ["name": prop("string", "Routine name to load")],
+            "Load a saved routine onto today's Train log, optionally squeezed into an MVS gym time budget.",
+            props: [
+                "name": prop("string", "Routine name to load"),
+                "available_minutes": prop(
+                    "integer",
+                    "Optional gym time budget in minutes (10-120) to compute a time-fitted MVS"
+                ),
+            ],
             required: ["name"]
         ),
         tool(

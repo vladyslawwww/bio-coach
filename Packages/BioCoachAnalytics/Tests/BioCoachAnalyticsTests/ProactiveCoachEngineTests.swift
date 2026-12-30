@@ -132,6 +132,29 @@ struct ProactiveCoachEngineTests {
         #expect(report.stalledExercises.isEmpty)
     }
 
+    @Test("Ignores calendar blocks ending exactly at now when scanning conflicts")
+    func ignoresBlockEndingExactlyAtNow() {
+        let endingNow = PlannedActivityBlock(
+            activityKind: .gym,
+            startDate: now.addingTimeInterval(-3600),
+            endDate: now
+        )
+        let overlap = CalendarBusyWindow(
+            id: "meeting",
+            calendarId: "work",
+            startDate: now.addingTimeInterval(-1800),
+            endDate: now.addingTimeInterval(1800)
+        )
+        let signals = ProactiveCoachEngine.signals(
+            sessions: [],
+            snapshots: [],
+            plans: [endingNow],
+            busyWindows: [overlap],
+            now: now
+        )
+        #expect(!signals.contains { $0.kind == .calendarConflict })
+    }
+
     private func makeFlatBenchSessions() throws -> [WorkoutSession] {
         let flat = try ExerciseSetLog(
             exerciseName: "Bench Press",

@@ -258,3 +258,74 @@ struct DailyMotivationSnapshotTests {
         }
     }
 }
+
+extension DailyMotivationSnapshotTests {
+    @Test("Sums multiple hydration logs on reference day into positive bottle count")
+    func sumsHydrationBottlesForToday() throws {
+        let cal = utcCalendar
+        let reference = Date(timeIntervalSince1970: 1_765_411_200)
+        let log1 = try WaterIntakeLog(
+            amountMillilitres: 750,
+            loggedAt: reference,
+            entryKind: .configuredBottle
+        )
+        let log2 = try WaterIntakeLog(
+            amountMillilitres: 750,
+            loggedAt: reference.addingTimeInterval(3600),
+            entryKind: .configuredBottle
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(waterLogs: [log1, log2]),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: reference,
+            calendar: cal
+        )
+        let snapshot = DailyMotivationSnapshot.build(input: input, goals: ProgressGoals())
+        #expect(snapshot.hydrationBottles == 2.0)
+
+        let burnDay = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: reference, calendar: cal),
+            day: reference,
+            steps: 0,
+            activeEnergyKcal: 450
+        )
+        let burnSnapshot = DailyMotivationSnapshot.build(
+            input: HistoricalAnalytics3DEngine.Input(
+                workouts: [],
+                healthSnapshots: [burnDay],
+                wellnessSnapshot: WellnessRoutineSnapshot(),
+                measurements: MeasurementCheckInSnapshot(),
+                referenceDate: reference,
+                calendar: cal
+            ),
+            goals: ProgressGoals()
+        )
+        #expect(burnSnapshot.metric(id: "activeEnergy")?.band == .optimal)
+    }
+
+    @Test("Active burn at exact 250 kcal boundary scores as steady")
+    func activeBurnSteadyBoundary() {
+        let cal = utcCalendar
+        let reference = Date(timeIntervalSince1970: 1_765_411_200)
+        let steadyBurn = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: reference, calendar: cal),
+            day: reference,
+            steps: 0,
+            activeEnergyKcal: 250
+        )
+        let steadySnapshot = DailyMotivationSnapshot.build(
+            input: HistoricalAnalytics3DEngine.Input(
+                workouts: [],
+                healthSnapshots: [steadyBurn],
+                wellnessSnapshot: WellnessRoutineSnapshot(),
+                measurements: MeasurementCheckInSnapshot(),
+                referenceDate: reference,
+                calendar: cal
+            ),
+            goals: ProgressGoals()
+        )
+        #expect(steadySnapshot.metric(id: "activeEnergy")?.band == .steady)
+    }
+}

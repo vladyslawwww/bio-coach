@@ -102,4 +102,44 @@ struct WellnessStackAndHydrationTests {
         try await repo.restoreCaffeineLog(espresso)
         #expect(try await repo.snapshot().allCaffeineLogs.count == 1)
     }
+
+    @Test("Slot-scoped due supplement logging filters slots and prevents concurrent double-logging")
+    func scopedDueSupplementsAreAtomicAndSlotFiltered() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appending(path: "biocoach-scoped-supps-\(UUID().uuidString)")
+        let file = dir.appending(path: "wellness.json")
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let day = Date(timeIntervalSince1970: 1_735_300_000)
+
+        let repoA = WellnessRoutineRepository(file: file)
+        let repoB = WellnessRoutineRepository(file: file)
+        let morningSupp = try SupplementSchedule(
+            name: "Creatine",
+            amount: "5",
+            unit: "g",
+            scheduledMinuteOfDay: 480,
+            timingSlot: .morning
+        )
+        let eveningSupp = try SupplementSchedule(
+            name: "Magnesium",
+            amount: "400",
+            unit: "mg",
+            scheduledMinuteOfDay: 1290,
+            timingSlot: .evening
+        )
+        try await repoA.saveSupplementStackItem(morningSupp)
+        try await repoA.saveSupplementStackItem(eveningSupp)
+
+        let cal = calendar
+        async let first = repoA.logDueSupplements(for: [.morning, .withMeal], on: day, calendar: cal)
+        async let second = repoB.logDueSupplements(for: [.morning, .withMeal], on: day, calendar: cal)
+        let (loggedA, loggedB) = try await (first, second)
+        #expect(loggedA.count + loggedB.count == 1)
+        let snap = try await repoA.snapshot()
+        #expect(snap.supplementLogs.count == 1)
+        #expect(snap.supplementLogs[0].scheduleID == morningSupp.id)
+    }
 }

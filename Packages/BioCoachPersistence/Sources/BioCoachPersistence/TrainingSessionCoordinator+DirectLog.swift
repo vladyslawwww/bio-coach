@@ -26,7 +26,9 @@ public extension TrainingSessionCoordinator {
                 note: input.note
             )
             let existing = state.history.last {
-                $0.source == .manualEntry && calendar.isDate($0.startedAt, inSameDayAs: date)
+                $0.source == .manualEntry
+                    && $0.isMinimumViableSession == input.isMinimumViableSession
+                    && calendar.isDate($0.startedAt, inSameDayAs: date)
             }
             let updated: WorkoutSession = if let existing {
                 replacingSets(in: existing, with: existing.sets + [newSet], bumpDuration: true)
@@ -36,7 +38,7 @@ public extension TrainingSessionCoordinator {
                     startedAt: date,
                     durationMinutes: 15,
                     sets: [newSet],
-                    isMinimumViableSession: false,
+                    isMinimumViableSession: input.isMinimumViableSession,
                     isGymVisit: true,
                     venueID: state.venuePreferences.defaultVenueID,
                     source: .manualEntry

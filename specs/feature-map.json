@@ -364,11 +364,13 @@
         },
         {
           "id": "responding",
+          "scenario": "coachResponding",
           "expectation": "Show the reply in progress with a pause control and steering composer.",
           "expectedVisible": ["biocoach.coach.pauseReply"]
         },
         {
           "id": "interrupted",
+          "scenario": "coachInterrupted",
           "expectation": "Offer to resume the saved turn or keep its partial reply.",
           "expectedVisible": ["biocoach.coach.resumeReply", "biocoach.coach.keepPartialReply"]
         },

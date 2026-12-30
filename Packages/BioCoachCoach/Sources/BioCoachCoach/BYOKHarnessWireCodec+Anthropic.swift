@@ -42,22 +42,48 @@ extension BYOKHarnessWireCodec {
 
     private static func anthropicMessages(_ messages: [BYOKHarnessMessage]) -> [BYOKJSONValue] {
         var encoded: [BYOKJSONValue] = []
-        var pendingTools: [BYOKJSONValue] = []
+        var pendingBlocks: [BYOKJSONValue] = []
+        var pendingPlainText: String?
+
+        func flushUser() {
+            if let text = pendingPlainText {
+                encoded.append(.object(["role": .string("user"), "content": .string(text)]))
+                pendingPlainText = nil
+                return
+            }
+            guard !pendingBlocks.isEmpty else { return }
+            encoded.append(.object(["role": .string("user"), "content": .array(pendingBlocks)]))
+            pendingBlocks.removeAll()
+        }
+
+        func promotePendingText() {
+            if let text = pendingPlainText {
+                pendingBlocks.append(.object(["type": .string("text"), "text": .string(text)]))
+                pendingPlainText = nil
+            }
+        }
 
         for msg in messages {
-            if case let .toolResult(callID, _, _, output) = msg {
-                pendingTools.append(anthropicToolResult(callID: callID, output: output))
-                continue
+            switch msg {
+            case let .toolResult(callID, _, _, output):
+                promotePendingText()
+                pendingBlocks.append(anthropicToolResult(callID: callID, output: output))
+            case let .user(text, attachments):
+                if pendingPlainText == nil, pendingBlocks.isEmpty, attachments.isEmpty {
+                    pendingPlainText = text
+                } else {
+                    promotePendingText()
+                    pendingBlocks.append(contentsOf: anthropicUserBlocks(
+                        text: text,
+                        attachments: attachments
+                    ))
+                }
+            case let .assistant(text, calls, _):
+                flushUser()
+                encoded.append(anthropicAssistantMessage(text: text, calls: calls))
             }
-            if !pendingTools.isEmpty {
-                encoded.append(.object(["role": .string("user"), "content": .array(pendingTools)]))
-                pendingTools.removeAll()
-            }
-            encoded.append(anthropicNonToolMessage(msg))
         }
-        if !pendingTools.isEmpty {
-            encoded.append(.object(["role": .string("user"), "content": .array(pendingTools)]))
-        }
+        flushUser()
         return encoded
     }
 
@@ -69,24 +95,10 @@ extension BYOKHarnessWireCodec {
         ])
     }
 
-    private static func anthropicNonToolMessage(_ msg: BYOKHarnessMessage) -> BYOKJSONValue {
-        switch msg {
-        case let .user(text, attachments):
-            anthropicUserMessage(text: text, attachments: attachments)
-        case let .assistant(text, calls, _):
-            anthropicAssistantMessage(text: text, calls: calls)
-        case .toolResult:
-            .object([:])
-        }
-    }
-
-    private static func anthropicUserMessage(
+    private static func anthropicUserBlocks(
         text: String,
         attachments: [CoachChatAttachment]
-    ) -> BYOKJSONValue {
-        if attachments.isEmpty {
-            return .object(["role": .string("user"), "content": .string(text)])
-        }
+    ) -> [BYOKJSONValue] {
         var blocks: [BYOKJSONValue] = attachments.map { item in
             .object([
                 "type": .string("image"),
@@ -97,10 +109,10 @@ extension BYOKHarnessWireCodec {
                 ]),
             ])
         }
-        if !text.isEmpty {
+        if !text.isEmpty || blocks.isEmpty {
             blocks.append(.object(["type": .string("text"), "text": .string(text)]))
         }
-        return .object(["role": .string("user"), "content": .array(blocks)])
+        return blocks
     }
 
     private static func anthropicAssistantMessage(

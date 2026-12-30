@@ -94,7 +94,7 @@ public struct BYOKHarnessAgent: Sendable {
             state.accept(turn, context: context)
             if turn.toolCalls.isEmpty {
                 await onEvent?(.replying)
-                if try await applySteering(state: &state, hooks: hooks) {
+                if state.round < maxToolRounds, try await applySteering(state: &state, hooks: hooks) {
                     continue
                 }
                 return try await complete(state: &state, text: turn.text, now: input.now, hooks: hooks)

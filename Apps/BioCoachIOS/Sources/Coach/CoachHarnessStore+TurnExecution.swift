@@ -19,11 +19,15 @@ extension CoachHarnessStore {
             )
             try await finishRun(reply, threadID: request.threadID)
             await syncPostTurnState(executor: executor)
+        } catch BYOKHarnessTurnError.cancelled {
+            await saveDraftIfNeeded(threadID: request.threadID)
+            return
         } catch let BYOKHarnessTurnError.failed(underlying, partialActions) {
             await saveDraftIfNeeded(threadID: request.threadID)
             await handlePartialFailure(
                 underlying,
                 partialActions: partialActions,
+                platformName: request.config.platform.displayName,
                 threadID: request.threadID,
                 executor: executor
             )
@@ -58,6 +62,7 @@ extension CoachHarnessStore {
     private func handlePartialFailure(
         _ underlying: BYOKCoachError,
         partialActions: [CoachToolActionRecord],
+        platformName: String,
         threadID: UUID,
         executor: BioCoachAppToolExecutor
     ) async {
@@ -71,15 +76,17 @@ extension CoachHarnessStore {
             await appendOrPreserveUndo(fallback, to: threadID)
         }
         await syncPostTurnState(executor: executor)
-        errorMessage = underlying.userFacingMessage(platformName: platform.displayName)
+        errorMessage = underlying.userFacingMessage(platformName: platformName)
     }
 
     private func finishRun(_ reply: CoachChatMessage, threadID: UUID) async throws {
         guard let thread = threads.first(where: { $0.id == threadID }) else { throw CancellationError() }
-        let steered = steering(for: threadID).reduce(thread) { $0.appending($1) }
+        let (applied, unapplied) = splitSteering(for: thread)
+        let steered = applied.reduce(thread) { $0.appending($1) }
         let finished = steered.appending(reply).savingPendingTurn(nil)
         try await persistRunThread(finished)
         draftResponse = ""
+        restoreUnappliedSteering(unapplied)
     }
 
     private func appendOrPreserveUndo(_ message: CoachChatMessage, to threadID: UUID) async {

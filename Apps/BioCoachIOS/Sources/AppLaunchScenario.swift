@@ -14,6 +14,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case error
     case coachEmpty
     case coachPopulated
+    case coachResponding
+    case coachInterrupted
     case coachOffline
     case coachError
     case healthEmpty
@@ -54,7 +56,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         switch self {
         case .todayEmpty, .todayPopulated, .todayOffline, .todayError: 0
         case .empty, .populated, .offline, .error: 1
-        case .coachEmpty, .coachPopulated, .coachOffline, .coachError: 2
+        case .coachEmpty, .coachPopulated, .coachResponding, .coachInterrupted, .coachOffline, .coachError: 2
         case .healthEmpty, .healthPopulated, .healthOffline, .healthError: 3
         }
     }
@@ -83,7 +85,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var initialSnapshots: [DailyHealthSnapshot] {
         switch self {
-        case .todayPopulated, .populated, .healthPopulated, .coachPopulated:
+        case .todayPopulated, .populated, .healthPopulated, .coachPopulated, .coachResponding,
+             .coachInterrupted:
             Self.populatedSnapshots
         default:
             []

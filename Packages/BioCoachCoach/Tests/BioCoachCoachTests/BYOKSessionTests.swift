@@ -64,23 +64,37 @@ struct BYOKSessionTests {
         #expect(await executor.actions == ["log_set"])
     }
 
-    @Test("Steering received during generation skips the pending tool call")
+    @Test("Steering received during generation skips the pending tool call and coalesces wire roles")
     func steeringSkipsPendingAction() async throws {
         let answer = #"{"candidates":[{"content":{"parts":[{"text":"Skipped"}]},"finishReason":"STOP"}]}"#
         let transport = SessionStream(steps: [[Self.toolCall], [answer]])
         let steering = CoachChatMessage(role: .user, text: "Stop logging.", createdAt: input.now)
+        let journal = SessionJournal()
         let executor = SessionTool()
-        let result = try await BYOKHarnessAgent(transport: transport).runTurn(
+        let agent = BYOKHarnessAgent(transport: transport)
+        let result = try await agent.runTurn(
             input,
             executor: executor,
             resumeFrom: nil,
-            saveCheckpoint: nil,
+            saveCheckpoint: { await journal.write($0) },
             queuedSteering: {
                 await transport.hasDeliveredFirstResponse ? [steering] : []
             }
         )
         #expect(result.text == "Skipped")
         #expect(await executor.actions.isEmpty)
+        let checkpoint = try #require(await journal.data)
+        #expect(try agent.appliedSteeringIDs(in: checkpoint) == [steering.id])
+        let secondBody = try #require(await transport.sentBodies.last)
+        let json = try JSONDecoder().decode(BYOKJSONValue.self, from: secondBody)
+        let contents = try #require(json.objectValue?["contents"]?.arrayValue)
+        let roles = contents.compactMap { $0.objectValue?["role"]?.stringValue }
+        #expect(roles == ["user", "model", "user"])
+        let userParts = try #require(contents.last?.objectValue?["parts"]?.arrayValue)
+        #expect(userParts.count == 2)
+        #expect(userParts[0].objectValue?["functionResponse"] != nil)
+        #expect(userParts[1].objectValue?["text"]?.stringValue?.contains("Message timestamp:") == true)
+        #expect(userParts[1].objectValue?["text"]?.stringValue?.contains("Stop logging.") == true)
     }
 
     @Test("An uncertain tool write cannot be replayed after restart")
@@ -110,6 +124,7 @@ struct BYOKSessionTests {
 private actor SessionStream: CoachHTTPStreamingTransport {
     private var steps: [[String]]
     private(set) var hasDeliveredFirstResponse = false
+    private(set) var sentBodies: [Data] = []
 
     init(steps: [[String]]) {
         self.steps = steps
@@ -124,6 +139,7 @@ private actor SessionStream: CoachHTTPStreamingTransport {
         receive: @Sendable (Data) async throws -> Void
     ) async throws -> CoachHTTPResponse {
         #expect(request.url.path.hasSuffix(":streamGenerateContent"))
+        sentBodies.append(request.body)
         guard !steps.isEmpty else { throw BYOKCoachError.requestFailed }
         for chunk in steps.removeFirst() {
             try await receive(Data(chunk.utf8))

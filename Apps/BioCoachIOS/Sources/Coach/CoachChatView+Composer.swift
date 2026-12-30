@@ -28,7 +28,7 @@ extension CoachChatView {
                 modelMenu
                 effortMenu
                 Spacer(minLength: 0)
-                if store.isThinking, store.activeTurnThreadID == store.activeThreadID {
+                if isActiveTurnThread {
                     Button {
                         store.activeRunTask?.cancel()
                         store.resolveApproval(false)
@@ -39,12 +39,12 @@ extension CoachChatView {
                     .accessibilityIdentifier(AccessibilityID.coachPauseReply)
                 }
                 Button { sendMessage(draft) } label: {
-                    Image(systemName: store.isThinking ? "arrow.turn.down.right" : "arrow.up.circle.fill")
+                    Image(systemName: isActiveTurnThread ? "arrow.turn.down.right" : "arrow.up.circle.fill")
                         .font(.title)
                         .frame(width: 44, height: 44)
                 }
                 .disabled(!canSend)
-                .accessibilityLabel(store.isThinking ? "Steer" : "Send")
+                .accessibilityLabel(isActiveTurnThread ? "Steer" : "Send")
                 .accessibilityIdentifier(AccessibilityID.coachSendButton)
             }
             .font(.caption.weight(.medium))
@@ -106,9 +106,13 @@ extension CoachChatView {
         .accessibilityValue(store.reasoningEffort.displayName)
     }
 
+    private var isActiveTurnThread: Bool {
+        store.isThinking && store.activeTurnThreadID == store.activeThread?.id
+    }
+
     private var canSend: Bool {
         let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let canSteer = store.acceptsSteering && store.activeTurnThreadID == store.activeThreadID
+        let canSteer = store.acceptsSteering && isActiveTurnThread
         return (hasText || !stagedAttachments.isEmpty) && (!store.isThinking || canSteer)
     }
 
@@ -131,6 +135,7 @@ extension CoachChatView {
         Task {
             guard store.activeThread?.id == threadID else { return }
             if store.isThinking {
+                guard store.activeTurnThreadID == threadID else { return }
                 if await store.queueSteering(payload, attachments: attachments) {
                     clearDraft()
                 }

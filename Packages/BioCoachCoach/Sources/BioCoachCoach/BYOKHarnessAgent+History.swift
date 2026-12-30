@@ -2,11 +2,11 @@ import BioCoachDomain
 import Foundation
 
 extension BYOKHarnessAgent {
+    static func datedPrompt(_ prompt: String, at date: Date) -> String {
+        "Message timestamp: \(ISO8601DateFormatter().string(from: date))\n\n\(prompt)"
+    }
+
     static func initialWireMessages(_ input: BYOKHarnessTurnInput) -> [BYOKHarnessMessage] {
-        let formatter = ISO8601DateFormatter()
-        func datedPrompt(_ prompt: String, at date: Date) -> String {
-            "Message timestamp: \(formatter.string(from: date))\n\n\(prompt)"
-        }
         var wire: [BYOKHarnessMessage] = input.history.suffix(24).flatMap { message -> [BYOKHarnessMessage] in
             switch message.role {
             case .user:

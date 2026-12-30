@@ -16,8 +16,10 @@ extension CoachHarnessStore {
                 toolActions: actions,
                 createdAt: Date()
             )
-            let history = run.steering.reduce(thread) { $0.appending($1) }
+            let (applied, unapplied) = splitSteering(for: thread)
+            let history = applied.reduce(thread) { $0.appending($1) }
             try await persistRunThread(history.appending(message).savingPendingTurn(nil))
+            restoreUnappliedSteering(unapplied)
             errorMessage = nil
         } catch {
             errorMessage = "Could not save the interrupted reply."
@@ -38,6 +40,15 @@ extension CoachHarnessStore {
             return
         }
         errorMessage = nil
+        let geminiModels: [String]
+        if route == .gemini {
+            let catalog = route == platform
+                ? discoveredModels
+                : BYOKProviderDiagnostics.curatedCatalog(for: route)
+            geminiModels = catalog.map(\.id)
+        } else {
+            geminiModels = []
+        }
         let request = TurnRequest(
             config: BYOKHarnessConfig(platform: route, apiKey: apiKey),
             threadID: thread.id,
@@ -45,9 +56,30 @@ extension CoachHarnessStore {
             promptText: user.text,
             attachments: user.attachments,
             now: user.createdAt,
-            availableGeminiModels: [],
+            availableGeminiModels: geminiModels,
             checkpoint: run.checkpoint
         )
         await executeResumableTurn(request, executor: executor)
+    }
+
+    func splitSteering(for thread: CoachChatThread)
+        -> (applied: [CoachChatMessage], unapplied: [CoachChatMessage])
+    {
+        guard let run = pendingRun(in: thread), !run.steering.isEmpty else { return ([], []) }
+        let appliedIDs: Set<UUID>
+        do {
+            appliedIDs = try agent.appliedSteeringIDs(in: run.checkpoint)
+        } catch {
+            appliedIDs = []
+        }
+        let applied = run.steering.filter { appliedIDs.contains($0.id) }
+        let unapplied = run.steering.filter { !appliedIDs.contains($0.id) }
+        return (applied, unapplied)
+    }
+
+    func restoreUnappliedSteering(_ unapplied: [CoachChatMessage]) {
+        let texts = unapplied.map(\.text).filter { !$0.isEmpty }
+        guard !texts.isEmpty else { return }
+        pendingPromptDraft = texts.joined(separator: "\n")
     }
 }

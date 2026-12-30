@@ -28,15 +28,15 @@ extension BYOKHarnessWireCodec {
 
     private static func geminiContents(_ messages: [BYOKHarnessMessage]) -> [BYOKJSONValue] {
         var encoded: [BYOKJSONValue] = []
-        var pendingFunctionParts: [BYOKJSONValue] = []
+        var pendingUserParts: [BYOKJSONValue] = []
 
-        func flushFunctionParts() {
-            guard !pendingFunctionParts.isEmpty else { return }
+        func flushUserParts() {
+            guard !pendingUserParts.isEmpty else { return }
             encoded.append(.object([
                 "role": .string("user"),
-                "parts": .array(pendingFunctionParts),
+                "parts": .array(pendingUserParts),
             ]))
-            pendingFunctionParts.removeAll()
+            pendingUserParts.removeAll()
         }
 
         for msg in messages {
@@ -50,23 +50,22 @@ extension BYOKHarnessWireCodec {
                 if let providerCallID, !providerCallID.isEmpty {
                     responseObj["id"] = .string(providerCallID)
                 }
-                pendingFunctionParts.append(.object(["functionResponse": .object(responseObj)]))
+                pendingUserParts.append(.object(["functionResponse": .object(responseObj)]))
             case let .user(text, attachments):
-                flushFunctionParts()
-                encoded.append(geminiUserContent(text: text, attachments: attachments))
+                pendingUserParts.append(contentsOf: geminiUserParts(text: text, attachments: attachments))
             case let .assistant(text, calls, rawParts):
-                flushFunctionParts()
+                flushUserParts()
                 encoded.append(geminiModelContent(text: text, calls: calls, rawParts: rawParts))
             }
         }
-        flushFunctionParts()
+        flushUserParts()
         return encoded
     }
 
-    private static func geminiUserContent(
+    private static func geminiUserParts(
         text: String,
         attachments: [CoachChatAttachment]
-    ) -> BYOKJSONValue {
+    ) -> [BYOKJSONValue] {
         var parts: [BYOKJSONValue] = attachments.map { item in
             .object([
                 "inlineData": .object([
@@ -78,7 +77,7 @@ extension BYOKHarnessWireCodec {
         if !text.isEmpty || parts.isEmpty {
             parts.append(.object(["text": .string(text)]))
         }
-        return .object(["role": .string("user"), "parts": .array(parts)])
+        return parts
     }
 
     private static func geminiModelContent(

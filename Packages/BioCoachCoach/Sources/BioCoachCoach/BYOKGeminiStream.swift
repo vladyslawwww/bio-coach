@@ -62,7 +62,9 @@ private actor GeminiStreamResponse {
             finishReason = reason
         }
         let newParts = candidate["content"]?.objectValue?["parts"]?.arrayValue ?? []
-        parts.append(contentsOf: newParts)
+        for part in newParts {
+            appendPart(part)
+        }
         let text = newParts.compactMap { part -> String? in
             guard let object = part.objectValue, object["thought"]?.boolValue != true else { return nil }
             return object["text"]?.stringValue
@@ -72,11 +74,24 @@ private actor GeminiStreamResponse {
     }
 
     func completedBody() throws -> Data {
-        guard finishReason == "STOP", !parts.isEmpty else { throw BYOKCoachError.invalidResponse }
+        let hasToolCalls = parts.contains { $0.objectValue?["functionCall"] != nil }
+        let validFinish = finishReason == "STOP" || (finishReason == "MAX_TOKENS" && !hasToolCalls)
+        guard validFinish, !parts.isEmpty else { throw BYOKCoachError.invalidResponse }
         var body: [String: BYOKJSONValue] = [
             "candidates": .array([.object(["content": .object(["parts": .array(parts)])])]),
         ]
         body["usageMetadata"] = usage
         return try JSONEncoder().encode(BYOKJSONValue.object(body))
+    }
+
+    private func appendPart(_ part: BYOKJSONValue) {
+        if
+            let obj = part.objectValue, obj.count == 1, let nextText = obj["text"]?.stringValue,
+            let last = parts.last?.objectValue, last.count == 1, let prevText = last["text"]?.stringValue
+        {
+            parts[parts.count - 1] = .object(["text": .string(prevText + nextText)])
+        } else {
+            parts.append(part)
+        }
     }
 }

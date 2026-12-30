@@ -186,6 +186,7 @@ struct PillarCalendarEngineTests {
             thresholds: relaxed
         )[0]
         #expect(relaxedDay.detail(for: .longevity)?.status == .met)
+        #expect(relaxedDay.detail(for: .longevity)?.progress == 1)
         #expect(relaxedDay.detail(for: .physique)?.status == .met)
     }
 

@@ -260,6 +260,27 @@ struct DailyMotivationSnapshotTests {
 }
 
 extension DailyMotivationSnapshotTests {
+    @Test("A workout on the weekly target marks that goal complete")
+    func exactWorkoutGoalIsComplete() throws {
+        let reference = Date(timeIntervalSince1970: 1_765_411_200)
+        let set = try makeTestSet(name: "Bench Press", rir: 1, quality: 4)
+        let workout = WorkoutSession(startedAt: reference, durationMinutes: 30, sets: [set])
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [workout],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: reference,
+            calendar: utcCalendar
+        )
+        let snapshot = DailyMotivationSnapshot.build(
+            input: input,
+            goals: ProgressGoals(workoutDaysPerWeek: 1)
+        )
+        #expect(snapshot.weeklyWorkoutsCompleted == 1)
+        #expect(snapshot.motivationHeadline == "Weekly training goal complete")
+    }
+
     @Test("Sums multiple hydration logs on reference day into positive bottle count")
     func sumsHydrationBottlesForToday() throws {
         let cal = utcCalendar

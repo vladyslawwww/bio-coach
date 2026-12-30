@@ -258,3 +258,31 @@ struct DailyMotivationSnapshotTests {
         }
     }
 }
+
+extension DailyMotivationSnapshotTests {
+    @Test("Sums multiple hydration logs on reference day into positive bottle count")
+    func sumsHydrationBottlesForToday() throws {
+        let cal = utcCalendar
+        let reference = Date(timeIntervalSince1970: 1_765_411_200)
+        let log1 = try WaterIntakeLog(
+            amountMillilitres: 750,
+            loggedAt: reference,
+            entryKind: .configuredBottle
+        )
+        let log2 = try WaterIntakeLog(
+            amountMillilitres: 750,
+            loggedAt: reference.addingTimeInterval(3600),
+            entryKind: .configuredBottle
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(waterLogs: [log1, log2]),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: reference,
+            calendar: cal
+        )
+        let snapshot = DailyMotivationSnapshot.build(input: input, goals: ProgressGoals())
+        #expect(snapshot.hydrationBottles == 2.0)
+    }
+}

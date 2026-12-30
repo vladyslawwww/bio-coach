@@ -1,0 +1,152 @@
+import BioCoachAnalytics
+import BioCoachDomain
+import Foundation
+import Testing
+
+@Suite("DailyRoutineEvaluator")
+struct DailyRoutineEvaluatorTests {
+    private static var utcCalendar: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return cal
+    }
+
+    private static func morningWellness(at morning: Date) throws -> WellnessRoutineSnapshot {
+        let supp = try SupplementSchedule(
+            name: "Creatine",
+            amount: "5",
+            unit: "g",
+            scheduledMinuteOfDay: 480,
+            timingSlot: .morning
+        )
+        let suppLog = try SupplementIntakeLog(
+            scheduleID: supp.id,
+            scheduleName: supp.name,
+            amount: supp.amount,
+            unit: supp.unit,
+            loggedAt: morning
+        )
+        let caffeine = try CaffeineIntakeLog(milligrams: 120, source: .espresso, loggedAt: morning)
+        let water = try WaterIntakeLog(amountMillilitres: 2500, loggedAt: morning, entryKind: .customAmount)
+        return WellnessRoutineSnapshot(
+            supplementStack: [supp],
+            waterLogs: [water],
+            supplementLogs: [suppLog],
+            caffeineLogs: [caffeine]
+        )
+    }
+
+    private static func fullMorningInput(
+        at morning: Date,
+        cal: Calendar
+    ) throws -> HistoricalAnalytics3DEngine.Input {
+        let dayID = DailyHealthSnapshot.dayIdentifier(for: morning, calendar: cal)
+        let checkInID = UUID()
+        let weightCheckIn = try MeasurementCheckIn(
+            id: checkInID,
+            scheduledAt: morning,
+            readings: [
+                BodyMeasurementReading(
+                    checkInID: checkInID,
+                    kind: .weight,
+                    value: 81.2,
+                    recordedAt: morning,
+                    source: .manualEntry
+                ),
+            ]
+        )
+        let set = try ExerciseSetLog(
+            exerciseName: "Pull-Up",
+            loadKg: 0,
+            reps: 10,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let snap = DailyHealthSnapshot(
+            id: dayID,
+            day: morning,
+            steps: 5000,
+            activeEnergyKcal: 250,
+            mood: MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 2)
+        )
+        return try HistoricalAnalytics3DEngine.Input(
+            workouts: [WorkoutSession(startedAt: morning, durationMinutes: 30, sets: [set])],
+            healthSnapshots: [snap],
+            wellnessSnapshot: Self.morningWellness(at: morning),
+            measurements: MeasurementCheckInSnapshot(checkIns: [weightCheckIn]),
+            referenceDate: morning,
+            calendar: cal
+        )
+    }
+
+    @Test("Auto-detects completed items from logged weigh-in, mood, caffeine, water, stack, and workout")
+    func autoCompletionFromLoggedData() throws {
+        let cal = Self.utcCalendar
+        let morning = Date(timeIntervalSince1970: 1_775_030_400) // 2026-04-01 08:00 UTC
+        let input = try Self.fullMorningInput(at: morning, cal: cal)
+
+        let eval = DailyRoutineEvaluator.evaluate(archive: .empty, input: input)
+        #expect(eval.activeSlot == .morning)
+        let byKind = Dictionary(uniqueKeysWithValues: eval.items.map { ($0.item.kind, $0.status) })
+        #expect(byKind[.weighIn] == .completedAuto)
+        #expect(byKind[.moodEnergyCheckIn] == .completedAuto)
+        #expect(byKind[.morningSupplements] == .completedAuto)
+        #expect(byKind[.caffeineLog] == .completedAuto)
+        #expect(byKind[.hydrationTarget] == .completedAuto)
+        #expect(byKind[.workoutOrMVS] == .completedAuto)
+        #expect(byKind[.bodyMeasurements] == .due)
+        #expect(byKind[.eveningCloseout] == .due)
+    }
+
+    @Test("Biweekly body measurements stay notDueYet until cadence elapses and support manual skip")
+    func biweeklyCadenceAndManualSkip() throws {
+        let cal = Self.utcCalendar
+        let loggedDate = Date(timeIntervalSince1970: 1_775_030_400)
+        let day13 = cal.date(byAdding: .day, value: 13, to: loggedDate) ?? loggedDate
+        let day14 = cal.date(byAdding: .day, value: 14, to: loggedDate) ?? loggedDate
+        let tapeID = UUID()
+        let tapeCheckIn = try MeasurementCheckIn(
+            id: tapeID,
+            scheduledAt: loggedDate,
+            readings: [
+                BodyMeasurementReading(
+                    checkInID: tapeID,
+                    kind: .waist,
+                    value: 82.0,
+                    recordedAt: loggedDate,
+                    source: .manualEntry
+                ),
+            ]
+        )
+        let measurements = MeasurementCheckInSnapshot(checkIns: [tapeCheckIn])
+
+        func evalStatus(on date: Date, archive: DailyRoutineArchive = .empty) -> RoutineItemStatus? {
+            let input = HistoricalAnalytics3DEngine.Input(
+                workouts: [],
+                healthSnapshots: [],
+                wellnessSnapshot: WellnessRoutineSnapshot(),
+                measurements: measurements,
+                referenceDate: date,
+                calendar: cal
+            )
+            return DailyRoutineEvaluator.evaluate(archive: archive, input: input)
+                .items.first { $0.item.kind == .bodyMeasurements }?.status
+        }
+
+        #expect(evalStatus(on: day13) == .notDueYet(daysUntilDue: 1))
+        #expect(evalStatus(on: day14) == .due)
+
+        let day14ID = DailyHealthSnapshot.dayIdentifier(for: day14, calendar: cal)
+        let skippedArchive = DailyRoutineArchive(
+            config: .standard,
+            dayOverrides: [
+                day14ID: RoutineDayOverride(
+                    dayID: day14ID,
+                    skippedItemIDs: [RoutineItemKind.bodyMeasurements.rawValue]
+                ),
+            ]
+        )
+        #expect(evalStatus(on: day14, archive: skippedArchive) == .skipped)
+    }
+}

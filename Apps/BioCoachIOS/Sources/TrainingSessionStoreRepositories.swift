@@ -31,6 +31,9 @@ extension TrainingSessionStore {
         if scenario == .populated {
             return InMemoryWorkoutSessionRepository(initial: AppLaunchScenario.fixtureWorkouts)
         }
+        if scenario == .todayPopulated {
+            return InMemoryWorkoutSessionRepository(initial: AppLaunchScenario.todayFixtureWorkouts)
+        }
         return scenario == .empty && AppLaunchScenario.current() == nil
             ? localRepository
             : InMemoryWorkoutSessionRepository()

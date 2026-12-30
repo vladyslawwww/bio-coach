@@ -21,6 +21,9 @@ extension BioCoachAppToolExecutor {
         if let result = await executeProgressTool(call) {
             return result
         }
+        if let result = await executeDailyRoutineWriteTool(call) {
+            return result
+        }
         return errorOutcome(tool: call.name, message: "Unknown tool \(call.name)")
     }
 

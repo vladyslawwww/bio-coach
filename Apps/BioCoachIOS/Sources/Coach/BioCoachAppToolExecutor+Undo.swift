@@ -85,6 +85,7 @@ extension BioCoachAppToolExecutor {
         case "restore_style": return await undoRestoreStyle(base64: value)
         case "restore_plan": return await undoRestorePlan(base64: value)
         case "restore_deleted_plan": return await undoRestoreDeletedPlan(base64: value)
+        case "restore_daily_routine": return await undoRestoreDailyRoutine(base64: value)
         default: return nil
         }
     }

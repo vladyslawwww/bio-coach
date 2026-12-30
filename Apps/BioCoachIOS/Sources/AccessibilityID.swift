@@ -1,7 +1,20 @@
 import Foundation
 
-/// Accessibility identifiers synced with `specs/feature-map.json` for the 3-tab ADR-0012 app.
+/// Accessibility identifiers synced with `specs/feature-map.json` for the 4-tab ADR-0012 app.
 enum AccessibilityID {
+    // Today tab (Routines, Streaks & Pillar Goal Calendar)
+    static let todayStatusBanner = "biocoach.today.statusBanner"
+    static let todaySlotPicker = "biocoach.today.slotPicker"
+    static let todayRoutineSettingsButton = "biocoach.today.routineSettingsButton"
+    static let todayMilestonesButton = "biocoach.today.milestonesButton"
+    static let todayAnalyticsButton = "biocoach.today.analyticsButton"
+    static let todayPrimaryRoutineAction = "biocoach.today.primaryRoutineAction"
+    static let todayStreakCard = "biocoach.today.streakCard"
+    static let todayCalendarModeToggle = "biocoach.today.calendarModeToggle"
+    static let todayCalendarPrevMonth = "biocoach.today.calendarPrevMonth"
+    static let todayCalendarNextMonth = "biocoach.today.calendarNextMonth"
+    static let todayRoutineSettingsDone = "biocoach.today.routineSettingsDone"
+
     // Train tab (FitNotes)
     static let trainPrevDay = "biocoach.train.prevDay"
     static let trainDatePicker = "biocoach.train.datePicker"

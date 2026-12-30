@@ -2,8 +2,12 @@ import BioCoachDomain
 import BioCoachSync
 import Foundation
 
-/// Deterministic launch scenarios for autonomous UAT across Train, Coach, and Health.
+/// Deterministic launch scenarios for autonomous UAT across Today, Train, Coach, and Health.
 enum AppLaunchScenario: String, CaseIterable, Sendable {
+    case todayEmpty
+    case todayPopulated
+    case todayOffline
+    case todayError
     case empty
     case populated
     case offline
@@ -48,28 +52,29 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var defaultTab: Int {
         switch self {
-        case .coachEmpty, .coachPopulated, .coachOffline, .coachError: 1
-        case .healthEmpty, .healthPopulated, .healthOffline, .healthError: 2
-        default: 0
+        case .todayEmpty, .todayPopulated, .todayOffline, .todayError: 0
+        case .empty, .populated, .offline, .error: 1
+        case .coachEmpty, .coachPopulated, .coachOffline, .coachError: 2
+        case .healthEmpty, .healthPopulated, .healthOffline, .healthError: 3
         }
     }
 
     var initialAuthStatus: HealthAuthorizationStatus {
         switch self {
-        case .healthOffline, .offline: .notAvailable
+        case .todayOffline, .healthOffline, .offline: .notAvailable
         default: .requestCompleted
         }
     }
 
     var simulatesTransientSyncError: Bool {
-        self == .healthError || self == .error
+        self == .todayError || self == .healthError || self == .error
     }
 
     var bannerMessage: String? {
         switch self {
-        case .offline, .coachOffline, .healthOffline:
+        case .todayOffline, .offline, .coachOffline, .healthOffline:
             "Offline mode. Local training and check-ins still work."
-        case .error, .coachError, .healthError:
+        case .todayError, .error, .coachError, .healthError:
             "Sync unavailable right now. Local data is safe."
         default:
             nil
@@ -77,56 +82,11 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     }
 
     var initialSnapshots: [DailyHealthSnapshot] {
-        guard self == .populated || self == .healthPopulated || self == .coachPopulated else {
-            return []
-        }
-        return [
-            DailyHealthSnapshot(
-                id: Self.fixtureDayId,
-                day: Self.fixtureDayStart,
-                steps: 9420,
-                activeEnergyKcal: 540,
-                sleep: SleepRecord(durationHours: 7.6, bedtimeHour24: 22.8),
-                nutrition: DailyNutrition(
-                    caloriesKcal: 2350,
-                    proteinGrams: 175,
-                    carbsGrams: 240,
-                    fatGrams: 72,
-                    targetCaloriesKcal: 2400,
-                    targetProteinGrams: 170,
-                    source: .fitatuViaHealthKit
-                ),
-                mood: MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 2),
-                workouts: Self.fixtureWorkouts
-            ),
-        ]
-    }
-
-    static var fixtureWorkouts: [WorkoutSession] {
-        do {
-            let set1 = try ExerciseSetLog(
-                exerciseName: "Incline Dumbbell Press",
-                exerciseID: "incline_db_press",
-                loadKg: 30,
-                reps: 10,
-                rir: 2,
-                mindMuscleConnection: 4,
-                perceivedTension: 4,
-                muscleGroup: .chest
-            )
-            let set2 = try ExerciseSetLog(
-                exerciseName: "Lat Pulldown",
-                exerciseID: "lat_pulldown",
-                loadKg: 65,
-                reps: 10,
-                rir: 2,
-                mindMuscleConnection: 4,
-                perceivedTension: 4,
-                muscleGroup: ExerciseCatalog.match(name: "Lat Pulldown")?.primaryMuscle
-            )
-            return [WorkoutSession(startedAt: Date(), durationMinutes: 35, sets: [set1, set2])]
-        } catch {
-            return []
+        switch self {
+        case .todayPopulated, .populated, .healthPopulated, .coachPopulated:
+            Self.populatedSnapshots
+        default:
+            []
         }
     }
 }

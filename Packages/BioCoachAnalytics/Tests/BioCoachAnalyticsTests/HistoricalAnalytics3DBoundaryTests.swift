@@ -295,3 +295,22 @@ func nutritionCutoffAndZeroProteinKPI() throws {
     #expect(report.kpis.first(where: { $0.title == "Avg Protein" })?.value == "160 g")
     #expect(report.summaryInsight == "Tracked 0 hydration days and 2 total intake days in 7D.")
 }
+
+@Test("Exact start of tomorrow is excluded from historical analytics window and zero delta reads higher")
+func excludesExactStartOfTomorrowAndFormatsZeroChange() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+    let now = Date(timeIntervalSince1970: 1_735_600_000)
+    let startOfToday = calendar.startOfDay(for: now)
+    let startOfTomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: startOfToday))
+    let input = HistoricalAnalytics3DEngine.Input(
+        workouts: [],
+        healthSnapshots: [],
+        wellnessSnapshot: WellnessRoutineSnapshot(),
+        measurements: MeasurementCheckInSnapshot(),
+        referenceDate: now,
+        calendar: calendar
+    )
+    #expect(!HistoricalAnalytics3DEngine.isInWindow(startOfTomorrow, cutoff: nil, input: input))
+    #expect(ObservedComparison.changeDescription(0.0) == "0.0 higher")
+}

@@ -144,6 +144,28 @@ struct ExerciseDemoVerifierTests {
 
         #expect(result == "https://www.youtube.com/watch?v=abcdefghijk")
     }
+
+    @Test("AC-5: accepts metadata payload at exact maximum byte limit")
+    func acceptsMetadataAtExactByteCap() async {
+        let base = #"{"title":"Single-arm band row","author_name":"Jeff Nippard"}"#
+        let padding = max(0, YouTubeExerciseDemoVerifier.maximumMetadataBytes - base.utf8.count)
+        let exactPayload = base + String(repeating: " ", count: padding)
+        let transport = DemoMetadataFixtureTransport(responses: ["abcdefghijk": exactPayload])
+        let verifier = YouTubeExerciseDemoVerifier(transport: transport)
+        let candidate = ExerciseDemoCandidate(
+            exerciseName: "Single-arm band row",
+            youtubeURL: "https://youtu.be/abcdefghijk",
+            source: "Jeff Nippard"
+        )
+
+        let result = await verifier.verifiedDemoURL(
+            for: "single-arm-band-row",
+            candidates: [candidate],
+            preferredSources: ["Jeff Nippard"]
+        )
+
+        #expect(result == "https://www.youtube.com/watch?v=abcdefghijk")
+    }
 }
 
 private actor DemoMetadataFixtureTransport: YouTubeMetadataHTTPTransport {

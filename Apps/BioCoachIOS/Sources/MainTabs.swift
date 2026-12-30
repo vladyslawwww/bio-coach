@@ -5,7 +5,7 @@ import BioCoachPersistence
 import BioCoachSync
 import SwiftUI
 
-/// Minimal 3-tab ADR-0012 root: Train (FitNotes), Coach (BYOK AI harness), Health (1-tap glance).
+/// 4-tab ADR-0012 root: Today (routines + pillar calendar), Train (FitNotes), Coach (BYOK AI), Health.
 struct MainTabsView: View {
     @AppStorage(SensorySafePreference.storageKey) private var sensorySafeMode = false
     @State private var selectedTab: Int
@@ -14,6 +14,7 @@ struct MainTabsView: View {
     @State var goals: ProgressGoalStore
     @State var health: HealthStore
     @State var wellness: WellnessRoutineStore
+    @State var dailyRoutine: DailyRoutineStore
     @Environment(\.scenePhase) private var scenePhase
     @State var measurements: MeasurementCheckInStore
     @State private var planWriteQueue = PlanWriteQueue()
@@ -40,6 +41,9 @@ struct MainTabsView: View {
         _wellness = State(initialValue: scenario == nil
             ? WellnessRoutineStore()
             : WellnessRoutineStore(repository: WellnessRoutineRepository(file: nil)))
+        _dailyRoutine = State(initialValue: scenario == nil
+            ? DailyRoutineStore()
+            : DailyRoutineStore(repository: DailyRoutineRepository(file: nil)))
         let resolvedTraining = TrainingSessionStore(scenario: scenario ?? .empty)
         _trainingStore = StateObject(wrappedValue: resolvedTraining)
         _fitNotes = StateObject(wrappedValue: FitNotesWorkoutStore())
@@ -65,6 +69,7 @@ struct MainTabsView: View {
             wellness: wellness,
             measurements: measurements,
             goals: goals,
+            dailyRoutine: dailyRoutine,
             planRepository: planRepository,
             memoryRepository: scenario == nil
                 ? FileCoachMemoryRepository.local
@@ -79,7 +84,31 @@ struct MainTabsView: View {
         let shouldSync = scenePhase == .active && health.authStatus.canQueryHealthData
             && health.sourceConnections.shouldFetchAppleHealth
         let motivation = dailyMotivation
+        let milestones = executor.progressMilestones()
+        let analyticsInput = HistoricalAnalytics3DEngine.Input(
+            workouts: trainingStore.state.history,
+            healthSnapshots: health.snapshots,
+            wellnessSnapshot: wellness.snapshot,
+            measurements: measurements.snapshot,
+            referenceDate: health.now(),
+            calendar: health.calendar
+        )
         TabView(selection: $selectedTab) {
+            TodayView(
+                health: health,
+                wellness: wellness,
+                measurements: measurements,
+                dailyRoutine: dailyRoutine,
+                trainingStore: trainingStore,
+                goals: goals,
+                milestones: milestones,
+                onOpenTrain: { selectedTab = 1 },
+                onOpenAnalytics: { lens in analyticsSheetLens = lens },
+                onOpenMilestones: { showMilestones = true }
+            )
+            .tabItem { Label("Today", systemImage: "sun.horizon.fill") }
+            .tag(0)
+
             FitNotesTrainView(
                 trainingStore: trainingStore,
                 fitNotes: fitNotes,
@@ -89,11 +118,11 @@ struct MainTabsView: View {
                 onOpenMilestones: { showMilestones = true }
             )
             .tabItem { Label("Train", systemImage: "dumbbell.fill") }
-            .tag(0)
+            .tag(1)
 
             CoachChatView(store: coachStore, executor: executor)
                 .tabItem { Label("Coach", systemImage: "sparkles") }
-                .tag(1)
+                .tag(2)
 
             MinimalHealthView(
                 health: health,
@@ -106,12 +135,17 @@ struct MainTabsView: View {
                 onOpenMilestones: { showMilestones = true }
             )
             .tabItem { Label("Health", systemImage: "heart.fill") }
-            .tag(2)
+            .tag(3)
         }
         .tint(BioColor.strength)
         .sheet(isPresented: $showMilestones) {
-            ProgressMilestonesSheet(milestones: executor.progressMilestones(), goals: goals)
-                .environment(\.bioSensorySafe, sensorySafeMode)
+            ProgressMilestonesSheet(
+                milestones: milestones,
+                goals: goals,
+                calendarInput: analyticsInput,
+                pillarThresholds: dailyRoutine.archive.config.pillarThresholds
+            )
+            .environment(\.bioSensorySafe, sensorySafeMode)
         }
         .sheet(item: $analyticsSheetLens) { lens in
             AnalyticsExplorerView(
@@ -123,7 +157,7 @@ struct MainTabsView: View {
                 goals: goals,
                 onAskCoach: { prompt in
                     coachStore.pendingPromptDraft = prompt
-                    selectedTab = 1
+                    selectedTab = 2
                 }
             )
             .environment(\.bioSensorySafe, sensorySafeMode)

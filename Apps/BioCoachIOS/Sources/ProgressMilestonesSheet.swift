@@ -5,9 +5,11 @@ import SwiftUI
 struct ProgressMilestonesSheet: View {
     let milestones: ProgressMilestones
     let goals: ProgressGoalStore
+    var calendarInput: HistoricalAnalytics3DEngine.Input?
+    var pillarThresholds: PillarGoalThresholds = .standard
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @Environment(\.bioSensorySafe) private var sensorySafe
+    @Environment(\.bioSensorySafe) var sensorySafe
     private var reduceMotion: Bool {
         systemReduceMotion || sensorySafe
     }
@@ -15,6 +17,7 @@ struct ProgressMilestonesSheet: View {
     @State private var selection = "training"
     @GestureState private var tilt: CGFloat = 0
     @State private var workoutDays = 0
+    @State var showPillarCalendar = false
 
     var body: some View {
         NavigationStack {
@@ -23,11 +26,13 @@ struct ProgressMilestonesSheet: View {
                     showcase(track)
                     ProgressStreakView(track: track, workoutDaysPerWeek: goals.current.workoutDaysPerWeek)
                 }
+                pillarCalendarSection
                 weeklyGoalSection
             }
             .navigationTitle("Progress & Awards")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() }.accessibilityIdentifier("awards.done") }
+            .sheet(isPresented: $showPillarCalendar) { pillarCalendarSheetContent }
         }
         .task {
             await goals.refresh()

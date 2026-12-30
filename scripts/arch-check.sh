@@ -1257,7 +1257,15 @@ def inspect_xcodegen_build_settings(
         ):
             all_configs.update(str(k) for k in parsed_spec["settings"]["configs"].keys())
 
-        target_names: list[str] = []
+        PLATFORM_SDKS = {
+            "ios": ["iphoneos", "iphonesimulator"],
+            "watchos": ["watchos", "watchsimulator"],
+            "tvos": ["appletvos", "appletvsimulator"],
+            "visionos": ["xros", "xrsimulator"],
+            "macos": ["macosx"],
+        }
+
+        target_sdks: list[tuple[str, list[str | None]]] = []
         for container_key in ("targets", "aggregateTargets"):
             raw_container = parsed_spec.get(container_key)
             if not isinstance(raw_container, dict):
@@ -1266,7 +1274,16 @@ def inspect_xcodegen_build_settings(
             for tname, tcfg in raw_container.items():
                 if not isinstance(tcfg, dict):
                     continue
-                target_names.append(str(tname))
+                raw_plat = tcfg.get("platform")
+                sdks_for_tgt: list[str | None] = []
+                plats = raw_plat if isinstance(raw_plat, list) else ([raw_plat] if isinstance(raw_plat, str) else [])
+                for p in plats:
+                    for sdk in PLATFORM_SDKS.get(str(p).lower(), []):
+                        if sdk not in sdks_for_tgt:
+                            sdks_for_tgt.append(sdk)
+                if not sdks_for_tgt:
+                    sdks_for_tgt = [None]
+                target_sdks.append((str(tname), sdks_for_tgt))
                 t_copy: dict[str, object] = {}
                 for tk in ("type", "platform", "deploymentTarget", "settings"):
                     if tk in tcfg:
@@ -1316,12 +1333,12 @@ def inspect_xcodegen_build_settings(
         real_root = os.path.realpath(root_dir)
         real_tmp = os.path.realpath(tmp_dir)
         scrub_paths = sorted({norm_root, norm_tmp, real_root, real_tmp}, key=len, reverse=True)
-        reported: set[tuple[str, str, str]] = set()
+        reported: set[tuple[str, str, str, str]] = set()
 
-        for tname in target_names:
+        for tname, sdks_for_tgt in target_sdks:
             for cfg_name in sorted(all_configs):
-                xb_proc = subprocess.run(
-                    [
+                for sdk_name in sdks_for_tgt:
+                    cmd = [
                         "xcodebuild",
                         "-project",
                         xcodeproj_path,
@@ -1329,36 +1346,41 @@ def inspect_xcodegen_build_settings(
                         tname,
                         "-configuration",
                         cfg_name,
-                        "-showBuildSettings",
-                    ],
-                    cwd=tmp_dir,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                if xb_proc.returncode != 0:
-                    issues.append(
-                        f"project.yml ({tname}/{cfg_name}): xcodebuild -showBuildSettings failed: "
-                        f"{xb_proc.stderr.strip() or xb_proc.stdout.strip()}"
+                    ]
+                    if sdk_name is not None:
+                        cmd.extend(["-sdk", sdk_name])
+                    cmd.append("-showBuildSettings")
+                    xb_proc = subprocess.run(
+                        cmd,
+                        cwd=tmp_dir,
+                        capture_output=True,
+                        text=True,
+                        check=False,
                     )
-                    continue
-                for line in xb_proc.stdout.splitlines():
-                    if " = " not in line:
+                    sdk_label = sdk_name or "default"
+                    if xb_proc.returncode != 0:
+                        issues.append(
+                            f"project.yml ({tname}/{cfg_name}/{sdk_label}): xcodebuild -showBuildSettings failed: "
+                            f"{xb_proc.stderr.strip() or xb_proc.stdout.strip()}"
+                        )
                         continue
-                    k_raw, v_raw = line.split(" = ", 1)
-                    k_str = k_raw.strip()
-                    v_str = v_raw.strip()
-                    v_scrub = v_str
-                    for sp in scrub_paths:
-                        v_scrub = v_scrub.replace(sp, "")
-                    if "macbridge" in k_str.lower() or "macbridge" in v_scrub.lower():
-                        dedup = (tname, cfg_name, k_str)
-                        if dedup not in reported:
-                            reported.add(dedup)
-                            issues.append(
-                                f"project.yml ({tname}/{cfg_name}): resolved build setting "
-                                f"'{k_str} = {v_str}' references retired Mac Bridge (ADR-0013)."
-                            )
+                    for line in xb_proc.stdout.splitlines():
+                        if " = " not in line:
+                            continue
+                        k_raw, v_raw = line.split(" = ", 1)
+                        k_str = k_raw.strip()
+                        v_str = v_raw.strip()
+                        v_scrub = v_str
+                        for sp in scrub_paths:
+                            v_scrub = v_scrub.replace(sp, "")
+                        if "macbridge" in k_str.lower() or "macbridge" in v_scrub.lower():
+                            dedup = (tname, cfg_name, sdk_label, k_str)
+                            if dedup not in reported:
+                                reported.add(dedup)
+                                issues.append(
+                                    f"project.yml ({tname}/{cfg_name}/{sdk_label}): resolved build setting "
+                                    f"'{k_str} = {v_str}' references retired Mac Bridge (ADR-0013)."
+                                )
 
 
 SWIFTPM_TARGET_CTORS = {
@@ -1412,6 +1434,15 @@ def inspect_package_swift(
 
     issues: list[str] = []
     target_paths: list[tuple[str, str]] = []
+
+    # Reject version-specific SwiftPM manifests (`Package@swift-*.swift`) in ALL modes:
+    # a clean version override can mask a retired reference in the base `Package.swift`
+    # (or vice versa) because a single Swift toolchain only evaluates one manifest variant.
+    for fname in sorted(os.listdir(root_dir)):
+        if re.fullmatch(r"Package@swift-[^/]+\.swift", fname):
+            issues.append(
+                f"{fname}: version-specific SwiftPM manifests cannot be fully verified by a single toolchain (ADR-0013)."
+            )
 
     if use_swiftpm and shutil.which("swift"):
         def walk_pkg(obj: object, label: str, seen_msgs: set[str]) -> None:
@@ -1496,13 +1527,6 @@ def inspect_package_swift(
         return issues, target_paths
 
     # Strict static-manifest fallback when swift CLI is unavailable:
-    # 1. Fail closed on version-specific SwiftPM manifests (`Package@swift-*.swift`).
-    for fname in sorted(os.listdir(root_dir)):
-        if re.fullmatch(r"Package@swift-[^/]+\.swift", fname):
-            issues.append(
-                f"{fname}: version-specific SwiftPM manifest requires `swift` CLI to verify ADR-0013."
-            )
-
     with open(package_swift_path, "r", encoding="utf-8") as fh:
         pkg_content = fh.read()
     pkg_strings: list[tuple[str, int]] = []
@@ -1531,14 +1555,15 @@ def inspect_package_swift(
 
     tok_count = len(pkg_tokens)
     for idx, (kind, text, lineno) in enumerate(pkg_tokens):
-        if kind == "ident" and text in {"func", "struct", "class", "enum", "extension"}:
+        if kind == "ident" and text in {"func", "struct", "class", "enum", "extension", "var"}:
             issues.append(
-                f"Package.swift:{lineno}: custom declaration `{text}` in Package.swift requires `swift` CLI to verify ADR-0013."
+                f"Package.swift:{lineno}: mutable/custom declaration `{text}` in Package.swift requires `swift` CLI to verify ADR-0013."
             )
-        # Allow only `] + <ident>` (e.g. `targets: [...] + macOSTargets`); fail closed on all other `+`.
-        if kind == "op" and text == "+":
+        # Allow only `=` and `] + <ident>` (e.g. `targets: [...] + macOSTargets`); fail closed on all other operators (`+=`, etc.).
+        if kind == "op" and text != "=":
             is_array_ident_concat = (
-                idx > 0
+                text == "+"
+                and idx > 0
                 and idx + 1 < tok_count
                 and pkg_tokens[idx - 1][0] == "punct"
                 and pkg_tokens[idx - 1][1] == "]"
@@ -1546,7 +1571,7 @@ def inspect_package_swift(
             )
             if not is_array_ident_concat:
                 issues.append(
-                    f"Package.swift:{lineno}: dynamic `+` expression in Package.swift requires `swift` CLI to verify ADR-0013."
+                    f"Package.swift:{lineno}: dynamic `{text}` expression in Package.swift requires `swift` CLI to verify ADR-0013."
                 )
         # Reject method calls on string/array/grouped expressions (`["a","b"].joined()`, `"a".appending(...)`)
         # and on arbitrary identifiers (`parts.joined()`), allowing only known PackageDescription qualifiers.
@@ -1645,11 +1670,18 @@ def inspect_package_swift(
             continue
         is_dot_ctor = idx > 0 and pkg_tokens[idx - 1][0] == "punct" and pkg_tokens[idx - 1][1] == "."
         if is_dot_ctor and text in SWIFTPM_SETTING_VALUE_CTORS:
-            _, pos_args, _ = parse_call_args(idx + 1)
+            args_map, pos_args, _ = parse_call_args(idx + 1)
             if pos_args and not is_static_str_or_str_array(pos_args[0]):
                 issues.append(
                     f"Package.swift:{lineno}: non-literal argument in `.{text}(...)` requires `swift` CLI to verify ADR-0013."
                 )
+            for arg_label, arg_toks in args_map.items():
+                if arg_label in {"condition", "when"}:
+                    continue
+                if not is_static_str_or_str_array(arg_toks):
+                    issues.append(
+                        f"Package.swift:{lineno}: non-literal `{arg_label}:` argument in `.{text}(...)` requires `swift` CLI to verify ADR-0013."
+                    )
             continue
         is_target_ctor = is_dot_ctor and text in SWIFTPM_TARGET_CTORS
         is_product_ctor = is_dot_ctor and text in SWIFTPM_PRODUCT_CTORS
@@ -1704,18 +1736,24 @@ def inspect_package_swift(
                     found_root = os.path.normpath(cand)
                     break
             if found_root is None:
-                # Flat single-target SwiftPM layout (e.g. `Sources/main.swift` or `Plugins/Plugin.swift`).
+                # Flat single-target SwiftPM layout (including nested files like `Sources/Nested/Model.swift`).
                 for base in default_bases:
                     base_dir = os.path.join(root_dir, base)
-                    if os.path.isdir(base_dir) and any(
-                        f.endswith(".swift")
-                        for f in os.listdir(base_dir)
-                        if os.path.isfile(os.path.join(base_dir, f))
-                    ):
-                        found_root = os.path.normpath(base_dir)
-                        break
+                    if os.path.isdir(base_dir):
+                        has_any_swift = any(
+                            f.endswith(".swift")
+                            for _, _, fs in os.walk(base_dir)
+                            for f in fs
+                        )
+                        if has_any_swift:
+                            found_root = os.path.normpath(base_dir)
+                            break
             if found_root is not None:
                 target_paths.append((tname, found_root))
+            else:
+                issues.append(
+                    f"Package.swift:{lineno}: target '{tname}' source root could not be determined without `swift` CLI."
+                )
 
     return issues, target_paths
 
@@ -3502,6 +3540,106 @@ let divisionRatio = 100 / 2 + 50 / 5
             errs_nonmatch, _ = check_repository(adv_td, check_git_tracked=False, use_xcodegen=True)
             assert errs_nonmatch == [], (
                 f"non-matching [sdk=iphoneos*] on macOS target falsely rejected: {errs_nonmatch}"
+            )
+
+            # 4) Simulator-only [sdk=iphonesimulator*] on an iOS target MUST be caught!
+            with open(os.path.join(adv_td, "Release.xcconfig"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "PREFIX = Safe\n"
+                    "PREFIX[sdk=iphonesimulator*] = Mac\n"
+                    "PRODUCT_NAME = $(PREFIX)Bridge\n"
+                )
+            with open(os.path.join(adv_td, "project.yml"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "name: AdvApp\n"
+                    "targets:\n"
+                    "  Neutral:\n"
+                    "    type: application\n"
+                    "    platform: iOS\n"
+                    "    configFiles:\n"
+                    "      Release: Release.xcconfig\n"
+                    "    sources:\n"
+                    "      - path: Sources\n"
+                )
+            errs_sim, _ = check_repository(adv_td, check_git_tracked=False, use_xcodegen=True)
+            assert any("iphonesimulator" in e and "PRODUCT_NAME = MacBridge" in e for e in errs_sim), (
+                f"missed simulator-only [sdk=iphonesimulator*] MacBridge on iOS target: {errs_sim}"
+            )
+
+        # 6g: Nested flat target (`Sources/Nested/Model.swift`), computed C define (`var`/`+=`/`to:`),
+        # and clean `Package@swift-6.4.swift` masking retired `Package.swift` (caught in ALL modes).
+        nested_td = os.path.join(td, "SwiftPMNestedFlat")
+        os.makedirs(os.path.join(nested_td, "Sources", "Nested"))
+        with open(os.path.join(nested_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(nested_td, "Sources", "Nested", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(nested_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let package = Package(name: "NestedPkg", targets: [.target(name: "Neutral")])\n'
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_nf, _ = check_repository(nested_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Sources/Nested/Model.swift" in e and "MacBridgeTransport" in e for e in errs_nf), (
+                f"missed nested flat Sources/Nested/Model.swift (swiftpm={mode_pm}): {errs_nf}"
+            )
+
+        cdef_td = os.path.join(td, "SwiftPMCDefine")
+        os.makedirs(os.path.join(cdef_td, "Sources", "CLib", "include"))
+        with open(os.path.join(cdef_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(cdef_td, "Sources", "CLib", "include", "clib.h"), "w", encoding="utf-8") as fh:
+            fh.write("int clib_noop(void);\n")
+        with open(os.path.join(cdef_td, "Sources", "CLib", "clib.c"), "w", encoding="utf-8") as fh:
+            fh.write("int clib_noop(void) { return 0; }\n")
+        with open(os.path.join(cdef_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'var value = "Mac"\n'
+                'value += "Bridge"\n'
+                "let package = Package(\n"
+                '    name: "CPkg",\n'
+                '    targets: [.target(name: "CLib", cSettings: [.define("MARKER", to: value)])]\n'
+                ")\n"
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_cd, _ = check_repository(cdef_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Package.swift" in e for e in errs_cd), (
+                f"missed computed C define (swiftpm={mode_pm}): {errs_cd}"
+            )
+
+        # Clean Package@swift-6.4.swift masking retired base Package.swift must fail in ALL modes.
+        mask_td = os.path.join(td, "SwiftPMMaskedBase")
+        os.makedirs(os.path.join(mask_td, "Sources", "Neutral"))
+        with open(os.path.join(mask_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(mask_td, "Sources", "Neutral", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct Model {}\n")
+        with open(os.path.join(mask_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let package = Package(name: "MaskPkg", targets: [.target(name: "Neutral", linkerSettings: [.linkedLibrary("MacBridge")])])\n'
+            )
+        with open(os.path.join(mask_td, "Package@swift-6.4.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let package = Package(name: "MaskPkg", targets: [.target(name: "Neutral")])\n'
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_mask, _ = check_repository(mask_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Package@swift-6.4.swift" in e for e in errs_mask), (
+                f"clean version override masked retired Package.swift (swiftpm={mode_pm}): {errs_mask}"
             )
 
     print("Architecture linter self-tests passed (6/6 suites).")

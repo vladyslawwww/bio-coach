@@ -186,16 +186,17 @@ struct BYOKHarnessAgentTests {
         }
     }
 
-    @Test("Gemini overload falls back to one free model and keeps it for tool follow-ups")
-    func geminiOverloadFallback() async throws {
+    @Test("Gemini overload and timeouts fall back to a free model for the turn", arguments: [false, true])
+    func geminiOverloadFallback(timesOut: Bool) async throws {
         let tool = #"{"candidates":[{"content":{"parts":[{"functionCall":{"name":"log_set","args":{}}}]}}]}"#
         let reply = """
         {"candidates":[{"content":{"parts":[{"text":"Saved."}]}}],
         "usageMetadata":{"promptTokenCount":5000,"cachedContentTokenCount":4200}}
         """
         let transport = ScriptedHarnessTransport(
-            responses: ["{}", "{}", "{}", "{}", tool, reply],
-            statuses: [503, 503, 503, 503, 200, 200]
+            responses: timesOut ? [tool, reply] : ["{}", "{}", "{}", "{}", tool, reply],
+            statuses: timesOut ? [] : [503, 503, 503, 503, 200, 200],
+            timedOutModel: timesOut ? "gemini-3.5-flash-lite" : nil
         )
         let agent = BYOKHarnessAgent(transport: transport, waitForRetry: { _ in })
         let input = BYOKHarnessTurnInput(
@@ -276,6 +277,7 @@ private actor ScriptedHarnessTransport: CoachHTTPTransport {
     private var statuses: [Int]
     private let retryAfter: String?
     private var firstError: URLError.Code?
+    private let timedOutModel: String?
     private(set) var sentBodies: [Data] = []
     private(set) var sentURLs: [URL] = []
 
@@ -283,17 +285,22 @@ private actor ScriptedHarnessTransport: CoachHTTPTransport {
         responses: [String],
         statuses: [Int] = [],
         retryAfter: String? = nil,
-        firstError: URLError.Code? = nil
+        firstError: URLError.Code? = nil,
+        timedOutModel: String? = nil
     ) {
         self.responses = responses
         self.statuses = statuses
         self.retryAfter = retryAfter
         self.firstError = firstError
+        self.timedOutModel = timedOutModel
     }
 
     func send(_ request: CoachHTTPRequest) async throws -> CoachHTTPResponse {
         sentBodies.append(request.body)
         sentURLs.append(request.url)
+        if let timedOutModel, request.url.path.hasSuffix("/\(timedOutModel):generateContent") {
+            throw URLError(.timedOut)
+        }
         if let firstError {
             self.firstError = nil
             throw URLError(firstError)

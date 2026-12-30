@@ -39,7 +39,7 @@ extension BYOKHarnessAgent {
             )
         } catch let error as BYOKCoachError {
             guard
-                case .providerRejected(statusCode: 503, message: _) = error,
+                error.allowsGeminiFallback,
                 context.config.platform == .gemini,
                 let model = BYOKProviderDiagnostics.geminiFallbackModel(
                     from: availableModels,
@@ -102,7 +102,7 @@ extension BYOKHarnessAgent {
         } catch is CancellationError where recordedActions.isEmpty {
             throw CancellationError()
         } catch {
-            let underlying = (error as? BYOKCoachError) ?? .requestFailed
+            let underlying = BYOKCoachError(requestError: error)
             if !recordedActions.isEmpty {
                 throw BYOKHarnessTurnError.failed(underlying: underlying, partialActions: recordedActions)
             }

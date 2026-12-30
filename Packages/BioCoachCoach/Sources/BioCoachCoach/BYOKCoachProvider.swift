@@ -38,6 +38,7 @@ public enum BYOKCoachError: Error, Equatable, Sendable {
     case invalidEndpoint
     case missingKey
     case requestFailed
+    case requestTimedOut
     case providerRejected(statusCode: Int, message: String?)
     case invalidResponse
 }

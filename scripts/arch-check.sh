@@ -1210,6 +1210,101 @@ DISALLOWED_PLIST_PREPROCESS_KEYS = {
 }
 
 
+def inspect_raw_xcodegen_env_vars(
+    project_yml_path: str, issues: list[str]
+) -> None:
+    """Inspect raw project.yml (and any YAML `include:` files) BEFORE XcodeGen environment
+    substitution so `${VAR}` / `$` keys, sources, schemes, dependencies, or settings cannot
+    pass silently when an environment variable is unset (ADR-0013)."""
+    if not os.path.isfile(project_yml_path):
+        return
+    visited_yaml: set[str] = set()
+    root_dir = os.path.dirname(os.path.abspath(project_yml_path))
+
+    def scan_yaml_file(abs_yaml: str, *, required: bool = False) -> None:
+        real_yaml = os.path.realpath(abs_yaml)
+        if real_yaml in visited_yaml:
+            return
+        rel_yaml = os.path.relpath(abs_yaml, root_dir)
+        if not os.path.isfile(abs_yaml):
+            if required:
+                issues.append(
+                    f"{rel_yaml}: included XcodeGen spec does not exist and cannot be verified (ADR-0013)."
+                )
+            return
+        visited_yaml.add(real_yaml)
+        yaml_dir = os.path.dirname(abs_yaml)
+        try:
+            raw_spec = load_yaml_file(abs_yaml)
+        except RuntimeError as exc:
+            issues.append(
+                f"{rel_yaml}: failed to parse raw XcodeGen YAML for ADR-0013 inspection: {exc}"
+            )
+            return
+        if not isinstance(raw_spec, dict):
+            return
+
+        # Follow `include:` entries (string or list of strings / dicts with `path:`).
+        raw_inc = raw_spec.get("include")
+        if raw_inc is not None:
+            inc_items = raw_inc if isinstance(raw_inc, list) else [raw_inc]
+            for inc_entry in inc_items:
+                inc_path = (
+                    inc_entry
+                    if isinstance(inc_entry, str)
+                    else (inc_entry.get("path") if isinstance(inc_entry, dict) else None)
+                )
+                inc_enabled = (
+                    True
+                    if not isinstance(inc_entry, dict)
+                    else (inc_entry.get("enable", True) is not False)
+                )
+                if isinstance(inc_path, str) and inc_path:
+                    if "$" in inc_path:
+                        issues.append(
+                            f"{rel_yaml} (include): environment-dependent include path '{inc_path}' "
+                            "cannot be verified across environments (ADR-0013)."
+                        )
+                    elif inc_enabled:
+                        scan_yaml_file(
+                            os.path.normpath(os.path.join(yaml_dir, inc_path)),
+                            required=True,
+                        )
+
+        def walk_raw(obj: object, path: str, section: str) -> None:
+            if isinstance(obj, dict):
+                for k, v in obj.items():
+                    ks = str(k)
+                    child = f"{path}.{ks}" if path else ks
+                    if "$" in ks:
+                        issues.append(
+                            f"{rel_yaml} ({child}): environment/variable-dependent key '{ks}' "
+                            "cannot be verified across environments (ADR-0013)."
+                        )
+                    next_sec = section
+                    if ks in {"info", "entitlements"}:
+                        next_sec = "info_or_ent"
+                    elif ks == "properties" and section == "info_or_ent":
+                        next_sec = "info_props"
+                    elif section == "info_or_ent":
+                        next_sec = ""
+                    walk_raw(v, child, next_sec)
+            elif isinstance(obj, list):
+                for idx, item in enumerate(obj):
+                    walk_raw(item, f"{path}[{idx}]", section)
+            elif isinstance(obj, str) and "$" in obj:
+                if section == "info_props" and obj.strip() in ALLOWED_INFO_SETTING_VARS:
+                    return
+                issues.append(
+                    f"{rel_yaml} ({path}): environment/variable-dependent value '{obj}' "
+                    "cannot be verified across environments (ADR-0013)."
+                )
+
+        walk_raw(raw_spec, "", "")
+
+    scan_yaml_file(os.path.abspath(project_yml_path))
+
+
 def inspect_xcodegen_build_settings(
     parsed_spec: dict,
     root_dir: str,
@@ -1476,9 +1571,29 @@ def inspect_package_swift(
             issues.append(
                 f"Package.swift:{lineno}: environment/runtime-dependent `{text}` in Package.swift cannot be fully verified across environments (ADR-0013)."
             )
-        if kind == "ident" and text in {"switch", "guard", "for", "while", "repeat"}:
+        if kind == "ident" and text in {
+            "switch",
+            "guard",
+            "for",
+            "while",
+            "repeat",
+            "func",
+            "class",
+            "struct",
+            "enum",
+            "actor",
+            "do",
+            "try",
+            "throw",
+            "catch",
+            "defer",
+        }:
             issues.append(
                 f"Package.swift:{lineno}: runtime control flow `{text}` in Package.swift cannot be statically verified across branches (ADR-0013)."
+            )
+        if kind == "punct" and text == "{":
+            issues.append(
+                f"Package.swift:{lineno}: executable block/closure `{{` in Package.swift cannot be statically verified (ADR-0013)."
             )
         if kind == "ident" and text == "if":
             prev_is_hash = idx > 0 and pkg_tokens[idx - 1][:2] == ("punct", "#")
@@ -1496,10 +1611,15 @@ def inspect_package_swift(
                 f"Package.swift:{lineno}: retired Mac Bridge string '{literal}' cannot be declared in Package.swift (ADR-0013)."
             )
 
+    # Reject manifests with lexical/control-flow/import violations BEFORE invoking SwiftPM
+    # so untrusted manifests (e.g. `while true {}`) can never hang or execute arbitrary code.
+    if issues:
+        return issues, target_paths
+
     has_conditional_compilation = any(
         pkg_tokens[idx][:2] == ("punct", "#")
         and idx + 1 < tok_count
-        and pkg_tokens[idx + 1] [:2] == ("ident", "if")
+        and pkg_tokens[idx + 1][:2] == ("ident", "if")
         for idx in range(tok_count)
     )
 
@@ -1520,13 +1640,18 @@ def inspect_package_swift(
         seen_pkg_msgs: set[str] = set()
 
         # 1. `dump-package` exposes full target settings (linkerSettings, swiftSettings, resources, local deps).
-        dump_proc = subprocess.run(
-            ["swift", "package", "dump-package"],
-            cwd=root_dir,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            dump_proc = subprocess.run(
+                ["swift", "package", "dump-package"],
+                cwd=root_dir,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+            )
+        except subprocess.TimeoutExpired:
+            issues.append("Package.swift: `swift package dump-package` timed out after 30s.")
+            return issues, target_paths
         if dump_proc.returncode != 0:
             issues.append(
                 f"Package.swift: `swift package dump-package` failed: "
@@ -1550,13 +1675,18 @@ def inspect_package_swift(
                         )
 
         # 2. `describe --type json` exposes authoritative resolved target paths and source file membership.
-        desc_proc = subprocess.run(
-            ["swift", "package", "describe", "--type", "json"],
-            cwd=root_dir,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            desc_proc = subprocess.run(
+                ["swift", "package", "describe", "--type", "json"],
+                cwd=root_dir,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+            )
+        except subprocess.TimeoutExpired:
+            issues.append("Package.swift: `swift package describe --type json` timed out after 30s.")
+            return issues, target_paths
         if desc_proc.returncode != 0:
             issues.append(
                 f"Package.swift: `swift package describe --type json` failed: "
@@ -2165,6 +2295,7 @@ def check_repository(
     if isinstance(parsed_xcodegen_spec, dict):
         scan_nested_macbridge_values(parsed_xcodegen_spec, "", errors)
         inspect_xcodegen_build_settings(parsed_xcodegen_spec, root_dir, errors)
+    inspect_raw_xcodegen_env_vars(project_yml_path, errors)
 
     visited_pkgs: set[str] = set()
     pkg_errors, pkg_target_paths = inspect_package_swift(
@@ -3831,6 +3962,58 @@ let divisionRatio = 100 / 2 + 50 / 5
             )
             assert any("Inputs\x02    Tail/Model.swift" in e and "MacBridgeService" in e for e in errs_ml), (
                 f"missed multiline \\u{{2}} path without sentinel collision (swiftpm={mode_pm}): {errs_ml}"
+            )
+
+        # 9) Prohibited `while true {}` in Package.swift must reject immediately WITHOUT executing SwiftPM,
+        # and unset `${BIO_COACH_REVIEW_EXTRA_SOURCE}` optional source in project.yml must fail closed in ALL modes.
+        loop_td = os.path.join(td, "SwiftPMInfiniteLoop")
+        os.makedirs(os.path.join(loop_td, "Sources", "Neutral"))
+        with open(os.path.join(loop_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(loop_td, "Sources", "Neutral", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct Clean {}\n")
+        with open(os.path.join(loop_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let package = Package(name: "LoopPkg", targets: [.target(name: "Neutral")])\n'
+                "while true {}\n"
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_loop, _ = check_repository(loop_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("runtime control flow `while`" in e for e in errs_loop), (
+                f"failed to reject while true {{}} lexically before SwiftPM (swiftpm={mode_pm}): {errs_loop}"
+            )
+
+        env_src_td = os.path.join(td, "XcodeGenUnsetEnvSource")
+        os.makedirs(os.path.join(env_src_td, "Sources"))
+        with open(os.path.join(env_src_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(env_src_td, "Sources", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct Clean {}\n")
+        with open(os.path.join(env_src_td, "Transport.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct MacBridgeTransport {}\n")
+        with open(os.path.join(env_src_td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: EnvSrcApp\n"
+                "targets:\n"
+                "  Neutral:\n"
+                "    type: framework\n"
+                "    platform: macOS\n"
+                "    sources:\n"
+                "      - path: Sources\n"
+                '      - path: "${BIO_COACH_REVIEW_EXTRA_SOURCE}"\n'
+                "        optional: true\n"
+            )
+        os.environ.pop("BIO_COACH_REVIEW_EXTRA_SOURCE", None)
+        for mode_xg in (False, True):
+            if mode_xg and not shutil.which("xcodegen"):
+                continue
+            errs_es, _ = check_repository(env_src_td, check_git_tracked=False, use_xcodegen=mode_xg)
+            assert any("BIO_COACH_REVIEW_EXTRA_SOURCE" in e for e in errs_es), (
+                f"unset env optional source escaped ADR-0013 guard (xcodegen={mode_xg}): {errs_es}"
             )
 
         # 6i: SwiftPM base-priority order (`Sources/Model.swift` beats `Source/Neutral/Model.swift`)

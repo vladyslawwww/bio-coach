@@ -282,8 +282,7 @@ extension DailyMotivationSnapshotTests {
             referenceDate: reference,
             calendar: cal
         )
-        let snapshot = DailyMotivationSnapshot.build(input: input, goals: ProgressGoals())
-        #expect(snapshot.hydrationBottles == 2.0)
+        #expect(DailyMotivationSnapshot.build(input: input, goals: ProgressGoals()).hydrationBottles == 2.0)
 
         let burnDay = DailyHealthSnapshot(
             id: DailyHealthSnapshot.dayIdentifier(for: reference, calendar: cal),
@@ -291,41 +290,40 @@ extension DailyMotivationSnapshotTests {
             steps: 0,
             activeEnergyKcal: 450
         )
-        let burnSnapshot = DailyMotivationSnapshot.build(
-            input: HistoricalAnalytics3DEngine.Input(
-                workouts: [],
-                healthSnapshots: [burnDay],
-                wellnessSnapshot: WellnessRoutineSnapshot(),
-                measurements: MeasurementCheckInSnapshot(),
-                referenceDate: reference,
-                calendar: cal
-            ),
-            goals: ProgressGoals()
+        let burnSnapshot = buildMotivation(
+            workouts: [],
+            snapshots: [burnDay],
+            reference: reference,
+            calendar: cal
         )
         #expect(burnSnapshot.metric(id: "activeEnergy")?.band == .optimal)
     }
 
-    @Test("Active burn at exact 250 kcal boundary scores as steady")
-    func activeBurnSteadyBoundary() {
+    @Test("Active burn at 250 kcal is steady and exact caffeine cap stays within range")
+    func exactDailyMetricBoundaries() throws {
         let cal = utcCalendar
         let reference = Date(timeIntervalSince1970: 1_765_411_200)
-        let steadyBurn = DailyHealthSnapshot(
+        let log = try CaffeineIntakeLog(milligrams: 400, source: .espresso, loggedAt: reference)
+        let day = DailyHealthSnapshot(
             id: DailyHealthSnapshot.dayIdentifier(for: reference, calendar: cal),
             day: reference,
-            steps: 0,
+            steps: 8000,
             activeEnergyKcal: 250
         )
-        let steadySnapshot = DailyMotivationSnapshot.build(
+        let snapshot = DailyMotivationSnapshot.build(
             input: HistoricalAnalytics3DEngine.Input(
                 workouts: [],
-                healthSnapshots: [steadyBurn],
-                wellnessSnapshot: WellnessRoutineSnapshot(),
+                healthSnapshots: [day],
+                wellnessSnapshot: WellnessRoutineSnapshot(caffeineLogs: [log]),
                 measurements: MeasurementCheckInSnapshot(),
                 referenceDate: reference,
                 calendar: cal
             ),
             goals: ProgressGoals()
         )
-        #expect(steadySnapshot.metric(id: "activeEnergy")?.band == .steady)
+        #expect(snapshot.metric(id: "activeEnergy")?.band == .steady)
+        #expect(snapshot.metric(id: "steps")?.deltaText == "+0% vs 7D")
+        #expect(snapshot.metric(id: "caffeine")?.deltaText == "Within cap")
+        #expect(snapshot.metric(id: "caffeine")?.isPositiveTrend == true)
     }
 }

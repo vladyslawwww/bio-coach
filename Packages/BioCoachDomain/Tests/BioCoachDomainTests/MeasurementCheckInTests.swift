@@ -72,6 +72,30 @@ struct MeasurementCheckInTests {
         }
     }
 
+    @Test("Preserves a tape method only on body fat readings")
+    func tapeMethodAppliesOnlyToBodyFat() throws {
+        let date = Date(timeIntervalSince1970: 1_760_000_000)
+        let bodyFat = try BodyMeasurementReading(
+            checkInID: UUID(),
+            kind: .bodyFatPercent,
+            value: 20,
+            recordedAt: date,
+            source: .manualEntry,
+            tapeMethod: .navyMen
+        )
+        let weight = try BodyMeasurementReading(
+            checkInID: UUID(),
+            kind: .weight,
+            value: 70,
+            recordedAt: date,
+            source: .manualEntry,
+            tapeMethod: .navyMen
+        )
+
+        #expect(bodyFat.tapeMethod == .navyMen)
+        #expect(weight.tapeMethod == nil)
+    }
+
     @Test func zeroBodyMassIsInvalid() {
         #expect(throws: DomainValidationError.invalidBodyMeasurement) {
             try BodyMassSample(

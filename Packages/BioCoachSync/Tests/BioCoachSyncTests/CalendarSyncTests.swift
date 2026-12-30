@@ -104,6 +104,12 @@ struct CalendarSyncTests {
             endDate: edgeWindow.startDate
         )
         #expect(boundary.map(\.id) == ["edge"])
+        let touchingStart = try await source.fetchBusyWindows(
+            calendarIds: ["work"],
+            startDate: edgeWindow.endDate,
+            endDate: edgeWindow.endDate.addingTimeInterval(3600)
+        )
+        #expect(touchingStart.map(\.id) == ["edge"])
     }
 
     @Test("An event with a changed ID can be recovered at the end of the ownership search window")

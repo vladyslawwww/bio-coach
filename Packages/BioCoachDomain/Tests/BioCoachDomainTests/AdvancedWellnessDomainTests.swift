@@ -29,6 +29,7 @@ struct AdvancedWellnessDomainTests {
         #expect(coffee.effectiveHydrationMillilitres == 200)
         #expect(electrolytes.effectiveHydrationMillilitres == 550)
         #expect(BeverageKind.tea.hydrationPercent == 95)
+        #expect(BeverageKind.water.effectiveMillilitres(rawAmount: 0) == 0)
     }
 
     @Test("Legacy JSON without beverageKind, dailyGoal, timingSlot, or mood tags decodes cleanly")

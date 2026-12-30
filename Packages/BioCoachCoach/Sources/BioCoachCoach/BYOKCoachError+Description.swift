@@ -5,30 +5,53 @@ public extension BYOKCoachError {
     func userFacingMessage(platformName: String) -> String {
         switch self {
         case .missingKey:
-            return "Add your \(platformName) API key in settings to chat."
+            "Add your \(platformName) API key in settings to chat."
         case .invalidEndpoint:
-            return "Invalid model name for \(platformName). Check AI Settings."
+            "Invalid model name for \(platformName). Check AI Settings."
         case .invalidResponse:
-            return "\(platformName) returned an unreadable response."
+            "\(platformName) returned an unreadable response."
+        case .requestTimedOut:
+            "\(platformName) took too long to respond. Try again shortly."
         case .requestFailed:
-            return "Request failed. Check your API key, model name, and connection."
+            "Request failed. Check your API key, model name, and connection."
         case let .providerRejected(statusCode, detail):
-            let suffix = detail.map { " \($0)" } ?? ""
-            switch statusCode {
-            case 401, 403:
-                return "\(platformName) rejected the API key (HTTP \(statusCode)).\(suffix)"
-            case 404:
-                return "Model not found on \(platformName) (HTTP 404).\(suffix)"
-            case 429:
-                return "Rate limit or free-tier quota exceeded (HTTP 429).\(suffix)"
-            default:
-                return "\(platformName) error (HTTP \(statusCode)).\(suffix)"
-            }
+            Self.rejectionMessage(statusCode: statusCode, detail: detail, platformName: platformName)
+        }
+    }
+
+    private static func rejectionMessage(statusCode: Int, detail: String?, platformName: String) -> String {
+        let suffix = detail.map { " \($0)" } ?? ""
+        switch statusCode {
+        case 401, 403:
+            return "\(platformName) rejected the API key (HTTP \(statusCode)).\(suffix)"
+        case 404:
+            return "Model not found on \(platformName) (HTTP 404).\(suffix)"
+        case 429:
+            return "Rate limit or free-tier quota exceeded (HTTP 429).\(suffix)"
+        case 500, 502, 503, 504:
+            return "\(platformName) is unavailable (HTTP \(statusCode)). Try again shortly.\(suffix)"
+        default:
+            return "\(platformName) error (HTTP \(statusCode)).\(suffix)"
         }
     }
 }
 
 extension BYOKCoachError {
+    var allowsGeminiFallback: Bool {
+        switch self {
+        case .requestTimedOut, .providerRejected(statusCode: 503, message: _),
+             .providerRejected(statusCode: 504, message: _):
+            true
+        default:
+            false
+        }
+    }
+
+    init(requestError error: any Error) {
+        self = (error as? BYOKCoachError)
+            ?? ((error as? URLError)?.code == .timedOut ? .requestTimedOut : .requestFailed)
+    }
+
     static func extractProviderMessage(from data: Data, redacting apiKey: String) -> String? {
         let root: BYOKJSONValue
         do {

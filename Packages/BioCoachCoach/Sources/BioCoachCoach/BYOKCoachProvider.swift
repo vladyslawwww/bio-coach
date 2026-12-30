@@ -21,10 +21,12 @@ public struct CoachHTTPRequest: Sendable {
 public struct CoachHTTPResponse: Sendable {
     public let statusCode: Int
     public let body: Data
+    public let retryAfter: String?
 
-    public init(statusCode: Int, body: Data) {
+    public init(statusCode: Int, body: Data, retryAfter: String? = nil) {
         self.statusCode = statusCode
         self.body = body
+        self.retryAfter = retryAfter
     }
 }
 
@@ -36,6 +38,7 @@ public enum BYOKCoachError: Error, Equatable, Sendable {
     case invalidEndpoint
     case missingKey
     case requestFailed
+    case requestTimedOut
     case providerRejected(statusCode: Int, message: String?)
     case invalidResponse
 }
@@ -100,11 +103,11 @@ public struct BYOKCoachProvider: CoachProviderProtocol, ExerciseGenerationProvid
             throw BYOKCoachError.invalidEndpoint
         }
         let context = PrivacyRedactor().scoreBands(request.scores).lowercased()
-        let result = try await transport.send(CoachHTTPRequest(
+        let result = try await transport.sendProviderRequest(CoachHTTPRequest(
             url: url,
             headers: platform.headers(apiKey: key),
             body: platform.requestBody(context: context)
-        ))
+        ), platform: platform)
         guard (200 ..< 300).contains(result.statusCode) else { throw BYOKCoachError.requestFailed }
         let text = try platform.responseText(from: result.body)
         return try JSONDecoder().decode(CoachingBriefResponse.self, from: Data(text.utf8))
@@ -122,11 +125,11 @@ public struct BYOKCoachProvider: CoachProviderProtocol, ExerciseGenerationProvid
             "Stimulus: \(request.stimulus.rawValue)",
             "Available equipment: \(request.availableEquipment.joined(separator: ", "))",
         ].joined(separator: "\n")
-        let result = try await transport.send(CoachHTTPRequest(
+        let result = try await transport.sendProviderRequest(CoachHTTPRequest(
             url: url,
             headers: platform.headers(apiKey: key),
             body: platform.exerciseRequestBody(context: context)
-        ))
+        ), platform: platform)
         guard (200 ..< 300).contains(result.statusCode) else { throw BYOKCoachError.requestFailed }
         let text = try platform.responseText(from: result.body)
         return try JSONDecoder().decode(ExerciseGenerationProposal.self, from: Data(text.utf8))

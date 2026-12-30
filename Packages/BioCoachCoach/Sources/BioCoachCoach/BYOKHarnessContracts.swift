@@ -16,6 +16,7 @@ public struct BYOKToolDefinition: Equatable, Sendable {
 
 /// Typed error thrown by `BYOKHarnessAgent` so partial committed tool actions keep Undo support.
 public enum BYOKHarnessTurnError: Error, Equatable, Sendable {
+    case cancelled(partialActions: [CoachToolActionRecord])
     case failed(underlying: BYOKCoachError, partialActions: [CoachToolActionRecord])
 }
 
@@ -65,15 +66,29 @@ public struct BYOKTurnResponse: Equatable, Sendable {
     public let text: String
     public let toolCalls: [BYOKToolCall]
     public let rawParts: [BYOKJSONValue]?
+    let promptTokens: Int?
+    let cachedTokens: Int
 
     public init(
         text: String,
         toolCalls: [BYOKToolCall] = [],
         rawParts: [BYOKJSONValue]? = nil
     ) {
+        self.init(text: text, toolCalls: toolCalls, rawParts: rawParts, promptTokens: nil, cachedTokens: 0)
+    }
+
+    init(
+        text: String,
+        toolCalls: [BYOKToolCall],
+        rawParts: [BYOKJSONValue]?,
+        promptTokens: Int?,
+        cachedTokens: Int
+    ) {
         self.text = text
         self.toolCalls = toolCalls
         self.rawParts = rawParts
+        self.promptTokens = promptTokens
+        self.cachedTokens = cachedTokens
     }
 }
 
@@ -96,7 +111,10 @@ public struct BYOKHarnessConfig: Equatable, Sendable {
         apiKey: String,
         reasoningEffort: BYOKReasoningEffort = .auto
     ) {
-        let trimmedModel = model?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        var trimmedModel = model?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if platform == .gemini, trimmedModel.hasPrefix("models/") {
+            trimmedModel = String(trimmedModel.dropFirst("models/".count))
+        }
         self.platform = platform
         self.model = trimmedModel.isEmpty ? Self.defaultModel(for: platform) : trimmedModel
         self.apiKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -121,7 +139,7 @@ public struct BYOKHarnessConfig: Equatable, Sendable {
                 "gemini-helium",
                 "gemini-3.8-flash",
                 "gemini-4-hydrogen",
-                "gemini-2.5-flash-lite",
+                "gemini-3.1-flash-lite",
                 "gemini-4-neon",
             ]
         }
@@ -143,7 +161,7 @@ public struct BYOKHarnessConfig: Equatable, Sendable {
             return URL(string: "https://api.anthropic.com/v1/messages")
         case .gemini:
             let safe = model.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "." || $0 == "_" }
-            guard !safe.isEmpty else { return nil }
+            guard !safe.isEmpty, safe == model else { return nil }
             let base = "https://generativelanguage.googleapis.com/v1beta/models"
             return URL(string: "\(base)/\(safe):generateContent")
         }

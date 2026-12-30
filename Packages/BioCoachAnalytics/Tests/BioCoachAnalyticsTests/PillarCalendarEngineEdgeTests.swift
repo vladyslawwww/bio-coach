@@ -116,4 +116,22 @@ struct PillarCalendarEngineEdgeTests {
         #expect(report.bars.allSatisfy { $0.normalizedHeight > 0 && $0.normalizedHeight <= 1.0 })
         #expect(report.bars.contains { abs($0.normalizedHeight - 0.5) < 0.001 })
     }
+
+    @Test("Routine pause protects the exact inclusive end date")
+    func routinePauseProtectsInclusiveEndDate() throws {
+        let cal = Self.utcCalendar()
+        let start = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 10, hour: 0)))
+        let end = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 12, hour: 0)))
+        let pause = RoutinePause(id: UUID(), startDate: start, endDate: end, endedAt: nil)
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(routinePause: pause),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: end,
+            calendar: cal
+        )
+        let days = PillarCalendarEngine.range(from: start, to: end, input: input)
+        #expect(days.last?.protectedCount == 5)
+    }
 }

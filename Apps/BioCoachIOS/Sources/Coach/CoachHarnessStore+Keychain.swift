@@ -16,6 +16,7 @@ extension CoachHarnessStore {
         do {
             try await secrets.saveSecret(trimmed, forKey: secretKey(for: target))
             guard platform == target else { return }
+            discoveredModels = BYOKProviderDiagnostics.curatedCatalog(for: target)
             hasAPIKey = true
             errorMessage = nil
             await testConnection()
@@ -30,6 +31,7 @@ extension CoachHarnessStore {
             try await secrets.deleteSecret(forKey: secretKey(for: target))
             try await secrets.deleteSecret(forKey: target.rawValue)
             guard platform == target else { return }
+            connectionCheckID = nil
             hasAPIKey = false
             connectionState = .idle
             discoveredModels = BYOKProviderDiagnostics.curatedCatalog(for: target)
@@ -39,12 +41,10 @@ extension CoachHarnessStore {
     }
 
     func readStoredKey(for target: BYOKPlatform) async -> String? {
-        for key in [secretKey(for: target), target.rawValue] {
-            if let value = await readSingleKey(key) {
-                return value
-            }
+        if let value = await readSingleKey(secretKey(for: target)) {
+            return value
         }
-        return nil
+        return await readSingleKey(target.rawValue)
     }
 
     private func readSingleKey(_ key: String) async -> String? {

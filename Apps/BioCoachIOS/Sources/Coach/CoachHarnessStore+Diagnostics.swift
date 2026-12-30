@@ -16,25 +16,20 @@ enum CoachConnectionState: Equatable {
     }
 }
 
-struct CoachLiveActivityStep: Identifiable, Equatable {
-    let id = UUID()
-    let title: String
-    let detail: String?
-    var isCompleted: Bool
-}
-
 extension CoachHarnessStore {
     func testConnection() async {
+        let checkID = UUID()
+        connectionCheckID = checkID
         let targetPlatform = platform
         let targetModel = model
         let targetEffort = reasoningEffort
         guard let apiKey = await readStoredKey(for: targetPlatform), !apiKey.isEmpty else {
-            if platform == targetPlatform {
+            if connectionCheckID == checkID {
                 connectionState = .idle
             }
             return
         }
-        guard platform == targetPlatform else { return }
+        guard connectionCheckID == checkID else { return }
         connectionState = .testing
         let config = BYOKHarnessConfig(
             platform: targetPlatform,
@@ -43,9 +38,9 @@ extension CoachHarnessStore {
             reasoningEffort: targetEffort
         )
         let result = await BYOKProviderDiagnostics.testConnection(config: config, transport: transport)
-        guard platform == targetPlatform else { return }
-        discoveredModels = result.discoveredModels
+        guard connectionCheckID == checkID else { return }
         if result.isConnected {
+            discoveredModels = result.discoveredModels
             connectionState = .connected(
                 latencyMs: result.latencyMs,
                 summary: result.summary,
@@ -95,42 +90,6 @@ extension CoachHarnessStore {
             errorMessage = nil
         } catch {
             errorMessage = "Could not update context note."
-        }
-    }
-
-    func recordLiveEvent(_ event: BYOKTurnEvent) {
-        switch event {
-        case .thinking:
-            if liveActivitySteps.isEmpty {
-                liveActivitySteps.append(
-                    CoachLiveActivityStep(title: "Thinking", detail: nil, isCompleted: false)
-                )
-            }
-        case let .callingTool(name):
-            markPendingStepsComplete()
-            let readable = name.replacingOccurrences(of: "_", with: " ").capitalized
-            liveActivitySteps.append(
-                CoachLiveActivityStep(title: readable, detail: "Running...", isCompleted: false)
-            )
-        case let .toolCompleted(record):
-            if let last = liveActivitySteps.indices.last {
-                liveActivitySteps[last] = CoachLiveActivityStep(
-                    title: record.title,
-                    detail: record.detail,
-                    isCompleted: true
-                )
-            }
-        case .replying:
-            markPendingStepsComplete()
-            liveActivitySteps.append(
-                CoachLiveActivityStep(title: "Writing reply", detail: nil, isCompleted: false)
-            )
-        }
-    }
-
-    private func markPendingStepsComplete() {
-        for idx in liveActivitySteps.indices {
-            liveActivitySteps[idx].isCompleted = true
         }
     }
 }

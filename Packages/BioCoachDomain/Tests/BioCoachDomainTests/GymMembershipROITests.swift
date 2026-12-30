@@ -174,6 +174,28 @@ struct GymMembershipROITests {
         #expect(roi.costPerVisit == 120)
     }
 
+    @Test("A confirmed visit at the exact end of a membership period belongs to the next period")
+    func membershipROICountsVisitsInHalfOpenPeriod() {
+        let start = Date(timeIntervalSince1970: 1_759_276_800)
+        let period = DateInterval(start: start, duration: 30 * 86400)
+        let membership = GymMembershipProfile(
+            id: "membership-a",
+            name: "Membership A",
+            monthlyFee: 120,
+            currencyCode: "PLN"
+        )
+        let nextPeriod = WorkoutSession(
+            startedAt: period.end,
+            durationMinutes: 30,
+            sets: [],
+            isGymVisit: true,
+            venueID: "venue-a",
+            confirmedEligibleMembershipIDs: [membership.id]
+        )
+        let roi = GymMembershipROI.from(sessions: [nextPeriod], membership: membership, period: period)
+        #expect(roi.visitsInPeriod == 0)
+    }
+
     @Test("AC-1: trial selection never changes configured default venue")
     func optionalVenueTrialPreservesDefaultVenue() throws {
         let preferences = TrainingVenuePreferences(

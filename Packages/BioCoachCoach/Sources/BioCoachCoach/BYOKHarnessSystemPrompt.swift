@@ -1,17 +1,13 @@
 import BioCoachDomain
-import Foundation
 
 /// Builds the concise, preference-aware system prompt for the BYOK AI harness.
 enum BYOKHarnessSystemPrompt {
     static func build(
         memories: [CoachMemoryNote],
-        trainingStyle: TrainingStylePreferences?,
-        now: Date
+        trainingStyle: TrainingStylePreferences?
     ) -> String {
-        let isoDate = ISO8601DateFormatter().string(from: now)
         var lines: [String] = [
             "You are Bio-Coach, the user's proactive training, calendar, and health AI harness.",
-            "Current timestamp: \(isoDate).",
             "You have full read and write access to workouts, routines, calendar, health, and memory.",
             "Core rules:",
             "- Plan with get_progress, analyze_training_progress, get_health and get_calendar_conflicts.",

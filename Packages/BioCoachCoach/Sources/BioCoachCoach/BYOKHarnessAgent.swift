@@ -10,6 +10,7 @@ public struct BYOKHarnessTurnInput: Sendable {
     public let userPrompt: String
     public let attachments: [CoachChatAttachment]
     public let now: Date
+    public let availableGeminiModels: [String]
 
     public init(
         config: BYOKHarnessConfig,
@@ -18,7 +19,8 @@ public struct BYOKHarnessTurnInput: Sendable {
         trainingStyle: TrainingStylePreferences? = nil,
         userPrompt: String,
         attachments: [CoachChatAttachment] = [],
-        now: Date
+        now: Date,
+        availableGeminiModels: [String] = []
     ) {
         self.config = config
         self.history = history
@@ -27,23 +29,24 @@ public struct BYOKHarnessTurnInput: Sendable {
         self.userPrompt = userPrompt
         self.attachments = attachments
         self.now = now
+        self.availableGeminiModels = availableGeminiModels
     }
 }
 
 /// Multi-turn BYOK-only AI chat harness executing read and write app tools over Keychain API keys.
 public struct BYOKHarnessAgent: Sendable {
-    private struct StepContext {
-        let config: BYOKHarnessConfig
-        let url: URL
-        let systemPrompt: String
-        let tools: [BYOKToolDefinition]
-    }
-
-    private let transport: any CoachHTTPTransport
+    let transport: any CoachHTTPTransport
     private let maxToolRounds: Int
 
-    public init(transport: any CoachHTTPTransport, maxToolRounds: Int = 8) {
+    let waitForRetry: @Sendable (Duration) async throws -> Void
+
+    public init(
+        transport: any CoachHTTPTransport,
+        maxToolRounds: Int = 8,
+        waitForRetry: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
         self.transport = transport
+        self.waitForRetry = waitForRetry
         self.maxToolRounds = max(1, min(maxToolRounds, 12))
     }
 
@@ -53,20 +56,18 @@ public struct BYOKHarnessAgent: Sendable {
         executor: any BYOKHarnessToolExecutorProtocol,
         onEvent: (@Sendable (BYOKTurnEvent) async -> Void)? = nil
     ) async throws -> CoachChatMessage {
-        let context = try makeStepContext(input: input, tools: executor.toolDefinitions)
-        var wireMessages = Self.initialWireMessages(
-            history: input.history,
-            prompt: input.userPrompt,
-            attachments: input.attachments
-        )
+        var context = try makeStepContext(input: input, tools: executor.toolDefinitions)
+        var wireMessages = Self.initialWireMessages(input)
         var recordedActions: [CoachToolActionRecord] = []
 
-        for _ in 0 ..< maxToolRounds {
+        for round in 0 ..< maxToolRounds {
             await onEvent?(.thinking)
-            let turn = try await sendStepPreservingActions(
-                context: context,
+            let turn = try await sendStepWithFallback(
+                context: &context,
+                availableModels: round == 0 ? input.availableGeminiModels : [],
                 messages: wireMessages,
-                recordedActions: recordedActions
+                recordedActions: recordedActions,
+                onEvent: onEvent
             )
             if turn.toolCalls.isEmpty {
                 await onEvent?(.replying)
@@ -114,8 +115,7 @@ public struct BYOKHarnessAgent: Sendable {
             url: url,
             systemPrompt: BYOKHarnessSystemPrompt.build(
                 memories: input.memories,
-                trainingStyle: input.trainingStyle,
-                now: input.now
+                trainingStyle: input.trainingStyle
             ),
             tools: tools
         )
@@ -142,57 +142,20 @@ public struct BYOKHarnessAgent: Sendable {
         }
     }
 
-    private func sendStepPreservingActions(
-        context: StepContext,
-        messages: [BYOKHarnessMessage],
-        recordedActions: [CoachToolActionRecord]
-    ) async throws -> BYOKTurnResponse {
-        do {
-            let body = try BYOKHarnessWireCodec.encodeRequestBody(
-                config: context.config,
-                systemPrompt: context.systemPrompt,
-                messages: messages,
-                tools: context.tools
-            )
-            let response = try await transport.send(CoachHTTPRequest(
-                url: context.url,
-                headers: context.config.platform.headers(apiKey: context.config.apiKey),
-                body: body
-            ))
-            guard (200 ..< 300).contains(response.statusCode) else {
-                throw BYOKCoachError.providerRejected(
-                    statusCode: response.statusCode,
-                    message: BYOKCoachError.extractProviderMessage(
-                        from: response.body,
-                        redacting: context.config.apiKey
-                    )
-                )
-            }
-            return try BYOKHarnessWireCodec.decodeResponse(
-                platform: context.config.platform,
-                data: response.body
-            )
-        } catch {
-            let underlying = (error as? BYOKCoachError) ?? .requestFailed
-            if !recordedActions.isEmpty {
-                throw BYOKHarnessTurnError.failed(underlying: underlying, partialActions: recordedActions)
-            }
-            throw underlying
+    private static func initialWireMessages(_ input: BYOKHarnessTurnInput) -> [BYOKHarnessMessage] {
+        let formatter = ISO8601DateFormatter()
+        func datedPrompt(_ prompt: String, at date: Date) -> String {
+            "Message timestamp: \(formatter.string(from: date))\n\n\(prompt)"
         }
-    }
-
-    private static func initialWireMessages(
-        history: [CoachChatMessage],
-        prompt: String,
-        attachments: [CoachChatAttachment]
-    ) -> [BYOKHarnessMessage] {
-        var wire: [BYOKHarnessMessage] = history.suffix(24).map { message in
+        var wire: [BYOKHarnessMessage] = input.history.suffix(24).map { message in
             switch message.role {
-            case .user: .user(message.text, attachments: message.attachments)
-            case .assistant: .assistant(text: message.text, toolCalls: [])
+            case .user:
+                .user(datedPrompt(message.text, at: message.createdAt), attachments: message.attachments)
+            case .assistant:
+                .assistant(text: message.text, toolCalls: [])
             }
         }
-        wire.append(.user(prompt, attachments: attachments))
+        wire.append(.user(datedPrompt(input.userPrompt, at: input.now), attachments: input.attachments))
         return wire
     }
 }

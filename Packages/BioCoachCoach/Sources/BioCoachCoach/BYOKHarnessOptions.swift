@@ -20,6 +20,9 @@ public enum BYOKReasoningEffort: String, CaseIterable, Codable, Equatable, Senda
 /// Real-time agent lifecycle events emitted during a multi-round harness turn.
 public enum BYOKTurnEvent: Equatable, Sendable {
     case thinking
+    case retrying(attempt: Int)
+    case switchedModel(String)
+    case cacheUsage(model: String, promptTokens: Int, cachedTokens: Int)
     case callingTool(name: String)
     case toolCompleted(CoachToolActionRecord)
     case replying

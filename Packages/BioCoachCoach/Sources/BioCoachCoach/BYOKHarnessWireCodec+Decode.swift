@@ -101,10 +101,13 @@ extension BYOKHarnessWireCodec {
                 ))
             }
         }
+        let usage = root.objectValue?["usageMetadata"]?.objectValue
         return BYOKTurnResponse(
             text: textParts.joined(separator: "\n"),
             toolCalls: calls,
-            rawParts: parts
+            rawParts: parts,
+            promptTokens: usage?["promptTokenCount"]?.intValue,
+            cachedTokens: usage?["cachedContentTokenCount"]?.intValue ?? 0
         )
     }
 }

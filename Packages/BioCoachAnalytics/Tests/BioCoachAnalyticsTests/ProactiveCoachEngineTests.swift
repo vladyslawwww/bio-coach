@@ -58,6 +58,7 @@ struct ProactiveCoachEngineTests {
             activityKind: .gym,
             startDate: now.addingTimeInterval(3600),
             endDate: now.addingTimeInterval(7200),
+            calendarEventId: "coach-workout",
             createdAt: now
         )
         let conflict = CalendarBusyWindow(
@@ -153,6 +154,39 @@ struct ProactiveCoachEngineTests {
             now: now
         )
         #expect(!signals.contains { $0.kind == .calendarConflict })
+    }
+
+    @Test("Ignores Coach's own calendar event and flags stress at the recovery threshold")
+    func ignoresOwnedEventAndFlagsHighStress() {
+        let plan = PlannedActivityBlock(
+            activityKind: .gym,
+            startDate: now.addingTimeInterval(3600),
+            endDate: now.addingTimeInterval(7200),
+            calendarEventId: "coach-workout",
+            createdAt: now
+        )
+        let ownedEvent = CalendarBusyWindow(
+            id: "coach-workout",
+            calendarId: "personal",
+            startDate: plan.startDate,
+            endDate: plan.endDate
+        )
+        let snapshot = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: now, calendar: .current),
+            day: now,
+            steps: 0,
+            activeEnergyKcal: 0,
+            mood: MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 4)
+        )
+        let signals = ProactiveCoachEngine.signals(
+            sessions: [],
+            snapshots: [snapshot],
+            plans: [plan],
+            busyWindows: [ownedEvent],
+            now: now
+        )
+        #expect(!signals.contains { $0.kind == .calendarConflict })
+        #expect(signals.contains { $0.kind == .recoveryAdjustment })
     }
 
     private func makeFlatBenchSessions() throws -> [WorkoutSession] {

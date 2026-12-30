@@ -57,7 +57,7 @@ private struct StudyFixture: PublicDirectoryHTTPTransport {
         let data = """
         {"resultList":{"result":[
         {"pmid":"123","title":"Exercise","abstractText":"Example abstract"},
-        {"pmid":"../","title":"Bad ID"},{"title":"No ID"}]}}
+        {"pmid":"../","title":"Bad ID"},{"title":"No ID"},{"pmid":"0","title":"Zero ID"}]}}
         """
         return PublicDirectoryHTTPResponse(
             statusCode: 200,

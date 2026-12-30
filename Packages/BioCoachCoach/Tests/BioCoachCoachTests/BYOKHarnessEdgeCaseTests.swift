@@ -76,6 +76,9 @@ struct BYOKHarnessEdgeCaseTests {
         let refProp = try #require(params["properties"]?.objectValue?["reference"]?.objectValue)
         #expect(refProp["type"]?.stringValue == "string")
         #expect(refProp["nullable"]?.boolValue == true)
+        let scoreProp = try #require(params["properties"]?.objectValue?["score"]?.objectValue)
+        #expect(scoreProp["type"]?.stringValue == "number")
+        #expect(scoreProp["nullable"] == nil)
     }
 
     @Test("Surfaces HTTP status and redacts API key from provider error messages")
@@ -296,6 +299,7 @@ private struct GeminiSchemaExecutor: BYOKHarnessToolExecutorProtocol {
                             "type": .array([.string("string"), .string("null")]),
                             "description": .string("Exact result key or null"),
                         ]),
+                        "score": .object(["type": .array([.string("number"), .string("string")])]),
                     ]),
                 ])
             ),

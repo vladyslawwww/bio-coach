@@ -20,6 +20,21 @@ struct StrengthTrendTests {
         #expect(abs(delta - 0.10) < 0.0001)
     }
 
+    @Test("An unloaded set does not lower a previously recorded strength estimate")
+    func unloadedSetsDoNotResetStrengthHistory() throws {
+        let dayTwo = dayOne.addingTimeInterval(86400)
+        let dayThree = dayTwo.addingTimeInterval(86400)
+        let first = try makeSnapshot(id: "first", date: dayOne, bench: 100, squat: 100)
+        let unloaded = try makeSnapshot(id: "unloaded", date: dayTwo, bench: 0, squat: 0)
+        let heavier = try makeSnapshot(id: "heavier", date: dayThree, bench: 110, squat: 110)
+
+        let changes = StrengthTrend.changes(in: [first, unloaded, heavier])
+
+        #expect(changes["unloaded"] == nil)
+        let delta = try #require(changes["heavier"])
+        #expect(abs(delta - 0.10) < 0.0001)
+    }
+
     private func makeSnapshot(
         id: String,
         date: Date,

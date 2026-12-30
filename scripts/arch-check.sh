@@ -1230,6 +1230,94 @@ def inspect_xcodegen_build_settings(
             return os.path.relpath(abs_cp, tmp_dir)
         return raw_cf
 
+    def has_unresolvable_selector(bracket_content: str) -> str | None:
+        """xcodebuild -showBuildSettings resolves sdk= and config= selectors, but leaves
+        arch/variant/toolchain selectors unresolved (CURRENT_ARCH=undefined_arch)."""
+        for part in bracket_content.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            key = part.split("=", 1)[0].strip().lower()
+            if key not in {"sdk", "config"}:
+                return part
+        return None
+
+    unresolvable_selectors: list[str] = []
+
+    def check_spec_selectors(obj: object, in_settings: bool = False) -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                ks = str(k)
+                if ks in {"settings", "settingGroups"}:
+                    check_spec_selectors(v, in_settings=True)
+                    continue
+                if in_settings:
+                    for m_sel in re.finditer(r"\[([^\]]+)\]", ks):
+                        bad = has_unresolvable_selector(m_sel.group(1))
+                        if bad:
+                            unresolvable_selectors.append(f"project.yml ({ks}): selector '[{bad}]'")
+                check_spec_selectors(v, in_settings=in_settings)
+        elif isinstance(obj, list):
+            for item in obj:
+                check_spec_selectors(item, in_settings=in_settings)
+
+    check_spec_selectors(parsed_spec, in_settings=False)
+
+    # Also check referenced .xcconfig files (and their #include chains) for unresolvable selectors.
+    xcconfig_inc_re = re.compile(r'^\s*#include(\??)\s+(?:"([^"]+)"|<([^>]+)>)\s*$')
+    seen_cfgs: set[str] = set()
+
+    def scan_cfg_selectors(abs_cfg: str) -> None:
+        norm = os.path.normpath(os.path.abspath(abs_cfg))
+        if norm in seen_cfgs or not os.path.isfile(norm):
+            return
+        seen_cfgs.add(norm)
+        rel_cfg = os.path.relpath(norm, root_dir)
+        cfg_dir = os.path.dirname(norm)
+        with open(norm, "r", encoding="utf-8") as fh:
+            for lineno, raw_line in enumerate(fh, start=1):
+                cleaned = re.sub(r"(?<!:)//.*$", "", raw_line).strip()
+                if not cleaned:
+                    continue
+                m_inc = xcconfig_inc_re.match(cleaned)
+                if m_inc:
+                    inc_raw = (m_inc.group(2) or m_inc.group(3) or "").strip()
+                    if "$" not in inc_raw:
+                        c1 = os.path.normpath(os.path.join(cfg_dir, inc_raw))
+                        c2 = os.path.normpath(os.path.join(root_dir, inc_raw))
+                        scan_cfg_selectors(c1 if os.path.isfile(c1) else c2)
+                    continue
+                if "=" in cleaned:
+                    lhs = cleaned.split("=", 1)[0]
+                    for m_sel in re.finditer(r"\[([^\]]+)\]", lhs):
+                        bad = has_unresolvable_selector(m_sel.group(1))
+                        if bad:
+                            unresolvable_selectors.append(f"{rel_cfg}:{lineno}: selector '[{bad}]'")
+
+    def walk_cf_paths(obj: object) -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if str(k) == "configFiles" and v:
+                    if isinstance(v, dict):
+                        for cp in v.values():
+                            if isinstance(cp, str) and cp.strip() and "$" not in cp:
+                                scan_cfg_selectors(os.path.join(root_dir, cp.strip()))
+                    elif isinstance(v, str) and v.strip() and "$" not in v:
+                        scan_cfg_selectors(os.path.join(root_dir, v.strip()))
+                else:
+                    walk_cf_paths(v)
+        elif isinstance(obj, list):
+            for item in obj:
+                walk_cf_paths(item)
+
+    walk_cf_paths(parsed_spec)
+    if unresolvable_selectors:
+        for sel_desc in unresolvable_selectors:
+            issues.append(
+                f"{sel_desc} cannot be resolved by `xcodebuild -showBuildSettings` for ADR-0013."
+            )
+        return
+
     with tempfile.TemporaryDirectory() as tmp_dir:
         spec_name = str(parsed_spec.get("name") or "ArchCheckProject")
         stripped: dict[str, object] = {"name": spec_name}
@@ -1421,19 +1509,55 @@ SWIFTPM_SETTING_VALUE_CTORS = {
 }
 
 
+def walk_swift_files_safe(root_entry: str) -> list[str]:
+    """Walk Swift source files under `root_entry`, following symlinks with inode cycle protection."""
+    if os.path.isfile(root_entry):
+        return [root_entry] if root_entry.endswith(".swift") else []
+    if not os.path.isdir(root_entry):
+        return []
+    found: list[str] = []
+    seen_dirs: set[tuple[int, int]] = set()
+    for walk_root, dirnames, files in os.walk(root_entry, followlinks=True):
+        try:
+            st = os.stat(walk_root)
+        except OSError:
+            dirnames[:] = []
+            continue
+        dir_key = (st.st_dev, st.st_ino)
+        if dir_key in seen_dirs:
+            dirnames[:] = []
+            continue
+        seen_dirs.add(dir_key)
+        dirnames.sort()
+        for fname in sorted(files):
+            if fname.endswith(".swift"):
+                found.append(os.path.join(walk_root, fname))
+    return found
+
+
 def inspect_package_swift(
-    root_dir: str, use_swiftpm: bool = True
+    root_dir: str,
+    use_swiftpm: bool = True,
+    visited_pkgs: set[str] | None = None,
 ) -> tuple[list[str], list[tuple[str, str]]]:
-    """Inspect Package.swift via `swift package dump-package` (full manifest metadata including
-    linker/compiler settings) and `swift package describe --type json` (resolved source file
-    membership), with a strict static-manifest fallback when `swift` CLI is absent.
+    """Inspect Package.swift (and any local path package dependencies recursively) via
+    `swift package dump-package` and `swift package describe --type json`, with a strict
+    static-manifest fallback when `swift` CLI is absent.
     Returns (errors, list of (target_name, abs_source_path))."""
     package_swift_path = os.path.join(root_dir, "Package.swift")
     if not os.path.isfile(package_swift_path):
         return [], []
 
+    if visited_pkgs is None:
+        visited_pkgs = set()
+    real_pkg_root = os.path.realpath(root_dir)
+    if real_pkg_root in visited_pkgs:
+        return [], []
+    visited_pkgs.add(real_pkg_root)
+
     issues: list[str] = []
     target_paths: list[tuple[str, str]] = []
+    local_dep_dirs: list[str] = []
 
     # Reject version-specific SwiftPM manifests (`Package@swift-*.swift`) in ALL modes:
     # a clean version override can mask a retired reference in the base `Package.swift`
@@ -1460,7 +1584,7 @@ def inspect_package_swift(
 
         seen_pkg_msgs: set[str] = set()
 
-        # 1. `dump-package` exposes full target settings (linkerSettings, swiftSettings, resources, etc.).
+        # 1. `dump-package` exposes full target settings (linkerSettings, swiftSettings, resources, local deps).
         dump_proc = subprocess.run(
             ["swift", "package", "dump-package"],
             cwd=root_dir,
@@ -1481,6 +1605,14 @@ def inspect_package_swift(
             return issues, target_paths
         if isinstance(dumped, dict):
             walk_pkg(dumped, "dump", seen_pkg_msgs)
+            for dep in dumped.get("dependencies") or []:
+                if not isinstance(dep, dict):
+                    continue
+                for fs_entry in dep.get("fileSystem") or []:
+                    if isinstance(fs_entry, dict) and isinstance(fs_entry.get("path"), str) and fs_entry["path"]:
+                        local_dep_dirs.append(
+                            os.path.normpath(os.path.join(root_dir, fs_entry["path"]))
+                        )
 
         # 2. `describe --type json` exposes authoritative resolved target paths and source file membership.
         desc_proc = subprocess.run(
@@ -1513,17 +1645,33 @@ def inspect_package_swift(
                 tname = str(target.get("name") or "")
                 raw_path = target.get("path")
                 base_dir = (
-                    os.path.normpath(os.path.join(root_dir, raw_path.strip()))
-                    if isinstance(raw_path, str) and raw_path.strip()
+                    os.path.normpath(os.path.join(root_dir, raw_path))
+                    if isinstance(raw_path, str) and raw_path
                     else root_dir
                 )
                 raw_sources = target.get("sources")
                 if isinstance(raw_sources, list):
                     for rel_src in raw_sources:
-                        if isinstance(rel_src, str) and rel_src.strip():
-                            target_paths.append(
-                                (tname, os.path.normpath(os.path.join(base_dir, rel_src.strip())))
-                            )
+                        if isinstance(rel_src, str) and rel_src:
+                            abs_src = os.path.normpath(os.path.join(base_dir, rel_src))
+                            if not os.path.exists(abs_src):
+                                issues.append(
+                                    f"Package.swift: target '{tname}' resolved source '{rel_src}' does not exist at '{abs_src}'."
+                                )
+                            else:
+                                target_paths.append((tname, abs_src))
+
+        for dep_dir in local_dep_dirs:
+            if not os.path.isfile(os.path.join(dep_dir, "Package.swift")):
+                issues.append(
+                    f"Package.swift: local dependency path '{dep_dir}' is missing Package.swift."
+                )
+                continue
+            sub_issues, sub_targets = inspect_package_swift(
+                dep_dir, use_swiftpm=use_swiftpm, visited_pkgs=visited_pkgs
+            )
+            issues.extend(sub_issues)
+            target_paths.extend(sub_targets)
         return issues, target_paths
 
     # Strict static-manifest fallback when swift CLI is unavailable:
@@ -1683,6 +1831,17 @@ def inspect_package_swift(
                         f"Package.swift:{lineno}: non-literal `{arg_label}:` argument in `.{text}(...)` requires `swift` CLI to verify ADR-0013."
                     )
             continue
+        if is_dot_ctor and text == "package":
+            args_map, _, _ = parse_call_args(idx + 1)
+            if "path" in args_map:
+                path_toks = args_map["path"]
+                if len(path_toks) != 1 or path_toks[0][0] != "str":
+                    issues.append(
+                        f"Package.swift:{lineno}: non-literal `path:` in `.package(...)` requires `swift` CLI to verify ADR-0013."
+                    )
+                else:
+                    local_dep_dirs.append(os.path.normpath(os.path.join(root_dir, path_toks[0][1])))
+            continue
         is_target_ctor = is_dot_ctor and text in SWIFTPM_TARGET_CTORS
         is_product_ctor = is_dot_ctor and text in SWIFTPM_PRODUCT_CTORS
         is_package_ctor = text == "Package"
@@ -1736,24 +1895,30 @@ def inspect_package_swift(
                     found_root = os.path.normpath(cand)
                     break
             if found_root is None:
-                # Flat single-target SwiftPM layout (including nested files like `Sources/Nested/Model.swift`).
+                # Flat single-target SwiftPM layout (including nested and symlinked files like `Sources/Nested/Model.swift`).
                 for base in default_bases:
                     base_dir = os.path.join(root_dir, base)
-                    if os.path.isdir(base_dir):
-                        has_any_swift = any(
-                            f.endswith(".swift")
-                            for _, _, fs in os.walk(base_dir)
-                            for f in fs
-                        )
-                        if has_any_swift:
-                            found_root = os.path.normpath(base_dir)
-                            break
+                    if os.path.isdir(base_dir) and walk_swift_files_safe(base_dir):
+                        found_root = os.path.normpath(base_dir)
+                        break
             if found_root is not None:
                 target_paths.append((tname, found_root))
             else:
                 issues.append(
                     f"Package.swift:{lineno}: target '{tname}' source root could not be determined without `swift` CLI."
                 )
+
+    for dep_dir in local_dep_dirs:
+        if not os.path.isfile(os.path.join(dep_dir, "Package.swift")):
+            issues.append(
+                f"Package.swift: local dependency path '{dep_dir}' is missing Package.swift."
+            )
+            continue
+        sub_issues, sub_targets = inspect_package_swift(
+            dep_dir, use_swiftpm=use_swiftpm, visited_pkgs=visited_pkgs
+        )
+        issues.extend(sub_issues)
+        target_paths.extend(sub_targets)
 
     return issues, target_paths
 
@@ -2066,8 +2231,22 @@ def check_repository(
             parsed_xcodegen_spec, root_dir, resolved_via_xcodegen, errors
         )
 
-    pkg_errors, pkg_target_paths = inspect_package_swift(root_dir, use_swiftpm=use_swiftpm)
+    visited_pkgs: set[str] = set()
+    pkg_errors, pkg_target_paths = inspect_package_swift(
+        root_dir, use_swiftpm=use_swiftpm, visited_pkgs=visited_pkgs
+    )
     errors.extend(pkg_errors)
+
+    if isinstance(parsed_xcodegen_spec, dict) and isinstance(parsed_xcodegen_spec.get("packages"), dict):
+        for pname, pcfg in parsed_xcodegen_spec["packages"].items():
+            if isinstance(pcfg, dict) and isinstance(pcfg.get("path"), str) and pcfg["path"]:
+                local_pkg_dir = os.path.normpath(os.path.join(root_dir, pcfg["path"]))
+                if os.path.isfile(os.path.join(local_pkg_dir, "Package.swift")):
+                    sub_errs, sub_targets = inspect_package_swift(
+                        local_pkg_dir, use_swiftpm=use_swiftpm, visited_pkgs=visited_pkgs
+                    )
+                    errors.extend(sub_errs)
+                    pkg_target_paths.extend(sub_targets)
 
     def resolve_target_swift_files(
         targets_to_resolve: list[str], primary_src_fallback: str | None = None
@@ -2225,16 +2404,7 @@ def check_repository(
             errors.extend(check_mac_bridge_tokens(rel_file, extra_tname, extra_tokens))
 
     for pkg_tname, pkg_src_entry in pkg_target_paths:
-        candidates: list[str] = []
-        if os.path.isfile(pkg_src_entry) and pkg_src_entry.endswith(".swift"):
-            candidates.append(pkg_src_entry)
-        elif os.path.isdir(pkg_src_entry):
-            for walk_root, dirnames, files in os.walk(pkg_src_entry):
-                dirnames.sort()
-                for fname in sorted(files):
-                    if fname.endswith(".swift"):
-                        candidates.append(os.path.join(walk_root, fname))
-        for fpath in candidates:
+        for fpath in walk_swift_files_safe(pkg_src_entry):
             norm_path = os.path.normpath(os.path.abspath(fpath))
             if norm_path in scanned_files:
                 continue
@@ -3564,6 +3734,110 @@ let divisionRatio = 100 / 2 + 50 / 5
             errs_sim, _ = check_repository(adv_td, check_git_tracked=False, use_xcodegen=True)
             assert any("iphonesimulator" in e and "PRODUCT_NAME = MacBridge" in e for e in errs_sim), (
                 f"missed simulator-only [sdk=iphonesimulator*] MacBridge on iOS target: {errs_sim}"
+            )
+
+            # 5) Architecture-conditional [arch=x86_64] flag on a macOS framework target MUST be caught!
+            with open(os.path.join(adv_td, "project.yml"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "name: AdvApp\n"
+                    "targets:\n"
+                    "  Neutral:\n"
+                    "    type: framework\n"
+                    "    platform: macOS\n"
+                    "    settings:\n"
+                    "      base:\n"
+                    "        IDENT_A: BioCoachMac\n"
+                    "        IDENT_B: Bridge\n"
+                    '        "SWIFT_ACTIVE_COMPILATION_CONDITIONS[arch=x86_64]": "$(IDENT_A)$(IDENT_B)"\n'
+                    "    sources:\n"
+                    "      - path: Sources\n"
+                )
+            errs_arch, _ = check_repository(adv_td, check_git_tracked=False, use_xcodegen=True)
+            assert any("arch=x86_64" in e and "xcodebuild -showBuildSettings" in e for e in errs_arch), (
+                f"must fail closed on unresolvable [arch=x86_64] selector: {errs_arch}"
+            )
+
+        # 6h: Leading-space SwiftPM filename, symlinked source directory in no-Swift fallback,
+        # and local SwiftPM package dependency (`.package(path: "Fixtures/Local")`).
+        space_td = os.path.join(td, "SwiftPMLeadingSpace")
+        os.makedirs(os.path.join(space_td, "Sources", "Neutral"))
+        with open(os.path.join(space_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(space_td, "Sources", "Neutral", " Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(space_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let package = Package(name: "SpacePkg", targets: [.target(name: "Neutral")])\n'
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_sp, _ = check_repository(space_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any(" Model.swift" in e and "MacBridgeTransport" in e for e in errs_sp), (
+                f"missed leading-space SwiftPM filename (swiftpm={mode_pm}): {errs_sp}"
+            )
+
+        sym_td = os.path.join(td, "SwiftPMSymlinkDir")
+        os.makedirs(os.path.join(sym_td, "Sources", "Neutral"))
+        os.makedirs(os.path.join(sym_td, "Shared"))
+        with open(os.path.join(sym_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(sym_td, "Sources", "Neutral", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct Clean {}\n")
+        with open(os.path.join(sym_td, "Shared", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        os.symlink(os.path.join("..", "..", "Shared"), os.path.join(sym_td, "Sources", "Neutral", "Linked"))
+        with open(os.path.join(sym_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let package = Package(name: "SymPkg", targets: [.target(name: "Neutral")])\n'
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_sym, _ = check_repository(sym_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Model.swift" in e and "MacBridgeTransport" in e for e in errs_sym), (
+                f"missed symlinked source dir (swiftpm={mode_pm}): {errs_sym}"
+            )
+
+        loc_td = os.path.join(td, "SwiftPMLocalDep")
+        os.makedirs(os.path.join(loc_td, "Sources", "Root"))
+        os.makedirs(os.path.join(loc_td, "Fixtures", "Local", "Sources", "Local"))
+        with open(os.path.join(loc_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(loc_td, "Sources", "Root", "Root.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Local\npublic struct Root {}\n")
+        with open(os.path.join(loc_td, "Fixtures", "Local", "Sources", "Local", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct MacBridgeTransport {}\n")
+        with open(os.path.join(loc_td, "Fixtures", "Local", "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                "let package = Package(\n"
+                '    name: "Local",\n'
+                '    products: [.library(name: "Local", targets: ["Local"])],\n'
+                '    targets: [.target(name: "Local")]\n'
+                ")\n"
+            )
+        with open(os.path.join(loc_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                "let package = Package(\n"
+                '    name: "RootPkg",\n'
+                '    dependencies: [.package(path: "Fixtures/Local")],\n'
+                '    targets: [.target(name: "Root", dependencies: [.product(name: "Local", package: "Local")])]\n'
+                ")\n"
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_loc, _ = check_repository(loc_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Fixtures/Local/Sources/Local/Model.swift" in e and "MacBridgeTransport" in e for e in errs_loc), (
+                f"missed local SwiftPM dependency source (swiftpm={mode_pm}): {errs_loc}"
             )
 
         # 6g: Nested flat target (`Sources/Nested/Model.swift`), computed C define (`var`/`+=`/`to:`),

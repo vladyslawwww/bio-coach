@@ -102,7 +102,10 @@ struct MainTabsView: View {
                 trainingStore: trainingStore,
                 goals: goals,
                 milestones: milestones,
-                onOpenTrain: { selectedTab = 1 },
+                onOpenTrain: {
+                    fitNotes.jumpToToday()
+                    selectedTab = 1
+                },
                 onOpenAnalytics: { lens in analyticsSheetLens = lens },
                 onOpenMilestones: { showMilestones = true }
             )

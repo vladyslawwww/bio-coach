@@ -7,27 +7,36 @@ public struct DailyRoutineConfig: Codable, Equatable, Sendable {
     public let eveningStartHour: Int
     public let items: [RoutineItem]
     public let pillarThresholds: PillarGoalThresholds
+    public let preferredMVSMinutes: Int
 
     public static let standard = Self(
         uncheckedMorningStartHour: 5,
         daytimeStartHour: 12,
         eveningStartHour: 18,
         items: RoutineItemKind.allCases.map { RoutineItem(uncheckedKind: $0) },
-        pillarThresholds: .standard
+        pillarThresholds: .standard,
+        preferredMVSMinutes: 30
     )
+
+    private enum CodingKeys: String, CodingKey {
+        case morningStartHour, daytimeStartHour, eveningStartHour, items, pillarThresholds
+        case preferredMVSMinutes
+    }
 
     private init(
         uncheckedMorningStartHour: Int,
         daytimeStartHour: Int,
         eveningStartHour: Int,
         items: [RoutineItem],
-        pillarThresholds: PillarGoalThresholds
+        pillarThresholds: PillarGoalThresholds,
+        preferredMVSMinutes: Int
     ) {
         morningStartHour = uncheckedMorningStartHour
         self.daytimeStartHour = daytimeStartHour
         self.eveningStartHour = eveningStartHour
         self.items = items
         self.pillarThresholds = pillarThresholds
+        self.preferredMVSMinutes = preferredMVSMinutes
     }
 
     public init(
@@ -35,7 +44,8 @@ public struct DailyRoutineConfig: Codable, Equatable, Sendable {
         daytimeStartHour: Int = 12,
         eveningStartHour: Int = 18,
         items: [RoutineItem] = Self.standard.items,
-        pillarThresholds: PillarGoalThresholds = .standard
+        pillarThresholds: PillarGoalThresholds = .standard,
+        preferredMVSMinutes: Int = 30
     ) throws {
         guard (0 ... 11).contains(morningStartHour) else {
             throw DomainValidationError.outOfRange(
@@ -61,11 +71,35 @@ public struct DailyRoutineConfig: Codable, Equatable, Sendable {
                 max: 23
             )
         }
+        guard (10 ... 120).contains(preferredMVSMinutes) else {
+            throw DomainValidationError.outOfRange(
+                field: "preferredMVSMinutes",
+                value: preferredMVSMinutes,
+                min: 10,
+                max: 120
+            )
+        }
+        guard Set(items.map(\.id)).count == items.count else {
+            throw DomainValidationError.emptyRoutineAnchorID
+        }
         self.morningStartHour = morningStartHour
         self.daytimeStartHour = daytimeStartHour
         self.eveningStartHour = eveningStartHour
         self.items = items
         self.pillarThresholds = pillarThresholds
+        self.preferredMVSMinutes = preferredMVSMinutes
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            morningStartHour: container.decode(Int.self, forKey: .morningStartHour),
+            daytimeStartHour: container.decode(Int.self, forKey: .daytimeStartHour),
+            eveningStartHour: container.decode(Int.self, forKey: .eveningStartHour),
+            items: container.decode([RoutineItem].self, forKey: .items),
+            pillarThresholds: container.decode(PillarGoalThresholds.self, forKey: .pillarThresholds),
+            preferredMVSMinutes: container.decodeIfPresent(Int.self, forKey: .preferredMVSMinutes) ?? 30
+        )
     }
 
     public func activeSlot(at date: Date, calendar: Calendar) -> RoutineSlot {
@@ -113,7 +147,8 @@ public struct DailyRoutineConfig: Codable, Equatable, Sendable {
             daytimeStartHour: daytimeStartHour,
             eveningStartHour: eveningStartHour,
             items: updated,
-            pillarThresholds: pillarThresholds
+            pillarThresholds: pillarThresholds,
+            preferredMVSMinutes: preferredMVSMinutes
         )
     }
 }

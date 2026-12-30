@@ -16,8 +16,8 @@ struct TodayView: View {
     let onOpenAnalytics: (AnalyticsLens) -> Void
     let onOpenMilestones: () -> Void
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedSlot: RoutineSlot = .morning
-    @State private var didSyncInitialSlot = false
     @State var showScheduleSheet = false
     @State var showBodySheet = false
     @State var showHydrationSheet = false
@@ -79,10 +79,15 @@ struct TodayView: View {
             .toolbar { toolbarButtons }
             .task {
                 await dailyRoutine.refresh()
-                if !didSyncInitialSlot {
+                selectedSlot = evaluation.activeSlot
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
                     selectedSlot = evaluation.activeSlot
-                    didSyncInitialSlot = true
                 }
+            }
+            .onChange(of: dailyRoutine.archive.config) { _, _ in
+                selectedSlot = evaluation.activeSlot
             }
             .sheet(isPresented: $showScheduleSheet) { RoutineScheduleSheet(dailyRoutine: dailyRoutine) }
             .sheet(isPresented: $showBodySheet) {

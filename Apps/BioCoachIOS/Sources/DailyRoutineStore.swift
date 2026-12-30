@@ -6,13 +6,23 @@ import SwiftUI
 @MainActor
 @Observable
 final class DailyRoutineStore {
+    private enum PendingUndo {
+        case config(previous: DailyRoutineConfig, applied: DailyRoutineConfig)
+        case itemStatus(
+            itemID: String,
+            dayID: String,
+            previous: RoutineOverrideState,
+            applied: RoutineOverrideState
+        )
+    }
+
     var archive: DailyRoutineArchive = .empty
     var status: String?
-    private var undoBackup: DailyRoutineArchive?
+    private var pendingUndo: PendingUndo?
     let repository: any DailyRoutineRepositoryProtocol
 
     var canUndo: Bool {
-        undoBackup != nil
+        pendingUndo != nil
     }
 
     init(repository: any DailyRoutineRepositoryProtocol = DailyRoutineRepository.local) {
@@ -29,10 +39,10 @@ final class DailyRoutineStore {
 
     @discardableResult
     func saveConfig(_ config: DailyRoutineConfig) async -> Bool {
-        let previous = archive
+        let previous = archive.config
         do {
             archive = try await repository.saveConfig(config)
-            undoBackup = previous
+            pendingUndo = .config(previous: previous, applied: config)
             status = "Routine schedule saved."
             return true
         } catch {
@@ -42,91 +52,114 @@ final class DailyRoutineStore {
     }
 
     @discardableResult
-    func markCompleted(itemID: String, dayID: String) async -> Bool {
-        let previous = archive
+    func replaceConfig(_ config: DailyRoutineConfig, ifCurrent expected: DailyRoutineConfig) async -> Bool {
         do {
-            archive = try await repository.markCompleted(itemID: itemID, dayID: dayID)
-            undoBackup = previous
-            status = "Marked done."
-            return true
+            let replaced = try await repository.replaceConfig(config, ifCurrent: expected)
+            await refresh()
+            return replaced
         } catch {
-            status = "Could not update routine item."
             return false
         }
+    }
+
+    @discardableResult
+    func markCompleted(itemID: String, dayID: String) async -> Bool {
+        await updateItemStatus(
+            itemID: itemID,
+            dayID: dayID,
+            to: .completed,
+            successMessage: "Marked done.",
+            failureMessage: "Could not update routine item."
+        )
     }
 
     @discardableResult
     func markSkipped(itemID: String, dayID: String) async -> Bool {
-        let previous = archive
-        do {
-            archive = try await repository.markSkipped(itemID: itemID, dayID: dayID)
-            undoBackup = previous
-            status = "Skipped for today — zero shame."
-            return true
-        } catch {
-            status = "Could not skip routine item."
-            return false
-        }
+        await updateItemStatus(
+            itemID: itemID,
+            dayID: dayID,
+            to: .skipped,
+            successMessage: "Skipped for today — zero shame.",
+            failureMessage: "Could not skip routine item."
+        )
     }
 
     @discardableResult
     func clearOverride(itemID: String, dayID: String) async -> Bool {
-        let previous = archive
+        await updateItemStatus(
+            itemID: itemID,
+            dayID: dayID,
+            to: .open,
+            successMessage: "Restored item to due.",
+            failureMessage: "Could not reset routine item."
+        )
+    }
+
+    @discardableResult
+    func replaceItemStatus(
+        itemID: String,
+        dayID: String,
+        to next: RoutineOverrideState,
+        ifCurrent expected: RoutineOverrideState
+    ) async -> Bool {
         do {
-            archive = try await repository.clearOverride(itemID: itemID, dayID: dayID)
-            undoBackup = previous
-            status = "Restored item to due."
-            return true
+            let replaced = try await repository.replaceItemStatus(
+                itemID: itemID,
+                dayID: dayID,
+                to: next,
+                ifCurrent: expected
+            )
+            await refresh()
+            return replaced
         } catch {
-            status = "Could not reset routine item."
             return false
         }
     }
 
     @discardableResult
     func undoLastChange() async -> Bool {
-        guard let backup = undoBackup else { return false }
-        do {
-            archive = try await repository.restoreArchive(backup)
-            undoBackup = nil
-            status = "Undid last routine change."
-            return true
-        } catch {
-            status = "Could not undo routine change."
-            return false
+        guard let action = pendingUndo else { return false }
+        let restored: Bool = switch action {
+        case let .config(previous, applied):
+            await replaceConfig(previous, ifCurrent: applied)
+        case let .itemStatus(itemID, dayID, previous, applied):
+            await replaceItemStatus(itemID: itemID, dayID: dayID, to: previous, ifCurrent: applied)
         }
+        pendingUndo = nil
+        status = restored ? "Undid last routine change." : "Could not undo routine change."
+        return restored
     }
 
-    @discardableResult
-    func restoreArchive(_ target: DailyRoutineArchive) async -> Bool {
-        do {
-            archive = try await repository.restoreArchive(target)
-            undoBackup = nil
-            status = "Restored routine archive."
-            return true
-        } catch {
-            status = "Could not restore routine archive."
-            return false
+    func overrideState(itemID: String, dayID: String) -> RoutineOverrideState {
+        let override = archive.override(for: dayID)
+        if override.completedItemIDs.contains(itemID) {
+            return .completed
         }
+        if override.skippedItemIDs.contains(itemID) {
+            return .skipped
+        }
+        return .open
     }
 
-    @discardableResult
-    func updateItem(
-        id: String,
-        cadenceDays: Int? = nil,
-        isEnabled: Bool? = nil,
-        slot: RoutineSlot? = nil
+    private func updateItemStatus(
+        itemID: String,
+        dayID: String,
+        to next: RoutineOverrideState,
+        successMessage: String,
+        failureMessage: String
     ) async -> Bool {
+        let previous = overrideState(itemID: itemID, dayID: dayID)
         do {
-            let next = try archive.config.updatingItem(
-                id: id,
-                cadenceDays: cadenceDays,
-                isEnabled: isEnabled,
-                slot: slot
-            )
-            return await saveConfig(next)
+            archive = switch next {
+            case .completed: try await repository.markCompleted(itemID: itemID, dayID: dayID)
+            case .skipped: try await repository.markSkipped(itemID: itemID, dayID: dayID)
+            case .open: try await repository.clearOverride(itemID: itemID, dayID: dayID)
+            }
+            pendingUndo = .itemStatus(itemID: itemID, dayID: dayID, previous: previous, applied: next)
+            status = successMessage
+            return true
         } catch {
-            status = "Routine cadence must be between 1 and 90 days."
+            status = failureMessage
             return false
         }
     }

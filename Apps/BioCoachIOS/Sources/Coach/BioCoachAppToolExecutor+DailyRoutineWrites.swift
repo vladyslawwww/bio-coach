@@ -1,6 +1,19 @@
 import BioCoachCoach
 import BioCoachDomain
+import BioCoachPersistence
 import Foundation
+
+struct RoutineConfigUndo: Codable {
+    let previous: DailyRoutineConfig
+    let applied: DailyRoutineConfig
+}
+
+struct RoutineItemStatusUndo: Codable {
+    let itemID: String
+    let dayID: String
+    let previous: RoutineOverrideState
+    let applied: RoutineOverrideState
+}
 
 extension BioCoachAppToolExecutor {
     func executeDailyRoutineWriteTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
@@ -14,8 +27,7 @@ extension BioCoachAppToolExecutor {
 
     private func toolUpdateDailyRoutine(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
         await dailyRoutine.refresh()
-        let previous = dailyRoutine.archive
-        let current = previous.config
+        let current = dailyRoutine.archive.config
         do {
             var nextConfig = try buildUpdatedRoutineConfig(current: current, args: args)
             if let itemID = args["item_id"]?.stringValue {
@@ -37,6 +49,7 @@ extension BioCoachAppToolExecutor {
                 )
             }
             onDataChanged()
+            let undo = RoutineConfigUndo(previous: current, applied: nextConfig)
             return BYOKToolExecutionOutcome(
                 output: .object([
                     "ok": .bool(true),
@@ -47,7 +60,7 @@ extension BioCoachAppToolExecutor {
                     title: "Updated daily routine",
                     detail: "Routine schedule and thresholds saved",
                     isMutation: true,
-                    undoPayload: encodeUndoPayload(prefix: "restore_daily_routine", value: previous)
+                    undoPayload: encodeUndoPayload(prefix: "restore_daily_routine_config", value: undo)
                 )
             )
         } catch {
@@ -77,7 +90,8 @@ extension BioCoachAppToolExecutor {
             daytimeStartHour: args["daytime_start_hour"]?.intValue ?? current.daytimeStartHour,
             eveningStartHour: args["evening_start_hour"]?.intValue ?? current.eveningStartHour,
             items: current.items,
-            pillarThresholds: thresholds
+            pillarThresholds: thresholds,
+            preferredMVSMinutes: args["preferred_mvs_minutes"]?.intValue ?? current.preferredMVSMinutes
         )
     }
 
@@ -86,32 +100,36 @@ extension BioCoachAppToolExecutor {
     ) async -> BYOKToolExecutionOutcome {
         guard
             let itemID = args["item_id"]?.stringValue,
-            let statusText = args["status"]?.stringValue
+            let statusText = args["status"]?.stringValue,
+            let nextState = RoutineOverrideState(rawValue: statusText)
         else {
-            return errorOutcome(tool: "set_routine_item_status", message: "Missing item_id or status.")
-        }
-        await dailyRoutine.refresh()
-        let previous = dailyRoutine.archive
-        guard previous.config.items.contains(where: { $0.id == itemID }) else {
-            return errorOutcome(tool: "set_routine_item_status", message: "Unknown routine item_id.")
-        }
-        let targetDate = parseDay(args["date"]?.stringValue) ?? health.now()
-        let dayID = DailyHealthSnapshot.dayIdentifier(for: targetDate, calendar: health.calendar)
-        let saved: Bool
-        switch statusText {
-        case "completed": saved = await dailyRoutine.markCompleted(itemID: itemID, dayID: dayID)
-        case "skipped": saved = await dailyRoutine.markSkipped(itemID: itemID, dayID: dayID)
-        case "open": saved = await dailyRoutine.clearOverride(itemID: itemID, dayID: dayID)
-        default:
             return errorOutcome(
                 tool: "set_routine_item_status",
-                message: "status must be completed, skipped, or open."
+                message: "Provide item_id and status (completed, skipped, or open)."
             )
         }
-        guard saved else {
+        guard let targetDate = resolveRoutineDate(rawDate: args["date"]) else {
+            return errorOutcome(
+                tool: "set_routine_item_status",
+                message: "date must be a valid YYYY-MM-DD calendar date."
+            )
+        }
+        await dailyRoutine.refresh()
+        guard dailyRoutine.archive.config.items.contains(where: { $0.id == itemID }) else {
+            return errorOutcome(tool: "set_routine_item_status", message: "Unknown routine item_id.")
+        }
+        let dayID = DailyHealthSnapshot.dayIdentifier(for: targetDate, calendar: health.calendar)
+        let previousState = dailyRoutine.overrideState(itemID: itemID, dayID: dayID)
+        guard await applyRoutineItemState(nextState, itemID: itemID, dayID: dayID) else {
             return errorOutcome(tool: "set_routine_item_status", message: "Could not save item status.")
         }
         onDataChanged()
+        let undo = RoutineItemStatusUndo(
+            itemID: itemID,
+            dayID: dayID,
+            previous: previousState,
+            applied: nextState
+        )
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true), "day": .string(dayID), "status": .string(statusText)]),
             actionRecord: CoachToolActionRecord(
@@ -119,19 +137,8 @@ extension BioCoachAppToolExecutor {
                 title: "Updated routine item",
                 detail: "\(itemID) marked \(statusText)",
                 isMutation: true,
-                undoPayload: encodeUndoPayload(prefix: "restore_daily_routine", value: previous)
+                undoPayload: encodeUndoPayload(prefix: "restore_daily_routine_item", value: undo)
             )
         )
-    }
-
-    func undoRestoreDailyRoutine(base64: String) async -> Bool {
-        guard let previous: DailyRoutineArchive = decodeUndoPayload(base64: base64) else {
-            return false
-        }
-        let ok = await dailyRoutine.restoreArchive(previous)
-        if ok {
-            onDataChanged()
-        }
-        return ok
     }
 }

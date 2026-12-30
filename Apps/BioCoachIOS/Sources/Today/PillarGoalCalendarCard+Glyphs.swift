@@ -26,11 +26,11 @@ extension PillarGoalCalendarCard {
                         .foregroundStyle(BioColor.strength)
                 }
             }
-        case .protected:
+        case .protected where day.protectedCount == day.pillars.count:
             Image(systemName: "shield.fill")
                 .font(.system(size: 8, weight: .semibold))
                 .foregroundStyle(BioColor.consistency.opacity(0.85))
-        case .partial, .open:
+        case .protected, .partial, .open:
             pillarDotRow(for: day)
         }
     }

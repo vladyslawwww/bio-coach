@@ -43,6 +43,11 @@ public struct PillarGoalThresholds: Codable, Equatable, Sendable {
         minimumStrengthWorkingSets: 1
     )
 
+    private enum CodingKeys: String, CodingKey {
+        case dailyStepGoal, sleepHoursGoal, proteinTargetRatio, hydrationTargetRatio
+        case weeklyWorkoutTarget, minimumStrengthWorkingSets
+    }
+
     private init(
         uncheckedDailyStepGoal: Int,
         sleepHoursGoal: Double,
@@ -68,9 +73,9 @@ public struct PillarGoalThresholds: Codable, Equatable, Sendable {
         minimumStrengthWorkingSets: Int = 1
     ) throws {
         try Self.validateRange("dailyStepGoal", dailyStepGoal, min: 1000, max: 50000)
-        try Self.validateScaled("sleepHoursGoal", sleepHoursGoal, scale: 10, min: 40, max: 120)
-        try Self.validateScaled("proteinTargetRatio", proteinTargetRatio, scale: 100, min: 50, max: 100)
-        try Self.validateScaled("hydrationTargetRatio", hydrationTargetRatio, scale: 100, min: 50, max: 100)
+        try Self.validateDouble("sleepHoursGoal", sleepHoursGoal, min: 4.0, max: 12.0, scale: 10)
+        try Self.validateDouble("proteinTargetRatio", proteinTargetRatio, min: 0.5, max: 1.0, scale: 100)
+        try Self.validateDouble("hydrationTargetRatio", hydrationTargetRatio, min: 0.5, max: 1.0, scale: 100)
         try Self.validateRange("weeklyWorkoutTarget", weeklyWorkoutTarget, min: 1, max: 7)
         try Self.validateRange("minimumStrengthWorkingSets", minimumStrengthWorkingSets, min: 1, max: 20)
         self.dailyStepGoal = dailyStepGoal
@@ -81,22 +86,41 @@ public struct PillarGoalThresholds: Codable, Equatable, Sendable {
         self.minimumStrengthWorkingSets = minimumStrengthWorkingSets
     }
 
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            dailyStepGoal: container.decode(Int.self, forKey: .dailyStepGoal),
+            sleepHoursGoal: container.decode(Double.self, forKey: .sleepHoursGoal),
+            proteinTargetRatio: container.decode(Double.self, forKey: .proteinTargetRatio),
+            hydrationTargetRatio: container.decode(Double.self, forKey: .hydrationTargetRatio),
+            weeklyWorkoutTarget: container.decode(Int.self, forKey: .weeklyWorkoutTarget),
+            minimumStrengthWorkingSets: container.decode(Int.self, forKey: .minimumStrengthWorkingSets)
+        )
+    }
+
     private static func validateRange(_ field: String, _ value: Int, min: Int, max: Int) throws {
         guard (min ... max).contains(value) else {
             throw DomainValidationError.outOfRange(field: field, value: value, min: min, max: max)
         }
     }
 
-    private static func validateScaled(
+    private static func validateDouble(
         _ field: String,
         _ value: Double,
-        scale: Double,
-        min: Int,
-        max: Int
+        min minVal: Double,
+        max maxVal: Double,
+        scale: Double
     ) throws {
-        let scaled = Int((value * scale).rounded())
-        guard value.isFinite, (min ... max).contains(scaled) else {
-            throw DomainValidationError.outOfRange(field: field, value: scaled, min: min, max: max)
+        guard value.isFinite, value >= minVal, value <= maxVal else {
+            let safeValue = value.isFinite
+                ? Int(Swift.max(Double(Int.min / 2), Swift.min(Double(Int.max / 2), value * scale)))
+                : Int.max
+            throw DomainValidationError.outOfRange(
+                field: field,
+                value: safeValue,
+                min: Int((minVal * scale).rounded()),
+                max: Int((maxVal * scale).rounded())
+            )
         }
     }
 }

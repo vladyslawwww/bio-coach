@@ -51,7 +51,7 @@ public enum RoutineItemKind: String, CaseIterable, Codable, Identifiable, Sendab
         case .morningSupplements: "Morning stack"
         case .caffeineLog: "Coffee & caffeine"
         case .hydrationTarget: "Hydration goal"
-        case .workoutOrMVS: "Workout or 15m MVS"
+        case .workoutOrMVS: "Workout or MVS"
         case .eveningSupplements: "Evening stack"
         case .eveningCloseout: "Evening closeout"
         }
@@ -122,6 +122,22 @@ public struct RoutineItem: Identifiable, Codable, Equatable, Sendable {
         self.slot = slot ?? kind.defaultSlot
         self.cadenceDays = resolvedCadence
         self.isEnabled = isEnabled
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, title, slot, cadenceDays, isEnabled
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            id: container.decode(String.self, forKey: .id),
+            kind: container.decode(RoutineItemKind.self, forKey: .kind),
+            title: container.decode(String.self, forKey: .title),
+            slot: container.decode(RoutineSlot.self, forKey: .slot),
+            cadenceDays: container.decode(Int.self, forKey: .cadenceDays),
+            isEnabled: container.decode(Bool.self, forKey: .isEnabled)
+        )
     }
 }
 

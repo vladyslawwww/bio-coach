@@ -67,7 +67,8 @@ extension DailyRoutineEvaluator {
 
     static func evaluateWorkout(
         _ item: RoutineItem,
-        input: HistoricalAnalytics3DEngine.Input
+        input: HistoricalAnalytics3DEngine.Input,
+        mvsMinutes: Int
     ) -> EvaluatedRoutineItem {
         let cal = input.calendar
         let workingSets = input.workouts
@@ -75,7 +76,11 @@ extension DailyRoutineEvaluator {
             .flatMap(\.sets)
             .count { !$0.isWarmup }
         guard workingSets > 0 else {
-            return EvaluatedRoutineItem(item: item, status: .due, detailText: "Start session or 15m MVS")
+            return EvaluatedRoutineItem(
+                item: item,
+                status: .due,
+                detailText: "Start session or \(mvsMinutes)m MVS"
+            )
         }
         let suffix = workingSets == 1 ? "set" : "sets"
         return EvaluatedRoutineItem(

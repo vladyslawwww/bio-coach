@@ -24,7 +24,22 @@ extension PillarGoalCalendarCard {
 
     private func pillarDetailRow(_ detail: PillarDayDetail) -> some View {
         let pillar = BioPillar(kind: detail.pillar)
-        return HStack(spacing: BioSpacing.sm) {
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: BioSpacing.sm) {
+                pillarRowInfo(detail, pillar: pillar)
+                Spacer()
+                statusBadge(detail.status, tint: pillar.color)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                pillarRowInfo(detail, pillar: pillar)
+                statusBadge(detail.status, tint: pillar.color)
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
+    private func pillarRowInfo(_ detail: PillarDayDetail, pillar: BioPillar) -> some View {
+        HStack(spacing: BioSpacing.sm) {
             Image(systemName: pillar.systemImage)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(pillar.color)
@@ -34,12 +49,9 @@ extension PillarGoalCalendarCard {
                 Text("\(detail.actualSummary) · Goal: \(detail.goalSummary)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
-            statusBadge(detail.status, tint: pillar.color)
         }
-        .padding(.vertical, 3)
     }
 
     private func statusBadge(_ status: PillarGoalStatus, tint: Color) -> some View {
@@ -87,5 +99,12 @@ extension PillarGoalCalendarCard {
     func dayAccessibilityLabel(_ day: PillarCalendarDay) -> String {
         let base = formattedDayHeader(day.date)
         return day.isToday ? "Today, \(base)" : base
+    }
+
+    func dayAccessibilityValue(_ day: PillarCalendarDay) -> String {
+        if let focusedPillar, let detail = day.detail(for: focusedPillar) {
+            return "\(focusedPillar.title): \(detail.status.label)"
+        }
+        return "\(day.metCount) of 5 pillars met"
     }
 }

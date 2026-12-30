@@ -94,17 +94,27 @@ extension BioCoachAppToolExecutor {
 
     private func toolStartRoutineToday(_ args: [String: BYOKJSONValue]) -> BYOKToolExecutionOutcome {
         let query = args["name"]?.stringValue?.lowercased() ?? ""
-        guard let routine = fitNotes.routines.first(where: {
+        guard let baseRoutine = fitNotes.routines.first(where: {
             $0.name.lowercased() == query || $0.name.lowercased().contains(query)
         }) else { return errorOutcome(tool: "start_routine_today", message: "Routine not found") }
+        let mvsPlan = args["available_minutes"]?.intValue.map {
+            TimeBudgetedMVSPlanner.plan(from: baseRoutine, availableMinutes: $0)
+        }
+        let routine = mvsPlan?.routine ?? baseRoutine
         fitNotes.jumpToToday()
         fitNotes.startRoutine(routine, on: fitNotes.selectedDate)
+        var payload: [String: BYOKJSONValue] = ["ok": .bool(true), "loaded": .string(routine.name)]
+        if let mvsPlan {
+            payload["estimated_minutes"] = .number(Double(mvsPlan.estimatedMinutes))
+            payload["working_sets"] = .number(Double(mvsPlan.totalWorkingSets))
+            payload["recommended_rest_seconds"] = .number(Double(mvsPlan.recommendedRestSeconds))
+        }
         return BYOKToolExecutionOutcome(
-            output: .object(["ok": .bool(true), "loaded": .string(routine.name)]),
+            output: .object(payload),
             actionRecord: CoachToolActionRecord(
                 toolName: "start_routine_today",
                 title: "Loaded \(routine.name)",
-                detail: "Ready in Train tab",
+                detail: mvsPlan?.strategySummary ?? "Ready in Train tab",
                 isMutation: true
             )
         )

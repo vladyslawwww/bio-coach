@@ -9,8 +9,10 @@ extension TodayView {
             showBodySheet = true
         case .moodEnergyCheckIn:
             showMoodSheet = true
-        case .morningSupplements, .eveningSupplements:
-            triggerSupplementsAction()
+        case .morningSupplements:
+            triggerSupplementsAction(for: [.morning, .withMeal])
+        case .eveningSupplements:
+            triggerSupplementsAction(for: [.evening])
         case .caffeineLog:
             showCaffeineSheet = true
         case .hydrationTarget:
@@ -25,13 +27,14 @@ extension TodayView {
         }
     }
 
-    private func triggerSupplementsAction() {
-        if wellness.snapshot.allSupplements.isEmpty {
+    private func triggerSupplementsAction(for slots: Set<SupplementTimingSlot>) {
+        let scheduled = wellness.snapshot.allSupplements.filter { slots.contains($0.timingSlot) }
+        if scheduled.isEmpty {
             showSupplementsSheet = true
             return
         }
         Task {
-            _ = await wellness.logAllDueSupplements()
+            _ = await wellness.logDueSupplements(for: slots, at: health.now(), calendar: health.calendar)
             feedbackNotice = wellness.status
         }
     }
@@ -67,53 +70,6 @@ extension TodayView {
         Task {
             if await dailyRoutine.undoLastChange() {
                 feedbackNotice = dailyRoutine.status
-            }
-        }
-    }
-}
-
-/// Focused 1-tap mood, energy, and stress sheet launched directly from the Today routine card.
-struct TodayQuickMoodSheet: View {
-    @Bindable var health: HealthStore
-    let onSaved: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var mood = 3
-    @State private var energy = 3
-    @State private var stress = 3
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Quick Check-In") {
-                    Stepper("Mood: \(mood) / 5", value: $mood, in: 1 ... 5)
-                    Stepper("Energy: \(energy) / 5", value: $energy, in: 1 ... 5)
-                    Stepper("Stress: \(stress) / 5", value: $stress, in: 1 ... 5)
-                }
-            }
-            .navigationTitle("Mood & Energy")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: saveAndDismiss) }
-            }
-            .onAppear {
-                if let saved = health.todaySnapshot?.mood {
-                    mood = saved.moodScore
-                    energy = saved.energyScore
-                    stress = saved.stressScore
-                }
-            }
-        }
-    }
-
-    private func saveAndDismiss() {
-        health.draft.mood = mood
-        health.draft.energy = energy
-        health.draft.stress = stress
-        Task {
-            if await health.saveCheckIn() {
-                onSaved("Mood & energy check-in saved")
-                dismiss()
             }
         }
     }

@@ -27,21 +27,8 @@ struct PillarCalendarDataIndex {
             input.healthSnapshots.map { ($0.id, $0) },
             uniquingKeysWith: { _, latest in latest }
         )
-        struct ActiveWorkoutDay {
-            let dayID: String
-            let dayStart: Date
-            let workingSets: Int
-        }
-        let activeWorkouts = input.workouts.compactMap { workout -> ActiveWorkoutDay? in
-            let working = workout.sets.count { !$0.isWarmup }
-            guard working > 0 else { return nil }
-            let dayID = DailyHealthSnapshot.dayIdentifier(for: workout.startedAt, calendar: cal)
-            return ActiveWorkoutDay(
-                dayID: dayID,
-                dayStart: cal.startOfDay(for: workout.startedAt),
-                workingSets: working
-            )
-        }
+        let todayID = DailyHealthSnapshot.dayIdentifier(for: input.referenceDate, calendar: cal)
+        let activeWorkouts = Self.activeWorkouts(from: input.workouts, todayID: todayID, calendar: cal)
         workingSetsByDayID = activeWorkouts.reduce(into: [:]) {
             $0[$1.dayID, default: 0] += $1.workingSets
         }
@@ -81,5 +68,29 @@ struct PillarCalendarDataIndex {
         let start = calendar.startOfDay(for: pause.startDate)
         let end = calendar.startOfDay(for: pause.endDate)
         return day >= start && day <= end
+    }
+
+    private struct ActiveWorkoutDay {
+        let dayID: String
+        let dayStart: Date
+        let workingSets: Int
+    }
+
+    private static func activeWorkouts(
+        from workouts: [WorkoutSession],
+        todayID: String,
+        calendar: Calendar
+    ) -> [ActiveWorkoutDay] {
+        workouts.compactMap { workout -> ActiveWorkoutDay? in
+            let working = workout.sets.count { !$0.isWarmup }
+            guard working > 0 else { return nil }
+            let dayID = DailyHealthSnapshot.dayIdentifier(for: workout.startedAt, calendar: calendar)
+            guard dayID <= todayID else { return nil }
+            return ActiveWorkoutDay(
+                dayID: dayID,
+                dayStart: calendar.startOfDay(for: workout.startedAt),
+                workingSets: working
+            )
+        }
     }
 }

@@ -10,6 +10,7 @@ struct RoutineScheduleSheet: View {
     @State private var daytimeHour: Int = 12
     @State private var eveningHour: Int = 18
     @State private var measurementCadenceDays: Int = 14
+    @State private var preferredMVSMinutes: Int = 30
     @State private var dailyStepGoal: Int = 8000
     @State private var sleepHoursTenths: Int = 70
     @State private var weeklyWorkoutTarget: Int = 4
@@ -63,13 +64,19 @@ struct RoutineScheduleSheet: View {
     }
 
     private var cadenceSection: some View {
-        Section("Periodic check-in cadence") {
+        Section("Cadence & gym MVS budget") {
             Picker("Body measurements", selection: $measurementCadenceDays) {
                 Text("Weekly (7 days)").tag(7)
                 Text("Every 2 weeks (14 days)").tag(14)
                 Text("Every 3 weeks (21 days)").tag(21)
                 Text("Monthly (30 days)").tag(30)
             }
+            Stepper(
+                "Default MVS time: \(preferredMVSMinutes) min",
+                value: $preferredMVSMinutes,
+                in: 10 ... 120,
+                step: 5
+            )
         }
     }
 
@@ -117,25 +124,32 @@ struct RoutineScheduleSheet: View {
     private var resetSection: some View {
         Section {
             Button("Reset to defaults") {
-                Task {
-                    _ = await dailyRoutine.saveConfig(.standard)
-                    loadFromStore()
-                }
+                applyDraft(from: .standard)
             }
         }
     }
 
     private func loadFromStore() {
-        let cfg = dailyRoutine.archive.config
+        applyDraft(from: dailyRoutine.archive.config)
+    }
+
+    private func applyDraft(from cfg: DailyRoutineConfig) {
         morningHour = cfg.morningStartHour
         daytimeHour = cfg.daytimeStartHour
         eveningHour = cfg.eveningStartHour
         measurementCadenceDays = cfg.measurementCadenceDays
+        preferredMVSMinutes = cfg.preferredMVSMinutes
         dailyStepGoal = cfg.pillarThresholds.dailyStepGoal
         sleepHoursTenths = Int((cfg.pillarThresholds.sleepHoursGoal * 10).rounded())
         weeklyWorkoutTarget = cfg.pillarThresholds.weeklyWorkoutTarget
-        itemEnabled = Dictionary(uniqueKeysWithValues: cfg.items.map { ($0.id, $0.isEnabled) })
-        itemSlot = Dictionary(uniqueKeysWithValues: cfg.items.map { ($0.id, $0.slot) })
+        itemEnabled = Dictionary(
+            cfg.items.map { ($0.id, $0.isEnabled) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        itemSlot = Dictionary(
+            cfg.items.map { ($0.id, $0.slot) },
+            uniquingKeysWith: { first, _ in first }
+        )
     }
 
     private func saveAndDismiss() {
@@ -165,7 +179,8 @@ struct RoutineScheduleSheet: View {
                 daytimeStartHour: daytimeHour,
                 eveningStartHour: eveningHour,
                 items: updatedItems,
-                pillarThresholds: thresholds
+                pillarThresholds: thresholds,
+                preferredMVSMinutes: preferredMVSMinutes
             )
             Task {
                 if await dailyRoutine.saveConfig(nextConfig) {

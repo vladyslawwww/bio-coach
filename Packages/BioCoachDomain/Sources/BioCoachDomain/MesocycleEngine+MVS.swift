@@ -51,6 +51,47 @@ public extension MesocycleEngine {
         )
     }
 
+    /// Compresses a planned mesocycle day to fit a user-provided gym time budget (`availableMinutes`).
+    static func compressForTimeBudget(
+        day: MesocycleDay,
+        availableMinutes: Int,
+        weeklyCompletedSets: [MuscleGroup: Double] = [:],
+        remainingDays: [MesocycleDay] = []
+    ) -> MesocycleDay {
+        let budget = min(max(availableMinutes, 10), 120)
+        let maxExercises = max(1, min(day.slots.count, budget / 8))
+        let base = compressForMVS(
+            day: day,
+            weeklyCompletedSets: weeklyCompletedSets,
+            remainingDays: remainingDays,
+            maxExercises: maxExercises
+        )
+        let targetSetsCap = budget >= 40 ? 4 : (budget >= 25 ? 3 : 2)
+        let originalByID = Dictionary(uniqueKeysWithValues: day.slots.map { ($0.id, $0) })
+        let adjusted = base.slots.map { slot in
+            let originalSets = originalByID[slot.id]?.targetSets ?? slot.targetSets
+            let fittedSets = min(originalSets, targetSetsCap)
+            return PlannedExerciseSlot(
+                id: slot.id,
+                exerciseID: slot.exerciseID,
+                exerciseName: slot.exerciseName,
+                primaryMuscle: slot.primaryMuscle,
+                targetSets: fittedSets,
+                minReps: slot.minReps,
+                maxReps: slot.maxReps,
+                targetRIR: slot.targetRIR,
+                priority: slot.priority,
+                preferredTechnique: slot.preferredTechnique
+            )
+        }
+        return MesocycleDay(
+            id: day.id,
+            dayIndex: day.dayIndex,
+            title: "\(day.title) (\(budget)-min MVS)",
+            slots: adjusted
+        )
+    }
+
     private static func countFutureSlots(
         in remainingDays: [MesocycleDay],
         excludingDayID: String

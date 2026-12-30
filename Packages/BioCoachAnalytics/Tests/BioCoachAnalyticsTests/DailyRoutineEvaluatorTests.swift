@@ -149,4 +149,69 @@ struct DailyRoutineEvaluatorTests {
         )
         #expect(evalStatus(on: day14, archive: skippedArchive) == .skipped)
     }
+
+    @Test("Midnight DST cadence in Sao Paulo turns due after exact 14 days")
+    func midnightDSTCadenceSaoPaulo() throws {
+        var spCal = Calendar(identifier: .gregorian)
+        spCal.timeZone = TimeZone(identifier: "America/Sao_Paulo") ?? .current
+        let nov4 = try #require(spCal.date(from: DateComponents(year: 2018, month: 11, day: 4, hour: 12)))
+        let nov18 = try #require(spCal.date(from: DateComponents(year: 2018, month: 11, day: 18, hour: 12)))
+        let tapeID = UUID()
+        let checkIn = try MeasurementCheckIn(
+            id: tapeID,
+            scheduledAt: nov4,
+            readings: [
+                BodyMeasurementReading(
+                    checkInID: tapeID,
+                    kind: .waist,
+                    value: 81,
+                    recordedAt: nov4,
+                    source: .manualEntry
+                ),
+            ]
+        )
+        let evalNov18 = DailyRoutineEvaluator.evaluate(
+            archive: .empty,
+            input: HistoricalAnalytics3DEngine.Input(
+                workouts: [],
+                healthSnapshots: [],
+                wellnessSnapshot: WellnessRoutineSnapshot(),
+                measurements: MeasurementCheckInSnapshot(checkIns: [checkIn]),
+                referenceDate: nov18,
+                calendar: spCal
+            )
+        )
+        #expect(evalNov18.items.first { $0.item.kind == .bodyMeasurements }?.status == .due)
+    }
+
+    @Test("Manual check-off restarts multi-day cadence for any routine item")
+    func manualCompletionCadenceForCustomItem() throws {
+        let customConfig = try DailyRoutineConfig.standard.updatingItem(
+            id: RoutineItemKind.eveningCloseout.rawValue,
+            cadenceDays: 7
+        )
+        let manualArchive = DailyRoutineArchive(
+            config: customConfig,
+            dayOverrides: [
+                "2026-04-01": RoutineDayOverride(
+                    dayID: "2026-04-01",
+                    completedItemIDs: [RoutineItemKind.eveningCloseout.rawValue]
+                ),
+            ]
+        )
+        let nextDay = Date(timeIntervalSince1970: 1_775_131_200) // 2026-04-02 12:00 UTC
+        let evalManual = DailyRoutineEvaluator.evaluate(
+            archive: manualArchive,
+            input: HistoricalAnalytics3DEngine.Input(
+                workouts: [],
+                healthSnapshots: [],
+                wellnessSnapshot: WellnessRoutineSnapshot(),
+                measurements: MeasurementCheckInSnapshot(),
+                referenceDate: nextDay,
+                calendar: Self.utcCalendar
+            )
+        )
+        let status = evalManual.items.first { $0.item.kind == .eveningCloseout }?.status
+        #expect(status == .notDueYet(daysUntilDue: 6))
+    }
 }

@@ -23,7 +23,8 @@ extension PillarGoalCalendarCard {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(dayAccessibilityLabel(day))
-        .accessibilityValue("\(day.metCount) of 5 pillars met")
+        .accessibilityValue(dayAccessibilityValue(day))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func dayRingBadge(day: PillarCalendarDay, dayNumber: Int, isSelected: Bool) -> some View {

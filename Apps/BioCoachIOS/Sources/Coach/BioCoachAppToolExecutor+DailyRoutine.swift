@@ -31,6 +31,7 @@ extension BioCoachToolCatalog {
                 "daily_step_goal": prop("integer", "Daily step goal (1000-50000)"),
                 "sleep_hours_goal": prop("number", "Sleep goal in hours (4.0-12.0)"),
                 "weekly_workout_target": prop("integer", "Weekly workout target (1-7)"),
+                "preferred_mvs_minutes": prop("integer", "Default gym MVS time budget in minutes (10-120)"),
             ]
         ),
         tool(
@@ -106,6 +107,7 @@ extension BioCoachAppToolExecutor {
             "daytime_start_hour": .number(Double(config.daytimeStartHour)),
             "evening_start_hour": .number(Double(config.eveningStartHour)),
             "measurement_cadence_days": .number(Double(config.measurementCadenceDays)),
+            "preferred_mvs_minutes": .number(Double(config.preferredMVSMinutes)),
             "items": .array(itemJSON),
             "calendar_full_sweep_days": .number(Double(month.fullSweepDays)),
             "calendar_pillar_met_days": .object(pillarCounts),

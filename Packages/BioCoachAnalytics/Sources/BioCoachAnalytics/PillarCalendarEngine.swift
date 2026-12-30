@@ -10,10 +10,16 @@ public enum PillarCalendarEngine {
     ) -> PillarCalendarMonth {
         let cal = input.calendar
         let comps = cal.dateComponents([.year, .month], from: monthDate)
-        let monthStart = cal.date(from: comps) ?? cal.startOfDay(for: monthDate)
-        let dayCount = cal.range(of: .day, in: .month, for: monthStart)?.count ?? 30
-        let monthEnd = cal.date(byAdding: .day, value: max(0, dayCount - 1), to: monthStart) ?? monthStart
-        let days = range(from: monthStart, to: monthEnd, input: input, thresholds: thresholds)
+        let firstNoon = noonDate(year: comps.year ?? 2000, month: comps.month ?? 1, day: 1, calendar: cal)
+        let monthStart = cal.startOfDay(for: firstNoon)
+        let dayCount = cal.range(of: .day, in: .month, for: firstNoon)?.count ?? 30
+        let lastNoon = noonDate(
+            year: comps.year ?? 2000,
+            month: comps.month ?? 1,
+            day: dayCount,
+            calendar: cal
+        )
+        let days = range(from: monthStart, to: lastNoon, input: input, thresholds: thresholds)
         let counts = Dictionary(uniqueKeysWithValues: PillarKind.allCases.map { pillar in
             (pillar, days.count { $0.detail(for: pillar)?.status == .met })
         })
@@ -35,21 +41,26 @@ public enum PillarCalendarEngine {
         thresholds: PillarGoalThresholds = .standard
     ) -> [PillarCalendarDay] {
         let cal = input.calendar
-        let first = cal.startOfDay(for: startDate)
-        let last = cal.startOfDay(for: endDate)
-        guard first <= last else { return [] }
+        let firstNoon = noonAnchor(for: startDate, calendar: cal)
+        let lastNoon = noonAnchor(for: endDate, calendar: cal)
+        guard firstNoon <= lastNoon else { return [] }
 
         let index = PillarCalendarDataIndex(input: input)
-        let todayStart = cal.startOfDay(for: input.referenceDate)
-        let priorDay = cal.date(byAdding: .day, value: -1, to: first)
-        var priorStatuses = priorDay.map { day in
-            rawStatuses(for: day, todayStart: todayStart, index: index, thresholds: thresholds)
+        let todayID = DailyHealthSnapshot.dayIdentifier(for: input.referenceDate, calendar: cal)
+        let priorNoon = cal.date(byAdding: .day, value: -1, to: firstNoon)
+        var priorStatuses = priorNoon.map { noon in
+            rawStatuses(
+                for: cal.startOfDay(for: noon),
+                todayID: todayID,
+                index: index,
+                thresholds: thresholds
+            )
         } ?? [:]
 
-        return calendarDays(from: first, to: last, calendar: cal).map { day in
+        return calendarDays(from: firstNoon, to: lastNoon, calendar: cal).map { day in
             let built = buildDay(
                 day,
-                todayStart: todayStart,
+                todayID: todayID,
                 index: index,
                 thresholds: thresholds,
                 priorStatuses: priorStatuses
@@ -61,27 +72,16 @@ public enum PillarCalendarEngine {
         }
     }
 
-    private static func calendarDays(from first: Date, to last: Date, calendar: Calendar) -> [Date] {
-        sequence(first: first) { current in
-            guard
-                let next = calendar.date(byAdding: .day, value: 1, to: current),
-                next > current,
-                next <= last
-            else { return nil }
-            return next
-        }.map(\.self)
-    }
-
     private static func buildDay(
         _ day: Date,
-        todayStart: Date,
+        todayID: String,
         index: PillarCalendarDataIndex,
         thresholds: PillarGoalThresholds,
         priorStatuses: [PillarKind: PillarGoalStatus]
     ) -> PillarCalendarDay {
         let dayID = DailyHealthSnapshot.dayIdentifier(for: day, calendar: index.calendar)
-        let isToday = day == todayStart
-        guard day <= todayStart else {
+        let isToday = dayID == todayID
+        guard dayID <= todayID else {
             return futureDay(day, dayID: dayID, thresholds: thresholds)
         }
         let habits = habitMap(for: dayID, index: index, thresholds: thresholds)
@@ -100,11 +100,7 @@ public enum PillarCalendarEngine {
             evaluateReadiness(dayID: dayID, index: index),
         ]
         let finalDetails = rawDetails.map { detail in
-            applyProtection(
-                detail: detail,
-                priorStatus: priorStatuses[detail.pillar],
-                context: context
-            )
+            applyProtection(detail: detail, priorStatus: priorStatuses[detail.pillar], context: context)
         }
         return PillarCalendarDay(
             id: dayID,
@@ -114,47 +110,5 @@ public enum PillarCalendarEngine {
             pillars: finalDetails,
             habitHits: habits
         )
-    }
-
-    private static func futureDay(
-        _ day: Date,
-        dayID: String,
-        thresholds: PillarGoalThresholds
-    ) -> PillarCalendarDay {
-        let openDetails = PillarKind.allCases.map { pillar in
-            PillarDayDetail(
-                pillar: pillar,
-                status: .open,
-                goalSummary: goalLabel(for: pillar, thresholds: thresholds),
-                actualSummary: "Upcoming",
-                progress: 0
-            )
-        }
-        return PillarCalendarDay(
-            id: dayID,
-            date: day,
-            isToday: false,
-            isFuture: true,
-            pillars: openDetails,
-            habitHits: [:]
-        )
-    }
-
-    private static func rawStatuses(
-        for day: Date,
-        todayStart: Date,
-        index: PillarCalendarDataIndex,
-        thresholds: PillarGoalThresholds
-    ) -> [PillarKind: PillarGoalStatus] {
-        guard day <= todayStart else { return [:] }
-        let dayID = DailyHealthSnapshot.dayIdentifier(for: day, calendar: index.calendar)
-        let habits = habitMap(for: dayID, index: index, thresholds: thresholds)
-        return [
-            .physique: evaluatePhysique(dayID: dayID, index: index, thresholds: thresholds).status,
-            .longevity: evaluateLongevity(dayID: dayID, index: index, thresholds: thresholds).status,
-            .strength: evaluateStrength(day: day, dayID: dayID, index: index, thresholds: thresholds).status,
-            .consistency: evaluateConsistency(habits: habits).status,
-            .readiness: evaluateReadiness(dayID: dayID, index: index).status,
-        ]
     }
 }

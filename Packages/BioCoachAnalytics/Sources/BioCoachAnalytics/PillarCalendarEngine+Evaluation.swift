@@ -10,10 +10,11 @@ extension PillarCalendarEngine {
         let goal = goalLabel(for: .physique, thresholds: thresholds)
         let nutrition = index.snapshotsByDayID[dayID]?.nutrition
         let hasBody = index.bodyDays.contains(dayID)
-        if let nutrition, nutrition.targetProteinGrams > 0, nutrition.proteinGrams > 0 {
-            let ratio = nutrition.proteinGrams / nutrition.targetProteinGrams
+        if let nutrition, nutrition.proteinGrams > 0 {
+            let targetProtein = max(1, nutrition.targetProteinGrams)
+            let ratio = nutrition.proteinGrams / targetProtein
             let grams = Int(nutrition.proteinGrams.rounded())
-            let target = Int(nutrition.targetProteinGrams.rounded())
+            let target = Int(targetProtein.rounded())
             let status: PillarGoalStatus = ratio >= thresholds.proteinTargetRatio
                 ? .met
                 : (ratio >= 0.5 ? .partial : .open)
@@ -40,10 +41,12 @@ extension PillarCalendarEngine {
         index: PillarCalendarDataIndex,
         thresholds: PillarGoalThresholds
     ) -> PillarDayDetail {
-        let goal = goalLabel(for: .longevity, thresholds: thresholds)
         let snap = index.snapshotsByDayID[dayID]
         let steps = snap?.measuredSteps ?? 0
         let sleepHours = snap?.sleep?.durationHours
+        let goal = sleepHours == nil
+            ? "\(thresholds.dailyStepGoal) steps"
+            : goalLabel(for: .longevity, thresholds: thresholds)
         let stepRatio = Double(steps) / Double(max(1, thresholds.dailyStepGoal))
         let sleepRatio = sleepHours.map { $0 / max(1, thresholds.sleepHoursGoal) } ?? 0
         let waterRatio = index.hydrationRatio(for: dayID)

@@ -139,7 +139,10 @@ extension BioCoachAppToolExecutor {
     }
 
     func undoProgressPayload(kind: String, value: String) async -> Bool? {
-        switch kind {
+        if let routineResult = await undoDailyRoutinePayload(kind: kind, value: value) {
+            return routineResult
+        }
+        return switch kind {
         case "undo_routine": await undoRoutineChange(value)
         case "restore_competition": undoCompetitionResult(value)
         case "restore_progress_goals": await undoProgressGoals(base64: value)

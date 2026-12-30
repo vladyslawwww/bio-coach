@@ -229,3 +229,102 @@ struct PillarCalendarEngineTests {
         )
     }
 }
+
+extension PillarCalendarEngineTests {
+    @Test("Midnight DST in America/Sao_Paulo Nov 2018 preserves 30 days and accurate today/future")
+    func midnightDSTSaoPauloNov2018() {
+        let spCal = Self.calendar(timeZoneID: "America/Sao_Paulo")
+        let nov5 = Self.date(2018, 11, 5, hour: 12, calendar: spCal)
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: nov5,
+            calendar: spCal
+        )
+        let nov = PillarCalendarEngine.month(containing: nov5, input: input)
+        #expect(nov.days.count == 30)
+        #expect(Set(nov.days.map(\.id)).count == 30)
+        let day5 = nov.days.first { $0.id == "2018-11-05" }
+        #expect(day5?.isToday == true)
+        #expect(day5?.isFuture == false)
+    }
+
+    @Test("Future workouts do not protect past strength days and steps-only goal matches evidence")
+    func excludesFutureWorkoutsAndMatchesStepsGoal() throws {
+        let cal = Self.calendar()
+        let today = Self.date(2026, 5, 10, calendar: cal)
+        let tomorrow = Self.date(2026, 5, 11, calendar: cal)
+        let set = try ExerciseSetLog(
+            exerciseName: "Squat",
+            loadKg: 100,
+            reps: 5,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let futureWorkouts = [0, 1, 2, 3].map { offset in
+            WorkoutSession(
+                startedAt: tomorrow.addingTimeInterval(Double(offset) * 3600),
+                durationMinutes: 40,
+                sets: [set]
+            )
+        }
+        let snap = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: today, calendar: cal),
+            day: today,
+            steps: 8500,
+            activeEnergyKcal: 400
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: futureWorkouts,
+            healthSnapshots: [snap],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: today,
+            calendar: cal
+        )
+        let result = PillarCalendarEngine.range(from: today, to: today, input: input)[0]
+        #expect(result.detail(for: .strength)?.status == .open)
+        #expect(result.detail(for: .longevity)?.status == .met)
+        #expect(result.detail(for: .longevity)?.goalSummary == "8000 steps")
+    }
+
+    @Test("Zero-protein or zero-target nutrition falls back to body weigh-in partial credit")
+    func zeroProteinFallsBackToBodyCheckIn() throws {
+        let cal = Self.calendar()
+        let today = Self.date(2026, 5, 10, calendar: cal)
+        let checkInID = UUID()
+        let checkIn = try MeasurementCheckIn(
+            id: checkInID,
+            scheduledAt: today,
+            readings: [
+                BodyMeasurementReading(
+                    checkInID: checkInID,
+                    kind: .weight,
+                    value: 80,
+                    recordedAt: today,
+                    source: .manualEntry
+                ),
+            ]
+        )
+        let snap = Self.makeSnapshot(
+            day: today,
+            steps: 0,
+            sleepHours: 6.0,
+            protein: (0.0, 160.0),
+            withMood: false
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [snap],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(checkIns: [checkIn]),
+            referenceDate: today,
+            calendar: cal
+        )
+        let day = PillarCalendarEngine.range(from: today, to: today, input: input)[0]
+        #expect(day.detail(for: .physique)?.status == .partial)
+    }
+}

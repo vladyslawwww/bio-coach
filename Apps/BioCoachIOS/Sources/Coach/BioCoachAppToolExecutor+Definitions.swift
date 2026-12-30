@@ -150,8 +150,14 @@ enum BioCoachToolCatalog {
         ),
         tool(
             "start_routine_today",
-            "Load a saved routine's exercises directly onto today's Train log.",
-            props: ["name": prop("string", "Routine name to load")],
+            "Load a saved routine onto today's Train log, optionally squeezed into an MVS gym time budget.",
+            props: [
+                "name": prop("string", "Routine name to load"),
+                "available_minutes": prop(
+                    "integer",
+                    "Optional gym time budget in minutes (10-120) to compute a time-fitted MVS"
+                ),
+            ],
             required: ["name"]
         ),
         tool(

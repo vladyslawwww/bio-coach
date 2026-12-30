@@ -45,4 +45,40 @@ struct DailyRoutineRepositoryTests {
         let restored = try await repo.restoreArchive(afterSkip)
         #expect(restored == afterSkip)
     }
+
+    @Test("Scoped undo preserves unrelated later edits and concurrent writers never lose updates")
+    func scopedUndoAndConcurrentWriters() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appending(path: "biocoach-daily-routine-concurrent-\(UUID().uuidString)")
+        let file = dir.appending(path: "daily-routine.json")
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let writerA = DailyRoutineRepository(file: file)
+        let writerB = DailyRoutineRepository(file: file)
+
+        // Complete weighIn, then skip caffeineLog, then scoped-undo weighIn only.
+        _ = try await writerA.markCompleted(itemID: "weighIn", dayID: "2026-04-12")
+        _ = try await writerB.markSkipped(itemID: "caffeineLog", dayID: "2026-04-12")
+        let undone = try await writerA.replaceItemStatus(
+            itemID: "weighIn",
+            dayID: "2026-04-12",
+            to: .open,
+            ifCurrent: .completed
+        )
+        #expect(undone)
+        let afterUndo = try await writerA.loadArchive().override(for: "2026-04-12")
+        #expect(afterUndo.completedItemIDs.isEmpty)
+        #expect(afterUndo.skippedItemIDs == ["caffeineLog"])
+
+        // Concurrent writers targeting distinct items across 20 trials must never lose updates.
+        for trial in 0 ..< 20 {
+            let dayID = String(format: "2026-05-%02d", trial + 1)
+            async let first = writerA.markCompleted(itemID: "weighIn", dayID: dayID)
+            async let second = writerB.markSkipped(itemID: "caffeineLog", dayID: dayID)
+            _ = try await (first, second)
+            let combined = try await writerA.loadArchive().override(for: dayID)
+            #expect(combined.completedItemIDs == ["weighIn"])
+            #expect(combined.skippedItemIDs == ["caffeineLog"])
+        }
+    }
 }

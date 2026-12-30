@@ -187,6 +187,21 @@ struct ProactiveCoachEngineTests {
         )
         #expect(!signals.contains { $0.kind == .calendarConflict })
         #expect(signals.contains { $0.kind == .recoveryAdjustment })
+
+        let adjacentBusy = CalendarBusyWindow(
+            id: "back-to-back",
+            calendarId: "work",
+            startDate: now,
+            endDate: plan.startDate
+        )
+        let adjacentSignals = ProactiveCoachEngine.signals(
+            sessions: [],
+            snapshots: [],
+            plans: [plan],
+            busyWindows: [adjacentBusy],
+            now: now
+        )
+        #expect(!adjacentSignals.contains { $0.kind == .calendarConflict })
     }
 
     private func makeFlatBenchSessions() throws -> [WorkoutSession] {

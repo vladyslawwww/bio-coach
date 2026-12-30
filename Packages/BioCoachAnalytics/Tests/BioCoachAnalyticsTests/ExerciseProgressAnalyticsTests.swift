@@ -208,4 +208,27 @@ struct ExerciseProgressAnalyticsTests {
         #expect(extreme.setVolumeKg.isFinite)
         #expect(extreme.estimatedOneRepMaxKg.isFinite)
     }
+
+    @Test("Matches sets by catalog ID across aliases and rejects distinct catalog IDs")
+    func matchesByCatalogIDWithoutFalsePositives() throws {
+        let bench = try ExerciseSetLog(
+            exerciseName: "Flat Press Alias",
+            exerciseID: "barbell_bench_press",
+            loadKg: 80,
+            reps: 8,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        #expect(ExerciseProgressAnalytics.matches(
+            set: bench,
+            exerciseName: "Barbell Bench Press",
+            exerciseID: "barbell_bench_press"
+        ))
+        #expect(!ExerciseProgressAnalytics.matches(
+            set: bench,
+            exerciseName: "Barbell Squat",
+            exerciseID: "barbell_squat"
+        ))
+    }
 }

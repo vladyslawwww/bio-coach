@@ -154,6 +154,10 @@ struct BYOKCoachTests {
         await #expect(throws: BYOKCoachError.missingKey) {
             try await provider.generateExercise(request: request)
         }
+        let newlineProvider = OpenAICoachProvider(apiKey: "sk-valid\ninjected", transport: transport)
+        await #expect(throws: BYOKCoachError.invalidEndpoint) {
+            try await newlineProvider.generateExercise(request: request)
+        }
         #expect(await transport.captured().isEmpty)
     }
 

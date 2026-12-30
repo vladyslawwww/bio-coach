@@ -21,6 +21,8 @@ public extension BYOKCoachError {
                 return "Model not found on \(platformName) (HTTP 404).\(suffix)"
             case 429:
                 return "Rate limit or free-tier quota exceeded (HTTP 429).\(suffix)"
+            case 500, 502, 503, 504:
+                return "\(platformName) is unavailable (HTTP \(statusCode)). Try again shortly.\(suffix)"
             default:
                 return "\(platformName) error (HTTP \(statusCode)).\(suffix)"
             }

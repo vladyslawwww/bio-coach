@@ -12,6 +12,17 @@ extension BYOKProviderDiagnostics {
         }
     }
 
+    static func geminiFallbackModel(from available: [String], excluding selected: String) -> String? {
+        // Google lists standard input and output on the free tier for these exact IDs.
+        let freeModels = [
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-3.8-flash",
+            "gemini-helium",
+        ]
+        return freeModels.first { $0 != selected && available.contains($0) }
+    }
+
     static func isFreeTierFriendly(modelID: String, platform: BYOKPlatform) -> Bool {
         guard platform == .gemini else { return false }
         let lower = modelID.lowercased()
@@ -23,18 +34,29 @@ extension BYOKProviderDiagnostics {
 
     private static func parseGeminiModels(_ root: BYOKJSONValue) -> [BYOKModelDescriptor] {
         let entries = root.objectValue?["models"]?.arrayValue ?? []
+        let nonChatModels = [
+            "embedding",
+            "aqa",
+            "imagen",
+            "-tts",
+            "nano-banana",
+            "-image",
+            "lyria",
+            "veo",
+            "-live",
+        ]
         var descriptors: [BYOKModelDescriptor] = []
         for entry in entries {
             guard let obj = entry.objectValue, let rawName = obj["name"]?.stringValue else { continue }
             let methods = obj["supportedGenerationMethods"]?.arrayValue?.compactMap(\.stringValue) ?? []
             guard methods.contains("generateContent") else { continue }
             let id = rawName.hasPrefix("models/") ? String(rawName.dropFirst(7)) : rawName
-            guard !id.contains("embedding"), !id.contains("aqa"), !id.contains("imagen") else { continue }
+            guard !id.isEmpty, !nonChatModels.contains(where: { id.contains($0) }) else { continue }
             let display = obj["displayName"]?.stringValue ?? id
             let free = isFreeTierFriendly(modelID: id, platform: .gemini)
             descriptors.append(BYOKModelDescriptor(id: id, displayName: display, isFreeTierFriendly: free))
         }
-        return sortGeminiModels(descriptors)
+        return descriptors
     }
 
     private static func parseOpenAIModels(_ root: BYOKJSONValue) -> [BYOKModelDescriptor] {
@@ -63,7 +85,7 @@ extension BYOKProviderDiagnostics {
         }
     }
 
-    private static func sortGeminiModels(_ models: [BYOKModelDescriptor]) -> [BYOKModelDescriptor] {
+    static func sortGeminiModels(_ models: [BYOKModelDescriptor]) -> [BYOKModelDescriptor] {
         let priority = BYOKHarnessConfig.suggestedModels(for: .gemini)
         return models.sorted { lhs, rhs in
             let leftRank = priority.firstIndex(of: lhs.id) ?? Int.max

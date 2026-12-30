@@ -9,6 +9,8 @@ extension CoachHarnessStore {
         let priorHistory: [CoachChatMessage]
         let promptText: String
         let attachments: [CoachChatAttachment]
+        let now: Date
+        let availableGeminiModels: [String]
     }
 
     func send(
@@ -26,9 +28,8 @@ extension CoachHarnessStore {
         // Reserve the turn and target thread synchronously before any await.
         let now = Date()
         let baseThread = activeThread ?? CoachChatThread(createdAt: now)
-        let threadID = baseThread.id
         isThinking = true
-        activeTurnThreadID = threadID
+        activeTurnThreadID = baseThread.id
         liveActivitySteps = []
         defer {
             isThinking = false
@@ -36,20 +37,18 @@ extension CoachHarnessStore {
             liveActivitySteps = []
         }
 
-        let selectedPlatform = platform
-        let selectedModel = model
-        let selectedEffort = reasoningEffort
-        guard let apiKey = await readStoredKey(for: selectedPlatform), !apiKey.isEmpty else {
-            errorMessage = "Add your \(selectedPlatform.displayName) API key in settings to chat."
+        let selected = (platform: platform, model: model, effort: reasoningEffort, models: discoveredModels)
+        guard let apiKey = await readStoredKey(for: selected.platform), !apiKey.isEmpty else {
+            errorMessage = "Add your \(selected.platform.displayName) API key in settings to chat."
             return
         }
-        guard platform == selectedPlatform else { return }
+        guard platform == selected.platform else { return }
 
         let config = BYOKHarnessConfig(
-            platform: selectedPlatform,
-            model: selectedModel,
+            platform: selected.platform,
+            model: selected.model,
             apiKey: apiKey,
-            reasoningEffort: selectedEffort
+            reasoningEffort: selected.effort
         )
         let targetThread = await prepareOutgoingTurn(
             baseThread: baseThread,
@@ -60,10 +59,12 @@ extension CoachHarnessStore {
         )
         let request = TurnRequest(
             config: config,
-            threadID: threadID,
+            threadID: baseThread.id,
             priorHistory: Array(targetThread.messages.dropLast()),
             promptText: trimmed.isEmpty ? "Analyze the attached photo." : trimmed,
-            attachments: attachments
+            attachments: attachments,
+            now: now,
+            availableGeminiModels: selected.models.map(\.id)
         )
         await executeTurn(request, executor: executor)
     }
@@ -121,7 +122,8 @@ extension CoachHarnessStore {
                 trainingStyle: latestStyle,
                 userPrompt: request.promptText,
                 attachments: request.attachments,
-                now: Date()
+                now: request.now,
+                availableGeminiModels: request.availableGeminiModels
             )
             let reply = try await agent.runTurn(input, executor: executor) { [weak self] event in
                 await MainActor.run {
@@ -137,6 +139,8 @@ extension CoachHarnessStore {
                 threadID: request.threadID,
                 executor: executor
             )
+        } catch is CancellationError {
+            return
         } catch let error as BYOKCoachError {
             errorMessage = error.userFacingMessage(platformName: request.config.platform.displayName)
         } catch {

@@ -35,7 +35,9 @@ enum BYOKHarnessWireCodec {
                 tools: tools
             )
         }
-        return try JSONEncoder().encode(payload)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try encoder.encode(payload)
     }
 
     private static func openAIBody(

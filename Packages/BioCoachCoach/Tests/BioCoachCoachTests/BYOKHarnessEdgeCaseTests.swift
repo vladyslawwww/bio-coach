@@ -81,7 +81,10 @@ struct BYOKHarnessEdgeCaseTests {
     @Test("Surfaces HTTP status and redacts API key from provider error messages")
     func geminiProviderErrorRedaction() async {
         let config = BYOKHarnessConfig(platform: .gemini, apiKey: "AIza-secret-key")
-        let errorBody = #"{"error":{"message":"Quota exceeded for key AIza-secret-key on free tier"}}"#
+        let errorBody = """
+        {"error":{"message":"Quota exceeded for key AIza-secret-key on free tier","details":[
+        {"@type":"type.googleapis.com/google.rpc.QuotaFailure","violations":[{"quotaValue":"0"}]}]}}
+        """
         let failingAgent = BYOKHarnessAgent(transport: StatusScriptedTransport(steps: [(429, errorBody)]))
         await #expect(throws: BYOKCoachError.providerRejected(
             statusCode: 429,

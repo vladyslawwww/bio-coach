@@ -114,6 +114,14 @@ struct CoachSettingsSheet: View {
             }
             if case let .failed(reason) = state {
                 Text(reason).font(.footnote).textSelection(.enabled)
+            } else if
+                case let .connected(_, _, detail?) = state,
+                !store.discoveredModels.contains(where: { $0.id == store.model })
+            {
+                Text(detail).font(.footnote).foregroundStyle(.secondary)
+            }
+            if store.platform == .gemini, let usage = store.lastGeminiCacheUsage {
+                Text(usage).font(.footnote).foregroundStyle(.secondary)
             }
             if let error = store.errorMessage {
                 Text(error).font(.footnote).foregroundStyle(.red)

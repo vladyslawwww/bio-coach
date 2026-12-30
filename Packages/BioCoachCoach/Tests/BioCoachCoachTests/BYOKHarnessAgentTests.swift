@@ -77,7 +77,7 @@ struct BYOKHarnessAgentTests {
         let transport = ScriptedHarnessTransport(responses: [functionCallReply, finalReply])
         let agent = BYOKHarnessAgent(transport: transport)
         let input = BYOKHarnessTurnInput(
-            config: BYOKHarnessConfig(platform: .gemini, model: "gemini-2.5-pro", apiKey: "AIza-test"),
+            config: BYOKHarnessConfig(platform: .gemini, model: "models/gemini-2.5-pro", apiKey: "AIza-test"),
             history: [],
             memories: [],
             userPrompt: "Log 60x10 row",
@@ -91,22 +91,216 @@ struct BYOKHarnessAgentTests {
         let url = try #require(await transport.sentURLs.first)
         #expect(url.absoluteString.contains("gemini-2.5-pro:generateContent"))
     }
+
+    @Test("Recovers from Gemini overload after a tool mutation")
+    func geminiOverloadAfterToolCall() async throws {
+        let toolReply = """
+        {"candidates":[{"content":{"parts":[{"functionCall":{"name":"log_set","args":{"exercise":"Row"}},
+        "thoughtSignature":"signature"}]}}]}
+        """
+        let finalReply = #"{"candidates":[{"content":{"parts":[{"text":"Saved the set."}]}}]}"#
+        let transport = ScriptedHarnessTransport(
+            responses: [toolReply, "{}", finalReply],
+            statuses: [200, 503, 200]
+        )
+        let input = BYOKHarnessTurnInput(
+            config: BYOKHarnessConfig(platform: .gemini, apiKey: "test-key"),
+            history: [],
+            memories: [],
+            userPrompt: "Log one set of rows",
+            now: fixedDate
+        )
+
+        let agent = BYOKHarnessAgent(transport: transport, waitForRetry: { _ in })
+        let reply = try await agent.runTurn(input, executor: StubHarnessExecutor())
+
+        #expect(reply.text == "Saved the set.")
+        #expect(reply.toolActions.map(\.title) == ["Logged Row"])
+    }
+
+    @Test("Recovers a Gemini chat request after a dropped connection")
+    func geminiConnectionLoss() async throws {
+        let replyJSON = #"{"candidates":[{"content":{"parts":[{"text":"Reconnected"}]}}]}"#
+        let transport = ScriptedHarnessTransport(responses: [replyJSON], firstError: .networkConnectionLost)
+        let agent = BYOKHarnessAgent(transport: transport, waitForRetry: { _ in })
+
+        let reply = try await agent.runTurn(geminiChatInput(), executor: StubHarnessExecutor())
+
+        #expect(reply.text == "Reconnected")
+    }
+
+    @Test("Uses Gemini's retry delay for a free-tier minute limit")
+    func geminiRateLimitHonorsProviderDelay() async throws {
+        let rateLimit = """
+        {"error":{"details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"31.25s"},
+        {"@type":"type.googleapis.com/google.rpc.QuotaFailure","violations":[{"quotaId":"GeneratePerMinute"}]}]}}
+        """
+        let finalReply = #"{"candidates":[{"content":{"parts":[{"text":"Recovered"}]}}]}"#
+        let transport = ScriptedHarnessTransport(responses: [rateLimit, finalReply], statuses: [429, 200])
+        let agent = BYOKHarnessAgent(transport: transport, waitForRetry: { delay in
+            #expect(delay == .seconds(31.25))
+        })
+
+        let reply = try await agent.runTurn(geminiChatInput(), executor: StubHarnessExecutor())
+
+        #expect(reply.text == "Recovered")
+    }
+
+    @Test("Surfaces Gemini access and daily quota errors immediately", arguments: [403, 429])
+    func geminiPermanentErrors(status: Int) async throws {
+        let dailyLimit = """
+        {"error":{"message":"Quota exhausted","details":[{"@type":"type.googleapis.com/google.rpc.QuotaFailure",
+        "violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}
+        """
+        let transport = ScriptedHarnessTransport(responses: [dailyLimit], statuses: [status])
+        let agent = BYOKHarnessAgent(transport: transport, waitForRetry: { _ in
+            Issue.record("Permanent failures must not wait for a retry")
+        })
+
+        await #expect(throws: BYOKCoachError.providerRejected(
+            statusCode: status,
+            message: "Quota exhausted"
+        )) {
+            try await agent.runTurn(geminiChatInput(), executor: StubHarnessExecutor())
+        }
+    }
+
+    @Test("Stops retrying persistent overload and honors a cooldown beyond the wait budget")
+    func geminiRetryBudget() async {
+        let busy = #"{"error":{"message":"Model busy"}}"#
+        let success = #"{"candidates":[{"content":{"parts":[{"text":"Unexpected reply"}]}}]}"#
+        let sustained = ScriptedHarnessTransport(
+            responses: [busy, busy, busy, busy, success],
+            statuses: [503, 503, 503, 503, 200]
+        )
+        let cooldown = ScriptedHarnessTransport(
+            responses: [busy, success],
+            statuses: [503, 200],
+            retryAfter: "120"
+        )
+        for transport in [sustained, cooldown] {
+            let agent = BYOKHarnessAgent(transport: transport, waitForRetry: { _ in })
+            await #expect(throws: BYOKCoachError.providerRejected(statusCode: 503, message: "Model busy")) {
+                try await agent.runTurn(geminiChatInput(), executor: StubHarnessExecutor())
+            }
+        }
+    }
+
+    @Test("Gemini overload falls back to one free model and keeps it for tool follow-ups")
+    func geminiOverloadFallback() async throws {
+        let tool = #"{"candidates":[{"content":{"parts":[{"functionCall":{"name":"log_set","args":{}}}]}}]}"#
+        let reply = """
+        {"candidates":[{"content":{"parts":[{"text":"Saved."}]}}],
+        "usageMetadata":{"promptTokenCount":5000,"cachedContentTokenCount":4200}}
+        """
+        let transport = ScriptedHarnessTransport(
+            responses: ["{}", "{}", "{}", "{}", tool, reply],
+            statuses: [503, 503, 503, 503, 200, 200]
+        )
+        let agent = BYOKHarnessAgent(transport: transport, waitForRetry: { _ in })
+        let input = BYOKHarnessTurnInput(
+            config: BYOKHarnessConfig(platform: .gemini, apiKey: "test-key"),
+            history: [],
+            memories: [],
+            userPrompt: "Save a set",
+            now: fixedDate,
+            availableGeminiModels: [
+                "gemini-4-neon", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.1-flash-lite",
+            ]
+        )
+
+        let (events, continuation) = AsyncStream<BYOKTurnEvent>.makeStream()
+        let result = try await agent.runTurn(input, executor: StubHarnessExecutor()) { event in
+            continuation.yield(event)
+        }
+        continuation.finish()
+        var received: [BYOKTurnEvent] = []
+        for await event in events {
+            received.append(event)
+        }
+
+        #expect(received.contains(.switchedModel("gemini-3.1-flash-lite")))
+        #expect(received.contains(.cacheUsage(
+            model: "gemini-3.1-flash-lite",
+            promptTokens: 5000,
+            cachedTokens: 4200
+        )))
+        #expect(result.text == "Saved.")
+        #expect(result.toolActions.count == 1)
+        let urls = await transport.sentURLs
+        #expect(urls.first?.path.hasSuffix("/gemini-3.5-flash-lite:generateContent") == true)
+        #expect(urls.suffix(2).allSatisfy { $0.path.hasSuffix("/gemini-3.1-flash-lite:generateContent") })
+    }
+
+    @Test("Gemini follow-up preserves its system, tools, and prior user prefix")
+    func geminiStablePrefix() async throws {
+        let response = #"{"candidates":[{"content":{"parts":[{"text":"First reply"}]}}]}"#
+        let transport = ScriptedHarnessTransport(responses: [response, response])
+        let agent = BYOKHarnessAgent(transport: transport)
+        let first = geminiChatInput()
+        let reply = try await agent.runTurn(first, executor: StubHarnessExecutor())
+        let user = CoachChatMessage(role: .user, text: first.userPrompt, createdAt: fixedDate)
+        let followUp = BYOKHarnessTurnInput(
+            config: first.config,
+            history: [user, reply],
+            memories: [],
+            userPrompt: "What about tomorrow?",
+            now: fixedDate.addingTimeInterval(60)
+        )
+        _ = try await agent.runTurn(followUp, executor: StubHarnessExecutor())
+
+        let bodies = await transport.sentBodies
+        let firstBody = try JSONDecoder().decode(BYOKJSONValue.self, from: #require(bodies.first))
+        let secondBody = try JSONDecoder().decode(BYOKJSONValue.self, from: #require(bodies.last))
+        let old = try #require(firstBody.objectValue)
+        let updated = try #require(secondBody.objectValue)
+        #expect(old["systemInstruction"] == updated["systemInstruction"])
+        #expect(old["tools"] == updated["tools"])
+        #expect(old["contents"]?.arrayValue?.first == updated["contents"]?.arrayValue?.first)
+        #expect(old["contents"]?.arrayValue?.first != updated["contents"]?.arrayValue?.last)
+    }
+
+    private func geminiChatInput() -> BYOKHarnessTurnInput {
+        BYOKHarnessTurnInput(
+            config: BYOKHarnessConfig(platform: .gemini, apiKey: "test-key"),
+            history: [],
+            memories: [],
+            userPrompt: "Hello",
+            now: fixedDate
+        )
+    }
 }
 
 private actor ScriptedHarnessTransport: CoachHTTPTransport {
     private var responses: [String]
+    private var statuses: [Int]
+    private let retryAfter: String?
+    private var firstError: URLError.Code?
     private(set) var sentBodies: [Data] = []
     private(set) var sentURLs: [URL] = []
 
-    init(responses: [String]) {
+    init(
+        responses: [String],
+        statuses: [Int] = [],
+        retryAfter: String? = nil,
+        firstError: URLError.Code? = nil
+    ) {
         self.responses = responses
+        self.statuses = statuses
+        self.retryAfter = retryAfter
+        self.firstError = firstError
     }
 
     func send(_ request: CoachHTTPRequest) async throws -> CoachHTTPResponse {
         sentBodies.append(request.body)
         sentURLs.append(request.url)
+        if let firstError {
+            self.firstError = nil
+            throw URLError(firstError)
+        }
         let next = responses.isEmpty ? "{}" : responses.removeFirst()
-        return CoachHTTPResponse(statusCode: 200, body: Data(next.utf8))
+        let status = statuses.isEmpty ? 200 : statuses.removeFirst()
+        return CoachHTTPResponse(statusCode: status, body: Data(next.utf8), retryAfter: retryAfter)
     }
 }
 

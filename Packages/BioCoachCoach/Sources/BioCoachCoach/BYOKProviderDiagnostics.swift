@@ -25,7 +25,8 @@ public enum BYOKProviderDiagnostics {
                 transport: transport
             )
             let latency = Int((Date().timeIntervalSince(start) * 1000).rounded())
-            let modelFound = models.isEmpty || models.contains { $0.id == config.model }
+            let usesCuratedCatalog = models.isEmpty && config.platform != .gemini
+            let modelFound = usesCuratedCatalog || models.contains { $0.id == config.model }
             let recommended = modelFound
                 ? nil
                 : (models.first(where: \.isFreeTierFriendly)?.id ?? models.first?.id)
@@ -33,12 +34,15 @@ public enum BYOKProviderDiagnostics {
             let summary = modelFound
                 ? "Connected · \(latency) ms · \(countLabel)"
                 : "Connected · \(config.model) unavailable"
+            let detail = models.isEmpty && !usesCuratedCatalog
+                ? "Gemini returned no compatible chat models for this key."
+                : recommended.map { "The selected model is unavailable for this key. Try \($0)." }
             return BYOKConnectionCheckResult(
                 isConnected: true,
                 latencyMs: latency,
-                discoveredModels: models.isEmpty ? curatedCatalog(for: config.platform) : models,
+                discoveredModels: usesCuratedCatalog ? curatedCatalog(for: config.platform) : models,
                 summary: summary,
-                detail: recommended.map { "Switch to \($0) for best compatibility." },
+                detail: detail,
                 recommendedModel: recommended
             )
         } catch let error as BYOKCoachError {
@@ -54,36 +58,6 @@ public enum BYOKProviderDiagnostics {
                 detail: "Check your internet connection and API key."
             )
         }
-    }
-
-    public static func fetchModels(
-        platform: BYOKPlatform,
-        apiKey: String,
-        transport: any CoachHTTPTransport
-    ) async throws -> [BYOKModelDescriptor] {
-        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty, !key.contains(where: \.isNewline) else {
-            throw BYOKCoachError.missingKey
-        }
-        guard
-            let url = BYOKHarnessConfig.modelsListURL(for: platform),
-            BYOKHarnessConfig.isAllowedHarnessHost(url)
-        else {
-            throw BYOKCoachError.invalidEndpoint
-        }
-        let response = try await transport.send(CoachHTTPRequest(
-            url: url,
-            method: "GET",
-            headers: platform.headers(apiKey: key)
-        ))
-        guard (200 ..< 300).contains(response.statusCode) else {
-            throw BYOKCoachError.providerRejected(
-                statusCode: response.statusCode,
-                message: BYOKCoachError.extractProviderMessage(from: response.body, redacting: key)
-            )
-        }
-        let root = try JSONDecoder().decode(BYOKJSONValue.self, from: response.body)
-        return parseModels(root: root, platform: platform)
     }
 
     private static func failedResult(

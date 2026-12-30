@@ -27,6 +27,10 @@ struct BYOKHarnessURLSessionTransport: CoachHTTPTransport {
         guard let http = response as? HTTPURLResponse else {
             throw BYOKCoachError.invalidResponse
         }
-        return CoachHTTPResponse(statusCode: http.statusCode, body: data)
+        return CoachHTTPResponse(
+            statusCode: http.statusCode,
+            body: data,
+            retryAfter: http.value(forHTTPHeaderField: "Retry-After")
+        )
     }
 }

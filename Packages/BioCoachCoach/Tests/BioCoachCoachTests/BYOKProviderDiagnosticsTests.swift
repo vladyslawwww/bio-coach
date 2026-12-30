@@ -39,6 +39,27 @@ struct BYOKProviderDiagnosticsTests {
         #expect(req?.headers["x-goog-api-key"] == "AIza-live")
     }
 
+    @Test("Discovers Gemini chat models across pages and keeps the selected model available")
+    func geminiPagedModelDiscovery() async {
+        let first = """
+        {"models":[{"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["generateContent"]}],
+        "nextPageToken":"a+&b"}
+        """
+        let second = """
+        {"models":[{"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["generateContent"]},
+        {"name":"models/gemini-3.6-flash","supportedGenerationMethods":["generateContent"]},
+        {"name":"models/gemini-2.5-flash-preview-tts","supportedGenerationMethods":["generateContent"]}]}
+        """
+        let transport = DiagnosticsTransport(status: 200, body: first, nextPage: second)
+        let config = BYOKHarnessConfig(platform: .gemini, model: "gemini-3.6-flash", apiKey: "test-key")
+
+        let result = await BYOKProviderDiagnostics.testConnection(config: config, transport: transport)
+
+        #expect(result.isConnected)
+        #expect(result.discoveredModels.map(\.id) == ["gemini-3.5-flash-lite", "gemini-3.6-flash"])
+        #expect(result.recommendedModel == nil)
+    }
+
     @Test("Encodes thinkingLevel for Gemini 3/4 models")
     func geminiModernThinkingLevel() async throws {
         let thinking = try await captureGeminiThinkingConfig(model: "gemini-helium", effort: .medium)
@@ -141,15 +162,21 @@ struct BYOKProviderDiagnosticsTests {
 private actor DiagnosticsTransport: CoachHTTPTransport {
     let status: Int
     let body: String
+    let nextPage: String?
     private(set) var lastRequest: CoachHTTPRequest?
 
-    init(status: Int, body: String) {
+    init(status: Int, body: String, nextPage: String? = nil) {
         self.status = status
         self.body = body
+        self.nextPage = nextPage
     }
 
     func send(_ request: CoachHTTPRequest) async throws -> CoachHTTPResponse {
         lastRequest = request
+        let query = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.percentEncodedQuery
+        if let nextPage, query == "pageSize=100&pageToken=a%2B%26b" {
+            return CoachHTTPResponse(statusCode: status, body: Data(nextPage.utf8))
+        }
         return CoachHTTPResponse(statusCode: status, body: Data(body.utf8))
     }
 }

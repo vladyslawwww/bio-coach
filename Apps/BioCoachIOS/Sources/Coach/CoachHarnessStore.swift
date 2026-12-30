@@ -22,6 +22,8 @@ final class CoachHarnessStore: ObservableObject {
     @Published var reasoningEffort: BYOKReasoningEffort
     @Published var discoveredModels: [BYOKModelDescriptor]
     @Published var connectionState: CoachConnectionState = .idle
+    var connectionCheckID: UUID?
+    @Published var lastGeminiCacheUsage: String?
     @Published var liveActivitySteps: [CoachLiveActivityStep] = []
     @Published var hasAPIKey = false
     @Published var isThinking = false
@@ -96,6 +98,7 @@ final class CoachHarnessStore: ObservableObject {
     }
 
     func selectPlatform(_ next: BYOKPlatform) async {
+        connectionCheckID = nil
         platform = next
         model = BYOKHarnessConfig.defaultModel(for: next)
         discoveredModels = BYOKProviderDiagnostics.curatedCatalog(for: next)

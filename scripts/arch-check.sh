@@ -1215,94 +1215,136 @@ def inspect_raw_xcodegen_env_vars(
 ) -> None:
     """Inspect raw project.yml (and any YAML `include:` files) BEFORE XcodeGen environment
     substitution so `${VAR}` / `$` keys, sources, schemes, dependencies, or settings cannot
-    pass silently when an environment variable is unset (ADR-0013)."""
+    pass silently when an environment variable is unset (ADR-0013).
+    Tracks visits by `(logical_path, current_base, parent_base)` so symlinked specs in
+    distinct directories resolve their own relative includes while `active_real` prevents
+    include cycles."""
     if not os.path.isfile(project_yml_path):
         return
-    visited_yaml: set[str] = set()
+    visited_yaml: set[tuple[str, str, str]] = set()
+    active_real: set[str] = set()
     root_dir = os.path.dirname(os.path.abspath(project_yml_path))
 
-    def scan_yaml_file(abs_yaml: str, *, required: bool = False) -> None:
-        real_yaml = os.path.realpath(abs_yaml)
-        if real_yaml in visited_yaml:
-            return
-        rel_yaml = os.path.relpath(abs_yaml, root_dir)
-        if not os.path.isfile(abs_yaml):
+    def scan_yaml_file(
+        abs_yaml: str,
+        current_base: str,
+        parent_base: str,
+        *,
+        required: bool = False,
+    ) -> None:
+        norm_yaml = os.path.normpath(os.path.abspath(abs_yaml))
+        norm_curr = os.path.normpath(os.path.abspath(current_base))
+        norm_parent = os.path.normpath(os.path.abspath(parent_base))
+        visit_key = (norm_yaml, norm_curr, norm_parent)
+        rel_yaml = os.path.relpath(norm_yaml, root_dir)
+        if not os.path.isfile(norm_yaml):
             if required:
                 issues.append(
                     f"{rel_yaml}: included XcodeGen spec does not exist and cannot be verified (ADR-0013)."
                 )
             return
-        visited_yaml.add(real_yaml)
-        yaml_dir = os.path.dirname(abs_yaml)
-        try:
-            raw_spec = load_yaml_file(abs_yaml)
-        except RuntimeError as exc:
+        real_yaml = os.path.realpath(norm_yaml)
+        if real_yaml in active_real:
             issues.append(
-                f"{rel_yaml}: failed to parse raw XcodeGen YAML for ADR-0013 inspection: {exc}"
+                f"{rel_yaml}: cyclic XcodeGen `include` cannot be verified (ADR-0013)."
             )
             return
-        if not isinstance(raw_spec, dict):
+        if visit_key in visited_yaml:
             return
+        visited_yaml.add(visit_key)
+        active_real.add(real_yaml)
+        try:
+            try:
+                raw_spec = load_yaml_file(norm_yaml)
+            except RuntimeError as exc:
+                issues.append(
+                    f"{rel_yaml}: failed to parse raw XcodeGen YAML for ADR-0013 inspection: {exc}"
+                )
+                return
+            if not isinstance(raw_spec, dict):
+                return
 
-        # Follow `include:` entries (string or list of strings / dicts with `path:`).
-        raw_inc = raw_spec.get("include")
-        if raw_inc is not None:
-            inc_items = raw_inc if isinstance(raw_inc, list) else [raw_inc]
-            for inc_entry in inc_items:
-                inc_path = (
-                    inc_entry
-                    if isinstance(inc_entry, str)
-                    else (inc_entry.get("path") if isinstance(inc_entry, dict) else None)
-                )
-                inc_enabled = (
-                    True
-                    if not isinstance(inc_entry, dict)
-                    else (inc_entry.get("enable", True) is not False)
-                )
-                if isinstance(inc_path, str) and inc_path:
+            # Follow `include:` entries (string or list of strings / dicts with `path:`).
+            raw_inc = raw_spec.get("include")
+            if raw_inc is not None:
+                inc_items = raw_inc if isinstance(raw_inc, list) else [raw_inc]
+                for inc_entry in inc_items:
+                    if isinstance(inc_entry, str):
+                        inc_path: object = inc_entry
+                        inc_enabled = True
+                        inc_rel = True
+                    elif isinstance(inc_entry, dict):
+                        inc_path = inc_entry.get("path")
+                        inc_enabled = inc_entry.get("enable", True) is not False
+                        inc_rel = inc_entry.get("relativePaths", True) is not False
+                    else:
+                        issues.append(
+                            f"{rel_yaml} (include): unsupported include entry '{inc_entry}' "
+                            "cannot be verified (ADR-0013)."
+                        )
+                        continue
+                    if not isinstance(inc_path, str) or not inc_path:
+                        issues.append(
+                            f"{rel_yaml} (include): non-string or empty include path '{inc_path}' "
+                            "cannot be verified (ADR-0013)."
+                        )
+                        continue
                     if "$" in inc_path:
                         issues.append(
                             f"{rel_yaml} (include): environment-dependent include path '{inc_path}' "
                             "cannot be verified across environments (ADR-0013)."
                         )
                     elif inc_enabled:
+                        if inc_rel:
+                            child_yaml = os.path.normpath(os.path.join(norm_curr, inc_path))
+                            child_curr = os.path.dirname(child_yaml)
+                            child_parent = norm_curr
+                        else:
+                            child_yaml = os.path.normpath(os.path.join(norm_parent, inc_path))
+                            child_curr = norm_parent
+                            child_parent = norm_parent
                         scan_yaml_file(
-                            os.path.normpath(os.path.join(yaml_dir, inc_path)),
+                            child_yaml,
+                            child_curr,
+                            child_parent,
                             required=True,
                         )
 
-        def walk_raw(obj: object, path: str, section: str) -> None:
-            if isinstance(obj, dict):
-                for k, v in obj.items():
-                    ks = str(k)
-                    child = f"{path}.{ks}" if path else ks
-                    if "$" in ks:
-                        issues.append(
-                            f"{rel_yaml} ({child}): environment/variable-dependent key '{ks}' "
-                            "cannot be verified across environments (ADR-0013)."
-                        )
-                    next_sec = section
-                    if ks in {"info", "entitlements"}:
-                        next_sec = "info_or_ent"
-                    elif ks == "properties" and section == "info_or_ent":
-                        next_sec = "info_props"
-                    elif section == "info_or_ent":
-                        next_sec = ""
-                    walk_raw(v, child, next_sec)
-            elif isinstance(obj, list):
-                for idx, item in enumerate(obj):
-                    walk_raw(item, f"{path}[{idx}]", section)
-            elif isinstance(obj, str) and "$" in obj:
-                if section == "info_props" and obj.strip() in ALLOWED_INFO_SETTING_VARS:
-                    return
-                issues.append(
-                    f"{rel_yaml} ({path}): environment/variable-dependent value '{obj}' "
-                    "cannot be verified across environments (ADR-0013)."
-                )
+            def walk_raw(obj: object, path: str, section: str) -> None:
+                if isinstance(obj, dict):
+                    for k, v in obj.items():
+                        ks = str(k)
+                        child = f"{path}.{ks}" if path else ks
+                        if "$" in ks:
+                            issues.append(
+                                f"{rel_yaml} ({child}): environment/variable-dependent key '{ks}' "
+                                "cannot be verified across environments (ADR-0013)."
+                            )
+                        next_sec = section
+                        if ks in {"info", "entitlements"}:
+                            next_sec = "info_or_ent"
+                        elif ks == "properties" and section == "info_or_ent":
+                            next_sec = "info_props"
+                        elif section == "info_or_ent":
+                            next_sec = ""
+                        walk_raw(v, child, next_sec)
+                elif isinstance(obj, list):
+                    for idx, item in enumerate(obj):
+                        walk_raw(item, f"{path}[{idx}]", section)
+                elif isinstance(obj, str) and "$" in obj:
+                    if section == "info_props" and obj.strip() in ALLOWED_INFO_SETTING_VARS:
+                        return
+                    issues.append(
+                        f"{rel_yaml} ({path}): environment/variable-dependent value '{obj}' "
+                        "cannot be verified across environments (ADR-0013)."
+                    )
 
-        walk_raw(raw_spec, "", "")
+            walk_raw(raw_spec, "", "")
+        finally:
+            active_real.discard(real_yaml)
 
-    scan_yaml_file(os.path.abspath(project_yml_path))
+    abs_root_spec = os.path.abspath(project_yml_path)
+    scan_yaml_file(abs_root_spec, root_dir, root_dir)
 
 
 def inspect_xcodegen_build_settings(
@@ -2281,21 +2323,27 @@ def check_repository(
             dfs(node)
 
     project_yml_path = os.path.join(root_dir, "project.yml")
-    # Discover additional Xcode target source roots and explicit Swift files from project.yml.
+    raw_xcodegen_errors: list[str] = []
+    inspect_raw_xcodegen_env_vars(project_yml_path, raw_xcodegen_errors)
+    errors.extend(raw_xcodegen_errors)
+
+    # Discover additional Xcode target source roots and explicit Swift files from project.yml
+    # ONLY after raw YAML validation passes so invalid specs never invoke XcodeGen.
     parsed_xcodegen_spec: dict | None = None
     resolved_via_xcodegen = False
-    try:
-        target_sources, parsed_xcodegen_spec, resolved_via_xcodegen = parse_project_target_sources(
-            project_yml_path, use_xcodegen=use_xcodegen
-        )
-    except RuntimeError as exc:
-        fail(str(exc))
-        target_sources = {}
+    target_sources: dict[str, list[str]] = {}
+    if not raw_xcodegen_errors:
+        try:
+            target_sources, parsed_xcodegen_spec, resolved_via_xcodegen = parse_project_target_sources(
+                project_yml_path, use_xcodegen=use_xcodegen
+            )
+        except RuntimeError as exc:
+            fail(str(exc))
+            target_sources = {}
 
-    if isinstance(parsed_xcodegen_spec, dict):
-        scan_nested_macbridge_values(parsed_xcodegen_spec, "", errors)
-        inspect_xcodegen_build_settings(parsed_xcodegen_spec, root_dir, errors)
-    inspect_raw_xcodegen_env_vars(project_yml_path, errors)
+        if isinstance(parsed_xcodegen_spec, dict):
+            scan_nested_macbridge_values(parsed_xcodegen_spec, "", errors)
+            inspect_xcodegen_build_settings(parsed_xcodegen_spec, root_dir, errors)
 
     visited_pkgs: set[str] = set()
     pkg_errors, pkg_target_paths = inspect_package_swift(
@@ -2914,8 +2962,8 @@ let divisionRatio = 100 / 2 + 50 / 5
             f"YAML fallback must fail closed on targetTemplates: {errs_tpl_fb}"
         )
 
-        # 5e: Unresolved `$` variable substitution in optional source path: expanded by xcodegen,
-        # rejected (fail closed) in YAML fallback even when `optional: true`.
+        # 5e: `$` variable substitution in optional source path must fail closed in raw validation
+        # BEFORE invoking XcodeGen in BOTH xcodegen and YAML-fallback modes (ADR-0013).
         with open(os.path.join(td, "Extra.swift"), "w", encoding="utf-8") as fh:
             fh.write("import FoundationModels\nstruct DailyCoachView {}\n")
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
@@ -2933,18 +2981,13 @@ let divisionRatio = 100 / 2 + 50 / 5
         prev_env = os.environ.get("ARCH_REVIEW_SRC")
         os.environ["ARCH_REVIEW_SRC"] = "Extra.swift"
         try:
-            if shutil.which("xcodegen"):
-                errs_env_xg, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
-                assert any("Extra.swift" in e and "FoundationModels" in e for e in errs_env_xg), (
-                    f"xcodegen missed env-expanded optional source FoundationModels: {errs_env_xg}"
+            for mode_xg in (False, True):
+                if mode_xg and not shutil.which("xcodegen"):
+                    continue
+                errs_env_mode, _ = check_repository(td, check_git_tracked=False, use_xcodegen=mode_xg)
+                assert any("ARCH_REVIEW_SRC" in e and "ADR-0013" in e for e in errs_env_mode), (
+                    f"raw validation must fail closed on ${{ARCH_REVIEW_SRC}} (xcodegen={mode_xg}): {errs_env_mode}"
                 )
-                assert any("Extra.swift" in e and "DailyCoachView" in e for e in errs_env_xg), (
-                    f"xcodegen missed env-expanded optional source DailyCoachView: {errs_env_xg}"
-                )
-            errs_env_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
-            assert any("variable substitution" in e and "requires xcodegen CLI" in e for e in errs_env_fb), (
-                f"YAML fallback must fail closed on ${{ARCH_REVIEW_SRC}} even with optional: true: {errs_env_fb}"
-            )
         finally:
             if prev_env is None:
                 os.environ.pop("ARCH_REVIEW_SRC", None)
@@ -3048,7 +3091,7 @@ let divisionRatio = 100 / 2 + 50 / 5
                 f"YAML fallback must fail closed on scalar {scalar_line.strip()}: {errs_sc_fb}"
             )
 
-        # Env var inside `includes` filter: expanded by xcodegen, fails closed in YAML fallback.
+        # Env var inside `includes` filter: rejected in raw validation in ALL modes before XcodeGen.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
                 "name: BioCoachTest\n"
@@ -3065,15 +3108,13 @@ let divisionRatio = 100 / 2 + 50 / 5
         prev_filt = os.environ.get("ARCH_REVIEW_FILTER")
         os.environ["ARCH_REVIEW_FILTER"] = "EnvIncluded.swift"
         try:
-            if shutil.which("xcodegen"):
-                errs_fenv_xg, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
-                assert any("EnvIncluded.swift" in e and "FoundationModels" in e for e in errs_fenv_xg), (
-                    f"xcodegen missed env-expanded includes filter: {errs_fenv_xg}"
+            for mode_xg in (False, True):
+                if mode_xg and not shutil.which("xcodegen"):
+                    continue
+                errs_fenv_mode, _ = check_repository(td, check_git_tracked=False, use_xcodegen=mode_xg)
+                assert any("ARCH_REVIEW_FILTER" in e and "ADR-0013" in e for e in errs_fenv_mode), (
+                    f"raw validation must fail closed on env var in includes filter (xcodegen={mode_xg}): {errs_fenv_mode}"
                 )
-            errs_fenv_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
-            assert any("source filters" in e and "require xcodegen CLI" in e for e in errs_fenv_fb), (
-                f"YAML fallback must fail closed on env var in includes filter: {errs_fenv_fb}"
-            )
         finally:
             if prev_filt is None:
                 os.environ.pop("ARCH_REVIEW_FILTER", None)
@@ -3683,7 +3724,7 @@ let divisionRatio = 100 / 2 + 50 / 5
             if mode_xg and not shutil.which("xcodegen"):
                 continue
             errs_act, _ = check_repository(adv_td, check_git_tracked=False, use_xcodegen=mode_xg)
-            assert any("variable-expanded build setting" in e and "ADR-0013" in e for e in errs_act), (
+            assert any("PRODUCT_NAME" in e and "ADR-0013" in e for e in errs_act), (
                 f"must fail closed on Archive $(ACTION) setting (xcodegen={mode_xg}): {errs_act}"
             )
 
@@ -3964,8 +4005,21 @@ let divisionRatio = 100 / 2 + 50 / 5
                 f"missed multiline \\u{{2}} path without sentinel collision (swiftpm={mode_pm}): {errs_ml}"
             )
 
-        # 9) Prohibited `while true {}` in Package.swift must reject immediately WITHOUT executing SwiftPM,
-        # and unset `${BIO_COACH_REVIEW_EXTRA_SOURCE}` optional source in project.yml must fail closed in ALL modes.
+        # 9) Prohibited `while true {}` in Package.swift must reject immediately WITHOUT invoking SwiftPM
+        # (proven via an observable `swift` stub), unset `${BIO_COACH_REVIEW_EXTRA_SOURCE}` optional source
+        # and paired symlinked includes (`A/first.yml` & `B/first.yml` -> `common/first.yml`) must fail closed
+        # in raw validation WITHOUT invoking XcodeGen (proven via an observable `xcodegen` stub), and include
+        # cycles must fail closed cleanly.
+        stub_bin = os.path.join(td, "StubBin")
+        os.makedirs(stub_bin)
+        swift_marker = os.path.join(td, "swift_stub_called")
+        xg_marker = os.path.join(td, "xcodegen_stub_called")
+        for tool_name, marker_path in (("swift", swift_marker), ("xcodegen", xg_marker)):
+            stub_path = os.path.join(stub_bin, tool_name)
+            with open(stub_path, "w", encoding="utf-8") as fh:
+                fh.write(f'#!/bin/sh\necho invoked > "{marker_path}"\nexit 99\n')
+            os.chmod(stub_path, 0o755)
+
         loop_td = os.path.join(td, "SwiftPMInfiniteLoop")
         os.makedirs(os.path.join(loop_td, "Sources", "Neutral"))
         with open(os.path.join(loop_td, "monorepo.json"), "w", encoding="utf-8") as fh:
@@ -3979,13 +4033,19 @@ let divisionRatio = 100 / 2 + 50 / 5
                 'let package = Package(name: "LoopPkg", targets: [.target(name: "Neutral")])\n'
                 "while true {}\n"
             )
-        for mode_pm in (False, True):
-            if mode_pm and not shutil.which("swift"):
-                continue
-            errs_loop, _ = check_repository(loop_td, check_git_tracked=False, use_swiftpm=mode_pm)
-            assert any("runtime control flow `while`" in e for e in errs_loop), (
-                f"failed to reject while true {{}} lexically before SwiftPM (swiftpm={mode_pm}): {errs_loop}"
-            )
+        prev_path = os.environ.get("PATH", "")
+        os.environ["PATH"] = f"{stub_bin}{os.pathsep}{prev_path}"
+        try:
+            for mode_pm in (False, True):
+                errs_loop, _ = check_repository(loop_td, check_git_tracked=False, use_swiftpm=mode_pm)
+                assert any("runtime control flow `while`" in e for e in errs_loop), (
+                    f"failed to reject while true {{}} lexically before SwiftPM (swiftpm={mode_pm}): {errs_loop}"
+                )
+                assert not os.path.exists(swift_marker), (
+                    f"SwiftPM stub was invoked despite lexical violation (swiftpm={mode_pm})"
+                )
+        finally:
+            os.environ["PATH"] = prev_path
 
         env_src_td = os.path.join(td, "XcodeGenUnsetEnvSource")
         os.makedirs(os.path.join(env_src_td, "Sources"))
@@ -4008,13 +4068,88 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "        optional: true\n"
             )
         os.environ.pop("BIO_COACH_REVIEW_EXTRA_SOURCE", None)
-        for mode_xg in (False, True):
-            if mode_xg and not shutil.which("xcodegen"):
-                continue
-            errs_es, _ = check_repository(env_src_td, check_git_tracked=False, use_xcodegen=mode_xg)
-            assert any("BIO_COACH_REVIEW_EXTRA_SOURCE" in e for e in errs_es), (
-                f"unset env optional source escaped ADR-0013 guard (xcodegen={mode_xg}): {errs_es}"
+        os.environ["PATH"] = f"{stub_bin}{os.pathsep}{prev_path}"
+        try:
+            for mode_xg in (False, True):
+                errs_es, _ = check_repository(env_src_td, check_git_tracked=False, use_xcodegen=mode_xg)
+                assert any("BIO_COACH_REVIEW_EXTRA_SOURCE" in e for e in errs_es), (
+                    f"unset env optional source escaped ADR-0013 guard (xcodegen={mode_xg}): {errs_es}"
+                )
+                assert not os.path.exists(xg_marker), (
+                    f"XcodeGen stub was invoked despite raw validation error (xcodegen={mode_xg})"
+                )
+        finally:
+            os.environ["PATH"] = prev_path
+
+        # Paired symlinked includes (`A/first.yml` and `B/first.yml` -> `../common/first.yml`):
+        # both resolve `second.yml` relative to their own symlink directory, so `B/second.yml` must be scanned.
+        sym_inc_td = os.path.join(td, "XcodeGenSymlinkIncludes")
+        os.makedirs(os.path.join(sym_inc_td, "A"))
+        os.makedirs(os.path.join(sym_inc_td, "B"))
+        os.makedirs(os.path.join(sym_inc_td, "common"))
+        with open(os.path.join(sym_inc_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(sym_inc_td, "A", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct CleanA {}\n")
+        with open(os.path.join(sym_inc_td, "B", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct CleanB {}\n")
+        with open(os.path.join(sym_inc_td, "B", "Hidden.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct MacBridgeTransport {}\n")
+        with open(os.path.join(sym_inc_td, "common", "first.yml"), "w", encoding="utf-8") as fh:
+            fh.write("include:\n  - second.yml\n")
+        with open(os.path.join(sym_inc_td, "A", "second.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "targets:\n"
+                "  NeutralA:\n"
+                "    type: framework\n"
+                "    platform: macOS\n"
+                "    sources:\n"
+                "      - path: Clean.swift\n"
             )
+        with open(os.path.join(sym_inc_td, "B", "second.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "targets:\n"
+                "  NeutralB:\n"
+                "    type: framework\n"
+                "    platform: macOS\n"
+                "    sources:\n"
+                "      - path: Clean.swift\n"
+                '      - path: "${BIO_COACH_REVIEW_EXTRA_SOURCE}"\n'
+                "        optional: true\n"
+            )
+        os.symlink(os.path.join("..", "common", "first.yml"), os.path.join(sym_inc_td, "A", "first.yml"))
+        os.symlink(os.path.join("..", "common", "first.yml"), os.path.join(sym_inc_td, "B", "first.yml"))
+        with open(os.path.join(sym_inc_td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write("name: SymIncApp\ninclude:\n  - A/first.yml\n  - B/first.yml\n")
+        os.environ.pop("BIO_COACH_REVIEW_EXTRA_SOURCE", None)
+        os.environ["PATH"] = f"{stub_bin}{os.pathsep}{prev_path}"
+        try:
+            for mode_xg in (False, True):
+                errs_si, _ = check_repository(sym_inc_td, check_git_tracked=False, use_xcodegen=mode_xg)
+                assert any("B/second.yml" in e and "BIO_COACH_REVIEW_EXTRA_SOURCE" in e for e in errs_si), (
+                    f"paired symlink include missed B/second.yml env var (xcodegen={mode_xg}): {errs_si}"
+                )
+                assert not os.path.exists(xg_marker), (
+                    f"XcodeGen stub was invoked despite paired symlink raw error (xcodegen={mode_xg})"
+                )
+        finally:
+            os.environ["PATH"] = prev_path
+
+        # Include cycle (`a.yml` <-> `b.yml`) must fail closed without infinite recursion.
+        cyc_inc_td = os.path.join(td, "XcodeGenIncludeCycle")
+        os.makedirs(cyc_inc_td)
+        with open(os.path.join(cyc_inc_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(cyc_inc_td, "a.yml"), "w", encoding="utf-8") as fh:
+            fh.write("include:\n  - b.yml\n")
+        with open(os.path.join(cyc_inc_td, "b.yml"), "w", encoding="utf-8") as fh:
+            fh.write("include:\n  - a.yml\n")
+        with open(os.path.join(cyc_inc_td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write("name: CycApp\ninclude:\n  - a.yml\n")
+        errs_cyc, _ = check_repository(cyc_inc_td, check_git_tracked=False, use_xcodegen=True)
+        assert any("cyclic XcodeGen" in e for e in errs_cyc), (
+            f"include cycle did not report cyclic XcodeGen error: {errs_cyc}"
+        )
 
         # 6i: SwiftPM base-priority order (`Sources/Model.swift` beats `Source/Neutral/Model.swift`)
         # and environment-dependent `Context` (including via `typealias ManifestContext = Context`).

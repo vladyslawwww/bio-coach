@@ -192,22 +192,15 @@ def tokenize_swift(
     lineno = 1
 
     def finalize_multiline_segment(raw_seg: str, close_indent: str) -> str:
-        # Strip Swift multiline opening newline, closing-delimiter indentation on each
-        # physical line (including lines after `\` continuations), and continuation markers.
+        # Strip Swift multiline opening physical newline (`\x02`), closing-delimiter indentation
+        # ONLY on physical source lines (`\x02`) and `\` continuations (`\x01`), leaving escaped
+        # `\n` / `\r` characters and any spaces following them intact.
         seg = raw_seg
-        if seg.startswith("\r\n"):
-            seg = seg[2:]
-        elif seg.startswith(("\n", "\r")):
+        if seg.startswith("\x02"):
             seg = seg[1:]
-        if close_indent and seg.endswith(close_indent):
-            before = seg[: -len(close_indent)]
-            if before.endswith("\r\n"):
-                seg = before[:-2]
-            elif before.endswith(("\n", "\r")):
-                seg = before[:-1]
-        elif seg.endswith("\r\n"):
-            seg = seg[:-2]
-        elif seg.endswith(("\n", "\r")):
+        if close_indent and seg.endswith("\x02" + close_indent):
+            seg = seg[: -(len(close_indent) + 1)]
+        elif seg.endswith("\x02"):
             seg = seg[:-1]
         out: list[str] = []
         idx_s = 0
@@ -224,9 +217,12 @@ def tokenize_swift(
                 at_line_start = True
                 idx_s += 1
                 continue
-            out.append(ch_s)
-            if ch_s == "\n" or (ch_s == "\r" and (idx_s + 1 >= m_len or seg[idx_s + 1] != "\n")):
+            if ch_s == "\x02":
+                out.append("\n")
                 at_line_start = True
+                idx_s += 1
+                continue
+            out.append(ch_s)
             idx_s += 1
         return "".join(out)
 
@@ -317,8 +313,18 @@ def tokenize_swift(
                     i += 1
                 continue
             ch = source[i]
-            if ch == "\n" or (ch == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
+            if ch == "\r" and i + 1 < n and source[i + 1] == "\n":
                 lineno += 1
+                if parts is not None:
+                    parts.append("\x02" if multiline else "\r\n")
+                i += 2
+                continue
+            if ch == "\n" or ch == "\r":
+                lineno += 1
+                if parts is not None:
+                    parts.append("\x02" if multiline else ch)
+                i += 1
+                continue
             if parts is not None:
                 parts.append(ch)
             i += 1
@@ -1314,6 +1320,18 @@ def inspect_xcodegen_build_settings(
         scan_plist_obj(plist_data, rel_plist)
 
 
+SWIFTPM_DIRECTIVE_PREDICATES = {
+    "os",
+    "arch",
+    "swift",
+    "compiler",
+    "canImport",
+    "targetEnvironment",
+    "hasFeature",
+    "hasAttribute",
+    "endian",
+}
+SWIFTPM_DIRECTIVE_OPS = {"&&", "||", ">=", "<=", ">", "<", "==", "!="}
 SWIFTPM_TARGET_CTORS = {
     "target",
     "executableTarget",
@@ -1587,12 +1605,18 @@ def inspect_package_swift(
             f"Package.swift:{pkg_interps[0]}: string interpolation in Package.swift requires `swift` CLI to verify ADR-0013."
         )
 
+    directive_lines: set[int] = set()
+    for idx in range(tok_count - 1):
+        if pkg_tokens[idx][:2] == ("punct", "#") and pkg_tokens[idx + 1][0] == "ident" and pkg_tokens[idx + 1][1] in {"if", "elseif"}:
+            directive_lines.add(pkg_tokens[idx][2])
+
     for idx, (kind, text, lineno) in enumerate(pkg_tokens):
+        in_directive = lineno in directive_lines
         if kind == "ident" and text in {"func", "struct", "class", "enum", "extension", "var"}:
             issues.append(
                 f"Package.swift:{lineno}: mutable/custom declaration `{text}` in Package.swift requires `swift` CLI to verify ADR-0013."
             )
-        # Allow only `=` and `] + <ident>` (e.g. `targets: [...] + macOSTargets`); fail closed on all other operators (`+=`, etc.).
+        # Allow only `=`, `] + <ident>`, and compile-time `#if`/`#elseif` predicate operators (`&&`, `||`, `>=`, etc.).
         if kind == "op" and text != "=":
             is_array_ident_concat = (
                 text == "+"
@@ -1602,7 +1626,7 @@ def inspect_package_swift(
                 and pkg_tokens[idx - 1][1] == "]"
                 and pkg_tokens[idx + 1][0] in {"ident", "backtick_ident"}
             )
-            if not is_array_ident_concat:
+            if not is_array_ident_concat and not (in_directive and text in SWIFTPM_DIRECTIVE_OPS):
                 issues.append(
                     f"Package.swift:{lineno}: dynamic `{text}` expression in Package.swift requires `swift` CLI to verify ADR-0013."
                 )
@@ -1625,7 +1649,8 @@ def inspect_package_swift(
                 issues.append(
                     f"Package.swift:{lineno}: computed method call `{prev_t}.{pkg_tokens[idx + 1][1]}(...)` in Package.swift requires `swift` CLI to verify ADR-0013."
                 )
-        # Reject free function calls except `Package(...)`, `os(...)`, and known PackageDescription types.
+        # Reject free function calls except `Package(...)`, known PackageDescription types,
+        # and compile-time predicates (`os(...)`, `arch(...)`, etc.) on `#if`/`#elseif` lines.
         if (
             kind in {"ident", "backtick_ident"}
             and idx + 1 < tok_count
@@ -1633,7 +1658,8 @@ def inspect_package_swift(
             and pkg_tokens[idx + 1][1] == "("
         ):
             is_dot_member = idx > 0 and pkg_tokens[idx - 1][0] == "punct" and pkg_tokens[idx - 1][1] == "."
-            if not is_dot_member and text not in SWIFTPM_STATIC_QUALIFIERS and text != "os":
+            is_allowed_directive_pred = in_directive and text in SWIFTPM_DIRECTIVE_PREDICATES
+            if not is_dot_member and text not in SWIFTPM_STATIC_QUALIFIERS and not is_allowed_directive_pred:
                 issues.append(
                     f"Package.swift:{lineno}: dynamic function call `{text}(...)` in Package.swift requires `swift` CLI to verify ADR-0013."
                 )
@@ -3704,6 +3730,53 @@ let divisionRatio = 100 / 2 + 50 / 5
             errs_ab, _ = check_repository(arch_br_td, check_git_tracked=False, use_swiftpm=mode_pm)
             assert any("Alternate/Model.swift" in e and "MacBridgeTransport" in e for e in errs_ab), (
                 f"missed inactive #if arch(...) target branch (swiftpm={mode_pm}): {errs_ab}"
+            )
+            assert not any("dynamic function call `arch" in e for e in errs_ab), (
+                f"arch(...) directive predicate falsely flagged (swiftpm={mode_pm}): {errs_ab}"
+            )
+
+        # Clean counterpart of `#if arch(arm64)` manifest MUST pass in all modes!
+        with open(os.path.join(arch_br_td, "Alternate", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct CleanAlt {}\n")
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_ab_clean, _ = check_repository(arch_br_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert errs_ab_clean == [], (
+                f"clean #if arch(arm64) manifest falsely rejected (swiftpm={mode_pm}): {errs_ab_clean}"
+            )
+
+        # 8) Multiline path with escaped `\n` preserving following spaces (`Inputs\n    Tail` vs `Inputs\nTail`)
+        ml_esc_td = os.path.join(td, "SwiftPMMultilineEscapedNewline")
+        os.makedirs(os.path.join(ml_esc_td, "Current"))
+        os.makedirs(os.path.join(ml_esc_td, "Inputs\n    Tail"))
+        os.makedirs(os.path.join(ml_esc_td, "Inputs\nTail"))
+        with open(os.path.join(ml_esc_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(ml_esc_td, "Current", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct Clean {}\n")
+        with open(os.path.join(ml_esc_td, "Inputs\n    Tail", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(ml_esc_td, "Inputs\nTail", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct CleanNoIndent {}\n")
+        with open(os.path.join(ml_esc_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                "#if os(macOS)\n"
+                'let package = Package(name: "MlPkg", targets: [.target(name: "Neutral", path: "Current")])\n'
+                "#else\n"
+                'let package = Package(name: "MlPkg", targets: [.target(name: "Neutral", path: """\n'
+                "    Inputs\\n    Tail\n"
+                '    """)])\n'
+                "#endif\n"
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_ml, _ = check_repository(ml_esc_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Inputs\n    Tail/Model.swift" in e and "MacBridgeTransport" in e for e in errs_ml), (
+                f"missed multiline escaped-newline path preserving spaces (swiftpm={mode_pm}): {errs_ml}"
             )
 
         # 6i: SwiftPM base-priority order (`Sources/Model.swift` beats `Source/Neutral/Model.swift`)

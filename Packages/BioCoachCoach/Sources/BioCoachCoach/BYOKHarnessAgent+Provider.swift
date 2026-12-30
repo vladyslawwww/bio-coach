@@ -77,12 +77,13 @@ extension BYOKHarnessAgent {
         onEvent: (@Sendable (BYOKTurnEvent) async -> Void)?
     ) async throws -> BYOKTurnResponse {
         do {
-            let response = try await transport.sendProviderRequest(
-                context.request(messages: messages),
-                platform: context.config.platform,
-                onRetry: { attempt in await onEvent?(.retrying(attempt: attempt)) },
-                wait: waitForRetry
-            )
+            let response = try await responseTransport(for: context.config.platform, onEvent: onEvent)
+                .sendProviderRequest(
+                    context.request(messages: messages),
+                    platform: context.config.platform,
+                    onRetry: { attempt in await onEvent?(.retrying(attempt: attempt)) },
+                    wait: waitForRetry
+                )
             guard (200 ..< 300).contains(response.statusCode) else {
                 throw BYOKCoachError.providerRejected(
                     statusCode: response.statusCode,
@@ -115,5 +116,15 @@ extension BYOKHarnessAgent {
             }
             throw underlying
         }
+    }
+
+    private func responseTransport(
+        for platform: BYOKPlatform,
+        onEvent: (@Sendable (BYOKTurnEvent) async -> Void)?
+    ) -> any CoachHTTPTransport {
+        guard platform == .gemini, let streaming = transport as? any CoachHTTPStreamingTransport else {
+            return transport
+        }
+        return BYOKGeminiStream(transport: streaming, onEvent: onEvent)
     }
 }

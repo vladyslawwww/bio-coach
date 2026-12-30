@@ -17,13 +17,23 @@ extension CoachChatView {
                 modelMenu
                 effortMenu
                 Spacer(minLength: 0)
+                if store.isThinking, store.activeTurnThreadID == store.activeThreadID {
+                    Button {
+                        store.activeRunTask?.cancel()
+                        store.resolveApproval(false)
+                    } label: {
+                        Image(systemName: "stop.circle").font(.title2).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Pause response")
+                    .accessibilityIdentifier(AccessibilityID.coachPauseReply)
+                }
                 Button { sendMessage(draft) } label: {
-                    Image(systemName: "arrow.up.circle.fill")
+                    Image(systemName: store.isThinking ? "arrow.turn.down.right" : "arrow.up.circle.fill")
                         .font(.title)
                         .frame(width: 44, height: 44)
                 }
                 .disabled(!canSend)
-                .accessibilityLabel("Send")
+                .accessibilityLabel(store.isThinking ? "Steer" : "Send")
                 .accessibilityIdentifier(AccessibilityID.coachSendButton)
             }
             .font(.caption.weight(.medium))
@@ -87,7 +97,8 @@ extension CoachChatView {
 
     private var canSend: Bool {
         let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return (hasText || !stagedAttachments.isEmpty) && !store.isThinking
+        let canSteer = store.acceptsSteering && store.activeTurnThreadID == store.activeThreadID
+        return (hasText || !stagedAttachments.isEmpty) && (!store.isThinking || canSteer)
     }
 
     static let maxAttachments = 3
@@ -99,12 +110,24 @@ extension CoachChatView {
         let sentAttachmentIDs = Set(attachments.map(\.id))
         let sentFromDraft = text == draft
         let capturedDraft = draft
+        let clearDraft = {
+            if sentFromDraft, draft == capturedDraft {
+                draft = ""
+            }
+            stagedAttachments.removeAll { sentAttachmentIDs.contains($0.id) }
+        }
         Task {
-            await store.send(payload, attachments: attachments, executor: executor) {
-                if sentFromDraft, draft == capturedDraft {
-                    draft = ""
+            if store.isThinking {
+                if await store.queueSteering(payload, attachments: attachments) {
+                    clearDraft()
                 }
-                stagedAttachments.removeAll { sentAttachmentIDs.contains($0.id) }
+            } else {
+                await store.send(
+                    payload,
+                    attachments: attachments,
+                    executor: executor,
+                    onAccepted: clearDraft
+                )
             }
         }
     }

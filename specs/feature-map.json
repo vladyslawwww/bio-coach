@@ -310,6 +310,11 @@
         "biocoach.coach.addKeyButton",
         "biocoach.coach.inputField",
         "biocoach.coach.sendButton",
+        "biocoach.coach.pauseReply",
+        "biocoach.coach.resumeReply",
+        "biocoach.coach.keepPartialReply",
+        "biocoach.coach.branchHere",
+        "biocoach.coach.replayPrompt",
         "biocoach.coach.apiKeyField",
         "biocoach.coach.saveKeyButton",
         "biocoach.coach.settingsDoneButton"
@@ -321,6 +326,11 @@
         "biocoach.coach.addKeyButton",
         "biocoach.coach.inputField",
         "biocoach.coach.sendButton",
+        "biocoach.coach.pauseReply",
+        "biocoach.coach.resumeReply",
+        "biocoach.coach.keepPartialReply",
+        "biocoach.coach.branchHere",
+        "biocoach.coach.replayPrompt",
         "biocoach.coach.apiKeyField",
         "biocoach.coach.saveKeyButton",
         "biocoach.coach.settingsDoneButton"
@@ -351,6 +361,21 @@
             "biocoach.coach.inputField",
             "biocoach.coach.sendButton"
           ]
+        },
+        {
+          "id": "responding",
+          "expectation": "Show the reply in progress with a pause control and steering composer.",
+          "expectedVisible": ["biocoach.coach.pauseReply"]
+        },
+        {
+          "id": "interrupted",
+          "expectation": "Offer to resume the saved turn or keep its partial reply.",
+          "expectedVisible": ["biocoach.coach.resumeReply", "biocoach.coach.keepPartialReply"]
+        },
+        {
+          "id": "promptMenu",
+          "expectation": "A text prompt can seed a branch or be edited for replay.",
+          "expectedVisible": ["biocoach.coach.branchHere", "biocoach.coach.replayPrompt"]
         },
         {
           "id": "settings",
@@ -401,7 +426,13 @@
         { "id": "coach-pop-threads", "from": "populated", "to": "populated", "action": "tap:biocoach.coach.threadsButton" },
         { "id": "coach-pop-new", "from": "populated", "to": "empty", "action": "tap:biocoach.coach.newChatButton", "isReverseState": true },
         { "id": "coach-pop-input", "from": "populated", "to": "populated", "action": "tap:biocoach.coach.inputField" },
-        { "id": "coach-pop-send", "from": "populated", "to": "populated", "action": "tap:biocoach.coach.sendButton" },
+        { "id": "coach-pop-send", "from": "populated", "to": "responding", "action": "tap:biocoach.coach.sendButton" },
+        { "id": "coach-pause", "from": "responding", "to": "interrupted", "action": "tap:biocoach.coach.pauseReply" },
+        { "id": "coach-resume", "from": "interrupted", "to": "responding", "action": "tap:biocoach.coach.resumeReply" },
+        { "id": "coach-keep-partial", "from": "interrupted", "to": "populated", "action": "tap:biocoach.coach.keepPartialReply" },
+        { "id": "coach-open-prompt-menu", "from": "populated", "to": "promptMenu", "action": "longPress:text prompt" },
+        { "id": "coach-branch", "from": "promptMenu", "to": "populated", "action": "tap:biocoach.coach.branchHere" },
+        { "id": "coach-replay", "from": "promptMenu", "to": "populated", "action": "tap:biocoach.coach.replayPrompt" },
         { "id": "coach-settings-key", "from": "settings", "to": "settings", "action": "tap:biocoach.coach.apiKeyField" },
         { "id": "coach-settings-save", "from": "settings", "to": "settings", "action": "tap:biocoach.coach.saveKeyButton" },
         { "id": "coach-settings-done", "from": "settings", "to": "empty", "action": "tap:biocoach.coach.settingsDoneButton", "isReverseState": true },

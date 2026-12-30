@@ -83,6 +83,10 @@ struct CoachChatView: View {
                 Button("Cancel", role: .cancel) { store.resolveApproval(false) }
             } message: { Text(store.pendingApproval ?? "") }
             .onChange(of: scenePhase) { _, phase in
+                if phase == .background, let threadID = store.activeTurnThreadID {
+                    store.resolveApproval(false)
+                    Task { await store.saveDraftIfNeeded(threadID: threadID) }
+                }
                 guard
                     phase == .active, store.chatVisible,
                     let due = CoachFollowUp.due, due <= Date() else { return }
@@ -105,37 +109,5 @@ struct CoachChatView: View {
         guard let pending = store.pendingPromptDraft, !pending.isEmpty else { return }
         draft = pending
         store.pendingPromptDraft = nil
-    }
-
-    @ViewBuilder
-    private var conversationBody: some View {
-        let messages = store.activeThread?.messages ?? []
-        if messages.isEmpty {
-            emptyCoachBody
-        } else {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: BioSpacing.sm) {
-                        ForEach(messages) { message in
-                            messageRow(message).id(message.id)
-                        }
-                        if store.isThinking {
-                            thinkingIndicator.id("activity")
-                        }
-                    }
-                    .padding(BioSpacing.md)
-                }
-                .onChange(of: store.liveActivitySteps) { _, _ in
-                    if store.isThinking {
-                        proxy.scrollTo("activity", anchor: .bottom)
-                    }
-                }
-                .onChange(of: messages.last?.id, initial: true) { _, _ in
-                    if let lastID = messages.last?.id {
-                        proxy.scrollTo(lastID, anchor: .bottom)
-                    }
-                }
-            }
-        }
     }
 }

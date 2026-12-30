@@ -13,16 +13,15 @@ extension CoachHarnessStore {
     func recordLiveEvent(_ event: BYOKTurnEvent) {
         switch event {
         case .thinking:
+            acceptsSteering = true
+            draftResponse = ""
             if liveActivitySteps.isEmpty {
                 liveActivitySteps.append(
                     CoachLiveActivityStep(title: "Thinking", detail: nil, isCompleted: false)
                 )
             }
         case let .retrying(attempt):
-            if let last = liveActivitySteps.last, last.isRetry, !last.isCompleted {
-                liveActivitySteps.removeLast()
-            }
-            startLiveStep(title: "Retrying connection", detail: "Attempt \(attempt)", isRetry: true)
+            startRetryStep(attempt: attempt)
         case let .switchedModel(model):
             startLiveStep(title: "Switching Gemini model", detail: model)
         case let .cacheUsage(model, promptTokens, cachedTokens):
@@ -38,9 +37,19 @@ extension CoachHarnessStore {
                     isCompleted: true
                 )
             }
+        case let .textDelta(text):
+            draftResponse += text
         case .replying:
+            acceptsSteering = false
             startLiveStep(title: "Writing reply")
         }
+    }
+
+    private func startRetryStep(attempt: Int) {
+        if let last = liveActivitySteps.last, last.isRetry, !last.isCompleted {
+            liveActivitySteps.removeLast()
+        }
+        startLiveStep(title: "Retrying connection", detail: "Attempt \(attempt)", isRetry: true)
     }
 
     private func startLiveStep(title: String, detail: String? = nil, isRetry: Bool = false) {

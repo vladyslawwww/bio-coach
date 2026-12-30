@@ -50,53 +50,63 @@ public struct BYOKHarnessAgent: Sendable {
         self.maxToolRounds = max(1, min(maxToolRounds, 12))
     }
 
-    /// Runs a full assistant turn including multi-round tool calls and returns the persisted message.
     public func runTurn(
         _ input: BYOKHarnessTurnInput,
         executor: any BYOKHarnessToolExecutorProtocol,
         onEvent: (@Sendable (BYOKTurnEvent) async -> Void)? = nil
     ) async throws -> CoachChatMessage {
-        var context = try makeStepContext(input: input, tools: executor.toolDefinitions)
-        var wireMessages = Self.initialWireMessages(input)
-        var recordedActions: [CoachToolActionRecord] = []
+        try await runTurn(input, executor: executor, resumeFrom: nil, saveCheckpoint: nil, onEvent: onEvent)
+    }
 
-        for round in 0 ..< maxToolRounds {
+    /// Runs a full assistant turn including multi-round tool calls and returns the persisted message.
+    public func runTurn(
+        _ input: BYOKHarnessTurnInput,
+        executor: any BYOKHarnessToolExecutorProtocol,
+        resumeFrom: Data?,
+        saveCheckpoint: (@Sendable (Data) async throws -> Void)?,
+        queuedSteering: (@Sendable () async -> [CoachChatMessage])? = nil,
+        onEvent: (@Sendable (BYOKTurnEvent) async -> Void)? = nil
+    ) async throws -> CoachChatMessage {
+        var context = try makeStepContext(input: input, tools: executor.toolDefinitions)
+        var state = try resumeFrom.map { try JSONDecoder().decode(Checkpoint.self, from: $0) }
+            ?? Checkpoint(context: context, messages: Self.initialWireMessages(input))
+        if resumeFrom != nil {
+            context = try state.resumeContext(config: input.config, tools: context.tools)
+        }
+        let hooks = TurnHooks(save: saveCheckpoint, event: onEvent, steering: queuedSteering)
+        if let reply = state.reply {
+            return reply
+        }
+        try await hooks.checkpoint(state)
+
+        while state.round < maxToolRounds || !state.pendingCalls.isEmpty {
+            try await applySteering(state: &state, hooks: hooks)
+            try await drainPendingCalls(state: &state, executor: executor, hooks: hooks)
+            guard state.round < maxToolRounds else { break }
             await onEvent?(.thinking)
             let turn = try await sendStepWithFallback(
                 context: &context,
-                availableModels: round == 0 ? input.availableGeminiModels : [],
-                messages: wireMessages,
-                recordedActions: recordedActions,
+                availableModels: state.round == 0 ? input.availableGeminiModels : [],
+                messages: state.messages,
+                recordedActions: state.actions,
                 onEvent: onEvent
             )
+            state.accept(turn, context: context)
             if turn.toolCalls.isEmpty {
                 await onEvent?(.replying)
-                let text = turn.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                return CoachChatMessage(
-                    role: .assistant,
-                    text: text.isEmpty ? "Done." : text,
-                    toolActions: recordedActions,
-                    createdAt: input.now
-                )
+                if try await applySteering(state: &state, hooks: hooks) {
+                    continue
+                }
+                return try await complete(state: &state, text: turn.text, now: input.now, hooks: hooks)
             }
-            wireMessages.append(.assistant(
-                text: turn.text,
-                toolCalls: turn.toolCalls,
-                rawParts: turn.rawParts
-            ))
-            await executeToolCalls(
-                turn.toolCalls,
-                executor: executor,
-                wireMessages: &wireMessages,
-                recordedActions: &recordedActions,
-                onEvent: onEvent
-            )
+            try await hooks.checkpoint(state)
         }
-        return CoachChatMessage(
-            role: .assistant,
+        await onEvent?(.replying)
+        return try await complete(
+            state: &state,
             text: "I reached the tool limit before finishing. Check the recorded actions before continuing.",
-            toolActions: recordedActions,
-            createdAt: input.now
+            now: input.now,
+            hooks: hooks
         )
     }
 
@@ -119,43 +129,5 @@ public struct BYOKHarnessAgent: Sendable {
             ),
             tools: tools
         )
-    }
-
-    private func executeToolCalls(
-        _ calls: [BYOKToolCall],
-        executor: any BYOKHarnessToolExecutorProtocol,
-        wireMessages: inout [BYOKHarnessMessage],
-        recordedActions: inout [CoachToolActionRecord],
-        onEvent: (@Sendable (BYOKTurnEvent) async -> Void)? = nil
-    ) async {
-        for call in calls {
-            await onEvent?(.callingTool(name: call.name))
-            let outcome = await executor.execute(call)
-            recordedActions.append(outcome.actionRecord)
-            await onEvent?(.toolCompleted(outcome.actionRecord))
-            wireMessages.append(.toolResult(
-                callID: call.id,
-                providerCallID: call.providerCallID,
-                name: call.name,
-                output: outcome.output
-            ))
-        }
-    }
-
-    private static func initialWireMessages(_ input: BYOKHarnessTurnInput) -> [BYOKHarnessMessage] {
-        let formatter = ISO8601DateFormatter()
-        func datedPrompt(_ prompt: String, at date: Date) -> String {
-            "Message timestamp: \(formatter.string(from: date))\n\n\(prompt)"
-        }
-        var wire: [BYOKHarnessMessage] = input.history.suffix(24).map { message in
-            switch message.role {
-            case .user:
-                .user(datedPrompt(message.text, at: message.createdAt), attachments: message.attachments)
-            case .assistant:
-                .assistant(text: message.text, toolCalls: [])
-            }
-        }
-        wire.append(.user(datedPrompt(input.userPrompt, at: input.now), attachments: input.attachments))
-        return wire
     }
 }

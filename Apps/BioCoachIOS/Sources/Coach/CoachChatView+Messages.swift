@@ -2,8 +2,24 @@ import BioCoachDomain
 import SwiftUI
 
 extension CoachChatView {
-    @ViewBuilder
     func messageRow(_ message: CoachChatMessage) -> some View {
+        messageBubble(message)
+            .contextMenu {
+                Button("Branch from here", systemImage: "arrow.triangle.branch") {
+                    Task { await store.forkConversation(at: message.id, replay: false) }
+                }
+                .accessibilityIdentifier(AccessibilityID.coachBranchHere)
+                if message.role == .user, !message.text.isEmpty, message.attachments.isEmpty {
+                    Button("Edit and replay in branch", systemImage: "arrow.clockwise") {
+                        Task { await store.forkConversation(at: message.id, replay: true) }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.coachReplayPrompt)
+                }
+            }
+    }
+
+    @ViewBuilder
+    private func messageBubble(_ message: CoachChatMessage) -> some View {
         if message.role == .user {
             BioChatBubble(isUser: true) {
                 VStack(alignment: .leading) {

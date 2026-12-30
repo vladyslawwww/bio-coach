@@ -25,6 +25,7 @@ public enum BYOKTurnEvent: Equatable, Sendable {
     case cacheUsage(model: String, promptTokens: Int, cachedTokens: Int)
     case callingTool(name: String)
     case toolCompleted(CoachToolActionRecord)
+    case textDelta(String)
     case replying
 }
 

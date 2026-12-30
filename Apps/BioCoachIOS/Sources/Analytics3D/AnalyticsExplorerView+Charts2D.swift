@@ -128,7 +128,8 @@ private struct MetricHistoryChart: View {
                 let day = nearest.date.formatted(date: .abbreviated, time: .omitted)
                 Text("\(day) · \(metric.formatted(nearest.value))")
                     .font(.caption.bold()).monospacedDigit()
-                    .padding(8).background(.regularMaterial, in: Capsule())
+                    .foregroundStyle(Color.primary)
+                    .padding(8).background(BioColor.surfaceSunken, in: Capsule())
             }
         PointMark(x: .value("Date", nearest.date), y: .value(metric.title, nearest.value))
             .foregroundStyle(accent).symbolSize(65)

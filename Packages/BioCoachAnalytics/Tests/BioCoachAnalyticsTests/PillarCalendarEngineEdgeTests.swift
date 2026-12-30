@@ -134,4 +134,34 @@ struct PillarCalendarEngineEdgeTests {
         let days = PillarCalendarEngine.range(from: start, to: end, input: input)
         #expect(days.last?.protectedCount == 5)
     }
+
+    @Test("Exact half protein target earns partial physique status")
+    func halfProteinTargetBoundaryEarnsPartial() throws {
+        let cal = Self.utcCalendar()
+        let dayDate = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 14, hour: 12)))
+        let halfProteinSnap = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: dayDate, calendar: cal),
+            day: dayDate,
+            steps: 0,
+            activeEnergyKcal: 0,
+            nutrition: DailyNutrition(
+                caloriesKcal: 1800,
+                proteinGrams: 100,
+                carbsGrams: 200,
+                fatGrams: 60,
+                targetCaloriesKcal: 2200,
+                targetProteinGrams: 200
+            )
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [halfProteinSnap],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: dayDate,
+            calendar: cal
+        )
+        let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
+        #expect(day.detail(for: .physique)?.status == .partial)
+    }
 }

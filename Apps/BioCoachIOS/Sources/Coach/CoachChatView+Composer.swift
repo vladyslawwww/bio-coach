@@ -1,11 +1,22 @@
 import BioCoachCoach
+import BioCoachDomain
 import PhotosUI
 import SwiftUI
 
 extension CoachChatView {
+    var draft: String {
+        get { draftsByThread[store.activeThread?.id, default: ""] }
+        nonmutating set { draftsByThread[store.activeThread?.id] = newValue }
+    }
+
+    var stagedAttachments: [CoachChatAttachment] {
+        get { photosByThread[store.activeThread?.id, default: []] }
+        nonmutating set { photosByThread[store.activeThread?.id] = newValue }
+    }
+
     var composerBar: some View {
         VStack(spacing: 6) {
-            TextField("Message Coach...", text: $draft, axis: .vertical)
+            TextField("Message Coach...", text: Binding(get: { draft }, set: { draft = $0 }), axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1 ... 5)
                 .focused($composing)
@@ -17,13 +28,23 @@ extension CoachChatView {
                 modelMenu
                 effortMenu
                 Spacer(minLength: 0)
+                if isActiveTurnThread {
+                    Button {
+                        store.activeRunTask?.cancel()
+                        store.resolveApproval(false)
+                    } label: {
+                        Image(systemName: "stop.circle").font(.title2).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Pause response")
+                    .accessibilityIdentifier(AccessibilityID.coachPauseReply)
+                }
                 Button { sendMessage(draft) } label: {
-                    Image(systemName: "arrow.up.circle.fill")
+                    Image(systemName: isActiveTurnThread ? "arrow.turn.down.right" : "arrow.up.circle.fill")
                         .font(.title)
                         .frame(width: 44, height: 44)
                 }
                 .disabled(!canSend)
-                .accessibilityLabel("Send")
+                .accessibilityLabel(isActiveTurnThread ? "Steer" : "Send")
                 .accessibilityIdentifier(AccessibilityID.coachSendButton)
             }
             .font(.caption.weight(.medium))
@@ -85,9 +106,14 @@ extension CoachChatView {
         .accessibilityValue(store.reasoningEffort.displayName)
     }
 
+    private var isActiveTurnThread: Bool {
+        store.isThinking && store.activeTurnThreadID == store.activeThread?.id
+    }
+
     private var canSend: Bool {
         let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return (hasText || !stagedAttachments.isEmpty) && !store.isThinking
+        let canSteer = store.acceptsSteering && isActiveTurnThread
+        return (hasText || !stagedAttachments.isEmpty) && (!store.isThinking || canSteer)
     }
 
     static let maxAttachments = 3
@@ -96,15 +122,30 @@ extension CoachChatView {
         let payload = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let attachments = stagedAttachments
         guard !payload.isEmpty || !attachments.isEmpty else { return }
+        let threadID = store.activeThread?.id
         let sentAttachmentIDs = Set(attachments.map(\.id))
         let sentFromDraft = text == draft
         let capturedDraft = draft
+        let clearDraft = {
+            if sentFromDraft, draftsByThread[threadID, default: ""] == capturedDraft {
+                draftsByThread[threadID] = nil
+            }
+            photosByThread[threadID, default: []].removeAll { sentAttachmentIDs.contains($0.id) }
+        }
         Task {
-            await store.send(payload, attachments: attachments, executor: executor) {
-                if sentFromDraft, draft == capturedDraft {
-                    draft = ""
+            guard store.activeThread?.id == threadID else { return }
+            if store.isThinking {
+                guard store.activeTurnThreadID == threadID else { return }
+                if await store.queueSteering(payload, attachments: attachments) {
+                    clearDraft()
                 }
-                stagedAttachments.removeAll { sentAttachmentIDs.contains($0.id) }
+            } else {
+                await store.send(
+                    payload,
+                    attachments: attachments,
+                    executor: executor,
+                    onAccepted: clearDraft
+                )
             }
         }
     }

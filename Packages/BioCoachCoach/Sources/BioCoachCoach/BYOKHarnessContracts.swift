@@ -21,7 +21,7 @@ public enum BYOKHarnessTurnError: Error, Equatable, Sendable {
 }
 
 /// A tool call requested by the BYOK model during a conversation turn.
-public struct BYOKToolCall: Equatable, Sendable {
+public struct BYOKToolCall: Codable, Equatable, Sendable {
     public let id: String
     public let name: String
     public let arguments: [String: BYOKJSONValue]
@@ -55,7 +55,7 @@ public struct BYOKToolExecutionOutcome: Equatable, Sendable {
 }
 
 /// One wire message in an active multi-turn BYOK tool-calling session.
-public enum BYOKHarnessMessage: Equatable, Sendable {
+public enum BYOKHarnessMessage: Codable, Equatable, Sendable {
     case user(String, attachments: [CoachChatAttachment] = [])
     case assistant(text: String, toolCalls: [BYOKToolCall], rawParts: [BYOKJSONValue]? = nil)
     case toolResult(callID: String, providerCallID: String? = nil, name: String, output: BYOKJSONValue)

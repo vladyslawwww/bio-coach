@@ -76,9 +76,10 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
     public let toolActions: [CoachToolActionRecord]
     public let attachments: [CoachChatAttachment]
     public let createdAt: Date
+    public let modelTranscript: Data?
 
     private enum CodingKeys: String, CodingKey {
-        case id, role, text, toolActions, attachments, createdAt
+        case id, role, text, toolActions, attachments, createdAt, modelTranscript
     }
 
     public init(
@@ -87,7 +88,8 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
         text: String,
         toolActions: [CoachToolActionRecord] = [],
         attachments: [CoachChatAttachment] = [],
-        createdAt: Date
+        createdAt: Date,
+        modelTranscript: Data? = nil
     ) {
         self.id = id
         self.role = role
@@ -95,6 +97,7 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
         self.toolActions = toolActions
         self.attachments = attachments
         self.createdAt = createdAt
+        self.modelTranscript = modelTranscript
     }
 
     public init(from decoder: any Decoder) throws {
@@ -105,6 +108,7 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
         toolActions = try container.decodeIfPresent([CoachToolActionRecord].self, forKey: .toolActions) ?? []
         attachments = try container.decodeIfPresent([CoachChatAttachment].self, forKey: .attachments) ?? []
         createdAt = try container.decode(Date.self, forKey: .createdAt)
+        modelTranscript = try container.decodeIfPresent(Data.self, forKey: .modelTranscript)
     }
 
     public func markingToolActionUndone(id actionID: UUID) -> Self {
@@ -114,7 +118,8 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
             text: text,
             toolActions: toolActions.map { $0.id == actionID ? $0.markedUndone() : $0 },
             attachments: attachments,
-            createdAt: createdAt
+            createdAt: createdAt,
+            modelTranscript: modelTranscript
         )
     }
 }
@@ -126,13 +131,15 @@ public struct CoachChatThread: Identifiable, Codable, Equatable, Sendable {
     public let messages: [CoachChatMessage]
     public let createdAt: Date
     public let updatedAt: Date
+    public let pendingTurn: Data?
 
     public init(
         id: UUID = UUID(),
         title: String = "New Chat",
         messages: [CoachChatMessage] = [],
         createdAt: Date,
-        updatedAt: Date? = nil
+        updatedAt: Date? = nil,
+        pendingTurn: Data? = nil
     ) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         self.id = id
@@ -140,6 +147,7 @@ public struct CoachChatThread: Identifiable, Codable, Equatable, Sendable {
         self.messages = messages
         self.createdAt = createdAt
         self.updatedAt = updatedAt ?? createdAt
+        self.pendingTurn = pendingTurn
     }
 
     public func appending(_ message: CoachChatMessage) -> Self {
@@ -153,7 +161,19 @@ public struct CoachChatThread: Identifiable, Codable, Equatable, Sendable {
             title: nextTitle.isEmpty ? title : nextTitle,
             messages: messages + [message],
             createdAt: createdAt,
-            updatedAt: message.createdAt
+            updatedAt: message.createdAt,
+            pendingTurn: pendingTurn
+        )
+    }
+
+    public func savingPendingTurn(_ checkpoint: Data?) -> Self {
+        Self(
+            id: id,
+            title: title,
+            messages: messages,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            pendingTurn: checkpoint
         )
     }
 
@@ -163,7 +183,8 @@ public struct CoachChatThread: Identifiable, Codable, Equatable, Sendable {
             title: title,
             messages: messages.map { $0.id == messageID ? $0.markingToolActionUndone(id: actionID) : $0 },
             createdAt: createdAt,
-            updatedAt: updatedAt
+            updatedAt: updatedAt,
+            pendingTurn: pendingTurn
         )
     }
 }

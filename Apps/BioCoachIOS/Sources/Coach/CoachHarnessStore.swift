@@ -24,6 +24,10 @@ final class CoachHarnessStore: ObservableObject {
     @Published var connectionState: CoachConnectionState = .idle
     var connectionCheckID: UUID?
     @Published var lastGeminiCacheUsage: String?
+    @Published var acceptsSteering = false
+    var activeRunTask: Task<Void, Never>?
+    var runPersistenceTask: Task<Void, any Error>?
+    @Published var draftResponse = ""
     @Published var liveActivitySteps: [CoachLiveActivityStep] = []
     @Published var hasAPIKey = false
     @Published var isThinking = false

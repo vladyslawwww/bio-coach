@@ -4,6 +4,22 @@ import Foundation
 /// HTTPS transport for BYOK AI harness calls restricted to official OpenAI, Anthropic, and Gemini hosts.
 struct BYOKHarnessURLSessionTransport: CoachHTTPTransport {
     func send(_ request: CoachHTTPRequest) async throws -> CoachHTTPResponse {
+        let urlRequest = try makeURLRequest(request)
+        let session = makeSession()
+        defer { session.invalidateAndCancel() }
+
+        let (data, response) = try await session.data(for: urlRequest)
+        guard let http = response as? HTTPURLResponse else {
+            throw BYOKCoachError.invalidResponse
+        }
+        return CoachHTTPResponse(
+            statusCode: http.statusCode,
+            body: data,
+            retryAfter: http.value(forHTTPHeaderField: "Retry-After")
+        )
+    }
+
+    func makeURLRequest(_ request: CoachHTTPRequest) throws -> URLRequest {
         guard BYOKHarnessConfig.isAllowedHarnessHost(request.url) else {
             throw BYOKCoachError.invalidEndpoint
         }
@@ -18,19 +34,12 @@ struct BYOKHarnessURLSessionTransport: CoachHTTPTransport {
             urlRequest.httpBody = request.body
         }
 
+        return urlRequest
+    }
+
+    func makeSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 45
-        let session = URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
-        defer { session.invalidateAndCancel() }
-
-        let (data, response) = try await session.data(for: urlRequest)
-        guard let http = response as? HTTPURLResponse else {
-            throw BYOKCoachError.invalidResponse
-        }
-        return CoachHTTPResponse(
-            statusCode: http.statusCode,
-            body: data,
-            retryAfter: http.value(forHTTPHeaderField: "Retry-After")
-        )
+        return URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
     }
 }

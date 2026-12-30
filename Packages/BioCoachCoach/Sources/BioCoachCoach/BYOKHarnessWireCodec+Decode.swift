@@ -103,7 +103,7 @@ extension BYOKHarnessWireCodec {
         }
         let usage = root.objectValue?["usageMetadata"]?.objectValue
         return BYOKTurnResponse(
-            text: textParts.joined(separator: "\n"),
+            text: textParts.joined(),
             toolCalls: calls,
             rawParts: parts,
             promptTokens: usage?["promptTokenCount"]?.intValue,

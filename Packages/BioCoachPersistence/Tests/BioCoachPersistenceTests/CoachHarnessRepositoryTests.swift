@@ -56,4 +56,32 @@ struct CoachHarnessRepositoryTests {
         ).loadMemories()
         #expect(reopenedMemories == [note])
     }
+
+    @Test("Reloads a pending turn and atomically replaces it with the completed transcript")
+    func pendingTurnRoundTrip() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bio-coach-checkpoint-\(UUID().uuidString)", isDirectory: true)
+        let file = directory.appendingPathComponent("threads.json")
+        let repository = FileCoachConversationRepository(file: file)
+        let seed = CoachChatThread(createdAt: fixedDate)
+            .appending(CoachChatMessage(role: .user, text: "Summarize", createdAt: fixedDate))
+        let pending = seed.savingPendingTurn(Data("checkpoint".utf8))
+        try await repository.save(pending)
+
+        let reopened = FileCoachConversationRepository(file: file)
+        let recovered = try #require(try await reopened.loadThreads().first)
+        #expect(recovered.pendingTurn == Data("checkpoint".utf8))
+        let reply = CoachChatMessage(
+            role: .assistant,
+            text: "Summary",
+            createdAt: fixedDate,
+            modelTranscript: Data("provider response".utf8)
+        )
+        try await reopened.save(recovered.appending(reply).savingPendingTurn(nil))
+
+        let finished = try #require(try await repository.loadThreads().first)
+        #expect(finished.pendingTurn == nil)
+        #expect(finished.messages.last == reply)
+        try FileManager.default.removeItem(at: directory)
+    }
 }

@@ -10,6 +10,8 @@ public extension BYOKCoachError {
             "Invalid model name for \(platformName). Check AI Settings."
         case .invalidResponse:
             "\(platformName) returned an unreadable response."
+        case .interruptedTool:
+            "A tool stopped mid-action. Check its result before starting another request."
         case .requestTimedOut:
             "\(platformName) took too long to respond. Try again shortly."
         case .requestFailed:

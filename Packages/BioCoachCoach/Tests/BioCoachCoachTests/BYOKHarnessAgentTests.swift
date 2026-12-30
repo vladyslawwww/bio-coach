@@ -200,7 +200,7 @@ struct BYOKHarnessAgentTests {
         )
         let agent = BYOKHarnessAgent(transport: transport, waitForRetry: { _ in })
         let input = BYOKHarnessTurnInput(
-            config: BYOKHarnessConfig(platform: .gemini, apiKey: "test-key"),
+            config: BYOKHarnessConfig(platform: .gemini, apiKey: "test-key", reasoningEffort: .high),
             history: [],
             memories: [],
             userPrompt: "Save a set",
@@ -231,6 +231,10 @@ struct BYOKHarnessAgentTests {
         let urls = await transport.sentURLs
         #expect(urls.first?.path.hasSuffix("/gemini-3.5-flash-lite:generateContent") == true)
         #expect(urls.suffix(2).allSatisfy { $0.path.hasSuffix("/gemini-3.1-flash-lite:generateContent") })
+        let lastData = try #require(await transport.sentBodies.last)
+        let lastBody = try JSONDecoder().decode(BYOKJSONValue.self, from: lastData)
+        let thinking = lastBody.objectValue?["generationConfig"]?.objectValue?["thinkingConfig"]?.objectValue
+        #expect(thinking?["thinkingLevel"]?.stringValue == "HIGH")
     }
 
     @Test("Gemini follow-up preserves its system, tools, and prior user prefix")

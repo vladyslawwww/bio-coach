@@ -48,7 +48,7 @@ struct BYOKProviderDiagnosticsTests {
         let second = """
         {"models":[{"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["generateContent"]},
         {"name":"models/gemini-3.6-flash","supportedGenerationMethods":["generateContent"]},
-        {"name":"models/gemini-2.5-flash-preview-tts","supportedGenerationMethods":["generateContent"]}]}
+        {"name":"models/Gemini-2.5-Flash-Preview-TTS","supportedGenerationMethods":["generateContent"]}]}
         """
         let transport = DiagnosticsTransport(status: 200, body: first, nextPage: second)
         let config = BYOKHarnessConfig(platform: .gemini, model: "gemini-3.6-flash", apiKey: "test-key")
@@ -58,6 +58,17 @@ struct BYOKProviderDiagnosticsTests {
         #expect(result.isConnected)
         #expect(result.discoveredModels.map(\.id) == ["gemini-3.5-flash-lite", "gemini-3.6-flash"])
         #expect(result.recommendedModel == nil)
+    }
+
+    @Test("Stops Gemini model discovery after the page cap")
+    func geminiModelDiscoveryCapsPagination() async {
+        let transport = UnboundedPagesTransport()
+        let config = BYOKHarnessConfig(platform: .gemini, model: "gemini-3.5-flash-lite", apiKey: "test-key")
+
+        let result = await BYOKProviderDiagnostics.testConnection(config: config, transport: transport)
+
+        #expect(!result.isConnected)
+        #expect(await transport.pageCount == 20)
     }
 
     @Test("Encodes thinkingLevel for Gemini 3/4 models")
@@ -156,6 +167,19 @@ struct BYOKProviderDiagnosticsTests {
         return try #require(
             json.objectValue?["generationConfig"]?.objectValue?["thinkingConfig"]?.objectValue
         )
+    }
+}
+
+private actor UnboundedPagesTransport: CoachHTTPTransport {
+    private(set) var pageCount = 0
+
+    func send(_ request: CoachHTTPRequest) async throws -> CoachHTTPResponse {
+        pageCount += 1
+        let body = """
+        {"models":[{"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["generateContent"]}],
+        "nextPageToken":"page-\(pageCount)"}
+        """
+        return CoachHTTPResponse(statusCode: 200, body: Data(body.utf8))
     }
 }
 

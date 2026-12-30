@@ -8,7 +8,7 @@ enum BYOKGeminiRetry {
         case let .failure(error):
             guard let urlError = error as? URLError else { return nil }
             switch urlError.code {
-            case .timedOut, .networkConnectionLost, .notConnectedToInternet,
+            case .timedOut, .networkConnectionLost,
                  .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .resourceUnavailable:
                 return 0
             default:

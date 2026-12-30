@@ -16,6 +16,7 @@ public struct BYOKToolDefinition: Equatable, Sendable {
 
 /// Typed error thrown by `BYOKHarnessAgent` so partial committed tool actions keep Undo support.
 public enum BYOKHarnessTurnError: Error, Equatable, Sendable {
+    case cancelled(partialActions: [CoachToolActionRecord])
     case failed(underlying: BYOKCoachError, partialActions: [CoachToolActionRecord])
 }
 

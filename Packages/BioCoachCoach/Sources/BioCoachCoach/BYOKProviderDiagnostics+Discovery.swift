@@ -20,6 +20,7 @@ public extension BYOKProviderDiagnostics {
         var nextToken: String?
         var seenTokens: Set<String> = []
         repeat {
+            try Task.checkCancellation()
             let pageURL = try modelPageURL(base: url, pageToken: nextToken)
             let root = try await fetchModelPage(
                 url: pageURL,
@@ -29,8 +30,10 @@ public extension BYOKProviderDiagnostics {
             )
             models.append(contentsOf: parseModels(root: root, platform: platform))
             nextToken = platform == .gemini ? root.objectValue?["nextPageToken"]?.stringValue : nil
-            if let nextToken, !nextToken.isEmpty, !seenTokens.insert(nextToken).inserted {
-                throw BYOKCoachError.invalidResponse
+            if let nextToken, !nextToken.isEmpty {
+                guard seenTokens.count < 19, seenTokens.insert(nextToken).inserted else {
+                    throw BYOKCoachError.invalidResponse
+                }
             }
         } while
             nextToken?.isEmpty == false

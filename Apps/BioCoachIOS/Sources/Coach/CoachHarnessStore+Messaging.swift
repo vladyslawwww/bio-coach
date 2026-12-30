@@ -132,10 +132,13 @@ extension CoachHarnessStore {
             }
             await appendOrPreserveUndo(reply, to: request.threadID)
             await syncPostTurnState(executor: executor)
+        } catch let BYOKHarnessTurnError.cancelled(actions) {
+            await handlePartialCancellation(actions: actions, threadID: request.threadID, executor: executor)
         } catch let BYOKHarnessTurnError.failed(underlying, partialActions) {
             await handlePartialFailure(
                 underlying,
                 partialActions: partialActions,
+                platformName: request.config.platform.displayName,
                 threadID: request.threadID,
                 executor: executor
             )
@@ -148,9 +151,25 @@ extension CoachHarnessStore {
         }
     }
 
+    private func handlePartialCancellation(
+        actions: [CoachToolActionRecord],
+        threadID: UUID,
+        executor: BioCoachAppToolExecutor
+    ) async {
+        let reply = CoachChatMessage(
+            role: .assistant,
+            text: "The reply was cancelled. Completed actions are below.",
+            toolActions: actions,
+            createdAt: Date()
+        )
+        await appendOrPreserveUndo(reply, to: threadID)
+        await syncPostTurnState(executor: executor)
+    }
+
     private func handlePartialFailure(
         _ underlying: BYOKCoachError,
         partialActions: [CoachToolActionRecord],
+        platformName: String,
         threadID: UUID,
         executor: BioCoachAppToolExecutor
     ) async {
@@ -164,7 +183,7 @@ extension CoachHarnessStore {
             await appendOrPreserveUndo(fallback, to: threadID)
         }
         await syncPostTurnState(executor: executor)
-        let reason = underlying.userFacingMessage(platformName: platform.displayName)
+        let reason = underlying.userFacingMessage(platformName: platformName)
         errorMessage = "Request failed mid-turn (\(reason)) Any completed actions can be undone above."
     }
 

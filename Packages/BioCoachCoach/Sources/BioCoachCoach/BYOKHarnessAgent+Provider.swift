@@ -47,7 +47,12 @@ extension BYOKHarnessAgent {
                 )
             else { throw error }
             // Keep the new model for this turn so its tool-call signatures stay with their origin.
-            let config = BYOKHarnessConfig(platform: .gemini, model: model, apiKey: context.config.apiKey)
+            let config = BYOKHarnessConfig(
+                platform: .gemini,
+                model: model,
+                apiKey: context.config.apiKey,
+                reasoningEffort: context.config.reasoningEffort
+            )
             guard let url = config.endpointURL() else { throw error }
             context = StepContext(
                 config: config,
@@ -99,9 +104,11 @@ extension BYOKHarnessAgent {
                 ))
             }
             return turn
-        } catch is CancellationError where recordedActions.isEmpty {
-            throw CancellationError()
         } catch {
+            if error is CancellationError || Task.isCancelled {
+                guard !recordedActions.isEmpty else { throw CancellationError() }
+                throw BYOKHarnessTurnError.cancelled(partialActions: recordedActions)
+            }
             let underlying = BYOKCoachError(requestError: error)
             if !recordedActions.isEmpty {
                 throw BYOKHarnessTurnError.failed(underlying: underlying, partialActions: recordedActions)

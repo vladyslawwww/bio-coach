@@ -51,7 +51,8 @@ extension BYOKProviderDiagnostics {
             let methods = obj["supportedGenerationMethods"]?.arrayValue?.compactMap(\.stringValue) ?? []
             guard methods.contains("generateContent") else { continue }
             let id = rawName.hasPrefix("models/") ? String(rawName.dropFirst(7)) : rawName
-            guard !id.isEmpty, !nonChatModels.contains(where: { id.contains($0) }) else { continue }
+            let lower = id.lowercased()
+            guard !id.isEmpty, !nonChatModels.contains(where: { lower.contains($0) }) else { continue }
             let display = obj["displayName"]?.stringValue ?? id
             let free = isFreeTierFriendly(modelID: id, platform: .gemini)
             descriptors.append(BYOKModelDescriptor(id: id, displayName: display, isFreeTierFriendly: free))

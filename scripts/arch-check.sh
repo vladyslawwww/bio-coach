@@ -191,39 +191,50 @@ def tokenize_swift(
     i = 1 if source.startswith("\ufeff") else 0
     lineno = 1
 
-    def finalize_multiline_segment(raw_seg: str, close_indent: str) -> str:
-        # Strip Swift multiline opening physical newline (`\x02`), closing-delimiter indentation
-        # ONLY on physical source lines (`\x02`) and `\` continuations (`\x01`), leaving escaped
-        # `\n` / `\r` characters and any spaces following them intact.
-        seg = raw_seg
-        if seg.startswith("\x02"):
-            seg = seg[1:]
-        if close_indent and seg.endswith("\x02" + close_indent):
-            seg = seg[: -(len(close_indent) + 1)]
-        elif seg.endswith("\x02"):
-            seg = seg[:-1]
+    def finalize_multiline_segment(
+        raw_items: list[tuple[str, str]], close_indent: str
+    ) -> str:
+        # Strip Swift multiline opening physical newline and closing-delimiter indentation
+        # using typed markers (`phys_nl`, `cont`, `text`) so NO Unicode character (`\u{1}`,
+        # `\u{2}`, `\n`, etc.) can ever collide with line-break or continuation tracking.
+        items = list(raw_items)
+        if items and items[0][0] == "phys_nl":
+            items = items[1:]
+        # Strip trailing `phys_nl` + closing delimiter indentation if present.
+        if items:
+            # Find last `phys_nl` or `cont`
+            last_break = -1
+            for bi in range(len(items) - 1, -1, -1):
+                if items[bi][0] in {"phys_nl", "cont"}:
+                    last_break = bi
+                    break
+            if last_break >= 0 and items[last_break][0] == "phys_nl":
+                tail_text = "".join(t for k, t in items[last_break + 1 :] if k == "text")
+                if tail_text == close_indent:
+                    items = items[:last_break]
+
+        # Split into physical runs separated by `phys_nl` or `cont`, strip `close_indent`
+        # from the start of each physical run, and rejoin with "\n" / "".
         out: list[str] = []
-        idx_s = 0
-        m_len = len(seg)
-        at_line_start = True
-        while idx_s < m_len:
-            if at_line_start and close_indent and seg.startswith(close_indent, idx_s):
-                idx_s += len(close_indent)
-                at_line_start = False
-                continue
-            at_line_start = False
-            ch_s = seg[idx_s]
-            if ch_s == "\x01":
-                at_line_start = True
-                idx_s += 1
-                continue
-            if ch_s == "\x02":
-                out.append("\n")
-                at_line_start = True
-                idx_s += 1
-                continue
-            out.append(ch_s)
-            idx_s += 1
+        run_chars: list[str] = []
+
+        def flush_run(sep: str) -> None:
+            line_str = "".join(run_chars)
+            run_chars.clear()
+            if close_indent and line_str.startswith(close_indent):
+                line_str = line_str[len(close_indent) :]
+            out.append(line_str)
+            if sep:
+                out.append(sep)
+
+        for kind_it, val_it in items:
+            if kind_it == "phys_nl":
+                flush_run("\n")
+            elif kind_it == "cont":
+                flush_run("")
+            else:
+                run_chars.append(val_it)
+        flush_run("")
         return "".join(out)
 
     def consume_string(hashes: int, multiline: bool) -> tuple[str | None, int]:
@@ -231,8 +242,8 @@ def tokenize_swift(
         outer_start_line = lineno
         start_line = lineno
         collect = string_literals is not None or emit_str_tokens
-        segments: list[tuple[str, int]] | None = [] if collect else None
-        parts: list[str] | None = [] if collect else None
+        segments: list[tuple[list[tuple[str, str]], int]] | None = [] if collect else None
+        parts: list[tuple[str, str]] | None = [] if collect else None
         had_interp = False
         close_delim = ('"""' if multiline else '"') + ("#" * hashes)
         esc_prefix = "\\" + ("#" * hashes)
@@ -241,7 +252,7 @@ def tokenize_swift(
                 close_pos = i
                 i += len(close_delim)
                 if parts is not None and segments is not None:
-                    segments.append(("".join(parts), start_line))
+                    segments.append((parts, start_line))
                     finalized: list[tuple[str, int]] = []
                     if multiline:
                         ls = close_pos
@@ -253,7 +264,8 @@ def tokenize_swift(
                                 (finalize_multiline_segment(raw_seg, close_indent), seg_line)
                             )
                     else:
-                        finalized = segments
+                        for raw_seg, seg_line in segments:
+                            finalized.append(("".join(t for _, t in raw_seg), seg_line))
                     if string_literals is not None:
                         string_literals.extend(finalized)
                     if not had_interp and len(finalized) == 1:
@@ -269,7 +281,7 @@ def tokenize_swift(
                     # around `\(...)` are never falsely concatenated into one literal.
                     if parts is not None and segments is not None:
                         if parts:
-                            segments.append(("".join(parts), start_line))
+                            segments.append((parts, start_line))
                         parts = []
                     i = after_esc + 1
                     tokens.append(("punct", "(", lineno))
@@ -288,7 +300,7 @@ def tokenize_swift(
                             i = k + 1
                         lineno += 1
                         if parts is not None:
-                            parts.append("\x01")
+                            parts.append(("cont", ""))
                         continue
                 # Escaped character inside string literal
                 i = after_esc
@@ -301,7 +313,7 @@ def tokenize_swift(
                                 c in "0123456789abcdefABCDEF" for c in hex_digits
                             ):
                                 try:
-                                    parts.append(chr(int(hex_digits, 16)))
+                                    parts.append(("text", chr(int(hex_digits, 16))))
                                     i = close_brace + 1
                                     continue
                                 except ValueError:
@@ -309,29 +321,29 @@ def tokenize_swift(
                     if source[i] == "\n" or (source[i] == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
                         lineno += 1
                     elif parts is not None:
-                        parts.append(SWIFT_SIMPLE_ESCAPES.get(source[i], source[i]))
+                        parts.append(("text", SWIFT_SIMPLE_ESCAPES.get(source[i], source[i])))
                     i += 1
                 continue
             ch = source[i]
             if ch == "\r" and i + 1 < n and source[i + 1] == "\n":
                 lineno += 1
                 if parts is not None:
-                    parts.append("\x02" if multiline else "\r\n")
+                    parts.append(("phys_nl", "\n") if multiline else ("text", "\r\n"))
                 i += 2
                 continue
             if ch == "\n" or ch == "\r":
                 lineno += 1
                 if parts is not None:
-                    parts.append("\x02" if multiline else ch)
+                    parts.append(("phys_nl", "\n") if multiline else ("text", ch))
                 i += 1
                 continue
             if parts is not None:
-                parts.append(ch)
+                parts.append(("text", ch))
             i += 1
         if parts is not None and segments is not None and string_literals is not None:
-            segments.append(("".join(parts), start_line))
+            segments.append((parts, start_line))
             for raw_seg, seg_line in segments:
-                string_literals.append((raw_seg, seg_line))
+                string_literals.append(("".join(t for _, t in raw_seg), seg_line))
         return None, outer_start_line
 
     def consume_extended_regex(hashes: int) -> None:
@@ -1658,8 +1670,18 @@ def inspect_package_swift(
             and pkg_tokens[idx + 1][1] == "("
         ):
             is_dot_member = idx > 0 and pkg_tokens[idx - 1][0] == "punct" and pkg_tokens[idx - 1][1] == "."
+            is_directive_kw = (
+                idx > 0
+                and pkg_tokens[idx - 1][:2] == ("punct", "#")
+                and text in {"if", "elseif"}
+            )
             is_allowed_directive_pred = in_directive and text in SWIFTPM_DIRECTIVE_PREDICATES
-            if not is_dot_member and text not in SWIFTPM_STATIC_QUALIFIERS and not is_allowed_directive_pred:
+            if (
+                not is_dot_member
+                and not is_directive_kw
+                and text not in SWIFTPM_STATIC_QUALIFIERS
+                and not is_allowed_directive_pred
+            ):
                 issues.append(
                     f"Package.swift:{lineno}: dynamic function call `{text}(...)` in Package.swift requires `swift` CLI to verify ADR-0013."
                 )
@@ -3746,11 +3768,33 @@ let divisionRatio = 100 / 2 + 50 / 5
                 f"clean #if arch(arm64) manifest falsely rejected (swiftpm={mode_pm}): {errs_ab_clean}"
             )
 
-        # 8) Multiline path with escaped `\n` preserving following spaces (`Inputs\n    Tail` vs `Inputs\nTail`)
+        # Clean parenthesized `#if (...)` and `#elseif (...)` MUST also pass in all modes!
+        with open(os.path.join(arch_br_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                "#if (arch(arm64) || os(macOS))\n"
+                'let package = Package(name: "ArchPkg", targets: [.target(name: "Neutral", path: "Current")])\n'
+                "#elseif (os(Linux))\n"
+                'let package = Package(name: "ArchPkg", targets: [.target(name: "Neutral", path: "Alternate")])\n'
+                "#else\n"
+                'let package = Package(name: "ArchPkg", targets: [.target(name: "Neutral", path: "Alternate")])\n'
+                "#endif\n"
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_grp, _ = check_repository(arch_br_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert errs_grp == [], (
+                f"clean parenthesized #if/#elseif manifest falsely rejected (swiftpm={mode_pm}): {errs_grp}"
+            )
+
+        # 8) Multiline path with escaped `\n` AND `\u{2}` / `\u{1}` preserving exact characters and following spaces
         ml_esc_td = os.path.join(td, "SwiftPMMultilineEscapedNewline")
         os.makedirs(os.path.join(ml_esc_td, "Current"))
         os.makedirs(os.path.join(ml_esc_td, "Inputs\n    Tail"))
         os.makedirs(os.path.join(ml_esc_td, "Inputs\nTail"))
+        os.makedirs(os.path.join(ml_esc_td, "Inputs\x02    Tail"))
         with open(os.path.join(ml_esc_td, "monorepo.json"), "w", encoding="utf-8") as fh:
             json.dump({"layers": [], "modules": {}}, fh)
         with open(os.path.join(ml_esc_td, "Current", "Clean.swift"), "w", encoding="utf-8") as fh:
@@ -3759,6 +3803,8 @@ let divisionRatio = 100 / 2 + 50 / 5
             fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
         with open(os.path.join(ml_esc_td, "Inputs\nTail", "Clean.swift"), "w", encoding="utf-8") as fh:
             fh.write("import Foundation\nstruct CleanNoIndent {}\n")
+        with open(os.path.join(ml_esc_td, "Inputs\x02    Tail", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeService {}\n")
         with open(os.path.join(ml_esc_td, "Package.swift"), "w", encoding="utf-8") as fh:
             fh.write(
                 "// swift-tools-version: 6.0\n"
@@ -3766,9 +3812,14 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "#if os(macOS)\n"
                 'let package = Package(name: "MlPkg", targets: [.target(name: "Neutral", path: "Current")])\n'
                 "#else\n"
-                'let package = Package(name: "MlPkg", targets: [.target(name: "Neutral", path: """\n'
+                'let package = Package(name: "MlPkg", targets: [\n'
+                '    .target(name: "Neutral", path: """\n'
                 "    Inputs\\n    Tail\n"
-                '    """)])\n'
+                '    """),\n'
+                '    .target(name: "U2Target", path: """\n'
+                "    Inputs\\u{2}    Tail\n"
+                '    """),\n'
+                "])\n"
                 "#endif\n"
             )
         for mode_pm in (False, True):
@@ -3777,6 +3828,9 @@ let divisionRatio = 100 / 2 + 50 / 5
             errs_ml, _ = check_repository(ml_esc_td, check_git_tracked=False, use_swiftpm=mode_pm)
             assert any("Inputs\n    Tail/Model.swift" in e and "MacBridgeTransport" in e for e in errs_ml), (
                 f"missed multiline escaped-newline path preserving spaces (swiftpm={mode_pm}): {errs_ml}"
+            )
+            assert any("Inputs\x02    Tail/Model.swift" in e and "MacBridgeService" in e for e in errs_ml), (
+                f"missed multiline \\u{{2}} path without sentinel collision (swiftpm={mode_pm}): {errs_ml}"
             )
 
         # 6i: SwiftPM base-priority order (`Sources/Model.swift` beats `Source/Neutral/Model.swift`)

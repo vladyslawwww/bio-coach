@@ -14,6 +14,7 @@ python3 - "$REPO_ROOT" "$@" <<'PY'
 from __future__ import annotations
 import json
 import os
+import plistlib
 import re
 import shutil
 import subprocess
@@ -803,13 +804,13 @@ def resolve_compiled_swift_via_xcodegen(
         src_entries = raw_sources if isinstance(raw_sources, list) else [raw_sources]
         norm_sources: list[dict] = []
         for entry in src_entries:
-            if isinstance(entry, str) and entry.strip():
-                p = entry.strip()
+            if isinstance(entry, str) and entry:
+                p = entry
                 abs_p = p if os.path.isabs(p) else os.path.normpath(os.path.join(spec_dir, p))
                 norm_sources.append({"path": abs_p})
-            elif isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"].strip():
+            elif isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"]:
                 copied = dict(entry)
-                p = entry["path"].strip()
+                p = entry["path"]
                 abs_p = p if os.path.isabs(p) else os.path.normpath(os.path.join(spec_dir, p))
                 if copied.get("optional") is True and not os.path.exists(abs_p):
                     continue
@@ -1023,11 +1024,11 @@ def extract_sources_from_targets_dict(
         entries = raw_sources if isinstance(raw_sources, list) else [raw_sources]
         paths: list[tuple[str, bool]] = []
         for entry in entries:
-            if isinstance(entry, str) and entry.strip():
-                src_path = entry.strip()
+            if isinstance(entry, str) and entry:
+                src_path = entry
                 is_optional = False
-            elif isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"].strip():
-                src_path = entry["path"].strip()
+            elif isinstance(entry, dict) and isinstance(entry.get("path"), str) and entry["path"]:
+                src_path = entry["path"]
                 # Match XcodeGen: only YAML Boolean `true` marks a source optional (quoted "false"/"true" is not Bool).
                 is_optional = entry.get("optional") is True
                 if not allow_modifiers:
@@ -1164,18 +1165,33 @@ def scan_nested_macbridge_values(obj: object, path_label: str, issues: list[str]
         )
 
 
-ALLOWED_INFO_SETTING_VARS = {"$(MARKETING_VERSION)", "$(CURRENT_PROJECT_VERSION)"}
+ALLOWED_INFO_SETTING_VARS = {
+    "$(MARKETING_VERSION)",
+    "$(CURRENT_PROJECT_VERSION)",
+    "$(DEVELOPMENT_LANGUAGE)",
+    "$(EXECUTABLE_NAME)",
+    "$(PRODUCT_BUNDLE_IDENTIFIER)",
+    "$(PRODUCT_NAME)",
+}
+EXTERNAL_PLIST_SETTING_KEYS = {"INFOPLIST_FILE", "PRODUCT_SETTINGS_PATH", "CODE_SIGN_ENTITLEMENTS"}
+DISALLOWED_PLIST_PREPROCESS_KEYS = {
+    "INFOPLIST_PREFIX_HEADER",
+    "INFOPLIST_PREPROCESSOR_DEFINITIONS",
+    "INFOPLIST_PREPROCESS",
+}
 
 
 def inspect_xcodegen_build_settings(
     parsed_spec: dict,
+    root_dir: str,
     issues: list[str],
 ) -> None:
-    """Enforce static, directly verifiable build settings in project.yml for ADR-0013.
-    Fails closed on external `configFiles` (.xcconfig), conditional build-setting selectors
-    (`[...]`), and `$` variable expansion in `settings`/`settingGroups` (and non-version `$`
-    expansion in `info`/`entitlements`) so retired Mac Bridge identities cannot be assembled
-    indirectly across SDKs, architectures, Catalyst, or Archive actions."""
+    """Enforce static, directly verifiable build settings and plist inputs in project.yml
+    for ADR-0013. Fails closed on external `configFiles` (.xcconfig), conditional build-setting
+    selectors (`[...]`), `$` variable expansion in `settings`/`settingGroups` (and non-version `$`
+    expansion in `info`/`entitlements`), preprocessed plists, and inspects any external plist
+    referenced via `INFOPLIST_FILE` / `PRODUCT_SETTINGS_PATH` / `CODE_SIGN_ENTITLEMENTS` / `info.path`."""
+    plist_refs: list[tuple[str, str, bool]] = []
 
     def walk(obj: object, path: str, section: str) -> None:
         if isinstance(obj, dict):
@@ -1198,6 +1214,15 @@ def inspect_xcodegen_build_settings(
                         f"project.yml ({child}): conditional build-setting selector '{ks}' is disallowed "
                         "for ADR-0013 static verification."
                     )
+                if next_section == "settings" and ks in DISALLOWED_PLIST_PREPROCESS_KEYS and v:
+                    issues.append(
+                        f"project.yml ({child}): preprocessed plist setting '{ks}' is disallowed "
+                        "for ADR-0013 static verification."
+                    )
+                if next_section == "settings" and ks in EXTERNAL_PLIST_SETTING_KEYS and isinstance(v, str) and v:
+                    plist_refs.append((child, v, True))
+                if next_section == "info" and ks == "path" and isinstance(v, str) and v:
+                    plist_refs.append((child, v, False))
                 walk(v, child, next_section)
         elif isinstance(obj, list):
             for idx, item in enumerate(obj):
@@ -1215,6 +1240,55 @@ def inspect_xcodegen_build_settings(
                 )
 
     walk(parsed_spec, "", "")
+
+    def scan_plist_obj(obj: object, plist_label: str) -> None:
+        if isinstance(obj, dict):
+            for pk, pv in obj.items():
+                pks = str(pk)
+                child = f"{plist_label}.{pks}"
+                if "macbridge" in pks.lower():
+                    issues.append(
+                        f"{child}: retired Mac Bridge key '{pks}' cannot appear in plist (ADR-0013)."
+                    )
+                scan_plist_obj(pv, child)
+        elif isinstance(obj, list):
+            for idx, item in enumerate(obj):
+                scan_plist_obj(item, f"{plist_label}[{idx}]")
+        elif isinstance(obj, str):
+            if "macbridge" in obj.lower():
+                issues.append(
+                    f"{plist_label}: retired Mac Bridge value '{obj}' cannot appear in plist (ADR-0013)."
+                )
+            if "$" in obj and obj.strip() not in ALLOWED_INFO_SETTING_VARS:
+                issues.append(
+                    f"{plist_label}: variable-expanded plist value '{obj}' is disallowed for ADR-0013 static verification."
+                )
+
+    seen_plists: set[str] = set()
+    for ref_label, raw_plist_path, required in plist_refs:
+        if "$" in raw_plist_path:
+            continue
+        abs_plist = os.path.normpath(os.path.join(root_dir, raw_plist_path))
+        if not os.path.isfile(abs_plist):
+            if required:
+                issues.append(
+                    f"project.yml ({ref_label}): referenced plist '{raw_plist_path}' is missing and cannot be verified for ADR-0013."
+                )
+            continue
+        real_plist = os.path.realpath(abs_plist)
+        if real_plist in seen_plists:
+            continue
+        seen_plists.add(real_plist)
+        rel_plist = os.path.relpath(abs_plist, root_dir)
+        try:
+            with open(abs_plist, "rb") as fh:
+                plist_data = plistlib.load(fh)
+        except Exception as exc:
+            issues.append(
+                f"{rel_plist}: failed to parse plist referenced by project.yml ({ref_label}) for ADR-0013: {exc}"
+            )
+            continue
+        scan_plist_obj(plist_data, rel_plist)
 
 
 SWIFTPM_TARGET_CTORS = {
@@ -1328,14 +1402,40 @@ def inspect_package_swift(
         emit_str_tokens=True,
     )
     tok_count = len(pkg_tokens)
+    for imported_mod, imp_line in extract_imports(pkg_tokens):
+        if imported_mod != "PackageDescription":
+            issues.append(
+                f"Package.swift:{imp_line}: import '{imported_mod}' is disallowed in Package.swift "
+                "(only PackageDescription is allowed so manifests remain declarative for ADR-0013)."
+            )
     for idx, (kind, text, lineno) in enumerate(pkg_tokens):
         if kind in {"ident", "backtick_ident"} and "macbridge" in text.lower():
             issues.append(
                 f"Package.swift:{lineno}: retired Mac Bridge symbol '{text}' cannot be declared in Package.swift (ADR-0013)."
             )
-        if kind in {"ident", "backtick_ident"} and text in {"Context", "ProcessInfo", "getenv", "CommandLine"}:
+        if kind in {"ident", "backtick_ident"} and text in {
+            "Context",
+            "ProcessInfo",
+            "FileManager",
+            "getenv",
+            "CommandLine",
+        }:
             issues.append(
-                f"Package.swift:{lineno}: environment-dependent `{text}` in Package.swift cannot be fully verified across environments (ADR-0013)."
+                f"Package.swift:{lineno}: environment/runtime-dependent `{text}` in Package.swift cannot be fully verified across environments (ADR-0013)."
+            )
+        if kind == "ident" and text in {"switch", "guard", "for", "while", "repeat"}:
+            issues.append(
+                f"Package.swift:{lineno}: runtime control flow `{text}` in Package.swift cannot be statically verified across branches (ADR-0013)."
+            )
+        if kind == "ident" and text == "if":
+            prev_is_hash = idx > 0 and pkg_tokens[idx - 1][:2] == ("punct", "#")
+            if not prev_is_hash:
+                issues.append(
+                    f"Package.swift:{lineno}: runtime `if` branch in Package.swift cannot be statically verified across branches (ADR-0013)."
+                )
+        if kind == "punct" and text == "?":
+            issues.append(
+                f"Package.swift:{lineno}: runtime ternary `?` branch in Package.swift cannot be statically verified across branches (ADR-0013)."
             )
     for literal, lineno in pkg_strings:
         if "macbridge" in literal.lower():
@@ -1984,7 +2084,7 @@ def check_repository(
 
     if isinstance(parsed_xcodegen_spec, dict):
         scan_nested_macbridge_values(parsed_xcodegen_spec, "", errors)
-        inspect_xcodegen_build_settings(parsed_xcodegen_spec, errors)
+        inspect_xcodegen_build_settings(parsed_xcodegen_spec, root_dir, errors)
 
     visited_pkgs: set[str] = set()
     pkg_errors, pkg_target_paths = inspect_package_swift(
@@ -3418,6 +3518,79 @@ let divisionRatio = 100 / 2 + 50 / 5
             errs_xgsym, _ = check_repository(adv_td, check_git_tracked=False, use_xcodegen=mode_xg)
             assert any("Bridge.swift" in e and "MacBridgeTransport" in e for e in errs_xgsym), (
                 f"missed symlinked XcodeGen source dir (xcodegen={mode_xg}): {errs_xgsym}"
+            )
+
+        # 4) Leading-space XcodeGen source path (`" Space"` vs `"Space"`) AND external INFOPLIST_FILE
+        sp_xg_td = os.path.join(td, "XcodeGenSpaceAndPlist")
+        os.makedirs(os.path.join(sp_xg_td, " Space"))
+        os.makedirs(os.path.join(sp_xg_td, "Space"))
+        with open(os.path.join(sp_xg_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(sp_xg_td, " Space", "Bridge.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(sp_xg_td, "Space", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct Clean {}\n")
+        with open(os.path.join(sp_xg_td, "Info.plist"), "wb") as fh:
+            plistlib.dump(
+                {
+                    "CFBundleIdentifier": "dev.biocoach.macbridge",
+                    "CFBundleDisplayName": "BioCoachMacBridge",
+                },
+                fh,
+            )
+        with open(os.path.join(sp_xg_td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: SpaceApp\n"
+                "targets:\n"
+                "  Neutral:\n"
+                "    type: application\n"
+                "    platform: macOS\n"
+                "    settings:\n"
+                "      base:\n"
+                "        GENERATE_INFOPLIST_FILE: NO\n"
+                "        INFOPLIST_FILE: Info.plist\n"
+                "    sources:\n"
+                '      - " Space"\n'
+            )
+        for mode_xg in (False, True):
+            if mode_xg and not shutil.which("xcodegen"):
+                continue
+            errs_spxg, _ = check_repository(sp_xg_td, check_git_tracked=False, use_xcodegen=mode_xg)
+            assert any(" Space/Bridge.swift" in e and "MacBridgeTransport" in e for e in errs_spxg), (
+                f"missed leading-space XcodeGen source dir (xcodegen={mode_xg}): {errs_spxg}"
+            )
+            assert any("Info.plist" in e and "BioCoachMacBridge" in e for e in errs_spxg), (
+                f"missed external INFOPLIST_FILE MacBridge value (xcodegen={mode_xg}): {errs_spxg}"
+            )
+
+        # 5) File-dependent SwiftPM manifest (`import Foundation` + `FileManager` + ternary `?`) rejected in ALL modes
+        fm_td = os.path.join(td, "SwiftPMFileManagerBranch")
+        os.makedirs(os.path.join(fm_td, "Sources", "Neutral"))
+        with open(os.path.join(fm_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(fm_td, "Sources", "Neutral", "main.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nprint(1)\n")
+        with open(os.path.join(fm_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import Foundation\n"
+                "import PackageDescription\n"
+                'let flagged = FileManager.default.fileExists(atPath: "EnableCompanion")\n'
+                'let name = flagged ? "BioCoachMac" + "Bridge" : "Neutral"\n'
+                'let package = Package(name: "FmPkg", targets: [.executableTarget(name: name, path: "Sources/Neutral")])\n'
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_fm, _ = check_repository(fm_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("import 'Foundation'" in e for e in errs_fm), (
+                f"missed disallowed Foundation import in Package.swift (swiftpm={mode_pm}): {errs_fm}"
+            )
+            assert any("FileManager" in e for e in errs_fm), (
+                f"missed FileManager in Package.swift (swiftpm={mode_pm}): {errs_fm}"
+            )
+            assert any("ternary `?`" in e for e in errs_fm), (
+                f"missed ternary `?` branch in Package.swift (swiftpm={mode_pm}): {errs_fm}"
             )
 
         # 6i: SwiftPM base-priority order (`Sources/Model.swift` beats `Source/Neutral/Model.swift`)

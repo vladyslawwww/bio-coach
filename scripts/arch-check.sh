@@ -163,6 +163,17 @@ def is_swift_operator_char(c: str) -> bool:
     return is_swift_operator_head(c)
 
 
+SWIFT_SIMPLE_ESCAPES = {
+    "t": "\t",
+    "n": "\n",
+    "r": "\r",
+    "0": "\0",
+    "\\": "\\",
+    '"': '"',
+    "'": "'",
+}
+
+
 def tokenize_swift(
     source: str,
     string_literals: list[tuple[str, int]] | None = None,
@@ -302,7 +313,7 @@ def tokenize_swift(
                     if source[i] == "\n" or (source[i] == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
                         lineno += 1
                     elif parts is not None:
-                        parts.append(source[i])
+                        parts.append(SWIFT_SIMPLE_ESCAPES.get(source[i], source[i]))
                     i += 1
                 continue
             ch = source[i]
@@ -1219,10 +1230,22 @@ def inspect_xcodegen_build_settings(
                         f"project.yml ({child}): preprocessed plist setting '{ks}' is disallowed "
                         "for ADR-0013 static verification."
                     )
-                if next_section == "settings" and ks in EXTERNAL_PLIST_SETTING_KEYS and isinstance(v, str) and v:
-                    plist_refs.append((child, v, True))
-                if next_section == "info" and ks == "path" and isinstance(v, str) and v:
-                    plist_refs.append((child, v, False))
+                if next_section == "settings" and ks in EXTERNAL_PLIST_SETTING_KEYS and v is not None and v != "":
+                    if isinstance(v, str):
+                        plist_refs.append((child, v, True))
+                    else:
+                        issues.append(
+                            f"project.yml ({child}): non-string plist setting {v!r} is disallowed "
+                            "for ADR-0013 static verification."
+                        )
+                if next_section == "info" and ks == "path" and v is not None and v != "":
+                    if isinstance(v, str):
+                        plist_refs.append((child, v, False))
+                    else:
+                        issues.append(
+                            f"project.yml ({child}): non-string info.path {v!r} is disallowed "
+                            "for ADR-0013 static verification."
+                        )
                 walk(v, child, next_section)
         elif isinstance(obj, list):
             for idx, item in enumerate(obj):
@@ -1443,6 +1466,13 @@ def inspect_package_swift(
                 f"Package.swift:{lineno}: retired Mac Bridge string '{literal}' cannot be declared in Package.swift (ADR-0013)."
             )
 
+    has_conditional_compilation = any(
+        pkg_tokens[idx][:2] == ("punct", "#")
+        and idx + 1 < tok_count
+        and pkg_tokens[idx + 1] [:2] == ("ident", "if")
+        for idx in range(tok_count)
+    )
+
     if use_swiftpm and shutil.which("swift"):
         def walk_pkg(obj: object, label: str, seen_msgs: set[str]) -> None:
             if isinstance(obj, dict):
@@ -1536,20 +1566,22 @@ def inspect_package_swift(
                             else:
                                 target_paths.append((tname, abs_src))
 
-        for dep_dir in local_dep_dirs:
-            if not os.path.isfile(os.path.join(dep_dir, "Package.swift")):
-                issues.append(
-                    f"Package.swift: local dependency path '{dep_dir}' is missing Package.swift."
+        if not has_conditional_compilation:
+            for dep_dir in local_dep_dirs:
+                if not os.path.isfile(os.path.join(dep_dir, "Package.swift")):
+                    issues.append(
+                        f"Package.swift: local dependency path '{dep_dir}' is missing Package.swift."
+                    )
+                    continue
+                sub_issues, sub_targets = inspect_package_swift(
+                    dep_dir, use_swiftpm=use_swiftpm, visited_pkgs=visited_pkgs
                 )
-                continue
-            sub_issues, sub_targets = inspect_package_swift(
-                dep_dir, use_swiftpm=use_swiftpm, visited_pkgs=visited_pkgs
-            )
-            issues.extend(sub_issues)
-            target_paths.extend(sub_targets)
-        return issues, target_paths
+                issues.extend(sub_issues)
+                target_paths.extend(sub_targets)
+            return issues, target_paths
 
-    # Strict static-manifest fallback when swift CLI is unavailable:
+    # Strict static-manifest verification (always runs when swift CLI is unavailable OR when
+    # Package.swift contains `#if` conditional compilation whose inactive branches SwiftPM skips):
     if pkg_interps:
         issues.append(
             f"Package.swift:{pkg_interps[0]}: string interpolation in Package.swift requires `swift` CLI to verify ADR-0013."
@@ -3591,6 +3623,87 @@ let divisionRatio = 100 / 2 + 50 / 5
             )
             assert any("ternary `?`" in e for e in errs_fm), (
                 f"missed ternary `?` branch in Package.swift (swiftpm={mode_pm}): {errs_fm}"
+            )
+
+        # 6) Array-valued INFOPLIST_FILE (`INFOPLIST_FILE: [Bundle.plist]`) fails closed in all modes
+        arr_plist_td = os.path.join(td, "XcodeGenArrayPlist")
+        os.makedirs(os.path.join(arr_plist_td, "Sources"))
+        with open(os.path.join(arr_plist_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(arr_plist_td, "Sources", "App.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct Clean {}\n")
+        with open(os.path.join(arr_plist_td, "Bundle.plist"), "wb") as fh:
+            plistlib.dump({"CFBundleIdentifier": "dev.biocoach.macbridge"}, fh)
+        with open(os.path.join(arr_plist_td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: ArrPlistApp\n"
+                "targets:\n"
+                "  Neutral:\n"
+                "    type: application\n"
+                "    platform: macOS\n"
+                "    settings:\n"
+                "      base:\n"
+                "        INFOPLIST_FILE: [Bundle.plist]\n"
+                "    sources:\n"
+                "      - path: Sources\n"
+            )
+        for mode_xg in (False, True):
+            if mode_xg and not shutil.which("xcodegen"):
+                continue
+            errs_ap, _ = check_repository(arr_plist_td, check_git_tracked=False, use_xcodegen=mode_xg)
+            assert any("INFOPLIST_FILE" in e and "non-string" in e for e in errs_ap), (
+                f"missed array-valued INFOPLIST_FILE (xcodegen={mode_xg}): {errs_ap}"
+            )
+
+        # 7) Escaped tab in SwiftPM target path (`"Inputs\t"` vs `"Inputst"`) and inactive `#if arch(...)` branch
+        tab_td = os.path.join(td, "SwiftPMTabEscape")
+        os.makedirs(os.path.join(tab_td, "Inputs\t"))
+        os.makedirs(os.path.join(tab_td, "Inputst"))
+        with open(os.path.join(tab_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(tab_td, "Inputs\t", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(tab_td, "Inputst", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct Clean {}\n")
+        with open(os.path.join(tab_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let package = Package(name: "TabPkg", targets: [.target(name: "Neutral", path: "Inputs\\t")])\n'
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_tab, _ = check_repository(tab_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Inputs\t/Model.swift" in e and "MacBridgeTransport" in e for e in errs_tab), (
+                f"missed escaped tab target path (swiftpm={mode_pm}): {errs_tab}"
+            )
+
+        arch_br_td = os.path.join(td, "SwiftPMInactiveBranch")
+        os.makedirs(os.path.join(arch_br_td, "Current"))
+        os.makedirs(os.path.join(arch_br_td, "Alternate"))
+        with open(os.path.join(arch_br_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(arch_br_td, "Current", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct Clean {}\n")
+        with open(os.path.join(arch_br_td, "Alternate", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(arch_br_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                "#if arch(arm64)\n"
+                'let package = Package(name: "ArchPkg", targets: [.target(name: "Neutral", path: "Current")])\n'
+                "#else\n"
+                'let package = Package(name: "ArchPkg", targets: [.target(name: "Neutral", path: "Alternate")])\n'
+                "#endif\n"
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_ab, _ = check_repository(arch_br_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Alternate/Model.swift" in e and "MacBridgeTransport" in e for e in errs_ab), (
+                f"missed inactive #if arch(...) target branch (swiftpm={mode_pm}): {errs_ab}"
             )
 
         # 6i: SwiftPM base-priority order (`Sources/Model.swift` beats `Source/Neutral/Model.swift`)

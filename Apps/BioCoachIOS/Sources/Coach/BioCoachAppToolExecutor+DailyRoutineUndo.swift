@@ -68,9 +68,18 @@ extension BioCoachAppToolExecutor {
         return ok
     }
 
+    func exactWholeInt(from raw: BYOKJSONValue) -> Int? {
+        guard
+            let doubleVal = raw.doubleValue,
+            doubleVal.isFinite,
+            doubleVal.rounded(.towardZero) == doubleVal
+        else { return nil }
+        return raw.intValue
+    }
+
     func optionalInt(_ key: String, in args: [String: BYOKJSONValue]) throws -> Int? {
         guard let raw = args[key], raw != .null else { return nil }
-        guard let value = raw.intValue else {
+        guard let value = exactWholeInt(from: raw) else {
             throw DomainValidationError.outOfRange(field: key, value: 0, min: 0, max: 0)
         }
         return value

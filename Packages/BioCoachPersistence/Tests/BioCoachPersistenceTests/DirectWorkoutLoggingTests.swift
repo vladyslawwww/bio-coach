@@ -156,6 +156,22 @@ struct DirectWorkoutLoggingTests {
         )
         #expect(logged.session.isMinimumViableSession)
         #expect(coordinator.state.history[0].isMinimumViableSession)
+
+        // Logging an MVS set after an earlier regular session on the same day creates a separate MVS session.
+        let dayTwo = dayOne.addingTimeInterval(86400)
+        let regular = try await coordinator.logDirectSet(
+            DirectSetInput(exerciseName: "Squat", loadKg: 100, reps: 5, isMinimumViableSession: false),
+            on: dayTwo,
+            calendar: utc
+        )
+        let laterMVS = try await coordinator.logDirectSet(
+            DirectSetInput(exerciseName: "Row", loadKg: 70, reps: 10, isMinimumViableSession: true),
+            on: dayTwo.addingTimeInterval(3600),
+            calendar: utc
+        )
+        #expect(!regular.session.isMinimumViableSession)
+        #expect(laterMVS.session.isMinimumViableSession)
+        #expect(regular.session.id != laterMVS.session.id)
     }
 }
 

@@ -99,7 +99,10 @@ extension BioCoachAppToolExecutor {
         }) else { return errorOutcome(tool: "start_routine_today", message: "Routine not found") }
         let mvsPlan: TimeBudgetedMVSPlan?
         if let rawBudget = args["available_minutes"], rawBudget != .null {
-            guard let minutes = rawBudget.intValue, (10 ... 120).contains(minutes) else {
+            guard
+                let minutes = exactWholeInt(from: rawBudget),
+                (10 ... 120).contains(minutes)
+            else {
                 return errorOutcome(
                     tool: "start_routine_today",
                     message: "available_minutes must be an integer between 10 and 120."

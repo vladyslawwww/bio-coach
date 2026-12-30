@@ -316,4 +316,29 @@ func excludesExactStartOfTomorrowAndFormatsZeroChange() throws {
     #expect(HistoricalAnalytics3DEngine.downsample([0, 1, 2, 3, 4], maxCount: 3) == [0, 2, 4])
     let emptyTraining = HistoricalAnalytics3DEngine.buildReport(lens: .training, range: .week, input: input)
     #expect(emptyTraining.summaryInsight == "No working sets match this muscle and time range.")
+
+    let checkInID = UUID()
+    let checkIn = try MeasurementCheckIn(
+        id: checkInID,
+        scheduledAt: now,
+        readings: [
+            BodyMeasurementReading(
+                checkInID: checkInID,
+                kind: .bodyFatPercent,
+                value: 15,
+                recordedAt: now,
+                source: .manualEntry
+            ),
+        ]
+    )
+    let bodyInput = HistoricalAnalytics3DEngine.Input(
+        workouts: [],
+        healthSnapshots: [],
+        wellnessSnapshot: WellnessRoutineSnapshot(),
+        measurements: MeasurementCheckInSnapshot(checkIns: [checkIn]),
+        referenceDate: now,
+        calendar: calendar
+    )
+    let bodyReport = HistoricalAnalytics3DEngine.buildReport(lens: .body, range: .week, input: bodyInput)
+    #expect(bodyReport.bars.contains { $0.rowIndex == 2 })
 }

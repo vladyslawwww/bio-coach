@@ -149,4 +149,31 @@ struct TimeBudgetedMVSPlannerTests {
             previousSets = current.totalWorkingSets
         }
     }
+
+    @Test("Monotonic set count holds across randomized multi-exercise mixed-rest routines")
+    func randomizedMixedRestMonotonicity() {
+        let now = Date(timeIntervalSince1970: 1_760_000_000)
+        let restPool = [15, 30, 45, 60, 90, 120]
+        var state: UInt32 = 663
+        func next(_ bound: Int) -> Int {
+            state = 1_664_525 &* state &+ 1_013_904_223
+            return Int(state >> 16) % bound
+        }
+        for _ in 0 ..< 40 {
+            let exercises = (0 ..< (2 + next(8))).map { idx in
+                WorkoutRoutineExercise(
+                    exerciseName: "Custom \(idx)",
+                    defaultSets: 1 + next(10),
+                    restSeconds: restPool[next(restPool.count)]
+                )
+            }
+            let routine = WorkoutRoutine(name: "Mixed", exercises: exercises, updatedAt: now)
+            var prev = 0
+            for mins in [10, 14, 15, 20, 21, 30, 35, 45, 60, 75, 90] {
+                let planned = TimeBudgetedMVSPlanner.plan(from: routine, availableMinutes: mins)
+                #expect(planned.totalWorkingSets >= prev)
+                prev = planned.totalWorkingSets
+            }
+        }
+    }
 }

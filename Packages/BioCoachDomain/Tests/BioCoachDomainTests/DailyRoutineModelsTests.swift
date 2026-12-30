@@ -106,6 +106,26 @@ struct DailyRoutineModelsTests {
         #expect(decoded.override(for: "2026-04-01").skippedItemIDs == ["caffeineLog"])
     }
 
+    @Test("SupplementSchedule preserves non-empty trimmed notes and drops whitespace-only notes")
+    func supplementScheduleNotesTrimming() throws {
+        let withNotes = try SupplementSchedule(
+            name: "Mg",
+            amount: "200",
+            unit: "mg",
+            scheduledMinuteOfDay: 1200,
+            notes: "With dinner"
+        )
+        let blankNotes = try SupplementSchedule(
+            name: "Zn",
+            amount: "15",
+            unit: "mg",
+            scheduledMinuteOfDay: 1200,
+            notes: "   "
+        )
+        #expect(withNotes.notes == "With dinner")
+        #expect(blankNotes.notes == nil)
+    }
+
     @Test("Proposal evidenceKey sorts log IDs and mesocycle enters deload on final week")
     func proposalEvidenceKeyAndScheduledDeloadBoundary() throws {
         let now = Date(timeIntervalSince1970: 1_760_000_000)

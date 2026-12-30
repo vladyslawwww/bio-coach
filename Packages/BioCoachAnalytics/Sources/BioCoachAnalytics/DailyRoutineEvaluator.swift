@@ -109,7 +109,7 @@ public enum DailyRoutineEvaluator {
         referenceDate: Date,
         calendar: Calendar
     ) -> EvaluatedRoutineItem? {
-        guard item.cadenceDays > 1, let lastLoggedAt else { return nil }
+        guard let lastLoggedAt else { return nil }
         let elapsed = calendarDaysBetween(lastLoggedAt, and: referenceDate, calendar: calendar)
         guard elapsed >= 0, elapsed < item.cadenceDays else { return nil }
         let remaining = item.cadenceDays - elapsed

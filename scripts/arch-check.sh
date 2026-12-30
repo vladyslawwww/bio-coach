@@ -1210,19 +1210,33 @@ DISALLOWED_PLIST_PREPROCESS_KEYS = {
 }
 
 
+def parse_xcodegen_bool(val: object, default: bool = True) -> bool:
+    """Match XcodeGen 2.49.0 SpecFile boolean coercion for `enable` and `relativePaths`:
+    actual Bool, else String coerced via NSString.boolValue (leading whitespace, then
+    Y/y/T/t or optional +/- with leading zeroes followed by 1-9), YAML null -> False,
+    other non-Bool/non-String types -> default."""
+    if val is None:
+        return False
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, str):
+        return bool(re.match(r"^\s*(?:[YyTt]|[+-]?0*[1-9])", val))
+    return default
+
+
 def inspect_raw_xcodegen_env_vars(
     project_yml_path: str, issues: list[str]
 ) -> None:
     """Inspect raw project.yml (and any YAML `include:` files) BEFORE XcodeGen environment
     substitution so `${VAR}` / `$` keys, sources, schemes, dependencies, or settings cannot
     pass silently when an environment variable is unset (ADR-0013).
-    Tracks visits by `(logical_path, current_base, parent_base)` so symlinked specs in
-    distinct directories resolve their own relative includes while `active_real` prevents
-    include cycles."""
+    Tracks visits by `(logical_path, current_base, parent_base)` and active cycles by
+    `(real_file, real_current_base, real_parent_base)` so acyclic nested symlink aliases
+    resolve their distinct include directories while true cycles fail closed."""
     if not os.path.isfile(project_yml_path):
         return
     visited_yaml: set[tuple[str, str, str]] = set()
-    active_real: set[str] = set()
+    active_cycles: set[tuple[str, str, str]] = set()
     root_dir = os.path.dirname(os.path.abspath(project_yml_path))
 
     def scan_yaml_file(
@@ -1231,12 +1245,18 @@ def inspect_raw_xcodegen_env_vars(
         parent_base: str,
         *,
         required: bool = False,
+        depth: int = 0,
     ) -> None:
         norm_yaml = os.path.normpath(os.path.abspath(abs_yaml))
         norm_curr = os.path.normpath(os.path.abspath(current_base))
         norm_parent = os.path.normpath(os.path.abspath(parent_base))
         visit_key = (norm_yaml, norm_curr, norm_parent)
         rel_yaml = os.path.relpath(norm_yaml, root_dir)
+        if depth > 64:
+            issues.append(
+                f"{rel_yaml}: XcodeGen `include` depth exceeded 64 and cannot be verified (ADR-0013)."
+            )
+            return
         if not os.path.isfile(norm_yaml):
             if required:
                 issues.append(
@@ -1244,7 +1264,8 @@ def inspect_raw_xcodegen_env_vars(
                 )
             return
         real_yaml = os.path.realpath(norm_yaml)
-        if real_yaml in active_real:
+        cycle_key = (real_yaml, os.path.realpath(norm_curr), os.path.realpath(norm_parent))
+        if cycle_key in active_cycles:
             issues.append(
                 f"{rel_yaml}: cyclic XcodeGen `include` cannot be verified (ADR-0013)."
             )
@@ -1252,7 +1273,7 @@ def inspect_raw_xcodegen_env_vars(
         if visit_key in visited_yaml:
             return
         visited_yaml.add(visit_key)
-        active_real.add(real_yaml)
+        active_cycles.add(cycle_key)
         try:
             try:
                 raw_spec = load_yaml_file(norm_yaml)
@@ -1275,8 +1296,16 @@ def inspect_raw_xcodegen_env_vars(
                         inc_rel = True
                     elif isinstance(inc_entry, dict):
                         inc_path = inc_entry.get("path")
-                        inc_enabled = inc_entry.get("enable", True) is not False
-                        inc_rel = inc_entry.get("relativePaths", True) is not False
+                        inc_enabled = (
+                            parse_xcodegen_bool(inc_entry["enable"], default=True)
+                            if "enable" in inc_entry
+                            else True
+                        )
+                        inc_rel = (
+                            parse_xcodegen_bool(inc_entry["relativePaths"], default=True)
+                            if "relativePaths" in inc_entry
+                            else True
+                        )
                     else:
                         issues.append(
                             f"{rel_yaml} (include): unsupported include entry '{inc_entry}' "
@@ -1308,6 +1337,7 @@ def inspect_raw_xcodegen_env_vars(
                             child_curr,
                             child_parent,
                             required=True,
+                            depth=depth + 1,
                         )
 
             def walk_raw(obj: object, path: str, section: str) -> None:
@@ -1341,7 +1371,7 @@ def inspect_raw_xcodegen_env_vars(
 
             walk_raw(raw_spec, "", "")
         finally:
-            active_real.discard(real_yaml)
+            active_cycles.discard(cycle_key)
 
     abs_root_spec = os.path.abspath(project_yml_path)
     scan_yaml_file(abs_root_spec, root_dir, root_dir)
@@ -4149,6 +4179,97 @@ let divisionRatio = 100 / 2 + 50 / 5
         errs_cyc, _ = check_repository(cyc_inc_td, check_git_tracked=False, use_xcodegen=True)
         assert any("cyclic XcodeGen" in e for e in errs_cyc), (
             f"include cycle did not report cyclic XcodeGen error: {errs_cyc}"
+        )
+
+        # Acyclic nested symlink alias (`A/first.yml` and `A/next/first.yml` -> `common/first.yml`
+        # terminating at regular leaf `A/next/next/first.yml`) must NOT report a false cycle.
+        acyc_td = os.path.join(td, "XcodeGenAcyclicNestedSymlink")
+        os.makedirs(os.path.join(acyc_td, "A", "next", "next"))
+        os.makedirs(os.path.join(acyc_td, "common"))
+        with open(os.path.join(acyc_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(acyc_td, "A", "next", "next", "Leaf.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct CleanLeaf {}\n")
+        with open(os.path.join(acyc_td, "common", "first.yml"), "w", encoding="utf-8") as fh:
+            fh.write("include:\n  - next/first.yml\n")
+        with open(os.path.join(acyc_td, "A", "next", "next", "first.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "targets:\n"
+                "  LeafTarget:\n"
+                "    type: framework\n"
+                "    platform: macOS\n"
+                "    sources:\n"
+                "      - path: Leaf.swift\n"
+            )
+        os.symlink(os.path.join("..", "common", "first.yml"), os.path.join(acyc_td, "A", "first.yml"))
+        os.symlink(os.path.join("..", "..", "common", "first.yml"), os.path.join(acyc_td, "A", "next", "first.yml"))
+        with open(os.path.join(acyc_td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write("name: AcycApp\ninclude:\n  - A/first.yml\n")
+        acyc_raw_errs: list[str] = []
+        inspect_raw_xcodegen_env_vars(os.path.join(acyc_td, "project.yml"), acyc_raw_errs)
+        assert acyc_raw_errs == [], (
+            f"acyclic nested symlink alias falsely flagged in raw scan: {acyc_raw_errs}"
+        )
+        if shutil.which("xcodegen"):
+            errs_acyc, _ = check_repository(acyc_td, check_git_tracked=False, use_xcodegen=True)
+            assert errs_acyc == [], (
+                f"acyclic nested symlink alias failed full check: {errs_acyc}"
+            )
+
+        # Quoted include booleans (`relativePaths: "false"`, `enable: "false"` / `"true"`):
+        # must match XcodeGen NSString.boolValue coercion in raw validation and full check.
+        qbool_td = os.path.join(td, "XcodeGenQuotedIncludeBools")
+        os.makedirs(os.path.join(qbool_td, "A"))
+        with open(os.path.join(qbool_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(qbool_td, "A", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct CleanRoot {}\n")
+        with open(os.path.join(qbool_td, "second.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "targets:\n"
+                "  RootTarget:\n"
+                "    type: framework\n"
+                "    platform: macOS\n"
+                "    sources:\n"
+                "      - path: Clean.swift\n"
+            )
+        with open(os.path.join(qbool_td, "A", "first.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "include:\n"
+                "  - path: second.yml\n"
+                '    relativePaths: "false"\n'
+                '    enable: "true"\n'
+                "  - path: nonexistent-disabled.yml\n"
+                '    enable: "false"\n'
+            )
+        with open(os.path.join(qbool_td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write("name: QBoolApp\ninclude:\n  - A/first.yml\n")
+        qbool_raw_errs: list[str] = []
+        inspect_raw_xcodegen_env_vars(os.path.join(qbool_td, "project.yml"), qbool_raw_errs)
+        assert qbool_raw_errs == [], (
+            f"quoted relativePaths/enable booleans falsely flagged in raw scan: {qbool_raw_errs}"
+        )
+        if shutil.which("xcodegen"):
+            errs_qb, _ = check_repository(qbool_td, check_git_tracked=False, use_xcodegen=True)
+            assert errs_qb == [], (
+                f"quoted relativePaths/enable booleans failed full check: {errs_qb}"
+            )
+        # Adding an env var in root `second.yml` must be caught through `relativePaths: "false"`.
+        with open(os.path.join(qbool_td, "second.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "targets:\n"
+                "  RootTarget:\n"
+                "    type: framework\n"
+                "    platform: macOS\n"
+                "    sources:\n"
+                "      - path: Clean.swift\n"
+                '      - path: "${BIO_COACH_REVIEW_EXTRA_SOURCE}"\n'
+                "        optional: true\n"
+            )
+        qbool_bad_errs: list[str] = []
+        inspect_raw_xcodegen_env_vars(os.path.join(qbool_td, "project.yml"), qbool_bad_errs)
+        assert any("second.yml" in e and "BIO_COACH_REVIEW_EXTRA_SOURCE" in e for e in qbool_bad_errs), (
+            f"quoted relativePaths: \"false\" missed env var in root second.yml: {qbool_bad_errs}"
         )
 
         # 6i: SwiftPM base-priority order (`Sources/Model.swift` beats `Source/Neutral/Model.swift`)

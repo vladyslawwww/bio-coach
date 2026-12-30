@@ -166,12 +166,14 @@ def tokenize_swift(
     source: str,
     string_literals: list[tuple[str, int]] | None = None,
     interpolation_lines: list[int] | None = None,
+    emit_str_tokens: bool = False,
 ) -> list[tuple[str, str, int]]:
     """Lex Swift source into (kind, text, lineno), skipping comments and string text
     while still lexing expressions inside string interpolations. When `string_literals`
     is provided, appends decoded (literal_text, start_lineno) pairs without joining
     across string interpolations. When `interpolation_lines` is provided, records the
-    line number of each string interpolation."""
+    line number of each string interpolation. When `emit_str_tokens` is True, static
+    string literals without interpolations are emitted as `('str', decoded_text, start_lineno)`."""
     tokens: list[tuple[str, str, int]] = []
     n = len(source)
     i = 1 if source.startswith("\ufeff") else 0
@@ -216,40 +218,43 @@ def tokenize_swift(
             idx_s += 1
         return "".join(out)
 
-    def consume_string(hashes: int, multiline: bool) -> None:
+    def consume_string(hashes: int, multiline: bool) -> tuple[str | None, int]:
         nonlocal i, lineno
+        outer_start_line = lineno
         start_line = lineno
-        segments: list[tuple[str, int]] | None = [] if string_literals is not None else None
-        parts: list[str] | None = [] if string_literals is not None else None
+        collect = string_literals is not None or emit_str_tokens
+        segments: list[tuple[str, int]] | None = [] if collect else None
+        parts: list[str] | None = [] if collect else None
+        had_interp = False
         close_delim = ('"""' if multiline else '"') + ("#" * hashes)
         esc_prefix = "\\" + ("#" * hashes)
         while i < n:
             if source.startswith(close_delim, i):
                 close_pos = i
                 i += len(close_delim)
-                if parts is not None and segments is not None and string_literals is not None:
+                if parts is not None and segments is not None:
                     segments.append(("".join(parts), start_line))
+                    finalized: list[tuple[str, int]] = []
                     if multiline:
                         ls = close_pos
                         while ls > 0 and source[ls - 1] in SWIFT_HORIZ_WHITESPACE:
                             ls -= 1
                         close_indent = source[ls:close_pos]
-                        for seg_idx, (raw_seg, seg_line) in enumerate(segments):
-                            if seg_idx == 0 and len(segments) == 1:
-                                string_literals.append(
-                                    (finalize_multiline_segment(raw_seg, close_indent), seg_line)
-                                )
-                            else:
-                                string_literals.append(
-                                    (finalize_multiline_segment(raw_seg, close_indent), seg_line)
-                                )
-                    else:
                         for raw_seg, seg_line in segments:
-                            string_literals.append((raw_seg, seg_line))
-                return
+                            finalized.append(
+                                (finalize_multiline_segment(raw_seg, close_indent), seg_line)
+                            )
+                    else:
+                        finalized = segments
+                    if string_literals is not None:
+                        string_literals.extend(finalized)
+                    if not had_interp and len(finalized) == 1:
+                        return finalized[0][0], outer_start_line
+                return None, outer_start_line
             if source.startswith(esc_prefix, i):
                 after_esc = i + len(esc_prefix)
                 if after_esc < n and source[after_esc] == "(":
+                    had_interp = True
                     if interpolation_lines is not None:
                         interpolation_lines.append(lineno)
                     # Flush current literal segment before interpolation so fragments
@@ -309,6 +314,7 @@ def tokenize_swift(
             segments.append(("".join(parts), start_line))
             for raw_seg, seg_line in segments:
                 string_literals.append((raw_seg, seg_line))
+        return None, outer_start_line
 
     def consume_extended_regex(hashes: int) -> None:
         nonlocal i, lineno
@@ -513,11 +519,14 @@ def tokenize_swift(
                             is_multiline = True
                     if is_multiline:
                         i = j + 3
-                        consume_string(hashes, multiline=True)
+                        decoded_str, str_line = consume_string(hashes, multiline=True)
                     else:
                         i = j + 1
-                        consume_string(hashes, multiline=False)
-                    emit("other", '""', lineno)
+                        decoded_str, str_line = consume_string(hashes, multiline=False)
+                    if emit_str_tokens and decoded_str is not None:
+                        emit("str", decoded_str, str_line)
+                    else:
+                        emit("other", '""', lineno)
                     continue
 
             # Backticked identifier
@@ -1155,10 +1164,185 @@ def scan_nested_macbridge_values(obj: object, path_label: str, issues: list[str]
         )
 
 
+XCCONFIG_INCLUDE_RE = re.compile(r'^\s*#include(\??)\s+(?:"([^"]+)"|<([^>]+)>)\s*$')
+XCCONFIG_ASSIGN_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?\s*=\s*(.*)$")
+XCCONFIG_VAR_RE = re.compile(r"\$(?:\(([A-Za-z_][A-Za-z0-9_]*)(?::[^)]*)?\)|\{([A-Za-z_][A-Za-z0-9_]*)(?::[^}]*)?\})")
+
+
+def inspect_xcodegen_config_files(
+    parsed_spec: dict, root_dir: str, issues: list[str]
+) -> None:
+    """Inspect all `.xcconfig` files referenced via `configFiles` (including `#include` chains)
+    and expand build-setting variable references for retired Mac Bridge identities."""
+    config_entries: list[tuple[str, str]] = []
+    settings_vars: dict[str, str] = {}
+
+    def collect_spec_configs_and_vars(obj: object, label: str) -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                key_str = str(k)
+                child = f"{label}.{key_str}" if label else key_str
+                if key_str == "configFiles":
+                    if isinstance(v, dict):
+                        for cfg_name, cfg_path in v.items():
+                            if isinstance(cfg_path, str) and cfg_path.strip():
+                                config_entries.append((f"{child}.{cfg_name}", cfg_path.strip()))
+                            else:
+                                issues.append(
+                                    f"project.yml ({child}.{cfg_name}): unsupported configFiles entry {cfg_path!r} cannot be verified for ADR-0013."
+                                )
+                    elif isinstance(v, str) and v.strip():
+                        config_entries.append((child, v.strip()))
+                    elif v is not None:
+                        issues.append(
+                            f"project.yml ({child}): unsupported configFiles declaration {v!r} cannot be verified for ADR-0013."
+                        )
+                    continue
+                if key_str in {"settings", "settingGroups"} and isinstance(v, dict):
+                    def harvest_settings(sub: object) -> None:
+                        if isinstance(sub, dict):
+                            for sk, sv in sub.items():
+                                if isinstance(sv, str):
+                                    base_sk = re.sub(r"\[[^\]]*\]", "", str(sk)).strip()
+                                    if base_sk and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", base_sk):
+                                        settings_vars[base_sk] = sv
+                                else:
+                                    harvest_settings(sv)
+                        elif isinstance(sub, list):
+                            for item in sub:
+                                harvest_settings(item)
+                    harvest_settings(v)
+                collect_spec_configs_and_vars(v, child)
+        elif isinstance(obj, list):
+            for idx, item in enumerate(obj):
+                collect_spec_configs_and_vars(item, f"{label}[{idx}]")
+
+    collect_spec_configs_and_vars(parsed_spec, "")
+
+    assignments: list[tuple[str, int, str, str]] = []
+    visited: set[str] = set()
+
+    def read_xcconfig(abs_path: str, source_label: str, optional: bool = False) -> None:
+        norm = os.path.normpath(os.path.abspath(abs_path))
+        if not os.path.isfile(norm):
+            if optional:
+                return
+            issues.append(
+                f"{source_label}: referenced xcconfig '{os.path.relpath(norm, root_dir)}' is missing and cannot be verified for ADR-0013."
+            )
+            return
+        if norm in visited:
+            return
+        visited.add(norm)
+        rel_cfg = os.path.relpath(norm, root_dir)
+        with open(norm, "r", encoding="utf-8") as fh:
+            raw_lines = fh.read().splitlines()
+
+        logical_lines: list[tuple[int, str]] = []
+        idx = 0
+        while idx < len(raw_lines):
+            start_no = idx + 1
+            buf = raw_lines[idx]
+            while buf.endswith("\\") and idx + 1 < len(raw_lines):
+                idx += 1
+                buf = buf[:-1] + raw_lines[idx]
+            logical_lines.append((start_no, buf))
+            idx += 1
+
+        cfg_dir = os.path.dirname(norm)
+        for lineno, raw_line in logical_lines:
+            cleaned = re.sub(r"(?<!:)//.*$", "", raw_line).strip()
+            if not cleaned:
+                continue
+            m_inc = XCCONFIG_INCLUDE_RE.match(cleaned)
+            if m_inc:
+                is_opt = m_inc.group(1) == "?"
+                inc_raw = (m_inc.group(2) or m_inc.group(3) or "").strip()
+                if "$" in inc_raw:
+                    issues.append(
+                        f"{rel_cfg}:{lineno}: dynamic xcconfig include '{inc_raw}' cannot be verified for ADR-0013."
+                    )
+                    continue
+                cand_rel = os.path.normpath(os.path.join(cfg_dir, inc_raw))
+                cand_root = os.path.normpath(os.path.join(root_dir, inc_raw))
+                chosen = cand_rel if os.path.isfile(cand_rel) else cand_root
+                read_xcconfig(chosen, f"{rel_cfg}:{lineno}", optional=is_opt)
+                continue
+            m_assign = XCCONFIG_ASSIGN_RE.match(cleaned)
+            if m_assign:
+                var_name = m_assign.group(1)
+                val = m_assign.group(2).strip()
+                settings_vars[var_name] = val
+                assignments.append((rel_cfg, lineno, var_name, val))
+                if "macbridge" in var_name.lower() or "macbridge" in val.lower():
+                    issues.append(
+                        f"{rel_cfg}:{lineno}: retired Mac Bridge build setting '{var_name} = {val}' cannot be declared (ADR-0013)."
+                    )
+            elif "macbridge" in cleaned.lower():
+                issues.append(
+                    f"{rel_cfg}:{lineno}: retired Mac Bridge declaration '{cleaned}' cannot appear in xcconfig (ADR-0013)."
+                )
+
+    for entry_label, raw_cfg_path in config_entries:
+        if "$" in raw_cfg_path:
+            issues.append(
+                f"project.yml ({entry_label}): dynamic configFiles path '{raw_cfg_path}' cannot be verified for ADR-0013."
+            )
+            continue
+        read_xcconfig(os.path.join(root_dir, raw_cfg_path), f"project.yml ({entry_label})", optional=False)
+
+    # Expand $(VAR) / ${VAR} references across collected settings and xcconfig assignments.
+    # Also test unknown_as_empty=True because Xcode expands undefined build settings to "".
+    def expand_value(val: str, unknown_as_empty: bool = False) -> str:
+        cur = val
+        for _ in range(8):
+            nxt = XCCONFIG_VAR_RE.sub(
+                lambda m: settings_vars.get(
+                    m.group(1) or m.group(2) or "", "" if unknown_as_empty else m.group(0)
+                ),
+                cur,
+            )
+            if nxt == cur:
+                break
+            cur = nxt
+        return cur
+
+    for rel_cfg, lineno, var_name, raw_val in assignments:
+        for mode_empty in (False, True):
+            expanded = expand_value(raw_val, unknown_as_empty=mode_empty)
+            if "macbridge" in expanded.lower() and "macbridge" not in raw_val.lower():
+                issues.append(
+                    f"{rel_cfg}:{lineno}: expanded build setting '{var_name} = {expanded}' references retired Mac Bridge (ADR-0013)."
+                )
+                break
+
+    for sk, raw_val in settings_vars.items():
+        for mode_empty in (False, True):
+            expanded = expand_value(raw_val, unknown_as_empty=mode_empty)
+            if "macbridge" in expanded.lower() and "macbridge" not in raw_val.lower():
+                issues.append(
+                    f"project.yml (settings.{sk}): expanded build setting '{sk} = {expanded}' references retired Mac Bridge (ADR-0013)."
+                )
+                break
+
+
+SWIFTPM_TARGET_CTORS = {
+    "target",
+    "executableTarget",
+    "testTarget",
+    "macro",
+    "plugin",
+    "systemLibrary",
+    "binaryTarget",
+}
+SWIFTPM_PRODUCT_CTORS = {"library", "executable", "plugin"}
+
+
 def inspect_package_swift(
     root_dir: str, use_swiftpm: bool = True
 ) -> tuple[list[str], list[tuple[str, str]]]:
-    """Inspect Package.swift via `swift package dump-package` when available, with lexical fallback.
+    """Inspect Package.swift via `swift package describe --type json` when available, with strict
+    static-manifest fallback when `swift` CLI is absent.
     Returns (errors, list of (target_name, abs_source_path))."""
     package_swift_path = os.path.join(root_dir, "Package.swift")
     if not os.path.isfile(package_swift_path):
@@ -1169,7 +1353,7 @@ def inspect_package_swift(
 
     if use_swiftpm and shutil.which("swift"):
         proc = subprocess.run(
-            ["swift", "package", "dump-package"],
+            ["swift", "package", "describe", "--type", "json"],
             cwd=root_dir,
             capture_output=True,
             text=True,
@@ -1177,14 +1361,16 @@ def inspect_package_swift(
         )
         if proc.returncode != 0:
             issues.append(
-                f"Package.swift: `swift package dump-package` failed: "
+                f"Package.swift: `swift package describe --type json` failed: "
                 f"{proc.stderr.strip() or proc.stdout.strip()}"
             )
             return issues, target_paths
         try:
             manifest = json.loads(proc.stdout)
         except json.JSONDecodeError as exc:
-            issues.append(f"Package.swift: failed to parse `swift package dump-package` JSON: {exc}")
+            issues.append(
+                f"Package.swift: failed to parse `swift package describe --type json` JSON: {exc}"
+            )
             return issues, target_paths
 
         def walk_pkg(obj: object, label: str) -> None:
@@ -1200,41 +1386,39 @@ def inspect_package_swift(
                 )
 
         if isinstance(manifest, dict):
-            walk_pkg(manifest.get("name"), "name")
-            walk_pkg(manifest.get("products"), "products")
-            walk_pkg(manifest.get("targets"), "targets")
-            walk_pkg(manifest.get("dependencies"), "dependencies")
+            for key in ("name", "manifest_display_name", "products", "targets", "dependencies"):
+                walk_pkg(manifest.get(key), key)
             for target in manifest.get("targets") or []:
                 if not isinstance(target, dict):
                     continue
                 tname = str(target.get("name") or "")
-                ttype = str(target.get("type") or "")
                 raw_path = target.get("path")
-                if isinstance(raw_path, str) and raw_path.strip():
-                    base_dir = os.path.normpath(os.path.join(root_dir, raw_path.strip()))
-                elif ttype == "test":
-                    base_dir = os.path.normpath(os.path.join(root_dir, "Tests", tname))
-                else:
-                    base_dir = os.path.normpath(os.path.join(root_dir, "Sources", tname))
+                base_dir = (
+                    os.path.normpath(os.path.join(root_dir, raw_path.strip()))
+                    if isinstance(raw_path, str) and raw_path.strip()
+                    else root_dir
+                )
                 raw_sources = target.get("sources")
-                if isinstance(raw_sources, list) and raw_sources:
+                if isinstance(raw_sources, list):
                     for rel_src in raw_sources:
                         if isinstance(rel_src, str) and rel_src.strip():
                             target_paths.append(
                                 (tname, os.path.normpath(os.path.join(base_dir, rel_src.strip())))
                             )
-                elif os.path.exists(base_dir):
-                    target_paths.append((tname, base_dir))
         return issues, target_paths
 
-    # Fallback when swift CLI is unavailable: lexical check on tokens and string segments,
-    # failing closed on dynamic string expressions (interpolation or string `+` concatenation).
+    # Strict static-manifest fallback when swift CLI is unavailable:
+    # accepts only static string literals for Package/product/target names and paths,
+    # fails closed on dynamic expressions or exclude/sources filters, and resolves target source roots.
     with open(package_swift_path, "r", encoding="utf-8") as fh:
         pkg_content = fh.read()
     pkg_strings: list[tuple[str, int]] = []
     pkg_interps: list[int] = []
     pkg_tokens = tokenize_swift(
-        pkg_content, string_literals=pkg_strings, interpolation_lines=pkg_interps
+        pkg_content,
+        string_literals=pkg_strings,
+        interpolation_lines=pkg_interps,
+        emit_str_tokens=True,
     )
     for kind, text, lineno in pkg_tokens:
         if kind in {"ident", "backtick_ident"} and "macbridge" in text.lower():
@@ -1246,18 +1430,138 @@ def inspect_package_swift(
             issues.append(
                 f"Package.swift:{lineno}: retired Mac Bridge string '{literal}' cannot be declared in Package.swift (ADR-0013)."
             )
-    has_string_concat = False
-    for idx, (kind, text, lineno) in enumerate(pkg_tokens):
-        if kind == "op" and text == "+":
-            prev_is_str = idx > 0 and pkg_tokens[idx - 1][0] == "other" and pkg_tokens[idx - 1][1] == '""'
-            next_is_str = idx + 1 < len(pkg_tokens) and pkg_tokens[idx + 1][0] == "other" and pkg_tokens[idx + 1][1] == '""'
-            if prev_is_str or next_is_str:
-                has_string_concat = True
-                break
-    if has_string_concat or pkg_interps:
+
+    if pkg_interps:
         issues.append(
-            "Package.swift: dynamic string concatenation or interpolation requires `swift` CLI to verify ADR-0013."
+            f"Package.swift:{pkg_interps[0]}: string interpolation in Package.swift requires `swift` CLI to verify ADR-0013."
         )
+
+    tok_count = len(pkg_tokens)
+    for idx, (kind, text, lineno) in enumerate(pkg_tokens):
+        if kind == "ident" and text in {"func", "struct", "class", "enum", "extension"}:
+            issues.append(
+                f"Package.swift:{lineno}: custom declaration `{text}` in Package.swift requires `swift` CLI to verify ADR-0013."
+            )
+        # Allow only `] + <ident>` (e.g. `targets: [...] + macOSTargets`); fail closed on all other `+`.
+        if kind == "op" and text == "+":
+            is_array_ident_concat = (
+                idx > 0
+                and idx + 1 < tok_count
+                and pkg_tokens[idx - 1][0] == "punct"
+                and pkg_tokens[idx - 1][1] == "]"
+                and pkg_tokens[idx + 1][0] == "ident"
+            )
+            if not is_array_ident_concat:
+                issues.append(
+                    f"Package.swift:{lineno}: dynamic `+` expression in Package.swift requires `swift` CLI to verify ADR-0013."
+                )
+        # Reject method calls on string/array/grouped expressions (e.g. `["a","b"].joined()`, `"a".appending(...)`).
+        if kind == "punct" and text == "." and idx > 0:
+            prev_k, prev_t, _ = pkg_tokens[idx - 1]
+            if prev_k == "str" or (prev_k == "punct" and prev_t in {"]", ")"}):
+                issues.append(
+                    f"Package.swift:{lineno}: chained method/property access on expression in Package.swift requires `swift` CLI to verify ADR-0013."
+                )
+
+    # Parse static call arguments for Package(...), products, and targets.
+    def parse_call_args(open_paren_idx: int) -> tuple[dict[str, list[tuple[str, str, int]]], int]:
+        depth = 0
+        cur_label: str | None = None
+        cur_tokens: list[tuple[str, str, int]] = []
+        args_map: dict[str, list[tuple[str, str, int]]] = {}
+        j = open_paren_idx + 1
+        while j < tok_count:
+            tk, tt, tl = pkg_tokens[j]
+            if tk == "punct" and tt in {"(", "[", "{"}:
+                depth += 1
+                cur_tokens.append((tk, tt, tl))
+            elif tk == "punct" and tt in {")", "]", "}"}:
+                if depth == 0 and tt == ")":
+                    if cur_label is not None:
+                        args_map[cur_label] = cur_tokens
+                    return args_map, j
+                depth -= 1
+                cur_tokens.append((tk, tt, tl))
+            elif depth == 0 and tk == "punct" and tt == ",":
+                if cur_label is not None:
+                    args_map[cur_label] = cur_tokens
+                cur_label = None
+                cur_tokens = []
+            elif (
+                depth == 0
+                and cur_label is None
+                and not cur_tokens
+                and tk == "ident"
+                and j + 1 < tok_count
+                and pkg_tokens[j + 1][0] == "punct"
+                and pkg_tokens[j + 1][1] == ":"
+            ):
+                cur_label = tt
+                j += 1
+            else:
+                cur_tokens.append((tk, tt, tl))
+            j += 1
+        return args_map, tok_count - 1
+
+    for idx, (kind, text, lineno) in enumerate(pkg_tokens):
+        if kind != "ident" or idx + 1 >= tok_count:
+            continue
+        if pkg_tokens[idx + 1][0] != "punct" or pkg_tokens[idx + 1][1] != "(":
+            continue
+        is_dot_ctor = idx > 0 and pkg_tokens[idx - 1][0] == "punct" and pkg_tokens[idx - 1][1] == "."
+        is_target_ctor = is_dot_ctor and text in SWIFTPM_TARGET_CTORS
+        is_product_ctor = is_dot_ctor and text in SWIFTPM_PRODUCT_CTORS
+        is_package_ctor = text == "Package"
+        if not (is_target_ctor or is_product_ctor or is_package_ctor):
+            continue
+        args_map, _ = parse_call_args(idx + 1)
+        if "name" in args_map:
+            name_toks = args_map["name"]
+            if len(name_toks) != 1 or name_toks[0][0] != "str":
+                issues.append(
+                    f"Package.swift:{lineno}: non-literal `name:` in `{text}(...)` requires `swift` CLI to verify ADR-0013."
+                )
+        elif is_target_ctor or is_product_ctor:
+            issues.append(
+                f"Package.swift:{lineno}: `{text}(...)` without static `name:` requires `swift` CLI to verify ADR-0013."
+            )
+
+        if not is_target_ctor:
+            continue
+        if "exclude" in args_map or "sources" in args_map:
+            issues.append(
+                f"Package.swift:{lineno}: `exclude:`/`sources:` in `.{text}(...)` requires `swift` CLI to resolve target membership."
+            )
+            continue
+        tname = (
+            args_map["name"][0][1]
+            if ("name" in args_map and len(args_map["name"]) == 1 and args_map["name"][0][0] == "str")
+            else ""
+        )
+        if "path" in args_map:
+            path_toks = args_map["path"]
+            if len(path_toks) != 1 or path_toks[0][0] != "str":
+                issues.append(
+                    f"Package.swift:{lineno}: non-literal `path:` in `.{text}(...)` requires `swift` CLI to verify ADR-0013."
+                )
+                continue
+            resolved_dir = os.path.normpath(os.path.join(root_dir, path_toks[0][1]))
+            if os.path.exists(resolved_dir):
+                target_paths.append((tname, resolved_dir))
+        elif tname:
+            default_candidates = (
+                [os.path.join(root_dir, "Tests", tname)]
+                if text == "testTarget"
+                else [
+                    os.path.join(root_dir, base, tname)
+                    for base in ("Sources", "Source", "src", "srcs")
+                ]
+            )
+            for cand in default_candidates:
+                if os.path.exists(cand):
+                    target_paths.append((tname, os.path.normpath(cand)))
+                    break
+
     return issues, target_paths
 
 
@@ -1565,6 +1869,7 @@ def check_repository(
 
     if isinstance(parsed_xcodegen_spec, dict):
         scan_nested_macbridge_values(parsed_xcodegen_spec, "", errors)
+        inspect_xcodegen_config_files(parsed_xcodegen_spec, root_dir, errors)
 
     pkg_errors, pkg_target_paths = inspect_package_swift(root_dir, use_swiftpm=use_swiftpm)
     errors.extend(pkg_errors)
@@ -2622,6 +2927,133 @@ let divisionRatio = 100 / 2 + 50 / 5
             errs_pm_src, _ = check_repository(pkg_td, check_git_tracked=False, use_swiftpm=True)
             assert any("Main.swift" in e and "MacBridgeTransport" in e for e in errs_pm_src), (
                 f"swiftpm target source scan missed MacBridgeTransport: {errs_pm_src}"
+            )
+
+        # 6c: Referenced XcodeGen configFiles (.xcconfig + #include + $(VAR) expansion).
+        cfg_td = os.path.join(td, "XCConfigCase")
+        os.makedirs(os.path.join(cfg_td, "Sources"))
+        with open(os.path.join(cfg_td, "Sources", "App.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct CleanNeutral {}\n")
+        with open(os.path.join(cfg_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(cfg_td, "SharedIdentity.xcconfig"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// Retired app name via variable expansion\n"
+                "BRAND_PREFIX = BioCoachMac\n"
+                "BRAND_SUFFIX = Bridge\n"
+                "PRODUCT_NAME = $(BRAND_PREFIX)$(BRAND_SUFFIX)\n"
+            )
+        with open(os.path.join(cfg_td, "Release.xcconfig"), "w", encoding="utf-8") as fh:
+            fh.write(
+                '#include "SharedIdentity.xcconfig"\n'
+                "PRODUCT_BUNDLE_IDENTIFIER = dev.biocoach.macbridge\n"
+            )
+        with open(os.path.join(cfg_td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: NeutralApp\n"
+                "targets:\n"
+                "  Neutral:\n"
+                "    type: application\n"
+                "    platform: macOS\n"
+                "    configFiles:\n"
+                "      Release: Release.xcconfig\n"
+                "    sources:\n"
+                "      - path: Sources\n"
+            )
+        for mode_xg in (False, True):
+            if mode_xg and not shutil.which("xcodegen"):
+                continue
+            errs_cfg, _ = check_repository(cfg_td, check_git_tracked=False, use_xcodegen=mode_xg)
+            assert any("Release.xcconfig" in e and "dev.biocoach.macbridge" in e for e in errs_cfg), (
+                f"missing Release.xcconfig bundle ID error (xcodegen={mode_xg}): {errs_cfg}"
+            )
+            assert any("SharedIdentity.xcconfig" in e and "BioCoachMacBridge" in e for e in errs_cfg), (
+                f"missing included SharedIdentity.xcconfig expanded PRODUCT_NAME error (xcodegen={mode_xg}): {errs_cfg}"
+            )
+
+        # 6d: SwiftPM Source/ discovery, exclude: honoring, and no-Swift fallback coverage
+        # for computed names (`("BioCoachMac") + ("Bridge")`, `["BioCoachMac", "Bridge"].joined()`)
+        # and extra custom target path (`path: "FixtureSources"`).
+        src_td = os.path.join(td, "SwiftPMSourceLayout")
+        os.makedirs(os.path.join(src_td, "Source", "Neutral"))
+        with open(os.path.join(src_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(src_td, "Source", "Neutral", "Neutral.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(src_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let package = Package(name: "LayoutPkg", targets: [.target(name: "Neutral")])\n'
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_src_dir, _ = check_repository(src_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Source/Neutral/Neutral.swift" in e and "MacBridgeTransport" in e for e in errs_src_dir), (
+                f"missed Source/Neutral/Neutral.swift MacBridgeTransport (swiftpm={mode_pm}): {errs_src_dir}"
+            )
+
+        # Excluded file via `exclude: ["Old.swift"]` must pass under SwiftPM and fail closed without Swift.
+        excl_td = os.path.join(td, "SwiftPMExclude")
+        os.makedirs(os.path.join(excl_td, "Sources", "Neutral"))
+        with open(os.path.join(excl_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(excl_td, "Sources", "Neutral", "Clean.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct Clean {}\n")
+        with open(os.path.join(excl_td, "Sources", "Neutral", "Old.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(excl_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                "let package = Package(\n"
+                '    name: "ExclPkg",\n'
+                '    targets: [.target(name: "Neutral", exclude: ["Old.swift"])]\n'
+                ")\n"
+            )
+        if shutil.which("swift"):
+            errs_excl_pm, _ = check_repository(excl_td, check_git_tracked=False, use_swiftpm=True)
+            assert errs_excl_pm == [], f"excluded Old.swift falsely flagged under SwiftPM: {errs_excl_pm}"
+        errs_excl_fb, _ = check_repository(excl_td, check_git_tracked=False, use_swiftpm=False)
+        assert any("exclude" in e and "swift" in e for e in errs_excl_fb), (
+            f"no-Swift fallback must fail closed on exclude: {errs_excl_fb}"
+        )
+
+        # No-Swift fallback rejects computed target names and scans extra custom target `path: "FixtureSources"`.
+        for label, expr in (
+            ("paren_concat", '("BioCoachMac") + ("Bridge")'),
+            ("array_joined", '["BioCoachMac", "Bridge"].joined()'),
+        ):
+            write_pkg(expr)
+            if shutil.which("swift"):
+                errs_comp_pm, _ = check_repository(pkg_td, check_git_tracked=False, use_swiftpm=True)
+                assert any("Package.swift" in e and "Mac Bridge" in e for e in errs_comp_pm), (
+                    f"swiftpm missed computed {label}: {errs_comp_pm}"
+                )
+            errs_comp_fb, _ = check_repository(pkg_td, check_git_tracked=False, use_swiftpm=False)
+            assert any("Package.swift" in e and "swift" in e for e in errs_comp_fb), (
+                f"no-Swift fallback missed computed {label}: {errs_comp_fb}"
+            )
+
+        fix_td = os.path.join(td, "SwiftPMFixtureSources")
+        os.makedirs(os.path.join(fix_td, "FixtureSources"))
+        with open(os.path.join(fix_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(fix_td, "FixtureSources", "Neutral.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(fix_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let package = Package(name: "FixPkg", targets: [.target(name: "Neutral", path: "FixtureSources")])\n'
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_fix, _ = check_repository(fix_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("FixtureSources/Neutral.swift" in e and "MacBridgeTransport" in e for e in errs_fix), (
+                f"missed FixtureSources/Neutral.swift MacBridgeTransport (swiftpm={mode_pm}): {errs_fix}"
             )
 
     print("Architecture linter self-tests passed (6/6 suites).")

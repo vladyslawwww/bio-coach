@@ -1173,157 +1173,283 @@ def inspect_xcodegen_config_files(
     parsed_spec: dict, root_dir: str, issues: list[str]
 ) -> None:
     """Inspect all `.xcconfig` files referenced via `configFiles` (including `#include` chains)
-    and expand build-setting variable references for retired Mac Bridge identities."""
-    config_entries: list[tuple[str, str]] = []
-    settings_vars: dict[str, str] = {}
+    and expand build-setting variable references per target and configuration using Xcode
+    precedence (project xcconfig < project settings < target xcconfig < target settings)."""
+    setting_groups: dict[str, object] = (
+        parsed_spec.get("settingGroups") if isinstance(parsed_spec.get("settingGroups"), dict) else {}
+    )
 
-    def collect_spec_configs_and_vars(obj: object, label: str) -> None:
-        if isinstance(obj, dict):
-            for k, v in obj.items():
-                key_str = str(k)
-                child = f"{label}.{key_str}" if label else key_str
-                if key_str == "configFiles":
-                    if isinstance(v, dict):
-                        for cfg_name, cfg_path in v.items():
-                            if isinstance(cfg_path, str) and cfg_path.strip():
-                                config_entries.append((f"{child}.{cfg_name}", cfg_path.strip()))
-                            else:
-                                issues.append(
-                                    f"project.yml ({child}.{cfg_name}): unsupported configFiles entry {cfg_path!r} cannot be verified for ADR-0013."
-                                )
-                    elif isinstance(v, str) and v.strip():
-                        config_entries.append((child, v.strip()))
-                    elif v is not None:
-                        issues.append(
-                            f"project.yml ({child}): unsupported configFiles declaration {v!r} cannot be verified for ADR-0013."
-                        )
-                    continue
-                if key_str in {"settings", "settingGroups"} and isinstance(v, dict):
-                    def harvest_settings(sub: object) -> None:
-                        if isinstance(sub, dict):
-                            for sk, sv in sub.items():
-                                if isinstance(sv, str):
-                                    base_sk = re.sub(r"\[[^\]]*\]", "", str(sk)).strip()
-                                    if base_sk and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", base_sk):
-                                        settings_vars[base_sk] = sv
-                                else:
-                                    harvest_settings(sv)
-                        elif isinstance(sub, list):
-                            for item in sub:
-                                harvest_settings(item)
-                    harvest_settings(v)
-                collect_spec_configs_and_vars(v, child)
-        elif isinstance(obj, list):
-            for idx, item in enumerate(obj):
-                collect_spec_configs_and_vars(item, f"{label}[{idx}]")
-
-    collect_spec_configs_and_vars(parsed_spec, "")
-
-    assignments: list[tuple[str, int, str, str]] = []
-    visited: set[str] = set()
-
-    def read_xcconfig(abs_path: str, source_label: str, optional: bool = False) -> None:
-        norm = os.path.normpath(os.path.abspath(abs_path))
-        if not os.path.isfile(norm):
-            if optional:
-                return
+    def normalize_config_files(
+        raw_cf: object, label: str
+    ) -> list[tuple[str, str, str]]:
+        """Return list of (config_name_or_all, entry_label, raw_path)."""
+        out: list[tuple[str, str, str]] = []
+        if raw_cf is None:
+            return out
+        if isinstance(raw_cf, dict):
+            for cfg_name, cfg_path in raw_cf.items():
+                if isinstance(cfg_path, str) and cfg_path.strip():
+                    out.append((str(cfg_name), f"{label}.{cfg_name}", cfg_path.strip()))
+                else:
+                    issues.append(
+                        f"project.yml ({label}.{cfg_name}): unsupported configFiles entry {cfg_path!r} cannot be verified for ADR-0013."
+                    )
+        elif isinstance(raw_cf, str) and raw_cf.strip():
+            out.append(("*", label, raw_cf.strip()))
+        else:
             issues.append(
-                f"{source_label}: referenced xcconfig '{os.path.relpath(norm, root_dir)}' is missing and cannot be verified for ADR-0013."
+                f"project.yml ({label}): unsupported configFiles declaration {raw_cf!r} cannot be verified for ADR-0013."
             )
-            return
-        if norm in visited:
-            return
-        visited.add(norm)
-        rel_cfg = os.path.relpath(norm, root_dir)
-        with open(norm, "r", encoding="utf-8") as fh:
-            raw_lines = fh.read().splitlines()
+        return out
 
-        logical_lines: list[tuple[int, str]] = []
-        idx = 0
-        while idx < len(raw_lines):
-            start_no = idx + 1
-            buf = raw_lines[idx]
-            while buf.endswith("\\") and idx + 1 < len(raw_lines):
-                idx += 1
-                buf = buf[:-1] + raw_lines[idx]
-            logical_lines.append((start_no, buf))
-            idx += 1
+    def extract_settings_layers(
+        raw_settings: object, source_label: str
+    ) -> tuple[list[tuple[str, str, str, int, bool]], dict[str, list[tuple[str, str, str, int, bool]]]]:
+        """Return (base_assignments, per_config_assignments) where each entry is
+        (var_name, val, source_label, lineno, is_conditional)."""
+        base_out: list[tuple[str, str, str, int, bool]] = []
+        cfg_out: dict[str, list[tuple[str, str, str, int, bool]]] = {}
+        if not isinstance(raw_settings, dict):
+            return base_out, cfg_out
 
-        cfg_dir = os.path.dirname(norm)
-        for lineno, raw_line in logical_lines:
-            cleaned = re.sub(r"(?<!:)//.*$", "", raw_line).strip()
-            if not cleaned:
-                continue
-            m_inc = XCCONFIG_INCLUDE_RE.match(cleaned)
-            if m_inc:
-                is_opt = m_inc.group(1) == "?"
-                inc_raw = (m_inc.group(2) or m_inc.group(3) or "").strip()
-                if "$" in inc_raw:
-                    issues.append(
-                        f"{rel_cfg}:{lineno}: dynamic xcconfig include '{inc_raw}' cannot be verified for ADR-0013."
-                    )
+        def collect_kv_dict(
+            mapping: object, dest: list[tuple[str, str, str, int, bool]], lbl: str
+        ) -> None:
+            if not isinstance(mapping, dict):
+                return
+            for sk, sv in mapping.items():
+                key_s = str(sk).strip()
+                is_cond = "[" in key_s and "]" in key_s
+                base_sk = re.sub(r"\[[^\]]*\]", "", key_s).strip()
+                if not base_sk or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", base_sk):
                     continue
-                cand_rel = os.path.normpath(os.path.join(cfg_dir, inc_raw))
-                cand_root = os.path.normpath(os.path.join(root_dir, inc_raw))
-                chosen = cand_rel if os.path.isfile(cand_rel) else cand_root
-                read_xcconfig(chosen, f"{rel_cfg}:{lineno}", optional=is_opt)
-                continue
-            m_assign = XCCONFIG_ASSIGN_RE.match(cleaned)
-            if m_assign:
-                var_name = m_assign.group(1)
-                val = m_assign.group(2).strip()
-                settings_vars[var_name] = val
-                assignments.append((rel_cfg, lineno, var_name, val))
-                if "macbridge" in var_name.lower() or "macbridge" in val.lower():
-                    issues.append(
-                        f"{rel_cfg}:{lineno}: retired Mac Bridge build setting '{var_name} = {val}' cannot be declared (ADR-0013)."
-                    )
-            elif "macbridge" in cleaned.lower():
-                issues.append(
-                    f"{rel_cfg}:{lineno}: retired Mac Bridge declaration '{cleaned}' cannot appear in xcconfig (ADR-0013)."
-                )
+                if isinstance(sv, str):
+                    dest.append((base_sk, sv, f"{lbl}.{key_s}", 0, is_cond))
+                elif isinstance(sv, list):
+                    joined = " ".join(str(x) for x in sv if isinstance(x, (str, int, float)))
+                    dest.append((base_sk, joined, f"{lbl}.{key_s}", 0, is_cond))
 
-    for entry_label, raw_cfg_path in config_entries:
+        def apply_groups(groups_val: object, seen_groups: set[str]) -> None:
+            if not isinstance(groups_val, list):
+                return
+            for gname in groups_val:
+                if not isinstance(gname, str) or gname in seen_groups:
+                    continue
+                seen_groups.add(gname)
+                gcfg = setting_groups.get(gname)
+                if not isinstance(gcfg, dict):
+                    continue
+                g_base, g_cfgs = extract_settings_layers(gcfg, f"settingGroups.{gname}")
+                base_out.extend(g_base)
+                for cn, clist in g_cfgs.items():
+                    cfg_out.setdefault(cn, []).extend(clist)
+
+        if "groups" in raw_settings:
+            apply_groups(raw_settings.get("groups"), set())
+        if "base" in raw_settings or "configs" in raw_settings or "groups" in raw_settings:
+            collect_kv_dict(raw_settings.get("base"), base_out, f"{source_label}.base")
+            raw_cfgs = raw_settings.get("configs")
+            if isinstance(raw_cfgs, dict):
+                for cname, cdict in raw_cfgs.items():
+                    collect_kv_dict(
+                        cdict,
+                        cfg_out.setdefault(str(cname), []),
+                        f"{source_label}.configs.{cname}",
+                    )
+        else:
+            collect_kv_dict(raw_settings, base_out, source_label)
+        return base_out, cfg_out
+
+    reported_errors: set[str] = set()
+
+    def report_once(msg: str) -> None:
+        if msg not in reported_errors:
+            reported_errors.add(msg)
+            issues.append(msg)
+
+    def read_xcconfig_chain(
+        raw_cfg_path: str, entry_label: str
+    ) -> list[tuple[str, str, str, int, bool]]:
+        """Read an xcconfig and its `#include` chain in Xcode evaluation order."""
         if "$" in raw_cfg_path:
-            issues.append(
+            report_once(
                 f"project.yml ({entry_label}): dynamic configFiles path '{raw_cfg_path}' cannot be verified for ADR-0013."
             )
+            return []
+
+        chain_assignments: list[tuple[str, str, str, int, bool]] = []
+        visited: set[str] = set()
+
+        def read_one(abs_path: str, source_label: str, optional: bool) -> None:
+            norm = os.path.normpath(os.path.abspath(abs_path))
+            if not os.path.isfile(norm):
+                if optional:
+                    return
+                report_once(
+                    f"{source_label}: referenced xcconfig '{os.path.relpath(norm, root_dir)}' is missing and cannot be verified for ADR-0013."
+                )
+                return
+            if norm in visited:
+                return
+            visited.add(norm)
+            rel_cfg = os.path.relpath(norm, root_dir)
+            with open(norm, "r", encoding="utf-8") as fh:
+                raw_lines = fh.read().splitlines()
+
+            logical_lines: list[tuple[int, str]] = []
+            idx = 0
+            while idx < len(raw_lines):
+                start_no = idx + 1
+                buf = raw_lines[idx]
+                while buf.endswith("\\") and idx + 1 < len(raw_lines):
+                    idx += 1
+                    buf = buf[:-1] + raw_lines[idx]
+                logical_lines.append((start_no, buf))
+                idx += 1
+
+            cfg_dir = os.path.dirname(norm)
+            for lineno, raw_line in logical_lines:
+                cleaned = re.sub(r"(?<!:)//.*$", "", raw_line).strip()
+                if not cleaned:
+                    continue
+                m_inc = XCCONFIG_INCLUDE_RE.match(cleaned)
+                if m_inc:
+                    is_opt = m_inc.group(1) == "?"
+                    inc_raw = (m_inc.group(2) or m_inc.group(3) or "").strip()
+                    if "$" in inc_raw:
+                        report_once(
+                            f"{rel_cfg}:{lineno}: dynamic xcconfig include '{inc_raw}' cannot be verified for ADR-0013."
+                        )
+                        continue
+                    cand_rel = os.path.normpath(os.path.join(cfg_dir, inc_raw))
+                    cand_root = os.path.normpath(os.path.join(root_dir, inc_raw))
+                    chosen = cand_rel if os.path.isfile(cand_rel) else cand_root
+                    read_one(chosen, f"{rel_cfg}:{lineno}", optional=is_opt)
+                    continue
+                m_assign = XCCONFIG_ASSIGN_RE.match(cleaned)
+                if m_assign:
+                    lhs_full = cleaned.split("=", 1)[0].strip()
+                    is_cond = "[" in lhs_full and "]" in lhs_full
+                    var_name = m_assign.group(1)
+                    val = m_assign.group(2).strip()
+                    chain_assignments.append((var_name, val, rel_cfg, lineno, is_cond))
+                    if "macbridge" in var_name.lower() or "macbridge" in val.lower():
+                        report_once(
+                            f"{rel_cfg}:{lineno}: retired Mac Bridge build setting '{var_name} = {val}' cannot be declared (ADR-0013)."
+                        )
+                elif "macbridge" in cleaned.lower():
+                    report_once(
+                        f"{rel_cfg}:{lineno}: retired Mac Bridge declaration '{cleaned}' cannot appear in xcconfig (ADR-0013)."
+                    )
+
+        read_one(os.path.join(root_dir, raw_cfg_path), f"project.yml ({entry_label})", optional=False)
+        return chain_assignments
+
+    def evaluate_scope(
+        ordered_assignments: list[tuple[str, str, str, int, bool]], scope_label: str
+    ) -> None:
+        """Resolve effective build settings in Xcode precedence order (later overrides earlier)
+        plus conditional variants, then expand `$(VAR)` / `${VAR}`."""
+        effective: dict[str, tuple[str, str, int]] = {}
+        cond_variants: dict[str, list[tuple[str, str, int]]] = {}
+        for var_name, val, src_lbl, lineno, is_cond in ordered_assignments:
+            if is_cond:
+                cond_variants.setdefault(var_name, []).append((val, src_lbl, lineno))
+            else:
+                effective[var_name] = (val, src_lbl, lineno)
+                # Unconditional higher-precedence assignment supersedes lower conditional ones
+                cond_variants.pop(var_name, None)
+
+        def expand_in_env(val: str, env_map: dict[str, str], unknown_as_empty: bool) -> str:
+            cur = val
+            for _ in range(8):
+                nxt = XCCONFIG_VAR_RE.sub(
+                    lambda m: env_map.get(
+                        m.group(1) or m.group(2) or "", "" if unknown_as_empty else m.group(0)
+                    ),
+                    cur,
+                )
+                if nxt == cur:
+                    break
+                cur = nxt
+            return cur
+
+        def check_env(env_entries: dict[str, tuple[str, str, int]]) -> None:
+            env_map = {k: v[0] for k, v in env_entries.items()}
+            for var_name, (raw_val, src_lbl, lineno) in env_entries.items():
+                for mode_empty in (False, True):
+                    expanded = expand_in_env(raw_val, env_map, unknown_as_empty=mode_empty)
+                    if "macbridge" in expanded.lower() and "macbridge" not in raw_val.lower():
+                        loc = f"{src_lbl}:{lineno}" if lineno > 0 else f"project.yml ({src_lbl})"
+                        report_once(
+                            f"{loc} [{scope_label}]: expanded build setting '{var_name} = {expanded}' references retired Mac Bridge (ADR-0013)."
+                        )
+                        break
+
+        check_env(effective)
+        # Also evaluate conditional variants (e.g. `[sdk=macosx*]`) layered on top of effective.
+        for cond_var, variants in cond_variants.items():
+            for variant_tuple in variants:
+                alt_env = dict(effective)
+                alt_env[cond_var] = variant_tuple
+                check_env(alt_env)
+
+    # Collect project-level configs and settings.
+    proj_cf_entries = normalize_config_files(parsed_spec.get("configFiles"), "configFiles")
+    proj_base, proj_cfgs = extract_settings_layers(parsed_spec.get("settings"), "settings")
+    known_configs: set[str] = set(proj_cfgs.keys())
+    if isinstance(parsed_spec.get("configs"), dict):
+        known_configs.update(str(k) for k in parsed_spec["configs"].keys())
+    for cn, _, _ in proj_cf_entries:
+        if cn != "*":
+            known_configs.add(cn)
+
+    proj_cf_by_cfg: dict[str, list[tuple[str, str, str, int, bool]]] = {}
+    for cn, elbl, rpath in proj_cf_entries:
+        proj_cf_by_cfg.setdefault(cn, []).extend(read_xcconfig_chain(rpath, elbl))
+
+    def project_layer(cfg_name: str) -> list[tuple[str, str, str, int, bool]]:
+        out: list[tuple[str, str, str, int, bool]] = []
+        out.extend(proj_cf_by_cfg.get("*", []))
+        out.extend(proj_cf_by_cfg.get(cfg_name, []))
+        out.extend(proj_base)
+        out.extend(proj_cfgs.get(cfg_name, []))
+        return out
+
+    # Evaluate project-level scopes.
+    for cfg_name in sorted(known_configs or {"default"}):
+        evaluate_scope(project_layer(cfg_name), f"project/{cfg_name}")
+
+    # Evaluate every target and aggregateTarget scope in Xcode precedence order:
+    # project xcconfig < project settings < target xcconfig < target settings.
+    for container_key in ("targets", "aggregateTargets"):
+        container = parsed_spec.get(container_key)
+        if not isinstance(container, dict):
             continue
-        read_xcconfig(os.path.join(root_dir, raw_cfg_path), f"project.yml ({entry_label})", optional=False)
-
-    # Expand $(VAR) / ${VAR} references across collected settings and xcconfig assignments.
-    # Also test unknown_as_empty=True because Xcode expands undefined build settings to "".
-    def expand_value(val: str, unknown_as_empty: bool = False) -> str:
-        cur = val
-        for _ in range(8):
-            nxt = XCCONFIG_VAR_RE.sub(
-                lambda m: settings_vars.get(
-                    m.group(1) or m.group(2) or "", "" if unknown_as_empty else m.group(0)
-                ),
-                cur,
+        for tname, tcfg in container.items():
+            if not isinstance(tcfg, dict):
+                continue
+            tgt_cf_entries = normalize_config_files(
+                tcfg.get("configFiles"), f"{container_key}.{tname}.configFiles"
             )
-            if nxt == cur:
-                break
-            cur = nxt
-        return cur
-
-    for rel_cfg, lineno, var_name, raw_val in assignments:
-        for mode_empty in (False, True):
-            expanded = expand_value(raw_val, unknown_as_empty=mode_empty)
-            if "macbridge" in expanded.lower() and "macbridge" not in raw_val.lower():
-                issues.append(
-                    f"{rel_cfg}:{lineno}: expanded build setting '{var_name} = {expanded}' references retired Mac Bridge (ADR-0013)."
-                )
-                break
-
-    for sk, raw_val in settings_vars.items():
-        for mode_empty in (False, True):
-            expanded = expand_value(raw_val, unknown_as_empty=mode_empty)
-            if "macbridge" in expanded.lower() and "macbridge" not in raw_val.lower():
-                issues.append(
-                    f"project.yml (settings.{sk}): expanded build setting '{sk} = {expanded}' references retired Mac Bridge (ADR-0013)."
-                )
-                break
+            tgt_base, tgt_cfgs = extract_settings_layers(
+                tcfg.get("settings"), f"{container_key}.{tname}.settings"
+            )
+            tgt_cf_by_cfg: dict[str, list[tuple[str, str, str, int, bool]]] = {}
+            for cn, elbl, rpath in tgt_cf_entries:
+                tgt_cf_by_cfg.setdefault(cn, []).extend(read_xcconfig_chain(rpath, elbl))
+            tgt_configs = set(known_configs) | set(tgt_cfgs.keys())
+            for cn, _, _ in tgt_cf_entries:
+                if cn != "*":
+                    tgt_configs.add(cn)
+            for cfg_name in sorted(tgt_configs or {"default"}):
+                ordered: list[tuple[str, str, str, int, bool]] = []
+                ordered.extend(project_layer(cfg_name))
+                ordered.extend(tgt_cf_by_cfg.get("*", []))
+                ordered.extend(tgt_cf_by_cfg.get(cfg_name, []))
+                ordered.extend(tgt_base)
+                ordered.extend(tgt_cfgs.get(cfg_name, []))
+                evaluate_scope(ordered, f"{tname}/{cfg_name}")
 
 
 SWIFTPM_TARGET_CTORS = {
@@ -1341,8 +1467,9 @@ SWIFTPM_PRODUCT_CTORS = {"library", "executable", "plugin"}
 def inspect_package_swift(
     root_dir: str, use_swiftpm: bool = True
 ) -> tuple[list[str], list[tuple[str, str]]]:
-    """Inspect Package.swift via `swift package describe --type json` when available, with strict
-    static-manifest fallback when `swift` CLI is absent.
+    """Inspect Package.swift via `swift package dump-package` (full manifest metadata including
+    linker/compiler settings) and `swift package describe --type json` (resolved source file
+    membership), with a strict static-manifest fallback when `swift` CLI is absent.
     Returns (errors, list of (target_name, abs_source_path))."""
     package_swift_path = os.path.join(root_dir, "Package.swift")
     if not os.path.isfile(package_swift_path):
@@ -1352,42 +1479,68 @@ def inspect_package_swift(
     target_paths: list[tuple[str, str]] = []
 
     if use_swiftpm and shutil.which("swift"):
-        proc = subprocess.run(
+        def walk_pkg(obj: object, label: str, seen_msgs: set[str]) -> None:
+            if isinstance(obj, dict):
+                for k, v in obj.items():
+                    walk_pkg(v, f"{label}.{k}" if label else str(k), seen_msgs)
+            elif isinstance(obj, list):
+                for idx, item in enumerate(obj):
+                    walk_pkg(item, f"{label}[{idx}]", seen_msgs)
+            elif isinstance(obj, str) and "macbridge" in obj.lower():
+                msg = f"Package.swift ({label}): retired Mac Bridge value '{obj}' cannot be declared (ADR-0013)."
+                if msg not in seen_msgs:
+                    seen_msgs.add(msg)
+                    issues.append(msg)
+
+        seen_pkg_msgs: set[str] = set()
+
+        # 1. `dump-package` exposes full target settings (linkerSettings, swiftSettings, resources, etc.).
+        dump_proc = subprocess.run(
+            ["swift", "package", "dump-package"],
+            cwd=root_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if dump_proc.returncode != 0:
+            issues.append(
+                f"Package.swift: `swift package dump-package` failed: "
+                f"{dump_proc.stderr.strip() or dump_proc.stdout.strip()}"
+            )
+            return issues, target_paths
+        try:
+            dumped = json.loads(dump_proc.stdout)
+        except json.JSONDecodeError as exc:
+            issues.append(f"Package.swift: failed to parse `swift package dump-package` JSON: {exc}")
+            return issues, target_paths
+        if isinstance(dumped, dict):
+            walk_pkg(dumped, "dump", seen_pkg_msgs)
+
+        # 2. `describe --type json` exposes authoritative resolved target paths and source file membership.
+        desc_proc = subprocess.run(
             ["swift", "package", "describe", "--type", "json"],
             cwd=root_dir,
             capture_output=True,
             text=True,
             check=False,
         )
-        if proc.returncode != 0:
+        if desc_proc.returncode != 0:
             issues.append(
                 f"Package.swift: `swift package describe --type json` failed: "
-                f"{proc.stderr.strip() or proc.stdout.strip()}"
+                f"{desc_proc.stderr.strip() or desc_proc.stdout.strip()}"
             )
             return issues, target_paths
         try:
-            manifest = json.loads(proc.stdout)
+            manifest = json.loads(desc_proc.stdout)
         except json.JSONDecodeError as exc:
             issues.append(
                 f"Package.swift: failed to parse `swift package describe --type json` JSON: {exc}"
             )
             return issues, target_paths
 
-        def walk_pkg(obj: object, label: str) -> None:
-            if isinstance(obj, dict):
-                for k, v in obj.items():
-                    walk_pkg(v, f"{label}.{k}" if label else str(k))
-            elif isinstance(obj, list):
-                for idx, item in enumerate(obj):
-                    walk_pkg(item, f"{label}[{idx}]")
-            elif isinstance(obj, str) and "macbridge" in obj.lower():
-                issues.append(
-                    f"Package.swift ({label}): retired Mac Bridge value '{obj}' cannot be declared (ADR-0013)."
-                )
-
         if isinstance(manifest, dict):
             for key in ("name", "manifest_display_name", "products", "targets", "dependencies"):
-                walk_pkg(manifest.get(key), key)
+                walk_pkg(manifest.get(key), key, seen_pkg_msgs)
             for target in manifest.get("targets") or []:
                 if not isinstance(target, dict):
                     continue
@@ -1409,7 +1562,8 @@ def inspect_package_swift(
 
     # Strict static-manifest fallback when swift CLI is unavailable:
     # accepts only static string literals for Package/product/target names and paths,
-    # fails closed on dynamic expressions or exclude/sources filters, and resolves target source roots.
+    # normalizes backtick-escaped identifiers, fails closed on dynamic expressions or
+    # exclude/sources filters, and resolves target source roots (including test targets).
     with open(package_swift_path, "r", encoding="utf-8") as fh:
         pkg_content = fh.read()
     pkg_strings: list[tuple[str, int]] = []
@@ -1449,7 +1603,7 @@ def inspect_package_swift(
                 and idx + 1 < tok_count
                 and pkg_tokens[idx - 1][0] == "punct"
                 and pkg_tokens[idx - 1][1] == "]"
-                and pkg_tokens[idx + 1][0] == "ident"
+                and pkg_tokens[idx + 1][0] in {"ident", "backtick_ident"}
             )
             if not is_array_ident_concat:
                 issues.append(
@@ -1491,7 +1645,7 @@ def inspect_package_swift(
                 depth == 0
                 and cur_label is None
                 and not cur_tokens
-                and tk == "ident"
+                and tk in {"ident", "backtick_ident"}
                 and j + 1 < tok_count
                 and pkg_tokens[j + 1][0] == "punct"
                 and pkg_tokens[j + 1][1] == ":"
@@ -1504,7 +1658,7 @@ def inspect_package_swift(
         return args_map, tok_count - 1
 
     for idx, (kind, text, lineno) in enumerate(pkg_tokens):
-        if kind != "ident" or idx + 1 >= tok_count:
+        if kind not in {"ident", "backtick_ident"} or idx + 1 >= tok_count:
             continue
         if pkg_tokens[idx + 1][0] != "punct" or pkg_tokens[idx + 1][1] != "(":
             continue
@@ -1549,15 +1703,13 @@ def inspect_package_swift(
             if os.path.exists(resolved_dir):
                 target_paths.append((tname, resolved_dir))
         elif tname:
-            default_candidates = (
-                [os.path.join(root_dir, "Tests", tname)]
+            default_bases = (
+                ("Tests", "Sources", "Source", "src", "srcs")
                 if text == "testTarget"
-                else [
-                    os.path.join(root_dir, base, tname)
-                    for base in ("Sources", "Source", "src", "srcs")
-                ]
+                else ("Sources", "Source", "src", "srcs")
             )
-            for cand in default_candidates:
+            for base in default_bases:
+                cand = os.path.join(root_dir, base, tname)
                 if os.path.exists(cand):
                     target_paths.append((tname, os.path.normpath(cand)))
                     break
@@ -3054,6 +3206,94 @@ let divisionRatio = 100 / 2 + 50 / 5
             errs_fix, _ = check_repository(fix_td, check_git_tracked=False, use_swiftpm=mode_pm)
             assert any("FixtureSources/Neutral.swift" in e and "MacBridgeTransport" in e for e in errs_fix), (
                 f"missed FixtureSources/Neutral.swift MacBridgeTransport (swiftpm={mode_pm}): {errs_fix}"
+            )
+
+        # 6e: SwiftPM linkerSettings (dump-package), backticked `.target` + testTarget under Sources/
+        # (no-Swift fallback), and Xcode precedence (target settings.base overrides target xcconfig).
+        link_td = os.path.join(td, "SwiftPMLinkerSettings")
+        os.makedirs(os.path.join(link_td, "Sources", "Neutral"))
+        with open(os.path.join(link_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(link_td, "Sources", "Neutral", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct Model {}\n")
+        with open(os.path.join(link_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                "let package = Package(\n"
+                '    name: "LinkPkg",\n'
+                '    targets: [.target(name: "Neutral", linkerSettings: [.linkedLibrary("MacBridge")])]\n'
+                ")\n"
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_link, _ = check_repository(link_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Package.swift" in e and "MacBridge" in e for e in errs_link), (
+                f"missed linkerSettings linkedLibrary MacBridge (swiftpm={mode_pm}): {errs_link}"
+            )
+
+        bt_td = os.path.join(td, "SwiftPMBacktickAndTestSources")
+        os.makedirs(os.path.join(bt_td, "FixtureSources"))
+        os.makedirs(os.path.join(bt_td, "Sources", "NeutralTests"))
+        with open(os.path.join(bt_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(bt_td, "FixtureSources", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(bt_td, "Sources", "NeutralTests", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeService {}\n")
+        with open(os.path.join(bt_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                "let package = Package(\n"
+                '    name: "BtPkg",\n'
+                "    targets: [\n"
+                '        .`target`(name: "Neutral", path: "FixtureSources"),\n'
+                '        .testTarget(name: "NeutralTests", dependencies: ["Neutral"]),\n'
+                "    ]\n"
+                ")\n"
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_bt, _ = check_repository(bt_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("FixtureSources/Model.swift" in e and "MacBridgeTransport" in e for e in errs_bt), (
+                f"missed backticked .`target` FixtureSources/Model.swift (swiftpm={mode_pm}): {errs_bt}"
+            )
+            assert any("Sources/NeutralTests/Model.swift" in e and "MacBridgeService" in e for e in errs_bt), (
+                f"missed testTarget under Sources/NeutralTests/Model.swift (swiftpm={mode_pm}): {errs_bt}"
+            )
+
+        prec_td = os.path.join(td, "XCConfigPrecedence")
+        os.makedirs(os.path.join(prec_td, "Sources"))
+        with open(os.path.join(prec_td, "Sources", "App.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct CleanApp {}\n")
+        with open(os.path.join(prec_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(prec_td, "Release.xcconfig"), "w", encoding="utf-8") as fh:
+            fh.write("PREFIX = BioCoachOther\nPRODUCT_NAME = $(PREFIX)Bridge\n")
+        with open(os.path.join(prec_td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: PrecApp\n"
+                "targets:\n"
+                "  Neutral:\n"
+                "    type: application\n"
+                "    platform: macOS\n"
+                "    configFiles:\n"
+                "      Release: Release.xcconfig\n"
+                "    settings:\n"
+                "      base:\n"
+                "        PREFIX: BioCoachMac\n"
+                "    sources:\n"
+                "      - path: Sources\n"
+            )
+        for mode_xg in (False, True):
+            if mode_xg and not shutil.which("xcodegen"):
+                continue
+            errs_prec, _ = check_repository(prec_td, check_git_tracked=False, use_xcodegen=mode_xg)
+            assert any("PRODUCT_NAME = BioCoachMacBridge" in e for e in errs_prec), (
+                f"missed Xcode precedence override target settings > xcconfig (xcodegen={mode_xg}): {errs_prec}"
             )
 
     print("Architecture linter self-tests passed (6/6 suites).")

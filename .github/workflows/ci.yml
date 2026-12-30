@@ -121,6 +121,8 @@ jobs:
         run: ./scripts/mutation-test.sh --min-score 80 --max-mutants 24
 
       - name: Verify XcodeGen project generation & iOS Simulator build
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
         run: |
           ./scripts/gen-xcode.sh
           xcodebuild \

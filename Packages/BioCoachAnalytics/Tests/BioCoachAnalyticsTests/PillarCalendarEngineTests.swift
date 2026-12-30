@@ -68,6 +68,7 @@ struct PillarCalendarEngineTests {
         let month = PillarCalendarEngine.month(containing: ref, input: input)
         #expect(month.days.count == 28)
         #expect(month.fullSweepDays == 0)
+        #expect(month.pillarMetCounts[.physique] == 0)
         #expect(month.days.allSatisfy { $0.pillars.count == 5 })
         #expect(month.days[14].isToday)
         #expect(month.days[15].isFuture)

@@ -284,5 +284,24 @@ extension DailyMotivationSnapshotTests {
         )
         let snapshot = DailyMotivationSnapshot.build(input: input, goals: ProgressGoals())
         #expect(snapshot.hydrationBottles == 2.0)
+
+        let burnDay = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: reference, calendar: cal),
+            day: reference,
+            steps: 0,
+            activeEnergyKcal: 450
+        )
+        let burnSnapshot = DailyMotivationSnapshot.build(
+            input: HistoricalAnalytics3DEngine.Input(
+                workouts: [],
+                healthSnapshots: [burnDay],
+                wellnessSnapshot: WellnessRoutineSnapshot(),
+                measurements: MeasurementCheckInSnapshot(),
+                referenceDate: reference,
+                calendar: cal
+            ),
+            goals: ProgressGoals()
+        )
+        #expect(burnSnapshot.metric(id: "activeEnergy")?.band == .optimal)
     }
 }

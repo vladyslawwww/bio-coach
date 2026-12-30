@@ -314,4 +314,6 @@ func excludesExactStartOfTomorrowAndFormatsZeroChange() throws {
     #expect(!HistoricalAnalytics3DEngine.isInWindow(startOfTomorrow, cutoff: nil, input: input))
     #expect(ObservedComparison.changeDescription(0.0) == "0.0 higher")
     #expect(HistoricalAnalytics3DEngine.downsample([0, 1, 2, 3, 4], maxCount: 3) == [0, 2, 4])
+    let emptyTraining = HistoricalAnalytics3DEngine.buildReport(lens: .training, range: .week, input: input)
+    #expect(emptyTraining.summaryInsight == "No working sets match this muscle and time range.")
 }

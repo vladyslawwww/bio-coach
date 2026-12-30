@@ -376,3 +376,11 @@ private extension HealthKitQueryTests {
         ]
     }
 }
+
+@Test("HealthKit sample pages query one extra row to detect whether more data is available")
+func healthKitSamplePageLookahead() {
+    #expect(HealthKitCoachPagination.queryLimit(for: 1) == 2)
+    #expect(HealthKitCoachPagination.queryLimit(for: 100) == 101)
+    #expect(!HealthKitCoachPagination.hasMore(sampleCount: 100, limit: 100))
+    #expect(HealthKitCoachPagination.hasMore(sampleCount: 101, limit: 100))
+}

@@ -90,14 +90,14 @@
             let descriptor = HKSampleQueryDescriptor(
                 predicates: [HKSamplePredicate.sample(type: type, predicate: predicate)],
                 sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
-                limit: limit + 1
+                limit: HealthKitCoachPagination.queryLimit(for: limit)
             )
             let samples = try await descriptor.result(for: store)
             guard !samples.isEmpty else { return ([], false) }
             let unit = try await preferredUnit(for: type, in: store)
             return (
                 samples.prefix(limit).map { HealthKitCoachSample(sample: $0, unit: unit) },
-                samples.count > limit
+                HealthKitCoachPagination.hasMore(sampleCount: samples.count, limit: limit)
             )
         }
 
@@ -110,3 +110,13 @@
         }
     }
 #endif
+
+enum HealthKitCoachPagination {
+    static func queryLimit(for limit: Int) -> Int {
+        limit + 1
+    }
+
+    static func hasMore(sampleCount: Int, limit: Int) -> Bool {
+        sampleCount > limit
+    }
+}

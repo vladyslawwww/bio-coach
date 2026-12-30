@@ -276,7 +276,7 @@ extension PillarCalendarEngineTests {
         let snap = DailyHealthSnapshot(
             id: DailyHealthSnapshot.dayIdentifier(for: today, calendar: cal),
             day: today,
-            steps: 8500,
+            steps: 8000,
             activeEnergyKcal: 400
         )
         let input = HistoricalAnalytics3DEngine.Input(

@@ -28,6 +28,14 @@ extension CoachChatView {
                 modelMenu
                 effortMenu
                 Spacer(minLength: 0)
+                if composing {
+                    Button { composing = false } label: {
+                        Image(systemName: "keyboard.chevron.compact.down")
+                            .font(.title3)
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Hide keyboard")
+                }
                 if isActiveTurnThread {
                     Button {
                         store.activeRunTask?.cancel()
@@ -106,7 +114,7 @@ extension CoachChatView {
         .accessibilityValue(store.reasoningEffort.displayName)
     }
 
-    private var isActiveTurnThread: Bool {
+    var isActiveTurnThread: Bool {
         store.isThinking && store.activeTurnThreadID == store.activeThread?.id
     }
 
@@ -128,6 +136,7 @@ extension CoachChatView {
         let capturedDraft = draft
         let clearDraft = {
             if sentFromDraft, draftsByThread[threadID, default: ""] == capturedDraft {
+                composing = false
                 draftsByThread[threadID] = nil
             }
             photosByThread[threadID, default: []].removeAll { sentAttachmentIDs.contains($0.id) }

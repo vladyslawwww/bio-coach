@@ -38,19 +38,21 @@ struct CoachChatView: View {
                     .contentShape(Rectangle())
                     .simultaneousGesture(TapGesture().onEnded { composing = false })
                     .scrollDismissesKeyboard(.interactively)
-                if !stagedAttachments.isEmpty {
-                    stagedAttachmentsBar
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    if !stagedAttachments.isEmpty {
+                        stagedAttachmentsBar
+                    }
+                    composerBar
                 }
-                composerBar
+                .background(BioColor.canvasPrimary)
             }
             .bioCanvasBackground()
             .navigationTitle("Coach")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarVisibility(composing ? .hidden : .automatic, for: .tabBar)
             .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { composing = false }
-                }
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showThreads = true } label: {
                         Image(systemName: "sidebar.left")

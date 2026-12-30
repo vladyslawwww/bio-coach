@@ -36,6 +36,17 @@ struct PublicHostResolverTests {
             membershipName: "Membership One"
         )
         #expect(evidence.sourceURL == url)
+
+        let publicIPv4Reader = PublicMembershipDirectoryReader(
+            resolver: FixedHostResolver(addresses: ["8.64.1.1"]),
+            transport: FixedDirectoryTransport(url: url, body: body)
+        )
+        let ipv4Evidence = try await publicIPv4Reader.read(
+            directoryURL: url,
+            venueName: "Gym Alpha",
+            membershipName: "Membership One"
+        )
+        #expect(ipv4Evidence.sourceURL == url)
     }
 }
 

@@ -304,4 +304,28 @@ extension DailyMotivationSnapshotTests {
         )
         #expect(burnSnapshot.metric(id: "activeEnergy")?.band == .optimal)
     }
+
+    @Test("Active burn at exact 250 kcal boundary scores as steady")
+    func activeBurnSteadyBoundary() {
+        let cal = utcCalendar
+        let reference = Date(timeIntervalSince1970: 1_765_411_200)
+        let steadyBurn = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: reference, calendar: cal),
+            day: reference,
+            steps: 0,
+            activeEnergyKcal: 250
+        )
+        let steadySnapshot = DailyMotivationSnapshot.build(
+            input: HistoricalAnalytics3DEngine.Input(
+                workouts: [],
+                healthSnapshots: [steadyBurn],
+                wellnessSnapshot: WellnessRoutineSnapshot(),
+                measurements: MeasurementCheckInSnapshot(),
+                referenceDate: reference,
+                calendar: cal
+            ),
+            goals: ProgressGoals()
+        )
+        #expect(steadySnapshot.metric(id: "activeEnergy")?.band == .steady)
+    }
 }

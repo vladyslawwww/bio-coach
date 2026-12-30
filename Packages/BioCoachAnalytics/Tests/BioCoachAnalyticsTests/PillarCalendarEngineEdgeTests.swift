@@ -53,4 +53,67 @@ struct PillarCalendarEngineEdgeTests {
         #expect(day.detail(for: .physique)?.progress.isFinite == true)
         #expect(day.detail(for: .strength)?.status == .open)
     }
+
+    @Test("Half of daily step goal satisfies the steps consistency habit at the exact boundary")
+    func halfDailyStepGoalBoundary() throws {
+        let cal = Self.utcCalendar()
+        let dayDate = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 12, hour: 12)))
+        let halfStepSnap = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: dayDate, calendar: cal),
+            day: dayDate,
+            steps: 4000,
+            activeEnergyKcal: 200
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [halfStepSnap],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: dayDate,
+            calendar: cal
+        )
+        let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
+        #expect(day.habitHits["steps"] == true)
+    }
+
+    @Test("Training 3D bars normalize heights by dividing by the maximum working set count")
+    func trainingBarsNormalizeHeightsWithinUnitRange() throws {
+        let cal = Self.utcCalendar()
+        let now = Date(timeIntervalSince1970: 1_735_600_000)
+        let chestSet = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4,
+            muscleGroup: .chest
+        )
+        let backSet = try ExerciseSetLog(
+            exerciseName: "Barbell Row",
+            loadKg: 70,
+            reps: 10,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4,
+            muscleGroup: .upperBack
+        )
+        let session = WorkoutSession(
+            startedAt: now,
+            durationMinutes: 45,
+            sets: [chestSet, chestSet, chestSet, chestSet, backSet, backSet]
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [session],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: now,
+            calendar: cal
+        )
+        let report = HistoricalAnalytics3DEngine.buildReport(lens: .training, range: .week, input: input)
+        #expect(report.bars.count == 2)
+        #expect(report.bars.allSatisfy { $0.normalizedHeight > 0 && $0.normalizedHeight <= 1.0 })
+        #expect(report.bars.contains { abs($0.normalizedHeight - 0.5) < 0.001 })
+    }
 }

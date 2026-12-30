@@ -18,7 +18,7 @@ private struct WatchWorkoutSink: WatchSessionSinkProtocol {
 
 @main
 struct BioCoachIOSApp: App {
-    let launchScenario = AppLaunchScenario.current()
+    @UIApplicationDelegateAdaptor(AppleHealthAppDelegate.self) private var healthDelegate
     let watchReceiver = WatchConnectivityReceiver(
         receiver: WatchSessionIngestor(
             sink: WatchWorkoutSink(repository: TrainingSessionStore.localRepository)
@@ -28,23 +28,17 @@ struct BioCoachIOSApp: App {
     var body: some Scene {
         WindowGroup {
             MainTabsView(
-                scenario: launchScenario,
-                health: makeHealthStore()
+                scenario: healthDelegate.scenario,
+                health: healthDelegate.health,
+                measurements: healthDelegate.measurements,
+                refreshAppleHealth: { await healthDelegate.refreshAppleHealth() },
+                updateHealthObservation: { await healthDelegate.updateHealthObservation(enabled: $0) }
             )
             .task {
-                if launchScenario == nil {
+                if healthDelegate.scenario == nil {
                     watchReceiver.activate()
                 }
             }
         }
-    }
-
-    private func makeHealthStore() -> HealthStore {
-        #if DEBUG
-            if let launchScenario {
-                return HealthStore.makeForScenario(launchScenario)
-            }
-        #endif
-        return HealthStore.makeLive()
     }
 }

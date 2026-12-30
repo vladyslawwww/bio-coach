@@ -48,9 +48,4 @@ extension MainTabsView {
         )
         TodayWidgetSync.publish(snapshot)
     }
-
-    func syncWeighInsIfNeeded(active: Bool) async {
-        guard active else { return }
-        await measurements.syncWeighIns(from: health.dataSource, through: health.now())
-    }
 }

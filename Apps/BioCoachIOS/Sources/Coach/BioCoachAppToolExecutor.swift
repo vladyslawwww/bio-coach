@@ -5,30 +5,6 @@ import BioCoachPersistence
 import BioCoachSync
 import Foundation
 
-/// Shared FIFO lock serializing calendar and plan mutations across SwiftUI view updates.
-@MainActor
-final class PlanWriteQueue {
-    private var isActive = false
-    private var waiters: [CheckedContinuation<Void, Never>] = []
-
-    func run<T>(_ operation: @MainActor () async throws -> T) async throws -> T {
-        if isActive {
-            await withCheckedContinuation { continuation in
-                waiters.append(continuation)
-            }
-        }
-        isActive = true
-        defer {
-            if waiters.isEmpty {
-                isActive = false
-            } else {
-                waiters.removeFirst().resume()
-            }
-        }
-        return try await operation()
-    }
-}
-
 /// Live on-device tool executor connecting the BYOK AI harness to every Bio-Coach store and repository.
 @MainActor
 final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
@@ -49,6 +25,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let styleRepository: any TrainingStyleRepositoryProtocol
     let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     let planWriteQueue: PlanWriteQueue
+    weak var coachStore: CoachHarnessStore?
     let onDataChanged: @MainActor () -> Void
 
     nonisolated var toolDefinitions: [BYOKToolDefinition] {
@@ -70,10 +47,12 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol =
             EventKitCalendarDataSource(),
         planWriteQueue: PlanWriteQueue = PlanWriteQueue(),
+        coachStore: CoachHarnessStore? = nil,
         approve: @escaping @MainActor (String) async -> Bool = { _ in false },
         onDataChanged: @escaping @MainActor () -> Void
     ) {
         self.approve = approve
+        self.coachStore = coachStore
         self.trainingStore = trainingStore
         self.fitNotes = fitNotes
         self.health = health
@@ -90,8 +69,12 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     }
 
     func execute(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
-        let safe = call.name.hasPrefix("get_") || ["calculate", "analyze_training_progress"]
-            .contains(call.name)
+        let safe = call.name.hasPrefix("get_") || [
+            "calculate",
+            "analyze_training_progress",
+            "read_progress_photos",
+        ]
+        .contains(call.name)
         if reviewOnly, !safe {
             return errorOutcome(tool: call.name, message: "Automatic reviews are read-only.")
         }
@@ -113,21 +96,6 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         case "research_topic": await research(call)
         case "schedule_check_in": await scheduleCheckIn(call)
         default: await executeAppTool(call)
-        }
-    }
-
-    private func executeAppTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
-        switch call.name {
-        case "get_overview": await readOverview()
-        case "get_workouts": readWorkouts(args: call.arguments)
-        case "get_exercise_progress": readExerciseProgress(args: call.arguments)
-        case "analyze_training_progress": await readTrainingProgressAnalysis()
-        case "get_routines": readRoutines(args: call.arguments)
-        case "get_health": readHealth(args: call.arguments)
-        case "get_deep_analytics": readDeepAnalytics(args: call.arguments)
-        case "get_schedule": await readSchedule()
-        case "get_calendar_conflicts": await readCalendarConflicts()
-        default: await executeWriteTool(call)
         }
     }
 

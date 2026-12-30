@@ -4,7 +4,7 @@ public import Foundation
 public protocol MeasurementCheckInStoring: Sendable {
     func snapshot() async throws -> MeasurementCheckInSnapshot
     func importBodyMass(_ samples: [BodyMassSample]) async throws -> Bool
-    func saveSchedule(_ schedule: MeasurementCheckInSchedule) async throws
+    func saveSchedule(_ schedule: MeasurementCheckInSchedule?) async throws
     func save(_ checkIn: MeasurementCheckIn) async throws
     func delete(id: UUID) async throws
     func select(_ readingID: UUID, for checkInID: UUID, kind: BodyMeasurementKind) async throws
@@ -64,7 +64,7 @@ public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
         return true
     }
 
-    public func saveSchedule(_ schedule: MeasurementCheckInSchedule) throws {
+    public func saveSchedule(_ schedule: MeasurementCheckInSchedule?) throws {
         let current = try read()
         try write(MeasurementCheckInSnapshot(
             schedule: schedule,

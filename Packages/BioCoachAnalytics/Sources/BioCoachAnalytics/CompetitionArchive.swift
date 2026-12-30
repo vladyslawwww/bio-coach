@@ -51,7 +51,7 @@ public struct CompetitionArchive: Sendable {
         let prefix = "a3d94123-"
         guard
             reference.hasPrefix(prefix),
-            let row = Int(reference.dropFirst(prefix.count)), row > 0,
+            let row = Int(reference.dropFirst(prefix.count)), row >= 1,
             entries.indices.contains(row - 1) else { return nil }
         return entries[row - 1]
     }

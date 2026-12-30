@@ -15,7 +15,7 @@ import Testing
     )
     let local = WorkoutSession(startedAt: start, durationMinutes: 40, sets: [workingSet])
     let importOfLocal = WorkoutSession(
-        startedAt: start + 60, durationMinutes: 42, sets: [], source: .appleHealth
+        startedAt: start + 120, durationMinutes: 45, sets: [], source: .appleHealth
     )
     let separate = WorkoutSession(
         startedAt: start + 7200, durationMinutes: 35, sets: [], source: .appleHealth

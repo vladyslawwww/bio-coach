@@ -31,8 +31,22 @@ final class HealthStore {
     var reviewedNutritionDayIDs: Set<String> = []
     var lockedNutritionTargets: [String: NutritionDailyTarget] = [:]
     var hasLoadedInitialData = false
+    @ObservationIgnored var initialLoadTask: Task<Void, Never>?
+
+    var canRefreshAppleHealth: Bool {
+        hasLoadedInitialData && authStatus.canQueryHealthData && sourceConnections.shouldFetchAppleHealth
+    }
+
     private var deletedManualBackup: DailyHealthSnapshot?
     var healthFetchGeneration = HealthSyncGeneration()
+    var appleHealthBackgroundDelivery: Bool? {
+        guard hasLoadedInitialData else { return nil }
+        if sourceConnections.isDisconnected(.appleHealth) {
+            return false
+        }
+        return authStatus.canQueryHealthData ? true : nil
+    }
+
     var removingHealthSources: Set<HealthSource> = []
 
     /// App-level source connection state. Disconnecting stops new sync; retained records are preserved.

@@ -14,6 +14,11 @@ struct MinimalHealthSettingsSheet: View {
             Form {
                 Section("Sources") {
                     appleHealthButton
+                    if health.canRefreshAppleHealth {
+                        Button("Allow more Apple Health data for Coach") {
+                            Task { await authorizeCoachHealth() }
+                        }
+                    }
                     calendarButton
                     calendarStatus
                     fitatuLink
@@ -70,9 +75,20 @@ struct MinimalHealthSettingsSheet: View {
             guard
                 health.authStatus.canQueryHealthData,
                 health.sourceConnections.shouldFetchAppleHealth else { return }
-            await measurements.syncWeighIns(from: health.dataSource, through: health.now())
+            await measurements.syncWeighIns(from: health.dataSource, through: health.now()) {
+                health.sourceConnections.shouldFetchAppleHealth
+            }
         } catch {
             health.bannerMessage = "Apple Health sync unavailable."
+        }
+    }
+
+    private func authorizeCoachHealth() async {
+        guard let source = health.dataSource as? AppleHealthKitDataSource else { return }
+        do {
+            try await source.requestCoachHealthAuthorization()
+        } catch {
+            health.bannerMessage = "Could not request more Apple Health data for Coach."
         }
     }
 

@@ -184,6 +184,12 @@ struct ExerciseProgressAnalyticsTests {
         #expect(thirdBadges.contains(.maxWeight))
     }
 
+    @Test("An unloaded first set does not establish a weight record")
+    func unloadedSetDoesNotEstablishPR() throws {
+        let set = try makePressSet(loadKg: 0, rir: 2)
+        #expect(ExerciseProgressAnalytics.prBadges(for: set, in: []).isEmpty)
+    }
+
     private func makePressSet(loadKg: Double, rir: Int) throws -> ExerciseSetLog {
         try ExerciseSetLog(
             exerciseName: "Incline Dumbbell Press",

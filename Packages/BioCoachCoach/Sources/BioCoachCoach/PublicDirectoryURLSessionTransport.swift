@@ -4,7 +4,15 @@ public import Foundation
 #endif
 
 public struct URLSessionPublicDirectoryTransport: PublicDirectoryHTTPTransport {
-    public init() {}
+    private let protocolClasses: [AnyClass]?
+
+    public init() {
+        protocolClasses = nil
+    }
+
+    init(protocolClasses: [AnyClass]) {
+        self.protocolClasses = protocolClasses
+    }
 
     public func readPublicContent(
         from url: URL,
@@ -12,7 +20,7 @@ public struct URLSessionPublicDirectoryTransport: PublicDirectoryHTTPTransport {
     ) async throws -> PublicDirectoryHTTPResponse {
         try await withCheckedThrowingContinuation { continuation in
             let request = BoundedDirectoryRequest(maximumBytes: maximumBytes, continuation: continuation)
-            request.start(url: url)
+            request.start(url: url, protocolClasses: protocolClasses)
         }
     }
 }
@@ -33,8 +41,11 @@ private final class BoundedDirectoryRequest: NSObject, URLSessionDataDelegate, U
         self.continuation = continuation
     }
 
-    func start(url: URL) {
+    func start(url: URL, protocolClasses: [AnyClass]?) {
         let configuration = URLSessionConfiguration.ephemeral
+        if let protocolClasses {
+            configuration.protocolClasses = protocolClasses
+        }
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never

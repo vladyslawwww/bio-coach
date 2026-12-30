@@ -186,6 +186,7 @@ struct PillarCalendarEngineTests {
             thresholds: relaxed
         )[0]
         #expect(relaxedDay.detail(for: .longevity)?.status == .met)
+        #expect(relaxedDay.detail(for: .longevity)?.progress == 1)
         #expect(relaxedDay.detail(for: .physique)?.status == .met)
     }
 
@@ -275,7 +276,7 @@ extension PillarCalendarEngineTests {
         let snap = DailyHealthSnapshot(
             id: DailyHealthSnapshot.dayIdentifier(for: today, calendar: cal),
             day: today,
-            steps: 8500,
+            steps: 8000,
             activeEnergyKcal: 400
         )
         let input = HistoricalAnalytics3DEngine.Input(

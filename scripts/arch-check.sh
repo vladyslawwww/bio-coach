@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Custom deterministic monorepo architecture, cycle-detection, and anti-shortcut linter.
 # Enforces monorepo.json boundaries, DFS acyclic dependency graph, purity, test presence,
-# and ADR-0012 iOS boundaries via a Swift lexical scanner.
+# and ADR-0012 / ADR-0013 boundaries via a Swift lexical scanner.
 # Usage:
 #   ./scripts/arch-check.sh            (verify repository architecture)
 #   ./scripts/arch-check.sh --verify   (run deterministic self-tests)
@@ -162,9 +162,12 @@ def is_swift_operator_char(c: str) -> bool:
     return is_swift_operator_head(c)
 
 
-def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
+def tokenize_swift(
+    source: str, string_literals: list[tuple[str, int]] | None = None
+) -> list[tuple[str, str, int]]:
     """Lex Swift source into (kind, text, lineno), skipping comments and string text
-    while still lexing expressions inside string interpolations."""
+    while still lexing expressions inside string interpolations. When `string_literals`
+    is provided, appends decoded (literal_text, start_lineno) pairs."""
     tokens: list[tuple[str, str, int]] = []
     n = len(source)
     i = 1 if source.startswith("\ufeff") else 0
@@ -172,11 +175,15 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
 
     def consume_string(hashes: int, multiline: bool) -> None:
         nonlocal i, lineno
+        start_line = lineno
+        parts: list[str] | None = [] if string_literals is not None else None
         close_delim = ('"""' if multiline else '"') + ("#" * hashes)
         esc_prefix = "\\" + ("#" * hashes)
         while i < n:
             if source.startswith(close_delim, i):
                 i += len(close_delim)
+                if parts is not None and string_literals is not None:
+                    string_literals.append(("".join(parts), start_line))
                 return
             if source.startswith(esc_prefix, i):
                 after_esc = i + len(esc_prefix)
@@ -188,14 +195,33 @@ def tokenize_swift(source: str) -> list[tuple[str, str, int]]:
                 # Escaped character inside string literal
                 i = after_esc
                 if i < n:
+                    if source[i] == "u" and i + 1 < n and source[i + 1] == "{":
+                        close_brace = source.find("}", i + 2)
+                        if close_brace != -1 and parts is not None:
+                            hex_digits = source[i + 2 : close_brace]
+                            if 1 <= len(hex_digits) <= 8 and all(
+                                c in "0123456789abcdefABCDEF" for c in hex_digits
+                            ):
+                                try:
+                                    parts.append(chr(int(hex_digits, 16)))
+                                    i = close_brace + 1
+                                    continue
+                                except ValueError:
+                                    pass
                     if source[i] == "\n" or (source[i] == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
                         lineno += 1
+                    elif parts is not None:
+                        parts.append(source[i])
                     i += 1
                 continue
             ch = source[i]
             if ch == "\n" or (ch == "\r" and (i + 1 >= n or source[i + 1] != "\n")):
                 lineno += 1
+            if parts is not None:
+                parts.append(ch)
             i += 1
+        if parts is not None and string_literals is not None:
+            string_literals.append(("".join(parts), start_line))
 
     def consume_extended_regex(hashes: int) -> None:
         nonlocal i, lineno
@@ -1128,6 +1154,20 @@ def is_switch_case_colon(tokens: list[tuple[str, str, int]], colon_idx: int) -> 
     return False
 
 
+def check_mac_bridge_tokens(
+    rel_file: str, module_name: str, tokens: list[tuple[str, str, int]]
+) -> list[str]:
+    """Check tokenized Swift file for retired MacBridge references (ADR-0012 / ADR-0013)."""
+    issues: list[str] = []
+    for kind, text, lineno in tokens:
+        if kind in {"ident", "backtick_ident"} and "macbridge" in text.lower():
+            issues.append(
+                f"{rel_file}:{lineno}: {module_name} cannot reference retired MacBridge symbol '{text}' "
+                "(ADR-0012 and ADR-0013 require BYOK-only AI runtime)."
+            )
+    return issues
+
+
 def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) -> list[str]:
     """Check tokenized Swift file for retired pre-ADR-0012 views and non-BYOK MacBridge references."""
     issues: list[str] = []
@@ -1188,11 +1228,7 @@ def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) 
                         f"{rel_file}:{nxt_line}: retired pre-ADR-0012 view type '{nxt_text}' "
                         "cannot be reintroduced in BioCoachIOS (use FitNotes/BYOK surfaces and sync specs/feature-map.json)."
                     )
-        if kind in {"ident", "backtick_ident"} and text.startswith("MacBridge"):
-            issues.append(
-                f"{rel_file}:{lineno}: BioCoachIOS cannot reference non-BYOK runtime symbol '{text}' "
-                "(ADR-0012 requires BYOK-only AI runtime in iOS)."
-            )
+    issues.extend(check_mac_bridge_tokens(rel_file, "BioCoachIOS", tokens))
     return issues
 
 
@@ -1226,13 +1262,25 @@ def check_repository(
     modules: dict[str, dict] = manifest.get("modules", {})
 
     declared_paths = {m["path"] for m in modules.values()}
+    for name, cfg in modules.items():
+        if "macbridge" in name.lower() or "macbridge" in cfg.get("path", "").lower():
+            fail(
+                f"Retired Mac Bridge module '{name}' ({cfg.get('path', '')}) cannot be declared in monorepo.json (ADR-0013)."
+            )
+
     for container in ("Packages", "Apps"):
         abs_root = os.path.join(root_dir, container)
         if not os.path.isdir(abs_root):
             continue
         for entry in sorted(os.listdir(abs_root)):
             rel = f"{container}/{entry}"
-            if os.path.isdir(os.path.join(root_dir, rel)) and rel not in declared_paths:
+            if not os.path.isdir(os.path.join(root_dir, rel)):
+                continue
+            if "macbridge" in entry.lower():
+                fail(
+                    f"Retired Mac Bridge directory '{rel}' cannot be reintroduced (ADR-0013)."
+                )
+            if rel not in declared_paths:
                 fail(f"Undeclared monorepo module directory '{rel}'. Register it in monorepo.json.")
 
     # 3. Verify layer rank monotonicity and ZERO circular dependencies (DFS 3-color cycle detector).
@@ -1295,6 +1343,34 @@ def check_repository(
     except RuntimeError as exc:
         fail(str(exc))
         target_sources = {}
+
+    for tname, src_entries in target_sources.items():
+        if "macbridge" in tname.lower():
+            fail(
+                f"Retired Mac Bridge target '{tname}' cannot be declared in project.yml (ADR-0013)."
+            )
+        for src_path, _ in src_entries:
+            if "macbridge" in src_path.lower():
+                fail(
+                    f"Retired Mac Bridge source path '{src_path}' under target '{tname}' cannot be declared in project.yml (ADR-0013)."
+                )
+
+    package_swift_path = os.path.join(root_dir, "Package.swift")
+    if os.path.isfile(package_swift_path):
+        with open(package_swift_path, "r", encoding="utf-8") as fh:
+            pkg_content = fh.read()
+        pkg_strings: list[tuple[str, int]] = []
+        pkg_tokens = tokenize_swift(pkg_content, string_literals=pkg_strings)
+        for kind, text, lineno in pkg_tokens:
+            if kind in {"ident", "backtick_ident"} and "macbridge" in text.lower():
+                fail(
+                    f"Package.swift:{lineno}: retired Mac Bridge symbol '{text}' cannot be declared in Package.swift (ADR-0013)."
+                )
+        for literal, lineno in pkg_strings:
+            if "macbridge" in literal.lower():
+                fail(
+                    f"Package.swift:{lineno}: retired Mac Bridge string '{literal}' cannot be declared in Package.swift (ADR-0013)."
+                )
 
     def module_swift_files(mod_name: str, cfg: dict) -> list[str]:
         extra_targets = [mod_name]
@@ -1394,6 +1470,8 @@ def check_repository(
 
             if name == "BioCoachIOS":
                 errors.extend(check_ios_adr0012_tokens(rel_file, tokens))
+            else:
+                errors.extend(check_mac_bridge_tokens(rel_file, name, tokens))
 
             if cfg.get("deterministicSourcesOnly"):
                 if re.search(r"\b(Date\(\)|UUID\(\))", content):
@@ -1402,14 +1480,23 @@ def check_repository(
                         "(pass explicit dates/IDs instead of calling Date() or UUID())."
                     )
 
-        if cfg.get("requiresUnitTests"):
-            tests_dir = os.path.join(root_dir, cfg["path"], "Tests")
-            test_files = []
-            if os.path.isdir(tests_dir):
-                for _, _, fs in os.walk(tests_dir):
-                    test_files.extend(f for f in fs if f.endswith("Tests.swift"))
-            if not test_files:
-                fail(f"Module '{name}' is missing unit tests under {cfg['path']}/Tests/*Tests.swift.")
+        tests_dir = os.path.join(root_dir, cfg["path"], "Tests")
+        test_files = []
+        if os.path.isdir(tests_dir):
+            for walk_root, dirnames, fs in os.walk(tests_dir):
+                dirnames.sort()
+                for fname in sorted(fs):
+                    if not fname.endswith(".swift"):
+                        continue
+                    if fname.endswith("Tests.swift"):
+                        test_files.append(fname)
+                    fpath = os.path.join(walk_root, fname)
+                    rel_test = os.path.relpath(fpath, root_dir)
+                    with open(fpath, "r", encoding="utf-8") as fh:
+                        test_tokens = tokenize_swift(fh.read())
+                    errors.extend(check_mac_bridge_tokens(rel_test, name, test_tokens))
+        if cfg.get("requiresUnitTests") and not test_files:
+            fail(f"Module '{name}' is missing unit tests under {cfg['path']}/Tests/*Tests.swift.")
 
     # 5. Also run DFS cycle detection on actual observed Swift imports (belt-and-suspenders).
     obs_color = {node: WHITE for node in actual_edges}
@@ -2118,7 +2205,97 @@ let divisionRatio = 100 / 2 + 50 / 5
             f"YAML fallback must fail closed on defaultSourceDirectoryType: folder: {errs_folder_fb}"
         )
 
-    print("Architecture linter self-tests passed (5/5 suites).")
+    # 6. ADR-0013 repo-wide Mac Bridge retirement guards (monorepo.json, Apps/, project.yml, Package.swift, packages/tests).
+    with tempfile.TemporaryDirectory() as td:
+        os.makedirs(os.path.join(td, "Packages", "BioCoachCoach", "Sources", "BioCoachCoach"))
+        os.makedirs(os.path.join(td, "Packages", "BioCoachCoach", "Tests", "BioCoachCoachTests"))
+        os.makedirs(os.path.join(td, "Apps", "BioCoachMacBridge", "Sources"))
+        with open(os.path.join(td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "layers": [
+                        {"rank": 1, "name": "engine"},
+                        {"rank": 4, "name": "apps"},
+                    ],
+                    "modules": {
+                        "BioCoachCoach": {
+                            "path": "Packages/BioCoachCoach",
+                            "layer": "engine",
+                            "allowedInternalDeps": [],
+                            "allowedExternalImports": ["Foundation"],
+                            "requiresUnitTests": True,
+                        },
+                        "BioCoachMacBridge": {
+                            "path": "Apps/BioCoachMacBridge",
+                            "layer": "apps",
+                            "allowedInternalDeps": [],
+                            "allowedExternalImports": ["Foundation"],
+                            "requiresUnitTests": False,
+                        },
+                    },
+                },
+                fh,
+            )
+        with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "name: BioCoachTest\n"
+                "targets:\n"
+                "  BioCoachMacBridge:\n"
+                "    type: application\n"
+                "    platform: macOS\n"
+                "    sources:\n"
+                "      - path: Apps/BioCoachMacBridge/Sources\n"
+            )
+        with open(os.path.join(td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// BioCoachMacBridge comment should be ignored\n"
+                'let pkg = ".executableTarget(name: \\"BioCoach\\u{4D}acBridge\\")"\n'
+                'let plain = "BioCoachMacBridge"\n'
+            )
+        with open(
+            os.path.join(td, "Packages", "BioCoachCoach", "Sources", "BioCoachCoach", "Coach.swift"),
+            "w",
+            encoding="utf-8",
+        ) as fh:
+            fh.write("import Foundation\nstruct Coach { let bridge: BioCoachMacBridge? = nil }\n")
+        with open(
+            os.path.join(td, "Packages", "BioCoachCoach", "Tests", "BioCoachCoachTests", "CoachTests.swift"),
+            "w",
+            encoding="utf-8",
+        ) as fh:
+            fh.write("import Foundation\nlet stub: MacBridgeService? = nil\n")
+        with open(
+            os.path.join(td, "Apps", "BioCoachMacBridge", "Sources", "App.swift"),
+            "w",
+            encoding="utf-8",
+        ) as fh:
+            fh.write("import Foundation\nstruct BridgeApp {}\n")
+
+        for mode_xg in (False, True):
+            if mode_xg and not shutil.which("xcodegen"):
+                continue
+            errs_mb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=mode_xg)
+            assert any("monorepo.json" in e and "BioCoachMacBridge" in e for e in errs_mb), (
+                f"missing monorepo.json Mac Bridge error (xcodegen={mode_xg}): {errs_mb}"
+            )
+            assert any("Apps/BioCoachMacBridge" in e and "ADR-0013" in e for e in errs_mb), (
+                f"missing Apps/BioCoachMacBridge directory error (xcodegen={mode_xg}): {errs_mb}"
+            )
+            assert any("project.yml" in e and "BioCoachMacBridge" in e for e in errs_mb), (
+                f"missing project.yml Mac Bridge target error (xcodegen={mode_xg}): {errs_mb}"
+            )
+            pkg_errs = [e for e in errs_mb if e.startswith("Package.swift:")]
+            assert len(pkg_errs) == 2, (
+                f"expected 2 Package.swift Mac Bridge errors (unicode escape + plain, ignoring comment): {pkg_errs}"
+            )
+            assert any("Coach.swift" in e and "BioCoachMacBridge" in e for e in errs_mb), (
+                f"missing non-iOS Coach.swift MacBridge symbol error (xcodegen={mode_xg}): {errs_mb}"
+            )
+            assert any("CoachTests.swift" in e and "MacBridgeService" in e for e in errs_mb), (
+                f"missing CoachTests.swift MacBridge symbol error (xcodegen={mode_xg}): {errs_mb}"
+            )
+
+    print("Architecture linter self-tests passed (6/6 suites).")
 
 
 if cli_args == ["--verify"]:

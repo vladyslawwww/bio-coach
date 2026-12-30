@@ -1265,6 +1265,7 @@ def inspect_xcodegen_build_settings(
 
     # Also check referenced .xcconfig files (and their #include chains) for unresolvable selectors.
     xcconfig_inc_re = re.compile(r'^\s*#include(\??)\s+(?:"([^"]+)"|<([^>]+)>)\s*$')
+    xcconfig_lhs_sel_re = re.compile(r"^\s*[A-Za-z_][A-Za-z0-9_]*((?:\s*\[[^\]]*\])+)\s*=")
     seen_cfgs: set[str] = set()
 
     def scan_cfg_selectors(abs_cfg: str) -> None:
@@ -1275,24 +1276,32 @@ def inspect_xcodegen_build_settings(
         rel_cfg = os.path.relpath(norm, root_dir)
         cfg_dir = os.path.dirname(norm)
         with open(norm, "r", encoding="utf-8") as fh:
-            for lineno, raw_line in enumerate(fh, start=1):
-                cleaned = re.sub(r"(?<!:)//.*$", "", raw_line).strip()
-                if not cleaned:
-                    continue
-                m_inc = xcconfig_inc_re.match(cleaned)
-                if m_inc:
-                    inc_raw = (m_inc.group(2) or m_inc.group(3) or "").strip()
-                    if "$" not in inc_raw:
-                        c1 = os.path.normpath(os.path.join(cfg_dir, inc_raw))
-                        c2 = os.path.normpath(os.path.join(root_dir, inc_raw))
-                        scan_cfg_selectors(c1 if os.path.isfile(c1) else c2)
-                    continue
-                if "=" in cleaned:
-                    lhs = cleaned.split("=", 1)[0]
-                    for m_sel in re.finditer(r"\[([^\]]+)\]", lhs):
-                        bad = has_unresolvable_selector(m_sel.group(1))
-                        if bad:
-                            unresolvable_selectors.append(f"{rel_cfg}:{lineno}: selector '[{bad}]'")
+            raw_lines = fh.read().splitlines()
+        idx_l = 0
+        while idx_l < len(raw_lines):
+            lineno = idx_l + 1
+            buf = raw_lines[idx_l]
+            while buf.endswith("\\") and idx_l + 1 < len(raw_lines):
+                idx_l += 1
+                buf = buf[:-1] + raw_lines[idx_l]
+            idx_l += 1
+            cleaned = re.sub(r"(?<!:)//.*$", "", buf).strip()
+            if not cleaned:
+                continue
+            m_inc = xcconfig_inc_re.match(cleaned)
+            if m_inc:
+                inc_raw = (m_inc.group(2) or m_inc.group(3) or "").strip()
+                if "$" not in inc_raw:
+                    c1 = os.path.normpath(os.path.join(cfg_dir, inc_raw))
+                    c2 = os.path.normpath(os.path.join(root_dir, inc_raw))
+                    scan_cfg_selectors(c1 if os.path.isfile(c1) else c2)
+                continue
+            m_sel_lhs = xcconfig_lhs_sel_re.match(cleaned)
+            if m_sel_lhs:
+                for m_sel in re.finditer(r"\[([^\]]+)\]", m_sel_lhs.group(1)):
+                    bad = has_unresolvable_selector(m_sel.group(1))
+                    if bad:
+                        unresolvable_selectors.append(f"{rel_cfg}:{lineno}: selector '[{bad}]'")
 
     def walk_cf_paths(obj: object) -> None:
         if isinstance(obj, dict):
@@ -1372,7 +1381,7 @@ def inspect_xcodegen_build_settings(
                 if not sdks_for_tgt:
                     sdks_for_tgt = [None]
                 target_sdks.append((str(tname), sdks_for_tgt))
-                t_copy: dict[str, object] = {}
+                t_copy: dict[str, object] = {"scheme": {}}
                 for tk in ("type", "platform", "deploymentTarget", "settings"):
                     if tk in tcfg:
                         t_copy[tk] = tcfg[tk]
@@ -1425,6 +1434,7 @@ def inspect_xcodegen_build_settings(
 
         for tname, sdks_for_tgt in target_sdks:
             for cfg_name in sorted(all_configs):
+                catalyst_enabled = False
                 for sdk_name in sdks_for_tgt:
                     cmd = [
                         "xcodebuild",
@@ -1458,6 +1468,8 @@ def inspect_xcodegen_build_settings(
                         k_raw, v_raw = line.split(" = ", 1)
                         k_str = k_raw.strip()
                         v_str = v_raw.strip()
+                        if k_str == "SUPPORTS_MACCATALYST" and v_str.upper() in {"YES", "TRUE", "1"}:
+                            catalyst_enabled = True
                         v_scrub = v_str
                         for sp in scrub_paths:
                             v_scrub = v_scrub.replace(sp, "")
@@ -1469,6 +1481,49 @@ def inspect_xcodegen_build_settings(
                                     f"project.yml ({tname}/{cfg_name}/{sdk_label}): resolved build setting "
                                     f"'{k_str} = {v_str}' references retired Mac Bridge (ADR-0013)."
                                 )
+                if catalyst_enabled:
+                    cat_proc = subprocess.run(
+                        [
+                            "xcodebuild",
+                            "-project",
+                            xcodeproj_path,
+                            "-scheme",
+                            tname,
+                            "-configuration",
+                            cfg_name,
+                            "-destination",
+                            "generic/platform=macOS,variant=Mac Catalyst",
+                            "-showBuildSettings",
+                        ],
+                        cwd=tmp_dir,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    sdk_label = "maccatalyst"
+                    if cat_proc.returncode != 0:
+                        issues.append(
+                            f"project.yml ({tname}/{cfg_name}/{sdk_label}): xcodebuild -showBuildSettings failed: "
+                            f"{cat_proc.stderr.strip() or cat_proc.stdout.strip()}"
+                        )
+                    else:
+                        for line in cat_proc.stdout.splitlines():
+                            if " = " not in line:
+                                continue
+                            k_raw, v_raw = line.split(" = ", 1)
+                            k_str = k_raw.strip()
+                            v_str = v_raw.strip()
+                            v_scrub = v_str
+                            for sp in scrub_paths:
+                                v_scrub = v_scrub.replace(sp, "")
+                            if "macbridge" in k_str.lower() or "macbridge" in v_scrub.lower():
+                                dedup = (tname, cfg_name, sdk_label, k_str)
+                                if dedup not in reported:
+                                    reported.add(dedup)
+                                    issues.append(
+                                        f"project.yml ({tname}/{cfg_name}/{sdk_label}): resolved build setting "
+                                        f"'{k_str} = {v_str}' references retired Mac Bridge (ADR-0013)."
+                                    )
 
 
 SWIFTPM_TARGET_CTORS = {
@@ -1566,6 +1621,46 @@ def inspect_package_swift(
         if re.fullmatch(r"Package@swift-[^/]+\.swift", fname):
             issues.append(
                 f"{fname}: version-specific SwiftPM manifests cannot be fully verified by a single toolchain (ADR-0013)."
+            )
+
+    # Always run lexical token/literal checks and reject environment-dependent branches
+    # (`Context.environment` / `ProcessInfo`) in ALL modes so inactive manifest branches
+    # cannot hide retired Mac Bridge declarations when an env var is unset.
+    with open(package_swift_path, "r", encoding="utf-8") as fh:
+        pkg_content = fh.read()
+    pkg_strings: list[tuple[str, int]] = []
+    pkg_interps: list[int] = []
+    pkg_tokens = tokenize_swift(
+        pkg_content,
+        string_literals=pkg_strings,
+        interpolation_lines=pkg_interps,
+        emit_str_tokens=True,
+    )
+    tok_count = len(pkg_tokens)
+    for idx, (kind, text, lineno) in enumerate(pkg_tokens):
+        if kind in {"ident", "backtick_ident"} and "macbridge" in text.lower():
+            issues.append(
+                f"Package.swift:{lineno}: retired Mac Bridge symbol '{text}' cannot be declared in Package.swift (ADR-0013)."
+            )
+        if kind in {"ident", "backtick_ident"} and text == "ProcessInfo":
+            issues.append(
+                f"Package.swift:{lineno}: environment-dependent `ProcessInfo` in Package.swift cannot be fully verified across environments (ADR-0013)."
+            )
+        if (
+            kind in {"ident", "backtick_ident"}
+            and text == "Context"
+            and idx + 2 < tok_count
+            and pkg_tokens[idx + 1][:2] == ("punct", ".")
+            and pkg_tokens[idx + 2][0] in {"ident", "backtick_ident"}
+            and pkg_tokens[idx + 2][1] == "environment"
+        ):
+            issues.append(
+                f"Package.swift:{lineno}: environment-dependent `Context.environment` in Package.swift cannot be fully verified across environments (ADR-0013)."
+            )
+    for literal, lineno in pkg_strings:
+        if "macbridge" in literal.lower():
+            issues.append(
+                f"Package.swift:{lineno}: retired Mac Bridge string '{literal}' cannot be declared in Package.swift (ADR-0013)."
             )
 
     if use_swiftpm and shutil.which("swift"):
@@ -1675,33 +1770,11 @@ def inspect_package_swift(
         return issues, target_paths
 
     # Strict static-manifest fallback when swift CLI is unavailable:
-    with open(package_swift_path, "r", encoding="utf-8") as fh:
-        pkg_content = fh.read()
-    pkg_strings: list[tuple[str, int]] = []
-    pkg_interps: list[int] = []
-    pkg_tokens = tokenize_swift(
-        pkg_content,
-        string_literals=pkg_strings,
-        interpolation_lines=pkg_interps,
-        emit_str_tokens=True,
-    )
-    for kind, text, lineno in pkg_tokens:
-        if kind in {"ident", "backtick_ident"} and "macbridge" in text.lower():
-            issues.append(
-                f"Package.swift:{lineno}: retired Mac Bridge symbol '{text}' cannot be declared in Package.swift (ADR-0013)."
-            )
-    for literal, lineno in pkg_strings:
-        if "macbridge" in literal.lower():
-            issues.append(
-                f"Package.swift:{lineno}: retired Mac Bridge string '{literal}' cannot be declared in Package.swift (ADR-0013)."
-            )
-
     if pkg_interps:
         issues.append(
             f"Package.swift:{pkg_interps[0]}: string interpolation in Package.swift requires `swift` CLI to verify ADR-0013."
         )
 
-    tok_count = len(pkg_tokens)
     for idx, (kind, text, lineno) in enumerate(pkg_tokens):
         if kind == "ident" and text in {"func", "struct", "class", "enum", "extension", "var"}:
             issues.append(
@@ -1888,19 +1961,23 @@ def inspect_package_swift(
                 default_bases = ("Tests", "Sources", "Source", "src", "srcs")
             else:
                 default_bases = ("Sources", "Source", "src", "srcs")
+            # Match SwiftPM's predefined root selection order: check each base in priority order
+            # (both `<base>/<tname>` and flat `<base>`) so a higher-priority root like `Sources/`
+            # is never bypassed by a lower-priority directory like `Source/<tname>`.
+            existing_bases = [
+                os.path.join(root_dir, base)
+                for base in default_bases
+                if os.path.isdir(os.path.join(root_dir, base))
+            ]
             found_root: str | None = None
-            for base in default_bases:
-                cand = os.path.join(root_dir, base, tname)
-                if os.path.exists(cand):
-                    found_root = os.path.normpath(cand)
+            for base_dir in existing_bases:
+                named_cand = os.path.join(base_dir, tname)
+                if os.path.exists(named_cand):
+                    found_root = os.path.normpath(named_cand)
                     break
-            if found_root is None:
-                # Flat single-target SwiftPM layout (including nested and symlinked files like `Sources/Nested/Model.swift`).
-                for base in default_bases:
-                    base_dir = os.path.join(root_dir, base)
-                    if os.path.isdir(base_dir) and walk_swift_files_safe(base_dir):
-                        found_root = os.path.normpath(base_dir)
-                        break
+                if walk_swift_files_safe(base_dir):
+                    found_root = os.path.normpath(base_dir)
+                    break
             if found_root is not None:
                 target_paths.append((tname, found_root))
             else:
@@ -3755,6 +3832,101 @@ let divisionRatio = 100 / 2 + 50 / 5
             errs_arch, _ = check_repository(adv_td, check_git_tracked=False, use_xcodegen=True)
             assert any("arch=x86_64" in e and "xcodebuild -showBuildSettings" in e for e in errs_arch), (
                 f"must fail closed on unresolvable [arch=x86_64] selector: {errs_arch}"
+            )
+
+            # 6) [arch=x86_64] inside an #include-d xcconfig MUST also fail closed!
+            with open(os.path.join(adv_td, "Arch.xcconfig"), "w", encoding="utf-8") as fh:
+                fh.write("SWIFT_ACTIVE_COMPILATION_CONDITIONS[arch=x86_64] = MacBridgeTransport\n")
+            with open(os.path.join(adv_td, "Debug.xcconfig"), "w", encoding="utf-8") as fh:
+                fh.write('#include "Arch.xcconfig"\n')
+            with open(os.path.join(adv_td, "project.yml"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "name: AdvApp\n"
+                    "targets:\n"
+                    "  Neutral:\n"
+                    "    type: framework\n"
+                    "    platform: macOS\n"
+                    "    configFiles:\n"
+                    "      Debug: Debug.xcconfig\n"
+                    "    sources:\n"
+                    "      - path: Sources\n"
+                )
+            errs_inc_arch, _ = check_repository(adv_td, check_git_tracked=False, use_xcodegen=True)
+            assert any("Arch.xcconfig" in e and "arch=x86_64" in e for e in errs_inc_arch), (
+                f"missed [arch=x86_64] in included Arch.xcconfig: {errs_inc_arch}"
+            )
+
+            # 7) Mac Catalyst (SUPPORTS_MACCATALYST: YES) with [sdk=macosx*] MUST be caught!
+            with open(os.path.join(adv_td, "Debug.xcconfig"), "w", encoding="utf-8") as fh:
+                fh.write("SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=macosx*] = MacBridgeTransport\n")
+            with open(os.path.join(adv_td, "project.yml"), "w", encoding="utf-8") as fh:
+                fh.write(
+                    "name: AdvApp\n"
+                    "targets:\n"
+                    "  Neutral:\n"
+                    "    type: framework\n"
+                    "    platform: iOS\n"
+                    "    configFiles:\n"
+                    "      Debug: Debug.xcconfig\n"
+                    "    settings:\n"
+                    "      base:\n"
+                    "        SUPPORTS_MACCATALYST: YES\n"
+                    "    sources:\n"
+                    "      - path: Sources\n"
+                )
+            errs_cat, _ = check_repository(adv_td, check_git_tracked=False, use_xcodegen=True)
+            assert any("maccatalyst" in e and "MacBridgeTransport" in e for e in errs_cat), (
+                f"missed Mac Catalyst [sdk=macosx*] MacBridge flag: {errs_cat}"
+            )
+
+        # 6i: SwiftPM base-priority order (`Sources/Model.swift` beats `Source/Neutral/Model.swift`)
+        # and environment-dependent `Context.environment` branch in `Package.swift`.
+        prio_td = os.path.join(td, "SwiftPMRootPriority")
+        os.makedirs(os.path.join(prio_td, "Sources"))
+        os.makedirs(os.path.join(prio_td, "Source", "Neutral"))
+        with open(os.path.join(prio_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(prio_td, "Sources", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\nstruct MacBridgeTransport {}\n")
+        with open(os.path.join(prio_td, "Source", "Neutral", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct Clean {}\n")
+        with open(os.path.join(prio_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let package = Package(name: "PrioPkg", targets: [.target(name: "Neutral")])\n'
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_prio, _ = check_repository(prio_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Sources/Model.swift" in e and "MacBridgeTransport" in e for e in errs_prio), (
+                f"missed higher-priority Sources/Model.swift over Source/Neutral (swiftpm={mode_pm}): {errs_prio}"
+            )
+
+        env_td = os.path.join(td, "SwiftPMEnvBranch")
+        os.makedirs(os.path.join(env_td, "Sources", "Neutral"))
+        with open(os.path.join(env_td, "monorepo.json"), "w", encoding="utf-8") as fh:
+            json.dump({"layers": [], "modules": {}}, fh)
+        with open(os.path.join(env_td, "Sources", "Neutral", "Model.swift"), "w", encoding="utf-8") as fh:
+            fh.write("import Foundation\npublic struct Clean {}\n")
+        with open(os.path.join(env_td, "Package.swift"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "// swift-tools-version: 6.0\n"
+                "import PackageDescription\n"
+                'let links: [LinkerSetting] = Context.environment["BIOCOACH_REVIEW_BRANCH"] == "1"\n'
+                '    ? [.linkedLibrary("MacBridgeTransport")] : []\n'
+                'let package = Package(name: "EnvPkg", targets: [.target(name: "Neutral", linkerSettings: links)])\n'
+            )
+        for mode_pm in (False, True):
+            if mode_pm and not shutil.which("swift"):
+                continue
+            errs_env, _ = check_repository(env_td, check_git_tracked=False, use_swiftpm=mode_pm)
+            assert any("Context.environment" in e for e in errs_env), (
+                f"missed Context.environment branch in Package.swift (swiftpm={mode_pm}): {errs_env}"
+            )
+            assert any("MacBridgeTransport" in e for e in errs_env), (
+                f"missed MacBridgeTransport literal in inactive branch (swiftpm={mode_pm}): {errs_env}"
             )
 
         # 6h: Leading-space SwiftPM filename, symlinked source directory in no-Swift fallback,

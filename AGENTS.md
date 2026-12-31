@@ -2,7 +2,7 @@
 
 Bio-Coach is an open-source, local-first, native Apple ecosystem health and gym harness for busy, ADHD, and AuDHD brains. It pairs simple, FitNotes-speed training and health tracking with a BYOK-only AI chat harness that remembers history/progress, reads all data, and modifies everything in the app ([ADR-0012](docs/decisions/ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)).
 
-Read [SCOPE.md](SCOPE.md), [GLOSSARY.md](GLOSSARY.md), [docs/trust-pyramid.md](docs/trust-pyramid.md), [docs/testing-guide.md](docs/testing-guide.md), and [docs/design/audhd-ux-and-apple-hig.md](docs/design/audhd-ux-and-apple-hig.md).
+Read [scope](SCOPE.md), [glossary](GLOSSARY.md), [trust pyramid](docs/trust-pyramid.md), [testing guide](docs/testing-guide.md), and [design](docs/design/audhd-ux-and-apple-hig.md). UI skills: `bio-design-patterns`, `design-review`.
 
 ## Strict monorepo DAG ([monorepo.json](monorepo.json))
 

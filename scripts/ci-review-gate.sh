@@ -21,7 +21,14 @@ VERDICT_MODEL_RE = re.compile(
     r"^VERDICT:\s*(?:APPROVE|CHANGES_REQUESTED)\s*\([^)]*\bmodel:\s*([A-Za-z0-9_./-]+)",
     re.MULTILINE,
 )
+FRESH_CONTEXT_RE = re.compile(r"^Review-Context:[ \t]*fresh-subagent[ \t]*$", re.MULTILINE)
+UNAVAILABLE_RE = re.compile(r"^Unavailable-Providers:[ \t]*\S+", re.MULTILINE)
 AUTHOR_MODEL_RE = re.compile(r"^Agent-Model:\s*([A-Za-z0-9_./-]+)", re.MULTILINE)
+
+
+def is_declared_fallback(body: str) -> bool:
+    """ADR-0006: a fresh-context subagent may review when no other provider has capacity."""
+    return bool(FRESH_CONTEXT_RE.search(body) and UNAVAILABLE_RE.search(body))
 
 
 def parse_reviews(raw: str) -> list[dict]:
@@ -82,7 +89,7 @@ def check_self_review(author_model: str, head_sha: str, reviews: list[dict]) -> 
                 f"ERROR: VERDICT: APPROVE on head {head_sha[:7]} is missing reviewer model metadata.\n"
             )
             sys.exit(1)
-        if reviewer_model == author_model:
+        if reviewer_model == author_model and not is_declared_fallback(body):
             sys.stderr.write(
                 f"ERROR: Same-model self-review forbidden on head {head_sha[:7]} "
                 f"(author={author_model}, reviewer={reviewer_model}).\n"
@@ -112,7 +119,7 @@ def has_valid_cross_model_approval(author_model: str, head_sha: str, reviews: li
             continue
         if is_approve:
             reviewer_model = extract_reviewer_model(body)
-            if not reviewer_model or reviewer_model == author_model:
+            if not reviewer_model or (reviewer_model == author_model and not is_declared_fallback(body)):
                 rev_label = reviewer_model or "missing"
                 return False, (
                     f"VERDICT: APPROVE on head {head_sha[:7]} is same-model or unsigned "
@@ -194,10 +201,35 @@ def extract_unreleased(changelog_path: str, out_path: str) -> None:
         out.write(body + "\n" if body else "Value-first release notes pending in CHANGELOG.md.\n")
 
 
+def verify() -> None:
+    """Self-test: same-model approval passes only as a fully declared fallback."""
+    fresh = "Review-Context: fresh-subagent"
+    down = "Unavailable-Providers: codex (quota), antigravity (quota)"
+    cases = [
+        ("cross-model", ["Agent-Model: b"], True),
+        ("same model", ["Agent-Model: a"], False),
+        ("same model without provider list", ["Agent-Model: a", fresh], False),
+        ("same model with empty provider list", ["Agent-Model: a", fresh, "Unavailable-Providers:", "x"], False),
+        ("same model without fresh context", ["Agent-Model: a", down], False),
+        ("declared fallback", ["Agent-Model: a", fresh, down], True),
+        ("unsigned fallback", [fresh, down], False),
+    ]
+    for name, lines, expected in cases:
+        body = "\n".join(["VERDICT: APPROVE", *lines])
+        reviews = [{"commit_id": "h", "state": "COMMENTED", "body": body}]
+        approved, _ = has_valid_cross_model_approval("a", "h", reviews)
+        if approved != expected:
+            sys.stderr.write(f"ERROR: review gate case failed: {name}\n")
+            sys.exit(1)
+    print(f"Review gate verified ({len(cases)} cases).")
+
+
 mode = sys.argv[1] if len(sys.argv) > 1 else ""
 args = sys.argv[2:]
 
-if mode == "--check-self-review":
+if mode == "--verify":
+    verify()
+elif mode == "--check-self-review":
     if len(args) != 2:
         sys.stderr.write("Usage: ci-review-gate.sh --check-self-review <author_model> <head_sha>\n")
         sys.exit(2)

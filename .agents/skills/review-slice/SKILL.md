@@ -9,7 +9,7 @@ Human developers never inspect code or PRs ([ADR-0006](../../../docs/decisions/A
 
 ## Non-negotiable rules
 
-1. **Cross-model requirement:** You must run on a **different model family** from the implementer (e.g., Claude reviewing Gemini, Codex reviewing Claude, Gemini reviewing Codex). State your model family in the review verdict.
+1. **Cross-model requirement:** You must run on a **different model family** from the implementer (e.g., Claude reviewing Gemini, Codex reviewing Claude, Gemini reviewing Codex). State your model family in the review verdict. If no other provider has capacity, a fresh-context subagent on the same provider may review. Its verdict must include `Review-Context: fresh-subagent` and `Unavailable-Providers: <provider (reason), ...>`.
 2. **Zero trust in implementer claims:** NEVER trust the PR description, checked boxes, handoff comments, or markdown docs as proof. Treat every claim as unverified until you verify it in code and execution.
 3. **Inspect the raw artifacts directly:**
    - Read the linked GitHub Issue's numbered Acceptance Criteria (`AC-1`, `AC-2`, ...).

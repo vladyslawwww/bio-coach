@@ -30,6 +30,7 @@ run_silent_check "symbol-check" "$REPO_ROOT/scripts/symbol-check.sh"
 run_silent_check "feature-map" "$REPO_ROOT/scripts/verify-feature-map.sh"
 run_silent_check "docs-drift" "$REPO_ROOT/scripts/gen-docs.sh" --check
 run_silent_check "model-hierarchy" "$REPO_ROOT/scripts/model-router.sh" --verify
+run_silent_check "review-gate" "$REPO_ROOT/scripts/ci-review-gate.sh" --verify
 run_silent_check "release-version" "$REPO_ROOT/scripts/release-version.sh" --verify
 run_silent_check "license-dep-audit" "$REPO_ROOT/scripts/license-dep-audit.sh"
 run_silent_check "license-dep-verify" "$REPO_ROOT/scripts/license-dep-audit.sh" --verify

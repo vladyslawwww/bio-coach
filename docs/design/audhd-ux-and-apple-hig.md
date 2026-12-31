@@ -2,6 +2,8 @@
 
 Bio-Coach is built specifically for someone with **ADHD and AuDHD**: a mind that struggles with starting, finishing, and falling back to unhealthy high-dopamine stimulation, yet also has the hyperfocus drive to engineer an entire system for their own health.
 
+This page holds the principles. The `bio-design-patterns` skill in `.agents/skills/` turns them into screen recipes, flows, the visual signature and a sourced evidence table. `design-review` checks the result.
+
 ## 1. AuDHD / ADHD psychology principles (mandatory for every UI flow)
 
 1. **Zero-shame re-entry (beat abandonment):**
@@ -31,3 +33,12 @@ Always use standard Apple SwiftUI and platform components rather than custom web
 - **Color & Accessibility:** Semantic system colors (`.primary`, `.secondary`, `.tint`, `.background`, `Color(.systemGroupedBackground)`), automatic Light/Dark Mode, High Contrast, Reduce Motion (`@Environment(\.accessibilityReduceMotion)`), and VoiceOver labels plus `.accessibilityIdentifier` on every interactive element.
 - **System surfaces:** `ActivityKit` (Live Activities), `WidgetKit` (Home/Lock Screen widgets), and `AppIntents` (Siri/Shortcuts 1-tap logging).
 - **Mechanical guard:** `.swiftlint.yml` bans raw hardcoded `Color(red: ...)` in `Apps/` so semantic Apple system colors remain the default.
+
+## 3. Rules agents get wrong most often
+
+- **Every history chart states its takeaway in words**, above the chart, computed by a tested function.
+- **Nothing important is below 11 pt.** Layouts reflow at the largest accessibility sizes instead of shrinking or truncating.
+- **Liquid Glass is for navigation and floating controls.** Data sits on opaque surfaces.
+- **Haptics confirm a change or a selection**, not every tap.
+- **A failed load never looks like "no data"**, and missing data never looks like zero.
+- **Watch screens read in about two seconds.**

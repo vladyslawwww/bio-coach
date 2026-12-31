@@ -8,6 +8,7 @@ cd "$REPO_ROOT"
 
 python3 - "$REPO_ROOT" <<'PY'
 from __future__ import annotations
+import json
 import os
 import re
 import sys
@@ -15,12 +16,18 @@ import sys
 repo_root = sys.argv[1]
 errors: list[str] = []
 SKIP_DIRS = {".git", ".build", ".swiftpm", "DerivedData", "BioCoach.xcodeproj"}
+# Vendored skills stay byte-identical to upstream; scripts/vendored-skills.sh guards them instead.
+with open(".agents/vendored-skills.json", encoding="utf-8") as fh:
+    VENDORED = {os.path.normpath(f".agents/skills/{skill['name']}") for skill in json.load(fh)["skills"]}
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)")
 md_files: list[str] = []
 
 for root, dirs, files in os.walk(repo_root):
-    dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+    dirs[:] = [
+        d for d in dirs
+        if d not in SKIP_DIRS and os.path.relpath(os.path.join(root, d), repo_root) not in VENDORED
+    ]
     for fname in sorted(files):
         if fname.endswith(".md"):
             abs_path = os.path.join(root, fname)

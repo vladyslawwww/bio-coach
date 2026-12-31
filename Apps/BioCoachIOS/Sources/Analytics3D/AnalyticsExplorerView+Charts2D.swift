@@ -48,7 +48,7 @@ private struct MetricHistoryChart: View {
             if let takeaway = metric.takeaway {
                 Text(takeaway).font(.subheadline.weight(.medium))
             }
-            Text("Period average \(metric.formatted(metric.average))")
+            Text(metric.averageLabel)
                 .font(.caption).foregroundStyle(.secondary)
         }
         .monospacedDigit()

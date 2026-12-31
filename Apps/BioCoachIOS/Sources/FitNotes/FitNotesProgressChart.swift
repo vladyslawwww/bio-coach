@@ -53,7 +53,11 @@ struct FitNotesProgressChart: View {
     }
 
     private var takeaway: String? {
-        ChartTakeaway.sentence(values: records.map(metricValue), unit: "kg", noun: "session")
+        // Each set is saved as it is logged, so today's session may still grow.
+        let past = records.filter { !Calendar.current.isDateInToday($0.date) }
+        return past.isEmpty
+            ? ChartTakeaway.sentence(values: records.map(metricValue), unit: "kg", noun: "session")
+            : ChartTakeaway.sentence(values: past.map(metricValue), unit: "kg", noun: "past session")
     }
 
     private var chartDescriptor: BioChartDescriptor {

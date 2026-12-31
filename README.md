@@ -100,7 +100,8 @@ These are recordings of the real app in the iPhone Simulator with demo data. In 
 
 - Your records stay on your iPhone. There is no Spindle account or server.
 - Logging, charts and plans work offline and without an AI key.
-- Your key stays in the Keychain. Coach sends messages and the data categories you allow to the provider you chose.
+- Your key stays in the Keychain. When you use Coach, it sends your messages and the training, food and health data it needs to the AI provider you chose. Calendar titles, detailed Apple Health records and photos have their own switches.
+- Web research is off until you turn it on. It sends search words to Wikipedia, Europe PMC, Exa and Google.
 
 Spindle is a personal training and habit app. It does not diagnose or treat anything.
 

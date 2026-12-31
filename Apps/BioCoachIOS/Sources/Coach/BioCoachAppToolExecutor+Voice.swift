@@ -50,7 +50,7 @@ extension BioCoachAppToolExecutor {
             guard await approve("Download the \(pack.downloadSize) voice pack for \(names)?") else {
                 return errorOutcome(tool: call.name, message: "The download was declined. Do not retry.")
             }
-            guard await voice.startDownload(pack).value else {
+            guard await voice.downloadAndWait(pack) else {
                 return errorOutcome(tool: call.name, message: voice.errorMessage ?? "The download failed.")
             }
         } else if !install, isInstalled {

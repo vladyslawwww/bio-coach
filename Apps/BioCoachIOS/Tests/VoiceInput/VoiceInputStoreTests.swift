@@ -49,14 +49,19 @@ private final class FakeDownloader: VoicePackDownloading {
 
 @MainActor
 @Suite("Coach voice input")
-struct VoiceInputStoreTests {
+final class VoiceInputStoreTests {
+    private let suite = "voice-input-tests-\(UUID().uuidString)"
     private let recorder = FakeRecorder()
     private let downloader = FakeDownloader()
+
+    deinit {
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
 
     private func store(
         prepare: @escaping @Sendable (VoiceRequest) async throws -> Void = { _ in }
     ) throws -> VoiceInputStore {
-        let defaults = try #require(UserDefaults(suiteName: "voice-input-tests-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults(suiteName: suite))
         return VoiceInputStore(
             preferences: VoicePreferences(defaults: defaults),
             packs: VoicePackStore(
@@ -106,6 +111,64 @@ struct VoiceInputStoreTests {
         await store.work?.value
         #expect(recorder.starts == 0)
         #expect(store.errorMessage == nil)
+    }
+
+    @Test("A cancelled start does not disturb the one that replaced it")
+    func restart() async throws {
+        let gates = [Gate(), Gate()]
+        let calls = Mutex(0)
+        let store = try store { _ in
+            let call = calls.withLock { count in
+                defer { count += 1 }
+                return count
+            }
+            await gates[call].wait()
+        }
+        store.toggle(vocabulary: []) { _ in }
+        let cancelled = store.work
+        store.finish()
+        store.toggle(vocabulary: []) { _ in }
+        await cancelled?.value
+        #expect(store.phase == .starting)
+        gates[1].open()
+        await store.work?.value
+        #expect(isRecording(store))
+        #expect(recorder.starts == 1)
+    }
+
+    @Test("Downloading again right after a cancel starts over")
+    func restartDownload() async throws {
+        let store = try store()
+        let pack = try #require(VoiceLanguagePack.pack(covering: "pl"))
+        let cancelled = store.startDownload(pack)
+        store.cancelDownload(pack)
+        let replacement = store.startDownload(pack)
+        #expect(replacement != cancelled)
+        #expect(await !cancelled.value)
+        #expect(store.startDownload(pack) == replacement)
+        downloader.gate.open()
+        #expect(await !replacement.value)
+        #expect(downloader.requests.withLock { $0 } == 2)
+        #expect(store.downloadTasks.isEmpty)
+    }
+
+    @Test("Pausing Coach cancels only a download it started")
+    func pausedCaller() async throws {
+        let store = try store()
+        let pack = try #require(VoiceLanguagePack.pack(covering: "pl"))
+        let caller = Task { await store.downloadAndWait(pack) }
+        caller.cancel()
+        #expect(await !caller.value)
+        #expect(store.errorMessage == nil)
+
+        let download = store.startDownload(pack)
+        let joined = Task { await store.downloadAndWait(pack) }
+        joined.cancel()
+        await Task.yield()
+        #expect(!download.isCancelled)
+        downloader.gate.open()
+        #expect(await !joined.value)
+        #expect(!download.isCancelled)
     }
 
     @Test("A recognizer that is not ready fails before recording")

@@ -23,12 +23,29 @@ extension VoiceInputStore {
     /// Starts one download per pack; a repeated call joins the running one. True once installed.
     @discardableResult
     func startDownload(_ pack: VoiceLanguagePack) -> Task<Bool, Never> {
-        if let running = downloadTasks[pack.id] {
-            return running
+        let previous = downloadTasks[pack.id]
+        if let previous, !previous.isCancelled {
+            return previous
         }
-        let task = Task { await download(pack) }
+        let task = Task {
+            _ = await previous?.value
+            return await download(pack)
+        }
         downloadTasks[pack.id] = task
         return task
+    }
+
+    /// Waits for the pack. Cancelling the caller stops the download only if this call started it.
+    func downloadAndWait(_ pack: VoiceLanguagePack) async -> Bool {
+        let joined = downloadTasks[pack.id]
+        let task = startDownload(pack)
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            if task != joined {
+                task.cancel()
+            }
+        }
     }
 
     func cancelDownload(_ pack: VoiceLanguagePack) {
@@ -40,7 +57,10 @@ extension VoiceInputStore {
         downloads[pack.id] = 0
         defer {
             downloads[pack.id] = nil
-            downloadTasks[pack.id] = nil
+            // A cancelled download must not forget the one that replaced it.
+            if Task.isCancelled == downloadTasks[pack.id]?.isCancelled {
+                downloadTasks[pack.id] = nil
+            }
         }
         do {
             try await packs.install(pack) { [weak self] value in

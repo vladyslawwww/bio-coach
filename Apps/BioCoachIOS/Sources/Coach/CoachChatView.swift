@@ -75,11 +75,12 @@ struct CoachChatView: View {
             }
             .sheet(isPresented: $showSettings) { CoachSettingsSheet(store: store, voice: voice) }
             .sheet(isPresented: $showThreads) { CoachThreadsSheet(store: store) }
-            .onChange(of: showSettings || showThreads) { _, isCovered in
+            .onChange(of: showSettings || showThreads || store.pendingApproval != nil) { _, isCovered in
                 if isCovered {
                     voice.finish()
                 }
             }
+            .onChange(of: store.activeThread?.id) { _, _ in voice.finish() }
             .onAppear { store.chatVisible = true }
             .onDisappear {
                 store.chatVisible = false

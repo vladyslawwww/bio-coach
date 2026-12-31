@@ -47,6 +47,9 @@ struct CoachPublicSearchTests {
         #expect(PublicSearchQuery.prepare(" creatine 5 g trial 2024 \n", personalTerms: ["Sam"])
             == "creatine 5 g trial 2024")
         #expect(PublicSearchQuery.prepare("samsung watch HRV accuracy", personalTerms: ["Sam", " "]) != nil)
+        for query in ["creatine trials 2020-2024", "protein trials 2019 2024", "HRV 2019–2024 review"] {
+            #expect(PublicSearchQuery.prepare(query, personalTerms: []) == query)
+        }
         let longest = String(repeating: "a", count: PublicSearchQuery.maximumLength)
         #expect(PublicSearchQuery.prepare(longest, personalTerms: []) == longest)
         #expect(PublicSearchQuery.prepare(longest + "a", personalTerms: []) == nil)
@@ -55,6 +58,7 @@ struct CoachPublicSearchTests {
     @Test("Queries with personal details never leave the device", arguments: [
         "", "  ", "is SÁM lee deficient in iron", "whey for person@example.org",
         "clinic 555-0100-22", "record 12345678",
+        "call 555.010.0022", "(555) 010-0022", "+48 (22) 555 01 22", "call 555 010 1987",
     ])
     func personalQueriesAreBlocked(query: String) {
         #expect(PublicSearchQuery.prepare(query, personalTerms: ["Sam Lee"]) == nil)

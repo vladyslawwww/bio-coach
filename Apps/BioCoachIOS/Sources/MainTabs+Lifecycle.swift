@@ -1,13 +1,16 @@
+import BioCoachAnalytics
 import BioCoachDomain
 import SwiftUI
 
 extension MainTabsView {
-    private var routineReminderRefresh: RoutineReminderRefresh {
+    private func routineReminderRefresh(_ evaluation: DailyRoutineEvaluation) -> RoutineReminderRefresh {
         RoutineReminderRefresh(
             enabled: routineReminders,
             isActive: scenePhase == .active,
             config: dailyRoutine.archive.config,
-            measurements: measurements.snapshot
+            measurements: measurements.snapshot,
+            dayID: evaluation.dayID,
+            finishedSlots: evaluation.finishedSlots
         )
     }
 
@@ -16,17 +19,22 @@ extension MainTabsView {
         let isActive: Bool
         let config: DailyRoutineConfig
         let measurements: MeasurementCheckInSnapshot
+        let dayID: String
+        let finishedSlots: Set<RoutineSlot>
     }
 
     func withTabLifecycle(_ tabs: some View) -> some View {
         let shouldSync = scenePhase == .active && health.canRefreshAppleHealth
+        let evaluation = routineEvaluation
         return tabs
             .task { await loadTrainingAndHealth() }
-            .task(id: routineReminderRefresh) {
+            .task(id: evaluation) { await RoutineActivitySync.update(from: evaluation, now: health.now()) }
+            .task(id: routineReminderRefresh(evaluation)) {
                 guard scenario == nil, scenePhase == .active else { return }
                 await RoutineNotificationScheduler.sync(
                     config: dailyRoutine.archive.config,
                     measurements: measurements.snapshot,
+                    finishedSlots: evaluation.finishedSlots,
                     now: health.now(),
                     calendar: health.calendar
                 )

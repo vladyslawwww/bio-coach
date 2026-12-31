@@ -7,6 +7,7 @@ struct CoachOnboarding: ViewModifier {
     let wellness: WellnessRoutineStore
     let goals: ProgressGoalStore
     let routine: DailyRoutineStore
+    let coach: CoachHarnessStore
     let shouldStartAutomatically: Bool
     let onDeepDive: () -> Void
     @Binding var showsSetup: Bool
@@ -36,6 +37,7 @@ struct CoachOnboarding: ViewModifier {
                         wellness: wellness,
                         goals: goals,
                         routine: routine,
+                        coach: coach,
                         onDeepDive: {
                             showsSetup = false
                             onDeepDive()

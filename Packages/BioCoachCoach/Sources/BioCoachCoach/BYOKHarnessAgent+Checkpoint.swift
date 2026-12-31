@@ -55,7 +55,8 @@ extension BYOKHarnessAgent {
             var copy = self
             if containsPrivateResults {
                 copy.messages = []
-                copy.actions = []
+                // Changes stay listed so an interrupted reply can still show and undo them.
+                copy.actions = actions.filter(\.isMutation)
                 copy.pendingCalls = []
                 copy.reasoningSummary = nil
                 copy.reply = nil

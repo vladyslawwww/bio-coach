@@ -119,12 +119,11 @@ struct BYOKSessionTests {
         #expect(await executor.actions == ["log_set"])
     }
 
-    @Test("An agent question finishes the turn with structured options and does not execute a mutation")
+    @Test("An agent question finishes the turn with structured options")
     func questionTurn() async throws {
         let wire = """
         {"candidates":[{"content":{"parts":[{"functionCall":{"name":"ask_user",
-        "args":{"question":"Which day works?","options":["Monday","Tuesday"]}}},
-        {"functionCall":{"name":"log_set","args":{}}}]},"finishReason":"STOP"}]}
+        "args":{"question":"Which day works?","options":["Monday","Tuesday"]}}}]},"finishReason":"STOP"}]}
         """
         let executor = SessionTool()
         let reply = try await BYOKHarnessAgent(transport: SessionStream(steps: [[wire]]))

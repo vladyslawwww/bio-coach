@@ -18,13 +18,15 @@ extension BioCoachAppToolExecutor {
         else { return errorOutcome(tool: "edit_set", message: "Set not found") }
         do {
             let input = try buildEditInput(original: original, args: args, load: load, reps: reps)
-            guard try await trainingStore.coordinator.updateDirectSet(
+            guard let revised = try await trainingStore.coordinator.updateDirectSet(
                 sessionID: sID,
                 setID: setID,
                 input: input
-            ) != nil else { return errorOutcome(tool: "edit_set", message: "Set not found") }
+            ) else { return errorOutcome(tool: "edit_set", message: "Set not found") }
             onDataChanged()
-            let snap = CoachSetUndoSnapshot(session: session, set: original)
+            let snap = CoachSetUndoSnapshot(
+                session: session, set: original, expected: revised.sets.first { $0.id == setID }
+            )
             let loadText = load.formatted(.number.precision(.fractionLength(0 ... 2)))
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true)]),

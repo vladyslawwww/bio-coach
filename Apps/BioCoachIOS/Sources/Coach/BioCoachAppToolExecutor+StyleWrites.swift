@@ -70,7 +70,9 @@ extension BioCoachAppToolExecutor {
             return settingChange(
                 call,
                 title: "Saved training style",
-                undo: encodeUndoPayload(prefix: "restore_style", value: previous)
+                undo: encodeUndoPayload(
+                    prefix: "restore_style", value: GuardedUndo(expected: updated, previous: previous)
+                )
             )
         } catch {
             return errorOutcome(tool: "save_training_preferences", message: "Could not save training style")

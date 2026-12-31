@@ -5,15 +5,23 @@ import BioCoachPersistence
 import SwiftUI
 
 extension MainTabsView {
-    var dailyMotivation: DailyMotivationSnapshot {
-        .build(input: .init(
+    var analyticsInput: HistoricalAnalytics3DEngine.Input {
+        HistoricalAnalytics3DEngine.Input(
             workouts: trainingStore.state.history,
             healthSnapshots: health.snapshots,
             wellnessSnapshot: wellness.snapshot,
             measurements: measurements.snapshot,
             referenceDate: health.now(),
             calendar: health.calendar
-        ), goals: goals.current)
+        )
+    }
+
+    var dailyMotivation: DailyMotivationSnapshot {
+        .build(input: analyticsInput, goals: goals.current)
+    }
+
+    var routineEvaluation: DailyRoutineEvaluation {
+        DailyRoutineEvaluator.evaluate(archive: dailyRoutine.archive, input: analyticsInput)
     }
 
     func loadTrainingAndHealth() async {
@@ -46,15 +54,8 @@ extension MainTabsView {
             hasCheckIn: health.todaySnapshot?.mood != nil,
             hasWorkout: hasWorkout
         )
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: trainingStore.state.history,
-            healthSnapshots: health.snapshots,
-            wellnessSnapshot: wellness.snapshot,
-            measurements: measurements.snapshot,
-            referenceDate: now,
-            calendar: health.calendar
-        )
-        let routine = DailyRoutineEvaluator.evaluate(archive: dailyRoutine.archive, input: input)
+        let input = analyticsInput
+        let routine = routineEvaluation
         let pillars = PillarCalendarEngine.range(
             from: now, to: now, input: input, thresholds: dailyRoutine.archive.config.pillarThresholds
         ).first?.pillars.map(\.status.isMetOrProtected) ?? []

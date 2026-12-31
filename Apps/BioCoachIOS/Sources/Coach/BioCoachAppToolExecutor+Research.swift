@@ -11,52 +11,61 @@ extension BioCoachAppToolExecutor {
             )
         }
         let studies = call.arguments["studies"]?.boolValue == true
-        let fallback = studies ? "Europe PMC" : "English Wikipedia"
+        var query = ""
+        var contacted: [String] = []
         do {
             let name = try await IntakeDraftStore.local.load(profileID: "primary").answer(for: .preferredName)
             guard
-                let query = PublicSearchQuery.prepare(
+                let prepared = PublicSearchQuery.prepare(
                     call.arguments["query"]?.stringValue ?? "",
                     personalTerms: [name].compactMap(\.self)
                 )
             else {
                 return errorOutcome(
                     tool: call.name,
-                    message: "Search a public topic in up to 120 characters without personal details."
+                    message: "Search a public topic in up to 120 characters without names, emails, or IDs."
                 )
             }
-            let (destination, rows) = try await publicResearchRows(
-                query,
-                fallback: fallback,
-                studies: studies
-            )
+            query = prepared
+            let rows = try await publicResearchRows(query, studies: studies, contacted: &contacted)
             return BYOKToolExecutionOutcome(
                 output: .object(["untrusted_sources": .array(rows)]),
                 actionRecord: CoachToolActionRecord(
                     toolName: call.name,
-                    title: "Searched \(destination)",
+                    title: "Searched \(contacted.formatted(.list(type: .and)))",
                     detail: "“\(query)” · \(rows.count) results"
                 )
             )
         } catch {
-            return errorOutcome(tool: call.name, message: "Public research unavailable. No sources verified.")
+            let message = "Public research unavailable. No sources verified."
+            guard !contacted.isEmpty else { return errorOutcome(tool: call.name, message: message) }
+            return BYOKToolExecutionOutcome(
+                output: .object(["ok": .bool(false), "error": .string(message)]),
+                actionRecord: CoachToolActionRecord(
+                    toolName: call.name,
+                    title: "Search failed",
+                    detail: "“\(query)” was sent to \(contacted.formatted(.list(type: .and)))"
+                )
+            )
         }
     }
 
     private func publicResearchRows(
-        _ query: String, fallback: String, studies: Bool
-    ) async throws -> (String, [BYOKJSONValue]) {
-        if let exa = await exaRows(query), !exa.isEmpty {
-            return ("Exa", exa)
+        _ query: String, studies: Bool, contacted: inout [String]
+    ) async throws -> [BYOKJSONValue] {
+        if let exa = await exaRows(query, contacted: &contacted), !exa.isEmpty {
+            return exa
         }
-        if let google = await groundedGoogleResult(query) {
-            return ("Google", [google])
+        if let google = await groundedGoogleResult(query, contacted: &contacted) {
+            return [google]
         }
-        return try await (fallback, researchRows(query, studies: studies))
+        contacted.append(studies ? "Europe PMC" : "English Wikipedia")
+        return try await researchRows(query, studies: studies)
     }
 
-    private func exaRows(_ query: String) async -> [BYOKJSONValue]? {
+    private func exaRows(_ query: String, contacted: inout [String]) async -> [BYOKJSONValue]? {
         guard let coachStore, let key = await CoachExaSettings.readKey(coachStore) else { return nil }
+        contacted.append("Exa")
         do {
             return try await ExaSearchClient(transport: CoachExaTransport()).search(query, key: key)
                 .map { hit in
@@ -69,12 +78,15 @@ extension BioCoachAppToolExecutor {
         } catch { return nil }
     }
 
-    private func groundedGoogleResult(_ query: String) async -> BYOKJSONValue? {
+    private func groundedGoogleResult(
+        _ query: String, contacted: inout [String]
+    ) async -> BYOKJSONValue? {
         guard
             UserDefaults.standard.bool(forKey: CoachExaSettings.groundingKey),
             let coachStore, coachStore.platform == .gemini,
             let key = await coachStore.readStoredKey(for: .gemini)
         else { return nil }
+        contacted.append("Google")
         let config = BYOKHarnessConfig(platform: .gemini, model: coachStore.model, apiKey: key)
         do {
             return try await GeminiGroundedSearch.groundedGeminiSearch(

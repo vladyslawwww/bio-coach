@@ -3,41 +3,25 @@ import BioCoachPersistence
 import BioCoachSync
 import Foundation
 
-/// Reconciles local records by stable identifier using a durable write intent.
+/// Collects records created in Bio-Coach for export to Apple Health.
 @MainActor
 final class AppleHealthWriteback {
     static let enabledKey = "health.exportLocalRecords"
-    private let file = URL.applicationSupportDirectory.appending(path: "BioCoach/health-exports.json")
-    private struct Export: Codable {
-        let record: HealthWriteRecord
-        var confirmed: Bool
-    }
-
-    private var running = false
-    private var needsRefresh = false
+    private let reconciler = HealthExportReconciler(
+        file: .applicationSupportDirectory.appending(path: "BioCoach/health-exports.json")
+    )
 
     func reconcile(
         source: AppleHealthKitDataSource,
         wellness: any WellnessRoutineRepositoryProtocol,
         measurements: any MeasurementCheckInStoring,
-        isEnabled: @MainActor () -> Bool
+        isEnabled: @escaping @MainActor () -> Bool
     ) async -> Bool {
-        needsRefresh = true
-        guard !running else { return true }
-        running = true
-        defer { running = false }
-        var succeeded = true
-        repeat {
-            needsRefresh = false
-            guard isEnabled() else { return succeeded }
-            do {
-                let desired = try await localRecords(wellness: wellness, measurements: measurements)
-                succeeded = try await updateExports(desired, source: source, isEnabled: isEnabled)
-            } catch {
-                succeeded = false
-            }
-        } while needsRefresh
-        return succeeded
+        await reconciler.reconcile(
+            records: { try await self.localRecords(wellness: wellness, measurements: measurements) },
+            writer: source,
+            isEnabled: isEnabled
+        )
     }
 
     private func localRecords(
@@ -62,55 +46,5 @@ final class AppleHealthWriteback {
             HealthWriteRecord(id: log.id, kind: .caffeine, start: log.loggedAt, value: Double(log.milligrams))
         })
         return records
-    }
-
-    private func readLedger() throws -> [String: Export] {
-        guard FileManager.default.fileExists(atPath: file.path) else { return [:] }
-        return try JSONDecoder().decode([String: Export].self, from: Data(contentsOf: file))
-    }
-
-    private func saveLedger(_ ledger: [String: Export]) throws {
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try JSONEncoder().encode(ledger).write(
-            to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-        )
-    }
-
-    private func updateExports(
-        _ records: [HealthWriteRecord],
-        source: AppleHealthKitDataSource,
-        isEnabled: @MainActor () -> Bool
-    ) async throws -> Bool {
-        var ledger = try readLedger()
-        let desired = Dictionary(records.map { ($0.syncID, $0) }, uniquingKeysWith: { _, latest in latest })
-        var succeeded = true
-        for (id, exported) in ledger where desired[id] == nil {
-            guard isEnabled() else { return succeeded }
-            do {
-                try await source.deleteBioCoachRecord(exported.record)
-                ledger.removeValue(forKey: id)
-                try saveLedger(ledger)
-            } catch {
-                succeeded = false
-            }
-        }
-        for (id, record) in desired where ledger[id]?.record != record || ledger[id]?.confirmed != true {
-            guard isEnabled() else { return succeeded }
-            do {
-                ledger[id] = Export(record: record, confirmed: false)
-                try saveLedger(ledger)
-                try await source.writeBioCoachRecord(record)
-                ledger[id]?.confirmed = true
-                try saveLedger(ledger)
-            } catch HealthSyncError.authorizationDenied {
-                continue
-            } catch {
-                succeeded = false
-            }
-        }
-        return succeeded
     }
 }

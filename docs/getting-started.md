@@ -49,7 +49,7 @@ Run **Reassess Goals & Approach** after a change in work, health, schedule, or g
 
 Enable **Routine & measurement reminders** in Today's schedule. You can start a morning or evening Live Activity from the routine card. Home Screen widgets support quick water, supplements, and routine actions.
 
-Configure Exa or Gemini Google Search in Coach's AI Settings. Turn on **Allow public web research** there to let Coach search without asking each time. Coach shows each query it sent. The app blocks queries that contain your saved name, an email address, or a long number.
+Configure Exa or Gemini Google Search in Coach's AI Settings. Turn on **Allow public web research** there to let Coach search without asking each time. Coach shows each query it sent and which services received it. The app blocks queries that contain your full saved name, an email address, or a long number.
 
 Choose **Write Bio-Coach logs to Apple Health** in Health Settings to sync supported workouts, body measurements, water, and caffeine after granting iOS access. Bio-Coach tracks its own exported records so corrections and deletions can sync too.
 

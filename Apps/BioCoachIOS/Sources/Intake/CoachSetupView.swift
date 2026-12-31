@@ -22,6 +22,7 @@ struct CoachSetupView: View {
     let wellness: WellnessRoutineStore
     let goals: ProgressGoalStore
     let routine: DailyRoutineStore
+    @ObservedObject var coach: CoachHarnessStore
     let onDeepDive: () -> Void
     let onClose: () -> Void
     @State private var showsSurvey = false
@@ -30,6 +31,7 @@ struct CoachSetupView: View {
     @State private var showsSupplements = false
     @State private var showsHydration = false
     @State private var showsReassessment = false
+    @State private var showsCoachSettings = false
 
     var body: some View {
         NavigationStack {
@@ -49,8 +51,11 @@ struct CoachSetupView: View {
             .sheet(isPresented: $showsSupplements) { SupplementStackSheet(wellness: wellness) }
             .sheet(isPresented: $showsHydration) { HydrationSheet(wellness: wellness) }
             .sheet(isPresented: $showsReassessment) {
-                CoachReassessmentView(goals: goals, routine: routine, onDeepDive: onDeepDive)
+                CoachReassessmentView(
+                    goals: goals, routine: routine, onDeepDive: coach.hasAPIKey ? onDeepDive : nil
+                )
             }
+            .sheet(isPresented: $showsCoachSettings) { CoachSettingsSheet(store: coach) }
         }
     }
 
@@ -76,7 +81,13 @@ struct CoachSetupView: View {
                 Button("Set up hydration") { showsHydration = true }
                 Button("Set up supplement stack") { showsSupplements = true }
             case .coach:
-                Button("Deep-dive with Coach", action: onDeepDive)
+                if coach.hasAPIKey {
+                    Button("Deep-dive with Coach", action: onDeepDive)
+                    Button("AI settings") { showsCoachSettings = true }
+                } else {
+                    Button("Add an AI key (optional)") { showsCoachSettings = true }
+                    Text("Everything else works without a key.").foregroundStyle(.secondary)
+                }
                 if finished {
                     Button("Restart setup") {
                         finished = false

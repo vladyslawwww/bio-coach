@@ -35,14 +35,15 @@ extension BioCoachAppToolExecutor {
                 let prior = try await memoryRepository.loadMemories().first(where: { $0.id == id })
             else { return errorOutcome(tool: call.name, message: "Provide an existing memory UUID and text.")
             }
-            try await memoryRepository.save(CoachMemoryNote(
+            let next = CoachMemoryNote(
                 id: id,
                 category: call.arguments["category"]?.stringValue ?? prior.category,
                 content: content,
                 updatedAt: health.now()
-            ))
+            )
+            try await memoryRepository.save(next)
             return settingChange(call, title: "Updated Coach memory", undo: encodeUndoPayload(
-                prefix: "restore_coach_memory", value: prior
+                prefix: "restore_coach_memory", value: GuardedUndo(expected: next, previous: prior)
             ))
         } catch { return errorOutcome(tool: call.name, message: "Could not update Coach memory.") }
     }
@@ -89,7 +90,11 @@ extension BioCoachAppToolExecutor {
                 try await wellness.repository.restoreCaffeineLog(prior)
                 await wellness.refresh()
             case "restore_coach_memory":
-                guard let prior: CoachMemoryNote = decodeUndoPayload(base64: payload) else { return false }
+                guard
+                    let undo: GuardedUndo<CoachMemoryNote> = decodeUndoPayload(base64: payload),
+                    let prior = undo.previous,
+                    try await undo.applies(to: memoryRepository.loadMemories().first { $0.id == prior.id })
+                else { return false }
                 try await memoryRepository.save(prior)
             case "restore_coach_reminder":
                 guard let prior: Date = decodeUndoPayload(base64: payload) else { return false }

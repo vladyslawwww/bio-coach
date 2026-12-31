@@ -43,13 +43,19 @@ struct RoutineWidgetActionIntent: LiveActivityIntent {
         guard widgetStep == id || !active.isEmpty else { return }
         let dayID = DailyHealthSnapshot.dayIdentifier(for: date, calendar: .current)
         let repository = DailyRoutineRepository.local
-        guard try await repository.loadArchive().config.items.contains(where: {
+        guard let item = try await repository.loadArchive().config.items.first(where: {
             $0.id == id && $0.isEnabled
         }), try await repository.replaceItemStatus(itemID: id, dayID: dayID, to: .completed, ifCurrent: .open)
         else { return }
         snapshot?.removeStep(id)
         if let file, let snapshot {
             _ = try snapshot.writeIfChanged(to: file)
+        }
+        if
+            active.contains(where: { $0.content.state.remaining == 1 })
+            || (widgetStep == id && snapshot?.summary(for: date, calendar: .current)?.steps.isEmpty == true)
+        {
+            RoutineReminders.clear(item.slot, on: date, calendar: .current)
         }
         for activity in active {
             let previous = activity.content.state

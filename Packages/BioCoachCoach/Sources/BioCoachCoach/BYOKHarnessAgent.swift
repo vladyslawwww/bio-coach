@@ -109,11 +109,12 @@ public struct BYOKHarnessAgent: Sendable {
             )
             state.accept(turn, context: context)
             let questionCalls = turn.toolCalls.filter { $0.name == "ask_user" }
-            let question = Self.question(from: questionCalls)
+            // A question ends the turn, so calls sent beside it would be dropped without a trace.
+            let question = Self.question(from: turn.toolCalls)
             if !questionCalls.isEmpty, question == nil {
                 state
                     .rejectPendingCalls(
-                        message: "Send one valid ask_user question before requesting other actions."
+                        message: "No calls ran. Run other actions first, then send one ask_user call alone."
                     )
                 try await hooks.checkpoint(state)
                 continue

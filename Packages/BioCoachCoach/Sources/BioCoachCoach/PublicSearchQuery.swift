@@ -26,8 +26,16 @@ public enum PublicSearchQuery {
             .map(String.init)
     }
 
-    /// Phone and record numbers have no place in a public topic search.
+    /// Phone and record numbers have no place in a public topic search. Year ranges do.
     private static func containsLongNumber(_ text: String) -> Bool {
-        text.range(of: #"\d(?:[ \-]?\d){7,}"#, options: .regularExpression) != nil
+        text.matches(of: /\d(?:[\s().\/\-\u{2010}-\u{2015}]*\d){7,}/).contains { match in
+            let groups = match.output.split { !$0.isNumber }
+            let digits = groups.filter { !isYear($0) }.reduce(0) { $0 + $1.count }
+            return digits >= 6
+        }
+    }
+
+    private static func isYear(_ digits: Substring) -> Bool {
+        digits.count == 4 && (Int(digits).map { (1900 ... 2099).contains($0) } ?? false)
     }
 }

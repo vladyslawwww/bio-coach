@@ -3,8 +3,8 @@ import BioCoachDomain
 import SwiftUI
 
 extension TodayRoutineFocusCard {
-    var routineActivityState: RoutineActivityAttributes.ContentState {
-        .init(completed: finishedItems.count, pendingIDs: dueItems.map(\.id))
+    private var routineActivityState: RoutineActivityAttributes.ContentState {
+        .init(evaluation, slot: selectedSlot)
     }
 
     @ViewBuilder
@@ -15,19 +15,6 @@ extension TodayRoutineFocusCard {
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
-        }
-    }
-
-    func updateRoutineActivity() async {
-        for activity in Activity<RoutineActivityAttributes>.activities
-            where activity.attributes.slot == selectedSlot.title
-        {
-            let state = routineActivityState
-            if state.remaining == 0 {
-                await activity.end(nil, dismissalPolicy: .immediate)
-            } else {
-                await activity.update(.init(state: state, staleDate: activity.content.staleDate))
-            }
         }
     }
 

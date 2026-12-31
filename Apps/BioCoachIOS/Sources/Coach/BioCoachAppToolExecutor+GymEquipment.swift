@@ -8,32 +8,27 @@ extension BioCoachAppToolExecutor {
         in prefs: inout TrainingVenuePreferences
     ) -> String? {
         guard
-            let venue = prefs.venues.firstIndex(where: { $0.id == args["gym_id"]?.stringValue }),
+            let venue = prefs.venues.first(where: { $0.id == args["gym_id"]?.stringValue }),
             let name = gymText(args["name"]), let exercise = gymText(args["exercise"]),
             let movement = args["movement"]?.stringValue.flatMap(TrainingCoverageGroup.init(rawValue:)),
             let metrics = machineMetrics(args)
         else { return nil }
         let id = args["id"]?.stringValue ?? TrainingExerciseIdentity.id(for: name)
         guard !id.isEmpty, id.count <= 120 else { return nil }
-        var machines = prefs.venues[venue].machines ?? []
-        let existing = machines.first { $0.id == id }
+        let existing = venue.machines?.first { $0.id == id }
         let machine = GymMachineProfile(
             id: id,
             name: name,
             description: args["description"]?.stringValue ?? existing?.description ?? "",
             exerciseName: exercise,
-            exerciseID: gymText(args["exercise_id"]) ??
-                (existing?.exerciseName == exercise ? existing?.exerciseID : nil),
+            exerciseID: gymText(args["exercise_id"]) ?? existing?.exerciseID(whenNamed: exercise),
             movementGroup: movement,
             photoData: existing?.photoData,
             settings: metrics.settings ?? existing?.settings,
             loadIncrementKg: metrics.increment ?? existing?.loadIncrementKg,
             cableRatio: metrics.ratio ?? existing?.cableRatio
         )
-        machines.removeAll { $0.id == id }
-        machines.append(machine)
-        prefs.venues[venue].machines = machines
-        return id
+        return prefs.upsertMachine(machine, venueID: venue.id) ? id : nil
     }
 
     private struct MachineMetrics {

@@ -52,7 +52,6 @@ struct TodayRoutineFocusCard: View {
                 undoRow
             }
         }
-        .task(id: routineActivityState) { await updateRoutineActivity() }
     }
 
     private var headerRow: some View {

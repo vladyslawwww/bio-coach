@@ -3,12 +3,9 @@ import BioCoachDomain
 import Foundation
 
 extension BioCoachAppToolExecutor {
+    /// Payload saved in chats before undo checked for later edits.
     private struct NutritionAgreementUndo: Codable {
         let agreement: NutritionTargetAgreement?
-    }
-
-    private struct DailyGoalsUndo: Codable {
-        let goals: NutritionDailyTarget?
     }
 
     func readNutritionGoals(_ call: BYOKToolCall) -> BYOKToolExecutionOutcome {
@@ -57,13 +54,17 @@ extension BioCoachAppToolExecutor {
             return errorOutcome(tool: call.name, message: "Could not save daily nutrition goals.")
         }
         return settingChange(call, title: "Updated daily nutrition goals", undo: encodeUndoPayload(
-            prefix: "restore_daily_nutrition_goals", value: DailyGoalsUndo(goals: previous)
+            prefix: "restore_daily_nutrition_goals",
+            value: GuardedUndo(expected: target, previous: previous)
         ))
     }
 
     func undoDailyNutritionGoals(_ payload: String) async -> Bool {
-        guard let undo: DailyGoalsUndo = decodeUndoPayload(base64: payload) else { return false }
-        return await health.saveDailyNutritionGoals(undo.goals)
+        guard
+            let undo: GuardedUndo<NutritionDailyTarget> = decodeUndoPayload(base64: payload),
+            undo.applies(to: health.nutritionDailyGoals)
+        else { return false }
+        return await health.saveDailyNutritionGoals(undo.previous)
     }
 
     func writeNutritionTargets(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
@@ -80,8 +81,8 @@ extension BioCoachAppToolExecutor {
             return settingChange(
                 call,
                 title: "Updated weekly nutrition targets",
-                undo: encodeUndoPayload(prefix: "restore_nutrition_targets", value: NutritionAgreementUndo(
-                    agreement: previous
+                undo: encodeUndoPayload(prefix: "restore_nutrition_targets", value: GuardedUndo(
+                    expected: next, previous: previous
                 ))
             )
         } catch {
@@ -93,6 +94,10 @@ extension BioCoachAppToolExecutor {
     }
 
     func undoNutritionTargets(_ payload: String) async -> Bool {
+        if let undo: GuardedUndo<NutritionTargetAgreement> = decodeUndoPayload(base64: payload) {
+            guard undo.applies(to: health.nutritionAgreement) else { return false }
+            return await health.saveNutritionAgreement(undo.previous)
+        }
         guard let undo: NutritionAgreementUndo = decodeUndoPayload(base64: payload) else { return false }
         return await health.saveNutritionAgreement(undo.agreement)
     }

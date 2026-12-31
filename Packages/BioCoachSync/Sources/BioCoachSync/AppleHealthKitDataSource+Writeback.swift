@@ -2,6 +2,8 @@
     import Foundation
     import HealthKit
 
+    extension AppleHealthKitDataSource: HealthRecordWriting {}
+
     public extension AppleHealthKitDataSource {
         private func writeStore() throws -> HKHealthStore {
             guard let store = (backend as? LiveHealthKitBackend)?.healthStore else {

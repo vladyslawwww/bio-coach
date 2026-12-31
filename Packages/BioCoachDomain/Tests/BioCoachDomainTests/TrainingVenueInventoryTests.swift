@@ -81,4 +81,13 @@ struct TrainingVenueInventoryTests {
         #expect([removedGym, removedMachine, removedElsewhere, added] == [false, false, false, false])
         #expect(edited == preferences())
     }
+
+    @Test("A machine keeps its exercise identity only for the same exercise")
+    func exerciseIdentity() {
+        let press = GymMachineProfile(
+            id: "one", name: "M1", exerciseName: "Chest Press", exerciseID: "custom", movementGroup: .push
+        )
+        #expect(press.exerciseID(whenNamed: " chest press ") == "custom")
+        #expect(press.exerciseID(whenNamed: "Shoulder Press") == nil)
+    }
 }

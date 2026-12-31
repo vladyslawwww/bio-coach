@@ -29,6 +29,7 @@ extension BioCoachAppToolExecutor {
             await RoutineNotificationScheduler.sync(
                 config: dailyRoutine.archive.config,
                 measurements: measurements.snapshot,
+                finishedSlots: evaluatedRoutine().finishedSlots,
                 now: health.now(),
                 calendar: health.calendar
             )

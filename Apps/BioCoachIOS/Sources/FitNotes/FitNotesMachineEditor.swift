@@ -33,6 +33,7 @@ struct FitNotesMachineEditor: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: GymMachineProfile
+    private let original: GymMachineProfile
     @State private var settings: [SettingRow]
     @State private var saving = false
     let gymName: String
@@ -41,6 +42,7 @@ struct FitNotesMachineEditor: View {
 
     init(edit: FitNotesMachineEdit, save: @escaping (GymMachineProfile) async -> Void) {
         _draft = State(initialValue: edit.machine)
+        original = edit.machine
         _settings = State(initialValue: (edit.machine.settings ?? [:]).sorted { $0.key < $1.key }
             .map { SettingRow(name: $0.key, value: $0.value) })
         gymName = edit.gym.name
@@ -107,7 +109,7 @@ struct FitNotesMachineEditor: View {
             name: draft.name,
             description: draft.description,
             exerciseName: draft.exerciseName,
-            exerciseID: isNew ? nil : draft.exerciseID,
+            exerciseID: original.exerciseID(whenNamed: draft.exerciseName),
             movementGroup: draft.movementGroup,
             photoData: draft.photoData,
             settings: pairs.isEmpty ? nil : Dictionary(pairs) { _, latest in latest },

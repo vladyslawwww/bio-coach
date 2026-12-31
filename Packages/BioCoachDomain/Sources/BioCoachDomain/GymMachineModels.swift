@@ -21,7 +21,7 @@ public struct GymMachineProfile: Codable, Equatable, Identifiable, Sendable {
     public var name: String
     public var description: String
     public var exerciseName: String
-    /// Stable identity retained when a machine's exercise display name is edited.
+    /// Stable identity of the exercise. A different exercise gets a new identity.
     public var exerciseID: String?
     public var movementGroup: TrainingCoverageGroup
     /// Optional image bytes stored in the local venue preferences file.
@@ -52,6 +52,12 @@ public struct GymMachineProfile: Codable, Equatable, Identifiable, Sendable {
         self.settings = settings
         self.loadIncrementKg = loadIncrementKg
         self.cableRatio = cableRatio
+    }
+
+    /// Keeps the saved identity for the same exercise. Returns nil when the machine now trains another one.
+    public func exerciseID(whenNamed name: String) -> String? {
+        TrainingExerciseIdentity.id(for: name) == TrainingExerciseIdentity.id(for: exerciseName)
+            ? exerciseID : nil
     }
 }
 

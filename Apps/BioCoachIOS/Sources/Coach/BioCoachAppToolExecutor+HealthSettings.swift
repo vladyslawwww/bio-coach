@@ -9,6 +9,7 @@ extension BioCoachAppToolExecutor {
         let connected: Bool
     }
 
+    /// Payload saved in chats before undo checked for later edits.
     private struct MeasurementScheduleUndo: Codable {
         let schedule: MeasurementCheckInSchedule?
     }
@@ -68,9 +69,7 @@ extension BioCoachAppToolExecutor {
                 title: "Updated measurement schedule",
                 undo: encodeUndoPayload(
                     prefix: "restore_measurement_schedule",
-                    value: MeasurementScheduleUndo(
-                        schedule: previous
-                    )
+                    value: GuardedUndo(expected: next, previous: previous)
                 )
             )
         } catch {
@@ -93,16 +92,29 @@ extension BioCoachAppToolExecutor {
             guard let undo: HealthSourceUndo = decodeUndoPayload(base64: payload) else { return false }
             return await applyHealthSource(undo.source, connected: undo.connected)
         case "restore_measurement_schedule":
-            guard let undo: MeasurementScheduleUndo = decodeUndoPayload(base64: payload) else { return false }
-            do {
-                try await measurements.repository.saveSchedule(undo.schedule)
-                await measurements.refresh()
-                return true
-            } catch {
-                return false
-            }
+            return await undoMeasurementSchedule(payload)
         default:
             return nil
+        }
+    }
+
+    private func undoMeasurementSchedule(_ payload: String) async -> Bool {
+        do {
+            let schedule: MeasurementCheckInSchedule?
+            if let undo: GuardedUndo<MeasurementCheckInSchedule> = decodeUndoPayload(base64: payload) {
+                guard try await undo.applies(to: measurements.repository.snapshot().schedule)
+                else { return false }
+                schedule = undo.previous
+            } else {
+                guard let undo: MeasurementScheduleUndo = decodeUndoPayload(base64: payload)
+                else { return false }
+                schedule = undo.schedule
+            }
+            try await measurements.repository.saveSchedule(schedule)
+            await measurements.refresh()
+            return true
+        } catch {
+            return false
         }
     }
 

@@ -7,7 +7,7 @@ struct FitNotesGymProfilesSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editedGym: TrainingVenueProfile?
     @State private var editedMachine: FitNotesMachineEdit?
-    @State private var beforeRemoval: TrainingVenuePreferences?
+    @State private var removal: GuardedUndo<TrainingVenuePreferences>?
     @State private var notice: String?
 
     private var preferences: TrainingVenuePreferences {
@@ -46,9 +46,9 @@ struct FitNotesGymProfilesSheet: View {
         if let notice {
             Text(notice).foregroundStyle(.secondary)
         }
-        if let beforeRemoval {
+        if let removal {
             Button("Undo", systemImage: "arrow.uturn.backward") {
-                Task { await persist(beforeRemoval) }
+                Task { await undo(removal) }
             }
             .accessibilityIdentifier("gym.undoRemoval")
         }
@@ -97,17 +97,29 @@ struct FitNotesGymProfilesSheet: View {
     private func persistRemoval(_ next: TrainingVenuePreferences, of name: String) async {
         let previous = preferences
         if await persist(next) {
-            beforeRemoval = previous
+            removal = GuardedUndo(expected: next, previous: previous)
             notice = "\(name) removed."
         }
     }
 
-    /// Any later save ends the undo window, so undo never discards newer edits.
+    /// Coach can change gyms while this sheet is open, so undo first checks that nothing else changed.
+    private func undo(_ removal: GuardedUndo<TrainingVenuePreferences>) async {
+        guard removal.applies(to: preferences), let previous = removal.previous else {
+            self.removal = nil
+            notice = "Your gyms changed after this removal, so it can’t be undone."
+            return
+        }
+        await persist(previous)
+    }
+
+    /// A successful save ends the undo window. A failed one keeps it, so the user can try again.
     @discardableResult
     private func persist(_ next: TrainingVenuePreferences) async -> Bool {
         let saved = await store.coordinator.updateVenuePreferences(next)
-        beforeRemoval = nil
-        notice = saved ? nil : "Could not save your gyms."
+        if saved {
+            removal = nil
+        }
+        notice = saved ? nil : "Could not save your gyms. Try again."
         return saved
     }
 }

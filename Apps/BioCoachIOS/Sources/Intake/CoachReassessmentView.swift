@@ -12,7 +12,8 @@ struct CoachReassessmentView: View {
 
     let goals: ProgressGoalStore
     let routine: DailyRoutineStore
-    let onDeepDive: () -> Void
+    /// Nil until Coach has a key.
+    let onDeepDive: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State var reason = Change.goals
     @State var notes = ""
@@ -41,7 +42,9 @@ struct CoachReassessmentView: View {
                 TextField("Approach or notes", text: $notes, axis: .vertical)
                 Button("Save reassessment") { Task { await save() } }
                     .disabled(isSaving)
-                Button("Deep-dive with Coach", action: onDeepDive)
+                if let onDeepDive {
+                    Button("Deep-dive with Coach", action: onDeepDive)
+                }
                 if let status {
                     Text(status).foregroundStyle(.secondary)
                 }

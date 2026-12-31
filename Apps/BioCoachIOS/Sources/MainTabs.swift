@@ -106,14 +106,6 @@ struct MainTabsView: View {
 
         let motivation = dailyMotivation
         let milestones = executor.progressMilestones()
-        let analyticsInput = HistoricalAnalytics3DEngine.Input(
-            workouts: trainingStore.state.history,
-            healthSnapshots: health.snapshots,
-            wellnessSnapshot: wellness.snapshot,
-            measurements: measurements.snapshot,
-            referenceDate: health.now(),
-            calendar: health.calendar
-        )
         withTabLifecycle(
             tabBarContent(executor: executor, motivation: motivation, milestones: milestones)
         )
@@ -123,6 +115,7 @@ struct MainTabsView: View {
             wellness: wellness,
             goals: goals,
             routine: dailyRoutine,
+            coach: coachStore,
             shouldStartAutomatically: scenario == nil,
             onDeepDive: {
                 coachStore.pendingPromptDraft = "Review my goals and routine after recent changes."

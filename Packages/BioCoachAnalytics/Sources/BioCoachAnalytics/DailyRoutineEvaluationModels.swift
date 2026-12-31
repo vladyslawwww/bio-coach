@@ -67,6 +67,11 @@ public struct DailyRoutineEvaluation: Equatable, Sendable {
         items(for: slot).filter(\.status.isDueNow)
     }
 
+    /// Slots with nothing left to do today, which need no reminder.
+    public var finishedSlots: Set<RoutineSlot> {
+        Set(RoutineSlot.allCases.filter { dueItems(for: $0).isEmpty })
+    }
+
     public var activeSlotDueCount: Int {
         dueItems(for: activeSlot).count
     }

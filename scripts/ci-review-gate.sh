@@ -9,6 +9,8 @@ shift || true
 
 python3 -c '
 from __future__ import annotations
+import contextlib
+import io
 import json
 import re
 import subprocess
@@ -21,8 +23,12 @@ VERDICT_MODEL_RE = re.compile(
     r"^VERDICT:\s*(?:APPROVE|CHANGES_REQUESTED)\s*\([^)]*\bmodel:\s*([A-Za-z0-9_./-]+)",
     re.MULTILINE,
 )
-FRESH_CONTEXT_RE = re.compile(r"^Review-Context:[ \t]*fresh-subagent[ \t]*$", re.MULTILINE)
-UNAVAILABLE_RE = re.compile(r"^Unavailable-Providers:[ \t]*\S+", re.MULTILINE)
+FRESH_CONTEXT_RE = re.compile(r"^Review-Context:[ \t]*fresh-subagent[ \t]*\r?$", re.MULTILINE)
+PROVIDER_ENTRY = r"(?!(?:provider|none|n/a)\b)[A-Za-z][\w ./-]*\([^()<>\r\n]*\w[^()<>\r\n]*\)"
+UNAVAILABLE_RE = re.compile(
+    rf"^Unavailable-Providers:[ \t]*{PROVIDER_ENTRY}(?:,[ \t]*{PROVIDER_ENTRY})*[ \t]*\r?$",
+    re.MULTILINE | re.IGNORECASE,
+)
 AUTHOR_MODEL_RE = re.compile(r"^Agent-Model:\s*([A-Za-z0-9_./-]+)", re.MULTILINE)
 
 
@@ -211,14 +217,25 @@ def verify() -> None:
         ("same model without provider list", ["Agent-Model: a", fresh], False),
         ("same model with empty provider list", ["Agent-Model: a", fresh, "Unavailable-Providers:", "x"], False),
         ("same model without fresh context", ["Agent-Model: a", down], False),
+        ("same model with no unavailable provider", ["Agent-Model: a", fresh, "Unavailable-Providers: none"], False),
+        ("same model with none (reason)", ["Agent-Model: a", fresh, "Unavailable-Providers: none (ok)"], False),
+        ("same model with template text", ["Agent-Model: a", fresh, "Unavailable-Providers: <provider (reason), ...>"], False),
+        ("same model with missing reason", ["Agent-Model: a", fresh, "Unavailable-Providers: codex"], False),
         ("declared fallback", ["Agent-Model: a", fresh, down], True),
+        ("declared fallback with CRLF", ["Agent-Model: a\r", fresh + "\r", down + "\r"], True),
         ("unsigned fallback", [fresh, down], False),
     ]
     for name, lines, expected in cases:
         body = "\n".join(["VERDICT: APPROVE", *lines])
         reviews = [{"commit_id": "h", "state": "COMMENTED", "body": body}]
         approved, _ = has_valid_cross_model_approval("a", "h", reviews)
-        if approved != expected:
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                check_self_review("a", "h", reviews)
+            allowed = True
+        except SystemExit:
+            allowed = False
+        if approved != expected or allowed != expected:
             sys.stderr.write(f"ERROR: review gate case failed: {name}\n")
             sys.exit(1)
     print(f"Review gate verified ({len(cases)} cases).")

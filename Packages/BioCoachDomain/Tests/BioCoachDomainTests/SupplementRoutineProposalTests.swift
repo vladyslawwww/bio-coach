@@ -41,6 +41,35 @@ struct SupplementRoutineProposalTests {
         #expect(proposal?.uncertainty.isEmpty == false)
     }
 
+    @Test("Only the last log of each day decides the suggested time, whatever order logs arrive in")
+    func lastLogOfDayCounts() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let schedule = try SupplementSchedule(
+            name: "Creatine", amount: "1", unit: "scoop", scheduledMinuteOfDay: 8 * 60
+        )
+        let logs = try (1 ... 3).flatMap { day in
+            try [18, 9].map { hour in
+                try SupplementIntakeLog(
+                    scheduleID: schedule.id,
+                    scheduleName: schedule.name,
+                    amount: schedule.amount,
+                    unit: schedule.unit,
+                    loggedAt: date(day: day, hour: hour, calendar: calendar)
+                )
+            }
+        }
+        for ordered in [logs, logs.reversed()] {
+            let proposal = try SupplementRoutineProposalDetector.proposal(
+                schedule: schedule,
+                logs: ordered,
+                createdAt: date(day: 4, hour: 12, calendar: calendar),
+                calendar: calendar
+            )
+            #expect(proposal?.proposedSchedule.scheduledMinuteOfDay == 18 * 60)
+        }
+    }
+
     @Test("AC-1: repeated evaluation of unchanged evidence returns the same proposal")
     func repeatedEvaluationIsStable() throws {
         var calendar = Calendar(identifier: .gregorian)

@@ -6,9 +6,9 @@ extension PillarGoalCalendarCard {
     @ViewBuilder
     func dayIconStrip(for day: PillarCalendarDay) -> some View {
         if let focusedPillar {
-            singlePillarGlyph(for: day, pillar: focusedPillar).frame(height: 11)
+            singlePillarGlyph(for: day, pillar: focusedPillar).frame(minHeight: 14)
         } else {
-            allPillarsGlyph(for: day).frame(height: 11)
+            allPillarsGlyph(for: day).frame(minHeight: 14)
         }
     }
 
@@ -17,17 +17,17 @@ extension PillarGoalCalendarCard {
         if !day.isFuture, day.metCount == day.pillars.count {
             HStack(spacing: 2) {
                 Image(systemName: "heart.fill")
-                    .font(.system(size: 8.5, weight: .bold))
+                    .font(.caption2.bold())
                     .foregroundStyle(BioColor.longevity)
                 if day.habitHits["training"] == true {
                     Image(systemName: "dumbbell.fill")
-                        .font(.system(size: 7.5, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundStyle(BioColor.strength)
                 }
             }
         } else if !day.isFuture, day.protectedCount == day.pillars.count {
             Image(systemName: "shield.fill")
-                .font(.system(size: 8, weight: .semibold))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(BioColor.consistency.opacity(0.85))
         } else {
             pillarDotRow(for: day)

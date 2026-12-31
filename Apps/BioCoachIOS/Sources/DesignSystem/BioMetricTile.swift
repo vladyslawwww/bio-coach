@@ -41,7 +41,7 @@ struct BioMetricTile: View {
                     .font(.caption.weight(.semibold))
                     .bioIconBadge(color: accent, size: 30)
                 Text(title.uppercased())
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.caption2.weight(.semibold))
                     .tracking(0.8)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -68,7 +68,7 @@ struct BioMetricTile: View {
                         x: .value("Day", point.index),
                         y: .value("Value", point.value)
                     )
-                    .interpolationMethod(.catmullRom)
+                    .interpolationMethod(.monotone)
                     .foregroundStyle(
                         LinearGradient(
                             colors: [accent.opacity(0.28), accent.opacity(0.02)],
@@ -80,7 +80,7 @@ struct BioMetricTile: View {
                         x: .value("Day", point.index),
                         y: .value("Value", point.value)
                     )
-                    .interpolationMethod(.catmullRom)
+                    .interpolationMethod(.monotone)
                     .foregroundStyle(accent)
                     .lineStyle(StrokeStyle(lineWidth: 2.25, lineCap: .round))
                 }

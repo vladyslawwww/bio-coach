@@ -79,6 +79,7 @@
         "HealthKit",
         "SwiftData",
         "WidgetKit",
+        "Accessibility",
         "ActivityKit",
         "Charts",
         "SceneKit",

@@ -70,4 +70,39 @@ struct ProgressStreakTests {
             calendar: calendar
         ))
     }
+
+    @Test("Only days with reported calories count as food log days")
+    func foodLogDays() throws {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = .gmt
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 30, hour: 12)))
+        let fields: [Set<NutritionField>] = [[.calories], [.calories, .protein], [.protein]]
+        let snapshots = fields.enumerated().map { index, reported in
+            let day = now.addingTimeInterval(Double(-index) * 86400)
+            return DailyHealthSnapshot(
+                id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: calendar),
+                day: day,
+                steps: 0,
+                activeEnergyKcal: 0,
+                nutrition: DailyNutrition(
+                    caloriesKcal: 0,
+                    proteinGrams: 40,
+                    carbsGrams: 0,
+                    fatGrams: 0,
+                    targetCaloriesKcal: 2000,
+                    targetProteinGrams: 150,
+                    reportedFields: reported
+                )
+            )
+        }
+        let report = ProgressMilestones(input: HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: snapshots,
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: now,
+            calendar: calendar
+        ))
+        #expect(report.tracks.first { $0.id == "nutrition" }?.count == 2)
+    }
 }

@@ -1,5 +1,5 @@
 public import BioCoachDomain
-public import Foundation
+import Foundation
 
 extension HistoricalAnalytics3DEngine {
     static func buildTrainingReport(

@@ -1,6 +1,6 @@
 public import Foundation
 
-/// Portable, versioned representation of user-authored Bio-Coach data.
+/// Portable, versioned representation of user-authored Spindle data.
 public struct PortableBackup: Codable, Sendable, Equatable {
     public static let currentVersion = 1
     public static let maximumBytes = 50 * 1024 * 1024

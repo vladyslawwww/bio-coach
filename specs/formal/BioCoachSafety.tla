@@ -2,7 +2,7 @@
 EXTENDS Naturals, FiniteSets
 
 (*
-  Formal state-machine specification for Bio-Coach core safety invariants:
+  Formal state-machine specification for Spindle core safety invariants:
   1. SyncDeduplicationInvariant: merging overlapping HealthKit, Watch, and Fitatu
      sources never produces duplicate workout IDs or exceeds canonical source priority.
   2. PrivacyGateInvariant: no outbound coaching payload leaves the device unless it

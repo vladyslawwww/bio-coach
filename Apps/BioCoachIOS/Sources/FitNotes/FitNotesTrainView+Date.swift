@@ -61,7 +61,7 @@ extension FitNotesTrainView {
     }
 
     var dateHeading: String {
-        if Calendar.current.isDateInToday(fitNotes.selectedDate) {
+        if fitNotes.isSelectedToday {
             return "Today, \(fitNotes.selectedDate.formatted(.dateTime.month(.abbreviated).day()))"
         }
         if Calendar.current.isDateInYesterday(fitNotes.selectedDate) {

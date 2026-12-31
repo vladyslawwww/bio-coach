@@ -1,7 +1,7 @@
 public import BioCoachDomain
 import Foundation
 
-/// Pure deterministic calculator for the five Bio-Coach motivating pillar scores.
+/// Pure deterministic calculator for the five Spindle motivating pillar scores.
 public struct PillarScoringEngine: Sendable {
     public let dailyStepGoal: Int
     public let targetWorkoutsPerWeek: Int

@@ -59,7 +59,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## Bio-Coach Static & Formal Verification Report"
+            echo "## Spindle Static & Formal Verification Report"
             echo ""
             if [ -f .build/reports/code-metrics.md ]; then
               cat .build/reports/code-metrics.md
@@ -126,7 +126,7 @@ jobs:
       - name: Publish Swift & Performance Report to Job Summary
         run: |
           {
-            echo "## Bio-Coach Swift 6, Performance & Mutation Report"
+            echo "## Spindle Swift 6, Performance & Mutation Report"
             echo ""
             echo "- SwiftFormat + SwiftLint strict: passed"
             echo "- Swift 6 strict concurrency typecheck + Swift Testing suites: passed"

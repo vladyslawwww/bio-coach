@@ -3,7 +3,7 @@ import BioCoachPersistence
 import BioCoachSync
 import Foundation
 
-/// Collects records created in Bio-Coach for export to Apple Health.
+/// Collects records created in Spindle for export to Apple Health.
 @MainActor
 final class AppleHealthWriteback {
     static let enabledKey = "health.exportLocalRecords"

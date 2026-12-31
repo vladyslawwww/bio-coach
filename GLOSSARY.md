@@ -1,4 +1,4 @@
-# Bio-Coach domain glossary
+# Spindle domain glossary
 
 Use these exact terms and Swift type names across code, issues, PRs, and documentation. Do not invent synonyms.
 
@@ -26,4 +26,4 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **SFR** | `ExerciseDefinition.stimulusToFatigueRatio` | Stimulus-to-Fatigue Ratio (1 to 5) measuring hypertrophy yield relative to systemic and joint fatigue for smart exercise selection and swaps. |
 | **Set Technique** | `SetTechnique` | Hypertrophy execution modifier on `ExerciseSetLog` (`straight`, `myoRep`, `myoRepMatch`, `dropSet`, `lengthenedPartial`, `restPause`). |
 | **Daily Routine** | `DailyRoutineConfig` | User-configurable Morning, Daytime, and Evening routine checklist with per-item cadences (such as daily weigh-ins and 14-day body measurements), automatic log detection, and zero-shame skips. |
-| **Pillar Goal Calendar** | `PillarCalendarEngine` | Deterministic daily calendar of `met`, `partial`, `protected`, and `open` statuses across all five Bio-Coach pillars for any month or date range. |
+| **Pillar Goal Calendar** | `PillarCalendarEngine` | Deterministic daily calendar of `met`, `partial`, `protected`, and `open` statuses across all five Spindle pillars for any month or date range. |

@@ -1,6 +1,6 @@
 # Autonomous delivery pipeline (zero human code review)
 
-Bio-Coach is engineered so humans act purely as Product Owners while coding agents handle specification, slicing, implementation, adversarial code review, integration, and real-app UAT ([ADR-0006](decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md)).
+Spindle is engineered so humans act purely as Product Owners while coding agents handle specification, slicing, implementation, adversarial code review, integration, and real-app UAT ([ADR-0006](decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md)).
 
 ## Four-stage delivery flow
 

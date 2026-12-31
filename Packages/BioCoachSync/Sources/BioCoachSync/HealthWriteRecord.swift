@@ -1,7 +1,7 @@
 public import BioCoachDomain
 public import Foundation
 
-/// A Bio-Coach-owned record that has a corresponding Apple Health representation.
+/// A Spindle-owned record that has a corresponding Apple Health representation.
 public struct HealthWriteRecord: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Equatable, Sendable, CaseIterable {
         case strength, walking, running, cycling, swimming, rowing, flexibility, conditioning

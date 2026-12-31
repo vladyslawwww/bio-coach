@@ -1,6 +1,6 @@
 # Getting started (humans and external agents)
 
-This guide gets a new contributor or external coding agent running on Bio-Coach in under five minutes.
+This guide gets a new contributor or external coding agent running on Spindle in under five minutes.
 
 ## 1. Prerequisites (macOS)
 
@@ -57,7 +57,7 @@ Health Settings also offers separate iOS access for detailed Apple Health data, 
 
 ### Gym inventory
 
-Open **Train → Gym Profiles** to set your current gym and list its equipment. Use **Add Machine** to enter a machine, its exercise, and your settings by hand. Tap a machine to edit it or swipe to remove it. To set one up from a picture, use **Add Machines with Coach**, take a photo, and send it with your request. In Train, press and hold an exercise to find **Swap Exercise** when the current gym has matching alternatives.
+Open **Everything → Gyms** to set your current gym and list its equipment. Use **Add Machine** to enter a machine, its exercise, and your settings by hand. Tap a machine to edit it or swipe to remove it. To set one up from a picture, use **Add Machines with Coach**, take a photo, and send it with your request. In Train, press and hold an exercise to find **Swap Exercise** when the current gym has matching alternatives.
 
 ## 3. Setting up your own coding agent
 

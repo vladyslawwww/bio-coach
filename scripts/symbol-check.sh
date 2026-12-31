@@ -132,7 +132,7 @@ with open(report_path, "w", encoding="utf-8") as fh:
     json.dump({"symbols": catalog}, fh, indent=2)
 
 if mode == "--list":
-    print("# Canonical Bio-Coach Symbol Index (search before creating new types or helpers)")
+    print("# Canonical Spindle Symbol Index (search before creating new types or helpers)")
     for entry in sorted(catalog, key=lambda x: (x["module"], x["kind"], x["name"])):
         print(f"- [{entry['module']}] {entry['kind']} {entry['name']} ({entry['file']}:{entry['line']})")
     sys.exit(0)

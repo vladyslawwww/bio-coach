@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deterministic Formal Verification gate (Lauren Tan Trust Pyramid Layer 2).
 # 1. Validates TLA+ specification structure (specs/formal/BioCoachSafety.tla) and runs TLC if installed.
-# 2. Executes exhaustive BFS state-space model checking over Bio-Coach safety & liveness invariants
+# 2. Executes exhaustive BFS state-space model checking over Spindle safety & liveness invariants
 #    (Sync deduplication, Privacy redaction gate, Reversible workout lifecycle, Pillar score bounds)
 #    and emits a structured report at .build/reports/formal-verify.json.
 set -euo pipefail

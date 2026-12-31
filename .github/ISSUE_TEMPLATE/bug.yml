@@ -1,25 +1,26 @@
-name: Bug Report (Reproduction-First)
-description: Report a defect to be fixed via a failing reproduction test first.
+name: Something is wrong
+description: Spindle did something it should not have.
 title: "[Bug] "
 labels: ["type:bug", "status:ready", "agent:claimable"]
 body:
   - type: textarea
     id: symptom
     attributes:
-      label: Observed vs Expected Behavior
+      label: What happened, and what did you expect?
+      description: Leave out health data you would not post in public. Screenshots with demo data help.
     validations:
       required: true
   - type: textarea
     id: reproduction
     attributes:
-      label: Deterministic Reproduction Steps / Input Fixture
-      description: Exact inputs, dates, or snapshots that reproduce the failure.
+      label: How can we make it happen again?
+      description: Steps from opening the app. Include the values and dates you entered if they matter.
     validations:
       required: true
   - type: input
     id: surface
     attributes:
-      label: Affected Package or Surface
-      placeholder: "Packages/BioCoachAnalytics or Apps/BioCoachIOS"
+      label: Where did it happen?
+      placeholder: "Training on iPhone, a widget, Apple Watch, or a package such as BioCoachAnalytics"
     validations:
       required: true

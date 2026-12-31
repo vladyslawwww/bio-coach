@@ -1,4 +1,4 @@
-/// Canonical identifier for the five Bio-Coach motivating health pillars.
+/// Canonical identifier for the five Spindle motivating health pillars.
 public enum PillarKind: String, CaseIterable, Codable, Identifiable, Sendable {
     case physique
     case longevity

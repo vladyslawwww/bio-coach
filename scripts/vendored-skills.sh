@@ -15,7 +15,7 @@ only="${2:-}"
 
 if [[ "$mode" == "--install-apple" ]]; then
     # Apple ships these inside Xcode without a redistribution licence, so they stay out of git.
-    # foundation-models-specialist is left out: Bio-Coach is BYOK only.
+    # foundation-models-specialist is left out: Spindle is BYOK only.
     export_dir="$(mktemp -d)"
     trap 'rm -rf "$export_dir"' EXIT
     xcrun agent skills export --output-dir "$export_dir" >/dev/null

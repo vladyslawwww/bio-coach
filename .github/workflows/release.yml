@@ -326,7 +326,7 @@ jobs:
             gh release edit "$TAG" \
               --draft=false \
               --prerelease=false \
-              --title "Bio-Coach ${TAG}" \
+              --title "Spindle ${TAG}" \
               --notes-file "$notes_file" \
               "$latest_flag"
           else
@@ -344,7 +344,7 @@ jobs:
               gh release edit "$TAG" \
                 --draft=false \
                 --prerelease=false \
-                --title "Bio-Coach ${TAG}" \
+                --title "Spindle ${TAG}" \
                 --notes-file "$notes_file" \
                 "$latest_flag"
             else
@@ -353,7 +353,7 @@ jobs:
                 --draft \
                 --verify-tag \
                 --target "$TARGET_SHA" \
-                --title "Bio-Coach ${TAG}" \
+                --title "Spindle ${TAG}" \
                 --notes-file "$notes_file"
               gh release edit "$TAG" --draft=false --prerelease=false "$latest_flag"
             fi

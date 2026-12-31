@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Master deterministic verification gate for Bio-Coach (100% local-to-CI parity).
+# Master deterministic verification gate for Spindle (100% local-to-CI parity).
 # Usage:
 #   ./scripts/check.sh --changed   (fast local gate: config, budget, arch, symbols, security, freshness, briefs, hierarchy, unslop, format, lint, typecheck, tests)
 #   ./scripts/check.sh --all       (full CI pyramid: adds perf-gate, code-metrics, formal-verify, mutation-test, xcodegen)

@@ -1,6 +1,6 @@
 # GitOps branching, PR review, and release workflow
 
-Bio-Coach follows a two-track GitOps model tailored for an agent-built, open-source Apple App Store project.
+Spindle follows a two-track GitOps model tailored for an agent-built, open-source Apple App Store project.
 
 ## Branches and protection
 

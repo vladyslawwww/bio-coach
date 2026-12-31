@@ -1,5 +1,5 @@
-name: Vertical Slice (Agent-Ready Task)
-description: Small, independently testable vertical slice executable by an agent in one session.
+name: Task for a contributor or agent
+description: One small change that can be tested on its own.
 title: "[Slice] "
 labels: ["type:slice", "status:ready", "agent:claimable"]
 body:

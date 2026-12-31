@@ -1,6 +1,6 @@
 public import Foundation
 
-/// Writes and deletes the Apple Health copies of records created in Bio-Coach.
+/// Writes and deletes the Apple Health copies of records created in Spindle.
 public protocol HealthRecordWriting: Sendable {
     func writeBioCoachRecord(_ record: HealthWriteRecord) async throws
     func deleteBioCoachRecord(_ record: HealthWriteRecord) async throws

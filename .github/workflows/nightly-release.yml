@@ -152,7 +152,7 @@ jobs:
             --verify-tag \
             --prerelease \
             --target "$TARGET_SHA" \
-            --title "Bio-Coach ${tag_name} (Experimental)" \
+            --title "Spindle ${tag_name} (Experimental)" \
             --notes-file "$notes_file"
           gh release edit "$tag_name" --draft=false
           rm -f "$notes_file"

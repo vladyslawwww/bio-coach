@@ -68,7 +68,7 @@ public struct CoachChatAttachment: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
-/// One persisted turn in a Bio-Coach AI harness conversation.
+/// One persisted turn in a Spindle AI harness conversation.
 public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public let role: CoachChatRole

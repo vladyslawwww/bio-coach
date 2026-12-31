@@ -1,6 +1,6 @@
 ---
 name: design-review
-description: Review or simplify an existing Bio-Coach screen for native quality, clarity, calm and accessibility. Use when a screen feels cluttered, loud, generic, confusing or web-like, or before shipping a UI change.
+description: Review or simplify an existing Spindle screen for native quality, clarity, calm and accessibility. Use when a screen feels cluttered, loud, generic, confusing or web-like, or before shipping a UI change.
 ---
 
 # Design review

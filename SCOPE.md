@@ -1,6 +1,6 @@
-# Bio-Coach Scope
+# Spindle scope
 
-People see the app as **Spindle**. Bio-Coach is the repository and module name ([ADR-0017](docs/decisions/ADR-0017-spindle-brand-and-one-path-navigation.md)).
+The repository, its modules and bundle IDs keep the original name, `bio-coach` ([ADR-0017](docs/decisions/ADR-0017-spindle-brand-and-one-path-navigation.md)).
 
 This file defines strict product boundaries. Agents and contributors must judge every GitHub Issue and PR against this scope before writing code.
 

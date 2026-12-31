@@ -1,4 +1,4 @@
-# Bio-Coach architecture overview
+# Spindle architecture overview
 
 For the live, deterministically generated Mermaid diagrams of the monorepo DAG, end-to-end data flow, formal state machine, and public symbol inventory, see [generated-map.md](generated-map.md) (regenerated via `./scripts/gen-docs.sh` and verified on every commit).
 

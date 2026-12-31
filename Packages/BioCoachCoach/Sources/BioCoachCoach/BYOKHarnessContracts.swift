@@ -1,6 +1,6 @@
 public import BioCoachDomain
 
-/// Provider-agnostic JSON Schema tool definition exposed by the Bio-Coach harness.
+/// Provider-agnostic JSON Schema tool definition exposed by the Spindle harness.
 public struct BYOKToolDefinition: Equatable, Sendable {
     public let name: String
     public let description: String

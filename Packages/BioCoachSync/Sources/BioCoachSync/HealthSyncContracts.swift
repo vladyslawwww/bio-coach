@@ -23,7 +23,7 @@ public enum HealthSyncError: Error, Equatable, Sendable {
     case queryFailed(String)
 }
 
-/// Deletes an exact Apple Health workout only when it was created by Bio-Coach.
+/// Deletes an exact Apple Health workout only when it was created by Spindle.
 public protocol HealthWorkoutDeletionSourceProtocol: Sendable {
     func deleteBioCoachWorkout(id: UUID) async throws -> Bool
 }

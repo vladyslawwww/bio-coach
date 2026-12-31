@@ -1,6 +1,6 @@
 # Two-queue automation and continuous release workflow
 
-Bio-Coach separates incoming work into two automated queues so incomplete issues never enter implementation and verified PRs never sit idle.
+Spindle separates incoming work into two automated queues so incomplete issues never enter implementation and verified PRs never sit idle.
 
 ## Queue 1: Triage (`queue:triage`)
 

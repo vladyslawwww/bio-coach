@@ -106,13 +106,13 @@ launch_and_capture() {
     fi
 
     # Wait until the launched PID is running in foreground AND (when agent-device is available)
-    # the expected root dashboard element is visible in the accessibility hierarchy. Fail on timeout.
+    # the app's root element is visible in the accessibility hierarchy. Fail on timeout.
     local ready=0
     local waited=0
     while [[ "$waited" -lt 20 ]]; do
         if xcrun simctl spawn "$udid" launchctl list | awk -v p="$pid" '$1 == p && $3 ~ /dev\.biocoach\.ios/ { found=1 } END { exit(found ? 0 : 1) }'; then
             if command -v agent-device >/dev/null 2>&1; then
-                if agent-device --platform ios --udid "$udid" snapshot 2>/dev/null | grep -qE 'Bio-Coach|biocoach\.root\.title'; then
+                if agent-device --platform ios --udid "$udid" snapshot 2>/dev/null | grep -q '"Spindle"'; then
                     ready=1
                     break
                 fi

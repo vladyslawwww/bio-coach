@@ -21,7 +21,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Run Bio-Coach deterministic security scan
+      - name: Run Spindle deterministic security scan
         run: ./scripts/security-scan.sh
 
       - name: Run deterministic dependency and license analyzer

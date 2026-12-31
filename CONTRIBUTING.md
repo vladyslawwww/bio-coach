@@ -1,6 +1,8 @@
-# Contributing to Bio-Coach (Humans & Coding Agents)
+# Contributing to Spindle
 
-Bio-Coach uses an agent-first, deterministic engineering pipeline. Every contribution, whether authored by a human, a frontier model, or a small fast model, must pass the exact same mechanical gates.
+People and coding agents are both welcome, and both pass the same checks. New here? Watch the [demo](https://vladyslawwww.github.io/bio-coach/), then follow [getting started](docs/getting-started.md).
+
+Changing a screen or any words people read? Start with the [design guide](docs/design/spindle.md). Readability comes before branding.
 
 ## Workflow: Idea -> Shipped PR
 

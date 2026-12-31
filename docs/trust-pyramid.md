@@ -1,6 +1,6 @@
 # Agent trust pyramid
 
-Agent throughput is bottlenecked by verification, not code generation. Following Lauren Tan's inverse trust pyramid (`poteto/pstack`), Bio-Coach pushes every constraint as far down into deterministic, zero-cooperation layers as possible. Prose is the last resort.
+Agent throughput is bottlenecked by verification, not code generation. Following Lauren Tan's inverse trust pyramid (`poteto/pstack`), Spindle pushes every constraint as far down into deterministic, zero-cooperation layers as possible. Prose is the last resort.
 
 ```text
                     +-------------------------------+

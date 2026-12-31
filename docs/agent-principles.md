@@ -1,4 +1,4 @@
-# Bio-Coach engineering principles
+# Spindle engineering principles
 
 Every agent and human contributor works by these non-negotiable principles. Never take the easiest shortcut when a cleaner long-term design exists.
 

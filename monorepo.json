@@ -1,7 +1,7 @@
 {
   "ecosystem": "bio-coach",
   "schemaVersion": 1,
-  "description": "Strict monorepo dependency DAG for the Bio-Coach Apple ecosystem. No circular dependencies or undeclared imports allowed.",
+  "description": "Strict monorepo dependency DAG for the Spindle Apple ecosystem. No circular dependencies or undeclared imports allowed.",
   "layers": [
     { "rank": 0, "name": "test-support", "description": "Zero-dependency test helpers and property-testing primitives" },
     { "rank": 1, "name": "domain", "description": "Pure Swift 6 value types and invariants, Foundation only" },

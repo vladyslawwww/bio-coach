@@ -76,7 +76,7 @@ for fname in html_files:
     m_title = re.search(r"<title>(.*?)</title>", src, flags=re.IGNORECASE | re.DOTALL)
     title = html.unescape(m_title.group(1).strip()) if m_title else fname
     m_desc = re.search(r'<meta\s+name="description"\s+content="([^"]+)"', src, flags=re.IGNORECASE)
-    desc = html.unescape(m_desc.group(1).strip()) if m_desc else "Bio-Coach visual brief"
+    desc = html.unescape(m_desc.group(1).strip()) if m_desc else "Spindle visual brief"
     entries.append((fname, title, desc))
 
 if errors:
@@ -99,25 +99,25 @@ index_html = f"""<!DOCTYPE html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Mobile-friendly visual specs, prototypes, and briefs for Bio-Coach.">
-  <title>Bio-Coach Briefs</title>
+  <meta name="description" content="Design and engineering briefs for Spindle.">
+  <title>Spindle briefs</title>
   <style>
     :root {{
-      --bg: #ffffff;
-      --fg: #111827;
-      --muted: #4b5563;
-      --card: #f9fafb;
-      --border: #e5e7eb;
-      --accent: #0a84ff;
+      --bg: #eef0f8;
+      --fg: #141b3c;
+      --muted: #4a527a;
+      --card: #ffffff;
+      --border: #bec5df;
+      --accent: #141b3c;
     }}
     @media (prefers-color-scheme: dark) {{
       :root {{
-        --bg: #0b0d10;
-        --fg: #f3f4f6;
-        --muted: #9ca3af;
-        --card: #151921;
-        --border: #252b36;
-        --accent: #409cff;
+        --bg: #141b3c;
+        --fg: #f3f4fa;
+        --muted: #b4bbdc;
+        --card: #1e2750;
+        --border: #3b4781;
+        --accent: #f3f4fa;
       }}
     }}
     * {{ box-sizing: border-box; }}
@@ -132,6 +132,7 @@ index_html = f"""<!DOCTYPE html>
     main {{ max-width: 760px; margin: 0 auto; }}
     h1 {{ font-size: 1.75rem; margin: 0 0 8px; letter-spacing: -0.02em; }}
     .lead {{ color: var(--muted); margin: 0 0 24px; }}
+    .lead a {{ color: var(--fg); }}
     .grid {{ display: grid; gap: 14px; }}
     .card {{
       display: block;
@@ -150,8 +151,8 @@ index_html = f"""<!DOCTYPE html>
 </head>
 <body>
   <main>
-    <h1>Bio-Coach Briefs</h1>
-    <p class="lead">Single-file visual specs, prototypes, and decision pitches designed for phone and desktop reading.</p>
+    <h1>Spindle briefs</h1>
+    <p class="lead">Design and engineering decisions behind <a href="../">Spindle</a>, readable on a phone.</p>
     <div class="grid">
 {chr(10).join(cards)}
     </div>

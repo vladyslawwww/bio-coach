@@ -1,6 +1,6 @@
 # Cross-harness compatibility guide
 
-Bio-Coach uses a single canonical instruction and skill architecture so agents behave identically across **OpenCode**, **Codex**, **Antigravity**, **Claude Code**, and **T3 Code**.
+Spindle uses a single canonical instruction and skill architecture so agents behave identically across **OpenCode**, **Codex**, **Antigravity**, **Claude Code**, and **T3 Code**.
 
 ## Canonical sources and symlinks
 

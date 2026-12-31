@@ -1,4 +1,4 @@
-# Bio-Coach documentation
+# Spindle documentation
 
 Every document in this repository is checked by `./scripts/unslop-check.sh --repo`. The technical architecture and symbol diagrams in `docs/architecture/generated-map.md` are generated deterministically from source code by `./scripts/gen-docs.sh` and checked for drift in pre-commit and CI.
 
@@ -14,7 +14,7 @@ Every document in this repository is checked by `./scripts/unslop-check.sh --rep
 
 ### For agent engineering and quality gates
 1. [../AGENTS.md](../AGENTS.md): Canonical concise root instruction file (and package-local `AGENTS.md` files).
-2. [trust-pyramid.md](trust-pyramid.md): Lauren Tan's inverse trust pyramid mapped to Bio-Coach's deterministic checks.
+2. [trust-pyramid.md](trust-pyramid.md): Lauren Tan's inverse trust pyramid mapped to Spindle's deterministic checks.
 3. [testing-guide.md](testing-guide.md): Behavior-over-implementation TDD, property tests, mutation testing, and anti-tautology rules.
 4. [agent-principles.md](agent-principles.md): Maintainability and anti-shortcut engineering principles.
 5. [harness-compatibility.md](harness-compatibility.md): OpenCode, Codex, Antigravity, Claude Code, and T3 Code setup matrix.

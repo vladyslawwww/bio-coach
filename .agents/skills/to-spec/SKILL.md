@@ -1,6 +1,6 @@
 ---
 name: to-spec
-description: Convert a clarified feature idea into a formal Bio-Coach specification GitHub Issue (`type:spec`) grounded in SCOPE.md, GLOSSARY.md, and existing package boundaries.
+description: Convert a clarified feature idea into a formal Spindle specification GitHub Issue (`type:spec`) grounded in SCOPE.md, GLOSSARY.md, and existing package boundaries.
 disable-model-invocation: true
 ---
 

@@ -12,4 +12,4 @@ require_cmd lefthook
 lefthook install
 ./scripts/gen-xcode.sh
 ./scripts/check.sh --all
-printf "Bio-Coach workspace bootstrapped and verified.\n"
+printf "Spindle workspace bootstrapped and verified.\n"

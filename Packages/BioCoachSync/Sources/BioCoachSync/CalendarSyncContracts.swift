@@ -70,7 +70,7 @@ public protocol CalendarDataSourceProtocol: Sendable {
     ) async throws -> CalendarLinkedEventLookup
 }
 
-/// Writable seam restricted strictly to Bio-Coach-owned calendar blocks.
+/// Writable seam restricted strictly to Spindle-owned calendar blocks.
 public protocol CalendarEventWriterProtocol: Sendable {
     func saveOwnedEvent(
         for plan: PlannedActivityBlock,

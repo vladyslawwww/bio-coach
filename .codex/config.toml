@@ -1,4 +1,4 @@
-# Codex workspace configuration for Bio-Coach.
+# Codex workspace configuration for Spindle.
 # Canonical instructions live in root AGENTS.md; canonical skills live in .agents/skills/
 # and are symlinked into .codex/skills.
 

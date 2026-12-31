@@ -677,7 +677,7 @@ def run_self_tests() -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Bio-Coach SemVer and CHANGELOG automation")
+    parser = argparse.ArgumentParser(description="Spindle SemVer and CHANGELOG automation")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--current", action="store_true", help="Print MARKETING_VERSION")
     group.add_argument("--current-build", action="store_true", help="Print CURRENT_PROJECT_VERSION")

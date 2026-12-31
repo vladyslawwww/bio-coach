@@ -3,7 +3,7 @@
     import EventKit
     public import Foundation
 
-    /// Production EventKit adapter. Reads busy windows and writes strictly Bio-Coach-owned events.
+    /// Production EventKit adapter. Reads busy windows and writes strictly Spindle-owned events.
     public actor EventKitCalendarDataSource: CalendarDataSourceProtocol, CalendarEventWriterProtocol {
         let eventStore: EKEventStore
 

@@ -1,4 +1,4 @@
-# Declarative task & tool runner for Bio-Coach (compatible with mise across macOS and CI).
+# Declarative task & tool runner for Spindle (compatible with mise across macOS and CI).
 
 [tasks.bootstrap]
 description = "Install tools, git hooks, generate BioCoach.xcodeproj, and run all checks"

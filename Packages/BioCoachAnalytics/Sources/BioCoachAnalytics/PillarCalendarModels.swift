@@ -1,7 +1,7 @@
 public import BioCoachDomain
 public import Foundation
 
-/// Daily completion status for a Bio-Coach pillar goal.
+/// Daily completion status for a Spindle pillar goal.
 public enum PillarGoalStatus: String, Codable, Equatable, Sendable {
     case met
     case partial

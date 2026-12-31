@@ -133,10 +133,10 @@ stateDiagram-v2
 
 | Skill | Purpose |
 | --- | --- |
-| `bio-design-patterns` | Spindle (Bio-Coach) screen recipes, user flows, calls to action and visual signature for iOS and Watch. Use before designing, building or restructuring any screen, card, sheet, chart, empty state, notification or Coach reply in Apps/. |
+| `bio-design-patterns` | Spindle screen recipes, user flows, calls to action and visual signature for iOS and Watch. Use before designing, building or restructuring any screen, card, sheet, chart, empty state, notification or Coach reply in Apps/. |
 | `council` | Cost-efficient cross-lab LLM Council for hard architectural, UX, or algorithm decisions. Independent proposals, blind anonymous ranking, and chairman synthesis into an ADR or HTML pitch brief. |
 | `course-correct` | Triggered whenever the owner corrects an agent mistake or redirects behavior. Analyzes root cause and encodes the fix at the strongest possible rung of Lauren Tan's Trust Pyramid. |
-| `design-review` | Review or simplify an existing Bio-Coach screen for native quality, clarity, calm and accessibility. Use when a screen feels cluttered, loud, generic, confusing or web-like, or before shipping a UI change. |
+| `design-review` | Review or simplify an existing Spindle screen for native quality, clarity, calm and accessibility. Use when a screen feels cluttered, loud, generic, confusing or web-like, or before shipping a UI change. |
 | `diagnosing-bugs` | Diagnosis loop for bugs, flaky tests and performance regressions. Use when something is broken, crashing, wrong or slow and the cause is not already proven. |
 | `grill-me` | Business-system requirements interview with the Product Owner. Interviews strictly on user outcomes, observable behavior, ADHD experience, and outcome trade-offs; never asks implementation questions. |
 | `handoff-issue` | Post a deterministic, machine-readable `<!-- AGENT-HANDOFF -->` checkpoint on a GitHub Issue so any other agent (including smaller models) can resume work with zero lost context. |
@@ -156,7 +156,7 @@ stateDiagram-v2
 | `swiftui-pro` | Comprehensively reviews SwiftUI code for best practices on modern APIs, maintainability, and performance. Use when reading, writing, or reviewing SwiftUI projects. |
 | `tdd` | Strict vertical-slice Red-Green TDD and Spec-Driven Development workflow using Swift Testing (`import Testing`), property tests, and mutation checks. |
 | `to-issues` | Decompose an approved `type:spec` GitHub Issue into a feature integration branch (`feat/issue-<N>-<slug>`) and small, independently testable vertical-slice issues (`type:slice`, `status:ready`, `agent:claimable`). |
-| `to-spec` | Convert a clarified feature idea into a formal Bio-Coach specification GitHub Issue (`type:spec`) grounded in SCOPE.md, GLOSSARY.md, and existing package boundaries. |
+| `to-spec` | Convert a clarified feature idea into a formal Spindle specification GitHub Issue (`type:spec`) grounded in SCOPE.md, GLOSSARY.md, and existing package boundaries. |
 | `triage-issue` | Drain Queue 1 (`queue:triage`). Reproduce bugs, verify SCOPE.md fit, ask clarifying questions (in GitHub comments for external users or in chat for the owner), and promote complete issues to `queue:implementation`. |
 | `uat-feature` | Independent multi-level feature UAT reviewer. Runs after all slices merge into feat/issue-<N>-<slug>, ignores implementer claims, sweeps every state/flow/action sequence in specs/feature-map.json on the real iOS app, and approves merge into develop. |
 | `unslop` | Cut AI writing tells from commits, PR descriptions, docs, walkthroughs, and comments. Apply before every commit, handoff, or PR. |

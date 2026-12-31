@@ -1,4 +1,4 @@
-# Declarative macOS developer & agent toolchain for Bio-Coach.
+# Declarative macOS developer & agent toolchain for Spindle.
 # Install or update via `./scripts/update-tools.sh` or `brew bundle`.
 
 brew "xcodegen"

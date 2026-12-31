@@ -6,6 +6,8 @@ Releases track moving tags: `experimental` (`develop`) and `stable` / `latest` (
 ## [Unreleased]
 
 ### Value for athletes and AuDHD brains
+- **New name, look and navigation: Spindle (#156):** Bio-Coach is now Spindle. The day opens on one next step and five plain rows, and Everything finds every screen by name. Your data stays where it is.
+- **Demo video and clearer project pages (#158):** Watch Spindle in 35 seconds on the project site. Everything now finds sleep, steps and heart readings, and Add exercise matches the rest of the app.
 - **Voice input for Coach (#148):** Tap the microphone in the Coach composer, talk, and review the text before sending. Apple recognition is the default. Switch to TinyASR in AI Settings to download language packs and have it detect which of your languages you are speaking. Audio stays on the device.
 - **Charts and steps in Coach chat (#145):** Coach can answer with key numbers, trend and bar charts, step lists, and suggested replies inside the chat. The app draws them from a small fixed set of parts, so a reply cannot run code or change your data.
 - **Readable text and charts (#144):** Text follows your Dynamic Type size, chart points can be read one by one with VoiceOver, and series no longer depend on color alone.

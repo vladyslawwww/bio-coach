@@ -1,6 +1,6 @@
 ---
 name: bio-design-patterns
-description: Spindle (Bio-Coach) screen recipes, user flows, calls to action and visual signature for iOS and Watch. Use before designing, building or restructuring any screen, card, sheet, chart, empty state, notification or Coach reply in Apps/.
+description: Spindle screen recipes, user flows, calls to action and visual signature for iOS and Watch. Use before designing, building or restructuring any screen, card, sheet, chart, empty state, notification or Coach reply in Apps/.
 ---
 
 # Spindle design patterns

@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Read SCOPE.md before proposing features
-    url: https://github.com/vladyslawwww/bio-coach/blob/main/SCOPE.md
-    about: Check in-scope and out-of-scope boundaries for Bio-Coach.
+  - name: Watch the demo
+    url: https://vladyslawwww.github.io/bio-coach/
+    about: See what Spindle does in 35 seconds.
+  - name: Report a security problem in private
+    url: https://github.com/vladyslawwww/bio-coach/security/advisories/new
+    about: Health data, API keys or anything else that should not be public.
+  - name: Read the scope before proposing a feature
+    url: https://github.com/vladyslawwww/bio-coach/blob/develop/SCOPE.md
+    about: What Spindle will and will not do.

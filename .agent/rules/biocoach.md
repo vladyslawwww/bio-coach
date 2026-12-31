@@ -1,4 +1,4 @@
-# Bio-Coach Antigravity workspace rule
+# Spindle Antigravity workspace rule
 
 Follow [AGENTS.md](../../AGENTS.md) as the single source of truth for architecture boundaries, hard bans, multi-agent GitHub Issue coordination, unslop discipline, and deterministic verification commands.
 

@@ -1,6 +1,6 @@
-# Bio-Coach
+# Spindle
 
-Bio-Coach is an open-source, local-first, native Apple ecosystem health and gym harness for busy, ADHD, and AuDHD brains. It pairs simple, FitNotes-speed training and health tracking with a BYOK-only AI chat harness that remembers history/progress, reads all data, and modifies everything in the app ([ADR-0012](docs/decisions/ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)).
+Spindle (repo `bio-coach`) is an open-source, local-first, native Apple ecosystem health and gym harness for busy, ADHD, and AuDHD brains. It pairs simple, FitNotes-speed training and health tracking with a BYOK-only AI chat harness that remembers history/progress, reads all data, and modifies everything in the app ([ADR-0012](docs/decisions/ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)).
 
 Read [scope](SCOPE.md), [glossary](GLOSSARY.md), [trust pyramid](docs/trust-pyramid.md), [testing guide](docs/testing-guide.md), and [design](docs/design/audhd-ux-and-apple-hig.md). UI skills: `bio-design-patterns`, `design-review`.
 
@@ -16,7 +16,7 @@ BioCoachDomain (pure Swift 6 value types, Foundation ONLY)
       └── Apps/BioCoachIOS, Apps/BioCoachWatch (+ future apps)
 ```
 
-Read local `AGENTS.md` files before editing a module. Zero circular imports (`./scripts/arch-check.sh`) and zero duplicate helpers/types (`./scripts/symbol-check.sh --list` before writing new code).
+Read local `AGENTS.md` before editing a module. Zero circular imports (`./scripts/arch-check.sh`) and zero duplicate helpers/types (`./scripts/symbol-check.sh --list` before writing new code).
 
 ## Five ways to hurt yourself (hard bans)
 

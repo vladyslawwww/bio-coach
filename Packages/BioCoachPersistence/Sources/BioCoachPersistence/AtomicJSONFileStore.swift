@@ -1,6 +1,6 @@
 import Foundation
 
-/// Shared atomic file-protected JSON persistence helper for single-document Bio-Coach stores.
+/// Shared atomic file-protected JSON persistence helper for single-document Spindle stores.
 struct AtomicJSONFileStore<Value: Codable & Sendable>: Sendable {
     let file: URL
 

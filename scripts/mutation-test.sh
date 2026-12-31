@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deterministic Swift Mutation Testing harness for pure Bio-Coach packages.
+# Deterministic Swift Mutation Testing harness for pure Spindle packages.
 # Proves tests are behavioral (not tautological) by mutating logic operators/boundaries
 # and failing if surviving mutants drop the kill score below MIN_KILL_SCORE.
 #

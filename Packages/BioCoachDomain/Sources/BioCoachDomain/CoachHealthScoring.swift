@@ -18,7 +18,7 @@ public struct GymMembershipROI: Codable, Equatable, Sendable {
     }
 }
 
-/// Five motivating Bio-Coach pillar scores (0...100).
+/// Five motivating Spindle pillar scores (0...100).
 public struct CoachPillarScores: Codable, Equatable, Sendable {
     public let physique: Int
     public let longevity: Int

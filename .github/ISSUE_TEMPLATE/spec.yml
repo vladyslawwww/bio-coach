@@ -1,13 +1,13 @@
-name: Feature Specification
-description: High-level feature spec to be sliced into claimable vertical-slice issues.
+name: Suggest a feature
+description: Describe something Spindle should help with. It gets split into small tasks later.
 title: "[Spec] "
 labels: ["type:spec", "status:triage"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Problem & Motivation
-      description: Why does a busy/ADHD athlete need this? How does it map to SCOPE.md?
+      label: What is hard today, and for whom?
+      description: A real moment helps more than a solution. Check SCOPE.md for what Spindle will not do.
     validations:
       required: true
   - type: textarea

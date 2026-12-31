@@ -1,6 +1,6 @@
 # Testing guide and verification philosophy
 
-Bio-Coach combines Matt Pocock's vertical-slice seam TDD, Lauren Tan's selective verification discipline, and Theo Browne's `t3code` test hygiene rules. Not every test is worth writing. Prefer no test over a bad test.
+Spindle combines Matt Pocock's vertical-slice seam TDD, Lauren Tan's selective verification discipline, and Theo Browne's `t3code` test hygiene rules. Not every test is worth writing. Prefer no test over a bad test.
 
 ## Core rules
 
@@ -17,7 +17,7 @@ Bio-Coach combines Matt Pocock's vertical-slice seam TDD, Lauren Tan's selective
 6. **Zero flaky waits or wall clocks.**
    `Task.sleep`, `Thread.sleep`, polling loops, and `Date()` inside `Tests/` are banned by `.swiftlint.yml`. Always inject fixed epoch dates like `Date(timeIntervalSince1970: 1_760_000_000)`. Any disabled test requires `// quarantine: #<issue> <reason>` on the line above `@Test`.
 
-## The five test layers in Bio-Coach
+## The five test layers in Spindle
 
 | Layer | Where it lives | When to write it |
 | --- | --- | --- |

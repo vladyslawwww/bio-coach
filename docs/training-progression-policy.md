@@ -1,12 +1,12 @@
 # Training coverage and progression policy
 
-Bio-Coach offers a repeatable full-body template and adjusts exercise targets from local workout logs and the user's recovery check. The planner's five movement groups are legs, hip hinge, push, pull, and trunk. The selected equipment maps each group to one exercise; changing equipment changes the exercise name, so a new variation starts in calibration until it has its own history.
+Spindle offers a repeatable full-body template and adjusts exercise targets from local workout logs and the user's recovery check. The planner's five movement groups are legs, hip hinge, push, pull, and trunk. The selected equipment maps each group to one exercise; changing equipment changes the exercise name, so a new variation starts in calibration until it has its own history.
 
 ## Evidence and limits
 
 The 2026 ACSM position stand synthesizes 137 systematic reviews and reports that resistance training improves strength and muscle size. Its review-level findings associate strength gains with heavier loads, two to three sets, and at least two weekly sessions, and greater hypertrophy with higher weekly volume (10 or more sets). It also reports that equipment type and several other programming variables do not consistently change outcomes. This evidence supports progressive resistance training and makes coverage across available equipment reasonable; it does not prove that this five-movement template or any one session length is optimal ([Currier et al., 2026](https://pubmed.ncbi.nlm.nih.gov/41843416/)).
 
-In a randomized trial of trained adults, increasing load and increasing repetitions both improved lower-body outcomes over eight weeks; the study does not establish a single best progression algorithm for every exercise or training history ([Plotkin et al., 2022](https://pubmed.ncbi.nlm.nih.gov/36199287/)). In an eight-week trial, training at one to two reps in reserve produced similar quadriceps hypertrophy to momentary failure, with less acute neuromuscular fatigue; that is evidence for leaving repetitions in reserve as a viable approach, not validation of Bio-Coach's exact RIR branches ([Refalo et al., 2024](https://pubmed.ncbi.nlm.nih.gov/38393985/)).
+In a randomized trial of trained adults, increasing load and increasing repetitions both improved lower-body outcomes over eight weeks; the study does not establish a single best progression algorithm for every exercise or training history ([Plotkin et al., 2022](https://pubmed.ncbi.nlm.nih.gov/36199287/)). In an eight-week trial, training at one to two reps in reserve produced similar quadriceps hypertrophy to momentary failure, with less acute neuromuscular fatigue; that is evidence for leaving repetitions in reserve as a viable approach, not validation of Spindle's exact RIR branches ([Refalo et al., 2024](https://pubmed.ncbi.nlm.nih.gov/38393985/)).
 
 ## Product thresholds (implementation choices)
 

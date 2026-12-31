@@ -135,8 +135,8 @@ struct CoachReplySegmentTests {
         #expect(CoachReplySegment.split("```openui\nroot = Stack([])\n\n\(target)") == [
             .component(source: "root = Stack([])", isComplete: true), .prose(target),
         ])
-        #expect(CoachReplySegment.split("```openui\nroot = Stack([])\nname = 5\n```") == [
-            .component(source: "root = Stack([])\nname = 5", isComplete: true),
+        #expect(CoachReplySegment.split("```openui\nroot = Stack([name])\nname = 5\n```") == [
+            .component(source: "root = Stack([name])\nname = 5", isComplete: true),
         ])
     }
 

@@ -1,9 +1,12 @@
 /// Counts open brackets outside strings.
+///
+/// Reads bytes, not characters: an accent can join a quote or bracket into one character and hide it.
 struct BracketScan {
     private(set) var depth = 0
     /// Whether the last line read ended inside a string.
     private(set) var isInString = false
     private(set) var isDamaged = false
+    private var isEscaped = false
 
     static func isBalanced(_ lines: [String]) -> Bool {
         var scan = Self()
@@ -13,25 +16,29 @@ struct BracketScan {
 
     mutating func read(_ line: String) {
         isInString = false
-        var isEscaped = false
-        for character in line {
-            if isInString {
-                if character == "\"", !isEscaped {
-                    isInString = false
-                }
-                isEscaped = character == "\\" && !isEscaped
-            } else {
-                readCode(character)
-            }
+        isEscaped = false
+        for byte in line.utf8 {
+            read(byte)
         }
         isDamaged = isDamaged || isInString
     }
 
-    private mutating func readCode(_ character: Character) {
-        switch character {
-        case "\"": isInString = true
-        case "(", "[", "{": depth += 1
-        case ")", "]", "}": depth -= 1
+    mutating func read(_ byte: UInt8) {
+        guard isInString else {
+            readCode(byte)
+            return
+        }
+        if byte == UInt8(ascii: "\""), !isEscaped {
+            isInString = false
+        }
+        isEscaped = byte == UInt8(ascii: "\\") && !isEscaped
+    }
+
+    private mutating func readCode(_ byte: UInt8) {
+        switch byte {
+        case UInt8(ascii: "\""): isInString = true
+        case UInt8(ascii: "("), UInt8(ascii: "["), UInt8(ascii: "{"): depth += 1
+        case UInt8(ascii: ")"), UInt8(ascii: "]"), UInt8(ascii: "}"): depth -= 1
         default: break
         }
         isDamaged = isDamaged || depth < 0

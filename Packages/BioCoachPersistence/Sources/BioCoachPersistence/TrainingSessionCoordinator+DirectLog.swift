@@ -13,9 +13,12 @@ public extension TrainingSessionCoordinator {
             try validateDirectInput(input)
             let trimmed = input.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines)
             let matched = ExerciseCatalog.match(name: trimmed)
+            let venueID = input.venueID ?? state.venuePreferences.defaultVenueID
             let newSet = try ExerciseSetLog(
                 exerciseName: trimmed,
                 exerciseID: input.exerciseID ?? matched?.id,
+                machineID: input.machineID,
+                venueID: venueID,
                 loadKg: input.loadKg,
                 reps: input.reps,
                 rir: input.rir,
@@ -23,10 +26,12 @@ public extension TrainingSessionCoordinator {
                 perceivedTension: input.perceivedTension,
                 muscleGroup: matched?.primaryMuscle,
                 isWarmup: input.isWarmup,
-                note: input.note
+                note: input.note,
+                trainingDetails: input.trainingDetails
             )
             let existing = state.history.last {
                 $0.source == .manualEntry
+                    && $0.venueID == venueID
                     && $0.isMinimumViableSession == input.isMinimumViableSession
                     && calendar.isDate($0.startedAt, inSameDayAs: date)
             }
@@ -40,7 +45,7 @@ public extension TrainingSessionCoordinator {
                     sets: [newSet],
                     isMinimumViableSession: input.isMinimumViableSession,
                     isGymVisit: true,
-                    venueID: state.venuePreferences.defaultVenueID,
+                    venueID: venueID,
                     source: .manualEntry
                 )
             }
@@ -71,7 +76,8 @@ public extension TrainingSessionCoordinator {
                 rir: input.rir,
                 ratings: (original.mindMuscleConnection, original.perceivedTension),
                 isWarmup: input.isWarmup,
-                note: input.note
+                note: input.note,
+                trainingDetails: input.trainingDetails
             )
             var sets = session.sets
             sets[index] = revised
@@ -126,7 +132,10 @@ public extension TrainingSessionCoordinator {
         WorkoutSession(
             id: session.id,
             startedAt: session.startedAt,
-            durationMinutes: bumpDuration ? max(session.durationMinutes, sets.count * 3) : session
+            durationMinutes: bumpDuration && session.recordedEndAt == nil ? max(
+                session.durationMinutes,
+                sets.count * 3
+            ) : session
                 .durationMinutes,
             sets: sets,
             isMinimumViableSession: session.isMinimumViableSession,
@@ -134,7 +143,10 @@ public extension TrainingSessionCoordinator {
             venueID: session.venueID,
             confirmedEligibleMembershipIDs: session.confirmedEligibleMembershipIDs,
             isShortened: session.isShortened,
-            source: session.source
+            source: session.source,
+            recordedEndAt: session.recordedEndAt,
+            sessionRPE: session.sessionRPE,
+            sessionNotes: session.sessionNotes
         )
     }
 

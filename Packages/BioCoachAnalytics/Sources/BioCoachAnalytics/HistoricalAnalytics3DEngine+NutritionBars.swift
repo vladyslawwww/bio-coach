@@ -96,26 +96,40 @@ extension HistoricalAnalytics3DEngine {
         return result
     }
 
-    static func buildNutritionKPIs(days: [NutritionDaySummary], goalMl: Double) -> [AnalyticsKPI] {
+    static func buildNutritionKPIs(
+        days: [NutritionDaySummary], proteinDays: [NutritionDaySummary], goalMl: Double
+    ) -> [AnalyticsKPI] {
         let hydDays = days.filter { $0.effectiveHydrationMl > 0 }
-        let avgHyd = hydDays.isEmpty ? "No data"
-            : "\(hydDays.map(\.effectiveHydrationMl).reduce(0, +) / hydDays.count) mL"
-        let proDays = days.compactMap(\.proteinGrams).filter { $0 > 0 }
-        let avgPro = proDays.isEmpty ? "No data"
-            : String(format: "%.0f g", proDays.reduce(0, +) / Double(proDays.count))
-        let stackDays = days.compactMap(\.supplementAdherence)
-        let avgStack = stackDays.isEmpty ? "No data"
-            : "\(Int((stackDays.reduce(0, +) / Double(stackDays.count) * 100).rounded()))%"
+        let hydration = hydDays.isEmpty ? nil : hydDays.map(\.effectiveHydrationMl).reduce(0, +) / hydDays
+            .count
+        let protein = BodyWeightReview.average(proteinDays.compactMap(\.proteinGrams).filter { $0 > 0 })
+        let stack = BodyWeightReview.average(days.compactMap(\.supplementAdherence)).map { $0 * 100 }
         return [
             AnalyticsKPI(
                 id: "nut-hyd",
                 title: "Avg Hydration",
-                value: avgHyd,
+                value: hydration.map { "\($0) mL" } ?? "No data",
                 subtitle: "Goal \(Int(goalMl)) mL",
-                pillarTag: "longevity"
+                pillarTag: "longevity",
+                numericValue: hydration.map(Double.init),
+                unit: "mL"
             ),
-            AnalyticsKPI(id: "nut-pro", title: "Avg Protein", value: avgPro, pillarTag: "physique"),
-            AnalyticsKPI(id: "nut-stack", title: "Stack Rate", value: avgStack, pillarTag: "consistency"),
+            AnalyticsKPI(
+                id: "nut-pro",
+                title: "Avg Protein",
+                value: protein.map { String(format: "%.0f g", $0) } ?? "No data",
+                pillarTag: "physique",
+                numericValue: protein,
+                unit: "g"
+            ),
+            AnalyticsKPI(
+                id: "nut-stack",
+                title: "Stack Rate",
+                value: stack.map { "\(Int($0.rounded()))%" } ?? "No data",
+                pillarTag: "consistency",
+                numericValue: stack,
+                unit: "percent"
+            ),
         ]
     }
 }

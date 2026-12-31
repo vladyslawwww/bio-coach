@@ -14,6 +14,27 @@ public enum CoachCalculation {
         }
         return value.isFinite ? value : nil
     }
+
+    public static func summarize(_ values: [Double]) -> [String: Double]? {
+        guard (1 ... 1000).contains(values.count), values.allSatisfy(\.isFinite) else { return nil }
+        let sorted = values.sorted()
+        let count = Double(values.count)
+        guard let minimum = sorted.first, let maximum = sorted.last else { return nil }
+        let mean = values.reduce(0) { $0 + $1 / count }
+        let middle = sorted.count / 2
+        let median = sorted.count.isMultiple(of: 2)
+            ? sorted[middle - 1] / 2 + sorted[middle] / 2
+            : sorted[middle]
+        let deviation = values.reduce(0) { hypot($0, ($1 - mean) / count.squareRoot()) }
+        var result = [
+            "count": count, "mean": mean, "median": median, "min": minimum, "max": maximum,
+            "sum": mean * count, "population_standard_deviation": deviation,
+        ].filter(\.value.isFinite)
+        if let first = values.first, let last = values.last {
+            result["percent_change"] = evaluate("percent_change", first, last)
+        }
+        return result
+    }
 }
 
 public enum CoachResearch {

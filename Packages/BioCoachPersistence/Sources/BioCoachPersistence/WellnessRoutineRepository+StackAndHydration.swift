@@ -153,6 +153,7 @@ public extension WellnessRoutineRepository {
                     scheduleName: item.name,
                     amount: item.amount,
                     unit: item.unit,
+                    productLabel: item.productLabel,
                     loggedAt: date
                 ))
             }

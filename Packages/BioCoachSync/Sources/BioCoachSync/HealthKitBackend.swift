@@ -118,16 +118,22 @@
             guard let healthStore else {
                 throw HealthSyncError.healthDataUnavailable
             }
-            let descriptor = HKSampleQueryDescriptor(
-                predicates: [.workout(HKQuery.predicateForObject(with: id))],
-                sortDescriptors: []
-            )
+            let identity = NSCompoundPredicate(orPredicateWithSubpredicates: [
+                HKQuery.predicateForObject(with: id),
+                HKQuery.predicateForObjects(
+                    withMetadataKey: HKMetadataKeySyncIdentifier,
+                    operatorType: .equalTo,
+                    value: "workout:\(id.uuidString)"
+                ),
+            ])
+            let descriptor = HKSampleQueryDescriptor(predicates: [.workout(identity)], sortDescriptors: [])
             let matches = try await descriptor.result(for: healthStore)
-            guard let workout = matches.first else { return true }
-            guard workout.sourceRevision.source.bundleIdentifier == sourceBundleIdentifier else {
-                return false
+            if matches.isEmpty {
+                return true
             }
-            try await healthStore.delete([workout])
+            let owned = matches.filter { $0.sourceRevision.source.bundleIdentifier == sourceBundleIdentifier }
+            guard !owned.isEmpty else { return false }
+            try await healthStore.delete(owned)
             return true
         }
 
@@ -143,43 +149,6 @@
                 end: end,
                 healthStore: healthStore
             )
-        }
-
-        func queryBodyMass(start: Date, end: Date) async throws -> [BodyMassSample] {
-            guard let healthStore else { return [] }
-            let type = HKQuantityType(.bodyMass)
-            let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
-            let sort = [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
-            return try await withCheckedThrowingContinuation { continuation in
-                let query = HKSampleQuery(
-                    sampleType: type,
-                    predicate: predicate,
-                    limit: HKObjectQueryNoLimit,
-                    sortDescriptors: sort
-                ) { _, samples, error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                        return
-                    }
-                    var records: [BodyMassSample] = []
-                    for sample in samples as? [HKQuantitySample] ?? [] {
-                        let value = sample.quantity.doubleValue(for: .gramUnit(with: .kilo))
-                        guard value.isFinite, value > 0 else { continue }
-                        do {
-                            try records.append(BodyMassSample(
-                                id: sample.uuid,
-                                weightKg: value,
-                                recordedAt: sample.startDate,
-                                source: .appleHealth
-                            ))
-                        } catch {
-                            continue
-                        }
-                    }
-                    continuation.resume(returning: records)
-                }
-                healthStore.execute(query)
-            }
         }
     }
 #endif

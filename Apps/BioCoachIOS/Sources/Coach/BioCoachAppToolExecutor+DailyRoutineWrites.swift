@@ -13,6 +13,7 @@ struct RoutineItemStatusUndo: Codable {
 extension BioCoachAppToolExecutor {
     func executeDailyRoutineWriteTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
         switch call.name {
+        case "set_routine_reminders": await writeRoutineReminders(call)
         case "get_daily_routine": await readDailyRoutine(args: call.arguments)
         case "update_daily_routine": await toolUpdateDailyRoutine(call.arguments)
         case "set_routine_item_status": await toolSetRoutineItemStatus(call.arguments)

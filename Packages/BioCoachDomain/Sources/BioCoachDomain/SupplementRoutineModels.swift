@@ -11,9 +11,10 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
     public let timingSlot: SupplementTimingSlot
     public let notes: String?
     public let cue: RoutineCue?
+    public let productLabel: SupplementProductLabel?
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, amount, unit, scheduledMinuteOfDay, timingSlot, notes, cue
+        case id, name, amount, unit, scheduledMinuteOfDay, timingSlot, notes, cue, productLabel
     }
 
     public init(
@@ -24,6 +25,7 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
         scheduledMinuteOfDay: Int,
         timingSlot: SupplementTimingSlot? = nil,
         notes: String? = nil,
+        productLabel: SupplementProductLabel? = nil,
         cue: RoutineCue? = nil
     ) throws {
         let normalizedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -45,6 +47,7 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
         self.timingSlot = timingSlot ?? SupplementTimingSlot.inferred(fromMinute: scheduledMinuteOfDay)
         self.notes = trimmedNotes?.isEmpty == true ? nil : trimmedNotes
         self.cue = cue
+        self.productLabel = productLabel
     }
 
     public init(from decoder: any Decoder) throws {
@@ -65,44 +68,9 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
             scheduledMinuteOfDay: minute,
             timingSlot: slot,
             notes: notes,
+            productLabel: container.decodeIfPresent(SupplementProductLabel.self, forKey: .productLabel),
             cue: cue
         )
-    }
-}
-
-/// A completed entry from the user's scheduled supplement routine, preserving what was logged.
-public struct SupplementIntakeLog: Identifiable, Codable, Equatable, Sendable {
-    public let id: UUID
-    public let scheduleID: UUID
-    public let scheduleName: String
-    public let amount: String
-    public let unit: String
-    public let loggedAt: Date
-    public let source: DataSourceKind
-
-    public init(
-        id: UUID = UUID(),
-        scheduleID: UUID,
-        scheduleName: String,
-        amount: String,
-        unit: String,
-        loggedAt: Date,
-        source: DataSourceKind = .manualEntry
-    ) throws {
-        let name = scheduleName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedAmount = amount.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedUnit = unit.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { throw DomainValidationError.emptySupplementName }
-        guard !normalizedAmount.isEmpty, !normalizedUnit.isEmpty else {
-            throw DomainValidationError.emptySupplementAmount
-        }
-        self.id = id
-        self.scheduleID = scheduleID
-        self.scheduleName = name
-        self.amount = normalizedAmount
-        self.unit = normalizedUnit
-        self.loggedAt = loggedAt
-        self.source = source
     }
 }
 

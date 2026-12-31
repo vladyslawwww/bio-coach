@@ -3,7 +3,12 @@ import Foundation
 
 extension BioCoachAppToolExecutor {
     func undoRestoreStyle(base64: String) async -> Bool {
-        guard let style: TrainingStylePreferences = decodeUndoPayload(base64: base64) else { return false }
+        let guarded: GuardedUndo<TrainingStylePreferences>? = decodeUndoPayload(base64: base64)
+        if let guarded, await !guarded.applies(to: loadTrainingStyleSafe()) {
+            return false
+        }
+        // Chats saved by earlier versions hold the style itself.
+        guard let style = guarded?.previous ?? decodeUndoPayload(base64: base64) else { return false }
         do {
             try await styleRepository.save(style)
             fitNotes.applyTrainingStyle(style)

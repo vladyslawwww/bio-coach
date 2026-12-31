@@ -64,15 +64,25 @@ extension BioCoachAppToolExecutor {
     }
 
     private func toolSaveMemory(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
-        guard let content = args["content"]?.stringValue, !content.isEmpty else {
+        let content = args["content"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !content.isEmpty else {
             return errorOutcome(tool: "save_memory", message: "Missing content")
         }
-        let note = CoachMemoryNote(
-            category: args["category"]?.stringValue ?? "general",
-            content: content,
-            updatedAt: Date()
-        )
+        let category = args["category"]?.stringValue ?? "general"
+        let note = CoachMemoryNote(category: category, content: content, updatedAt: health.now())
         do {
+            if let existing = try await memoryRepository.loadMemories().first(where: {
+                $0.category.caseInsensitiveCompare(category) == .orderedSame
+                    && $0.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .caseInsensitiveCompare(content) == .orderedSame
+            }) {
+                return BYOKToolExecutionOutcome(
+                    output: .object(["ok": .bool(true), "id": .string(existing.id.uuidString)]),
+                    actionRecord: CoachToolActionRecord(
+                        toolName: "save_memory", title: "Memory already saved", detail: ""
+                    )
+                )
+            }
             try await memoryRepository.save(note)
             return BYOKToolExecutionOutcome(
                 output: .object(["ok": .bool(true), "id": .string(note.id.uuidString)]),

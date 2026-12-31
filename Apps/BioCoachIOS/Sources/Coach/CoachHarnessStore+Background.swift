@@ -4,7 +4,6 @@ extension CoachHarnessStore {
     func beginRun(threadID: UUID, executor: BioCoachAppToolExecutor) {
         executor.verifiedVideos = [:]
         executor.researchImages = [:]
-        executor.readExternalContent = false
         isThinking = true
         activeTurnThreadID = threadID
         liveActivitySteps = []
@@ -16,14 +15,14 @@ extension CoachHarnessStore {
         activeTurnThreadID = nil
         liveActivitySteps = []
         draftResponse = ""
+        reasoningSummary = ""
     }
 
     func executeResumableTurn(_ request: TurnRequest, executor: BioCoachAppToolExecutor) async {
         let task = Task { await executeTurn(request, executor: executor) }
         activeRunTask = task
-        let lease = UIApplication.shared.beginBackgroundTask(withName: "Coach reply") { [weak self] in
+        let lease = UIApplication.shared.beginBackgroundTask(withName: "Coach reply") {
             task.cancel()
-            Task { @MainActor in self?.resolveApproval(false) }
         }
         defer {
             activeRunTask = nil

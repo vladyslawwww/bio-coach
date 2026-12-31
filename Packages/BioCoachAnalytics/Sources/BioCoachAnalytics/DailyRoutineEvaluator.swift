@@ -54,7 +54,10 @@ public enum DailyRoutineEvaluator {
                 detailText: "Skipped today · zero shame"
             )
         }
-        if item.cadenceDays > 1 {
+        let cadenceDays = item.kind == .bodyMeasurements
+            ? context.input.measurements.schedule?.cadenceDays ?? item.cadenceDays
+            : item.cadenceDays
+        if cadenceDays > 1 {
             let latestAuto = latestAutoCompletionDate(
                 for: item,
                 before: context.dayID,
@@ -70,6 +73,7 @@ public enum DailyRoutineEvaluator {
             let lastLoggedAt = [latestAuto, latestManual].compactMap(\.self).max()
             if let cadence = cadenceNotDueStatus(
                 item: item,
+                cadenceDays: cadenceDays,
                 lastLoggedAt: lastLoggedAt,
                 referenceDate: context.input.referenceDate,
                 calendar: context.input.calendar
@@ -105,14 +109,15 @@ public enum DailyRoutineEvaluator {
     /// (e.g. America/Sao_Paulo) never undercount elapsed days.
     static func cadenceNotDueStatus(
         item: RoutineItem,
+        cadenceDays: Int,
         lastLoggedAt: Date?,
         referenceDate: Date,
         calendar: Calendar
     ) -> EvaluatedRoutineItem? {
         guard let lastLoggedAt else { return nil }
         let elapsed = calendarDaysBetween(lastLoggedAt, and: referenceDate, calendar: calendar)
-        guard elapsed >= 0, elapsed < item.cadenceDays else { return nil }
-        let remaining = item.cadenceDays - elapsed
+        guard elapsed >= 0, elapsed < cadenceDays else { return nil }
+        let remaining = cadenceDays - elapsed
         return EvaluatedRoutineItem(
             item: item,
             status: .notDueYet(daysUntilDue: remaining),

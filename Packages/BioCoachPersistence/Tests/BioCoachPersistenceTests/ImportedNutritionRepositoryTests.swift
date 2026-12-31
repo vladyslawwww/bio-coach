@@ -68,6 +68,9 @@ func nutritionAgreementAndReviewSurviveRevisions() async throws {
     }
     let file = directory.appending(path: "nutrition.json")
     let first = ImportedNutritionRepository(file: file)
+    #expect(try await first.loadDailyGoals() == nil)
+    let goals = NutritionDailyTarget(caloriesKcal: 2150, proteinGrams: 155, carbsGrams: 220, fatGrams: 70)
+    try await first.saveDailyGoals(goals)
     let agreement = try NutritionTargetAgreement(
         weekStart: Date(timeIntervalSince1970: 1_736_121_600),
         weeklyCaloriesKcal: 14000,
@@ -81,6 +84,7 @@ func nutritionAgreementAndReviewSurviveRevisions() async throws {
     _ = try await first.replace(with: [importedDay(calories: 1700)])
 
     let reopened = ImportedNutritionRepository(file: file)
+    #expect(try await reopened.loadDailyGoals() == goals)
     #expect(try await reopened.loadTargetAgreement() == agreement)
     #expect(try await reopened.reviewedDayIDs() == ["2025-01-06"])
     #expect(try await reopened.lockedTargets()["2025-01-06"] == locked)
@@ -89,6 +93,9 @@ func nutritionAgreementAndReviewSurviveRevisions() async throws {
     #expect(try await reopened.loadTargetAgreement() == agreement)
     #expect(try await reopened.reviewedDayIDs() == ["2025-01-06"])
     #expect(try await reopened.lockedTargets()["2025-01-06"] == locked)
+    try await reopened.saveDailyGoals(nil)
+    #expect(try await reopened.loadDailyGoals() == nil)
+    #expect(try await reopened.loadTargetAgreement() == agreement)
 }
 
 private func importedDay(calories: Int, targetCalories: Int = 2200) -> DailyHealthSnapshot {

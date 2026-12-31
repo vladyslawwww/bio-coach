@@ -60,7 +60,7 @@ extension BioCoachAppToolExecutor {
         case "daily_health": try query.page(health.snapshots, by: \.day)
         case "workouts": try query.page(trainingStore.state.history, by: \.startedAt)
         case "measurements":
-            try await query.page(measurements.repository.snapshot().checkIns, by: \.scheduledAt)
+            try await query.page(coachMeasurementRecords(), by: \.scheduledAt)
         case "water": try query.page(wellness.snapshot.waterLogs, by: \.loggedAt)
         case "caffeine": try query.page(wellness.snapshot.allCaffeineLogs, by: \.loggedAt)
         case "supplements": try query.page(wellness.snapshot.supplementLogs, by: \.loggedAt)
@@ -69,6 +69,23 @@ extension BioCoachAppToolExecutor {
         case "memory": try await query.page(memoryRepository.loadMemories(), by: \.updatedAt)
         default: try await chatRecordPage(dataset, arguments: arguments, query: query)
         }
+    }
+
+    private func coachMeasurementRecords() async throws -> [MeasurementCheckIn] {
+        let records = try await measurements.repository.snapshot().checkIns
+        guard !reviewOnly, UserDefaults.standard.bool(forKey: CoachCalendarPreferences.rawHealthKey) else {
+            return records.map { record in
+                MeasurementCheckIn(
+                    id: record.id,
+                    scheduledAt: record.scheduledAt,
+                    readings: record.readings.filter { $0.source == .manualEntry },
+                    progressPhotoIDs: [],
+                    skippedPhoto: record.skippedPhoto,
+                    completedAt: record.completedAt
+                )
+            }
+        }
+        return records
     }
 
     private func chatRecordPage(

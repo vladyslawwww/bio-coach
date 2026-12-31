@@ -26,6 +26,7 @@ public enum BYOKTurnEvent: Equatable, Sendable {
     case callingTool(name: String)
     case toolCompleted(CoachToolActionRecord)
     case textDelta(String)
+    case reasoningSummaryDelta(String)
     case replying
 }
 

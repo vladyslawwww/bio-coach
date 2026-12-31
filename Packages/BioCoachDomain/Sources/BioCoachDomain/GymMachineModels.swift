@@ -21,11 +21,14 @@ public struct GymMachineProfile: Codable, Equatable, Identifiable, Sendable {
     public var name: String
     public var description: String
     public var exerciseName: String
-    /// Stable identity retained when a machine's exercise display name is edited.
+    /// Stable identity of the exercise. A different exercise gets a new identity.
     public var exerciseID: String?
     public var movementGroup: TrainingCoverageGroup
     /// Optional image bytes stored in the local venue preferences file.
     public var photoData: Data?
+    public var settings: [String: String]?
+    public var loadIncrementKg: Double?
+    public var cableRatio: Double?
 
     public init(
         id: String,
@@ -34,7 +37,10 @@ public struct GymMachineProfile: Codable, Equatable, Identifiable, Sendable {
         exerciseName: String,
         exerciseID: String? = nil,
         movementGroup: TrainingCoverageGroup,
-        photoData: Data? = nil
+        photoData: Data? = nil,
+        settings: [String: String]? = nil,
+        loadIncrementKg: Double? = nil,
+        cableRatio: Double? = nil
     ) {
         self.id = id
         self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -43,6 +49,15 @@ public struct GymMachineProfile: Codable, Equatable, Identifiable, Sendable {
         self.exerciseID = exerciseID ?? TrainingExerciseIdentity.id(for: exerciseName)
         self.movementGroup = movementGroup
         self.photoData = photoData
+        self.settings = settings
+        self.loadIncrementKg = loadIncrementKg
+        self.cableRatio = cableRatio
+    }
+
+    /// Keeps the saved identity for the same exercise. Returns nil when the machine now trains another one.
+    public func exerciseID(whenNamed name: String) -> String? {
+        TrainingExerciseIdentity.id(for: name) == TrainingExerciseIdentity.id(for: exerciseName)
+            ? exerciseID : nil
     }
 }
 

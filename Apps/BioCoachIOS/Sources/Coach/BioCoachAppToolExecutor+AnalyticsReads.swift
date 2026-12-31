@@ -27,9 +27,6 @@ extension BioCoachAppToolExecutor {
                 trainingMuscle: muscle
             )
         )
-        let kpis: [BYOKJSONValue] = report.kpis.map {
-            .object(["title": .string($0.title), "value": .string($0.value)])
-        }
         let peaks: [BYOKJSONValue] = report.bars
             .sorted { $0.normalizedHeight > $1.normalizedHeight }
             .prefix(8)
@@ -39,8 +36,9 @@ extension BioCoachAppToolExecutor {
                 "lens": .string(lens.rawValue),
                 "muscle": muscle.map { .string($0.displayName) } ?? .null,
                 "range": .string(range.shortLabel),
+                "timezone": .string(health.calendar.timeZone.identifier),
                 "insight": .string(report.summaryInsight),
-                "kpis": .array(kpis),
+                "kpis": .array(report.kpis.map(encodeAnalyticsKPI)),
                 "top_data_points": .array(peaks),
             ]),
             actionRecord: CoachToolActionRecord(
@@ -49,6 +47,16 @@ extension BioCoachAppToolExecutor {
                 detail: report.summaryInsight
             )
         )
+    }
+
+    private func encodeAnalyticsKPI(_ metric: AnalyticsKPI) -> BYOKJSONValue {
+        .object([
+            "id": .string(metric.id),
+            "title": .string(metric.title),
+            "value": metric.numericValue.map(BYOKJSONValue.number) ?? .null,
+            "unit": metric.unit.map(BYOKJSONValue.string) ?? .null,
+            "display": .string(metric.value),
+        ])
     }
 
     private func requestedMuscle(named name: String?) -> MuscleGroup? {

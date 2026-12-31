@@ -5,7 +5,8 @@ public struct StarterWeekGenerator: Sendable {
     public init() {}
 
     public func generate(answers: [IntakeQuestion: String]) throws -> StarterWeek {
-        guard IntakeQuestion.allCases.allSatisfy({
+        let required = IntakeQuestion.allCases.filter { !$0.isOptionalProfileQuestion }
+        guard required.allSatisfy({
             !(answers[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }) else {
             throw IntakeDraftStoreError.incompleteAnswers

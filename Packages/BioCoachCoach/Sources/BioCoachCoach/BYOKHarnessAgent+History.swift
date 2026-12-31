@@ -3,7 +3,10 @@ import Foundation
 
 extension BYOKHarnessAgent {
     static func datedPrompt(_ prompt: String, at date: Date) -> String {
-        "Message timestamp: \(ISO8601DateFormatter().string(from: date))\n\n\(prompt)"
+        let zone = TimeZone.current
+        let formatter = ISO8601DateFormatter()
+        formatter.timeZone = zone
+        return "Message timestamp: \(formatter.string(from: date)) (\(zone.identifier))\n\n\(prompt)"
     }
 
     static func initialWireMessages(_ input: BYOKHarnessTurnInput) -> [BYOKHarnessMessage] {
@@ -23,7 +26,12 @@ extension BYOKHarnessAgent {
         _ message: CoachChatMessage,
         for config: BYOKHarnessConfig
     ) -> [BYOKHarnessMessage] {
-        let plain: [BYOKHarnessMessage] = [.assistant(text: message.text, toolCalls: [])]
+        let text = if let question = message.question, question.prompt != message.text {
+            message.text + "\n\n" + question.prompt
+        } else {
+            message.text
+        }
+        let plain: [BYOKHarnessMessage] = [.assistant(text: text, toolCalls: [])]
         guard let data = message.modelTranscript else { return plain }
         do {
             let transcript = try JSONDecoder().decode(ModelTurnTranscript.self, from: data)

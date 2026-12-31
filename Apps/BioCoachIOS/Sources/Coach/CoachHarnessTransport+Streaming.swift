@@ -42,7 +42,7 @@ extension BYOKHarnessURLSessionTransport: CoachHTTPStreamingTransport {
             let payload = eventLines.joined(separator: "\n")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             eventLines.removeAll(keepingCapacity: true)
-            guard !payload.isEmpty, payload != "[DONE]" else { return }
+            guard !payload.isEmpty else { return }
             try await receive(Data(payload.utf8))
         }
 

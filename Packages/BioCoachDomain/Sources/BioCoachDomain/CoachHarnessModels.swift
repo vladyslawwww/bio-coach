@@ -77,9 +77,11 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
     public let attachments: [CoachChatAttachment]
     public let createdAt: Date
     public let modelTranscript: Data?
+    public let question: CoachQuestion?
+    public let reasoningSummary: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, role, text, toolActions, attachments, createdAt, modelTranscript
+        case id, role, text, toolActions, attachments, createdAt, modelTranscript, question, reasoningSummary
     }
 
     public init(
@@ -89,7 +91,9 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
         toolActions: [CoachToolActionRecord] = [],
         attachments: [CoachChatAttachment] = [],
         createdAt: Date,
-        modelTranscript: Data? = nil
+        modelTranscript: Data? = nil,
+        question: CoachQuestion? = nil,
+        reasoningSummary: String? = nil
     ) {
         self.id = id
         self.role = role
@@ -98,6 +102,8 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
         self.attachments = attachments
         self.createdAt = createdAt
         self.modelTranscript = modelTranscript
+        self.question = question
+        self.reasoningSummary = reasoningSummary
     }
 
     public init(from decoder: any Decoder) throws {
@@ -109,6 +115,8 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
         attachments = try container.decodeIfPresent([CoachChatAttachment].self, forKey: .attachments) ?? []
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         modelTranscript = try container.decodeIfPresent(Data.self, forKey: .modelTranscript)
+        question = try container.decodeIfPresent(CoachQuestion.self, forKey: .question)
+        reasoningSummary = try container.decodeIfPresent(String.self, forKey: .reasoningSummary)
     }
 
     public func markingToolActionUndone(id actionID: UUID) -> Self {
@@ -119,94 +127,9 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
             toolActions: toolActions.map { $0.id == actionID ? $0.markedUndone() : $0 },
             attachments: attachments,
             createdAt: createdAt,
-            modelTranscript: modelTranscript
+            modelTranscript: modelTranscript,
+            question: question,
+            reasoningSummary: reasoningSummary
         )
-    }
-}
-
-/// A persisted multi-turn conversation thread with the BYOK AI harness.
-public struct CoachChatThread: Identifiable, Codable, Equatable, Sendable {
-    public let id: UUID
-    public let title: String
-    public let messages: [CoachChatMessage]
-    public let createdAt: Date
-    public let updatedAt: Date
-    public let pendingTurn: Data?
-
-    public init(
-        id: UUID = UUID(),
-        title: String = "New Chat",
-        messages: [CoachChatMessage] = [],
-        createdAt: Date,
-        updatedAt: Date? = nil,
-        pendingTurn: Data? = nil
-    ) {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.id = id
-        self.title = trimmed.isEmpty ? "New Chat" : trimmed
-        self.messages = messages
-        self.createdAt = createdAt
-        self.updatedAt = updatedAt ?? createdAt
-        self.pendingTurn = pendingTurn
-    }
-
-    public func appending(_ message: CoachChatMessage) -> Self {
-        let nextTitle: String = if title == "New Chat", message.role == .user {
-            String(message.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(42))
-        } else {
-            title
-        }
-        return Self(
-            id: id,
-            title: nextTitle.isEmpty ? title : nextTitle,
-            messages: messages + [message],
-            createdAt: createdAt,
-            updatedAt: message.createdAt,
-            pendingTurn: pendingTurn
-        )
-    }
-
-    public func savingPendingTurn(_ checkpoint: Data?) -> Self {
-        Self(
-            id: id,
-            title: title,
-            messages: messages,
-            createdAt: createdAt,
-            updatedAt: updatedAt,
-            pendingTurn: checkpoint
-        )
-    }
-
-    public func markingToolActionUndone(messageID: UUID, actionID: UUID) -> Self {
-        Self(
-            id: id,
-            title: title,
-            messages: messages.map { $0.id == messageID ? $0.markingToolActionUndone(id: actionID) : $0 },
-            createdAt: createdAt,
-            updatedAt: updatedAt,
-            pendingTurn: pendingTurn
-        )
-    }
-}
-
-/// Persistent long-term memory fact remembered by the AI harness across conversations.
-public struct CoachMemoryNote: Identifiable, Codable, Equatable, Sendable {
-    public let id: UUID
-    public let category: String
-    public let content: String
-    public let updatedAt: Date
-
-    public init(
-        id: UUID = UUID(),
-        category: String = "general",
-        content: String,
-        updatedAt: Date
-    ) {
-        let cleanCategory = category.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let cleanContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.id = id
-        self.category = cleanCategory.isEmpty ? "general" : cleanCategory
-        self.content = cleanContent
-        self.updatedAt = updatedAt
     }
 }

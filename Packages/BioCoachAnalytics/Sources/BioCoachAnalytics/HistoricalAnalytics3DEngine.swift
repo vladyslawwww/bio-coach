@@ -58,13 +58,18 @@ public enum HistoricalAnalytics3DEngine {
         }
         var result: [WeightTrendPoint] = []
         var runningTrend: Double?
+        var previousDate: Date?
         for reading in sorted {
-            let nextTrend: Double = if let previous = runningTrend {
-                previous + clampedAlpha * (reading.value - previous)
+            let nextTrend: Double
+            if let previous = runningTrend, let previousDate {
+                let elapsedDays = max(1, reading.recordedAt.timeIntervalSince(previousDate) / 86400)
+                let elapsedAlpha = 1 - pow(1 - clampedAlpha, elapsedDays)
+                nextTrend = previous + elapsedAlpha * (reading.value - previous)
             } else {
-                reading.value
+                nextTrend = reading.value
             }
             runningTrend = nextTrend
+            previousDate = reading.recordedAt
             result.append(WeightTrendPoint(
                 id: reading.id.uuidString,
                 date: reading.recordedAt,

@@ -7,26 +7,37 @@ import SwiftUI
 
 /// 4-tab ADR-0012 root: Today (routines + pillar calendar), Train (FitNotes), Coach (BYOK AI), Health.
 struct MainTabsView: View {
-    @AppStorage(SensorySafePreference.storageKey) private var sensorySafeMode = false
-    @State private var selectedTab: Int
-    @State private var analyticsSheetLens: AnalyticsLens?
-    @State private var showMilestones = false
+    @AppStorage(AppleHealthWriteback.enabledKey) var writesLocalRecords = false
+    @State var writeback = AppleHealthWriteback()
+    @State var conditioningRevision = 0
+    @State private var coachHealthRecords: CoachHealthRecordRepository
+    @State private var conditioningRepository: ConditioningSessionRepository
+    @AppStorage(SensorySafePreference.storageKey) var sensorySafeMode = false
+    @State var selectedTab: Int
+    @State var analyticsSheetLens: AnalyticsLens?
+    @State var showMilestones = false
     @State var goals: ProgressGoalStore
     @State var health: HealthStore
     @State var wellness: WellnessRoutineStore
     @State var dailyRoutine: DailyRoutineStore
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.scenePhase) var scenePhase
     @State var measurements: MeasurementCheckInStore
     @State private var planWriteQueue = PlanWriteQueue()
     @StateObject var trainingStore: TrainingSessionStore
     @StateObject var fitNotes: FitNotesWorkoutStore
     @StateObject var coachStore: CoachHarnessStore
     private let planRepository: any ActivityPlanStoring
+    @State var showsCoachSetup = false
+    /// False until routine data matches the disk, which widgets and Live Activities also write to.
+    @State var routineIsCurrent = false
+    @State var hasLoadedRoutine = false
+    @AppStorage(RoutineNotificationScheduler.enabledKey) var routineReminders = false
+    @AppStorage(RoutineNotificationScheduler.routeKey) var reminderRoute = ""
     let styleRepository: any TrainingStyleRepositoryProtocol
     private let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
-    private let scenario: AppLaunchScenario?
-    private let refreshAppleHealth: @MainActor () async -> Void
-    private let updateHealthObservation: @MainActor (Bool) async -> Void
+    let scenario: AppLaunchScenario?
+    let refreshAppleHealth: @MainActor () async -> Void
+    let updateHealthObservation: @MainActor (Bool) async -> Void
 
     init(
         scenario: AppLaunchScenario?,
@@ -38,6 +49,10 @@ struct MainTabsView: View {
         self.refreshAppleHealth = refreshAppleHealth
         self.updateHealthObservation = updateHealthObservation
         self.scenario = scenario
+        _coachHealthRecords =
+            State(initialValue: scenario == nil ? .local : CoachHealthRecordRepository(file: nil))
+        _conditioningRepository =
+            State(initialValue: scenario == nil ? .local : ConditioningSessionRepository(file: nil))
         _selectedTab = State(initialValue: scenario?.defaultTab ?? 0)
         _health = State(initialValue: health)
         _goals =
@@ -80,73 +95,37 @@ struct MainTabsView: View {
             memoryRepository: scenario == nil
                 ? FileCoachMemoryRepository.local
                 : InMemoryCoachMemoryRepository(),
+            coachHealthRecords: coachHealthRecords,
+            conditioningRepository: conditioningRepository,
             styleRepository: styleRepository,
             calendarSource: calendarSource,
             planWriteQueue: planWriteQueue,
             coachStore: coachStore,
-            approve: { await coachStore.approveTool($0) },
-            onDataChanged: { publishWidgetSnapshot() }
+            onDataChanged: {
+                publishWidgetSnapshot()
+                conditioningRevision += 1
+            }
         )
 
-        let shouldSync = scenePhase == .active && health.canRefreshAppleHealth
         let motivation = dailyMotivation
         let milestones = executor.progressMilestones()
-        let analyticsInput = HistoricalAnalytics3DEngine.Input(
-            workouts: trainingStore.state.history,
-            healthSnapshots: health.snapshots,
-            wellnessSnapshot: wellness.snapshot,
-            measurements: measurements.snapshot,
-            referenceDate: health.now(),
-            calendar: health.calendar
+        withTabLifecycle(
+            tabBarContent(executor: executor, motivation: motivation, milestones: milestones)
         )
-        TabView(selection: $selectedTab) {
-            TodayView(
-                health: health,
-                wellness: wellness,
-                measurements: measurements,
-                dailyRoutine: dailyRoutine,
-                trainingStore: trainingStore,
-                goals: goals,
-                milestones: milestones,
-                onOpenTrain: {
-                    fitNotes.jumpToToday()
-                    selectedTab = 1
-                },
-                onOpenAnalytics: { lens in analyticsSheetLens = lens },
-                onOpenMilestones: { showMilestones = true }
-            )
-            .tabItem { Label("Today", systemImage: "sun.horizon.fill") }
-            .tag(0)
-
-            FitNotesTrainView(
-                trainingStore: trainingStore,
-                fitNotes: fitNotes,
-                motivation: motivation,
-                preferredMVSMinutes: dailyRoutine.archive.config.preferredMVSMinutes,
-                onWorkoutSaved: { publishWidgetSnapshot() },
-                onOpenAnalytics: { analyticsSheetLens = .training },
-                onOpenMilestones: { showMilestones = true }
-            )
-            .tabItem { Label("Train", systemImage: "dumbbell.fill") }
-            .tag(1)
-
-            CoachChatView(store: coachStore, executor: executor)
-                .tabItem { Label("Coach", systemImage: "sparkles") }
-                .tag(2)
-
-            MinimalHealthView(
-                health: health,
-                wellness: wellness,
-                measurements: measurements,
-                goals: goals,
-                motivation: motivation,
-                sensorySafeMode: $sensorySafeMode,
-                onOpenAnalytics: { lens in analyticsSheetLens = lens },
-                onOpenMilestones: { showMilestones = true }
-            )
-            .tabItem { Label("Health", systemImage: "heart.fill") }
-            .tag(3)
-        }
+        .modifier(CoachOnboarding(
+            store: .local,
+            health: health,
+            wellness: wellness,
+            goals: goals,
+            routine: dailyRoutine,
+            coach: coachStore,
+            shouldStartAutomatically: scenario == nil,
+            onDeepDive: {
+                coachStore.pendingPromptDraft = "Review my goals and routine after recent changes."
+                selectedTab = 2
+            },
+            showsSetup: $showsCoachSetup
+        ))
         .tint(BioColor.strength)
         .sheet(isPresented: $showMilestones) {
             ProgressMilestonesSheet(
@@ -173,24 +152,5 @@ struct MainTabsView: View {
             .environment(\.bioSensorySafe, sensorySafeMode)
         }
         .environment(\.bioSensorySafe, sensorySafeMode)
-        .task { await loadTrainingAndHealth() }
-        .task(id: shouldSync) {
-            if shouldSync {
-                await refreshAppleHealth()
-            }
-        }
-        .task(id: health.appleHealthBackgroundDelivery) {
-            guard let enabled = health.appleHealthBackgroundDelivery else { return }
-            await updateHealthObservation(enabled)
-        }
-        .onReceive(
-            NotificationCenter.default.publisher(for: .bioCoachWatchWorkoutSaved)
-                .receive(on: DispatchQueue.main)
-        ) { _ in
-            Task {
-                await trainingStore.loadHistory()
-                publishWidgetSnapshot()
-            }
-        }
     }
 }

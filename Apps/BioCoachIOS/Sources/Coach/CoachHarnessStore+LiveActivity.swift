@@ -1,4 +1,5 @@
 import BioCoachCoach
+import BioCoachDomain
 import Foundation
 
 struct CoachLiveActivityStep: Identifiable, Equatable {
@@ -15,6 +16,7 @@ extension CoachHarnessStore {
         case .thinking:
             acceptsSteering = true
             draftResponse = ""
+            reasoningSummary = ""
             if liveActivitySteps.isEmpty {
                 liveActivitySteps.append(
                     CoachLiveActivityStep(title: "Thinking", detail: nil, isCompleted: false)
@@ -27,21 +29,42 @@ extension CoachHarnessStore {
         case let .cacheUsage(model, promptTokens, cachedTokens):
             lastGeminiCacheUsage = "\(model) · \(cachedTokens) of \(promptTokens) prompt tokens cached"
         case let .callingTool(name):
-            let readable = name.replacingOccurrences(of: "_", with: " ").capitalized
-            startLiveStep(title: readable, detail: "Running...")
+            startToolStep(name)
         case let .toolCompleted(record):
-            if let last = liveActivitySteps.indices.last {
-                liveActivitySteps[last] = CoachLiveActivityStep(
-                    title: record.title,
-                    detail: record.detail,
-                    isCompleted: true
-                )
-            }
+            finishToolStep(record)
         case let .textDelta(text):
             draftResponse += text
+        case let .reasoningSummaryDelta(text):
+            reasoningSummary += text
         case .replying:
             acceptsSteering = false
             startLiveStep(title: "Writing reply")
+        }
+    }
+
+    private func startToolStep(_ name: String) {
+        let readable = name.replacingOccurrences(of: "_", with: " ").capitalized
+        for index in liveActivitySteps.indices where liveActivitySteps[index].detail != "Running..." {
+            liveActivitySteps[index].isCompleted = true
+        }
+        liveActivitySteps.append(CoachLiveActivityStep(
+            title: readable,
+            detail: "Running...",
+            isCompleted: false
+        ))
+    }
+
+    private func finishToolStep(_ record: CoachToolActionRecord) {
+        let called = record.toolName.replacingOccurrences(of: "_", with: " ").capitalized
+        if
+            let last = liveActivitySteps
+                .firstIndex(where: { $0.title == called && $0.detail == "Running..." })
+        {
+            liveActivitySteps[last] = CoachLiveActivityStep(
+                title: record.title,
+                detail: record.detail,
+                isCompleted: true
+            )
         }
     }
 

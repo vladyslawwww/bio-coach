@@ -1,0 +1,63 @@
+{
+  "description": "Third-party skills copied unchanged from reviewed commits. Managed by scripts/vendored-skills.sh; do not hand-edit the copied files.",
+  "skills": [
+    {
+      "name": "swiftui-pro",
+      "repo": "https://github.com/twostraws/SwiftUI-Agent-Skill",
+      "commit": "f2920b63995263f57b3e198674e89a602efba6d2",
+      "path": "swiftui-pro",
+      "license": "MIT",
+      "exclude": [
+        "assets/*",
+        "agents/*"
+      ],
+      "sha256": "952ecd90e86b64c14f4d05be67b6d216bccfec93f25ad50e8364d015dea0d3dc"
+    },
+    {
+      "name": "swift-charts",
+      "repo": "https://github.com/joecrotchett/swift-charts-skill",
+      "commit": "6b51b816044867b1c558a6936639a1109a95d02c",
+      "path": "swift-charts",
+      "license": "MIT",
+      "exclude": [
+        "assets/*",
+        "agents/*"
+      ],
+      "sha256": "ffbae58f5b2476ec28a6fb08a3270a63d61aaa6cbc8d3acceccff127575e78f6"
+    },
+    {
+      "name": "ios-accessibility",
+      "repo": "https://github.com/dadederk/iOS-Accessibility-Agent-Skill",
+      "commit": "dcc3a36ce1d0099341d545c1af4eb5a8c989bf66",
+      "path": "ios-accessibility",
+      "license": "MIT",
+      "exclude": [
+        "agents/*"
+      ],
+      "sha256": "e8e51b1a44bd0fb3d01bb4385096ecaf186c6e3298c937f6121998ee23b99645"
+    },
+    {
+      "name": "writing-for-interfaces",
+      "repo": "https://github.com/andrewgleave/skills",
+      "commit": "87a5d18ce2b674e68ca491f92f75a423e2df8b9f",
+      "path": "writing-for-interfaces",
+      "license": "MIT",
+      "exclude": [
+        "README.md"
+      ],
+      "sha256": "8d7e2ea5c7b9958874eae23c79a4ef02c102e71fd0933e77f9d16181cb754eb9"
+    },
+    {
+      "name": "watchos-design-guidelines",
+      "repo": "https://github.com/ehmo/platform-design-skills",
+      "commit": "571fd52e2d9705253a73b8f919a424ff95ad5bbe",
+      "path": "skills/watchos",
+      "license": "MIT",
+      "exclude": [
+        "AGENTS.md",
+        "metadata.json"
+      ],
+      "sha256": "52f1b6bd4e4e1487e75b4ff8cc442648292e040a0c169d8a826ae72502467acf"
+    }
+  ]
+}

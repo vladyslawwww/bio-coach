@@ -14,6 +14,7 @@ target_file="${2:-}"
 
 python3 - "$mode" "$target_file" <<'PY'
 from __future__ import annotations
+import json
 import os
 import re
 import sys
@@ -87,11 +88,15 @@ elif mode == "--repo":
         ".agents/skills/unslop/SKILL.md",
         "scripts/unslop-check.sh",
     }
+    # Vendored skills stay byte-identical to upstream; scripts/vendored-skills.sh guards them instead.
+    with open(".agents/vendored-skills.json", encoding="utf-8") as fh:
+        VENDORED = {os.path.normpath(f".agents/skills/{skill['name']}") for skill in json.load(fh)["skills"]}
     md_files: list[str] = []
     for root, dirs, files in os.walk("."):
         dirs[:] = [
             d for d in dirs
             if d not in {".git", ".build", ".swiftpm", "DerivedData", "BioCoach.xcodeproj"}
+            and os.path.normpath(os.path.join(root, d)) not in VENDORED
         ]
         for fname in files:
             rel = os.path.normpath(os.path.join(root, fname))

@@ -18,38 +18,56 @@ extension CoachChatView {
             }
     }
 
+    /// Only the latest reply offers suggestions, because older ones no longer fit the conversation. A
+    /// question card has its own answers.
+    private func replyAction(for message: CoachChatMessage) -> CoachReplyAction? {
+        guard
+            !store.isThinking, message.question == nil,
+            message.id == store.activeThread?.messages.last?.id else { return nil }
+        return CoachReplyAction(messageID: message.id) { sendMessage($0, includesPhotos: false) }
+    }
+
     @ViewBuilder
     private func messageBubble(_ message: CoachChatMessage) -> some View {
         if message.role == .user {
-            BioChatBubble(isUser: true) {
-                VStack(alignment: .leading) {
-                    messageAttachmentStrip(message.attachments)
-                    if !message.text.isEmpty {
-                        Text(message.text)
-                    }
-                }
-            }
-            .padding(.leading, 32)
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            userBubble(message)
         } else {
-            BioSurfaceCard {
-                Label("Coach", systemImage: "sparkles").font(.caption.bold()).foregroundStyle(.secondary)
-                if !message.attachments.isEmpty {
-                    messageAttachmentStrip(message.attachments)
+            coachCard(message)
+        }
+    }
+
+    private func userBubble(_ message: CoachChatMessage) -> some View {
+        BioChatBubble(isUser: true) {
+            VStack(alignment: .leading) {
+                messageAttachmentStrip(message.attachments)
+                if !message.text.isEmpty {
+                    Text(message.text)
                 }
-                if message.question?.prompt != message.text {
-                    CoachRichText(source: message.text)
-                }
-                if let question = message.question {
-                    questionCard(question, messageID: message.id)
-                }
-                if let summary = message.reasoningSummary, !summary.isEmpty {
-                    DisclosureGroup("Reasoning summary") {
-                        Text(summary).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                    }
-                }
-                messageActions(message)
             }
+        }
+        .padding(.leading, 32)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private func coachCard(_ message: CoachChatMessage) -> some View {
+        BioSurfaceCard {
+            Label("Coach", systemImage: "sparkles").font(.caption.bold()).foregroundStyle(.secondary)
+            if !message.attachments.isEmpty {
+                messageAttachmentStrip(message.attachments)
+            }
+            if message.question?.prompt != message.text {
+                CoachReplyContent(text: message.text)
+                    .environment(\.coachReplyAction, replyAction(for: message))
+            }
+            if let question = message.question {
+                questionCard(question, messageID: message.id)
+            }
+            if let summary = message.reasoningSummary, !summary.isEmpty {
+                DisclosureGroup("Reasoning summary") {
+                    Text(summary).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+            messageActions(message)
         }
     }
 

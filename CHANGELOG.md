@@ -6,6 +6,7 @@ Releases track moving tags: `experimental` (`develop`) and `stable` / `latest` (
 ## [Unreleased]
 
 ### Value for athletes and AuDHD brains
+- **Charts and steps in Coach chat (#145):** Coach can answer with key numbers, trend and bar charts, step lists, and suggested replies inside the chat. The app draws them from a small fixed set of parts, so a reply cannot run code or change your data.
 - **Readable text and charts (#144):** Text follows your Dynamic Type size, chart points can be read one by one with VoiceOver, and series no longer depend on color alone.
 - **Coach, gym profiles, and Apple Health (#142):** Stream answers and provider summaries, answer questions in chat, manage gym inventory and machine settings, and export supported BioCoach records to Apple Health. Edit calories and macros in Health Settings, and record supplement brands, ingredients, alcohol, and medication.
 - **Setup and reassessment (#130):** Reopen setup from Today, Health Settings, or Coach. Save profile details and revisit goals and measurement cadence as circumstances change.

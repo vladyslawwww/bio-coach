@@ -9,10 +9,11 @@ cd "$REPO_ROOT"
 
 ./scripts/gen-xcode.sh
 
+# OpenUI's macros come from a commit pinned in project.yml, so Xcode need not ask to trust them.
 build_app() {
     xcodebuild -project BioCoach.xcodeproj -scheme "$1" \
         -configuration Release -destination "generic/platform=$2" \
-        -derivedDataPath "$output/derived" CODE_SIGNING_ALLOWED=NO build
+        -derivedDataPath "$output/derived" -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
 }
 
 build_app BioCoachIOS 'iOS Simulator'

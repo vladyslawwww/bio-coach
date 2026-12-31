@@ -21,7 +21,16 @@
     "CC-BY-NC",
     "UNKNOWN"
   ],
-  "swiftPackages": {},
+  "swiftPackages": {
+    "https://github.com/thesysdev/openui": {
+      "license": "MIT",
+      "purpose": "Render the native components Coach writes in chat (ADR-0015)"
+    },
+    "https://github.com/swiftlang/swift-syntax.git": {
+      "license": "Apache-2.0",
+      "purpose": "Build-time macros for OpenUI, never shipped in the app"
+    }
+  },
   "brewFormulas": {
     "xcodegen": {
       "license": "MIT",

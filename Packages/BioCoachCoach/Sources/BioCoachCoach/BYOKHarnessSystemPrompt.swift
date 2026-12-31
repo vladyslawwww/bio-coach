@@ -6,7 +6,7 @@ enum BYOKHarnessSystemPrompt {
         memories: [CoachMemoryNote],
         trainingStyle: TrainingStylePreferences?
     ) -> String {
-        var lines = instructions
+        var lines = instructions + CoachComponentPrompt.lines
         if let style = trainingStyle {
             lines
                 .append(

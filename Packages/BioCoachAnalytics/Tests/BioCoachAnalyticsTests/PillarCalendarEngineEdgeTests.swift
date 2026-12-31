@@ -80,6 +80,32 @@ struct PillarCalendarEngineEdgeTests {
         #expect(day.detail(for: .consistency)?.actualSummary == "1 habit logged")
     }
 
+    @Test(
+        "Full sleep meets longevity from exactly three quarters of the step goal",
+        arguments: [(6000, PillarGoalStatus.met), (5999, .partial)]
+    )
+    func sleepWithThreeQuarterSteps(steps: Int, expected: PillarGoalStatus) throws {
+        let cal = Self.utcCalendar()
+        let dayDate = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 12, hour: 12)))
+        let snap = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: dayDate, calendar: cal),
+            day: dayDate,
+            steps: steps,
+            activeEnergyKcal: 200,
+            sleep: SleepRecord(durationHours: 9, bedtimeHour24: 22.5)
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [snap],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: dayDate,
+            calendar: cal
+        )
+        let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
+        #expect(day.detail(for: .longevity)?.status == expected)
+    }
+
     @Test("Training 3D bars normalize heights by dividing by the maximum working set count")
     func trainingBarsNormalizeHeightsWithinUnitRange() throws {
         let cal = Self.utcCalendar()

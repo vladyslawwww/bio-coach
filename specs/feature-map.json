@@ -353,7 +353,7 @@
         {
           "id": "populated",
           "scenario": "coachPopulated",
-          "expectation": "Conversation bubbles with tool-call action chips and composer.",
+          "expectation": "Conversation bubbles with tool-call action chips, native charts and plans in replies, suggested replies on the latest one, and composer.",
           "expectedVisible": [
             "biocoach.coach.threadsButton",
             "biocoach.coach.newChatButton",
@@ -365,7 +365,7 @@
         {
           "id": "responding",
           "scenario": "coachResponding",
-          "expectation": "Show the reply in progress with a pause control and steering composer.",
+          "expectation": "Show the reply in progress, with a short note while a chart is still arriving, a pause control, and steering composer.",
           "expectedVisible": ["biocoach.coach.pauseReply"]
         },
         {

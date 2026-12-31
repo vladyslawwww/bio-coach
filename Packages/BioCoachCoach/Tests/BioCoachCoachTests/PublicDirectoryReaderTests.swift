@@ -56,6 +56,18 @@ struct PublicDirectoryReaderTests {
         #expect(await transport.lastRequestedURL() == url)
     }
 
+    @Test("Lookup names may be 120 characters long and no longer")
+    func lookupNameLength() async throws {
+        let url = try testURL("https://club.example/memberships")
+        let reader = makeReader("<p>Nothing here</p>")
+        let longest = String(repeating: "a", count: 120)
+        let evidence = try await reader.read(directoryURL: url, venueName: longest, membershipName: longest)
+        #expect(evidence.sourceURL == url)
+        await #expect(throws: PublicDirectoryReadError.unsafeURL) {
+            try await reader.read(directoryURL: url, venueName: longest + "a", membershipName: longest)
+        }
+    }
+
     @Test("AC-1: a response exactly at the configured byte limit remains readable")
     func acceptsResponseAtByteLimit() async throws {
         let url = try testURL("https://club.example/memberships")

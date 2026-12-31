@@ -19,7 +19,7 @@ brew bundle --file=Brewfile
 
 `./scripts/bootstrap.sh` installs `lefthook` git hooks, generates `BioCoach.xcodeproj` from `project.yml`, and runs the full deterministic verification suite (`./scripts/check.sh --all`).
 
-To build `BioCoachIOS` for the simulator or an iPhone, install Xcode 26.2 or newer and select it. The app uses the iOS 26 HealthKit SDK for medication queries:
+To build `BioCoachIOS` for the simulator or an iPhone, install Xcode 27 or newer and select it. Coach's chat components need Swift 6.4 ([ADR-0015](decisions/ADR-0015-openui-components-in-coach-chat.md)). When Xcode asks, trust the OpenUI macros:
 
 ```bash
 sudo xcode-select -s /Applications/Xcode.app

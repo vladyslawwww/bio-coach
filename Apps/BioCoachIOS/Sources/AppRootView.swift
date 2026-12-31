@@ -74,7 +74,7 @@ struct AppRootView: View {
             : DailyRoutineStore(repository: DailyRoutineRepository(file: nil)))
         let resolvedTraining = TrainingSessionStore(scenario: scenario ?? .empty)
         _trainingStore = StateObject(wrappedValue: resolvedTraining)
-        _fitNotes = StateObject(wrappedValue: FitNotesWorkoutStore())
+        _fitNotes = StateObject(wrappedValue: FitNotesWorkoutStore(now: health.now))
         let resolvedStyleRepo: any TrainingStyleRepositoryProtocol = scenario == nil
             ? FileTrainingStyleRepository.local
             : InMemoryTrainingStyleRepository()

@@ -81,7 +81,7 @@ struct SpindleEverythingView: View {
             Entry(title: "Alcohol or medication", detail: "Drinks and doses") { $0.present(.lifestyle) },
         ]),
         Group(title: "Look back", entries: [
-            Entry(title: "Numbers", detail: "Today's readings in one list") { $0.open(.numbers) },
+            Entry(title: "Numbers", detail: "Sleep, steps, heart and other readings") { $0.open(.numbers) },
             Entry(title: "Past days", detail: "What you logged, day by day") { $0.open(.pastDays) },
             Entry(title: "Analytics", detail: "Charts, 3D history and muscles") {
                 $0.present(.analytics(.training))

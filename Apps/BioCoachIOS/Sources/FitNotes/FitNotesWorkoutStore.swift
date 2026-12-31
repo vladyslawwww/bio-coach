@@ -6,7 +6,7 @@ import SwiftUI
 /// Manages FitNotes-style daily workout logging, routines, and rest timer on top of `TrainingSessionStore`.
 @MainActor
 final class FitNotesWorkoutStore: ObservableObject {
-    @Published var selectedDate: Date = .init()
+    @Published var selectedDate: Date
     @Published var routines: [WorkoutRoutine] = []
     @Published var queuedByDay: [String: [WorkoutRoutineExercise]] = [:]
     @Published var mvsDays: Set<String> = []
@@ -19,13 +19,18 @@ final class FitNotesWorkoutStore: ObservableObject {
 
     let routineRepository: any WorkoutRoutineRepositoryProtocol
     let calendar: Calendar
+    /// The app clock, so demo data and the training list agree on which day is today.
+    let now: () -> Date
 
     init(
         routineRepository: (any WorkoutRoutineRepositoryProtocol)? = nil,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        now: @escaping () -> Date = Date.init
     ) {
         self.routineRepository = routineRepository ?? Self.defaultRepository()
         self.calendar = calendar
+        self.now = now
+        selectedDate = now()
     }
 
     private static func defaultRepository() -> any WorkoutRoutineRepositoryProtocol {
@@ -61,11 +66,11 @@ final class FitNotesWorkoutStore: ObservableObject {
     }
 
     func jumpToToday() {
-        selectedDate = Date()
+        selectedDate = now()
     }
 
     var isSelectedToday: Bool {
-        calendar.isDateInToday(selectedDate)
+        calendar.isDate(selectedDate, inSameDayAs: now())
     }
 
     func applyTrainingStyle(_ style: TrainingStylePreferences) {

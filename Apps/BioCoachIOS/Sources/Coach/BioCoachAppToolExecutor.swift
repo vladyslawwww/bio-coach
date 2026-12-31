@@ -5,7 +5,7 @@ import BioCoachPersistence
 import BioCoachSync
 import Foundation
 
-/// Live on-device tool executor connecting the BYOK AI harness to every Bio-Coach store and repository.
+/// Live on-device tool executor connecting the BYOK AI harness to every Spindle store and repository.
 @MainActor
 final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     var reviewOnly = false

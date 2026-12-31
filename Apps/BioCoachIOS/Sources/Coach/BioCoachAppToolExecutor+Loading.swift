@@ -5,7 +5,7 @@ import BioCoachPersistence
 import BioCoachSync
 import Foundation
 
-/// Live on-device tool executor connecting the BYOK AI harness to every Bio-Coach store and repository.
+/// Live on-device tool executor connecting the BYOK AI harness to every Spindle store and repository.
 extension BioCoachAppToolExecutor {
     func computeProactiveSignals(now: Date = Date()) async -> [ProactiveCoachSignal] {
         let plans = await loadPlansSafe()

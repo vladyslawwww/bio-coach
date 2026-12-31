@@ -23,6 +23,8 @@ done
 cd "$REPO_ROOT"
 
 run_silent_check "agent-config" "$REPO_ROOT/scripts/check-agent-config.sh"
+run_silent_check "vendored-skills" "$REPO_ROOT/scripts/vendored-skills.sh" --check
+run_silent_check "vendored-skills-verify" "$REPO_ROOT/scripts/vendored-skills.sh" --verify
 run_silent_check "context-budget" "$REPO_ROOT/scripts/context-budget.sh"
 run_silent_check "arch-check" "$REPO_ROOT/scripts/arch-check.sh"
 run_silent_check "arch-check-verify" "$REPO_ROOT/scripts/arch-check.sh" --verify

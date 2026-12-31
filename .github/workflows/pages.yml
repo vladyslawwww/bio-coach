@@ -5,6 +5,8 @@ on:
     branches: [main, develop]
     paths:
       - "docs/briefs/**"
+      - "docs/media/**"
+      - "docs/site/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
   workflow_call:
@@ -41,7 +43,9 @@ jobs:
         run: |
           mkdir -p _site/briefs
           cp -r docs/briefs/*.html _site/briefs/
-          cp docs/briefs/index.html _site/index.html
+          cp docs/site/index.html _site/index.html
+          cp -r docs/media _site/media
+          cp Apps/SpindleBrand/Resources/FamiljenGrotesk* docs/assets/spindle-on-*.svg _site/media/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

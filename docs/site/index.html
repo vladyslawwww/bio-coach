@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spindle: one turn at a time</title>
+<meta name="description" content="An iPhone and Apple Watch app for training, food, sleep and recovery that opens on one next step.">
+<meta property="og:title" content="Spindle: one turn at a time">
+<meta property="og:description" content="Training, food, sleep and recovery, one next step at a time. Open source for iPhone and Apple Watch.">
+<meta property="og:image" content="https://vladyslawwww.github.io/bio-coach/media/social-preview.png">
+<meta property="og:url" content="https://vladyslawwww.github.io/bio-coach/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="media/spindle-on-indigo.svg">
+<style>
+@font-face{font-family:"Familjen Grotesk";font-weight:700;font-display:swap;src:url(media/FamiljenGrotesk-Bold.ttf)}
+:root{color-scheme:light;--bg:#eef0f8;--ink:#141b3c;--mute:#4a527a;--line:#bec5df;--ph:#b93a23;--lo:#276f48;--st:#2a57bd;--co:#855b00;--re:#7d3d9e}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#141b3c;--ink:#f3f4fa;--mute:#b4bbdc;--line:#3b4781;--ph:#ee6a4e;--lo:#63b988;--st:#7da6ff;--co:#f2b632;--re:#cc94e6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main,footer{max-width:1080px;margin:0 auto;padding:0 22px}
+h1,h2,h3{font-family:"Familjen Grotesk",sans-serif;line-height:1.06;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.7rem,8.6vw,5.6rem);letter-spacing:-.03em}
+h2{font-size:clamp(1.9rem,5vw,2.9rem);letter-spacing:-.02em;margin-bottom:14px}
+h3{font-size:1.35rem;margin-bottom:6px}
+p{margin:0 0 14px;max-width:60ch}
+a{color:inherit;text-underline-offset:.2em}
+a:focus-visible,video:focus-visible{outline:3px solid var(--st);outline-offset:4px;border-radius:8px}
+.name{display:flex;align-items:center;gap:12px;font:700 1.5rem "Familjen Grotesk",sans-serif;padding:26px 0 0}
+.name img{width:38px;height:38px}
+header{padding:44px 0 34px}
+header p{font-size:1.25rem;color:var(--mute);margin:18px 0 0}
+video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:22px;background:#141b3c}
+.film p{font-size:.95rem;color:var(--mute);margin:12px 0 0}
+section{padding:76px 0 0}
+.shots{display:grid;gap:34px 26px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:28px}
+figure{margin:0}figure img{display:block;width:100%;max-width:320px;height:auto;border-radius:34px;border:1px solid var(--line)}
+figcaption{margin-top:16px;max-width:320px}figcaption p{color:var(--mute);margin:0}
+.rows{list-style:none;margin:26px 0 0;padding:0}
+.rows li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-weight:600;font-size:1.15rem;padding-bottom:26px}
+.rows span{font-weight:400;color:var(--mute)}.rows i{flex:0 0 100%;height:10px;border-radius:5px;background:var(--c)}
+.go{display:inline-block;background:var(--ink);color:var(--bg);font-weight:600;text-decoration:none;border-radius:999px;padding:14px 26px;margin:8px 18px 8px 0}
+.more{display:inline-block;padding:14px 0;font-weight:600}
+footer{padding-top:80px;padding-bottom:60px;color:var(--mute)}footer a{display:inline-block;padding:10px 20px 10px 0}
+</style>
+</head>
+<body>
+<main>
+<div class="name"><picture><source media="(prefers-color-scheme: dark)" srcset="media/spindle-on-indigo.svg"><img src="media/spindle-on-cloth.svg" alt=""></picture>Spindle</div>
+<header>
+<h1>One turn at a time.</h1>
+<p>Training, food, sleep and recovery on iPhone and Apple Watch. Spindle opens on one next step, so a busy head does not have to plan the day.</p>
+</header>
+<div class="film">
+<video controls playsinline preload="metadata" width="1920" height="1080" poster="media/spindle-demo-poster.jpg" aria-describedby="film-text"><source src="media/spindle-demo.mp4" type="video/mp4"><a href="media/spindle-demo.mp4">Download the film</a></video>
+<p id="film-text">35 seconds, music only. Someone opens Spindle, weighs in, logs three sets, asks Coach how a cut is going, checks where the numbers come from, and sees the day covered. Recorded in the simulator with demo data; the last scene is redrawn larger so you can read it.</p>
+</div>
+<section>
+<h2>Small things, done</h2>
+<div class="shots">
+<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="media/weigh-in.jpg"><img loading="lazy" width="420" height="914" src="media/weigh-in.webp" alt="Tapping Weigh in, entering 82.4 kg and seeing the Physique row start to fill"></picture><figcaption><h3>Do one thing</h3><p>The day says what to do next. Do it, and its row fills in.</p></figcaption></figure>
+<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="media/log-a-set.jpg"><img loading="lazy" width="420" height="914" src="media/log-a-set.webp" alt="Raising the weight to 24 kg and logging three sets"></picture><figcaption><h3>Log a set</h3><p>Weight and reps are already filled in. One tap logs it and starts your rest.</p></figcaption></figure>
+<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="media/coach.jpg"><img loading="lazy" width="420" height="914" src="media/coach.jpg" alt="Coach answering with two numbers, a weight chart and a next step"></picture><figcaption><h3>Ask Coach</h3><p>Get a chart and a next step, using your own AI key.</p></figcaption></figure>
+</div>
+</section>
+<section>
+<h2>Your day in five rows</h2>
+<p>When they are full, the day is covered. There are no streaks to lose.</p>
+<ul class="rows">
+<li>Physique<span>175 of 170 g protein</span><i style="--c:var(--ph)"></i></li>
+<li>Longevity<span>9,420 steps, 7.6 h sleep</span><i style="--c:var(--lo)"></i></li>
+<li>Strength<span>3 working sets</span><i style="--c:var(--st)"></i></li>
+<li>Consistency<span>4 habits logged</span><i style="--c:var(--co)"></i></li>
+<li>Readiness<span>Mood 4, energy 4 of 5</span><i style="--c:var(--re)"></i></li>
+</ul>
+</section>
+<section>
+<h2>Yours, on your phone</h2>
+<p>There is no Spindle account or server. Logging, charts and plans work offline and without an AI key. If you add a key, it stays in the Keychain, and you choose which data Coach may send to your provider.</p>
+</section>
+<section>
+<h2>Try the early version</h2>
+<p>Spindle is not on the App Store yet. You can run it in the iPhone Simulator on a Mac, or sign it for your own iPhone with Xcode.</p>
+<a class="go" href="https://github.com/vladyslawwww/bio-coach#try-it">Get Spindle on GitHub</a>
+<a class="more" href="https://github.com/vladyslawwww/bio-coach/issues/new/choose">Report a problem</a>
+</section>
+</main>
+<footer>
+<a href="briefs/spindle-brandbook.html">Brandbook</a><a href="briefs/">Design and engineering briefs</a><a href="https://github.com/vladyslawwww/bio-coach">Source code</a>
+<p>Spindle is a personal training and habit app. It does not diagnose or treat anything. MIT License.</p>
+</footer>
+</body>
+</html>

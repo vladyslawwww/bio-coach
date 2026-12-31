@@ -3,169 +3,173 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg">
-  <img alt="Spindle" src="docs/assets/hero-dark.svg" width="100%">
+  <img alt="Spindle. One turn at a time." src="docs/assets/hero-dark.svg" width="100%">
 </picture>
 
 <br />
 
-**One turn at a time.** Spindle is a native iPhone and Apple Watch app for training, food, sleep and recovery. It shows the day and one next step.
-Built local-first in Swift 6 for busy, ADHD and AuDHD brains. The repository and its modules keep the working name Bio-Coach.
+Spindle is an iPhone and Apple Watch app for training, food, sleep and recovery.<br />
+It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD brains.
 
 <br />
 
-[![Release](https://img.shields.io/github/v/release/vladyslawwww/bio-coach?style=flat-square&color=10B981&label=stable)](https://github.com/vladyslawwww/bio-coach/releases/latest)
-[![Experimental](https://img.shields.io/github/v/release/vladyslawwww/bio-coach?include_prereleases&filter=*-exp.*&style=flat-square&color=3B82F6&label=experimental)](https://github.com/vladyslawwww/bio-coach/releases?q=exp&expanded=true)
-[![CI](https://img.shields.io/github/actions/workflow/status/vladyslawwww/bio-coach/ci.yml?branch=develop&style=flat-square&label=CI)](https://github.com/vladyslawwww/bio-coach/actions/workflows/ci.yml)
-[![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square)](Package.swift)
-[![Platforms](https://img.shields.io/badge/Apple-iOS%2018%20%7C%20watchOS%2011%20%7C%20macOS%2015-0A84FF?style=flat-square)](project.yml)
-[![Zero 3rd-Party Deps](https://img.shields.io/badge/SwiftPM%203rd--Party%20Deps-0-38BDF8?style=flat-square)](specs/license-policy.json)
-[![License: MIT](https://img.shields.io/badge/License-MIT-A78BFA?style=flat-square)](LICENSE)
+<a href="https://vladyslawwww.github.io/bio-coach/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/spindle-demo-poster.jpg">
+    <img alt="Demo: five things to track become five rows in Spindle. Someone weighs in, logs three sets, asks Coach a question and sees the day covered." src="docs/media/spindle-demo.webp" width="100%">
+  </picture>
+</a>
 
-<p>
-  <a href="#features">Features</a> &middot;
-  <a href="#five-motivating-pillars">Five Pillars</a> &middot;
-  <a href="#download">Download</a> &middot;
-  <a href="#architecture">Architecture</a> &middot;
-  <a href="#build-and-verify">Build &amp; Verify</a> &middot;
-  <a href="#bring-your-own-ai-agent">BYO Agent</a> &middot;
-  <a href="#documentation">Docs</a>
-</p>
+**[Watch with sound](https://vladyslawwww.github.io/bio-coach/)** &middot; **[Try it](#try-it)** &middot; **[How it works](#how-it-works)** &middot; **[Contribute](#contribute)**
+
+<br />
+
+[![Release](https://img.shields.io/github/v/release/vladyslawwww/bio-coach?include_prereleases&style=flat-square&color=2A57BD&label=latest%20build)](https://github.com/vladyslawwww/bio-coach/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/vladyslawwww/bio-coach/ci.yml?branch=develop&style=flat-square&label=checks)](https://github.com/vladyslawwww/bio-coach/actions/workflows/ci.yml)
+[![Platforms](https://img.shields.io/badge/iOS%2018%20%7C%20watchOS%2011-141B3C?style=flat-square)](project.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-7D3D9E?style=flat-square)](LICENSE)
 
 </div>
 
----
-
-## Features
+## What it is like
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-      <h3>Science-based offline hypertrophy</h3>
-      Build 4-to-8-week mesocycles with RIR wave progression and deloads, track weekly direct and fractional sets against MV-to-MRV landmarks, pick from a 50+ movement SFR catalog, log drop/rest-pause/myo-rep sets, compute barbell plates and warm-up ramps offline, and adapt volume from post-session biofeedback.
+    <td width="33%" valign="top">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/weigh-in.jpg">
+        <img alt="Tapping Weigh in, entering 82.4 kg, and seeing the Physique row start to fill" src="docs/media/weigh-in.webp" width="100%">
+      </picture>
+      <h3>Do one thing</h3>
+      The day says what to do next. Do it, and its row fills in.
     </td>
-    <td width="50%" valign="top">
-      <h3>One path, one next step</h3>
-      Open the app to a sentence, a button and five labelled threads, one per pillar. Everything else is a tap or a search away. Log a set in two taps, take a 15-minute session on a low day, and turn on Calm mode to stop motion and haptics. No streaks and no blame. See the <a href="docs/design/spindle.md">design guide</a>.
+    <td width="33%" valign="top">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/log-a-set.jpg">
+        <img alt="Raising the weight to 24 kg and logging three sets of incline dumbbell press" src="docs/media/log-a-set.webp" width="100%">
+      </picture>
+      <h3>Log a set</h3>
+      Weight and reps are already filled in. One tap logs the set and starts your rest.
+    </td>
+    <td width="33%" valign="top">
+      <img alt="Coach answering how a cut is going, with two numbers, a weight chart and a button to plan next week" src="docs/media/coach.jpg" width="100%">
+      <h3>Ask Coach</h3>
+      Get a chart and a next step. Coach can also log and change things for you.
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      <h3>Apple Health, Fitatu &amp; Calendar sync</h3>
-      Read workouts, sleep, steps, HRV, and nutrition from HealthKit, import Fitatu CSV exports with atomic day-level replacement and undo, log manual daily check-ins, and schedule gym or walk blocks around your calendars with owned event export and +30m or 15-min MVS fallback.
+    <td width="33%" valign="top">
+      <img alt="Longevity page: a sentence about steps, a bar chart and How do you know" src="docs/media/longevity.jpg" width="100%">
+      <h3>See how it knows</h3>
+      Every page starts with a sentence. The numbers behind it are one tap away.
     </td>
-    <td width="50%" valign="top">
-      <h3>BYOK AI chat harness with app tool calling</h3>
-      Training and health logs work offline. Days logged counts what you did and never resets. With an OpenAI, Anthropic or Gemini key in Keychain, Coach can compare your logs, calculate changes, save routines with exercise cues and schedule sessions. Approve individual searches of Europe PMC or Wikipedia and YouTube metadata checks before attaching media links.
-      <br><br>
-      Ask for a check-in to schedule one local reminder. Enable proactive check-ins for a read-only review using your API key when you next open Coach after the reminder.
+    <td width="33%" valign="top">
+      <img alt="A finished day in the light look, reading Today is covered" src="docs/media/today-light.jpg" width="100%">
+      <h3>Stop when it is enough</h3>
+      When the day is covered, Spindle says so. No streaks to lose and no blame.
     </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Apple Watch, Widgets &amp; Live Activities</h3>
-      Log sets on Apple Watch with durable offline transfer to iPhone, run an in-workout rest timer with Lock Screen Live Activity updates, and launch today's check-in or training straight from Home and Lock Screen widgets without exposing personal health metrics.
-    </td>
-    <td width="50%" valign="top">
-      <h3>Gym ROI &amp; lagged causality insights</h3>
-      Track monthly memberships and cost-per-visit across gyms, separate home sessions from gym sessions, and surface deterministic multi-day patterns such as late bedtimes after 23:00 predicting next-day gym skips or lower RIR quality.
+    <td width="33%" valign="top">
+      <img alt="The Everything list with search, starting with Training, Food and Water" src="docs/media/everything-light.jpg" width="100%">
+      <h3>Find everything</h3>
+      One searchable list holds every screen, in plain words.
     </td>
   </tr>
 </table>
 
-## Five motivating pillars
+These are recordings of the real app in the iPhone Simulator with demo data. In the film, the closing "Today is covered" scene is redrawn larger so you can read it.
 
-| Pillar | What it measures | Why it works for busy &amp; ADHD brains |
-| --- | --- | --- |
-| **Physique** | Protein/macro adherence (Fitatu via HealthKit) + hypertrophy stimulus quality | Connects nutrition directly to muscle stimulus |
-| **Strength** | Hard-set ratio (`RIR <= 3`), mechanical tension, MMC, estimated 1RM | Rewards quality working sets instead of junk volume |
-| **Longevity** | Sleep duration, bedtime regularity (`<= 23:00`), HRV/RHR, daily NEAT steps | Links daily movement and sleep to long-term recovery |
-| **Consistency** | Training cadence including 15-min Minimum Viable Sessions + step habits | Keeps momentum alive on low-energy days |
-| **Readiness** | Daily mood, energy, stress, and overnight recovery balance | Recommends a lighter session before burnout hits |
+## The five rows
 
-## Download
+| Row | Fills with |
+| --- | --- |
+| **Physique** | Protein, meals and weigh-ins |
+| **Longevity** | Steps and sleep |
+| **Strength** | Sets, or a rest day once your week is on track |
+| **Consistency** | Any two habits, including a 15-minute session |
+| **Readiness** | Mood and energy, with sleep and heart data |
 
-| Channel | Tag | What you get |
-| --- | --- | --- |
-| **Stable** | [`latest` / `stable`](https://github.com/vladyslawwww/bio-coach/releases/latest) | SemVer releases (`v0.1.0+`) promoted from soaked `develop` to `main` after full verification pyramid, `SHA256SUMS` checksum manifest, and release app archives |
-| **Experimental** | [`experimental`](https://github.com/vladyslawwww/bio-coach/releases?q=exp&expanded=true) | Nightly prereleases (`vX.Y.Z-exp.YYYYMMDDHHMM`) from `develop` with an iOS Simulator archive + `SHA256SUMS` |
+## What it does
 
-Verify any downloaded release archive before running:
+- **Training:** routines, exercise history, rest timer, plate maths, multi-week plans, and short sessions for days with little time
+- **Health:** Apple Health sync, food targets, Fitatu import, water, caffeine, supplements and body measurements
+- **Looking back:** charts for everything you track, in 2D and 3D, with patterns such as late nights and skipped sessions
+- **Around the app:** widgets, Live Activities, reminders you choose, and set logging from Apple Watch
+- **Coach:** optional chat with your own OpenAI, Anthropic or Gemini key, typed or spoken
 
-```bash
-shasum -a 256 -c SHA256SUMS
-```
+## Private by design
 
-- **iPhone Simulator (Apple silicon):** Unzip `BioCoachIOS-simulator-arm64.zip` and drag `BioCoachIOS.app` onto a booted iPhone Simulator.
-- **Physical iPhone &amp; Apple Watch:** Follow the signing guide in [docs/getting-started.md](docs/getting-started.md#install-an-experimental-build).
+- Your records stay on your iPhone. There is no Spindle account or server.
+- Logging, charts and plans work offline and without an AI key.
+- Your key stays in the Keychain. Coach sends messages and the data categories you allow to the provider you chose.
 
-## Architecture
+Spindle is a personal training and habit app. It does not diagnose or treat anything.
 
-Bio-Coach enforces a strict acyclic Swift 6 monorepo ([monorepo.json](monorepo.json)) with zero external SwiftPM dependencies. See the auto-generated API and dependency map in [docs/architecture/generated-map.md](docs/architecture/generated-map.md).
+## Try it
 
-```mermaid
-flowchart LR
-    Sources["HealthKit, Fitatu, Watch, Calendar, Manual"] --> Sync["BioCoachSync (Dedup)"]
-    Sync --> Persist["BioCoachPersistence (On-device SwiftData)"]
-    Persist --> Analytics["BioCoachAnalytics (5 Pillars + Hypertrophy + Causality)"]
-    Analytics --> Coach["BioCoachCoach (BYOK AI Harness + Tool Calling + Keychain)"]
-    Analytics --> Apps["BioCoachIOS / BioCoachWatch"]
-    Coach --> Apps
-```
+Spindle is not on the App Store yet. You need a Mac with Apple silicon and Xcode 27.
 
-## Build and verify
+**In the Simulator, without building**
+
+1. Download `BioCoachIOS-simulator-arm64.zip` from the newest [release](https://github.com/vladyslawwww/bio-coach/releases).
+2. Unzip it and drag `BioCoachIOS.app` onto a running iPhone Simulator.
+3. Open Spindle.
+
+**From source**
 
 ```bash
-# 1. Clone and install the macOS developer toolchain
 git clone https://github.com/vladyslawwww/bio-coach.git
 cd bio-coach
 brew bundle --file=Brewfile
-
-# 2. Install git hooks, generate BioCoach.xcodeproj, and run the full verification pyramid
 ./scripts/bootstrap.sh
-```
-
-To boot `BioCoachIOS` in the iOS Simulator (accept Xcode's license once):
-
-```bash
-sudo xcode-select -s /Applications/Xcode.app
-sudo xcodebuild -license accept
 ./scripts/verify-ios-app.sh
 ```
 
-### Deterministic verification pyramid
+**On your own iPhone or Watch**, follow the [signing steps](docs/getting-started.md#install-an-experimental-build).
 
-Every commit and PR passes local-to-CI parity gates via `./scripts/check.sh --changed` (fast) and `./scripts/check.sh --all` (full):
+> [!NOTE]
+> This is an early version. The new design is tested in the iPhone and Apple Watch simulators, and testing on real devices is still to come. [Tell us what breaks](https://github.com/vladyslawwww/bio-coach/issues/new/choose).
 
-| Layer | Gates |
+| Build | Best for |
 | --- | --- |
-| **Architecture &amp; Hygiene** | Monorepo DAG + cycle check, symbol uniqueness + clone detector, context budget, docs drift, docs freshness, unslop linter |
-| **Security &amp; Supply Chain** | Secret/ATS/privacy/workflow scan, deterministic dependency &amp; SPDX license analyzer (`specs/license-policy.json`), GitHub Dependency Review, Dependabot |
-| **Swift 6 &amp; Quality** | SwiftFormat (`0.64.7` pinned), SwiftLint strict, Swift 6 strict concurrency typecheck, unit/property/integration/regression suites, latency perf budgets, scientific code metrics, TLA+/BFS formal verification, >=80% mutation kill gate, XcodeGen + iOS build |
-| **Release Automation** | Deterministic SemVer engine (`scripts/release-version.sh`), nightly experimental builds, cross-lab reviewed `develop` to `main` promotion, auto-tagged `stable` and `latest` releases |
+| [Experimental](https://github.com/vladyslawwww/bio-coach/releases?q=exp&expanded=true) | Trying the newest work. Built most nights |
+| [Stable](https://github.com/vladyslawwww/bio-coach/releases/latest) | An older, longer-tested version. It still carries the old name, Bio-Coach |
 
-## Bring your own AI agent
+## How it works
 
-Contributors can point **OpenCode**, **Codex**, **Antigravity**, **Claude Code**, **T3 Code**, or **Cursor** directly at this repository. All harnesses load one canonical instruction file ([AGENTS.md](AGENTS.md)) and one skills directory (`.agents/skills/`):
+Spindle is written in Swift 6 and SwiftUI. Scores and patterns come from plain, tested rules, not from an AI model.
 
-| Harness | Auto-loaded config | Extra setup |
-| --- | --- | --- |
-| **OpenCode** | `opencode.json`, `AGENTS.md`, `.opencode/skills/` | None |
-| **Codex** | `.codex/config.toml`, `AGENTS.md`, `.codex/skills/` | None |
-| **Antigravity** | `.agent/rules/biocoach.md`, `AGENTS.md`, `.agent/skills/` | None |
-| **Claude Code** | `CLAUDE.md` (`@AGENTS.md`), `.claude/settings.json`, `.claude/skills/` | Allow repo hooks |
-| **T3 Code** | `AGENTS.md`, `.agents/skills/`, `device_*` and `pull_request_*` tools | None |
+```mermaid
+flowchart LR
+    Sources["Apple Health, Fitatu, Watch, Calendar, you"] --> Sync["Sync: remove duplicates"]
+    Sync --> Store["Storage on your device"]
+    Store --> Rules["Rules: rows, plans, patterns"]
+    Rules --> Apps["iPhone, Watch, widgets"]
+    Rules --> Coach["Coach, with your key"]
+    Coach --> Apps
+```
 
-1. Run `brew bundle --file=Brewfile && ./scripts/bootstrap.sh`.
-2. Claim a ready issue (`gh issue list --label "status:ready" --label "agent:claimable"`) via `./scripts/issue-handoff.sh claim <N>`.
-3. Verify with `./scripts/check.sh --all` and open a signed PR targeting `develop`.
+The code keeps its original name, `bio-coach`, in the repository, modules and bundle IDs, so existing installs keep their data. See the [architecture map](docs/architecture/generated-map.md) and the [decisions](docs/decisions/README.md) behind it.
 
-## Documentation
+## Contribute
 
-- **Start here:** [docs/README.md](docs/README.md) &middot; [docs/getting-started.md](docs/getting-started.md) &middot; [SCOPE.md](SCOPE.md) &middot; [GLOSSARY.md](GLOSSARY.md)
-- **Architecture &amp; ADRs:** [docs/architecture/generated-map.md](docs/architecture/generated-map.md) &middot; [docs/architecture/00-overview.md](docs/architecture/00-overview.md) &middot; [docs/decisions/README.md](docs/decisions/README.md)
-- **Quality &amp; GitOps:** [docs/trust-pyramid.md](docs/trust-pyramid.md) &middot; [docs/testing-guide.md](docs/testing-guide.md) &middot; [docs/gitops-workflow.md](docs/gitops-workflow.md) &middot; [docs/automation-queues.md](docs/automation-queues.md)
-- **Design &amp; Harnesses:** [docs/design/spindle.md](docs/design/spindle.md) &middot; [docs/design/audhd-ux-and-apple-hig.md](docs/design/audhd-ux-and-apple-hig.md) &middot; [docs/harness-compatibility.md](docs/harness-compatibility.md) &middot; [docs/app-verification.md](docs/app-verification.md)
+People and coding agents follow the same path: pick an [open task](https://github.com/vladyslawwww/bio-coach/issues), branch from `develop`, and run the checks.
 
-## License
+```bash
+./scripts/check.sh --changed   # while you work
+./scripts/check.sh --all       # before a pull request
+```
 
-Released under the [MIT License](LICENSE). Third-party dependency and SPDX license rules are enforced mechanically via [specs/license-policy.json](specs/license-policy.json) and [scripts/license-dep-audit.sh](scripts/license-dep-audit.sh). See [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
+| Start with | To learn |
+| --- | --- |
+| [Getting started](docs/getting-started.md) | Setup for people and for Claude Code, Codex, OpenCode, Antigravity and T3 Code |
+| [Contributing](CONTRIBUTING.md) | How an idea becomes a merged change |
+| [Design guide](docs/design/spindle.md) and [brandbook](https://vladyslawwww.github.io/bio-coach/briefs/spindle-brandbook.html) | Colours, words and screen patterns |
+| [Scope](SCOPE.md) | What Spindle will and will not do |
+| [Testing](docs/testing-guide.md) | What we test, and why |
+| [Security](SECURITY.md) | How to report a problem in private |
+
+## Credits
+
+Demo film made with [HyperFrames](https://github.com/heygen-com/hyperframes). Its music, sounds and rebuild steps are listed in [docs/media](docs/media/README.md). Headlines use [Familjen Grotesk](Apps/SpindleBrand/Resources/FamiljenGrotesk-OFL.txt).
+
+Released under the [MIT License](LICENSE).

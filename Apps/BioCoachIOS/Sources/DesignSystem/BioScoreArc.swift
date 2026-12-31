@@ -3,11 +3,26 @@ import SwiftUI
 struct BioScoreArc: View {
     let score: Int?
     let color: Color
-    let size: CGFloat
+    private let baseSize: CGFloat
+    private let maximumScale: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.bioSensorySafe) private var sensorySafe
+    @ScaledMetric(relativeTo: .subheadline) private var textScale: CGFloat = 1
     @State private var animatedProgress: Double = 0
+
+    /// - Parameter maximumScale: How far the arc may grow with the reader's text size before its row runs out
+    /// of room.
+    init(score: Int?, color: Color, size: CGFloat, maximumScale: CGFloat = 1.5) {
+        self.score = score
+        self.color = color
+        baseSize = size
+        self.maximumScale = maximumScale
+    }
+
+    private var size: CGFloat {
+        baseSize * min(max(textScale, 1), maximumScale)
+    }
 
     private var targetProgress: Double {
         guard let score else { return 0 }
@@ -33,16 +48,19 @@ struct BioScoreArc: View {
             }
             if let score {
                 Text("\(score)")
-                    .font(.system(size: size * 0.30, weight: .bold, design: .rounded))
+                    .font(.system(baseSize >= 64 ? .title2 : .subheadline, design: .rounded, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, lineWidth)
             } else {
                 Text("No data")
-                    .font(.system(size: max(8, size * 0.16), weight: .semibold, design: .rounded))
+                    .font(.system(.caption2, design: .rounded, weight: .semibold))
                     .foregroundStyle(BioColor.slateMist)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.5)
                     .padding(.horizontal, 4)
             }
         }

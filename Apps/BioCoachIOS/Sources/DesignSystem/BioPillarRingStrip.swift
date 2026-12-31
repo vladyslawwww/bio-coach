@@ -40,7 +40,7 @@ struct BioPillarRingStrip: View {
             onSelect(item.pillar)
         } label: {
             VStack(spacing: BioSpacing.xs) {
-                BioScoreArc(score: item.score, color: item.pillar.color, size: 52)
+                BioScoreArc(score: item.score, color: item.pillar.color, size: 52, maximumScale: 1.15)
                 Text(item.pillar.title)
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)

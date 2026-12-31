@@ -47,11 +47,30 @@ struct FitNotesSetPerformanceCard: View {
             .chartXAxis { AxisMarks(values: Array(1 ... max(1, record.sets.count))) }
             .chartXSelection(value: $selectedSet)
             .frame(height: 128)
+            .accessibilityChartDescriptor(chartDescriptor)
             let index = (selectedSet ?? record.sets.count) - 1
             if record.sets.indices.contains(index) {
                 setDetails(record.sets[index], index: index + 1)
             }
         }
+    }
+
+    private var chartDescriptor: BioChartDescriptor {
+        BioChartDescriptor(
+            title: "\(metric.rawValue) by set",
+            summary: nil,
+            horizontalTitle: "Set",
+            verticalTitle: metric.rawValue,
+            points: record.sets.enumerated().map { index, set in
+                .init(
+                    position: Double(index + 1),
+                    label: "Set \(index + 1)\(set.isWarmup ? ", warm-up" : "")",
+                    value: metric.value(for: set)
+                )
+            },
+            isContinuous: false,
+            formatValue: { $0.formatted(.number.precision(.fractionLength(0 ... 2))) }
+        )
     }
 
     private func setDetails(_ set: ExerciseSetLog, index: Int) -> some View {

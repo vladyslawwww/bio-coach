@@ -29,10 +29,19 @@ struct AnalyticsMetric: Identifiable {
         samples.reduce(0) { $0 + $1.value } / Double(max(1, samples.count))
     }
 
-    var delta: String? {
-        guard samples.count > 1, let first = samples.first, let last = samples.last else { return nil }
-        let change = last.value - first.value
-        return (change > 0 ? "+" : "") + formatted(change)
+    var takeaway: String? {
+        ChartTakeaway.sentence(values: samples.map(\.value), unit: unit, noun: "reading")
+    }
+
+    var chartDescriptor: BioChartDescriptor {
+        BioChartDescriptor(
+            title: title,
+            summary: takeaway,
+            horizontalTitle: "Date",
+            verticalTitle: title,
+            points: samples.map { .init(date: $0.date, value: $0.value) },
+            formatValue: formatted
+        )
     }
 
     func formatted(_ value: Double) -> String {

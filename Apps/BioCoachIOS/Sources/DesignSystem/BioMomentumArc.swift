@@ -49,23 +49,26 @@ struct BioMomentumArc: View {
             VStack(spacing: 1) {
                 if let scores {
                     Text("\(scores.overall)")
-                        .font(.system(size: size * 0.34, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(.primary)
                     Text("SCORE")
-                        .font(.system(size: max(9, size * 0.085), weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .tracking(1.0)
                         .foregroundStyle(.secondary)
                 } else {
                     Image(systemName: "sun.horizon.fill")
-                        .font(.system(size: size * 0.28, weight: .semibold))
+                        .font(.title.weight(.semibold))
                         .foregroundStyle(BioColor.physique)
                     Text("READY")
-                        .font(.system(size: max(9, size * 0.085), weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .tracking(1.0)
                         .foregroundStyle(.secondary)
                 }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(strokeWidth)
         }
         .padding(strokeWidth / 2)
         .frame(width: size, height: size)

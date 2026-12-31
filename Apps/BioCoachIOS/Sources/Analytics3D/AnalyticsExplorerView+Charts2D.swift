@@ -44,14 +44,15 @@ private struct MetricHistoryChart: View {
     }
 
     private func summary(_ metric: AnalyticsMetric) -> some View {
-        HStack {
-            Text("Avg \(metric.formatted(metric.average))").fontWeight(.semibold)
-            Spacer()
-            if let delta = metric.delta {
-                Text("Change \(delta)")
+        VStack(alignment: .leading, spacing: 4) {
+            if let takeaway = metric.takeaway {
+                Text(takeaway).font(.subheadline.weight(.medium))
             }
+            Text("Period average \(metric.formatted(metric.average))")
+                .font(.caption).foregroundStyle(.secondary)
         }
-        .font(.subheadline).monospacedDigit()
+        .monospacedDigit()
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func selector(_ active: AnalyticsMetric) -> some View {
@@ -115,6 +116,7 @@ private struct MetricHistoryChart: View {
             }
         }
         .padding(.top, 26)
+        .accessibilityChartDescriptor(metric.chartDescriptor)
     }
 
     @ChartContentBuilder

@@ -1,6 +1,5 @@
 import BioCoachAnalytics
 import BioCoachDomain
-import Charts
 import SwiftUI
 
 enum FitNotesGraphMetric: String, CaseIterable, Identifiable {
@@ -118,50 +117,14 @@ struct FitNotesExerciseGraphTab: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 160, alignment: .center)
             } else {
-                Chart {
-                    if let selectedRecord {
-                        RuleMark(x: .value("Selected session", selectedRecord.date))
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(records) { record in
-                        let yVal = metricValue(for: record)
-                        AreaMark(
-                            x: .value("Date", record.date),
-                            y: .value(metric.rawValue, yVal)
-                        )
-                        .interpolationMethod(.catmullRom)
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [BioColor.strength.opacity(0.28), BioColor.strength.opacity(0.02)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        LineMark(
-                            x: .value("Date", record.date),
-                            y: .value(metric.rawValue, yVal)
-                        )
-                        .interpolationMethod(.catmullRom)
-                        .foregroundStyle(BioColor.strength)
-                        .lineStyle(StrokeStyle(lineWidth: 2.5))
-                        PointMark(
-                            x: .value("Date", record.date),
-                            y: .value(metric.rawValue, yVal)
-                        )
-                        .foregroundStyle(BioColor.strength)
-                    }
-                }
-                .chartXSelection(value: $selectedDate)
-                .frame(height: 200)
+                FitNotesProgressChart(
+                    exerciseName: exerciseName,
+                    records: records,
+                    metric: metric,
+                    selectedRecord: selectedRecord,
+                    selectedDate: $selectedDate
+                )
             }
-        }
-    }
-
-    private func metricValue(for record: ExerciseSessionRecord) -> Double {
-        switch metric {
-        case .estimated1RM: record.bestEstimated1RMKg
-        case .maxWeight: record.bestWeightKg
-        case .volume: record.totalVolumeKg
         }
     }
 

@@ -48,12 +48,21 @@ extension MainTabsView {
             .tabItem { Label("Train", systemImage: "dumbbell.fill") }
             .tag(1)
 
-            CoachChatView(store: coachStore, executor: executor, onOpenSetup: { showsCoachSetup = true })
-                .tabItem { Label("Coach", systemImage: "sparkles") }
-                .tag(2)
+            coachTab(executor: executor)
 
             healthTab(motivation: motivation)
         }
+    }
+
+    private func coachTab(executor: BioCoachAppToolExecutor) -> some View {
+        CoachChatView(
+            store: coachStore,
+            voice: voice,
+            executor: executor,
+            onOpenSetup: { showsCoachSetup = true }
+        )
+        .tabItem { Label("Coach", systemImage: "sparkles") }
+        .tag(2)
     }
 
     private func healthTab(motivation: DailyMotivationSnapshot) -> some View {

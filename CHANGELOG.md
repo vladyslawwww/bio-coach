@@ -6,6 +6,7 @@ Releases track moving tags: `experimental` (`develop`) and `stable` / `latest` (
 ## [Unreleased]
 
 ### Value for athletes and AuDHD brains
+- **Voice input for Coach (#148):** Tap the microphone in the Coach composer, talk, and review the text before sending. Apple recognition is the default. Switch to TinyASR in AI Settings to download language packs and have it detect which of your languages you are speaking. Audio stays on the device.
 - **Charts and steps in Coach chat (#145):** Coach can answer with key numbers, trend and bar charts, step lists, and suggested replies inside the chat. The app draws them from a small fixed set of parts, so a reply cannot run code or change your data.
 - **Readable text and charts (#144):** Text follows your Dynamic Type size, chart points can be read one by one with VoiceOver, and series no longer depend on color alone.
 - **Coach, gym profiles, and Apple Health (#142):** Stream answers and provider summaries, answer questions in chat, manage gym inventory and machine settings, and export supported BioCoach records to Apple Health. Edit calories and macros in Health Settings, and record supplement brands, ingredients, alcohol, and medication.

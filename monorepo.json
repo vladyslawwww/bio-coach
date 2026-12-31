@@ -59,6 +59,14 @@
       "allowedExternalImports": ["Foundation", "FoundationNetworking", "Darwin", "Glibc", "Security", "OSLog"],
       "requiresUnitTests": true
     },
+    "BioCoachVoice": {
+      "path": "Packages/BioCoachVoice",
+      "kind": "package",
+      "layer": "engine",
+      "allowedInternalDeps": [],
+      "allowedExternalImports": ["Foundation", "AVFoundation", "CTinyASR", "CryptoKit", "Darwin", "Speech", "Synchronization"],
+      "requiresUnitTests": true
+    },
     "BioCoachIOS": {
       "path": "Apps/BioCoachIOS",
       "kind": "app",
@@ -68,7 +76,8 @@
         "BioCoachAnalytics",
         "BioCoachSync",
         "BioCoachCoach",
-        "BioCoachPersistence"
+        "BioCoachPersistence",
+        "BioCoachVoice"
       ],
       "allowedExternalImports": [
         "Foundation",
@@ -85,6 +94,7 @@
         "SceneKit",
         "AppIntents",
         "OSLog",
+        "Observation",
         "Security",
         "UniformTypeIdentifiers",
         "PhotosUI",

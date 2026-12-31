@@ -14,6 +14,7 @@ extension BYOKPlatform {
 
 struct CoachSettingsSheet: View {
     @ObservedObject var store: CoachHarnessStore
+    let voice: VoiceInputStore
     @Environment(\.dismiss) private var dismiss
 
     @FocusState private var focused: Bool
@@ -78,6 +79,7 @@ struct CoachSettingsSheet: View {
                     }
                 }
 
+                VoiceSettingsSection(voice: voice)
                 coachPrivacyAndNotifications
                 CoachExaSettings(store: store)
                 if store.hasLoadedTrainingStyle {

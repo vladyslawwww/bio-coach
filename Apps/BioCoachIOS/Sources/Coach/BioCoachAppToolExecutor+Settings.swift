@@ -11,6 +11,7 @@ extension BioCoachAppToolExecutor {
         ))
         settings["apple_health_connected"] = .bool(health.sourceConnections.isConnected(.appleHealth))
         settings["fitatu_connected"] = .bool(health.sourceConnections.isConnected(.fitatu))
+        settings["voice_packs_installed"] = .array(voice.installedPacks.map { .string($0.id) })
         settings["coach_check_in_at"] = CoachFollowUp.due.map { .string($0.ISO8601Format()) } ?? .null
         if let schedule = measurements.snapshot.schedule {
             settings["measurement_schedule"] = .object([
@@ -39,6 +40,9 @@ extension BioCoachAppToolExecutor {
             "waist_protocol_reading_id": .string(defaults
                 .string(forKey: WaistComparisonPreference.readingIDKey) ?? ""),
         ]
+        settings["voice_engine"] = .string(voice.engine.rawValue)
+        settings["voice_apple_language"] = .string(voice.appleLanguage)
+        settings["voice_languages"] = .string(voice.spokenLanguages.joined(separator: ","))
         if let coachStore {
             settings["provider"] = .string(coachStore.platform.rawValue)
             settings["model"] = .string(coachStore.model)
@@ -50,6 +54,9 @@ extension BioCoachAppToolExecutor {
 
     func writeAppSettings(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         let previous = appPreferenceValues()
+        if call.arguments["voice_apple_language"] != nil {
+            await voice.loadAppleLanguages()
+        }
         guard
             !call.arguments.isEmpty,
             call.arguments.allSatisfy({ key, value in
@@ -70,6 +77,11 @@ extension BioCoachAppToolExecutor {
     func applyAppPreferences(_ values: [String: BYOKJSONValue]) async {
         await applyCoachPreferences(values)
         applyDefaultPreferences(values)
+        voice.apply(
+            engine: values["voice_engine"]?.stringValue,
+            appleLanguage: values["voice_apple_language"]?.stringValue,
+            languages: values["voice_languages"]?.stringValue
+        )
     }
 
     private func applyCoachPreferences(_ values: [String: BYOKJSONValue]) async {

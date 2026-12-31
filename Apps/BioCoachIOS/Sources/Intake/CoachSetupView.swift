@@ -23,6 +23,7 @@ struct CoachSetupView: View {
     let goals: ProgressGoalStore
     let routine: DailyRoutineStore
     @ObservedObject var coach: CoachHarnessStore
+    let voice: VoiceInputStore
     let onDeepDive: () -> Void
     let onClose: () -> Void
     @State private var showsSurvey = false
@@ -55,7 +56,7 @@ struct CoachSetupView: View {
                     goals: goals, routine: routine, onDeepDive: coach.hasAPIKey ? onDeepDive : nil
                 )
             }
-            .sheet(isPresented: $showsCoachSettings) { CoachSettingsSheet(store: coach) }
+            .sheet(isPresented: $showsCoachSettings) { CoachSettingsSheet(store: coach, voice: voice) }
         }
     }
 

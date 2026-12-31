@@ -29,6 +29,7 @@ extension CoachChatView {
                 modelMenu
                 effortMenu
                 Spacer(minLength: 0)
+                voiceButton
                 if composing {
                     Button { composing = false } label: {
                         Image(systemName: "keyboard.chevron.compact.down")
@@ -78,8 +79,22 @@ extension CoachChatView {
         } label: {
             Image(systemName: "photo.badge.plus").font(.title3).frame(width: 44, height: 44)
         }
-        .disabled(store.isThinking || available <= 0)
+        .disabled(store.isThinking || available <= 0 || voice.phase != .idle)
         .accessibilityLabel("Attach photos")
+    }
+
+    private var voiceButton: some View {
+        CoachVoiceButton(voice: voice) {
+            let threadID = store.activeThread?.id
+            composing = false
+            voice.toggle(vocabulary: executor.voiceVocabulary()) { text in
+                // The first chat gets its ID only once it is created, possibly while recording.
+                let threadID = threadID ?? store.activeThread?.id
+                let current = draftsByThread[threadID, default: ""]
+                let separator = current.isEmpty || current.last?.isWhitespace == true ? "" : " "
+                draftsByThread[threadID] = current + separator + text
+            }
+        }
     }
 
     private var modelMenu: some View {
@@ -121,7 +136,8 @@ extension CoachChatView {
     private var canSend: Bool {
         let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let canSteer = store.acceptsSteering && isActiveTurnThread
-        return (hasText || !stagedAttachments.isEmpty) && (!store.isThinking || canSteer)
+        return voice
+            .phase == .idle && (hasText || !stagedAttachments.isEmpty) && (!store.isThinking || canSteer)
     }
 
     static let maxAttachments = 3

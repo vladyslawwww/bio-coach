@@ -5,11 +5,11 @@ description: Record durable architectural or owner product decisions as concise 
 
 # Record ADR
 
-Use when the owner makes a durable decision or when an architectural choice narrows future options. Follow the threshold in `docs/decisions/README.md`.
+ADRs explain past choices and bind nobody. Override one without approval when a better option or need appears, and update it in the same PR. Write one when the reason for a choice would otherwise be lost. Follow the threshold in `docs/decisions/README.md`.
 
 ## Decision filter (avoid ADR spam)
 
-- **Write an ADR for:** New modules or layer boundaries (`monorepo.json`), persistence/sync/privacy/BYO-Sub changes, new third-party dependencies, GitOps/release changes, or explicit owner decisions that rule out major alternatives.
+- **Write an ADR for:** New modules or layer boundaries (`monorepo.json`), persistence/sync/privacy/BYO-Sub changes, new third-party dependencies, GitOps/release changes, or owner decisions whose reason is not obvious from the code.
 - **Skip an ADR for:** Routine feature slices, UI tweaks, bug fixes, test additions, or formatting changes.
 
 ## Procedure

@@ -8,6 +8,7 @@ struct CoachOnboarding: ViewModifier {
     let goals: ProgressGoalStore
     let routine: DailyRoutineStore
     let coach: CoachHarnessStore
+    let voice: VoiceInputStore
     let shouldStartAutomatically: Bool
     let onDeepDive: () -> Void
     @Binding var showsSetup: Bool
@@ -38,6 +39,7 @@ struct CoachOnboarding: ViewModifier {
                         goals: goals,
                         routine: routine,
                         coach: coach,
+                        voice: voice,
                         onDeepDive: {
                             showsSetup = false
                             onDeepDive()

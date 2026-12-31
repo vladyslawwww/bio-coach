@@ -488,7 +488,7 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
             if entry is None:
                 errors.append(
                     f"Package.swift: unapproved third-party SwiftPM dependency '{ident}' "
-                    "(record an ADR and add verified SPDX license to specs/license-policy.json)."
+                    "(add its verified SPDX license to specs/license-policy.json)."
                 )
                 swift_deps_found.append({"id": ident, "license": "UNAPPROVED"})
             else:

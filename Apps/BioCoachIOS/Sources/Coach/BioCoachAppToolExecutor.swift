@@ -27,6 +27,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     let planWriteQueue: PlanWriteQueue
     weak var coachStore: CoachHarnessStore?
+    let voice: VoiceInputStore
     let onDataChanged: @MainActor () -> Void
 
     nonisolated var toolDefinitions: [BYOKToolDefinition] {
@@ -68,9 +69,11 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
             EventKitCalendarDataSource(),
         planWriteQueue: PlanWriteQueue = PlanWriteQueue(),
         coachStore: CoachHarnessStore? = nil,
+        voice: VoiceInputStore = VoiceInputStore(),
         onDataChanged: @escaping @MainActor () -> Void
     ) {
         self.coachStore = coachStore
+        self.voice = voice
         self.trainingStore = trainingStore
         self.fitNotes = fitNotes
         self.health = health

@@ -26,6 +26,7 @@ struct MainTabsView: View {
     @StateObject var trainingStore: TrainingSessionStore
     @StateObject var fitNotes: FitNotesWorkoutStore
     @StateObject var coachStore: CoachHarnessStore
+    @State var voice = VoiceInputStore()
     private let planRepository: any ActivityPlanStoring
     @State var showsCoachSetup = false
     /// False until routine data matches the disk, which widgets and Live Activities also write to.
@@ -101,6 +102,7 @@ struct MainTabsView: View {
             calendarSource: calendarSource,
             planWriteQueue: planWriteQueue,
             coachStore: coachStore,
+            voice: voice,
             onDataChanged: {
                 publishWidgetSnapshot()
                 conditioningRevision += 1
@@ -119,6 +121,7 @@ struct MainTabsView: View {
             goals: goals,
             routine: dailyRoutine,
             coach: coachStore,
+            voice: voice,
             shouldStartAutomatically: scenario == nil,
             onDeepDive: {
                 coachStore.pendingPromptDraft = "Review my goals and routine after recent changes."

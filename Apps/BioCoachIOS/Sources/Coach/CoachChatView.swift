@@ -6,6 +6,7 @@ import SwiftUI
 struct CoachChatView: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var store: CoachHarnessStore
+    let voice: VoiceInputStore
     let executor: BioCoachAppToolExecutor
     let onOpenSetup: () -> Void
 
@@ -19,6 +20,10 @@ struct CoachChatView: View {
     @State var showPhotoLibrary = false
     @State var pickerItems: [PhotosPickerItem] = []
     @State var photosByThread: [UUID?: [CoachChatAttachment]] = [:]
+
+    private var isCovered: Bool {
+        showSettings || showThreads || showSurvey || showCamera || showPhotoLibrary
+    }
 
     let starterPrompts = [
         "Plan my week around my calendar",
@@ -38,6 +43,7 @@ struct CoachChatView: View {
                     .padding(.horizontal, BioSpacing.md)
                     .padding(.top, BioSpacing.xs)
                 }
+                CoachVoiceErrorBanner(voice: voice)
                 conversationBody
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
@@ -100,11 +106,14 @@ struct CoachChatView: View {
                 maxSelectionCount: max(1, Self.maxAttachments - stagedAttachments.count),
                 matching: .images
             )
-            .sheet(isPresented: $showSettings) { CoachSettingsSheet(store: store) }
+            .sheet(isPresented: $showSettings) { CoachSettingsSheet(store: store, voice: voice) }
             .sheet(isPresented: $showSurvey) {
                 CoachIntakeView(store: .local) { showSurvey = false }
             }
             .sheet(isPresented: $showThreads) { CoachThreadsSheet(store: store) }
+            .modifier(CoachVoiceLifecycle(
+                voice: voice, isCovered: isCovered, threadID: store.activeThread?.id
+            ))
             .onAppear { store.chatVisible = true }
             .onDisappear { store.chatVisible = false }
             .onChange(of: scenePhase) { _, phase in

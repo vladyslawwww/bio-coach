@@ -56,5 +56,7 @@ struct ChartTakeawayTests {
     func largeValues() {
         #expect(sentence([2000.4, 2500.6], unit: "kcal", noun: "day")
             == "Up 500 kcal over 2 days, from 2,000 kcal to 2,501 kcal.")
+        #expect(sentence([1000, 900.5], unit: "kcal", noun: "day")
+            == "Down 100 kcal over 2 days, from 1,000 kcal to 901 kcal.")
     }
 }

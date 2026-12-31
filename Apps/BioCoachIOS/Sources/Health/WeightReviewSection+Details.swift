@@ -67,7 +67,7 @@ extension WeightReviewSection {
                     points: averages.compactMap { period in
                         period.averageWeightKg.map { .init(date: period.start, value: $0) }
                     },
-                    formatValue: { String(format: "%.1f kg", $0) }
+                    formatValue: { "\($0.formatted(.number.precision(.fractionLength(1)))) kg" }
                 ))
             }
         }

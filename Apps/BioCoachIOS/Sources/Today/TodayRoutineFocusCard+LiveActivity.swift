@@ -28,8 +28,7 @@ extension TodayRoutineFocusCard {
                 attributes: .init(slot: selectedSlot.title),
                 content: .init(
                     state: routineActivityState,
-                    staleDate: Calendar.current.startOfDay(for: .now)
-                        .addingTimeInterval(86400)
+                    staleDate: Calendar.current.dateInterval(of: .day, for: .now)?.end
                 )
             )
         } catch { return }

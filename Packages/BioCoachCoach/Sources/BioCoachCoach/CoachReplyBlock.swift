@@ -26,6 +26,7 @@ struct CoachReplyBlock {
             lines.removeFirst()
         }
         let isArriving = isStreaming && !isClosed && lines.isEmpty
+        body = body.flatMap(CoachReplyRemark.split)
         let context = CoachReplyLine.Context(body: body, isClosed: isClosed, isArriving: isArriving)
         let (code, stray) = CoachReplyLine.separate(body, in: context)
         source = code.joined(separator: "\n").trimmingCharacters(in: .newlines)

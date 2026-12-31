@@ -22,7 +22,7 @@ extension CoachChatView {
                         .font(.caption.bold())
                         .foregroundStyle(.secondary)
                     if !run.draft.isEmpty {
-                        CoachReplyContent(text: run.draft, isStreaming: true)
+                        CoachReplyContent(text: run.draft, isPaused: true)
                     } else {
                         Text("Resume where Coach paused, or keep what was saved so far.")
                             .font(.subheadline)

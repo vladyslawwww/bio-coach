@@ -15,6 +15,24 @@ struct CoachReplyLineTests {
         ])
     }
 
+    @Test("A remark behind a component call is cut off the line", arguments: [
+        " Great week overall.", " and this is your week (so far)",
+    ])
+    func remarkBehindCall(remark: String) {
+        let source = "root = Stats([s])\ns = Stat(\"a b\", \"1\")"
+        #expect(CoachReplySegment.split("```openui\n\(source)\(remark)\n```\nBye") == [
+            .component(source: source, isComplete: true),
+            .prose(remark.dropFirst() + "\n\nBye"),
+        ])
+    }
+
+    @Test("Two statements on one line are both drawn")
+    func statementsOnOneLine() {
+        #expect(CoachReplySegment.split("```openui\nroot = Stack([a]) a = Text(\"x\")\n```") == [
+            .component(source: "root = Stack([a])\na = Text(\"x\")", isComplete: true),
+        ])
+    }
+
     @Test("A sentence between brackets leaves the block intact")
     func sentenceBetweenBrackets() {
         let remark = "Here is your chart (weekly) :)"
@@ -29,6 +47,8 @@ struct CoachReplyLineTests {
         "root = Stats([Stat(Sleep time, 7)])",
         "root = Stack([\n  Stat(\"Sleep time\", 7), // last night only\n  \"two words\", 5\n])",
         "// two words\nroot = Stack([])",
+        "root = Stats([a, b])\na = c // sets this week\nb = 5 // reps\nc = \"x // y z\"",
+        "root = Stat(\n  \"Schlaf\", // länger als sonst\n  -7.5,\n  null\n)",
         "root = Text(\"```\")",
         "root = Text(\"He said \\\"go now\\\" twice\")",
     ])
@@ -57,7 +77,7 @@ struct CoachReplyLineTests {
     }
 
     @Test("Long unusual lines are read once", .timeLimit(.minutes(1)), arguments: [
-        "``` ", "a", " ", "\\\\", "a ", "(", "word ",
+        "``` ", "a", " ", "\\\\", "a ", "(", "word ", "\\\"", "/ ",
     ])
     func longLine(unit: String) {
         let source = "root = Text(\"" + String(repeating: unit, count: 100_000) + "\")"

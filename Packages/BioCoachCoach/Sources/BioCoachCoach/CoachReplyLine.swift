@@ -12,7 +12,7 @@ enum CoachReplyLine {
         let nameCounts: [Substring: Int]
 
         init(body: [String], isClosed: Bool, isArriving: Bool) {
-            isBalanced = BracketScan.isBalanced(body.filter { !CoachReplyLine.isSentence($0) })
+            isBalanced = BracketScan.isBalanced(body.filter { !CoachReplyRemark.isSentence($0) })
             self.isClosed = isClosed
             self.isArriving = isArriving
             nameCounts = body.reduce(into: [:]) { counts, line in
@@ -84,32 +84,17 @@ enum CoachReplyLine {
     }
 
     private static func isCode(_ line: String, depth: Int, in context: Context) -> Bool {
-        let text = line.trimmingCharacters(in: .whitespaces)
-        if isSentence(text) || isUnusedValue(text, in: context) {
+        let text = CoachReplyRemark.bare(line).trimmingCharacters(in: .whitespaces)
+        if CoachReplyRemark.isSentence(line) || isUnusedValue(text, in: context) {
             return false
         }
-        if text.isEmpty || text.hasPrefix("//") || matches(text, statement) {
+        if text.isEmpty || matches(text, statement) {
             return true
         }
         guard depth > 0 else { return false }
         // Inside brackets that do close, every line is code. Otherwise judge the line by its shape.
         return context.isBalanced || matches(text, continuation)
             || (context.isArriving && matches(text, #"^\$?\w+$"#))
-    }
-
-    /// Source never has two words side by side outside a string. A component call that forgot its quotes
-    /// does, but it stays source, so nobody sees raw code.
-    static func isSentence(_ line: String) -> Bool {
-        let text = line.trimmingCharacters(in: .whitespaces)
-        guard !text.hasPrefix("//"), !matches(text, #"^(\$?\w+\s*=\s*)?[@$]?\w+\("#) else { return false }
-        let bare = text
-            .replacingOccurrences(
-                of: #""[^"\\]*+(?:\\.[^"\\]*+)*+("|$)"#,
-                with: "\"\"",
-                options: .regularExpression
-            )
-            .replacingOccurrences(of: "//.*", with: "", options: .regularExpression)
-        return matches(bare, #"[\p{L}\d]\s+\p{L}"#)
     }
 
     /// `Target = 150` could be a value or a remark. If nothing in the finished block uses the name, it is

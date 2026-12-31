@@ -6,16 +6,19 @@ import SwiftUI
 struct CoachReplyContent: View {
     let text: String
     var isStreaming = false
+    /// Cut off for now. The rest may still come, but nothing changes until the reply resumes.
+    var isPaused = false
 
     var body: some View {
-        let segments = CoachReplySegment.split(text, isStreaming: isStreaming)
+        let mayContinue = isStreaming || isPaused
+        let segments = CoachReplySegment.split(text, isStreaming: mayContinue)
         ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
             switch segment {
             case let .prose(prose):
                 CoachRichText(source: prose, isStreaming: isStreaming)
             case let .component(source, isComplete):
                 // Half a chart shows wrong numbers, so a block appears only once it is whole.
-                if !isComplete, !isStreaming {
+                if !isComplete, !mayContinue {
                     CoachComponentNotice()
                 } else if !isComplete {
                     Label("Visual in progress", systemImage: "chart.xyaxis.line")

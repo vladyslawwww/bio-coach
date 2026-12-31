@@ -166,7 +166,7 @@ jobs:
     needs: resolve-release
     if: needs.resolve-release.outputs.should_release == 'true'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:

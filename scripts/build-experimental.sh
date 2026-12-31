@@ -10,14 +10,17 @@ cd "$REPO_ROOT"
 ./scripts/gen-xcode.sh
 
 # OpenUI's macros come from a commit pinned in project.yml, so Xcode need not ask to trust them.
+# One architecture is enough: the archive is named after it, and optimizing swift-syntax twice
+# takes longer than the workflow allows.
 build_app() {
     xcodebuild -project BioCoach.xcodeproj -scheme "$1" \
         -configuration Release -destination "generic/platform=$2" \
-        -derivedDataPath "$output/derived" -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
+        -derivedDataPath "$output/derived" -skipMacroValidation \
+        ARCHS="$3" CODE_SIGNING_ALLOWED=NO build
 }
 
-build_app BioCoachIOS 'iOS Simulator'
-build_app BioCoachIOS iOS
+build_app BioCoachIOS 'iOS Simulator' "$(uname -m)"
+build_app BioCoachIOS iOS arm64
 
 products="$output/derived/Build/Products"
 xcrun lipo "$products/Release-iphoneos/BioCoachIOS.app/BioCoachIOS" -verify_arch arm64

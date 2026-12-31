@@ -85,7 +85,8 @@ struct AnalyticsMetric: Identifiable {
         }
         switch report.lens {
         case .training:
-            let noun = report.range == .week ? "full day" : "full week"
+            // Rest days and weeks have no bar, so the average does not include them.
+            let noun = report.range == .week ? "training day" : "training week"
             let whole = HistoricalAnalytics3DEngine.wholeTrainingPeriods(
                 range: report.range, referenceDate: input.referenceDate, calendar: input.calendar
             )

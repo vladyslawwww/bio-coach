@@ -15,7 +15,9 @@ extension HistoricalAnalytics3DEngine {
         }
         var first = bucketStart(for: cutoff, daily: daily, calendar: calendar)
         if first < cutoff {
-            first = calendar.date(byAdding: .weekOfYear, value: 1, to: first) ?? cutoff
+            // Adding a week keeps the hour, which clock changes can move off the start of the week.
+            let next = calendar.date(byAdding: .weekOfYear, value: 1, to: first) ?? cutoff
+            first = bucketStart(for: next, daily: daily, calendar: calendar)
         }
         return min(first, running) ..< running
     }

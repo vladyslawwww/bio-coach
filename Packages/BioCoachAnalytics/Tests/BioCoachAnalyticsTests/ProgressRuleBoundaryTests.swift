@@ -108,6 +108,17 @@ struct ProgressRuleBoundaryTests {
         #expect(all.lowerBound == .distantPast)
     }
 
+    @Test("A clock change at midnight does not drop a whole week")
+    func wholeWeekAfterClockChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+        calendar.firstWeekday = 1
+        let noon = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 8, hour: 12)))
+        let whole = HistoricalAnalytics3DEngine
+            .wholeTrainingPeriods(range: .month, referenceDate: noon, calendar: calendar)
+        #expect(whole.lowerBound == calendar.startOfDay(for: whole.lowerBound))
+    }
+
     @Test("Tonnage adds up every working set")
     func tonnageAddsSets() throws {
         let workout = try WorkoutSession(

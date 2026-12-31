@@ -6,6 +6,8 @@ struct FitNotesGymProfilesSheet: View {
     let askCoach: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var editedGym: TrainingVenueProfile?
+    @State private var editedMachine: FitNotesMachineEdit?
+    @State private var beforeRemoval: TrainingVenuePreferences?
     @State private var notice: String?
 
     private var preferences: TrainingVenuePreferences {
@@ -15,18 +17,14 @@ struct FitNotesGymProfilesSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                removalNotice
                 ForEach(preferences.venues) { gym in
-                    Section(gym.name) {
-                        gymInventory(gym)
-                        Button("Edit Gym") { editedGym = gym }
-                        Button("Add Machines with Coach", systemImage: "camera") {
-                            askCoach("Add the machine in my photo to \(gym.name) and save its exercise.")
-                            dismiss()
-                        }
-                    }
-                }
-                if let notice {
-                    Text(notice).foregroundStyle(.secondary)
+                    FitNotesGymSection(
+                        gym: gym,
+                        isCurrent: preferences.defaultVenueID == gym.id,
+                        editMachine: { editedMachine = $0 },
+                        perform: { action in perform(action, on: gym) }
+                    )
                 }
                 Button("Add Gym", systemImage: "plus") {
                     editedGym = TrainingVenueProfile(id: UUID().uuidString, name: "")
@@ -35,49 +33,81 @@ struct FitNotesGymProfilesSheet: View {
             .navigationTitle("Gym Profiles")
             .toolbar { Button("Done") { dismiss() } }
             .sheet(item: $editedGym) { gym in
-                FitNotesGymEditor(gym: gym) { revised in
-                    var next = preferences
-                    next.venues.removeAll { $0.id == revised.id }
-                    next.venues.append(revised)
-                    if next.defaultVenueID == nil {
-                        next.defaultVenueID = revised.id
-                    }
-                    if await store.coordinator.updateVenuePreferences(next) {
-                        editedGym = nil
-                    } else {
-                        notice = "Could not save this gym."
-                    }
-                }
+                FitNotesGymEditor(gym: gym) { await saveGym($0) }
+            }
+            .sheet(item: $editedMachine) { edit in
+                FitNotesMachineEditor(edit: edit) { await saveMachine($0, venueID: edit.gym.id) }
             }
         }
     }
 
     @ViewBuilder
-    private func gymInventory(_ gym: TrainingVenueProfile) -> some View {
-        if !gym.equipment.isEmpty {
-            Text(gym.equipment.joined(separator: ", ")).foregroundStyle(.secondary)
+    private var removalNotice: some View {
+        if let notice {
+            Text(notice).foregroundStyle(.secondary)
         }
-        ForEach(gym.machines ?? []) { machine in
-            VStack(alignment: .leading) {
-                Text(machine.name)
-                Text(machine.exerciseName).font(.caption).foregroundStyle(.secondary)
-                if let settings = machine.settings, !settings.isEmpty {
-                    Text(settings.keys.sorted().map { "\($0) \(settings[$0, default: ""])" }
-                        .joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+        if let beforeRemoval {
+            Button("Undo", systemImage: "arrow.uturn.backward") {
+                Task { await persist(beforeRemoval) }
             }
-        }
-        if preferences.defaultVenueID != gym.id {
-            Button("Use This Gym") { Task { await makeDefault(gym.id) } }
-        } else {
-            Label("Current Gym", systemImage: "checkmark.circle")
+            .accessibilityIdentifier("gym.undoRemoval")
         }
     }
 
-    private func makeDefault(_ id: String) async {
+    private func perform(_ action: FitNotesGymAction, on gym: TrainingVenueProfile) {
+        switch action {
+        case .askCoach:
+            askCoach("Add the machine in my photo to \(gym.name) and save its exercise.")
+            dismiss()
+        case .edit:
+            editedGym = gym
+        case .makeCurrent:
+            var next = preferences
+            next.defaultVenueID = gym.id
+            Task { await persist(next) }
+        case .remove:
+            var next = preferences
+            if next.removeVenue(id: gym.id) {
+                Task { await persistRemoval(next, of: gym.name) }
+            }
+        case let .removeMachine(machine):
+            var next = preferences
+            if next.removeMachine(id: machine.id, venueID: gym.id) {
+                Task { await persistRemoval(next, of: machine.name) }
+            }
+        }
+    }
+
+    private func saveGym(_ gym: TrainingVenueProfile) async {
         var next = preferences
-        next.defaultVenueID = id
-        notice = await store.coordinator.updateVenuePreferences(next) ? nil : "Could not select this gym."
+        next.upsertVenue(gym)
+        next.defaultVenueID = next.defaultVenueID ?? gym.id
+        if await persist(next) {
+            editedGym = nil
+        }
+    }
+
+    private func saveMachine(_ machine: GymMachineProfile, venueID: String) async {
+        var next = preferences
+        if next.upsertMachine(machine, venueID: venueID), await persist(next) {
+            editedMachine = nil
+        }
+    }
+
+    private func persistRemoval(_ next: TrainingVenuePreferences, of name: String) async {
+        let previous = preferences
+        if await persist(next) {
+            beforeRemoval = previous
+            notice = "\(name) removed."
+        }
+    }
+
+    /// Any later save ends the undo window, so undo never discards newer edits.
+    @discardableResult
+    private func persist(_ next: TrainingVenuePreferences) async -> Bool {
+        let saved = await store.coordinator.updateVenuePreferences(next)
+        beforeRemoval = nil
+        notice = saved ? nil : "Could not save your gyms."
+        return saved
     }
 }

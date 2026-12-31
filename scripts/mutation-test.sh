@@ -79,16 +79,34 @@ def handle_signal(signum, _frame):
 signal.signal(signal.SIGINT, handle_signal)
 signal.signal(signal.SIGTERM, handle_signal)
 
+def ios_only_lines(lines: list[str]) -> set[int]:
+    """Lines inside `#if ... os(iOS)` blocks, which the macOS test host never compiles."""
+    skipped: set[int] = set()
+    stack: list[bool] = []
+    for idx, line in enumerate(lines):
+        directive = line.strip()
+        if directive.startswith("#if "):
+            stack.append("os(iOS)" in directive and "||" not in directive and "!os(iOS)" not in directive)
+        elif directive.startswith(("#else", "#elseif")) and stack:
+            stack[-1] = False
+        elif directive.startswith("#endif") and stack:
+            stack.pop()
+        elif any(stack):
+            skipped.add(idx)
+    return skipped
+
 # Collect candidate mutation sites across target files.
 candidates: list[tuple[str, int, str, str, str]] = []
 for rel_path in target_files:
     abs_path = os.path.join(repo_root, rel_path) if not os.path.isabs(rel_path) else rel_path
     with open(abs_path, "r", encoding="utf-8") as fh:
         lines = fh.readlines()
+    uncompiled = ios_only_lines(lines)
     for idx, line in enumerate(lines):
         stripped = line.strip()
         if (
             not stripped
+            or idx in uncompiled
             or stripped.startswith("//")
             or stripped.startswith("///")
             or stripped.startswith("import ")

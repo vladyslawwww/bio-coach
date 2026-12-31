@@ -43,13 +43,13 @@ Open **Health Settings** and choose **Connect / Sync Apple Health**. Bio-Coach r
 
 Edit calories and macros in **Health → Settings → Nutrition Goals**. BioCoach Setup is available from Today and Health Settings. The Coach clipboard menu opens the survey and setup. Add your preferred name, age, work, diet, lifestyle, and any illnesses or conditions you want Coach to consider. You can clear saved answers individually.
 
-Use **Log Alcohol or Medication** in Health Settings for a dated entry. Add a brand and ingredients per serving when configuring supplements. Coach can read the labels and intake records.
+Use **Log Alcohol or Medication** in Health Settings for a dated entry. Swipe a recent entry to delete it. Add a brand and ingredients per serving when configuring supplements. Coach can read the labels and intake records.
 
 Run **Reassess Goals & Approach** after a change in work, health, schedule, or goals. The survey saves the updated workout target and measurement cadence and keeps a local history.
 
 Enable **Routine & measurement reminders** in Today's schedule. You can start a morning or evening Live Activity from the routine card. Home Screen widgets support quick water, supplements, and routine actions.
 
-Configure Exa or Gemini Google Search in Coach's AI Settings. To use external search from chat, enable public research and supply a line beginning with `public research:` followed by the public search terms.
+Configure Exa or Gemini Google Search in Coach's AI Settings. Turn on **Allow public web research** there to let Coach search without asking each time. Coach shows each query it sent. The app blocks queries that contain your saved name, an email address, or a long number.
 
 Choose **Write Bio-Coach logs to Apple Health** in Health Settings to sync supported workouts, body measurements, water, and caffeine after granting iOS access. Bio-Coach tracks its own exported records so corrections and deletions can sync too.
 
@@ -57,7 +57,7 @@ Health Settings also offers separate iOS access for detailed Apple Health data, 
 
 ### Gym inventory
 
-Open **Train → Gym Profiles** to set your current gym and list its equipment. Use **Add Machines with Coach**, take a photo, and send it with your request. In Train, press and hold an exercise to find **Swap Exercise** when the current gym has matching alternatives.
+Open **Train → Gym Profiles** to set your current gym and list its equipment. Use **Add Machine** to enter a machine, its exercise, and your settings by hand. Tap a machine to edit it or swipe to remove it. To set one up from a picture, use **Add Machines with Coach**, take a photo, and send it with your request. In Train, press and hold an exercise to find **Swap Exercise** when the current gym has matching alternatives.
 
 ## 3. Setting up your own coding agent
 

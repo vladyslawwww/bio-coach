@@ -24,7 +24,10 @@ extension CoachSettingsSheet {
         Section {
             Toggle("Allow public web research", isOn: $publicResearch)
         } footer: {
-            Text("Coach can send public search terms to Wikipedia and Europe PMC.")
+            Text(
+                "Coach can send public search terms to Wikipedia, Europe PMC, Exa, and Google "
+                    + "without asking each time. Each query appears in chat."
+            )
         }
         Section {
             Toggle("Share calendar event titles", isOn: $sharesCalendarTitles)

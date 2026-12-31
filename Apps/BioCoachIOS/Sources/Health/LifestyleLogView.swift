@@ -17,6 +17,7 @@ struct LifestyleLogView: View {
     @State private var recordedAt = Date.now
     @State private var status: String?
     @State private var isSaving = false
+    @State private var savedCount = 0
 
     private var quantityValue: Double? {
         let cleaned = amount.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -43,8 +44,10 @@ struct LifestyleLogView: View {
             if let status {
                 Text(status).foregroundStyle(.secondary)
             }
+            LifestyleHistorySection(refreshID: savedCount)
         }
         .navigationTitle("Lifestyle Log")
+        .bioKeyboardDismiss()
     }
 
     private func save() async {
@@ -79,6 +82,7 @@ struct LifestyleLogView: View {
             name = ""
             amount = ""
             unit = ""
+            savedCount += 1
         } catch {
             status = "Check the amount and unit and try again."
         }

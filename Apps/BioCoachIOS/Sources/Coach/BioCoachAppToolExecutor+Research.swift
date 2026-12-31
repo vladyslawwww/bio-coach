@@ -1,5 +1,6 @@
 import BioCoachCoach
 import BioCoachDomain
+import BioCoachPersistence
 import Foundation
 
 extension BioCoachAppToolExecutor {
@@ -11,23 +12,21 @@ extension BioCoachAppToolExecutor {
         }
         let studies = call.arguments["studies"]?.boolValue == true
         let fallback = studies ? "Europe PMC" : "English Wikipedia"
-        guard
-            let query = call.arguments["query"]?.stringValue, !query.isEmpty, query.count <= 120,
-            let thread = coachStore?.threads.first(where: { $0.id == coachStore?.activeTurnThreadID }),
-            let lastUser = thread.messages.last(where: { $0.role == .user }),
-            lastUser.text.split(whereSeparator: \.isNewline).contains(where: {
-                $0.trimmingCharacters(in: .whitespacesAndNewlines) == "public research: " + query
-            })
-        else {
-            return errorOutcome(
-                tool: call.name,
-                message: "Use the exact query on a user-supplied public research: line."
-            )
-        }
         do {
-            let safeQuery = PrivacyRedactor().redact(query)
+            let name = try await IntakeDraftStore.local.load(profileID: "primary").answer(for: .preferredName)
+            guard
+                let query = PublicSearchQuery.prepare(
+                    call.arguments["query"]?.stringValue ?? "",
+                    personalTerms: [name].compactMap(\.self)
+                )
+            else {
+                return errorOutcome(
+                    tool: call.name,
+                    message: "Search a public topic in up to 120 characters without personal details."
+                )
+            }
             let (destination, rows) = try await publicResearchRows(
-                safeQuery,
+                query,
                 fallback: fallback,
                 studies: studies
             )
@@ -36,7 +35,7 @@ extension BioCoachAppToolExecutor {
                 actionRecord: CoachToolActionRecord(
                     toolName: call.name,
                     title: "Searched \(destination)",
-                    detail: "\(rows.count) results"
+                    detail: "“\(query)” · \(rows.count) results"
                 )
             )
         } catch {

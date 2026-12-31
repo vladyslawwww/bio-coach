@@ -26,7 +26,7 @@ extension TodayRoutineFocusCard {
             if state.remaining == 0 {
                 await activity.end(nil, dismissalPolicy: .immediate)
             } else {
-                await activity.update(.init(state: state, staleDate: nil))
+                await activity.update(.init(state: state, staleDate: activity.content.staleDate))
             }
         }
     }

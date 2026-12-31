@@ -41,6 +41,24 @@ struct CoachPublicSearchTests {
         #expect(result.objectValue?["citations"]?.arrayValue?.first?.objectValue?["title"]?
             .stringValue == "Paper")
     }
+
+    @Test("Public topics pass unchanged apart from outer whitespace")
+    func publicTopicsPass() {
+        #expect(PublicSearchQuery.prepare(" creatine 5 g trial 2024 \n", personalTerms: ["Sam"])
+            == "creatine 5 g trial 2024")
+        #expect(PublicSearchQuery.prepare("samsung watch HRV accuracy", personalTerms: ["Sam", " "]) != nil)
+        let longest = String(repeating: "a", count: PublicSearchQuery.maximumLength)
+        #expect(PublicSearchQuery.prepare(longest, personalTerms: []) == longest)
+        #expect(PublicSearchQuery.prepare(longest + "a", personalTerms: []) == nil)
+    }
+
+    @Test("Queries with personal details never leave the device", arguments: [
+        "", "  ", "is SÁM lee deficient in iron", "whey for person@example.org",
+        "clinic 555-0100-22", "record 12345678",
+    ])
+    func personalQueriesAreBlocked(query: String) {
+        #expect(PublicSearchQuery.prepare(query, personalTerms: ["Sam Lee"]) == nil)
+    }
 }
 
 private actor PublicSearchTransport: CoachHTTPTransport {

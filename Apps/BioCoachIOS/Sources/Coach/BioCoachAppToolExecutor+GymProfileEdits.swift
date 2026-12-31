@@ -13,8 +13,7 @@ extension BioCoachAppToolExecutor {
         let plate = args["smallest_plate_kg"]?.doubleValue
         guard args["smallest_plate_kg"] == nil || plate.map({ $0.isFinite && $0 > 0 }) == true
         else { return nil }
-        let index = prefs.venues.firstIndex { $0.id == id }
-        var gym = index.map { prefs.venues[$0] } ?? TrainingVenueProfile(id: id, name: name)
+        var gym = prefs.venues.first { $0.id == id } ?? TrainingVenueProfile(id: id, name: name)
         gym.name = name
         if args["equipment"] != nil {
             gym.equipment = equipment
@@ -22,11 +21,7 @@ extension BioCoachAppToolExecutor {
         if let plate {
             gym.smallestPlateKg = plate
         }
-        if let index {
-            prefs.venues[index] = gym
-        } else {
-            prefs.venues.append(gym)
-        }
+        prefs.upsertVenue(gym)
         if args["make_default"]?.boolValue == true {
             prefs.defaultVenueID = id
         }
@@ -42,20 +37,11 @@ extension BioCoachAppToolExecutor {
         guard let id = gymText(args["id"]) else { return nil }
         switch args["kind"]?.stringValue {
         case "gym":
-            guard prefs.venues.contains(where: { $0.id == id }) else { return nil }
-            prefs.venues.removeAll { $0.id == id }
-            if prefs.defaultVenueID == id {
-                prefs.defaultVenueID = nil
-            }
+            guard prefs.removeVenue(id: id) else { return nil }
         case "machine":
             guard
-                let index = prefs.venues.firstIndex(where: { $0.id == args["gym_id"]?.stringValue }),
-                prefs.venues[index].machines?.contains(where: { $0.id == id }) == true
-            else { return nil }
-            prefs.venues[index].machines?.removeAll { $0.id == id }
-            prefs.venues[index].swapPreferences?.removeAll {
-                $0.originalMachineID == id || $0.replacementMachineID == id
-            }
+                let gymID = args["gym_id"]?.stringValue,
+                prefs.removeMachine(id: id, venueID: gymID) else { return nil }
         case "exercise":
             guard prefs.exerciseLibrary?.contains(where: { $0.id == id }) == true else { return nil }
             prefs.exerciseLibrary?.removeAll { $0.id == id }

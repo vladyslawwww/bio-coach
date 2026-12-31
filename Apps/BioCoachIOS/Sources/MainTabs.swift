@@ -21,6 +21,7 @@ struct MainTabsView: View {
     @StateObject var trainingStore: TrainingSessionStore
     @StateObject var fitNotes: FitNotesWorkoutStore
     @StateObject var coachStore: CoachHarnessStore
+    @State private var voice = VoiceInputStore()
     private let planRepository: any ActivityPlanStoring
     let styleRepository: any TrainingStyleRepositoryProtocol
     private let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
@@ -84,6 +85,7 @@ struct MainTabsView: View {
             calendarSource: calendarSource,
             planWriteQueue: planWriteQueue,
             coachStore: coachStore,
+            voice: voice,
             approve: { await coachStore.approveTool($0) },
             onDataChanged: { publishWidgetSnapshot() }
         )
@@ -130,7 +132,7 @@ struct MainTabsView: View {
             .tabItem { Label("Train", systemImage: "dumbbell.fill") }
             .tag(1)
 
-            CoachChatView(store: coachStore, executor: executor)
+            CoachChatView(store: coachStore, voice: voice, executor: executor)
                 .tabItem { Label("Coach", systemImage: "sparkles") }
                 .tag(2)
 

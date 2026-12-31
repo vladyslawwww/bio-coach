@@ -46,6 +46,7 @@ extension BioCoachAppToolExecutor {
         case "get_app_records": await readAppRecords(call)
         case "get_app_settings": readAppSettings(call)
         case "update_app_settings": await writeAppSettings(call)
+        case "set_voice_pack": await writeVoicePack(call)
         case "set_health_source": await writeHealthSource(call)
         case "set_nutrition_targets": await writeNutritionTargets(call)
         case "request_data_access": await requestAppDataAccess(call)

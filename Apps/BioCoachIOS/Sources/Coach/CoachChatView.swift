@@ -6,6 +6,7 @@ import SwiftUI
 struct CoachChatView: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var store: CoachHarnessStore
+    let voice: VoiceInputStore
     let executor: BioCoachAppToolExecutor
 
     @FocusState var composing: Bool
@@ -28,6 +29,15 @@ struct CoachChatView: View {
                     BioStatusBanner(
                         message: error,
                         systemImage: "exclamationmark.triangle.fill",
+                        accent: BioColor.physique
+                    )
+                    .padding(.horizontal, BioSpacing.md)
+                    .padding(.top, BioSpacing.xs)
+                }
+                if let error = voice.errorMessage {
+                    BioStatusBanner(
+                        message: error,
+                        systemImage: "mic.slash.fill",
                         accent: BioColor.physique
                     )
                     .padding(.horizontal, BioSpacing.md)
@@ -71,12 +81,13 @@ struct CoachChatView: View {
                     .accessibilityIdentifier(AccessibilityID.coachSettingsButton)
                 }
             }
-            .sheet(isPresented: $showSettings) { CoachSettingsSheet(store: store) }
+            .sheet(isPresented: $showSettings) { CoachSettingsSheet(store: store, voice: voice) }
             .sheet(isPresented: $showThreads) { CoachThreadsSheet(store: store) }
             .onAppear { store.chatVisible = true }
             .onDisappear {
                 store.chatVisible = false
                 store.resolveApproval(false)
+                voice.finish()
             }
             .alert("Coach request", isPresented: Binding(
                 get: { store.pendingApproval != nil }, set: { _ in }
@@ -85,6 +96,9 @@ struct CoachChatView: View {
                 Button("Cancel", role: .cancel) { store.resolveApproval(false) }
             } message: { Text(store.pendingApproval ?? "") }
             .onChange(of: scenePhase) { _, phase in
+                if phase == .background {
+                    voice.finish()
+                }
                 if phase == .background, let threadID = store.activeTurnThreadID {
                     store.resolveApproval(false)
                     Task { await store.saveDraftIfNeeded(threadID: threadID) }

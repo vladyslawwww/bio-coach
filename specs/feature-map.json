@@ -309,6 +309,9 @@
         "biocoach.coach.emptyTitle",
         "biocoach.coach.addKeyButton",
         "biocoach.coach.inputField",
+        "biocoach.coach.voiceButton",
+        "biocoach.coach.voiceEnginePicker",
+        "biocoach.coach.voicePacksLink",
         "biocoach.coach.sendButton",
         "biocoach.coach.pauseReply",
         "biocoach.coach.resumeReply",
@@ -325,6 +328,9 @@
         "biocoach.coach.settingsButton",
         "biocoach.coach.addKeyButton",
         "biocoach.coach.inputField",
+        "biocoach.coach.voiceButton",
+        "biocoach.coach.voiceEnginePicker",
+        "biocoach.coach.voicePacksLink",
         "biocoach.coach.sendButton",
         "biocoach.coach.pauseReply",
         "biocoach.coach.resumeReply",
@@ -347,6 +353,7 @@
             "biocoach.coach.emptyTitle",
             "biocoach.coach.addKeyButton",
             "biocoach.coach.inputField",
+            "biocoach.coach.voiceButton",
             "biocoach.coach.sendButton"
           ]
         },
@@ -359,6 +366,7 @@
             "biocoach.coach.newChatButton",
             "biocoach.coach.settingsButton",
             "biocoach.coach.inputField",
+            "biocoach.coach.voiceButton",
             "biocoach.coach.sendButton"
           ]
         },
@@ -385,7 +393,16 @@
           "expectedVisible": [
             "biocoach.coach.apiKeyField",
             "biocoach.coach.saveKeyButton",
+            "biocoach.coach.voiceEnginePicker",
             "biocoach.coach.settingsDoneButton"
+          ]
+        },
+        {
+          "id": "settingsTinyASR",
+          "expectation": "TinyASR selected, with a link to download and choose voice languages.",
+          "expectedVisible": [
+            "biocoach.coach.voiceEnginePicker",
+            "biocoach.coach.voicePacksLink"
           ]
         },
         {
@@ -399,6 +416,7 @@
             "biocoach.coach.emptyTitle",
             "biocoach.coach.addKeyButton",
             "biocoach.coach.inputField",
+            "biocoach.coach.voiceButton",
             "biocoach.coach.sendButton"
           ]
         },
@@ -413,6 +431,7 @@
             "biocoach.coach.emptyTitle",
             "biocoach.coach.addKeyButton",
             "biocoach.coach.inputField",
+            "biocoach.coach.voiceButton",
             "biocoach.coach.sendButton"
           ]
         }
@@ -425,6 +444,13 @@
         { "id": "coach-focus-input", "from": "empty", "to": "empty", "action": "tap:biocoach.coach.inputField" },
         { "id": "coach-send-empty", "from": "empty", "to": "populated", "action": "tap:biocoach.coach.sendButton" },
         { "id": "coach-pop-settings", "from": "populated", "to": "settings", "action": "tap:biocoach.coach.settingsButton" },
+        { "id": "coach-voice", "from": "populated", "to": "populated", "action": "tap:biocoach.coach.voiceButton" },
+        { "id": "coach-voice-empty", "from": "empty", "to": "empty", "action": "tap:biocoach.coach.voiceButton" },
+        { "id": "coach-voice-offline", "from": "offline", "to": "offline", "action": "tap:biocoach.coach.voiceButton" },
+        { "id": "coach-voice-error", "from": "error", "to": "error", "action": "tap:biocoach.coach.voiceButton" },
+        { "id": "coach-voice-engine", "from": "settings", "to": "settingsTinyASR", "action": "tap:biocoach.coach.voiceEnginePicker" },
+        { "id": "coach-voice-engine-back", "from": "settingsTinyASR", "to": "settings", "action": "tap:biocoach.coach.voiceEnginePicker", "isReverseState": true },
+        { "id": "coach-voice-packs", "from": "settingsTinyASR", "to": "settingsTinyASR", "action": "tap:biocoach.coach.voicePacksLink" },
         { "id": "coach-pop-threads", "from": "populated", "to": "populated", "action": "tap:biocoach.coach.threadsButton" },
         { "id": "coach-pop-new", "from": "populated", "to": "empty", "action": "tap:biocoach.coach.newChatButton", "isReverseState": true },
         { "id": "coach-pop-input", "from": "populated", "to": "populated", "action": "tap:biocoach.coach.inputField" },

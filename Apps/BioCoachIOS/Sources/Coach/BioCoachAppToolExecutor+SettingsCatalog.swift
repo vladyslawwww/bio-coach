@@ -10,6 +10,15 @@ extension BioCoachToolCatalog {
         "reasoning_effort": prop("string", "auto, low, medium, or high."),
         "proactive_check_in": prop("boolean", "Run a proactive Coach check-in on open."),
         "sensory_safe_mode": prop("boolean", "Enable the app's sensory safe mode."),
+        "voice_engine": prop("string", "Coach microphone recognizer: apple (default) or tinyASR."),
+        "voice_apple_language": prop(
+            "string",
+            "BCP 47 language for Apple, or empty for the device language."
+        ),
+        "voice_languages": prop(
+            "string",
+            "Comma-separated TinyASR codes the user speaks. Each needs an installed pack (set_voice_pack)."
+        ),
         "comparison_age_band": prop(
             "string",
             "age20To29, age30To39, age40To49, age50To59, age60To69, age70Plus, or empty to clear."
@@ -31,6 +40,15 @@ extension BioCoachToolCatalog {
             "update_app_settings",
             "Change one or more app preferences. Omitted fields keep their values.",
             props: settingsProperties
+        ),
+        tool(
+            "set_voice_pack",
+            "Download or delete the on-device TinyASR voice pack that covers a language.",
+            props: [
+                "language": prop("string", "Language code, e.g. en, uk, pl"),
+                "installed": prop("boolean", "True to download, false to delete"),
+            ],
+            required: ["language", "installed"]
         ),
         tool(
             "request_data_access",
@@ -79,6 +97,9 @@ extension BioCoachAppToolExecutor {
             return value.boolValue != nil
         }
         guard let text = value.stringValue else { return false }
+        if key.hasPrefix("voice_") {
+            return isVoicePreferenceValid(key, text: text)
+        }
         return switch key {
         case "provider": BYOKPlatform(rawValue: text) != nil
         case "reasoning_effort": BYOKReasoningEffort(rawValue: text) != nil

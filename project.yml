@@ -31,6 +31,8 @@ targets:
     sources:
       - path: Apps/BioCoachIOS/Sources
       - path: Apps/BioCoachIOS/Resources
+      - path: Vendor/CTinyASR-LICENSE.txt
+        buildPhase: resources
       - path: Apps/BioCoachIOS/RestTimerShared
       - path: Apps/BioCoachIOS/WidgetShared
     settings:
@@ -40,6 +42,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: BioCoach
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "BioCoach reads selected calendars to find free activity windows."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "BioCoach turns your speech into Coach messages on this device. Audio is not saved or sent."
         INFOPLIST_KEY_NSHealthShareUsageDescription: "BioCoach reads Apple Health data to update your health and training history. You can also allow Coach to read more types and approve which samples it shares with your AI provider."
         INFOPLIST_KEY_NSHealthClinicalHealthRecordsShareUsageDescription: "BioCoach reads selected clinical records so Coach can discuss records you approve sharing with your AI provider."
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "BioCoach saves completed gym workouts and body metrics you log back to Apple Health."
@@ -82,6 +85,8 @@ targets:
         product: BioCoachCoach
       - package: BioCoachWorkspace
         product: BioCoachPersistence
+      - package: BioCoachWorkspace
+        product: BioCoachVoice
       - target: BioCoachRestWidget
         embed: true
       - target: BioCoachWatch

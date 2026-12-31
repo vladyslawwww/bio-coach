@@ -28,6 +28,7 @@ extension CoachChatView {
                 modelMenu
                 effortMenu
                 Spacer(minLength: 0)
+                voiceButton
                 if composing {
                     Button { composing = false } label: {
                         Image(systemName: "keyboard.chevron.compact.down")
@@ -80,6 +81,18 @@ extension CoachChatView {
         }
         .disabled(store.isThinking || available <= 0)
         .accessibilityLabel("Attach photos")
+    }
+
+    private var voiceButton: some View {
+        CoachVoiceButton(voice: voice) {
+            let threadID = store.activeThread?.id
+            composing = false
+            voice.toggle(vocabulary: executor.voiceVocabulary()) { text in
+                let current = draftsByThread[threadID, default: ""]
+                let separator = current.isEmpty || current.last?.isWhitespace == true ? "" : " "
+                draftsByThread[threadID] = current + separator + text
+            }
+        }
     }
 
     private var modelMenu: some View {

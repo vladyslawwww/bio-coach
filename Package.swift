@@ -26,9 +26,28 @@ let strictConcurrencySettings: [SwiftSetting] = [
             path: "Apps/BioCoachIOS/Tests/CalendarPlanning",
             swiftSettings: strictConcurrencySettings
         ),
+
+        // MARK: - Voice Input (Apple Speech + downloadable TinyASR packs)
+
+        // Built from pinned source by scripts/build-tinyasr.sh.
+        .binaryTarget(name: "CTinyASR", path: "Vendor/CTinyASR.xcframework"),
+        .target(
+            name: "BioCoachVoice",
+            dependencies: ["CTinyASR"],
+            path: "Packages/BioCoachVoice/Sources/BioCoachVoice",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachVoiceTests",
+            dependencies: ["BioCoachVoice"],
+            path: "Packages/BioCoachVoice/Tests/BioCoachVoiceTests",
+            swiftSettings: strictConcurrencySettings
+        ),
     ]
+    let macOSProducts: [Product] = [.library(name: "BioCoachVoice", targets: ["BioCoachVoice"])]
 #else
     let macOSTargets: [Target] = []
+    let macOSProducts: [Product] = []
 #endif
 
 let package = Package(
@@ -44,7 +63,7 @@ let package = Package(
         .library(name: "BioCoachSync", targets: ["BioCoachSync"]),
         .library(name: "BioCoachCoach", targets: ["BioCoachCoach"]),
         .library(name: "BioCoachPersistence", targets: ["BioCoachPersistence"]),
-    ],
+    ] + macOSProducts,
     targets: [
         // MARK: - Pure Deterministic Test Support (Property Testing + Shrinking)
 

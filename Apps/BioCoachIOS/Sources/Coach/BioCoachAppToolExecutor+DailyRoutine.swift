@@ -35,6 +35,12 @@ extension BioCoachToolCatalog {
             ]
         ),
         tool(
+            "set_routine_reminders",
+            "Enable or disable local routine and measurement reminders if iOS access is available.",
+            props: ["enabled": prop("boolean", "Whether to send routine and measurement reminders")],
+            required: ["enabled"]
+        ),
+        tool(
             "set_routine_item_status",
             "Mark a routine item completed, skipped (zero-shame), or open for a calendar day.",
             props: [
@@ -48,10 +54,8 @@ extension BioCoachToolCatalog {
 }
 
 extension BioCoachAppToolExecutor {
-    func readDailyRoutine(args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
-        await dailyRoutine.refresh()
-        let now = health.now()
-        let input = HistoricalAnalytics3DEngine.Input(
+    private func routineInput(at now: Date) -> HistoricalAnalytics3DEngine.Input {
+        HistoricalAnalytics3DEngine.Input(
             workouts: trainingStore.state.history,
             healthSnapshots: health.snapshots,
             wellnessSnapshot: wellness.snapshot,
@@ -59,7 +63,19 @@ extension BioCoachAppToolExecutor {
             referenceDate: now,
             calendar: health.calendar
         )
-        let eval = DailyRoutineEvaluator.evaluate(archive: dailyRoutine.archive, input: input)
+    }
+
+    func evaluatedRoutine() -> DailyRoutineEvaluation {
+        DailyRoutineEvaluator.evaluate(
+            archive: dailyRoutine.archive, input: routineInput(at: health.now())
+        )
+    }
+
+    func readDailyRoutine(args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
+        await dailyRoutine.refresh()
+        let now = health.now()
+        let input = routineInput(at: now)
+        let eval = evaluatedRoutine()
         let monthDate = parseMonthDate(args["month"]?.stringValue) ?? now
         let calendarMonth = PillarCalendarEngine.month(
             containing: monthDate,

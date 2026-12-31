@@ -8,12 +8,16 @@ public enum BodyMeasurementKind: String, Codable, CaseIterable, Sendable {
     case chest
     case waist
     case hip
+    case thigh
+    case calf
+    case forearm
+    case shoulder
 
     public var unit: String {
         switch self {
         case .weight, .estimatedMuscleMass: "kg"
         case .bodyFatPercent: "%"
-        case .height, .neck, .biceps, .chest, .waist, .hip: "cm"
+        case .height, .neck, .biceps, .chest, .waist, .hip, .thigh, .calf, .forearm, .shoulder: "cm"
         }
     }
 
@@ -28,6 +32,10 @@ public enum BodyMeasurementKind: String, Codable, CaseIterable, Sendable {
         case .chest: "Chest"
         case .waist: "Waist"
         case .hip: "Hip"
+        case .thigh: "Thigh"
+        case .calf: "Calf"
+        case .forearm: "Forearm"
+        case .shoulder: "Shoulder"
         }
     }
 

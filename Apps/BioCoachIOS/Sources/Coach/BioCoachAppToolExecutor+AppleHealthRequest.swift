@@ -16,17 +16,6 @@ struct AppleHealthSampleRequest {
     var isMedicationList: Bool {
         type == AppleHealthKitDataSource.coachMedicationIdentifier
     }
-
-    var approvalMessage: String {
-        if isMedicationList {
-            return "Share your selected Apple Health medications with your AI provider?\n\n" + type
-        }
-        if isCharacteristic {
-            return "Share this Apple Health characteristic with your AI provider?\n\n" + type
-        }
-        return "Share up to \(limit) Apple Health samples with your AI provider?\n\n"
-            + "\(type)\n\(start.ISO8601Format()) through \(end.ISO8601Format())"
-    }
 }
 
 extension BioCoachAppToolExecutor {

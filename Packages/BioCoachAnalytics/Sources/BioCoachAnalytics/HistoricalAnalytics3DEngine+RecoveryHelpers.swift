@@ -42,30 +42,33 @@ extension HistoricalAnalytics3DEngine {
         let sleeps = days.compactMap { $0.sleep?.durationHours }
         let hrvs = days.compactMap { $0.heart?.hrvMilliseconds ?? $0.sleep?.hrvMilliseconds }
         let steps = days.compactMap(\.measuredSteps)
+        let sleep = BodyWeightReview.average(sleeps)
+        let hrv = BodyWeightReview.average(hrvs)
+        let meanSteps = steps.isEmpty ? nil : steps.reduce(0, +) / steps.count
         return [
             AnalyticsKPI(
                 id: "rec-sleep",
                 title: "Avg Sleep",
-                value: sleeps.isEmpty ? "No data" : String(
-                    format: "%.1f h",
-                    sleeps.reduce(0, +) / Double(sleeps.count)
-                ),
-                pillarTag: "readiness"
+                value: sleep.map { String(format: "%.1f h", $0) } ?? "No data",
+                pillarTag: "readiness",
+                numericValue: sleep,
+                unit: "hours"
             ),
             AnalyticsKPI(
                 id: "rec-hrv",
                 title: "Avg HRV",
-                value: hrvs.isEmpty ? "No data" : String(
-                    format: "%.0f ms",
-                    hrvs.reduce(0, +) / Double(hrvs.count)
-                ),
-                pillarTag: "longevity"
+                value: hrv.map { String(format: "%.0f ms", $0) } ?? "No data",
+                pillarTag: "longevity",
+                numericValue: hrv,
+                unit: "ms"
             ),
             AnalyticsKPI(
                 id: "rec-steps",
                 title: "Avg Steps",
-                value: steps.isEmpty ? "No data" : (steps.reduce(0, +) / steps.count).formatted(),
-                pillarTag: "consistency"
+                value: meanSteps?.formatted() ?? "No data",
+                pillarTag: "consistency",
+                numericValue: meanSteps.map(Double.init),
+                unit: "steps"
             ),
         ]
     }

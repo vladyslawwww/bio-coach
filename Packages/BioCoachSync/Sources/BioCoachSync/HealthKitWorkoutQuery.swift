@@ -16,10 +16,19 @@
                 sortDescriptors: [SortDescriptor(\.startDate)]
             )
             return try await descriptor.result(for: store).compactMap { workout in
+                if
+                    workout.sourceRevision.source == .default(),
+                    (workout.metadata?[HKMetadataKeySyncIdentifier] as? String)?
+                        .hasPrefix("workout:") == true
+                {
+                    return nil
+                }
                 let kind: PlannedActivityKind
                 switch workout.workoutActivityType {
                 case .walking: kind = .walk
                 case .traditionalStrengthTraining, .functionalStrengthTraining: kind = .gym
+                case .running, .cycling, .swimming, .rowing, .flexibility, .mixedCardio,
+                     .highIntensityIntervalTraining, .elliptical, .stairClimbing: kind = .conditioning
                 default: return nil
                 }
                 return ImportedActivity(
@@ -50,8 +59,15 @@
                 predicates: [.workout(predicate)],
                 sortDescriptors: [SortDescriptor(\.startDate)]
             )
-            return try await descriptor.result(for: store).map { workout in
-                WorkoutSession(
+            return try await descriptor.result(for: store).compactMap { workout in
+                if
+                    workout.sourceRevision.source == .default(),
+                    (workout.metadata?[HKMetadataKeySyncIdentifier] as? String)?
+                        .hasPrefix("workout:") == true
+                {
+                    return nil
+                }
+                return WorkoutSession(
                     id: workout.uuid,
                     startedAt: workout.startDate,
                     durationMinutes: Int((workout.duration / 60).rounded()),

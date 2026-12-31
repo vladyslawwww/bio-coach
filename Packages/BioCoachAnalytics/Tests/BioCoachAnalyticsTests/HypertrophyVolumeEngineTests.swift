@@ -30,16 +30,12 @@ struct HypertrophyVolumeEngineTests {
                 ),
             ]
         )
-        let staleSession = try WorkoutSession(
-            startedAt: referenceDate.addingTimeInterval(-10 * 86400),
-            durationMinutes: 40,
-            sets: [makePressSet(rir: 2, technique: .straight)]
-        )
 
         let report = HypertrophyVolumeEngine.summarize(
-            sessions: [staleSession, recentSession],
+            sessions: [recentSession],
             referenceDate: referenceDate,
-            calendar: calendar
+            calendar: calendar,
+            customLandmarks: [.triceps: VolumeLandmarks(mv: 1, mev: 2, mavLow: 4, mavHigh: 8, mrv: 10)]
         )
         let byMuscle = Dictionary(uniqueKeysWithValues: report.muscles.map { ($0.muscleGroup, $0) })
 
@@ -55,6 +51,7 @@ struct HypertrophyVolumeEngineTests {
         #expect(byMuscle[.triceps]?.directSets == 1.0)
         #expect(byMuscle[.triceps]?.indirectSets == 1.0)
         #expect(byMuscle[.triceps]?.effectiveSets == 2.0)
+        #expect(byMuscle[.triceps]?.zone == .productive)
         #expect(byMuscle[.triceps]?.techniqueWeightedSets == 2.13)
         #expect(byMuscle[.calves]?.averageStimulusQuality == 0)
         #expect(byMuscle[.calves]?.averageRIR == 0)

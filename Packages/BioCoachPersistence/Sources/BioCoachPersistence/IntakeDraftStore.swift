@@ -7,6 +7,7 @@ public struct IntakeDraft: Codable, Equatable, Sendable {
 
     public var nextUnansweredQuestion: IntakeQuestion? {
         IntakeQuestion.allCases.first { question in
+            guard !question.isOptionalProfileQuestion else { return false }
             guard let answer = answers[question] else { return true }
             return answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }

@@ -7,23 +7,26 @@ public actor ImportedNutritionRepository {
         var current: [String: DailyHealthSnapshot] = [:]
         var previous: [String: DailyHealthSnapshot]?
         var agreement: NutritionTargetAgreement?
+        var dailyGoals: NutritionDailyTarget?
         var reviewedDayIDs: Set<String> = []
         var lockedTargets: [String: NutritionDailyTarget] = [:]
 
         private enum CodingKeys: String, CodingKey {
-            case current, previous, agreement, reviewedDayIDs, lockedTargets
+            case current, previous, agreement, reviewedDayIDs, lockedTargets, dailyGoals
         }
 
         init(
             current: [String: DailyHealthSnapshot] = [:],
             previous: [String: DailyHealthSnapshot]? = nil,
             agreement: NutritionTargetAgreement? = nil,
+            dailyGoals: NutritionDailyTarget? = nil,
             reviewedDayIDs: Set<String> = [],
             lockedTargets: [String: NutritionDailyTarget] = [:]
         ) {
             self.current = current
             self.previous = previous
             self.agreement = agreement
+            self.dailyGoals = dailyGoals
             self.reviewedDayIDs = reviewedDayIDs
             self.lockedTargets = lockedTargets
         }
@@ -33,6 +36,7 @@ public actor ImportedNutritionRepository {
             current = try values.decodeIfPresent([String: DailyHealthSnapshot].self, forKey: .current) ?? [:]
             previous = try values.decodeIfPresent([String: DailyHealthSnapshot].self, forKey: .previous)
             agreement = try values.decodeIfPresent(NutritionTargetAgreement.self, forKey: .agreement)
+            dailyGoals = try values.decodeIfPresent(NutritionDailyTarget.self, forKey: .dailyGoals)
             reviewedDayIDs = try values.decodeIfPresent(Set<String>.self, forKey: .reviewedDayIDs) ?? []
             lockedTargets = try values.decodeIfPresent(
                 [String: NutritionDailyTarget].self,
@@ -64,6 +68,7 @@ public actor ImportedNutritionRepository {
                 current: updated,
                 previous: history.current,
                 agreement: history.agreement,
+                dailyGoals: history.dailyGoals,
                 reviewedDayIDs: history.reviewedDayIDs,
                 lockedTargets: history.lockedTargets
             ))
@@ -81,6 +86,7 @@ public actor ImportedNutritionRepository {
             current: [:],
             previous: history.current,
             agreement: history.agreement,
+            dailyGoals: history.dailyGoals,
             reviewedDayIDs: history.reviewedDayIDs,
             lockedTargets: history.lockedTargets
         ))
@@ -95,6 +101,7 @@ public actor ImportedNutritionRepository {
         try writeHistory(History(
             current: previous,
             agreement: history.agreement,
+            dailyGoals: history.dailyGoals,
             reviewedDayIDs: history.reviewedDayIDs,
             lockedTargets: history.lockedTargets
         ))
@@ -111,9 +118,20 @@ public actor ImportedNutritionRepository {
             current: history.current,
             previous: history.previous,
             agreement: agreement,
+            dailyGoals: history.dailyGoals,
             reviewedDayIDs: history.reviewedDayIDs,
             lockedTargets: history.lockedTargets
         ))
+    }
+
+    public func loadDailyGoals() throws -> NutritionDailyTarget? {
+        try readHistory().dailyGoals
+    }
+
+    public func saveDailyGoals(_ goals: NutritionDailyTarget?) throws {
+        var history = try readHistory()
+        history.dailyGoals = goals
+        try writeHistory(history)
     }
 
     public func reviewedDayIDs() throws -> Set<String> {
@@ -132,6 +150,7 @@ public actor ImportedNutritionRepository {
             current: history.current,
             previous: history.previous,
             agreement: history.agreement,
+            dailyGoals: history.dailyGoals,
             reviewedDayIDs: reviewed,
             lockedTargets: lockedTargets
         ))
@@ -174,7 +193,9 @@ public actor ImportedNutritionRepository {
             targetCaloriesKcal: priorNutrition.targetCaloriesKcal,
             targetProteinGrams: priorNutrition.targetProteinGrams,
             source: nutrition.source,
-            reportedFields: nutrition.reportedFields
+            reportedFields: nutrition.reportedFields,
+            isPartialDay: nutrition.isPartialDay,
+            hasImportedTargets: priorNutrition.hasImportedTargets
         )
         return DailyHealthSnapshot(
             id: replacement.id,

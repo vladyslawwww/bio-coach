@@ -25,6 +25,7 @@ enum CoachComponentPrompt {
         "- Pillar is \"physique\", \"longevity\", \"strength\", \"consistency\", or \"readiness\".",
         "- TrendChart: a YYYY-MM-DD date per value, never null. BarChart: 2 to 8 labels, none below 0.",
         "- Replies: 1 to 3 short messages the user might send next, best first. A tap sends that exact text.",
+        "  Skip Replies when you call ask_user.",
         "- Components never change data. Use tools for changes.",
         "Example:",
         "```openui",

@@ -12,7 +12,7 @@ struct CoachReplyContent: View {
         ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
             switch segment {
             case let .prose(prose):
-                Text(Self.formatted(prose)).lineSpacing(3).textSelection(.enabled)
+                CoachRichText(source: prose, isStreaming: isStreaming)
             case let .component(source, isComplete):
                 // Half a chart shows wrong numbers, so a block appears only once it is whole.
                 if !isComplete, !isStreaming {
@@ -25,22 +25,6 @@ struct CoachReplyContent: View {
                     CoachReplyComponent(source: source).padding(.vertical, BioSpacing.xs)
                 }
             }
-        }
-    }
-
-    private static func formatted(_ text: String) -> AttributedString {
-        do {
-            let options = AttributedString.MarkdownParsingOptions(
-                interpretedSyntax: .inlineOnlyPreservingWhitespace
-            )
-            let content = text.replacingOccurrences(
-                of: #"(?m)^[-*] "#,
-                with: "• ",
-                options: .regularExpression
-            )
-            return try AttributedString(markdown: content, options: options)
-        } catch {
-            return AttributedString(text)
         }
     }
 }

@@ -1,11 +1,22 @@
-import BioCoachAnalytics
 import BioCoachDomain
 import BioCoachTestSupport
 import Foundation
 import Testing
 
+// WHITEBOX: Isolate the exact habit-count branch from the other calendar pillars.
+@testable import BioCoachAnalytics
+
 @Suite("PillarCalendarEngine")
 struct PillarCalendarEngineTests {
+    @Test("Exactly two completed habits meet the consistency goal")
+    func twoHabitsMeetConsistencyGoal() {
+        let detail = PillarCalendarEngine.evaluateConsistency(habits: [
+            "hydration": true, "supplements": true, "training": false,
+        ])
+        #expect(detail.status == .met)
+        #expect(detail.progress == 1)
+    }
+
     private static func calendar(timeZoneID: String = "UTC") -> Calendar {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: timeZoneID) ?? .current

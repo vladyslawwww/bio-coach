@@ -34,7 +34,7 @@
             )
             if
                 let existing = eventStore.events(matching: existingPredicate)
-                    .filter({ $0.notes == plan.ownershipTag })
+                    .filter({ Self.owns($0, tag: plan.ownershipTag) })
                     .min(by: { ($0.eventIdentifier ?? "") < ($1.eventIdentifier ?? "") }),
                 let identifier = existing.eventIdentifier
             {
@@ -45,7 +45,7 @@
             event.title = plan.calendarEventTitle
             event.startDate = plan.startDate
             event.endDate = plan.endDate
-            event.notes = plan.ownershipTag
+            Self.applyNotesAndLocation(of: plan, to: event)
             do {
                 try eventStore.save(event, span: .thisEvent)
             } catch {
@@ -64,13 +64,14 @@
             guard
                 let eventId = plan.calendarEventId,
                 let event = eventStore.event(withIdentifier: eventId),
-                event.notes == plan.ownershipTag
+                Self.owns(event, tag: plan.ownershipTag)
             else {
                 throw CalendarSyncError.unownedEvent
             }
             event.title = plan.calendarEventTitle
             event.startDate = plan.startDate
             event.endDate = plan.endDate
+            Self.applyNotesAndLocation(of: plan, to: event)
             do {
                 try eventStore.save(event, span: .thisEvent)
             } catch {
@@ -85,7 +86,7 @@
             let expectedTag = "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planId.uuidString)"
             guard
                 let event = eventStore.event(withIdentifier: eventId),
-                event.notes == expectedTag
+                Self.owns(event, tag: expectedTag)
             else {
                 throw CalendarSyncError.unownedEvent
             }
@@ -95,6 +96,16 @@
                 eventStore.reset()
                 throw CalendarSyncError.eventWriteFailed(error.localizedDescription)
             }
+        }
+
+        static func owns(_ event: EKEvent, tag: String) -> Bool {
+            guard let notes = event.notes else { return false }
+            return notes == tag || notes.hasPrefix(tag + "\n")
+        }
+
+        private static func applyNotesAndLocation(of plan: PlannedActivityBlock, to event: EKEvent) {
+            event.location = plan.location
+            event.notes = [plan.ownershipTag, plan.notes].compactMap(\.self).joined(separator: "\n")
         }
     }
 #endif

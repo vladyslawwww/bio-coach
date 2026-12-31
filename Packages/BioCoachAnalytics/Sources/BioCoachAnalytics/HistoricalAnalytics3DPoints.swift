@@ -71,19 +71,25 @@ public struct AnalyticsKPI: Identifiable, Equatable, Sendable {
     public let value: String
     public let subtitle: String?
     public let pillarTag: String
+    public let numericValue: Double?
+    public let unit: String?
 
     public init(
         id: String,
         title: String,
         value: String,
         subtitle: String? = nil,
-        pillarTag: String
+        pillarTag: String,
+        numericValue: Double? = nil,
+        unit: String? = nil
     ) {
         self.id = id
         self.title = title
         self.value = value
         self.subtitle = subtitle
         self.pillarTag = pillarTag
+        self.numericValue = numericValue
+        self.unit = unit
     }
 }
 

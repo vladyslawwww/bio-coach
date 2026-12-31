@@ -62,9 +62,6 @@
                 throw HealthSyncError.healthDataUnavailable
             }
             let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
-            if let prescription = type as? HKPrescriptionType {
-                try await store.requestPerObjectReadAuthorization(for: prescription, predicate: predicate)
-            }
             if #available(iOS 26.0, *), type is HKMedicationDoseEventType {
                 return try await Self.fetchCoachDoses(
                     store: store,

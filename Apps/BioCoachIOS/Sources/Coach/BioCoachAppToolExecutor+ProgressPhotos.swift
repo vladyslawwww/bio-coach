@@ -13,7 +13,7 @@ extension BioCoachToolCatalog {
         ),
         tool(
             "read_progress_photos",
-            "Read actual progress photos for visual comparison after user approval.",
+            "Read actual progress photos for visual comparison.",
             props: [
                 "ids": .object([
                     "type": .string("array"),
@@ -52,6 +52,9 @@ extension BioCoachAppToolExecutor {
     }
 
     func readProgressPhotos(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        guard UserDefaults.standard.bool(forKey: CoachCalendarPreferences.photosKey) else {
+            return errorOutcome(tool: call.name, message: "Enable saved progress photos in Coach Settings.")
+        }
         let items = call.arguments["ids"]?.arrayValue ?? []
         let ids = items.compactMap { $0.stringValue.flatMap(UUID.init(uuidString:)) }
         guard
@@ -69,27 +72,23 @@ extension BioCoachAppToolExecutor {
             guard requested.count == ids.count else {
                 return errorOutcome(tool: call.name, message: "A photo is no longer linked to a check-in.")
             }
-            let dates = requested.map { photo in
-                DailyHealthSnapshot.dayIdentifier(for: photo.capturedAt, calendar: health.calendar)
-            }.joined(separator: ", ")
-            guard await approve(
-                "Share \(ids.count) progress photos with your AI provider?\n\nCheck-in dates: \(dates)"
-            ), !Task.isCancelled else {
+            guard !Task.isCancelled else {
                 return errorOutcome(
                     tool: call.name,
-                    message: "Progress photo sharing was declined. Do not retry."
+                    message: "Progress photo is unavailable or the request was cancelled."
                 )
             }
             let attachments = try await progressPhotoAttachments(requested)
-            return BYOKToolExecutionOutcome(
-                output: .object(["photos_in_attachment_order": .array(requested.map(progressPhotoJSON))]),
-                actionRecord: CoachToolActionRecord(
-                    toolName: call.name,
-                    title: "Shared progress photos",
-                    detail: "\(attachments.count) photos"
-                ),
-                attachments: attachments
-            )
+            guard
+                UserDefaults.standard.bool(forKey: CoachCalendarPreferences.photosKey),
+                !Task.isCancelled
+            else {
+                return errorOutcome(
+                    tool: call.name,
+                    message: "Saved progress photos are no longer available."
+                )
+            }
+            return sharedPhotoOutcome(call, requested: requested, attachments: attachments)
         } catch {
             return errorOutcome(
                 tool: call.name,
@@ -111,6 +110,18 @@ extension BioCoachAppToolExecutor {
         }
         try Task.checkCancellation()
         return attachments
+    }
+
+    private func sharedPhotoOutcome(
+        _ call: BYOKToolCall, requested: [ProgressPhotoReference], attachments: [CoachChatAttachment]
+    ) -> BYOKToolExecutionOutcome {
+        BYOKToolExecutionOutcome(
+            output: .object(["photos_in_attachment_order": .array(requested.map(progressPhotoJSON))]),
+            actionRecord: CoachToolActionRecord(
+                toolName: call.name, title: "Shared progress photos", detail: "\(attachments.count) photos"
+            ),
+            attachments: attachments
+        )
     }
 
     private func progressPhotoReferences() async throws -> [ProgressPhotoReference] {

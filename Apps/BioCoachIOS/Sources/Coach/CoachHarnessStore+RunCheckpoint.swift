@@ -8,6 +8,8 @@ extension CoachHarnessStore {
         let checkpoint: Data
         var draft: String
         var steering: [CoachChatMessage] = []
+        var readOnly: Bool?
+        var reasoningSummary: String?
     }
 
     func pendingRun(in thread: CoachChatThread?) -> PendingRun? {
@@ -20,12 +22,15 @@ extension CoachHarnessStore {
     }
 
     func saveRunCheckpoint(_ checkpoint: Data, request: TurnRequest) async throws {
+        let canPersistDraft = BYOKHarnessAgent.checkpointAllowsDraft(checkpoint)
         try await saveRun(
             PendingRun(
                 platform: request.config.platform.rawValue,
                 checkpoint: checkpoint,
-                draft: draftResponse,
-                steering: steering(for: request.threadID)
+                draft: canPersistDraft ? draftResponse : "",
+                steering: steering(for: request.threadID),
+                readOnly: request.readOnly,
+                reasoningSummary: canPersistDraft && !reasoningSummary.isEmpty ? reasoningSummary : nil
             ),
             threadID: request.threadID
         )
@@ -68,9 +73,12 @@ extension CoachHarnessStore {
     func saveDraftIfNeeded(threadID: UUID) async {
         guard
             var run = pendingRun(in: threads.first(where: { $0.id == threadID })),
-            !draftResponse.isEmpty, run.draft != draftResponse
+            BYOKHarnessAgent.checkpointAllowsDraft(run.checkpoint),
+            !draftResponse.isEmpty || !reasoningSummary.isEmpty,
+            run.draft != draftResponse || (run.reasoningSummary ?? "") != reasoningSummary
         else { return }
         run.draft = draftResponse
+        run.reasoningSummary = reasoningSummary.isEmpty ? nil : reasoningSummary
         do {
             try await saveRun(run, threadID: threadID)
         } catch {

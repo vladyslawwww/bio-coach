@@ -1,24 +1,34 @@
+import BioCoachPersistence
 import BioCoachSync
 import SwiftUI
 
 /// Compact settings sheet for HealthKit, Apple Calendar, Fitatu CSV import, and Sensory Safe Mode.
 struct MinimalHealthSettingsSheet: View {
+    @AppStorage(AppleHealthWriteback.enabledKey) var writesLocalRecords = false
     @Bindable var health: HealthStore
     let measurements: MeasurementCheckInStore
     @Binding var sensorySafeMode: Bool
+    let onOpenSetup: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var calendarStatusText: String?
+    @State var calendarStatusText: String?
+    @State private var showsSurvey = false
 
     var body: some View {
         NavigationStack {
             Form {
+                NavigationLink("Nutrition Goals") { NutritionGoalsView(health: health) }
+                Button("Setup & Reassessment", action: onOpenSetup)
+                Button("Coach Profile & Survey") { showsSurvey = true }
+                NavigationLink("Log Alcohol or Medication") { LifestyleLogView() }
+
                 Section("Sources") {
                     appleHealthButton
-                    if health.canRefreshAppleHealth {
-                        Button("Allow more Apple Health data for Coach") {
-                            Task { await authorizeCoachHealth() }
-                        }
+                    Button(writesLocalRecords ? "Stop writing to Apple Health" :
+                        "Write Bio-Coach logs to Apple Health")
+                    {
+                        Task { await toggleWriteback() }
                     }
+                    additionalHealthAccess
                     calendarButton
                     calendarStatus
                     fitatuLink
@@ -27,6 +37,9 @@ struct MinimalHealthSettingsSheet: View {
                     Toggle("Sensory Safe Mode", isOn: $sensorySafeMode)
                         .accessibilityIdentifier(AccessibilityID.settingsSensorySafeMode)
                 }
+            }
+            .sheet(isPresented: $showsSurvey) {
+                CoachIntakeView(store: .local) { showsSurvey = false }
             }
             .navigationTitle("Health Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -69,37 +82,14 @@ struct MinimalHealthSettingsSheet: View {
         }
     }
 
-    private func connectAppleHealth() async {
-        do {
-            try await health.requestAuthorization()
-            guard
-                health.authStatus.canQueryHealthData,
-                health.sourceConnections.shouldFetchAppleHealth else { return }
-            await measurements.syncWeighIns(from: health.dataSource, through: health.now()) {
-                health.sourceConnections.shouldFetchAppleHealth
+    @ViewBuilder
+    var additionalHealthAccess: some View {
+        if health.canRefreshAppleHealth {
+            Button("Allow more Apple Health data for Coach") { Task { await authorizeCoachHealth() } }
+            Button("Connect Apple Health clinical records") { Task { await authorizeClinicalRecords() } }
+            if #available(iOS 26.0, *) {
+                Button("Connect Apple Health medications") { Task { await authorizeMedications() } }
             }
-        } catch {
-            health.bannerMessage = "Apple Health sync unavailable."
-        }
-    }
-
-    private func authorizeCoachHealth() async {
-        guard let source = health.dataSource as? AppleHealthKitDataSource else { return }
-        do {
-            try await source.requestCoachHealthAuthorization()
-        } catch {
-            health.bannerMessage = "Could not request more Apple Health data for Coach."
-        }
-    }
-
-    private func connectCalendar() async {
-        do {
-            let granted = try await EventKitCalendarDataSource().requestAccess()
-            calendarStatusText = granted
-                ? "Apple Calendar connected."
-                : "Calendar permission was denied."
-        } catch {
-            calendarStatusText = "Apple Calendar unavailable."
         }
     }
 }

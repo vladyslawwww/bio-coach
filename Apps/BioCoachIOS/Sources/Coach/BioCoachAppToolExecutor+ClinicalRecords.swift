@@ -6,7 +6,7 @@ import Foundation
 extension BioCoachToolCatalog {
     static let clinicalRecordTool = tool(
         "get_apple_health_clinical_record",
-        "Read one Apple Health clinical record in FHIR format after user approval.",
+        "Read one Apple Health clinical record in FHIR format.",
         props: [
             "type": prop("string", "The clinical type identifier from get_apple_health_samples."),
             "id": prop("string", "The record UUID returned by get_apple_health_samples."),
@@ -18,6 +18,12 @@ extension BioCoachToolCatalog {
 
 extension BioCoachAppToolExecutor {
     func readAppleHealthClinicalRecord(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        guard !reviewOnly, UserDefaults.standard.bool(forKey: CoachCalendarPreferences.rawHealthKey) else {
+            return errorOutcome(
+                tool: call.name,
+                message: "Enable detailed Apple Health sharing in Coach Settings."
+            )
+        }
         let offset = call.arguments["offset"].map(\.intValue) ?? 0
         guard
             !reviewOnly,
@@ -28,12 +34,10 @@ extension BioCoachAppToolExecutor {
             let offset,
             offset >= 0
         else { return errorOutcome(tool: call.name, message: "Provide a clinical type and record UUID.") }
-        guard await approve(
-            "Share this Apple Health clinical record with your AI provider?\n\n\(type)\n\(id)"
-        ), health.canRefreshAppleHealth, !Task.isCancelled else {
+        guard health.canRefreshAppleHealth, !Task.isCancelled else {
             return errorOutcome(
                 tool: call.name,
-                message: "Clinical record sharing was declined. Do not retry."
+                message: "Clinical record is unavailable or the request was cancelled."
             )
         }
         do {

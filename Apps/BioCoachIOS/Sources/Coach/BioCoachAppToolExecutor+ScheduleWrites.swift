@@ -24,7 +24,10 @@ extension BioCoachAppToolExecutor {
             activityKind: kind,
             startDate: start,
             endDate: start.addingTimeInterval(Double(duration) * 60),
-            createdAt: Date()
+            createdAt: health.now(),
+            customTitle: gymText(args["title"]),
+            location: gymText(args["location"]),
+            notes: gymText(args["notes"])
         )
         do {
             let saved = try await serializedPlanWrite {
@@ -128,9 +131,10 @@ extension BioCoachAppToolExecutor {
             return nil
         }
         let minute = args["minute"]?.intValue ?? 0
-        var comps = Calendar.current.dateComponents([.year, .month, .day], from: day)
-        comps.hour = max(0, min(hour, 23))
-        comps.minute = max(0, min(minute, 59))
-        return Calendar.current.date(from: comps)
+        guard (0 ... 23).contains(hour), (0 ... 59).contains(minute) else { return nil }
+        var comps = health.calendar.dateComponents([.year, .month, .day], from: day)
+        comps.hour = hour
+        comps.minute = minute
+        return health.calendar.date(from: comps)
     }
 }

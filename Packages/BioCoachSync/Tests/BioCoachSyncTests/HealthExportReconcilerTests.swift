@@ -1,0 +1,142 @@
+import BioCoachSync
+import Foundation
+import Testing
+
+@Suite("Apple Health export reconciler")
+@MainActor
+struct HealthExportReconcilerTests {
+    private let file = FileManager.default.temporaryDirectory
+        .appending(path: "health-exports-\(UUID().uuidString)/ledger.json")
+    private let writer = HealthRecordWriterSpy()
+
+    private func water(_ millilitres: Double, id: UUID = UUID()) -> HealthWriteRecord {
+        HealthWriteRecord(
+            id: id, kind: .water, start: Date(timeIntervalSince1970: 1_800_000_000), value: millilitres
+        )
+    }
+
+    /// A new reconciler each time proves that state comes from the ledger, not memory.
+    private func sync(_ records: [HealthWriteRecord], enabled: Bool = true) async -> Bool {
+        await HealthExportReconciler(file: file)
+            .reconcile(records: { records }, writer: writer, isEnabled: { enabled })
+    }
+
+    @Test("Creates, skips unchanged, rewrites edits, and deletes removed records")
+    func lifecycle() async {
+        let first = water(250)
+        let edited = water(500, id: first.id)
+        #expect(await sync([first]))
+        #expect(await sync([first]))
+        #expect(await writer.log == ["write 250"])
+        #expect(await sync([edited]))
+        #expect(await sync([]))
+        #expect(await sync([]))
+        #expect(await writer.log == ["write 250", "write 500", "delete 500"])
+    }
+
+    @Test("A write that was never confirmed is sent again after a restart")
+    func retriesUnconfirmedWrite() async {
+        let record = water(250)
+        await writer.fail(with: .queryFailed("offline"))
+        #expect(await sync([record]) == false)
+        await writer.fail(with: nil)
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250", "write 250"])
+    }
+
+    @Test("A failed deletion stays in the ledger until it succeeds")
+    func retriesDeletion() async {
+        #expect(await sync([water(250)]))
+        await writer.fail(with: .queryFailed("offline"))
+        #expect(await sync([]) == false)
+        await writer.fail(with: nil)
+        #expect(await sync([]))
+        #expect(await writer.log == ["write 250", "delete 250", "delete 250"])
+    }
+
+    @Test("A declined type is not an error and is written once access is granted")
+    func declinedType() async {
+        let record = water(250)
+        await writer.fail(with: .authorizationDenied)
+        #expect(await sync([record]))
+        await writer.fail(with: nil)
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250", "write 250"])
+    }
+
+    @Test("Turning export off stops writes and deletions")
+    func disabled() async {
+        #expect(await sync([water(250)]))
+        #expect(await sync([], enabled: false))
+        #expect(await writer.log == ["write 250"])
+    }
+
+    @Test("An unreadable ledger or record store deletes nothing")
+    func failsClosed() async throws {
+        #expect(await sync([water(250)]))
+        let unreadable = await HealthExportReconciler(file: file).reconcile(
+            records: { throw HealthSyncError.queryFailed("locked") }, writer: writer, isEnabled: { true }
+        )
+        #expect(unreadable == false)
+        try Data("broken".utf8).write(to: file)
+        #expect(await sync([]) == false)
+        #expect(await writer.log == ["write 250"])
+    }
+
+    @Test("A change that arrives during a run is exported by the same run")
+    func changeDuringRun() async {
+        let reconciler = HealthExportReconciler(file: file)
+        let source = LocalRecords([water(250)])
+        await writer.onNextWrite {
+            await MainActor.run { source.records.append(water(500)) }
+            _ = await reconciler.reconcile(
+                records: { source.records }, writer: writer, isEnabled: { true }
+            )
+        }
+        #expect(await reconciler.reconcile(
+            records: { source.records }, writer: writer, isEnabled: { true }
+        ))
+        #expect(await writer.log == ["write 250", "write 500"])
+    }
+}
+
+@MainActor
+private final class LocalRecords {
+    var records: [HealthWriteRecord]
+
+    init(_ records: [HealthWriteRecord]) {
+        self.records = records
+    }
+}
+
+private actor HealthRecordWriterSpy: HealthRecordWriting {
+    private(set) var log: [String] = []
+    private var error: HealthSyncError?
+    private var hook: (@Sendable () async -> Void)?
+
+    func fail(with error: HealthSyncError?) {
+        self.error = error
+    }
+
+    func onNextWrite(_ hook: @escaping @Sendable () async -> Void) {
+        self.hook = hook
+    }
+
+    func writeBioCoachRecord(_ record: HealthWriteRecord) async throws {
+        log.append("write \(Int(record.value ?? 0))")
+        let pending = hook
+        hook = nil
+        await pending?()
+        if let error {
+            throw error
+        }
+    }
+
+    func deleteBioCoachRecord(_ record: HealthWriteRecord) async throws {
+        log.append("delete \(Int(record.value ?? 0))")
+        if let error {
+            throw error
+        }
+    }
+}

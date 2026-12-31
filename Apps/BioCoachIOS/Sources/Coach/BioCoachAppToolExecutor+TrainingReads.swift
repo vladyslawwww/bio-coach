@@ -5,13 +5,15 @@ import Foundation
 
 extension BioCoachAppToolExecutor {
     func readOverview() async -> BYOKToolExecutionOutcome {
-        let now = Date()
+        let now = health.now()
         let scores = PillarScoringEngine().score(window: health.snapshots)
-        let plans = await loadPlansSafe()
-        let memories = await loadMemoriesSafe()
+        async let plans = loadPlansSafe()
+        async let memories = loadMemoriesSafe()
         let todaySnap = health.todaySnapshot
-        let output: BYOKJSONValue = .object([
-            "today": .string(DailyHealthSnapshot.dayIdentifier(for: now, calendar: .current)),
+        let output: BYOKJSONValue = await .object([
+            "today": .string(DailyHealthSnapshot.dayIdentifier(for: now, calendar: health.calendar)),
+            "timezone": .string(health.calendar.timeZone.identifier),
+            "locale": .string(Locale.current.identifier),
             "overall_score": .number(Double(scores.overall)),
             "workout_sessions_total": .number(Double(trainingStore.state.history.count)),
             "routines": .array(fitNotes.routines.map { .string($0.name) }),
@@ -42,9 +44,17 @@ extension BioCoachAppToolExecutor {
                 return set.exerciseName.lowercased().contains(filter)
             }
             guard !sets.isEmpty else { return nil }
-            let day = DailyHealthSnapshot.dayIdentifier(for: session.startedAt, calendar: .current)
+            let day = DailyHealthSnapshot.dayIdentifier(for: session.startedAt, calendar: health.calendar)
             return .object([
                 "session_id": .string(session.id.uuidString),
+                "started_at": .string(session.startedAt.ISO8601Format()),
+                "duration_minutes": .number(Double(session.durationMinutes)),
+                "ended_at": .string(session.endedAt.ISO8601Format()),
+                "end_time_is_estimated": .bool(session.recordedEndAt == nil),
+                "session_rpe": session.sessionRPE.map { .number(Double($0)) } ?? .null,
+                "notes": session.sessionNotes.map(BYOKJSONValue.string) ?? .null,
+                "source": .string(session.source.rawValue),
+                "gym_id": session.venueID.map(BYOKJSONValue.string) ?? .null,
                 "date": .string(day),
                 "sets": .array(sets.map(encodeSet)),
             ])
@@ -59,67 +69,22 @@ extension BioCoachAppToolExecutor {
         )
     }
 
-    func readExerciseProgress(args: [String: BYOKJSONValue]) -> BYOKToolExecutionOutcome {
-        let name = args["exercise"]?.stringValue ?? ""
-        let history = ExerciseProgressAnalytics.history(
-            forExerciseName: name,
-            in: trainingStore.state.history
-        )
-        let prs = ExerciseProgressAnalytics.personalRecords(
-            forExerciseName: name,
-            in: trainingStore.state.history
-        )
-        let points: [BYOKJSONValue] = history.suffix(20).map { rec in
-            .object([
-                "date": .string(DailyHealthSnapshot.dayIdentifier(for: rec.date, calendar: .current)),
-                "best_weight_kg": .number(rec.bestWeightKg),
-                "est_1rm_kg": .number(rec.bestEstimated1RMKg),
-                "volume_kg": .number(rec.totalVolumeKg),
-                "sets_count": .number(Double(rec.sets.count)),
-            ])
-        }
-        let output: BYOKJSONValue = .object([
-            "exercise": .string(name),
-            "max_weight_kg": prs.maxWeightKg.map { .number($0) } ?? .null,
-            "best_est_1rm_kg": prs.bestEstimated1RMKg.map { .number($0) } ?? .null,
-            "max_set_volume_kg": prs.maxSetVolumeKg.map { .number($0) } ?? .null,
-            "sessions": .array(points),
-        ])
-        return BYOKToolExecutionOutcome(
-            output: output,
-            actionRecord: CoachToolActionRecord(
-                toolName: "get_exercise_progress",
-                title: "Checked \(name) progress",
-                detail: "\(history.count) session\(history.count == 1 ? "" : "s")"
-            )
-        )
-    }
-
-    func readTrainingProgressAnalysis() async -> BYOKToolExecutionOutcome {
-        let now = Date()
-        let report = ProactiveCoachEngine.analyzeProgress(sessions: trainingStore.state.history, now: now)
-        let style = await loadTrainingStyleSafe()
-        let muscleObj = report.setsByMuscleLast7Days.mapValues { BYOKJSONValue.number(Double($0)) }
-        let output: BYOKJSONValue = .object([
-            "sessions_last_14_days": .number(Double(report.sessionsLast14Days)),
-            "working_sets_last_7_days": .number(Double(report.workingSetsLast7Days)),
-            "sets_by_muscle_last_7_days": .object(muscleObj),
-            "progressing_exercises": .array(report.progressingExercises.map { .string($0) }),
-            "stalled_exercises": .array(report.stalledExercises.map { .string($0) }),
-            "training_style": .string(style.summaryText),
-        ])
-        return BYOKToolExecutionOutcome(
-            output: output,
-            actionRecord: CoachToolActionRecord(
-                toolName: "analyze_training_progress",
-                title: "Analyzed progress",
-                detail: "\(report.sessionsLast14Days) sessions · \(report.workingSetsLast7Days) sets/wk"
-            )
-        )
-    }
-
     private func encodeSet(_ set: ExerciseSetLog) -> BYOKJSONValue {
-        .object([
+        let details = set.trainingDetails
+        return .object([
+            "gym_id": set.venueID.map(BYOKJSONValue.string) ?? .null,
+            "machine_id": set.machineID.map(BYOKJSONValue.string) ?? .null,
+            "category": details?.category.map { .string($0.rawValue) } ?? .null,
+            "machine_name": details?.machineName.map(BYOKJSONValue.string) ?? .null,
+            "gym_name": details?.gymName.map(BYOKJSONValue.string) ?? .null,
+            "machine_settings": details?.machineSettings
+                .map { .object($0.mapValues(BYOKJSONValue.string)) } ?? .null,
+            "rpe": details?.rpe.map { .number(Double($0)) } ?? .null,
+            "tempo": details?.tempo.map(BYOKJSONValue.string) ?? .null,
+            "side": details?.side.map(BYOKJSONValue.string) ?? .null,
+            "pain": details?.pain.map { .number(Double($0)) } ?? .null,
+            "actual_rest_seconds": details?.restSeconds.map { .number(Double($0)) } ?? .null,
+            "superset_group": details?.supersetGroup.map(BYOKJSONValue.string) ?? .null,
             "set_id": .string(set.id.uuidString),
             "exercise": .string(set.exerciseName),
             "load_kg": .number(set.loadKg),

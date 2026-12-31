@@ -27,7 +27,7 @@ Each of these makes a screen look like every other generated app. The fix is in 
 | --- | --- |
 | A wall of equal tinted cards, one hue each | One hero, then rows. Tint only the icon or the arc |
 | Four KPI tiles because there was space | Say what changed, link to the rest |
-| Sparkles, gradients or glow marking "AI" | Name the feature. Coach's tab icon is the only exception |
+| Sparkles, gradients or glow marking "AI" | Name the feature. Coach may use it as its icon: the tab, its name in chat, "Ask Coach" |
 | Tiny tracked capitals above every section | A normal section header, or none |
 | Glass or blur behind data | Opaque `BioSurfaceCard` |
 | Icon in a tinted circle on every row | Icons only where they speed up scanning |

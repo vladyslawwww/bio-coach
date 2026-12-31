@@ -5,7 +5,7 @@ description: Diagnosis loop for bugs, flaky tests and performance regressions. U
 
 # Diagnosing bugs
 
-Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT) for this repo. Never put health data, keys or prompts from a real device into output or fixtures.
+Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) ([MIT](../../licenses/mattpocock-skills.txt)) for this repo. Never put health data, keys or prompts from a real device into output or fixtures.
 
 ## 1. Build a red loop
 

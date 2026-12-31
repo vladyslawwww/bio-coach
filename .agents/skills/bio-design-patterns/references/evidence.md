@@ -8,7 +8,7 @@ Reviewed December 2026. Labels: **Guideline** (Apple), **Study** (published rese
 | Keep people in control of AI, say where it is used, offer a non-AI path | Guideline | [HIG: Generative AI](https://developer.apple.com/design/human-interface-guidelines/generative-ai) |
 | Rest counts, numbers need interpretation, guide without pushing | Observed | [Apple on Gentler Streak](https://developer.apple.com/news/?id=3m0ht22s), 2024 Apple Design Award winner |
 | Streaks, breaks and returns are all normal phases of tracking | Study | [Multiple-lives re-engagement](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9685791/) |
-| Reminders and help with scheduling matter to people with ADHD | Study (requirements, 59 people) | [JMIR mHealth 2016](https://mhealth.jmir.org/2016/1/e31) |
+| Adults with ADHD, parents and clinicians often asked for organization aids such as reminders. Young people did not | Study (11 UK focus groups, 59 people, about monitoring treatment) | [JMIR mHealth 2016](https://mhealth.jmir.org/2016/1/e31) |
 | Hero, two secondary facts, one insight, then in-range items as one summary | Observed | [Pulsr](https://github.com/0xCodez/pulsr) |
 | Few text roles, one radius scale, a cap on notices. Its At a Glance list of tinted cards also shows how equal weight hides what matters | Observed | [Atria](https://github.com/adidshaft/atria) |
 | "Needs you, In progress, Recent"; tool activity as one line; status as colour plus shape | Observed | [Lody](https://github.com/LodyAI/lody-ios) |

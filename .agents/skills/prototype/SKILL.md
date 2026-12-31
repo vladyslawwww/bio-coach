@@ -5,7 +5,7 @@ description: Build a throwaway prototype that answers one design question. Use t
 
 # Prototype
 
-Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT) for SwiftUI. A prototype is throwaway code that answers a question. Write the question first; it decides the shape.
+Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) ([MIT](../../licenses/mattpocock-skills.txt)) for SwiftUI. A prototype is throwaway code that answers a question. Write the question first; it decides the shape.
 
 ## What should it look like?
 

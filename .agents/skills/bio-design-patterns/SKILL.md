@@ -46,6 +46,10 @@ When a new fact arrives, find its layer first. If layer 2 is full, demote the we
 - **Undo beats "Are you sure?"** Confirm only what cannot be undone.
 - **Motion and haptics report a change the user caused.** Respect Reduce Motion and `bioSensorySafe`.
 
+## Using the copied skills
+
+`swiftui-pro`, `swift-charts`, `ios-accessibility`, `writing-for-interfaces` and `watchos-design-guidelines` are unedited copies. Where they disagree with the root `AGENTS.md`, `AGENTS.md` wins: their samples contain `fatalError()`, `try?` and `!`, which are banned here. The images that `swift-charts` mentions under `assets/` were left out, so go by its written descriptions.
+
 ## References
 
 - [screens.md](references/screens.md): recipes for Today, logging, trends, detail, Coach, settings, empty states, widgets and Watch.

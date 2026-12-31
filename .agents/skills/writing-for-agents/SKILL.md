@@ -5,7 +5,7 @@ description: How to write documents agents follow reliably. Use when creating or
 
 # Writing for agents
 
-Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT). The goal is the same process every run, in the fewest always-loaded words.
+Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) ([MIT](../../licenses/mattpocock-skills.txt)). The goal is the same process every run, in the fewest always-loaded words.
 
 ## Where text lives
 

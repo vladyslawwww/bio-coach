@@ -5,7 +5,7 @@ description: Review or simplify an existing Bio-Coach screen for native quality,
 
 # Design review
 
-Adapted from the native audit, distill, quieter and clarify guides in [impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0), rewritten for SwiftUI and this repo.
+Adapted from the native audit, distill, quieter and clarify guides in [impeccable](https://github.com/pbakaus/impeccable) ([Apache-2.0](../../licenses/impeccable.txt)), rewritten for SwiftUI and this repo.
 
 Judge the running app, not only the code. Use `bio-design-patterns` as the standard.
 
@@ -26,7 +26,7 @@ Score each 0 to 4 with one piece of evidence (screenshot or `file:line`). A dime
 | Identity | Passes the swap test in the signature guide |
 | Performance | Work in `body`, unbounded lists, layout that jumps. Measure before claiming |
 
-`./scripts/ui-slop-scan.sh` gives extra leads. Each hit is a question to check in context, not a finding: in this app most sparkle and status-dot hits are intended.
+`./scripts/ui-slop-scan.sh` gives extra leads. Each hit is a question to check in context, not a finding: a sparkle is fine as Coach's icon and a finding when it decorates anything else, and a status dot is fine when a word or shape goes with it.
 
 ## 3. Report
 

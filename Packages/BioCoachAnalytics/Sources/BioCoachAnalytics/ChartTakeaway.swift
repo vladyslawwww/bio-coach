@@ -18,9 +18,7 @@ public enum ChartTakeaway {
     ) -> String? {
         let readings = values.filter(\.isFinite)
         guard let first = readings.first, let last = readings.last else { return nil }
-        // Decimals are noise on thousands, for the readings and for the change between them.
-        let digits = readings.contains { abs($0) >= 1000 } ? 0 : 1
-        let format = Format(unit: unit, digits: digits, locale: locale)
+        let format = Format(unit: unit, digits: digits(for: readings), locale: locale)
         guard readings.count > 1 else { return "One \(noun) so far: \(format.value(first))." }
 
         let averaged = readings.count >= averagingMinimum
@@ -43,7 +41,12 @@ public enum ChartTakeaway {
 
     /// One reading with its unit, in the same style as the sentence.
     public static func reading(_ value: Double, unit: String, locale: Locale = .current) -> String {
-        Format(unit: unit, digits: abs(value) >= 1000 ? 0 : 1, locale: locale).value(value)
+        Format(unit: unit, digits: digits(for: [value]), locale: locale).value(value)
+    }
+
+    /// Decimals are noise on thousands, for the readings and for the change between them.
+    private static func digits(for readings: [Double]) -> Int {
+        readings.contains { abs($0) >= 1000 } ? 0 : 1
     }
 
     private static func mean(_ values: ArraySlice<Double>) -> Double {

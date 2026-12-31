@@ -138,6 +138,7 @@ struct CoachReplies: View {
                     }
                 }
             }
+            .multilineTextAlignment(.center)
             .accessibilityHint("Sends this message to Coach")
         }
     }

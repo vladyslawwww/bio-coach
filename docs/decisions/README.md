@@ -30,3 +30,4 @@ Skip ADRs for routine vertical slices, UI polish, bug fixes, test additions, or 
 | [ADR-0012](ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md) | Faster-Than-a-Prompt UI philosophy and BYOK-only AI harness | Accepted |
 | [ADR-0013](ADR-0013-retire-mac-bridge.md) | Retire the Mac Bridge app and release artifact | Accepted |
 | [ADR-0014](ADR-0014-anatomy-deep-dive-and-sourced-comparisons.md) | Selectable 3D anatomy and sourced population comparisons | Accepted |
+| [ADR-0015](ADR-0015-openui-components-in-coach-chat.md) | Native components in Coach replies through OpenUI | Accepted |

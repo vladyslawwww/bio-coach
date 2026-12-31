@@ -87,7 +87,8 @@
         "Security",
         "UniformTypeIdentifiers",
         "PhotosUI",
-        "SafariServices"
+        "SafariServices",
+        "OpenUI"
       ],
       "requiresUnitTests": false
     },

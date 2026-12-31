@@ -88,6 +88,7 @@ xcodebuild \
     -scheme BioCoachIOS \
     -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath "$derived_dir" \
+    -skipMacroValidation \
     CODE_SIGNING_ALLOWED=NO \
     build
 

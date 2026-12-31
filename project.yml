@@ -11,6 +11,13 @@ options:
 packages:
   BioCoachWorkspace:
     path: .
+  OpenUI:
+    url: https://github.com/thesysdev/openui
+    revision: 57f519eccbf6d7e681901df889056d7d3e02a544 # 1.3.1
+  # Build-time macros for OpenUI. Listed only to pin the version OpenUI would otherwise let float.
+  swift-syntax:
+    url: https://github.com/swiftlang/swift-syntax.git
+    revision: 050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf # 604.0.0
 
 settings:
   base:
@@ -82,6 +89,8 @@ targets:
         product: BioCoachCoach
       - package: BioCoachWorkspace
         product: BioCoachPersistence
+      - package: OpenUI
+        product: OpenUI
       - target: BioCoachRestWidget
         embed: true
       - target: BioCoachWatch

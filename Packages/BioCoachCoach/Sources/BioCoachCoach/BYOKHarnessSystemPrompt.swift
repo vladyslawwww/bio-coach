@@ -32,6 +32,7 @@ enum BYOKHarnessSystemPrompt {
             "- Be proactive: spot plateaus, recovery dips, and calendar collisions with concrete fixes.",
             "- Keep replies concise, direct, actionable, and free of fluff or guilt.",
         ]
+        lines += CoachComponentPrompt.lines
         if let style = trainingStyle {
             lines
                 .append(

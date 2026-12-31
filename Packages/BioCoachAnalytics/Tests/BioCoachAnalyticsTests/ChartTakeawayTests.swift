@@ -59,4 +59,13 @@ struct ChartTakeawayTests {
         #expect(sentence([1000, 900.5], unit: "kcal", noun: "day")
             == "Down 100 kcal over 2 days, from 1,000 kcal to 901 kcal.")
     }
+
+    @Test("A single reading uses the same units and rounding as the sentence")
+    func singleReading() {
+        let locale = Locale(identifier: "en_US")
+        #expect(ChartTakeaway.reading(82.44, unit: "kg", locale: locale) == "82.4 kg")
+        #expect(ChartTakeaway.reading(-1000.4, unit: "kcal", locale: locale) == "-1,000 kcal")
+        #expect(ChartTakeaway.reading(999.96, unit: "%", locale: locale) == "1,000%")
+        #expect(ChartTakeaway.reading(4, unit: "/5", locale: locale) == "4/5")
+    }
 }

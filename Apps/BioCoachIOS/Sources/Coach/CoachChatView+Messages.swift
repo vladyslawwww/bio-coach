@@ -18,6 +18,12 @@ extension CoachChatView {
             }
     }
 
+    /// Only the latest reply offers suggestions, because older ones no longer fit the conversation.
+    private func replyAction(for message: CoachChatMessage) -> CoachReplyAction? {
+        guard !store.isThinking, message.id == store.activeThread?.messages.last?.id else { return nil }
+        return CoachReplyAction(messageID: message.id) { sendMessage($0) }
+    }
+
     @ViewBuilder
     private func messageBubble(_ message: CoachChatMessage) -> some View {
         if message.role == .user {
@@ -37,7 +43,8 @@ extension CoachChatView {
                 if !message.attachments.isEmpty {
                     messageAttachmentStrip(message.attachments)
                 }
-                markdown(message.text).lineSpacing(3).textSelection(.enabled)
+                CoachReplyContent(text: message.text)
+                    .environment(\.coachReplyAction, replyAction(for: message))
                 if !message.toolActions.isEmpty {
                     Divider()
                     DisclosureGroup {
@@ -53,22 +60,6 @@ extension CoachChatView {
                     }
                 }
             }
-        }
-    }
-
-    private func markdown(_ text: String) -> Text {
-        do {
-            let options = AttributedString.MarkdownParsingOptions(
-                interpretedSyntax: .inlineOnlyPreservingWhitespace
-            )
-            let content = text.replacingOccurrences(
-                of: #"(?m)^[-*] "#,
-                with: "• ",
-                options: .regularExpression
-            )
-            return try Text(AttributedString(markdown: content, options: options))
-        } catch {
-            return Text(text)
         }
     }
 }

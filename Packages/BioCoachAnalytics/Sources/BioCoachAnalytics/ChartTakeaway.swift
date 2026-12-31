@@ -41,6 +41,11 @@ public enum ChartTakeaway {
             : "\(movement) over \(count), from \(from) to \(to)."
     }
 
+    /// One reading with its unit, in the same style as the sentence.
+    public static func reading(_ value: Double, unit: String, locale: Locale = .current) -> String {
+        Format(unit: unit, digits: abs(value) >= 1000 ? 0 : 1, locale: locale).value(value)
+    }
+
     private static func mean(_ values: ArraySlice<Double>) -> Double {
         values.reduce(0, +) / Double(max(1, values.count))
     }

@@ -1,0 +1,178 @@
+import BioCoachAnalytics
+import BioCoachCoach
+import Charts
+import OpenUI
+import SwiftUI
+
+extension BioPillar: OpenUIChoice {}
+
+/// One number over time.
+@OpenUIName("TrendChart")
+@OpenUIComponent
+struct CoachTrendChart: View {
+    var title: String
+    var unit: String
+    var dates: [String]
+    var values: [Double]
+    var pillar: BioPillar?
+
+    var body: some View {
+        if let readings = CoachChartReading.series(dates: dates, values: values) {
+            CoachTrendPlot(title: title, unit: unit, readings: readings, accent: pillar.accent)
+        } else {
+            CoachComponentNotice()
+        }
+    }
+}
+
+private struct CoachTrendPlot: View {
+    let title: String
+    let unit: String
+    let readings: [CoachChartReading]
+    let accent: Color
+    @State private var selectedDate: Date?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: BioSpacing.xs) {
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            if let caption = selected.map(describe) ?? takeaway {
+                Text(caption).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Chart {
+                if let selected {
+                    RuleMark(x: .value("Selected date", selected.date)).foregroundStyle(.secondary)
+                }
+                ForEach(Array(readings.enumerated()), id: \.offset) { _, reading in
+                    LineMark(x: .value("Date", reading.date), y: .value(title, reading.value))
+                        .interpolationMethod(.monotone)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5))
+                        .accessibilityLabel(day(reading))
+                        .accessibilityValue(ChartTakeaway.reading(reading.value, unit: unit))
+                    PointMark(x: .value("Date", reading.date), y: .value(title, reading.value))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(accent)
+            }
+            .chartYScale(domain: .automatic(includesZero: false))
+            .chartXAxis {
+                AxisMarks(values: axisDates) { mark in
+                    AxisValueLabel(
+                        format: .dateTime.day().month(),
+                        anchor: mark.index == 0 ? .topLeading : .topTrailing
+                    )
+                }
+            }
+            .chartXSelection(value: $selectedDate)
+            .frame(height: 180)
+            .accessibilityChartDescriptor(chartDescriptor)
+        }
+    }
+
+    private var takeaway: String? {
+        ChartTakeaway.sentence(values: readings.map(\.value), unit: unit, noun: "reading")
+    }
+
+    /// Only the two ends, so labels never collide or get cut off at large text sizes.
+    private var axisDates: [Date] {
+        readings.count > 1 ? [readings.first, readings.last].compactMap { $0?.date } : readings.map(\.date)
+    }
+
+    private var selected: CoachChartReading? {
+        guard let selectedDate else { return nil }
+        return readings.min {
+            abs($0.date.timeIntervalSince(selectedDate)) < abs($1.date.timeIntervalSince(selectedDate))
+        }
+    }
+
+    private func describe(_ reading: CoachChartReading) -> String {
+        "\(day(reading)): \(ChartTakeaway.reading(reading.value, unit: unit))"
+    }
+
+    private func day(_ reading: CoachChartReading) -> String {
+        reading.date.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    private var chartDescriptor: BioChartDescriptor {
+        BioChartDescriptor(
+            title: title,
+            summary: takeaway,
+            horizontalTitle: "Date",
+            verticalTitle: "\(title), \(unit)",
+            points: readings.map { .init(date: $0.date, value: $0.value) },
+            formatValue: { ChartTakeaway.reading($0, unit: unit) }
+        )
+    }
+}
+
+/// Amounts compared side by side.
+@OpenUIName("BarChart")
+@OpenUIComponent
+struct CoachBarChart: View {
+    var title: String
+    var unit: String
+    var labels: [String]
+    var values: [Double]
+    var pillar: BioPillar?
+
+    var body: some View {
+        if let bars = CoachChartBar.series(labels: labels, values: values) {
+            VStack(alignment: .leading, spacing: BioSpacing.sm) {
+                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+                ForEach(bars, id: \.label) { bar in
+                    VStack(alignment: .leading, spacing: 4) {
+                        ViewThatFits(in: .horizontal) {
+                            HStack { barText(bar, spacer: true) }
+                            VStack(alignment: .leading) { barText(bar, spacer: false) }
+                        }
+                        CoachBarShape(fraction: bar.fraction)
+                            .fill(pillar.accent)
+                            .frame(height: 10)
+                            .background(BioColor.surfaceSunken, in: Capsule())
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        } else {
+            CoachComponentNotice()
+        }
+    }
+
+    @ViewBuilder
+    private func barText(_ bar: CoachChartBar, spacer: Bool) -> some View {
+        Text(bar.label).font(.subheadline)
+        if spacer {
+            Spacer(minLength: BioSpacing.sm)
+        }
+        Text(ChartTakeaway.reading(bar.value, unit: unit))
+            .font(.subheadline.weight(.semibold))
+            .monospacedDigit()
+    }
+}
+
+private struct CoachBarShape: Shape {
+    let fraction: Double
+
+    func path(in rect: CGRect) -> Path {
+        guard fraction > 0 else { return Path() }
+        // A tiny amount still shows as a dot, so it never looks like nothing.
+        let width = max(rect.height, rect.width * fraction)
+        return Path(
+            roundedRect: CGRect(x: rect.minX, y: rect.minY, width: width, height: rect.height),
+            cornerRadius: rect.height / 2
+        )
+    }
+}
+
+struct CoachComponentNotice: View {
+    var body: some View {
+        Label("Part of this reply could not be shown.", systemImage: "exclamationmark.circle")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+    }
+}
+
+private extension BioPillar? {
+    var accent: Color {
+        self?.color ?? BioColor.strength
+    }
+}

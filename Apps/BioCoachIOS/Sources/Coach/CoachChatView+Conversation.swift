@@ -5,7 +5,7 @@ extension CoachChatView {
     private var runStatus: some View {
         if isActiveTurnThread {
             if !store.draftResponse.isEmpty {
-                BioSurfaceCard { Text(store.draftResponse).textSelection(.enabled) }
+                BioSurfaceCard { CoachReplyContent(text: store.draftResponse, isStreaming: true) }
             }
             thinkingIndicator.id("activity")
         } else if let thread = store.activeThread, let run = store.pendingRun(in: thread) {
@@ -15,7 +15,7 @@ extension CoachChatView {
                         .font(.caption.bold())
                         .foregroundStyle(.secondary)
                     if !run.draft.isEmpty {
-                        Text(run.draft).textSelection(.enabled)
+                        CoachReplyContent(text: run.draft, isStreaming: true)
                     } else {
                         Text("Resume where Coach paused, or keep what was saved so far.")
                             .font(.subheadline)

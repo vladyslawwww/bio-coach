@@ -20,6 +20,7 @@ struct DailyRoutineExternalCompletionTests {
         DailyRoutineEvaluator.evaluateWithoutHealthData(
             archive: DailyRoutineArchive(config: .standard, dayOverrides: overrides),
             wellness: wellness,
+            measurements: MeasurementCheckInSnapshot(),
             referenceDate: morning,
             calendar: calendar
         )

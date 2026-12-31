@@ -51,7 +51,7 @@ struct CoachPublicSearchTests {
             "creatine trials 2020-2024",
             "protein trials 2019 2024",
             "HRV 2019–2024 review",
-            "5-3-1 squat",
+            "5-3-1 squat", "40/30/30 macro split",
         ] {
             #expect(PublicSearchQuery.prepare(query, personalTerms: []) == query)
         }

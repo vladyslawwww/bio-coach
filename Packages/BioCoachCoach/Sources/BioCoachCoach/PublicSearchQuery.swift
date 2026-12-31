@@ -35,9 +35,13 @@ public enum PublicSearchQuery {
 
     /// A day, month and year together usually means a birth or appointment date.
     private static func containsFullDate(_ text: String) -> Bool {
-        text.contains(/\b\d{1,2}[.\/\-]\d{1,2}[.\/\-]\d{4}\b/)
-            || text.contains(/\b\d{4}[.\/\-]\d{1,2}[.\/\-]\d{1,2}\b/)
-            || text.contains(/\b\d{1,2}[.\/]\d{1,2}[.\/]\d{2}\b/)
+        let yearLast = text.matches(of: /\b(\d{1,2})[.\/\-](\d{1,2})[.\/\-]\d{4}\b/)
+            + text.matches(of: /\b(\d{1,2})[.\/](\d{1,2})[.\/]\d{2}\b/)
+        let yearFirst = text.matches(of: /\b\d{4}[.\/\-](\d{1,2})[.\/\-](\d{1,2})\b/)
+        return (yearLast + yearFirst).contains { match in
+            guard let first = Int(match.output.1), let second = Int(match.output.2) else { return false }
+            return 1 ... 12 ~= min(first, second) && 1 ... 31 ~= max(first, second)
+        }
     }
 
     private static func isYear(_ digits: Substring) -> Bool {

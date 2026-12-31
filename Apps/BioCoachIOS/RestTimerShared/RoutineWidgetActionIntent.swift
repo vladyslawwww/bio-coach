@@ -68,6 +68,7 @@ struct RoutineWidgetActionIntent: LiveActivityIntent {
         let evaluation = try await DailyRoutineEvaluator.evaluateWithoutHealthData(
             archive: DailyRoutineRepository.local.loadArchive(),
             wellness: WellnessRoutineRepository.local.snapshot(),
+            measurements: MeasurementCheckInRepository.local.snapshot(),
             referenceDate: date,
             calendar: .current
         )
@@ -100,6 +101,7 @@ struct RoutineWidgetActionIntent: LiveActivityIntent {
             }
         }
         for slot in finishedSlots {
+            await RoutineReminders.restoreOtherDays(slot, on: date, calendar: .current)
             RoutineReminders.clear(slot, on: date, calendar: .current)
         }
     }

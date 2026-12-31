@@ -23,7 +23,7 @@ extension BioCoachAppToolExecutor {
             else {
                 return errorOutcome(
                     tool: call.name,
-                    message: "Search a public topic in up to 120 characters without names, emails, or IDs."
+                    message: "Search a public topic in up to 120 characters without names, dates or IDs."
                 )
             }
             query = prepared

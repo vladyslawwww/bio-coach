@@ -40,6 +40,36 @@ enum RoutineReminders {
         UserDefaults.standard.set(saved, forKey: dismissedKey)
     }
 
+    /// Puts back weekdays cleared earlier, for people who finish routines from widgets without opening the
+    /// app.
+    /// Copies a pending weekday, so nothing is added while reminders are off.
+    static func restoreOtherDays(_ slot: RoutineSlot, on date: Date, calendar: Calendar) async {
+        let center = UNUserNotificationCenter.current()
+        let ids = identifiers(for: slot)
+        let pending = await center.pendingNotificationRequests().filter { ids.contains($0.identifier) }
+        guard
+            let template = pending.first,
+            let trigger = template.trigger as? UNCalendarNotificationTrigger
+        else { return }
+        let today = calendar.component(.weekday, from: date)
+        for weekday in 1 ... 7 where weekday != today {
+            let id = identifier(for: slot, weekday: weekday)
+            guard !pending.contains(where: { $0.identifier == id }) else { continue }
+            var components = trigger.dateComponents
+            components.weekday = weekday
+            do {
+                try await center.add(UNNotificationRequest(
+                    identifier: id,
+                    content: template.content,
+                    trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+                ))
+            } catch {
+                // The next foreground sync schedules every weekday again.
+                return
+            }
+        }
+    }
+
     /// Clears today's reminder for a finished slot. The next sync on another day restores it for next week.
     static func clear(_ slot: RoutineSlot, on date: Date, calendar: Calendar) {
         let id = identifier(for: slot, weekday: calendar.component(.weekday, from: date))

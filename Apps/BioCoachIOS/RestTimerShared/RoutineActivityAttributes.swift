@@ -26,7 +26,12 @@ struct EndRoutineActivityIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         for activity in Activity<RoutineActivityAttributes>.activities {
-            if let slot = activity.attributes.routineSlot {
+            // A leftover activity from an earlier day must not silence today's reminder.
+            if
+                let slot = activity.attributes.routineSlot,
+                (activity.content.staleDate ?? .distantFuture) > .now
+            {
+                await RoutineReminders.restoreOtherDays(slot, on: .now, calendar: .current)
                 RoutineReminders.dismiss(slot, on: .now, calendar: .current)
             }
             await activity.end(nil, dismissalPolicy: .immediate)

@@ -36,7 +36,7 @@ public enum ChartTakeaway {
         guard change != 0, abs(change) >= abs(start) * trendFraction else {
             return withoutTrend(readings, noun: noun, format: format)
         }
-        let movement = "\(change > 0 ? "Up" : "Down") \(format.change(abs(change)))"
+        let movement = "\(change.sign == .plus ? "Up" : "Down") \(format.change(abs(change)))"
         let from = format.value(start)
         let to = format.value(end)
         return averaged

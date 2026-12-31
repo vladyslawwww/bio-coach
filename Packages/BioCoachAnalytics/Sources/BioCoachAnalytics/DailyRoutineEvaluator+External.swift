@@ -2,14 +2,14 @@ public import BioCoachDomain
 public import Foundation
 
 public extension DailyRoutineEvaluator {
-    /// Enabled steps that logged water, caffeine or supplements complete today. Needs no health or
-    /// training data, so widgets can use it while the app is closed.
-    static func itemsCompletedByWellness(
+    /// Evaluates from saved routine and wellness files alone, so widgets can use it while the app is closed.
+    /// Steps that need health or training data stay due, so a slot reported as finished really is.
+    static func evaluateWithoutHealthData(
         archive: DailyRoutineArchive,
         wellness: WellnessRoutineSnapshot,
         referenceDate: Date,
         calendar: Calendar
-    ) -> [RoutineItem] {
+    ) -> DailyRoutineEvaluation {
         evaluate(archive: archive, input: .init(
             workouts: [],
             healthSnapshots: [],
@@ -17,6 +17,6 @@ public extension DailyRoutineEvaluator {
             measurements: MeasurementCheckInSnapshot(),
             referenceDate: referenceDate,
             calendar: calendar
-        )).items.filter { $0.status == .completedAuto }.map(\.item)
+        ))
     }
 }

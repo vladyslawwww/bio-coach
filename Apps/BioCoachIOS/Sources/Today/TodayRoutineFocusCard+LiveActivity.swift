@@ -22,6 +22,7 @@ extension TodayRoutineFocusCard {
         for activity in Activity<RoutineActivityAttributes>.activities {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
+        RoutineReminders.undoDismissal(of: selectedSlot)
         do {
             _ = try Activity<RoutineActivityAttributes>.request(
                 attributes: .init(slot: selectedSlot.title),

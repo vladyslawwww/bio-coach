@@ -10,7 +10,7 @@ public enum PublicSearchQuery {
         guard
             !query.isEmpty, query.count <= maximumLength,
             PrivacyRedactor().redact(query) == query,
-            !containsLongNumber(query)
+            !containsLongNumber(query), !containsFullDate(query)
         else { return nil }
         let words = Set(tokens(query))
         let isPersonal = personalTerms.contains { term in
@@ -31,6 +31,13 @@ public enum PublicSearchQuery {
         text.matches(of: /\d(?:[\s().\/\-\u{2010}-\u{2015}]*\d){7,}/).contains { match in
             !match.output.split { !$0.isNumber }.allSatisfy(isYear)
         }
+    }
+
+    /// A day, month and year together usually means a birth or appointment date.
+    private static func containsFullDate(_ text: String) -> Bool {
+        text.contains(/\b\d{1,2}[.\/\-]\d{1,2}[.\/\-]\d{4}\b/)
+            || text.contains(/\b\d{4}[.\/\-]\d{1,2}[.\/\-]\d{1,2}\b/)
+            || text.contains(/\b\d{1,2}[.\/]\d{1,2}[.\/]\d{2}\b/)
     }
 
     private static func isYear(_ digits: Substring) -> Bool {

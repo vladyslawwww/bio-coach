@@ -21,7 +21,9 @@ enum RoutineNotificationScheduler {
             }
         } catch { return false }
         UserDefaults.standard.set(enabled, forKey: enabledKey)
-        if !enabled {
+        if enabled {
+            slots.forEach { RoutineReminders.undoDismissal(of: $0.slot) }
+        } else {
             await clearAll()
         }
         return true
@@ -57,12 +59,18 @@ enum RoutineNotificationScheduler {
         await registerCategories()
         do {
             for request in routineRequests(
-                config: config, finishedSlots: finishedSlots, now: now, calendar: calendar
+                config: config,
+                finishedSlots: finishedSlots.union(RoutineReminders.dismissedSlots(
+                    on: now,
+                    calendar: calendar
+                )),
+                now: now,
+                calendar: calendar
             ) {
                 guard !Task.isCancelled, UserDefaults.standard.bool(forKey: enabledKey) else { return }
                 try await center.add(request)
             }
-            for slot in finishedSlots {
+            for slot in finishedSlots.union(RoutineReminders.dismissedSlots(on: now, calendar: calendar)) {
                 RoutineReminders.clear(slot, on: now, calendar: calendar)
             }
             if let request = measurementRequest(

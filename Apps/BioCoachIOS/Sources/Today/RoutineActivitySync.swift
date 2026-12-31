@@ -17,8 +17,7 @@ extension RoutineActivityAttributes.ContentState {
 enum RoutineActivitySync {
     static func update(from evaluation: DailyRoutineEvaluation, now: Date) async {
         for activity in Activity<RoutineActivityAttributes>.activities {
-            guard let slot = RoutineSlot.allCases.first(where: { $0.title == activity.attributes.slot })
-            else { continue }
+            guard let slot = activity.attributes.routineSlot else { continue }
             let state = RoutineActivityAttributes.ContentState(evaluation, slot: slot)
             let staleDate = activity.content.staleDate
             if state.remaining == 0 || (staleDate ?? .distantFuture) <= now {

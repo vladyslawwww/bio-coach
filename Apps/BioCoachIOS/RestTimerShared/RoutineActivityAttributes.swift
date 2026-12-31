@@ -1,5 +1,6 @@
 import ActivityKit
 import AppIntents
+import BioCoachDomain
 import Foundation
 
 struct RoutineActivityAttributes: ActivityAttributes {
@@ -13,6 +14,10 @@ struct RoutineActivityAttributes: ActivityAttributes {
     }
 
     let slot: String
+
+    var routineSlot: RoutineSlot? {
+        RoutineSlot.allCases.first { $0.title == slot }
+    }
 }
 
 struct EndRoutineActivityIntent: LiveActivityIntent {
@@ -21,6 +26,9 @@ struct EndRoutineActivityIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         for activity in Activity<RoutineActivityAttributes>.activities {
+            if let slot = activity.attributes.routineSlot {
+                RoutineReminders.dismiss(slot, on: .now, calendar: .current)
+            }
             await activity.end(nil, dismissalPolicy: .immediate)
         }
         return .result()

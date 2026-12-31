@@ -28,6 +28,9 @@ struct MainTabsView: View {
     @StateObject var coachStore: CoachHarnessStore
     private let planRepository: any ActivityPlanStoring
     @State var showsCoachSetup = false
+    /// False until routine data matches the disk, which widgets and Live Activities also write to.
+    @State var routineIsCurrent = false
+    @State var hasLoadedRoutine = false
     @AppStorage(RoutineNotificationScheduler.enabledKey) var routineReminders = false
     @AppStorage(RoutineNotificationScheduler.routeKey) var reminderRoute = ""
     let styleRepository: any TrainingStyleRepositoryProtocol

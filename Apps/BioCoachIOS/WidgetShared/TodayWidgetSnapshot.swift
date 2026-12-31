@@ -41,13 +41,16 @@ struct TodayWidgetSnapshot: Codable, Equatable {
         dayStart == calendar.startOfDay(for: date) ? summary : nil
     }
 
-    mutating func removeStep(_ id: String) {
-        guard let summary else { return }
+    /// Removes finished steps and reports whether that emptied today's list.
+    mutating func removeSteps(_ ids: Set<String>, on date: Date, calendar: Calendar) -> Bool {
+        guard let summary = summary(for: date, calendar: calendar) else { return false }
+        let steps = summary.steps.filter { !ids.contains($0.id) }
         self.summary = Summary(
-            steps: summary.steps.filter { $0.id != id },
+            steps: steps,
             pillarStatuses: summary.pillarStatuses,
             streakWeeks: summary.streakWeeks
         )
+        return steps.isEmpty && !summary.steps.isEmpty
     }
 
     static func load(from file: URL?) -> Self? {

@@ -6,7 +6,7 @@ extension MainTabsView {
     private func routineReminderRefresh(_ evaluation: DailyRoutineEvaluation) -> RoutineReminderRefresh {
         RoutineReminderRefresh(
             enabled: routineReminders,
-            isActive: scenePhase == .active,
+            isReady: scenePhase == .active && routineIsCurrent,
             config: dailyRoutine.archive.config,
             measurements: measurements.snapshot,
             dayID: evaluation.dayID,
@@ -16,7 +16,7 @@ extension MainTabsView {
 
     private struct RoutineReminderRefresh: Equatable {
         let enabled: Bool
-        let isActive: Bool
+        let isReady: Bool
         let config: DailyRoutineConfig
         let measurements: MeasurementCheckInSnapshot
         let dayID: String
@@ -25,20 +25,9 @@ extension MainTabsView {
 
     func withTabLifecycle(_ tabs: some View) -> some View {
         let shouldSync = scenePhase == .active && health.canRefreshAppleHealth
-        let evaluation = routineEvaluation
-        return tabs
+        return withRoutineSync(tabs)
             .task { await loadTrainingAndHealth() }
-            .task(id: evaluation) { await RoutineActivitySync.update(from: evaluation, now: health.now()) }
-            .task(id: routineReminderRefresh(evaluation)) {
-                guard scenario == nil, scenePhase == .active else { return }
-                await RoutineNotificationScheduler.sync(
-                    config: dailyRoutine.archive.config,
-                    measurements: measurements.snapshot,
-                    finishedSlots: evaluation.finishedSlots,
-                    now: health.now(),
-                    calendar: health.calendar
-                )
-            }
+            .task { await coachStore.loadSavedState() }
             .onChange(of: reminderRoute, initial: true) { _, route in
                 if !route.isEmpty {
                     selectedTab = 0
@@ -65,6 +54,37 @@ extension MainTabsView {
                     await trainingStore.loadHistory()
                     publishWidgetSnapshot()
                 }
+            }
+    }
+
+    /// Keeps reminders and the Live Activity in step with the routine, after rereading what widgets wrote.
+    private func withRoutineSync(_ tabs: some View) -> some View {
+        let evaluation = routineEvaluation
+        return tabs
+            .task(id: scenePhase) {
+                if scenePhase == .active {
+                    await refreshRoutine()
+                } else if scenePhase == .background {
+                    routineIsCurrent = false
+                }
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(for: .bioCoachRoutineChangedExternally)
+                    .receive(on: DispatchQueue.main)
+            ) { _ in Task { await refreshRoutine() } }
+            .task(id: routineIsCurrent ? evaluation : nil) {
+                guard routineIsCurrent else { return }
+                await RoutineActivitySync.update(from: evaluation, now: health.now())
+            }
+            .task(id: routineReminderRefresh(evaluation)) {
+                guard scenario == nil, scenePhase == .active, routineIsCurrent else { return }
+                await RoutineNotificationScheduler.sync(
+                    config: dailyRoutine.archive.config,
+                    measurements: measurements.snapshot,
+                    finishedSlots: evaluation.finishedSlots,
+                    now: health.now(),
+                    calendar: health.calendar
+                )
             }
     }
 

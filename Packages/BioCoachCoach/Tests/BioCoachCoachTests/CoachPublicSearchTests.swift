@@ -59,6 +59,7 @@ struct CoachPublicSearchTests {
         "", "  ", "is SÁM lee deficient in iron", "whey for person@example.org",
         "clinic 555-0100-22", "record 12345678",
         "call 555.010.0022", "(555) 010-0022", "+48 (22) 555 01 22", "call 555 010 1987",
+        "born 1987-12-31", "call 9123 2045", "call 2045 9123",
     ])
     func personalQueriesAreBlocked(query: String) {
         #expect(PublicSearchQuery.prepare(query, personalTerms: ["Sam Lee"]) == nil)

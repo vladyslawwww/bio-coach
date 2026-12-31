@@ -59,6 +59,7 @@ enum RoutineNotificationScheduler {
             for request in routineRequests(
                 config: config, finishedSlots: finishedSlots, now: now, calendar: calendar
             ) {
+                guard !Task.isCancelled, UserDefaults.standard.bool(forKey: enabledKey) else { return }
                 try await center.add(request)
             }
             for slot in finishedSlots {

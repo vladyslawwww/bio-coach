@@ -112,6 +112,8 @@ targets:
         SKIP_INSTALL: YES
     dependencies:
       - package: BioCoachWorkspace
+        product: BioCoachAnalytics
+      - package: BioCoachWorkspace
         product: BioCoachDomain
       - package: BioCoachWorkspace
         product: BioCoachPersistence

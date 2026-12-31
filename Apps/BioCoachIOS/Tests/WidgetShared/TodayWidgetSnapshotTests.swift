@@ -71,6 +71,27 @@ struct TodayWidgetSnapshotTests {
         try FileManager.default.removeItem(at: directory)
     }
 
+    @Test func removingStepsReportsWhenTodaysListIsFinished() {
+        let calendar = utcCalendar()
+        var snapshot = TodayWidgetSnapshot(date: now, calendar: calendar, hasCheckIn: true, hasWorkout: true)
+        snapshot.summary = .init(
+            steps: ["weigh", "stack", "mood"].map { .init(id: $0, title: $0) },
+            pillarStatuses: [true],
+            streakWeeks: 2
+        )
+        let tomorrow = now.addingTimeInterval(86400)
+        let removedStale = snapshot.removeSteps(["weigh", "stack", "mood"], on: tomorrow, calendar: calendar)
+        #expect(!removedStale)
+        let removedSome = snapshot.removeSteps(["weigh", "stack"], on: now, calendar: calendar)
+        #expect(!removedSome)
+        #expect(snapshot.summary?.steps.map(\.id) == ["mood"])
+        let removedLast = snapshot.removeSteps(["mood"], on: now, calendar: calendar)
+        #expect(removedLast)
+        #expect(snapshot.summary?.streakWeeks == 2)
+        let removedAgain = snapshot.removeSteps(["mood"], on: now, calendar: calendar)
+        #expect(!removedAgain)
+    }
+
     private func utcCalendar() -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt

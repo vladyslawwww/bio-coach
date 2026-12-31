@@ -80,7 +80,14 @@ struct CoachSettingsSheet: View {
 
                 coachPrivacyAndNotifications
                 CoachExaSettings(store: store)
-                CoachTrainingDefaults(store: store, focus: $focused)
+                if store.hasLoadedTrainingStyle {
+                    CoachTrainingDefaults(store: store, focus: $focused)
+                } else {
+                    Section("Training defaults") {
+                        Text("Your saved defaults could not be read. Reopen BioCoach to try again.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 CoachMemorySection(store: store)
             }
             .scrollDismissesKeyboard(.interactively)

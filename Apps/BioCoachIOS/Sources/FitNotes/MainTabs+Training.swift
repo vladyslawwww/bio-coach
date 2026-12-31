@@ -40,7 +40,17 @@ extension MainTabsView {
         await wellness.refresh()
         await measurements.refresh()
         await dailyRoutine.refresh()
+        hasLoadedRoutine = true
+        routineIsCurrent = true
         publishWidgetSnapshot()
+    }
+
+    /// Picks up steps finished from a widget or Live Activity before anything is synced back to them.
+    func refreshRoutine() async {
+        guard hasLoadedRoutine else { return }
+        await dailyRoutine.refresh()
+        await wellness.refresh()
+        routineIsCurrent = true
     }
 
     func publishWidgetSnapshot() {

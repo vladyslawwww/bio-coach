@@ -115,22 +115,18 @@ final class VoiceInputStoreTests {
 
     @Test("A cancelled start does not disturb the one that replaced it")
     func restart() async throws {
-        let gates = [Gate(), Gate()]
-        let calls = Mutex(0)
-        let store = try store { _ in
-            let call = calls.withLock { count in
-                defer { count += 1 }
-                return count
-            }
-            await gates[call].wait()
+        // Told apart by vocabulary, because the two starts can reach `prepare` in either order.
+        let gates = ["first": Gate(), "second": Gate()]
+        let store = try store { request in
+            await gates[request.vocabulary.joined()]?.wait()
         }
-        store.toggle(vocabulary: []) { _ in }
+        store.toggle(vocabulary: ["first"]) { _ in }
         let cancelled = store.work
         store.finish()
-        store.toggle(vocabulary: []) { _ in }
+        store.toggle(vocabulary: ["second"]) { _ in }
         await cancelled?.value
         #expect(store.phase == .starting)
-        gates[1].open()
+        gates["second"]?.open()
         await store.work?.value
         #expect(isRecording(store))
         #expect(recorder.starts == 1)

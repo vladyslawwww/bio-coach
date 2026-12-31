@@ -7,21 +7,21 @@ extension CaffeineSheet {
         return Section("Today's Caffeine (\(logs.count))") {
             if logs.isEmpty {
                 Text("No caffeine logged today.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
             } else {
                 ForEach(logs) { log in
                     HStack {
                         Image(systemName: log.source.systemImage)
-                            .foregroundStyle(BioColor.consistency)
+                            .foregroundStyle(BioColor.ink)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(log.milligrams) mg · \(log.displaySourceName)"
                                 + (log.servingMillilitres.map { " · \($0) mL" } ?? ""))
                                 .font(.subheadline.weight(.semibold))
                             Text(log.loggedAt.formatted(date: .omitted, time: .shortened)
                                 + (log.notes.map { " · \($0)" } ?? ""))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .font(.footnote)
+                                .foregroundStyle(BioColor.inkMuted)
                         }
                         Spacer()
                     }

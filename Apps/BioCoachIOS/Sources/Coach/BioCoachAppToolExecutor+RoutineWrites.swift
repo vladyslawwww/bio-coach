@@ -131,7 +131,7 @@ extension BioCoachAppToolExecutor {
             actionRecord: CoachToolActionRecord(
                 toolName: "start_routine_today",
                 title: "Loaded \(routine.name)",
-                detail: mvsPlan?.strategySummary ?? "Ready in Train tab",
+                detail: mvsPlan?.strategySummary ?? "Ready in Training",
                 isMutation: true
             )
         )

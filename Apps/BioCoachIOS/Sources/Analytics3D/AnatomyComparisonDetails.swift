@@ -46,7 +46,7 @@ struct AnatomyComparisonDetails: View {
                     .font(.subheadline)
             }
 
-            Text("Your comparison profile stays on this device.").font(.caption)
+            Text("Your comparison profile stays on this device.").font(.footnote)
             Button("Clear comparison profile", role: .destructive) {
                 comparisonAgeBand = ""
                 comparisonSexCohort = ""

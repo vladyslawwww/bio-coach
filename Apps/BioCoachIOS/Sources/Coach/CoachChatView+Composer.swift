@@ -6,24 +6,28 @@ import UIKit
 
 extension CoachChatView {
     var draft: String {
-        get { draftsByThread[store.activeThread?.id, default: ""] }
-        nonmutating set { draftsByThread[store.activeThread?.id] = newValue }
+        get { drafts.text[store.activeThread?.id, default: ""] }
+        nonmutating set { drafts.text[store.activeThread?.id] = newValue }
     }
 
     var stagedAttachments: [CoachChatAttachment] {
-        get { photosByThread[store.activeThread?.id, default: []] }
-        nonmutating set { photosByThread[store.activeThread?.id] = newValue }
+        get { drafts.photos[store.activeThread?.id, default: []] }
+        nonmutating set { drafts.photos[store.activeThread?.id] = newValue }
     }
 
     var composerBar: some View {
         VStack(spacing: 6) {
-            TextField("Message Coach...", text: Binding(get: { draft }, set: { draft = $0 }), axis: .vertical)
-                .textFieldStyle(.plain)
-                .lineLimit(1 ... 5)
-                .focused($composing)
-                .padding(.horizontal, 8)
-                .padding(.top, 8)
-                .accessibilityIdentifier(AccessibilityID.coachInputField)
+            TextField(
+                "Ask or change anything",
+                text: Binding(get: { draft }, set: { draft = $0 }),
+                axis: .vertical
+            )
+            .textFieldStyle(.plain)
+            .lineLimit(1 ... 5)
+            .focused($composing)
+            .padding(.horizontal, 8)
+            .padding(.top, 8)
+            .accessibilityIdentifier(AccessibilityID.coachInputField)
             HStack(spacing: 6) {
                 photoButton
                 modelMenu
@@ -55,13 +59,13 @@ extension CoachChatView {
                 .accessibilityLabel(isActiveTurnThread ? "Steer" : "Send")
                 .accessibilityIdentifier(AccessibilityID.coachSendButton)
             }
-            .font(.caption.weight(.medium))
-            .tint(BioColor.strength)
+            .font(.footnote.weight(.medium))
+            .tint(BioColor.ink)
         }
         .padding(8)
         .bioCardChrome(radius: 20)
         .overlay {
-            ContainerRelativeShape().strokeBorder(composing ? BioColor.strength : BioColor.strokeSubtle)
+            ContainerRelativeShape().strokeBorder(composing ? BioColor.ink : BioColor.strokeSubtle)
                 .allowsHitTesting(false)
         }
         .containerShape(.rect(cornerRadius: 20))
@@ -73,9 +77,9 @@ extension CoachChatView {
         let available = Self.maxAttachments - stagedAttachments.count
         return Menu {
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button("Take Photo", systemImage: "camera") { showCamera = true }
+                Button("Take photo", systemImage: "camera") { showCamera = true }
             }
-            Button("Choose Photos", systemImage: "photo.on.rectangle") { showPhotoLibrary = true }
+            Button("Choose photos", systemImage: "photo.on.rectangle") { showPhotoLibrary = true }
         } label: {
             Image(systemName: "photo.badge.plus").font(.title3).frame(width: 44, height: 44)
         }
@@ -90,9 +94,9 @@ extension CoachChatView {
             voice.toggle(vocabulary: executor.voiceVocabulary()) { text in
                 // The first chat gets its ID only once it is created, possibly while recording.
                 let threadID = threadID ?? store.activeThread?.id
-                let current = draftsByThread[threadID, default: ""]
+                let current = drafts.text[threadID, default: ""]
                 let separator = current.isEmpty || current.last?.isWhitespace == true ? "" : " "
-                draftsByThread[threadID] = current + separator + text
+                drafts.text[threadID] = current + separator + text
             }
         }
     }
@@ -101,13 +105,13 @@ extension CoachChatView {
         Menu {
             CoachModelPicker(store: store)
             Divider()
-            Button("AI Settings", systemImage: "gearshape") { showSettings = true }
+            Button("AI settings", systemImage: "gearshape") { showSettings = true }
         } label: {
             HStack(spacing: 5) {
                 Circle().fill(store.connectionState.tint).frame(width: 8, height: 8)
                 Text(store.discoveredModels.first { $0.id == store.model }?.displayName ?? store.model)
                     .lineLimit(1).truncationMode(.middle)
-                Image(systemName: "chevron.down").font(.caption2)
+                Image(systemName: "chevron.down").font(.footnote)
             }
             .padding(8).background(BioColor.surfaceSunken, in: Capsule())
         }
@@ -152,11 +156,11 @@ extension CoachChatView {
         let sentFromDraft = text == draft
         let capturedDraft = draft
         let clearDraft = {
-            if sentFromDraft, draftsByThread[threadID, default: ""] == capturedDraft {
+            if sentFromDraft, drafts.text[threadID, default: ""] == capturedDraft {
                 composing = false
-                draftsByThread[threadID] = nil
+                drafts.text[threadID] = nil
             }
-            photosByThread[threadID, default: []].removeAll { sentAttachmentIDs.contains($0.id) }
+            drafts.photos[threadID, default: []].removeAll { sentAttachmentIDs.contains($0.id) }
         }
         Task {
             guard store.activeThread?.id == threadID else { return }

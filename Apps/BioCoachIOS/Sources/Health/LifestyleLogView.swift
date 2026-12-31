@@ -31,7 +31,7 @@ struct LifestyleLogView: View {
     }
 
     var body: some View {
-        Form {
+        SpindleForm {
             Picker("Type", selection: $kind) {
                 ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
@@ -42,11 +42,12 @@ struct LifestyleLogView: View {
             Button("Save entry") { Task { await save() } }
                 .disabled(isSaving || (!amount.isEmpty && (quantityValue == nil || unit.isEmpty)))
             if let status {
-                Text(status).foregroundStyle(.secondary)
+                Text(status).foregroundStyle(BioColor.inkMuted)
             }
             LifestyleHistorySection(refreshID: savedCount)
         }
-        .navigationTitle("Lifestyle Log")
+        .navigationTitle("Alcohol or medication")
+        .navigationBarTitleDisplayMode(.inline)
         .bioKeyboardDismiss()
     }
 

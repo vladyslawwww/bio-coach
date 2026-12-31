@@ -9,7 +9,8 @@ struct CoachMemorySection: View {
     var body: some View {
         Section {
             if store.memories.isEmpty {
-                Text("Add a goal, injury or preference for Coach to remember.").foregroundStyle(.secondary)
+                Text("Add a goal, injury or preference for Coach to remember.")
+                    .foregroundStyle(BioColor.inkMuted)
             }
             ForEach(store.memories) { note in
                 Button {
@@ -17,8 +18,9 @@ struct CoachMemorySection: View {
                     presented = true
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(note.category.capitalized).font(.caption.bold()).foregroundStyle(.secondary)
-                        Text(note.content).foregroundStyle(.primary)
+                        Text(note.category.capitalized).font(.footnote.bold())
+                            .foregroundStyle(BioColor.inkMuted)
+                        Text(note.content).foregroundStyle(BioColor.ink)
                     }
                 }
                 .swipeActions {
@@ -53,7 +55,7 @@ private struct CoachMemoryEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
                 Picker("Category", selection: $category) {
                     ForEach(categories, id: \.self) { Text($0.capitalized).tag($0) }
                     if !categories.contains(category) {
@@ -63,7 +65,7 @@ private struct CoachMemoryEditor: View {
                 TextField("What should Coach remember?", text: $content, axis: .vertical)
                     .lineLimit(3 ... 8).focused($focused)
                 if let error = store.errorMessage {
-                    Text(error).foregroundStyle(.red)
+                    Text(error).foregroundStyle(BioColor.ink)
                 }
             }
             .navigationTitle(note == nil ? "Add context" : "Edit context")

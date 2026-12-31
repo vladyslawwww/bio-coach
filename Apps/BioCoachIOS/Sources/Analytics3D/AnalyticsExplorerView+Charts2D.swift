@@ -27,17 +27,17 @@ private struct MetricHistoryChart: View {
             HStack {
                 Text(metric.title).font(.headline)
                 Spacer()
-                Text(metric.direction).font(.caption.weight(.medium))
+                Text(metric.direction).font(.footnote.weight(.medium))
                     .padding(6).background(accent.opacity(0.1), in: Capsule())
             }
             if metric.samples.isEmpty {
-                Text("No readings for this period.").foregroundStyle(.secondary).frame(minHeight: 120)
+                Text("No readings for this period.").foregroundStyle(BioColor.inkMuted).frame(minHeight: 120)
             } else {
                 summary(metric)
                 chart(metric).frame(height: 225)
                 if metric.samples.contains(where: { $0.trend != nil }) {
                     Label("Smoothed weight", systemImage: "line.diagonal")
-                        .font(.caption).foregroundStyle(BioColor.longevity)
+                        .font(.footnote).foregroundStyle(BioColor.longevity)
                 }
             }
         }
@@ -49,7 +49,7 @@ private struct MetricHistoryChart: View {
                 Text(takeaway).font(.subheadline.weight(.medium))
             }
             Text(metric.averageLabel)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(BioColor.inkMuted)
         }
         .monospacedDigit()
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,7 +81,7 @@ private struct MetricHistoryChart: View {
         }
         return Chart {
             RuleMark(y: .value("Average", metric.average))
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(.secondary)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(BioColor.inkMuted)
             ForEach(metric.samples) { sample in
                 LineMark(
                     x: .value("Date", sample.date),
@@ -129,7 +129,7 @@ private struct MetricHistoryChart: View {
             )) {
                 let day = nearest.date.formatted(date: .abbreviated, time: .omitted)
                 Text("\(day) · \(metric.formatted(nearest.value))")
-                    .font(.caption.bold()).monospacedDigit()
+                    .font(.footnote.bold()).monospacedDigit()
                     .foregroundStyle(Color.primary)
                     .padding(8).background(BioColor.surfaceSunken, in: Capsule())
             }

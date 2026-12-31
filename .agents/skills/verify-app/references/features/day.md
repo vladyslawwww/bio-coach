@@ -1,0 +1,13 @@
+# Day, threads and Everything
+
+Launch with `--biocoach-scenario todayEmpty|todayPopulated|todayOffline|todayError`.
+
+1. Read the sentence, then the button under it. The button must do the thing the sentence names.
+2. Read the five pillars without tapping anything. Each has a name and a reading in words.
+3. Open **Today's list**. In it, mark an item done, skip one, then undo. Finished items stay reachable.
+4. Tap a thread. Check the sentence, chart and **How do you know?** against the same data.
+5. Open **Everything**. Search for a feature by name, then for a word that matches nothing.
+6. Open **Past days**, change month and choose a day.
+7. Repeat with the Cloth look, the largest text size, Reduce Motion and VoiceOver.
+
+Colour always comes with a name and a value.

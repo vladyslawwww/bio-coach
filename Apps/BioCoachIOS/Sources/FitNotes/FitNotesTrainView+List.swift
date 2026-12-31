@@ -3,21 +3,28 @@ import SwiftUI
 extension FitNotesTrainView {
     var exerciseListBody: some View {
         List {
-            weeklyCard
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+            Section {
+                dateSwitcher
+                if groups.isEmpty {
+                    emptyDay
+                } else {
+                    sessionProgress
+                }
+            }
+            .listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
             if hasTopBanner {
                 Section { statusBanners }
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 24, bottom: 8, trailing: 24))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
             Section {
                 ForEach(groups) { group in
                     exerciseRow(group)
-                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                        .listRowBackground(BioColor.surfaceCard)
+                        .listRowInsets(EdgeInsets(top: 10, leading: 24, bottom: 10, trailing: 24))
+                        .listRowBackground(Color.clear)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
                                 Task {
@@ -41,22 +48,27 @@ extension FitNotesTrainView {
                                     )
                                 }
                             } label: {
-                                Label("Remove Exercise", systemImage: "trash")
+                                Label("Remove exercise", systemImage: "trash")
                             }
                         }
                 }
             }
-            Section {
-                Button { showSaveRoutineAlert = true } label: {
-                    Label("Save as Routine", systemImage: "square.and.arrow.down")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(BioColor.strength)
-                }
-                .listRowBackground(Color.clear)
-            }
         }
-        .listStyle(.insetGrouped)
+        .listStyle(.plain)
         .scrollContentBackground(.hidden)
+    }
+
+    /// Working sets done and planned for one exercise. Without a plan, whatever is logged is the plan.
+    private func sets(in group: FitNotesExerciseGroup) -> (done: Int, planned: Int) {
+        (group.workingSetCount, max(1, group.targetSets ?? group.workingSetCount))
+    }
+
+    private var sessionProgress: some View {
+        SpindleSetProgress(
+            done: groups.reduce(0) { $0 + sets(in: $1).done },
+            planned: groups.reduce(0) { $0 + max(sets(in: $1).done, sets(in: $1).planned) }
+        )
+        .padding(.vertical, BioSpacing.sm)
     }
 
     private var hasTopBanner: Bool {

@@ -84,12 +84,12 @@ struct WorkoutRoutineTests {
         )
     }
 
-    @Test("Starter presets provide Upper, Lower, and 15-Min MVS templates offline")
+    @Test("Starter presets provide Upper, Lower, and 15 minutes templates offline")
     func starterPresetsAreUsableOffline() {
         let presets = WorkoutRoutine.starterPresets(now: fixedDate)
         #expect(presets.count == 3)
         #expect(presets.allSatisfy { !$0.exercises.isEmpty })
-        #expect(presets.contains { $0.name == "15-Min MVS" })
+        #expect(presets.contains { $0.name == "15 minutes" })
     }
 
     @Test("ExerciseSetLog decodes legacy JSON without warmup or note fields and computes set volume")

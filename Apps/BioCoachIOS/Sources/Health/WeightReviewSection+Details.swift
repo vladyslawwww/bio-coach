@@ -12,7 +12,7 @@ extension WeightReviewSection {
         return Group {
             if periods.isEmpty {
                 Text("Log weigh-ins or connect Apple Health to see your averages.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(BioColor.inkMuted)
             }
             averageWeightChart(periods)
         }
@@ -26,11 +26,11 @@ extension WeightReviewSection {
                     Text(period.start, format: .dateTime.month(.abbreviated).day())
                         .font(.subheadline.weight(.semibold))
                     Text(summary(period))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(BioColor.inkMuted)
                     let macros = macroSummary(period)
                     if !macros.isEmpty {
-                        Text(macros).font(.caption2).foregroundStyle(.secondary)
+                        Text(macros).font(.footnote).foregroundStyle(BioColor.inkMuted)
                     }
                 }
             }
@@ -54,7 +54,7 @@ extension WeightReviewSection {
                     if let value = period.averageWeightKg {
                         LineMark(x: .value("Period", period.start), y: .value("Avg kg", value))
                             .symbol(.circle)
-                            .foregroundStyle(BioColor.physique)
+                            .foregroundStyle(BioColor.ink)
                     }
                 }
                 .chartYScale(domain: .automatic(includesZero: false))

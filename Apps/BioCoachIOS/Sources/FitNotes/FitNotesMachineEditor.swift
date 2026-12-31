@@ -52,7 +52,7 @@ struct FitNotesMachineEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
                 Section(gymName) {
                     TextField("Machine name", text: $draft.name)
                         .accessibilityIdentifier("gym.machine.name")
@@ -72,7 +72,7 @@ struct FitNotesMachineEditor: View {
                         }
                     }
                     .onDelete { settings.remove(atOffsets: $0) }
-                    Button("Add Setting", systemImage: "plus") {
+                    Button("Add setting", systemImage: "plus") {
                         settings.append(SettingRow(name: "", value: ""))
                     }
                 }

@@ -1,14 +1,16 @@
-# Bio-Coach behavior-level feature map (regression sweep order)
+# Spindle behavior-level feature map (regression sweep order)
 
 Adapted from Lauren Tan's `poteto/verification-skill-example`. Keep each feature file behavior-level, scoped, and short enough for a UAT reviewer agent to execute without reading source code.
 
 ## Sweep order (top to bottom)
 
-1. [dashboard.md](dashboard.md): Root scores, ADHD Quick Check-In, Undo reverse state, late-bedtime correlation alert, low-energy MVS prompt, offline mode, and sync error recovery.
-2. [training.md](training.md): Full and MVS workout starts, set capture with RIR/MMC/tension, edit and undo, recovery feedback, persisted history, gym cost per visit, and keep-or-override next-session target.
+1. [day.md](day.md): Next step, five labelled pillars, today's list with undo, and Everything.
+2. [training.md](training.md): Starting from a routine or an exercise, logging, editing and undoing sets, rest timer, short sessions and other days.
+3. [coach.md](coach.md): Chat, replies with charts, pause and resume, drafts and settings.
+4. [health.md](health.md): Readings, quick logs, Apple Health, and Fitatu import.
 
 ## Conventions
 
 - Every UI feature PR must update both `specs/feature-map.json` and the matching file in this folder in the same PR.
-- Every file answers the same four questions: **What exists**, **How a user reaches it**, **How to drive it**, and **What usually lies**.
+- Every file says how to reach the feature, how to drive it and what usually lies.
 - Run `./scripts/verify-feature-map.sh` to validate zero drift and generate `.build/reports/feature-map-checklist.md`.

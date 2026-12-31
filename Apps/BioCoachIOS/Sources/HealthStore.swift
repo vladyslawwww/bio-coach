@@ -110,7 +110,7 @@ final class HealthStore {
             syncDraftFromPersistedManual()
             return true
         } catch {
-            bannerMessage = "Failed to save check-in."
+            bannerMessage = "Could not save check-in."
             return false
         }
     }
@@ -136,7 +136,7 @@ final class HealthStore {
             rebuildSnapshots()
             draft = HealthCheckInDraft()
         } catch {
-            bannerMessage = "Failed to delete check-in."
+            bannerMessage = "Could not delete check-in."
         }
     }
 
@@ -150,7 +150,7 @@ final class HealthStore {
             rebuildSnapshots()
             syncDraftFromPersistedManual()
         } catch {
-            bannerMessage = "Failed to restore check-in."
+            bannerMessage = "Could not restore check-in."
         }
     }
 
@@ -168,7 +168,7 @@ final class HealthStore {
             syncDraftFromPersistedManual()
             return true
         } catch {
-            bannerMessage = "Failed to restore check-in."
+            bannerMessage = "Could not restore check-in."
             return false
         }
     }

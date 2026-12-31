@@ -3,7 +3,7 @@ import SwiftUI
 
 extension CaffeineSheet {
     var logEntrySection: some View {
-        Section("Log Caffeine") {
+        Section("Log caffeine") {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(CaffeineSource.allCases) { source in
@@ -16,15 +16,15 @@ extension CaffeineSheet {
                         } label: {
                             VStack(spacing: 2) {
                                 Image(systemName: source.systemImage).font(.subheadline)
-                                Text(source.displayName).font(.caption2.weight(.semibold))
+                                Text(source.displayName).font(.footnote.weight(.semibold))
                                 Text(source == .v60Filter ? "200 mL" : "\(source.defaultMilligrams) mg")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                    .font(.footnote)
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
+                            .foregroundStyle(active ? BioColor.canvasPrimary : BioColor.ink)
                             .background(
-                                active ? BioColor.consistency.opacity(0.22) : BioColor.surfaceSunken,
+                                active ? BioColor.ink : BioColor.surfaceSunken,
                                 in: Capsule()
                             )
                         }
@@ -50,16 +50,16 @@ extension CaffeineSheet {
                     .frame(width: 90)
             }
 
-            DatePicker("Time Consumed", selection: $loggedAt, displayedComponents: [.date, .hourAndMinute])
+            DatePicker("When", selection: $loggedAt, displayedComponents: [.date, .hourAndMinute])
 
             TextField("Note (optional)", text: $notes)
 
             Button {
                 Task { await saveCaffeineEntry() }
             } label: {
-                Label("Log Caffeine", systemImage: "bolt.fill")
+                Text("Log caffeine")
             }
-            .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.consistency))
+            .buttonStyle(BioPrimaryButtonStyle())
             .disabled(selectedSource == .v60Filter && v60Serving == nil)
         }
     }
@@ -78,9 +78,9 @@ extension CaffeineSheet {
                 }
             }
         if let v60Serving {
-            Text("6 g per 100 mL · \(v60Serving.coffeeGrams.formatted()) g coffee · Caffeine is an estimate")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text("6 g per 100 mL, \(v60Serving.coffeeGrams.formatted()) g coffee. Caffeine is an estimate")
+                .font(.footnote)
+                .foregroundStyle(BioColor.inkMuted)
         }
     }
 

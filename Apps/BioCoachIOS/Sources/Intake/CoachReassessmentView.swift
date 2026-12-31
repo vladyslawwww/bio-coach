@@ -26,7 +26,7 @@ struct CoachReassessmentView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
                 Picker("What changed?", selection: $reason) {
                     ForEach(Change.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
@@ -46,13 +46,13 @@ struct CoachReassessmentView: View {
                     Button("Deep-dive with Coach", action: onDeepDive)
                 }
                 if let status {
-                    Text(status).foregroundStyle(.secondary)
+                    Text(status).foregroundStyle(BioColor.inkMuted)
                 }
                 if !records.isEmpty {
                     history
                 }
             }
-            .navigationTitle("Reassess Goals & Approach")
+            .navigationTitle("Reassess goals and approach")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task {
                 await goals.refresh()
@@ -72,7 +72,7 @@ struct CoachReassessmentView: View {
             ForEach(records) { record in
                 VStack(alignment: .leading) {
                     Text(record.name)
-                    Text(record.recordedAt, style: .date).font(.caption)
+                    Text(record.recordedAt, style: .date).font(.footnote)
                 }
                 .swipeActions {
                     Button("Delete", role: .destructive) { Task { await delete(record) } }

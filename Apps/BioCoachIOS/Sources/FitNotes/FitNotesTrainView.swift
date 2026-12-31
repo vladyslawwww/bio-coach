@@ -1,20 +1,15 @@
-import BioCoachAnalytics
 import BioCoachDomain
 import SwiftUI
 
-/// Minimal, FitNotes-speed training log: compact date bar, today's exercises, and zero extra clutter.
+/// Today's session: sets done, then each exercise with what was lifted.
 struct FitNotesTrainView: View {
     @ObservedObject var trainingStore: TrainingSessionStore
     @ObservedObject var fitNotes: FitNotesWorkoutStore
-    let motivation: DailyMotivationSnapshot
     let preferredMVSMinutes: Int
+    let navigator: SpindleNavigator
     let onWorkoutSaved: () -> Void
-    let onOpenAnalytics: () -> Void
-    let onOpenMilestones: () -> Void
-    let askCoach: (String) -> Void
 
     @State var showAddExercise = false
-    @State private var showGyms = false
     @State var showRoutines = false
     @State var showDatePicker = false
     @State var showSaveRoutineAlert = false
@@ -33,44 +28,26 @@ struct FitNotesTrainView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                dateSwitcher
-                if groups.isEmpty {
-                    ScrollView {
-                        weeklyCard.padding(.horizontal, BioSpacing.lg)
-                        emptyDayBody.padding(.top, BioSpacing.xl)
-                    }
-                } else {
-                    exerciseListBody
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        exerciseListBody
             .bioCanvasBackground()
-            .navigationTitle("Train")
+            .navigationTitle("Training")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Gym Profiles", systemImage: "building.2") { showGyms = true }
-                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(action: onOpenAnalytics) {
-                        Image(systemName: "cube.transparent")
+                    Button("Add exercise", systemImage: "plus") { showAddExercise = true }
+                        .accessibilityIdentifier(AccessibilityID.trainAddExerciseButton)
+                    Menu("More", systemImage: "ellipsis") {
+                        Button("Workout routines") { showRoutines = true }
+                            .accessibilityIdentifier(AccessibilityID.trainRoutinesButton)
+                        if !groups.isEmpty {
+                            Button("Save as routine") { showSaveRoutineAlert = true }
+                        }
+                        Button("Gyms") { navigator.present(.gyms) }
+                        Button("Training history") { navigator.present(.analytics(.training)) }
+                            .accessibilityIdentifier(AccessibilityID.trainAnalyticsButton)
                     }
-                    .accessibilityLabel("Open 3D Analytics")
-                    .accessibilityIdentifier(AccessibilityID.trainAnalyticsButton)
-                    Button { showRoutines = true } label: {
-                        Label("Routines", systemImage: "list.bullet.rectangle")
-                    }
-                    .accessibilityIdentifier(AccessibilityID.trainRoutinesButton)
-                    Button { showAddExercise = true } label: {
-                        Label("Add Exercise", systemImage: "plus")
-                    }
-                    .accessibilityIdentifier(AccessibilityID.trainAddExerciseButton)
+                    .accessibilityIdentifier(AccessibilityID.trainMoreMenu)
                 }
-            }
-            .sheet(isPresented: $showGyms) {
-                FitNotesGymProfilesSheet(store: trainingStore, askCoach: askCoach)
             }
             .sheet(isPresented: $showDatePicker) { datePickerSheet }
             .modifier(FitNotesSheetsModifier(
@@ -84,39 +61,29 @@ struct FitNotesTrainView: View {
                 activeExercise: $activeExercise,
                 onWorkoutSaved: onWorkoutSaved
             ))
-        }
     }
 
-    private var emptyDayBody: some View {
-        VStack(spacing: BioSpacing.md) {
-            statusBanners
-            Image(systemName: "dumbbell.fill")
-                .font(.title2.weight(.semibold))
-                .bioIconBadge(color: BioColor.strength, size: 56)
-            Text(fitNotes.isSelectedToday ? "No workout logged" : "Rest day")
-                .font(.title3.weight(.semibold))
+    var emptyDay: some View {
+        VStack(alignment: .leading, spacing: BioSpacing.md) {
+            Text(fitNotes.isSelectedToday ? "Nothing logged yet." : "No training that day.")
+                .font(SpindleType.display(.largeTitle))
                 .accessibilityIdentifier(AccessibilityID.trainEmptyState)
-            Button { showAddExercise = true } label: {
-                Label("Add Exercise", systemImage: "plus")
-            }
-            .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.strength))
-            .frame(maxWidth: 220)
-            .accessibilityIdentifier(AccessibilityID.trainEmptyAddButton)
-
-            HStack(spacing: BioSpacing.lg) {
-                Button("Start Routine") { showRoutines = true }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(BioColor.strength)
-                    .accessibilityIdentifier(AccessibilityID.trainEmptyRoutinesButton)
+            Text("Start from a saved routine, or pick one exercise.")
+                .foregroundStyle(BioColor.inkMuted)
+            Button("Start a routine") { showRoutines = true }
+                .buttonStyle(BioPrimaryButtonStyle())
+                .accessibilityIdentifier(AccessibilityID.trainEmptyRoutinesButton)
+            HStack(spacing: BioSpacing.sm) {
+                Button("Pick an exercise") { showAddExercise = true }
+                    .accessibilityIdentifier(AccessibilityID.trainEmptyAddButton)
                 if hasPreviousWorkout {
-                    Button("Copy Last") {
+                    Button("Copy last") {
                         fitNotes.copyLastWorkout(to: fitNotes.selectedDate, from: trainingStore.state.history)
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
                 }
             }
+            .buttonStyle(BioSecondaryButtonStyle())
         }
-        .padding(.horizontal, BioSpacing.lg)
+        .foregroundStyle(BioColor.ink)
     }
 }

@@ -3,29 +3,17 @@ import SwiftUI
 
 extension FitNotesRoutinesSheet {
     var timeBudgetHeader: some View {
-        BioSurfaceCard(tint: BioColor.strength) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Time in gym (MVS)")
-                        .font(.subheadline.weight(.semibold))
-                    Text(timeBudgetMinutes == nil
-                        ? "Full routine volume"
-                        : "Squeezes highest-SFR sets into \(timeBudgetMinutes ?? 30) min")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if timeBudgetMinutes != nil {
-                    Button("Full") { timeBudgetMinutes = nil }
-                        .font(.caption.weight(.semibold))
-                        .buttonStyle(.bordered)
-                        .controlSize(.mini)
-                }
-            }
+        BioSurfaceCard {
+            Text("How long do you have?").font(.body.weight(.semibold))
+            Text(timeBudgetMinutes == nil
+                ? "Routines are shown in full."
+                : "Each routine is cut to its most useful sets.")
+                .font(.subheadline)
+                .foregroundStyle(BioColor.inkMuted)
             presetButtons
             if let minutes = timeBudgetMinutes {
                 Stepper(
-                    "Gym budget: \(minutes) min",
+                    "\(minutes) minutes",
                     value: Binding(
                         get: { minutes },
                         set: { timeBudgetMinutes = $0 }
@@ -33,7 +21,7 @@ extension FitNotesRoutinesSheet {
                     in: 10 ... 120,
                     step: 5
                 )
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
             }
         }
         .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
@@ -45,7 +33,7 @@ extension FitNotesRoutinesSheet {
         return HStack(spacing: 6) {
             budgetPill(label: "Full", minutes: nil)
             ForEach(presets, id: \.self) { mins in
-                budgetPill(label: "\(mins)m", minutes: mins)
+                budgetPill(label: "\(mins)", minutes: mins)
             }
         }
     }
@@ -55,14 +43,14 @@ extension FitNotesRoutinesSheet {
         return Button(label) {
             timeBudgetMinutes = minutes
         }
-        .font(.caption.weight(.semibold))
+        .font(.footnote.weight(.semibold))
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
+        .frame(minHeight: 44)
         .background(
-            selected ? BioColor.strength.opacity(0.2) : BioColor.surfaceSunken,
+            selected ? BioColor.ink : BioColor.surfaceSunken,
             in: Capsule()
         )
-        .foregroundStyle(selected ? BioColor.strength : .secondary)
+        .foregroundStyle(selected ? BioColor.canvasPrimary : BioColor.ink)
         .buttonStyle(.plain)
     }
 }

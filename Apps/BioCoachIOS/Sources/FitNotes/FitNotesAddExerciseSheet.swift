@@ -64,7 +64,7 @@ struct FitNotesAddExerciseSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 muscleFilterStrip
-                List {
+                SpindleList {
                     Picker("Equipment", selection: $category) {
                         Text("All").tag(nil as TrainingExerciseCategory?)
                         ForEach(TrainingExerciseCategory.allCases, id: \.self) { kind in
@@ -87,7 +87,7 @@ struct FitNotesAddExerciseSheet: View {
                             } label: {
                                 Label("Create \"\(trimmedQuery)\"", systemImage: "plus.circle.fill")
                                     .font(.headline)
-                                    .foregroundStyle(BioColor.strength)
+                                    .foregroundStyle(BioColor.ink)
                             }
                         }
                     }
@@ -105,7 +105,7 @@ struct FitNotesAddExerciseSheet: View {
                                     ))
                                     dismiss()
                                 } label: {
-                                    Text(name).font(.headline).foregroundStyle(.primary)
+                                    Text(name).font(.headline).foregroundStyle(BioColor.ink)
                                 }
                             }
                         }
@@ -124,10 +124,10 @@ struct FitNotesAddExerciseSheet: View {
                                 dismiss()
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.name).font(.headline).foregroundStyle(.primary)
+                                    Text(item.name).font(.headline).foregroundStyle(BioColor.ink)
                                     Text("\(item.primaryMuscle.displayName) · \(item.equipment.displayName)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .font(.footnote)
+                                        .foregroundStyle(BioColor.inkMuted)
                                 }
                             }
                         }
@@ -136,7 +136,7 @@ struct FitNotesAddExerciseSheet: View {
                 .listStyle(.insetGrouped)
             }
             .searchable(text: $query, prompt: "Search or type new exercise")
-            .navigationTitle("Add Exercise")
+            .navigationTitle("Add exercise")
             .navigationBarTitleDisplayMode(.inline)
             .bioKeyboardDismiss()
             .toolbar {
@@ -172,7 +172,7 @@ struct FitNotesAddExerciseSheet: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(machine.exerciseName)
-                                Text(machine.name).font(.caption).foregroundStyle(.secondary)
+                                Text(machine.name).font(.footnote).foregroundStyle(BioColor.inkMuted)
                             }
                         }
                     }
@@ -183,7 +183,7 @@ struct FitNotesAddExerciseSheet: View {
             matches($0.name) && (category == nil || category == $0.exerciseCategory)
         }
         if !custom.isEmpty {
-            Section("Saved Exercises") {
+            Section("Saved exercises") {
                 ForEach(custom) { exercise in
                     Button(exercise.name) {
                         onSelect(FitNotesExerciseSelection(

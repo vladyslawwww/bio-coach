@@ -21,12 +21,12 @@ struct FitNotesExerciseHistoryTab: View {
             VStack(spacing: BioSpacing.sm) {
                 Image(systemName: "clock.arrow.circlepath")
                     .font(.largeTitle)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(BioColor.inkMuted)
                 Text("No history yet")
                     .font(.headline)
-                Text("Log your first set in Track to build history.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("Log your first set in track to build history.")
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -42,35 +42,35 @@ struct FitNotesExerciseHistoryTab: View {
     }
 
     private func historyCard(_ record: ExerciseSessionRecord) -> some View {
-        BioSurfaceCard(tint: BioColor.strength) {
+        BioSurfaceCard {
             HStack {
                 Text(record.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
                     .font(.headline)
                 Spacer()
                 Text("Vol \(record.totalVolumeKg.formatted(.number.precision(.fractionLength(0)))) kg")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(BioColor.inkMuted)
             }
             ForEach(Array(record.sets.enumerated()), id: \.element.id) { index, set in
                 HStack(spacing: BioSpacing.sm) {
                     Text(set.isWarmup ? "W" : "#\(index + 1)")
-                        .font(.caption.bold())
-                        .foregroundStyle(.secondary)
+                        .font(.footnote.bold())
+                        .foregroundStyle(BioColor.inkMuted)
                         .frame(width: 24, alignment: .leading)
                     let loadText = set.loadKg.formatted(.number.precision(.fractionLength(0 ... 2)))
                     Text("\(loadText) kg × \(set.reps)")
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .font(SpindleType.display(.subheadline))
                         .monospacedDigit()
                     if let note = set.note {
                         Text(note)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .font(.footnote)
+                            .foregroundStyle(BioColor.inkMuted)
                             .lineLimit(1)
                     }
                     Spacer()
-                    Text("1RM \(set.estimatedOneRepMaxKg.formatted(.number.precision(.fractionLength(0))))")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                    Text("Max \(Int(set.estimatedOneRepMaxKg.rounded())) kg")
+                        .font(.footnote)
+                        .foregroundStyle(BioColor.inkMuted)
                         .monospacedDigit()
                 }
             }

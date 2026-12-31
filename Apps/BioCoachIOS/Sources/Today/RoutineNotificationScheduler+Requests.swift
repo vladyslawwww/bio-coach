@@ -76,7 +76,7 @@ extension RoutineNotificationScheduler {
     ) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = title
-        content.body = "Open BioCoach when you’re ready."
+        content.body = "Open Spindle when you’re ready."
         content.categoryIdentifier = category
         return UNNotificationRequest(identifier: id, content: content, trigger: trigger)
     }

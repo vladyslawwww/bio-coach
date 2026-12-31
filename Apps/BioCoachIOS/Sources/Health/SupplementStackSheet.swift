@@ -21,7 +21,7 @@ struct SupplementStackSheet: View {
         let dueCount = stack.filter { !takenIDs.contains($0.id) }.count
 
         NavigationStack {
-            List {
+            SpindleList {
                 if !stack.isEmpty {
                     summaryRow(stack: stack, takenIDs: takenIDs, dueCount: dueCount)
                     ForEach(SupplementTimingSlot.allCases) { slot in
@@ -43,7 +43,7 @@ struct SupplementStackSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Supplement Stack")
+            .navigationTitle("Supplements")
             .navigationBarTitleDisplayMode(.inline)
             .bioKeyboardDismiss()
             .toolbar {
@@ -65,17 +65,16 @@ struct SupplementStackSheet: View {
         Section {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(takenIDs.intersection(Set(stack.map(\.id))).count) / \(stack.count) taken today")
+                    Text("\(takenIDs.intersection(Set(stack.map(\.id))).count) of \(stack.count) taken today")
                         .font(.headline)
                     Text(dueCount == 0 ? "All done for today" : "\(dueCount) still due")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(BioColor.inkMuted)
                 }
                 Spacer()
                 if dueCount > 0 {
-                    Button("Take All Due") { Task { _ = await wellness.logAllDueSupplements() } }
-                        .buttonStyle(.borderedProminent)
-                        .tint(BioColor.consistency)
+                    Button("Take all") { Task { _ = await wellness.logAllDueSupplements() } }
+                        .buttonStyle(BioSecondaryButtonStyle())
                 }
             }
         }

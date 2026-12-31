@@ -29,7 +29,7 @@ extension CoachIntakeView {
                         VStack(alignment: .leading) {
                             Text(item.title)
                             if let saved = draft.answer(for: item), !saved.isEmpty {
-                                Text(saved).foregroundStyle(.secondary)
+                                Text(saved).foregroundStyle(BioColor.inkMuted)
                             }
                         }
                     }

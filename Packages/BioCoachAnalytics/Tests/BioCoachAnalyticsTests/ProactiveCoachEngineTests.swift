@@ -204,6 +204,29 @@ struct ProactiveCoachEngineTests {
         #expect(!adjacentSignals.contains { $0.kind == .calendarConflict })
     }
 
+    @Test("A lift that gained exactly 0.1 kg over three sessions still counts as stalled")
+    func tinyGainIsStillAStall() throws {
+        // Epley estimates: 50 kg x 9 is 65.0 kg and 46.5 kg x 12 is 65.1 kg.
+        let sessions = try [(-9.0, 50.0, 9), (-5.0, 50.0, 9), (-2.0, 46.5, 12)].map { offset, load, reps in
+            try WorkoutSession(
+                startedAt: now.addingTimeInterval(offset * 86400),
+                durationMinutes: 45,
+                sets: [ExerciseSetLog(
+                    exerciseName: "Bench Press",
+                    loadKg: load,
+                    reps: reps,
+                    rir: 1,
+                    mindMuscleConnection: 4,
+                    perceivedTension: 4,
+                    muscleGroup: .chest
+                )]
+            )
+        }
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: sessions, now: now)
+        #expect(report.stalledExercises == ["Bench Press"])
+        #expect(report.progressingExercises.isEmpty)
+    }
+
     private func makeFlatBenchSessions() throws -> [WorkoutSession] {
         let flat = try ExerciseSetLog(
             exerciseName: "Bench Press",

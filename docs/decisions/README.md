@@ -27,10 +27,11 @@ Skip ADRs for routine vertical slices, UI polish, bug fixes, test additions, or 
 | [ADR-0007](ADR-0007-model-hierarchy-and-quota-routing.md) | Tiered model hierarchy, quota-aware routing, and automated fallback | Accepted |
 | [ADR-0008](ADR-0008-on-device-health-storage.md) | On-device health storage | Accepted |
 | [ADR-0009](ADR-0009-science-hypertrophy-engine.md) | Clean-room science-based hypertrophy engine and mesocycle autoregulation | Accepted |
-| [ADR-0010](ADR-0010-calm-kinetic-editorial-design-system.md) | Calm Kinetic Editorial design system and Layer 1 UI guards | Accepted |
+| [ADR-0010](ADR-0010-calm-kinetic-editorial-design-system.md) | Calm Kinetic Editorial design system and Layer 1 UI guards | Superseded by ADR-0017 |
 | [ADR-0011](ADR-0011-automated-semver-and-stable-promotion.md) | Automated Semantic Versioning and stable `main` promotion | Accepted |
 | [ADR-0012](ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md) | Faster-Than-a-Prompt UI philosophy and BYOK-only AI harness | Accepted |
 | [ADR-0013](ADR-0013-retire-mac-bridge.md) | Retire the Mac Bridge app and release artifact | Accepted |
 | [ADR-0014](ADR-0014-anatomy-deep-dive-and-sourced-comparisons.md) | Selectable 3D anatomy and sourced population comparisons | Accepted |
 | [ADR-0015](ADR-0015-openui-components-in-coach-chat.md) | Native components in Coach replies through OpenUI | Accepted |
 | [ADR-0016](ADR-0016-on-device-voice-input.md) | On-device voice input with Apple Speech and optional TinyASR packs | Accepted |
+| [ADR-0017](ADR-0017-spindle-brand-and-one-path-navigation.md) | Spindle brand, shared tokens and navigation without a tab bar | Accepted |

@@ -68,12 +68,12 @@ struct CoachStats: View {
         ) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.label).font(.subheadline).foregroundStyle(.secondary)
+                    Text(item.label).font(.subheadline).foregroundStyle(BioColor.inkMuted)
                     Text(item.value)
-                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .font(SpindleType.display(.title2))
                         .monospacedDigit()
                     if let note = item.note {
-                        Text(note).font(.footnote).foregroundStyle(.secondary)
+                        Text(note).font(.footnote).foregroundStyle(BioColor.inkMuted)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -105,11 +105,11 @@ struct CoachSteps: View {
                     Text((index + 1).formatted())
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(BioColor.inkMuted)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title).font(.subheadline.weight(.medium))
                         if let detail = item.detail {
-                            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                            Text(detail).font(.subheadline).foregroundStyle(BioColor.inkMuted)
                         }
                     }
                 }

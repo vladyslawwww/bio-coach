@@ -5,14 +5,14 @@ import SwiftUI
 extension BodyMetricsSheet {
     var photoPickerSection: some View {
         let pickerTitle = pendingPhotoData == nil ? "Attach Progress Photo" : "Change Progress Photo"
-        return Section("Progress Photo (Stored Locally Only)") {
+        return Section("Progress photo (stored locally only)") {
             PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                 Label(pickerTitle, systemImage: "camera.fill")
             }
             if isLoadingPhoto {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("Loading selected photo...").font(.caption).foregroundStyle(.secondary)
+                    Text("Loading selected photo...").font(.footnote).foregroundStyle(BioColor.inkMuted)
                 }
             }
             if let pendingPhotoData, let preview = UIImage(data: pendingPhotoData) {
@@ -23,14 +23,14 @@ extension BodyMetricsSheet {
                         .frame(width: 72, height: 90)
                         .clipShape(.rect(cornerRadius: BioRadius.chip))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Ready to save privately on device").font(.caption.weight(.semibold))
+                        Text("Ready to save privately on device").font(.footnote.weight(.semibold))
                         Button("Remove", role: .destructive) {
                             photoLoadToken += 1
                             isLoadingPhoto = false
                             self.pendingPhotoData = nil
                             selectedPhotoItem = nil
                         }
-                        .font(.caption)
+                        .font(.footnote)
                     }
                 }
             }
@@ -66,16 +66,16 @@ extension BodyMetricsSheet {
                     .fill(BioColor.surfaceSunken)
                     .frame(width: 84, height: 108)
                     .clipShape(.rect(cornerRadius: BioRadius.chip))
-                    .overlay { Image(systemName: "photo").foregroundStyle(.secondary) }
+                    .overlay { Image(systemName: "photo").foregroundStyle(BioColor.inkMuted) }
             }
             HStack(spacing: 4) {
                 Text(entry.date.formatted(.dateTime.month(.abbreviated).day()))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
                 Button {
                     Task { await measurements.deletePhoto(entry.photoID, checkInID: entry.checkInID) }
                 } label: {
-                    Image(systemName: "trash").font(.caption2).foregroundStyle(BioColor.physique)
+                    Image(systemName: "trash").font(.footnote).foregroundStyle(BioColor.ink)
                 }
                 .buttonStyle(.plain)
             }
@@ -140,7 +140,7 @@ extension BodyMetricsSheet {
             saveError = measurements.status ?? "Could not save measurements."
             return
         }
-        onSaved(photoIDs.isEmpty ? "Body metrics saved." : "Body metrics & progress photo saved.")
+        onSaved(photoIDs.isEmpty ? "Measurements saved." : "Measurements and photo saved.")
         dismiss()
     }
 }

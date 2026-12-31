@@ -3,7 +3,7 @@ import SwiftUI
 
 extension HydrationSheet {
     var beverageLogSection: some View {
-        Section("Log Other Drink") {
+        Section("Log other drink") {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(BeverageKind.allCases) { kind in
@@ -13,13 +13,14 @@ extension HydrationSheet {
                         } label: {
                             VStack(spacing: 3) {
                                 Image(systemName: kind.systemImage).font(.subheadline)
-                                Text(kind.displayName).font(.caption2.weight(.semibold))
-                                Text("\(kind.hydrationPercent)%").font(.caption2).foregroundStyle(.secondary)
+                                Text(kind.displayName).font(.footnote.weight(.semibold))
+                                Text("counts \(kind.hydrationPercent)%").font(.footnote)
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
+                            .foregroundStyle(selected ? BioColor.canvasPrimary : BioColor.ink)
                             .background(
-                                selected ? BioColor.longevity.opacity(0.2) : BioColor.surfaceSunken,
+                                selected ? BioColor.ink : BioColor.surfaceSunken,
                                 in: Capsule()
                             )
                         }
@@ -33,7 +34,7 @@ extension HydrationSheet {
                     Button("+\(ml)") {
                         Task { _ = await wellness.logBeverage(amountMillilitres: ml, kind: selectedBeverage) }
                     }
-                    .font(.caption.weight(.bold))
+                    .font(.footnote.weight(.bold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                     .background(BioColor.surfaceSunken, in: Capsule())
@@ -50,30 +51,30 @@ extension HydrationSheet {
                     Task { _ = await wellness.logBeverage(amountMillilitres: ml, kind: selectedBeverage) }
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(BioColor.longevity)
+                .foregroundStyle(BioColor.ink)
             }
         }
     }
 
     var todayLogsSection: some View {
         let logs = wellness.todayWaterLogs()
-        return Section("Today's Drinks (\(logs.count))") {
+        return Section("Today's drinks (\(logs.count))") {
             if logs.isEmpty {
                 Text("No drinks logged yet today.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
             } else {
                 ForEach(logs) { log in
                     HStack {
                         Image(systemName: log.beverageKind.systemImage)
-                            .foregroundStyle(BioColor.longevity)
+                            .foregroundStyle(BioColor.ink)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(log.amountMillilitres) mL \(log.beverageKind.displayName)")
                                 .font(.subheadline.weight(.medium))
                             let time = log.loggedAt.formatted(date: .omitted, time: .shortened)
-                            Text("\(log.effectiveHydrationMillilitres) mL net · \(time)")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                            Text("\(log.effectiveHydrationMillilitres) mL counted, \(time)")
+                                .font(.footnote)
+                                .foregroundStyle(BioColor.inkMuted)
                         }
                         Spacer()
                     }

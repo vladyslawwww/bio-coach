@@ -41,18 +41,20 @@ targets:
       - path: Vendor/CTinyASR-LICENSE.txt
       - path: Apps/BioCoachIOS/RestTimerShared
       - path: Apps/BioCoachIOS/WidgetShared
+      - path: Apps/SpindleBrand/Sources
+      - path: Apps/SpindleBrand/Resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: BioCoach
+        INFOPLIST_KEY_CFBundleDisplayName: Spindle
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Take photos to attach to a Coach message."
-        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "BioCoach reads selected calendars to find free activity windows."
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: "BioCoach turns your speech into Coach messages on this device. Audio is not saved or sent."
-        INFOPLIST_KEY_NSHealthShareUsageDescription: "BioCoach reads Apple Health data to update your health and training history. You can also allow Coach to read more types which may be shared with your configured AI provider during coaching."
-        INFOPLIST_KEY_NSHealthClinicalHealthRecordsShareUsageDescription: "BioCoach reads selected clinical records so Coach can discuss records using your configured AI provider."
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "BioCoach saves workouts, body measurements, water, and caffeine you log to Apple Health."
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Spindle reads selected calendars to find free activity windows."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Spindle turns your speech into Coach messages on this device. Audio is not saved or sent."
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "Spindle reads Apple Health data to update your health and training history. You can also allow Coach to read more types which may be shared with your configured AI provider during coaching."
+        INFOPLIST_KEY_NSHealthClinicalHealthRecordsShareUsageDescription: "Spindle reads selected clinical records so Coach can discuss records using your configured AI provider."
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Spindle saves workouts, body measurements, water, and caffeine you log to Apple Health."
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
     info:
@@ -60,6 +62,7 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [FamiljenGrotesk-Bold.ttf]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -108,11 +111,14 @@ targets:
       - path: Apps/BioCoachIOS/RestWidget/Sources
       - path: Apps/BioCoachIOS/RestTimerShared
       - path: Apps/BioCoachIOS/WidgetShared
+      - path: Apps/SpindleBrand/Sources
+      - path: Apps/SpindleBrand/Resources
     info:
       path: Apps/BioCoachIOS/RestWidget/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [FamiljenGrotesk-Bold.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
@@ -137,16 +143,25 @@ targets:
     scheme: {}
     sources:
       - path: Apps/BioCoachWatch/Sources
+      - path: Apps/BioCoachWatch/Resources
+      - path: Apps/SpindleBrand/Sources
+      - path: Apps/SpindleBrand/Resources
+    info:
+      path: Apps/BioCoachWatch/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [FamiljenGrotesk-Bold.ttf]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios.watchkitapp
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: BioCoach Watch
+        INFOPLIST_KEY_CFBundleDisplayName: Spindle
         INFOPLIST_KEY_WKApplication: YES
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: dev.biocoach.ios
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
-        INFOPLIST_KEY_NSHealthShareUsageDescription: "BioCoach Watch reads heart rate, active energy, and steps during workouts."
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "BioCoach Watch records your strength sessions to Apple Health."
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "Spindle on Apple Watch reads heart rate, active energy, and steps during workouts."
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Spindle on Apple Watch records your strength sessions to Apple Health."
     dependencies:
       - package: BioCoachWorkspace
         product: BioCoachDomain

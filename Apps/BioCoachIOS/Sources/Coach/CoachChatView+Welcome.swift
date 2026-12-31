@@ -4,61 +4,48 @@ import SwiftUI
 extension CoachChatView {
     var emptyCoachBody: some View {
         ScrollView {
-            VStack(spacing: BioSpacing.md) {
-                Spacer(minLength: 28)
-                Image(systemName: "sparkles")
-                    .font(.title2.weight(.semibold))
-                    .bioIconBadge(color: BioColor.readiness, size: 56)
-                Text("Ask Coach anything")
-                    .font(.title3.weight(.semibold))
+            VStack(alignment: .leading, spacing: BioSpacing.md) {
+                SpindleMark.logo
+                    .frame(width: 72, height: 72)
+                    .accessibilityHidden(true)
+                Text("Ask or change anything")
+                    .font(SpindleType.display(.largeTitle))
                     .accessibilityIdentifier(AccessibilityID.coachEmptyTitle)
                 Text(
-                    "Ask about a workout, share a photo, or plan your week."
+                    "Coach can read, explain and edit anything you logged. You can undo its changes."
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, BioSpacing.lg)
+                .foregroundStyle(BioColor.inkMuted)
 
                 if let signal = store.proactiveSignals.first {
                     proactiveBanner(signal)
                 }
 
-                if !store.hasAPIKey {
-                    Button { showSettings = true } label: {
-                        Label("Add API Key", systemImage: "key.fill")
-                    }
-                    .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.strength))
-                    .frame(maxWidth: 210)
-                    .accessibilityIdentifier(AccessibilityID.coachAddKeyButton)
-                }
-
                 if store.hasAPIKey {
                     starterPromptList
+                } else {
+                    Button("Add your API key") { showSettings = true }
+                        .buttonStyle(BioPrimaryButtonStyle())
+                        .accessibilityIdentifier(AccessibilityID.coachAddKeyButton)
                 }
             }
-            .padding(BioSpacing.md)
+            .foregroundStyle(BioColor.ink)
+            .padding(BioSpacing.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private var starterPromptList: some View {
-        VStack(spacing: BioSpacing.xs) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(starterPrompts, id: \.self) { prompt in
                 Button { sendMessage(prompt) } label: {
-                    HStack {
-                        Text(prompt).font(.subheadline).foregroundStyle(.primary)
-                        Spacer()
-                        Image(systemName: "arrow.up.right")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(BioColor.surfaceCard, in: .rect(cornerRadius: 14))
+                    Text(prompt)
+                        .underline()
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.top, BioSpacing.xs)
     }
 }

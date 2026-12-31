@@ -12,7 +12,7 @@ struct NutritionGoalsView: View {
     @State private var saving = false
 
     var body: some View {
-        Form {
+        SpindleForm {
             Section("Daily goals") {
                 BioDecimalInputRow(label: "Calories (kcal)", placeholder: "2400", text: $calories)
                 BioDecimalInputRow(label: "Protein (g)", placeholder: "160", text: $protein)
@@ -23,17 +23,17 @@ struct NutritionGoalsView: View {
                 Section("Today's weekly plan") {
                     Text("\(active.caloriesKcal) kcal · \(active.proteinGrams.formatted()) g protein")
                     Text("The weekly plan supplies calorie and protein targets until it ends.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(BioColor.inkMuted)
                 }
             }
             if saveFailed {
                 Text("Enter positive calories and protein, and valid optional carb and fat goals.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(BioColor.inkMuted)
             }
             Button("Save goals") { Task { await save() } }
                 .disabled(saving)
         }
-        .navigationTitle("Nutrition Goals")
+        .navigationTitle("Nutrition goals")
         .bioKeyboardDismiss()
         .onAppear {
             let goals = health.baseNutritionTarget

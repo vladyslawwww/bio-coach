@@ -32,16 +32,16 @@ xcodebuild -runFirstLaunch
 
 Open an experimental tag under [GitHub Releases](https://github.com/vladyslawwww/bio-coach/releases). Download the archive and `SHA256SUMS` from the same release. Run `shasum -a 256 -c SHA256SUMS` after downloading both archives.
 
-- **Simulator on Apple silicon:** Extract `BioCoachIOS-simulator-arm64.zip`. Boot an iPhone Simulator, then drag `BioCoachIOS.app` onto it and open BioCoach. To try the embedded Watch app, pair a Watch simulator with that iPhone.
+- **Simulator on Apple silicon:** Extract `BioCoachIOS-simulator-arm64.zip`. Boot an iPhone Simulator, then drag `BioCoachIOS.app` onto it and open Spindle. To try the embedded Watch app, pair a Watch simulator with that iPhone.
 - **Physical iPhone:** Check out the exact experimental tag and run `./scripts/gen-xcode.sh`. In Xcode, sign in with your Apple Developer account. Choose your development team and automatic signing for BioCoachIOS and its embedded Watch app and widget. Provision HealthKit, Background Delivery, and Clinical Health Records on the iPhone app ID and the `group.dev.biocoach.ios` App Group on the iPhone app and widget IDs. Connect and trust the iPhone, enable Developer Mode, select it in the BioCoachIOS scheme, and press Run. Use a paired Watch for companion testing. See [Apple's physical device signing instructions](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
 To rebuild the archives, run `./scripts/build-experimental.sh` from the tagged source. It also builds and verifies the unsigned arm64 iPhone app. The iPhone installation step uses your team's provisioning profile.
 
 ### Apple Health and progress photos
 
-Open **Health Settings** and choose **Connect / Sync Apple Health**. Bio-Coach refreshes when iOS delivers a HealthKit change and when the app returns to the foreground. iOS controls when background changes arrive.
+Open **Everything → Settings** and choose **Connect / Sync Apple Health**. Spindle refreshes when iOS delivers a HealthKit change and when the app returns to the foreground. iOS controls when background changes arrive.
 
-Edit calories and macros in **Health → Settings → Nutrition Goals**. BioCoach Setup is available from Today and Health Settings. The Coach clipboard menu opens the survey and setup. Add your preferred name, age, work, diet, lifestyle, and any illnesses or conditions you want Coach to consider. You can clear saved answers individually.
+Edit calories and macros in **Everything → Settings → Nutrition goals**. Setup is in **Everything** and in Settings. Add your preferred name, age, work, diet, lifestyle, and any illnesses or conditions you want Coach to consider. You can clear saved answers individually.
 
 Use **Log Alcohol or Medication** in Health Settings for a dated entry. Swipe a recent entry to delete it. Add a brand and ingredients per serving when configuring supplements. Coach can read the labels and intake records.
 
@@ -51,7 +51,7 @@ Enable **Routine & measurement reminders** in Today's schedule. You can start a 
 
 Configure Exa or Gemini Google Search in Coach's AI Settings. Turn on **Allow public web research** there to let Coach search without asking each time. Coach shows each query it sent and which services received it. The app blocks queries that contain your full saved name, an email address, or a long number.
 
-Choose **Write Bio-Coach logs to Apple Health** in Health Settings to sync supported workouts, body measurements, water, and caffeine after granting iOS access. Bio-Coach tracks its own exported records so corrections and deletions can sync too.
+Choose **Write Spindle logs to Apple Health** in Settings to sync supported workouts, body measurements, water, and caffeine after granting iOS access. Spindle tracks its own exported records so corrections and deletions can sync too.
 
 Health Settings also offers separate iOS access for detailed Apple Health data, clinical records, and medications. In **Coach → AI Settings**, enable the categories you want your configured provider to receive, including detailed Apple Health records and saved progress photos.
 

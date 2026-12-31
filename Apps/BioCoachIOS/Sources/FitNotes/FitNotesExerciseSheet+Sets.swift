@@ -1,174 +1,162 @@
 import BioCoachAnalytics
-import BioCoachDomain
 import SwiftUI
 
 extension FitNotesExerciseSheet {
+    private var workingSets: Int {
+        todayEntries.count { !$0.loggedSet.isWarmup }
+    }
+
+    private var plannedSets: Int {
+        max(workingSets, exerciseGroup?.targetSets ?? 3)
+    }
+
+    var setProgress: some View {
+        SpindleSetProgress(done: workingSets, planned: plannedSets)
+    }
+
     func lastSessionStrip(_ prior: ExerciseSessionRecord) -> some View {
-        BioSurfaceCard(tint: BioColor.longevity) {
-            HStack {
-                Label(
-                    "Last · \(prior.date.formatted(.dateTime.month(.abbreviated).day()))",
-                    systemImage: "clock.arrow.circlepath"
-                )
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                Spacer()
-                Text("Tap set to fill")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
+        VStack(alignment: .leading, spacing: BioSpacing.sm) {
+            Text("Last time, \(prior.date.formatted(.dateTime.month(.abbreviated).day()))")
+                .font(SpindleType.display(.title3))
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: BioSpacing.sm) {
                     ForEach(prior.sets) { set in
-                        Button {
+                        Button("\(formatKg(set.loadKg)) × \(set.reps)") {
                             loadKg = set.loadKg
                             reps = set.reps
                             rir = set.rir
                             isWarmup = set.isWarmup
-                        } label: {
-                            Text("\(formatKg(set.loadKg)) × \(set.reps)")
-                                .font(.system(.caption, design: .rounded, weight: .semibold))
-                                .monospacedDigit()
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(BioColor.surfaceSunken, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .monospacedDigit()
+                        .accessibilityHint("Fills in this weight and reps")
                     }
                 }
             }
+            .buttonStyle(BioSecondaryButtonStyle())
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     var inputCard: some View {
-        BioSurfaceCard(tint: BioColor.strength) {
-            weightAdjusterRow
-            repsAdjusterRow
+        VStack(spacing: BioSpacing.md) {
+            weightRow
+            repsRow
             optionalControlsRow
+            Button(saveTitle) { Task { await saveOrUpdateSet() } }
+                .buttonStyle(BioPrimaryButtonStyle())
+                .accessibilityIdentifier(AccessibilityID.exerciseSaveSet)
+            if editingEntry != nil {
+                Button("Cancel edit") { editingEntry = nil }.buttonStyle(BioSecondaryButtonStyle())
+            }
             trainingEquipmentControls
-            TextField("Optional note (e.g. pause rep, belt)", text: $note)
-                .font(.subheadline)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(BioColor.surfaceSunken, in: Capsule())
+            TextField("Note, such as pause reps or belt", text: $note)
+                .padding(12)
+                .bioCardChrome(radius: BioRadius.chip, sunken: true)
+        }
+        .foregroundStyle(BioColor.ink)
+    }
 
-            HStack(spacing: BioSpacing.sm) {
-                Button {
-                    Task { await saveOrUpdateSet() }
-                } label: {
-                    Label(
-                        editingEntry == nil ? "Save Set" : "Update Set",
-                        systemImage: "checkmark.circle.fill"
-                    )
-                }
-                .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.strength))
+    private var saveTitle: String {
+        if editingEntry != nil {
+            return "Update set"
+        }
+        return isWarmup ? "Log warm-up" : "Log set \(workingSets + 1)"
+    }
 
-                if editingEntry != nil {
-                    Button("Cancel") { editingEntry = nil }
-                        .buttonStyle(BioSecondaryButtonStyle(accent: BioColor.physique))
-                        .frame(width: 96)
+    private var weightRow: some View {
+        adjuster(
+            less: { loadKg = max(0, loadKg - loadStepKg) },
+            more: { loadKg = min(500, loadKg + loadStepKg) },
+            name: "Weight",
+            value: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    TextField("0", value: $loadKg, format: .number.precision(.fractionLength(0 ... 2)))
+                        .keyboardType(.decimalPad)
+                        .font(SpindleType.hero)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize()
+                        .accessibilityLabel("Weight in kilograms")
+                    Button("kg") { showPlates = true }
+                        .font(SpindleType.display(.title2))
+                        .underline()
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel("Plates for this weight")
                 }
             }
-        }
+        )
     }
 
-    private var weightAdjusterRow: some View {
-        HStack(spacing: BioSpacing.sm) {
-            Text("Weight (kg)")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-            Spacer()
-            stepCircleButton(systemImage: "minus") { loadKg = max(0, loadKg - loadStepKg) }
-            TextField("0", value: $loadKg, format: .number.precision(.fractionLength(0 ... 2)))
-                .keyboardType(.decimalPad)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .monospacedDigit()
-                .multilineTextAlignment(.center)
-                .frame(width: 72)
-                .padding(.vertical, 6)
-                .background(BioColor.surfaceSunken, in: Capsule())
-            stepCircleButton(systemImage: "plus") { loadKg = min(500, loadKg + loadStepKg) }
-            Button { showPlates = true } label: {
-                Image(systemName: "circle.grid.cross")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(width: 36, height: 36)
-                    .background(BioColor.surfaceSunken, in: Circle())
+    private var repsRow: some View {
+        adjuster(
+            less: { reps = max(1, reps - 1) },
+            more: { reps = min(100, reps + 1) },
+            name: "Reps",
+            value: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    TextField("10", value: $reps, format: .number)
+                        .keyboardType(.numberPad)
+                        .font(SpindleType.hero)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize()
+                        .accessibilityLabel("Reps")
+                    Text("reps").font(SpindleType.display(.title2)).accessibilityHidden(true)
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Plate Calculator")
+        )
+    }
+
+    private func adjuster(
+        less: @escaping () -> Void,
+        more: @escaping () -> Void,
+        name: String,
+        @ViewBuilder value: () -> some View
+    ) -> some View {
+        HStack {
+            stepButton("minus", label: "\(name) down", action: less)
+            Spacer(minLength: 0)
+            // Already the largest text on screen, so it stops growing before it pushes the buttons off.
+            value().lineLimit(1).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            Spacer(minLength: 0)
+            stepButton("plus", label: "\(name) up", action: more)
         }
     }
 
-    private var repsAdjusterRow: some View {
-        HStack(spacing: BioSpacing.sm) {
-            Text("Reps")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-            Spacer()
-            stepCircleButton(systemImage: "minus") { reps = max(1, reps - 1) }
-            TextField("10", value: $reps, format: .number)
-                .keyboardType(.numberPad)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .monospacedDigit()
-                .multilineTextAlignment(.center)
-                .frame(width: 72)
-                .padding(.vertical, 6)
-                .background(BioColor.surfaceSunken, in: Capsule())
-            stepCircleButton(systemImage: "plus") { reps = min(100, reps + 1) }
-            Color.clear.frame(width: 36, height: 36)
-        }
-    }
-
-    private func stepCircleButton(systemImage: String, action: @escaping () -> Void) -> some View {
+    private func stepButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.headline.bold())
-                .frame(width: 44, height: 44)
-                .background(BioColor.surfaceSunken, in: Circle())
+            Image(systemName: symbol)
+                .font(.title2.weight(.semibold))
+                .frame(width: 60, height: 60)
+                .overlay { Circle().strokeBorder(BioColor.strokeSubtle, lineWidth: 1.5) }
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
+        .accessibilityLabel(label)
     }
 
     private var optionalControlsRow: some View {
-        HStack(spacing: BioSpacing.xs) {
-            Menu {
-                ForEach(0 ... 5, id: \.self) { value in
-                    Button("RIR \(value)") { rir = value }
-                }
-            } label: {
-                Text("RIR \(rir)")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(BioColor.surfaceSunken, in: Capsule())
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: BioSpacing.sm) { optionalControls }
+            VStack(spacing: BioSpacing.sm) { optionalControls }
+        }
+    }
 
-            Button { isWarmup.toggle() } label: {
-                Text("Warmup")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(
-                        isWarmup ? BioColor.consistency.opacity(0.22) : BioColor.surfaceSunken,
-                        in: Capsule()
-                    )
-                    .foregroundStyle(isWarmup ? BioColor.consistency : .secondary)
-            }
-            .buttonStyle(.plain)
-
-            Spacer()
-
-            Menu {
-                ForEach([60, 90, 120, 180], id: \.self) { sec in
-                    Button("Rest \(sec)s") { restSeconds = sec }
-                }
-            } label: {
-                Label("\(restSeconds)s", systemImage: "timer")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(BioColor.surfaceSunken, in: Capsule())
+    @ViewBuilder
+    private var optionalControls: some View {
+        Menu("\(rir) in reserve") {
+            Picker("Reps in reserve", selection: $rir) {
+                ForEach(0 ... 5, id: \.self) { Text("\($0) in reserve").tag($0) }
             }
         }
+        .buttonStyle(BioSecondaryButtonStyle())
+        Button("Warm-up") { isWarmup.toggle() }
+            .buttonStyle(BioSecondaryButtonStyle(isSelected: isWarmup))
+            .accessibilityAddTraits(isWarmup ? .isSelected : [])
+        Menu("Rest \(restSeconds) s") {
+            Picker("Rest", selection: $restSeconds) {
+                ForEach([60, 90, 120, 180], id: \.self) { Text("\($0) seconds").tag($0) }
+            }
+        }
+        .buttonStyle(BioSecondaryButtonStyle())
     }
 }

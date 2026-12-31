@@ -45,10 +45,10 @@ private struct CoachTrendPlot: View {
                     }
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(BioColor.inkMuted)
             Chart {
                 if let selected {
-                    RuleMark(x: .value("Selected date", selected.date)).foregroundStyle(.secondary)
+                    RuleMark(x: .value("Selected date", selected.date)).foregroundStyle(BioColor.inkMuted)
                 }
                 ForEach(Array(readings.enumerated()), id: \.offset) { _, reading in
                     LineMark(x: .value("Date", reading.date), y: .value(title, reading.value))
@@ -178,7 +178,7 @@ struct CoachComponentNotice: View {
     var body: some View {
         Label("Part of this reply could not be shown.", systemImage: "exclamationmark.circle")
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(BioColor.inkMuted)
     }
 }
 

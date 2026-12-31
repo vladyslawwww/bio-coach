@@ -343,7 +343,7 @@ extension DailyMotivationSnapshotTests {
             goals: ProgressGoals()
         )
         #expect(snapshot.metric(id: "activeEnergy")?.band == .steady)
-        #expect(snapshot.metric(id: "steps")?.deltaText == "+0% vs 7D")
+        #expect(snapshot.metric(id: "steps")?.deltaText == "no change")
         #expect(snapshot.metric(id: "caffeine")?.deltaText == "Within cap")
         #expect(snapshot.metric(id: "caffeine")?.isPositiveTrend == true)
     }

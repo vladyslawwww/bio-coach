@@ -3,13 +3,13 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg">
-  <img alt="Bio-Coach" src="docs/assets/hero-dark.svg" width="100%">
+  <img alt="Spindle" src="docs/assets/hero-dark.svg" width="100%">
 </picture>
 
 <br />
 
-**One native Apple control plane for hypertrophy training, daily recovery, nutrition sync, and calm AI coaching.**
-Built local-first in Swift 6 for busy, ADHD, and AuDHD brains with zero cloud lock-in and zero third-party Swift dependencies.
+**One turn at a time.** Spindle is a native iPhone and Apple Watch app for training, food, sleep and recovery. It shows the day and one next step.
+Built local-first in Swift 6 for busy, ADHD and AuDHD brains. The repository and its modules keep the working name Bio-Coach.
 
 <br />
 
@@ -44,8 +44,8 @@ Built local-first in Swift 6 for busy, ADHD, and AuDHD brains with zero cloud lo
       Build 4-to-8-week mesocycles with RIR wave progression and deloads, track weekly direct and fractional sets against MV-to-MRV landmarks, pick from a 50+ movement SFR catalog, log drop/rest-pause/myo-rep sets, compute barbell plates and warm-up ramps offline, and adapt volume from post-session biofeedback.
     </td>
     <td width="50%" valign="top">
-      <h3>AuDHD-first craft &amp; Sensory Safe Mode</h3>
-      Calm Kinetic Editorial design across Light, Dark, and High Contrast themes with 2-tap set logging (load, reps, RIR, MMC, tension), 15-minute Minimum Viable Sessions to stop shame-spiral streak breaks, progressive disclosure sheets, and a Sensory Safe Mode toggle that disables springs and haptics.
+      <h3>One path, one next step</h3>
+      Open the app to a sentence, a button and five labelled threads, one per pillar. Everything else is a tap or a search away. Log a set in two taps, take a 15-minute session on a low day, and turn on Calm mode to stop motion and haptics. No streaks and no blame. See the <a href="docs/design/spindle.md">design guide</a>.
     </td>
   </tr>
   <tr>
@@ -55,7 +55,7 @@ Built local-first in Swift 6 for busy, ADHD, and AuDHD brains with zero cloud lo
     </td>
     <td width="50%" valign="top">
       <h3>BYOK AI chat harness with app tool calling</h3>
-      Training, health logs and 3D awards work offline. Progress &amp; Awards shows your current and best streaks. A missed day or training week leaves your streak intact. With an OpenAI, Anthropic or Gemini key in Keychain, Coach can compare your logs, calculate changes, save routines with exercise cues and schedule sessions. Approve individual searches of Europe PMC or Wikipedia and YouTube metadata checks before attaching media links.
+      Training and health logs work offline. Days logged counts what you did and never resets. With an OpenAI, Anthropic or Gemini key in Keychain, Coach can compare your logs, calculate changes, save routines with exercise cues and schedule sessions. Approve individual searches of Europe PMC or Wikipedia and YouTube metadata checks before attaching media links.
       <br><br>
       Ask for a check-in to schedule one local reminder. Enable proactive check-ins for a read-only review using your API key when you next open Coach after the reminder.
     </td>
@@ -164,7 +164,7 @@ Contributors can point **OpenCode**, **Codex**, **Antigravity**, **Claude Code**
 - **Start here:** [docs/README.md](docs/README.md) &middot; [docs/getting-started.md](docs/getting-started.md) &middot; [SCOPE.md](SCOPE.md) &middot; [GLOSSARY.md](GLOSSARY.md)
 - **Architecture &amp; ADRs:** [docs/architecture/generated-map.md](docs/architecture/generated-map.md) &middot; [docs/architecture/00-overview.md](docs/architecture/00-overview.md) &middot; [docs/decisions/README.md](docs/decisions/README.md)
 - **Quality &amp; GitOps:** [docs/trust-pyramid.md](docs/trust-pyramid.md) &middot; [docs/testing-guide.md](docs/testing-guide.md) &middot; [docs/gitops-workflow.md](docs/gitops-workflow.md) &middot; [docs/automation-queues.md](docs/automation-queues.md)
-- **Design &amp; Harnesses:** [docs/design/audhd-ux-and-apple-hig.md](docs/design/audhd-ux-and-apple-hig.md) &middot; [docs/harness-compatibility.md](docs/harness-compatibility.md) &middot; [docs/app-verification.md](docs/app-verification.md)
+- **Design &amp; Harnesses:** [docs/design/spindle.md](docs/design/spindle.md) &middot; [docs/design/audhd-ux-and-apple-hig.md](docs/design/audhd-ux-and-apple-hig.md) &middot; [docs/harness-compatibility.md](docs/harness-compatibility.md) &middot; [docs/app-verification.md](docs/app-verification.md)
 
 ## License
 

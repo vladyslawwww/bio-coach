@@ -55,6 +55,20 @@ let strictConcurrencySettings: [SwiftSetting] = [
             path: "Apps/BioCoachIOS/Tests/VoiceInput",
             swiftSettings: strictConcurrencySettings
         ),
+
+        // MARK: - Spindle brand drawing, shared by the app, widget and Watch
+
+        .target(
+            name: "SpindleBrand",
+            path: "Apps/SpindleBrand/Sources",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "SpindleBrandTests",
+            dependencies: ["SpindleBrand"],
+            path: "Apps/SpindleBrand/Tests",
+            swiftSettings: strictConcurrencySettings
+        ),
     ]
     let macOSProducts: [Product] = [.library(name: "BioCoachVoice", targets: ["BioCoachVoice"])]
 #else

@@ -14,7 +14,7 @@ struct CompetitionReferenceDisclosure: View {
     var body: some View {
         DisclosureGroup("Exercise comparisons", isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: BioSpacing.sm) {
-                Text("OpenPowerlifting · Public results").font(.headline)
+                Text("OpenPowerlifting · public results").font(.headline)
                 Button(reference == nil ? "Find a competition result" : "Change result") {
                     showResults = true
                 }

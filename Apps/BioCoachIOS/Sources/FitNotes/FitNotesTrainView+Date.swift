@@ -24,10 +24,10 @@ extension FitNotesTrainView {
             HStack(spacing: 4) {
                 Text(dateHeading)
                     .font(.headline)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(BioColor.ink)
                 Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.secondary)
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(BioColor.inkMuted)
             }
         }
         .accessibilityIdentifier(AccessibilityID.trainDatePicker)
@@ -41,7 +41,7 @@ extension FitNotesTrainView {
                     .padding()
                 Spacer()
             }
-            .navigationTitle("Select Date")
+            .navigationTitle("Select date")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

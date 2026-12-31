@@ -23,12 +23,12 @@ extension SupplementStackSheet {
         let existingNames = Set(wellness.snapshot.allSupplements.map { $0.name.lowercased() })
         let available = Self.defaultPresets.filter { !existingNames.contains($0.name.lowercased()) }
         if !available.isEmpty {
-            Section("Quick Add to Stack") {
+            Section("Quick add to stack") {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(available) { preset in
                             Button("+ \(preset.name) \(preset.amount)\(preset.unit)") { addPreset(preset) }
-                                .font(.caption.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
                                 .background(BioColor.surfaceSunken, in: Capsule())
@@ -41,7 +41,7 @@ extension SupplementStackSheet {
     }
 
     var customAddSection: some View {
-        Section("Add Custom Supplement") {
+        Section("Add custom supplement") {
             TextField("Name (e.g. Multivitamin)", text: $newName)
             TextField("Brand (optional)", text: $newBrand)
             TextField(
@@ -58,9 +58,9 @@ extension SupplementStackSheet {
                 ForEach(SupplementTimingSlot.allCases) { slot in Text(slot.displayName).tag(slot) }
             }
             TextField("Notes (optional)", text: $newNotes)
-            Button("Save to Stack") { saveCustom() }
+            Button("Save to stack") { saveCustom() }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(BioColor.consistency)
+                .foregroundStyle(BioColor.ink)
                 .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }

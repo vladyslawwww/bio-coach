@@ -15,9 +15,9 @@ struct LifestyleHistorySection: View {
                 Button("Undo delete", systemImage: "arrow.uturn.backward") { Task { await restore() } }
             }
             if let error {
-                Text(error).foregroundStyle(.secondary)
+                Text(error).foregroundStyle(BioColor.inkMuted)
             } else if entries.isEmpty {
-                Text("Nothing logged yet.").foregroundStyle(.secondary)
+                Text("Nothing logged yet.").foregroundStyle(BioColor.inkMuted)
             }
             ForEach(entries.prefix(30)) { entry in
                 row(entry).swipeActions {
@@ -37,8 +37,8 @@ struct LifestyleHistorySection: View {
                 }
                 Text(entry.recordedAt, format: .dateTime.day().month().hour().minute())
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.footnote)
+            .foregroundStyle(BioColor.inkMuted)
         }
         .accessibilityElement(children: .combine)
     }

@@ -21,9 +21,9 @@ struct FitNotesRoutineEditorSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
                 Section("Routine name") {
-                    TextField("e.g. Push Day, Full Body", text: $name)
+                    TextField("e.g. Push day, full body", text: $name)
                         .textInputAutocapitalization(.words)
                 }
                 Section("Exercises (\(exercises.count))") {
@@ -33,7 +33,7 @@ struct FitNotesRoutineEditorSheet: View {
                     .onDelete { exercises.remove(atOffsets: $0) }
                     .onMove { exercises.move(fromOffsets: $0, toOffset: $1) }
                     Button { showCatalogPicker = true } label: {
-                        Label("Add from Exercise Catalog", systemImage: "plus.circle.fill")
+                        Label("Add from exercise catalog", systemImage: "plus.circle.fill")
                     }
                     HStack {
                         TextField("Or add custom exercise", text: $customName)

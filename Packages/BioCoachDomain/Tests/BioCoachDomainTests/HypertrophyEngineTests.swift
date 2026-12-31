@@ -39,7 +39,7 @@ struct HypertrophyEngineTests {
         #expect(mvs.slots[0].priority == 1)
         #expect(mvs.slots[1].priority == 1)
         #expect(mvs.slots[2].priority == 2)
-        #expect(mvs.title.contains("15-min MVS"))
+        #expect(mvs.title.contains("15 min"))
     }
 
     @Test("FAC-6: Full-week MVS compression protects single-frequency muscles below MV")

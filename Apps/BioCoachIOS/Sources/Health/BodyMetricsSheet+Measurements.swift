@@ -8,7 +8,7 @@ extension BodyMetricsSheet {
         let weightTrend = HistoricalAnalytics3DEngine.computeWeightTrend(
             readings: measurements.snapshot.dailyWeighIns(through: health.now(), calendar: health.calendar)
         ).last
-        return Section("Body Composition") {
+        return Section("Body composition") {
             metricRow("Weight", value: weightTrend?.scaleWeightKg, unit: "kg")
             metricRow("BMI", value: bmi?.primaryValue, unit: "")
             let bodyFat = measurements.snapshot.selectedTrend(for: .bodyFatPercent).last
@@ -44,7 +44,7 @@ extension BodyMetricsSheet {
     }
 
     var tapeEstimateControls: some View {
-        DisclosureGroup("Estimate Body Fat From Tape") {
+        DisclosureGroup("Estimate body fat from tape") {
             Picker("Formula", selection: $tapeMethod) {
                 Text("Choose formula").tag(nil as BodyFatTapeMethod?)
                 Text("Navy men").tag(Optional(BodyFatTapeMethod.navyMen))
@@ -54,8 +54,8 @@ extension BodyMetricsSheet {
                 Text(tapeMethod == .navyMen
                     ? "Use neck and abdomen at the navel. Saved height fills in if the height field is blank."
                     : "Use neck, natural waist and hips at the widest point. Saved height can fill in.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Button("Use Tape Estimate") { applyTapeEstimate(tapeMethod) }
+                    .font(.footnote).foregroundStyle(BioColor.inkMuted)
+                Button("Use tape estimate") { applyTapeEstimate(tapeMethod) }
             }
         }
     }

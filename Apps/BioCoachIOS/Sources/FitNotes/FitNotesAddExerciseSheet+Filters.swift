@@ -22,10 +22,10 @@ extension FitNotesAddExerciseSheet {
             selectedMuscle = muscle
         } label: {
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(active ? BioColor.strength : BioColor.surfaceCard, in: Capsule())
+                .background(active ? BioColor.ink : BioColor.surfaceCard, in: Capsule())
                 .foregroundStyle(active ? activeText : Color.primary)
         }
         .buttonStyle(.plain)

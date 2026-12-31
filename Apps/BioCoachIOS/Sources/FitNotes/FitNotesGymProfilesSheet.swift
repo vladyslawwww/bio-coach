@@ -16,7 +16,7 @@ struct FitNotesGymProfilesSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SpindleList {
                 removalNotice
                 ForEach(preferences.venues) { gym in
                     FitNotesGymSection(
@@ -26,11 +26,11 @@ struct FitNotesGymProfilesSheet: View {
                         perform: { action in perform(action, on: gym) }
                     )
                 }
-                Button("Add Gym", systemImage: "plus") {
+                Button("Add gym", systemImage: "plus") {
                     editedGym = TrainingVenueProfile(id: UUID().uuidString, name: "")
                 }
             }
-            .navigationTitle("Gym Profiles")
+            .navigationTitle("Gym profiles")
             .toolbar { Button("Done") { dismiss() } }
             .sheet(item: $editedGym) { gym in
                 FitNotesGymEditor(gym: gym) { await saveGym($0) }
@@ -44,7 +44,7 @@ struct FitNotesGymProfilesSheet: View {
     @ViewBuilder
     private var removalNotice: some View {
         if let notice {
-            Text(notice).foregroundStyle(.secondary)
+            Text(notice).foregroundStyle(BioColor.inkMuted)
         }
         if let removal {
             Button("Undo", systemImage: "arrow.uturn.backward") {

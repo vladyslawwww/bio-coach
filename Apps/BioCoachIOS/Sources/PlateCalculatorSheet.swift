@@ -18,12 +18,12 @@ struct PlateCalculatorSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
                 barSection
                 platesSection
                 warmupSection
             }
-            .navigationTitle("Plate Calculator")
+            .navigationTitle("Plate calculator")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", action: onDone)
@@ -39,8 +39,8 @@ struct PlateCalculatorSheet: View {
                     .font(.headline)
             }
             Picker("Barbell", selection: $barWeightKg) {
-                Text("20 kg Olympic").tag(20.0)
-                Text("15 kg Women's").tag(15.0)
+                Text("20 kg olympic").tag(20.0)
+                Text("15 kg women's").tag(15.0)
             }
             .pickerStyle(.segmented)
         }
@@ -50,7 +50,7 @@ struct PlateCalculatorSheet: View {
         Section("Load per side") {
             if loadout.platesPerSide.isEmpty {
                 Text("Empty bar (\(barWeightKg, specifier: "%.0f") kg).")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(BioColor.inkMuted)
             } else {
                 ForEach(loadout.platesPerSide, id: \.weightKg) { plate in
                     LabeledContent("\(plate.weightKg, specifier: "%.2g") kg plate") {
@@ -61,8 +61,8 @@ struct PlateCalculatorSheet: View {
             }
             if loadout.remainderKg > 0 {
                 Text(remainderText)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.ink)
             }
         }
     }
@@ -77,7 +77,7 @@ struct PlateCalculatorSheet: View {
         Section("Low-fatigue warm-up ramp") {
             if warmupSets.isEmpty {
                 Text("Working load is at bar weight. Perform 1 light groove set.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(BioColor.inkMuted)
             } else {
                 ForEach(warmupSets, id: \.percentOfWorkingLoad) { set in
                     LabeledContent("\(set.percentOfWorkingLoad)%") {

@@ -6,7 +6,7 @@ extension HealthStore {
         do {
             sourceConnections = try await sourceConnectionStore.loadState()
         } catch {
-            bannerMessage = "Couldn't load health source connections. Using current settings."
+            bannerMessage = "Could not load your health connections. Nothing changed."
         }
     }
 
@@ -20,7 +20,7 @@ extension HealthStore {
             sourceConnections = try await sourceConnectionStore.setDisconnected(source, true)
         } catch {
             sourceConnections = previous
-            bannerMessage = "Couldn't update \(source.displayName) connection. Records are unchanged."
+            bannerMessage = "Could not change the \(source.displayName) connection. Your records are safe."
             return false
         }
         rebuildSnapshots()
@@ -38,7 +38,7 @@ extension HealthStore {
         do {
             sourceConnections = try await sourceConnectionStore.setDisconnected(source, false)
         } catch {
-            bannerMessage = "Couldn't update \(source.displayName) connection. Records are unchanged."
+            bannerMessage = "Could not change the \(source.displayName) connection. Your records are safe."
             throw error
         }
         if source == .appleHealth, requestPermissions {

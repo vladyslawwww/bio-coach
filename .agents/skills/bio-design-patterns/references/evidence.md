@@ -16,7 +16,8 @@ Reviewed December 2026. Labels: **Guideline** (Apple), **Study** (published rese
 | Standard navigation bars, animations that play once, no nested cards | Observed | [Happy](https://github.com/slopus/happy) |
 | Approvals must survive backgrounding | Observed | [Hermes Conduit](https://github.com/kaishi00/hermes-conduit) |
 | An active workout stays visible across the app | Observed | [Iron](https://github.com/karimknaebel/Iron) |
-| Four layers, five-second and two-tap limits, one filled button, one signature per screen | Judgement | Owner goals plus ADR-0010 and ADR-0012 |
+| Four layers, five-second and two-tap limits, one filled button, one signature per screen | Judgement | Owner goals plus ADR-0012 and ADR-0017 |
+| Labelled threads instead of one large symbol; readability beats brand | Owner decision after seeing both | ADR-0017 |
 
 Iron is GPL and IceCubesApp is AGPL. Learn from their behaviour; never copy their code.
 

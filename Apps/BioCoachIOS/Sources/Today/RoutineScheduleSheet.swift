@@ -22,11 +22,11 @@ struct RoutineScheduleSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
                 if let errorNotice {
                     Text(errorNotice)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(BioColor.inkMuted)
                 }
                 windowsSection
                 cadenceSection
@@ -35,7 +35,7 @@ struct RoutineScheduleSheet: View {
                 remindersSection
                 resetSection
             }
-            .navigationTitle("Daily Routine")
+            .navigationTitle("Daily list")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -43,7 +43,7 @@ struct RoutineScheduleSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", action: saveAndDismiss)
-                        .accessibilityIdentifier(AccessibilityID.todayRoutineSettingsDone)
+                        .accessibilityIdentifier(AccessibilityID.routineSettingsDone)
                 }
             }
             .onAppear(perform: loadFromStore)
@@ -67,7 +67,7 @@ struct RoutineScheduleSheet: View {
     }
 
     private var cadenceSection: some View {
-        Section("Cadence & gym MVS budget") {
+        Section("Rhythm") {
             Picker("Body measurements", selection: $measurementCadenceDays) {
                 Text("Weekly (7 days)").tag(7)
                 Text("Every 2 weeks (14 days)").tag(14)
@@ -75,7 +75,7 @@ struct RoutineScheduleSheet: View {
                 Text("Monthly (30 days)").tag(30)
             }
             Stepper(
-                "Default MVS time: \(preferredMVSMinutes) min",
+                "Short session: \(preferredMVSMinutes) min",
                 value: $preferredMVSMinutes,
                 in: 10 ... 120,
                 step: 5
@@ -126,12 +126,12 @@ struct RoutineScheduleSheet: View {
 
     private var remindersSection: some View {
         Section("Reminders") {
-            Toggle("Routine & measurement reminders", isOn: Binding(
+            Toggle("Routine and measurement reminders", isOn: Binding(
                 get: { notificationsEnabled },
                 set: { enabled in
                     Task {
                         if await RoutineNotificationScheduler.setEnabled(enabled) == false {
-                            errorNotice = "Allow BioCoach notifications in iOS Settings."
+                            errorNotice = "Allow Spindle notifications in iOS Settings."
                         }
                     }
                 }

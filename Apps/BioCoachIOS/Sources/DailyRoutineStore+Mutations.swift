@@ -20,7 +20,7 @@ extension DailyRoutineStore {
             itemID: itemID,
             dayID: dayID,
             to: .skipped,
-            successMessage: "Skipped for today — zero shame.",
+            successMessage: "Skipped for today.",
             failureMessage: "Could not skip routine item."
         )
     }

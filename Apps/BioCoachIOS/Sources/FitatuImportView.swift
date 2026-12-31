@@ -32,7 +32,7 @@ struct FitatuImportView: View {
     }
 
     var body: some View {
-        Form {
+        SpindleForm {
             sourceSection
             errorSection
             statusSection
@@ -59,12 +59,12 @@ struct FitatuImportView: View {
                     + "before importing. Works offline and stays local."
             )
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(BioColor.inkMuted)
 
             Button("Choose Fitatu CSV") {
                 isPickerPresented = true
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(BioPrimaryButtonStyle())
             .disabled(controller.isImporting)
 
             selectedFileRow
@@ -83,7 +83,7 @@ struct FitatuImportView: View {
         if let errorMessage = controller.errorMessage {
             Section("Import issue") {
                 Text(errorMessage)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(BioColor.ink)
             }
         }
     }
@@ -93,7 +93,7 @@ struct FitatuImportView: View {
         if let statusMessage = controller.statusMessage {
             Section("Status") {
                 Text(statusMessage)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(BioColor.inkMuted)
                 undoButton
             }
         }

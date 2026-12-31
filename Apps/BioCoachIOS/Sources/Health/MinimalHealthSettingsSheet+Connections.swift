@@ -12,7 +12,7 @@ extension MinimalHealthSettingsSheet {
                 health.sourceConnections.shouldFetchAppleHealth
             }
         } catch {
-            health.bannerMessage = "Apple Health sync unavailable."
+            health.bannerMessage = "Could not connect to Apple Health."
         }
     }
 
@@ -26,7 +26,7 @@ extension MinimalHealthSettingsSheet {
             try await source.requestWriteAuthorization()
             writesLocalRecords = true
         } catch {
-            health.bannerMessage = "Could not enable Apple Health writeback."
+            health.bannerMessage = "Could not turn on saving to Apple Health."
         }
     }
 

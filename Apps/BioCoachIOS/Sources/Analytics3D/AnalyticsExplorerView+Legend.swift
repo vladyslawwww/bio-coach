@@ -22,7 +22,7 @@ extension AnalyticsExplorerView {
                                     Image(systemName: "xmark")
                                 }
                             }
-                            .font(.caption.weight(.medium))
+                            .font(.footnote.weight(.medium))
                             .padding(9)
                             .background(active ? color.opacity(0.18) : BioColor.surfaceSunken, in: Capsule())
                         }
@@ -38,17 +38,17 @@ extension AnalyticsExplorerView {
         let count = dynamicTypeSize.isAccessibilitySize ? 1 : (report.kpis.count > 3 ? 2 : 3)
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: count)) {
             ForEach(report.kpis) { kpi in
-                let accent = Bio3DSceneBuilder.color(for: kpi.pillarTag)
-                BioSurfaceCard(tint: accent, padding: BioSpacing.sm) {
+                BioSurfaceCard(padding: BioSpacing.sm) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(kpi.title).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(kpi.title).font(.footnote.weight(.semibold)).foregroundStyle(BioColor.inkMuted)
                             .lineLimit(2, reservesSpace: true)
                         Text(kpi.value)
-                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .font(SpindleType.display(.headline))
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
-                        Text(kpi.subtitle ?? " ").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        Text(kpi.subtitle ?? " ").font(.footnote).foregroundStyle(BioColor.inkMuted)
+                            .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }

@@ -17,7 +17,7 @@ struct VoiceSettingsSection: View {
             case .tinyASR: packsLink
             }
         } header: {
-            Text("Voice Input")
+            Text("Voice input")
         } footer: {
             Text(footer)
         }

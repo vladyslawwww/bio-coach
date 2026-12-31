@@ -7,10 +7,9 @@ extension FitNotesTrainView {
         if trainingStore.state.mode == .offline || trainingStore.state.mode == .error {
             BioStatusBanner(
                 message: trainingStore.state.mode == .offline
-                    ? "Offline mode. Workouts stay saved on device."
-                    : "History sync paused. Workouts stay saved on device.",
-                systemImage: trainingStore.state.mode == .offline ? "wifi.slash" : "exclamationmark.triangle",
-                accent: trainingStore.state.mode == .offline ? BioColor.longevity : BioColor.physique
+                    ? "You are offline. Workouts still save on this iPhone."
+                    : "Past workouts did not load. New ones still save on this iPhone.",
+                systemImage: trainingStore.state.mode == .offline ? "wifi.slash" : "exclamationmark.triangle"
             )
             .accessibilityIdentifier(AccessibilityID.trainStatusBanner)
         }
@@ -18,18 +17,15 @@ extension FitNotesTrainView {
             restPill
         }
         if let notice = fitNotes.statusNotice {
-            Button { fitNotes.statusNotice = nil } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "trophy.fill").foregroundStyle(BioColor.consistency)
-                    Text(notice).font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                    Spacer()
-                    Image(systemName: "xmark").font(.caption2).foregroundStyle(.tertiary)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(BioColor.surfaceCard, in: Capsule())
+            HStack {
+                Text(notice).font(.callout)
+                Spacer()
+                Button("Dismiss", systemImage: "xmark") { fitNotes.statusNotice = nil }
+                    .labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderless)
+            .foregroundStyle(BioColor.ink)
         }
     }
 
@@ -37,21 +33,22 @@ extension FitNotesTrainView {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let remaining = Int(ceil(fitNotes.restTimer?.remaining(at: context.date) ?? 0))
             HStack(spacing: BioSpacing.sm) {
-                Image(systemName: "timer").foregroundStyle(BioColor.longevity)
-                Text(remaining > 0 ? formatTime(remaining) : "Done")
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                    .monospacedDigit()
-                Spacer()
-                Button("-15s") { fitNotes.adjustRestTimer(by: -15) }.font(.caption.bold())
-                Button("+15s") { fitNotes.adjustRestTimer(by: 15) }.font(.caption.bold())
-                Button { fitNotes.skipRestTimer() } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(remaining > 0 ? formatTime(remaining) : "Ready")
+                        .font(SpindleType.display(.title))
+                        .monospacedDigit()
+                    Text(remaining > 0 ? "Rest" : "Rest is over").font(.subheadline)
+                        .foregroundStyle(BioColor.inkMuted)
                 }
+                .accessibilityElement(children: .combine)
+                Spacer()
+                Button("-15 s") { fitNotes.adjustRestTimer(by: -15) }.accessibilityLabel("15 seconds less")
+                Button("+15 s") { fitNotes.adjustRestTimer(by: 15) }.accessibilityLabel("15 seconds more")
+                Button("Skip") { fitNotes.skipRestTimer() }.accessibilityLabel("Skip rest")
             }
-            .buttonStyle(.borderless)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(BioColor.surfaceCard, in: Capsule())
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(RestButtonStyle())
+            .foregroundStyle(BioColor.ink)
         }
     }
 
@@ -68,12 +65,12 @@ extension FitNotesTrainView {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(group.exerciseName)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
+                        .font(SpindleType.display(.title3))
+                        .foregroundStyle(BioColor.ink)
                     Spacer()
                     Text(rowMeta(group))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.subheadline)
+                        .foregroundStyle(BioColor.inkMuted)
                 }
                 if !group.entries.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -94,16 +91,14 @@ extension FitNotesTrainView {
     private func setPill(_ entry: FitNotesLoggedEntry) -> some View {
         HStack(spacing: 4) {
             if entry.loggedSet.isWarmup {
-                Text("W").font(.caption2.bold()).foregroundStyle(.secondary)
+                Text("W").font(.footnote.bold()).foregroundStyle(BioColor.inkMuted)
             }
             let load = entry.loggedSet.loadKg.formatted(.number.precision(.fractionLength(0 ... 2)))
             Text("\(load) × \(entry.loggedSet.reps)")
-                .font(.system(.caption, design: .rounded, weight: .semibold))
+                .font(.subheadline)
                 .monospacedDigit()
             if !entry.prBadges.isEmpty {
-                Text("PR")
-                    .font(.caption2.bold())
-                    .foregroundStyle(BioColor.consistency)
+                Text("Best").font(.footnote.bold())
             }
         }
         .padding(.horizontal, 8)
@@ -113,12 +108,23 @@ extension FitNotesTrainView {
 
     private func rowMeta(_ group: FitNotesExerciseGroup) -> String {
         if group.entries.isEmpty {
-            return group.targetSets.map { "0/\($0) sets" } ?? "Tap to log"
+            return group.targetSets.map { "0 of \($0) sets" } ?? "Tap to log"
         }
         return "\(group.workingSetCount) set\(group.workingSetCount == 1 ? "" : "s")"
     }
 
     private func formatTime(_ seconds: Int) -> String {
         String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+private struct RestButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .overlay { Capsule().strokeBorder(BioColor.strokeSubtle, lineWidth: 1.5) }
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

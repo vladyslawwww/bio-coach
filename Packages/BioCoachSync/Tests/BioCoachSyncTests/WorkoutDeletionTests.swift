@@ -5,7 +5,7 @@ import Testing
 
 @Suite("HealthKit workout deletion")
 struct WorkoutDeletionTests {
-    @Test("AC-1: removes only the exact Bio-Coach-owned workout and preserves unrelated records")
+    @Test("AC-1: removes only the exact Spindle-owned workout and preserves unrelated records")
     func removesOwnedWorkoutOnly() async throws {
         let ownedID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000050"))
         let unrelatedID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000051"))

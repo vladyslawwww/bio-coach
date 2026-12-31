@@ -1,16 +1,16 @@
 # AuDHD / ADHD psychology and Apple HIG design guide
 
-Bio-Coach is built specifically for someone with **ADHD and AuDHD**: a mind that struggles with starting, finishing, and falling back to unhealthy high-dopamine stimulation, yet also has the hyperfocus drive to engineer an entire system for their own health.
+Spindle is built specifically for someone with **ADHD and AuDHD**: a mind that struggles with starting, finishing, and falling back to unhealthy high-dopamine stimulation, yet also has the hyperfocus drive to engineer an entire system for their own health.
 
-This page holds the principles. The `bio-design-patterns` skill in `.agents/skills/` turns them into screen recipes, flows, the visual signature and a sourced evidence table. `design-review` checks the result.
+This page holds the principles. [spindle.md](spindle.md) holds the brand: colour, type, symbol, words and navigation. The `bio-design-patterns` skill in `.agents/skills/` turns them into screen recipes, flows, the visual signature and a sourced evidence table. `design-review` checks the result.
 
 ## 1. AuDHD / ADHD psychology principles (mandatory for every UI flow)
 
 1. **Zero-shame re-entry (beat abandonment):**
    - Never reset a streak to 0 with red failure badges after missed days. One broken streak triggers all-or-nothing abandonment.
-   - After missed days, greet calmly ("Welcome back. Pick one 2-minute win or a 15-minute Minimum Viable Session").
+   - After missed days, greet calmly ("Welcome back. Pick one 2-minute win or a 15-minute short session").
 2. **Replace unhealthy dopamine with calm, immediate reward:**
-   - Every logged set, check-in, or walk triggers subtle Apple `sensoryFeedback` haptics, smooth SwiftUI Gauge/Ring motion, and an immediate concrete metric update (such as Gym ROI cost-per-visit dropping in real time).
+   - Every logged set, check-in, or walk triggers subtle Apple `sensoryFeedback` haptics, one thread that fills once, and an immediate concrete metric update (such as Gym ROI cost-per-visit dropping in real time).
    - Never use manipulative slot-machine popups, loud confetti, or guilt notifications.
 3. **Eliminate decision fatigue and sensory overload (<= 2 taps default):**
    - Every screen presents **one clear primary action** and calm visual hierarchy.
@@ -19,20 +19,20 @@ This page holds the principles. The `bio-design-patterns` skill in `.agents/skil
    - Default layer: 2-tap capture and single-action coaching brief.
    - Progressive disclosure ("Inspect data" / "Why this score?"): reveals exact scoring weights, correlation sample sizes, HealthKit/Fitatu sync provenance, and raw daily tables for hyperfocus deep dives.
 5. **Time blindness and gym-floor friction:**
-   - Use Live Activities on the Lock Screen / Dynamic Island for rest timers and quick RIR logging so the phone stays out of social apps between gym sets.
+   - Use Live Activities on the Lock Screen / Dynamic Island for rest timers and quick set logging so the phone stays out of social apps between gym sets.
    - On Apple Watch, use Digital Crown for load/RIR and large tap targets for MMC and tension so sets log in under 3 seconds.
 
 ## 2. Apple Human Interface Guidelines (native components first)
 
 Always use standard Apple SwiftUI and platform components rather than custom web-style chrome:
 
-- **Navigation:** `NavigationStack`, iOS 18 adaptive `TabView`, `.searchable`, standard `.sheet` / `.inspector` / `.confirmationDialog` presentations.
+- **Navigation:** One `NavigationStack` without a tab bar, `.searchable`, standard `.sheet` / `.inspector` / `.confirmationDialog` presentations.
 - **Lists & Forms:** Inset grouped `List` and `Form` with standard `Section` headers/footers and swipe actions (for Undo / Delete reverse states).
 - **Data visualization:** Native **Swift Charts** (`Chart`, `BarMark`, `LineMark`, `RuleMark`) and SwiftUI `Gauge` / `ProgressView`.
-- **Typography & Iconography:** Dynamic Type text styles (`.largeTitle`, `.title3`, `.headline`, `.body`, `.callout`, `.caption`), `@ScaledMetric` for custom spacing, and **SF Symbols** with semantic rendering.
-- **Color & Accessibility:** Semantic system colors (`.primary`, `.secondary`, `.tint`, `.background`, `Color(.systemGroupedBackground)`), automatic Light/Dark Mode, High Contrast, Reduce Motion (`@Environment(\.accessibilityReduceMotion)`), and VoiceOver labels plus `.accessibilityIdentifier` on every interactive element.
+- **Typography & Iconography:** Dynamic Type text styles (`.title3`, `.headline`, `.body`, `.callout`, `.footnote`), `@ScaledMetric` for custom spacing, and **SF Symbols** with semantic rendering.
+- **Color & Accessibility:** `BioColor` tokens from `SpindleTokens.xcassets`, automatic Light/Dark Mode, High Contrast, Reduce Motion (`@Environment(\.accessibilityReduceMotion)`), and VoiceOver labels plus `.accessibilityIdentifier` on every interactive element.
 - **System surfaces:** `ActivityKit` (Live Activities), `WidgetKit` (Home/Lock Screen widgets), and `AppIntents` (Siri/Shortcuts 1-tap logging).
-- **Mechanical guard:** `.swiftlint.yml` bans raw hardcoded `Color(red: ...)` in `Apps/` so semantic Apple system colors remain the default.
+- **Mechanical guard:** `.swiftlint.yml` bans raw hardcoded `Color(red: ...)` in `Apps/` so colour comes from the shared tokens.
 
 ## 3. Rules agents get wrong most often
 

@@ -16,7 +16,7 @@ struct FitNotesGymSection: View {
     var body: some View {
         Section(gym.name) {
             if !gym.equipment.isEmpty {
-                Text(gym.equipment.joined(separator: ", ")).foregroundStyle(.secondary)
+                Text(gym.equipment.joined(separator: ", ")).foregroundStyle(BioColor.inkMuted)
             }
             ForEach(gym.machines ?? []) { machine in
                 Button {
@@ -31,28 +31,28 @@ struct FitNotesGymSection: View {
                 }
             }
             if isCurrent {
-                Label("Current Gym", systemImage: "checkmark.circle")
+                Label("Current gym", systemImage: "checkmark.circle")
             } else {
-                Button("Use This Gym") { perform(.makeCurrent) }
+                Button("Use this gym") { perform(.makeCurrent) }
             }
-            Button("Add Machine", systemImage: "plus") {
+            Button("Add machine", systemImage: "plus") {
                 editMachine(FitNotesMachineEdit(newMachineAt: gym))
             }
             .accessibilityIdentifier("gym.machine.add")
-            Button("Add Machines with Coach", systemImage: "camera") { perform(.askCoach) }
-            Button("Edit Gym") { perform(.edit) }
-            Button("Remove Gym", role: .destructive) { perform(.remove) }
+            Button("Add machines with Coach", systemImage: "camera") { perform(.askCoach) }
+            Button("Edit gym") { perform(.edit) }
+            Button("Remove gym", role: .destructive) { perform(.remove) }
         }
     }
 
     private func label(for machine: GymMachineProfile) -> some View {
         VStack(alignment: .leading) {
             Text(machine.name)
-            Text(machine.exerciseName).font(.caption).foregroundStyle(.secondary)
+            Text(machine.exerciseName).font(.footnote).foregroundStyle(BioColor.inkMuted)
             if let settings = machine.settings, !settings.isEmpty {
                 Text(settings.keys.sorted().map { "\($0) \(settings[$0, default: ""])" }
                     .joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(BioColor.inkMuted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

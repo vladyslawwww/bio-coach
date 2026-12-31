@@ -17,7 +17,7 @@ struct HydrationSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SpindleList {
                 progressSection
                 if showGoalEditor {
                     goalConfigSection
@@ -26,12 +26,12 @@ struct HydrationSheet: View {
                 todayLogsSection
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Hydration")
+            .navigationTitle("Water")
             .navigationBarTitleDisplayMode(.inline)
             .bioKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(showGoalEditor ? "Hide Goal" : "Bottle Goal") {
+                    Button(showGoalEditor ? "Hide goal" : "Goal") {
                         showGoalEditor.toggle()
                     }
                     .font(.subheadline.weight(.medium))
@@ -51,40 +51,43 @@ struct HydrationSheet: View {
         let effective = wellness.todayEffectiveWaterMl()
         let goal = wellness.todayWaterGoalMl
         let ratio = min(Double(effective) / Double(max(goal, 1)), 1.0)
-        let bottlesDone = wellness.todayBottlesCompleted()
+        let bottles = wellness.todayBottlesCompleted()
+            .formatted(.number.precision(.fractionLength(0 ... 1)))
 
         return Section {
             VStack(alignment: .leading, spacing: BioSpacing.sm) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(String(format: "%.1f / %d bottles", bottlesDone, wellness.todayBottleGoal))
-                            .font(.system(.title2, design: .rounded, weight: .bold))
-                            .monospacedDigit()
-                        Text("\(effective) / \(goal) mL net · \(wellness.todayBottleSizeMl) mL bottle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text(
+                            "\(bottles) of \(wellness.todayBottleGoal) bottles"
+                        )
+                        .font(SpindleType.display(.title2))
+                        .monospacedDigit()
+                        Text("\(effective) of \(goal) mL")
+                            .font(.footnote)
+                            .foregroundStyle(BioColor.inkMuted)
                     }
                     Spacer()
                     Text("\(Int((ratio * 100).rounded()))%")
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .foregroundStyle(BioColor.longevity)
+                        .font(SpindleType.display(.headline))
+                        .foregroundStyle(BioColor.ink)
                 }
                 ProgressView(value: ratio)
-                    .tint(BioColor.longevity)
+                    .tint(BioColor.ink)
                 Button {
                     Task { _ = await wellness.logOneBottle() }
                 } label: {
-                    Label("Log +1 Bottle (\(wellness.todayBottleSizeMl) mL)", systemImage: "drop.fill")
+                    Text("Log one bottle, \(wellness.todayBottleSizeMl) mL")
                 }
-                .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.longevity))
+                .buttonStyle(BioPrimaryButtonStyle())
             }
             .padding(.vertical, 4)
         }
     }
 
     private var goalConfigSection: some View {
-        Section("My Bottle & Daily Goal") {
-            Picker("Bottle Size", selection: $bottleSizeMl) {
+        Section("My bottle and daily goal") {
+            Picker("Bottle size", selection: $bottleSizeMl) {
                 ForEach(bottlePresets, id: \.self) { size in
                     Text("\(size) mL").tag(size)
                 }
@@ -92,29 +95,29 @@ struct HydrationSheet: View {
             .pickerStyle(.segmented)
 
             Stepper(
-                "Daily Goal: \(dailyBottles) bottle\(dailyBottles == 1 ? "" : "s")",
+                "Daily goal: \(dailyBottles) bottle\(dailyBottles == 1 ? "" : "s")",
                 value: $dailyBottles,
                 in: 1 ... 10
             )
 
             HStack {
                 Text("Target alongside other fluids")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
                 Spacer()
                 Text("\(bottleSizeMl * dailyBottles) mL")
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
             }
 
-            Button("Save Bottle Goal") {
+            Button("Save bottle goal") {
                 Task {
                     _ = await wellness.configureWaterGoal(bottleMl: bottleSizeMl, dailyBottles: dailyBottles)
                     showGoalEditor = false
                 }
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(BioColor.longevity)
+            .foregroundStyle(BioColor.ink)
         }
     }
 }

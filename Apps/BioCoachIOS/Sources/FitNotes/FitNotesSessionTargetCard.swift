@@ -10,7 +10,7 @@ struct FitNotesSessionTargetCard: View {
     let onApply: (Double) -> Void
 
     var body: some View {
-        BioSurfaceCard(tint: BioColor.strength) {
+        BioSurfaceCard {
             let finished = today.filter { !$0.isWarmup }.count
             let minReps = target.defaultReps
             let maxReps = target.maximumReps ?? minReps

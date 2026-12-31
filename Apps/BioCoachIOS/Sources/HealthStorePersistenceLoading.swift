@@ -12,7 +12,7 @@ extension HealthStore {
             let stored = try await repository.fetchAll()
             manualByDayId = Dictionary(uniqueKeysWithValues: stored.map { ($0.id, $0) })
         } catch {
-            bannerMessage = "Failed to load saved check-ins."
+            bannerMessage = "Could not load your check-ins."
         }
     }
 
@@ -27,7 +27,7 @@ extension HealthStore {
             fitatuHealthKitByDayId = Dictionary(uniqueKeysWithValues: fitatu.map { ($0.id, $0) })
             rebuildSnapshots()
         } catch {
-            bannerMessage = "Could not load retained Apple Health records."
+            bannerMessage = "Could not load saved Apple Health readings."
         }
     }
 }

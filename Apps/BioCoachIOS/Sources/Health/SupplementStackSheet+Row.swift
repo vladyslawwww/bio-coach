@@ -7,7 +7,7 @@ extension SupplementStackSheet {
             Button { Task { await toggleSupplement(item: item, currentlyTaken: taken) } } label: {
                 Image(systemName: taken ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(taken ? BioColor.longevity : .secondary)
+                    .foregroundStyle(taken ? BioColor.ink : .secondary)
             }
             .buttonStyle(.plain)
 
@@ -16,14 +16,15 @@ extension SupplementStackSheet {
                     .font(.subheadline.weight(.semibold))
                     .strikethrough(taken, color: .secondary)
                 if let brand = item.productLabel?.brand {
-                    Text(brand).font(.caption).foregroundStyle(.secondary)
+                    Text(brand).font(.footnote).foregroundStyle(BioColor.inkMuted)
                 }
                 if let ingredients = item.productLabel?.ingredients, !ingredients.isEmpty {
-                    Text(ingredients.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    Text(ingredients.joined(separator: " · ")).font(.footnote)
+                        .foregroundStyle(BioColor.inkMuted)
                 }
                 Text("\(item.amount) \(item.unit)\(item.notes.map { " · \($0)" } ?? "")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
             }
             Spacer()
         }

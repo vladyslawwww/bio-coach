@@ -41,7 +41,7 @@ extension CoachHarnessStore {
             await saveDraftIfNeeded(threadID: request.threadID)
             errorMessage = error.userFacingMessage(platformName: request.config.platform.displayName)
         } catch {
-            errorMessage = "Request failed. Check your API key, model name, and connection."
+            errorMessage = "No reply came back. Check your API key, model name and connection."
         }
     }
 
@@ -101,7 +101,7 @@ extension CoachHarnessStore {
         }
         guard message.toolActions.contains(where: \.isMutation) else { return }
         let recovery = CoachChatThread(
-            title: "Recovered Actions",
+            title: "Recovered actions",
             messages: [message],
             createdAt: message.createdAt
         )

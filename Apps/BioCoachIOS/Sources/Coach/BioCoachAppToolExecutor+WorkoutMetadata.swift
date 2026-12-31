@@ -5,7 +5,7 @@ import Foundation
 extension BioCoachToolCatalog {
     static let sessionMetadataTool = tool(
         "update_workout_session",
-        "Log actual start and end times, session RPE, and notes for an existing Bio-Coach workout.",
+        "Log actual start and end times, session RPE, and notes for an existing Spindle workout.",
         props: [
             "session_id": prop("string", "Session ID from get_workouts"),
             "started_at": prop("string", "Actual ISO timestamp with offset"),

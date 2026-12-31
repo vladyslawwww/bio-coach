@@ -82,7 +82,7 @@ extension DailyRoutineEvaluator {
             return EvaluatedRoutineItem(
                 item: item,
                 status: .due,
-                detailText: "Start session or \(mvsMinutes)m MVS"
+                detailText: "Full session, or \(mvsMinutes) min"
             )
         }
         let suffix = workingSets == 1 ? "set" : "sets"

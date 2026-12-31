@@ -62,7 +62,7 @@ extension BYOKHarnessAgent.Checkpoint {
     mutating func flushPendingAttachments() {
         guard !pendingAttachments.isEmpty else { return }
         messages.append(.user(
-            "Images supplied by Bio-Coach in tool-result order: "
+            "Images supplied by Spindle in tool-result order: "
                 + pendingAttachmentRefs.joined(separator: ", "),
             attachments: pendingAttachments
         ))

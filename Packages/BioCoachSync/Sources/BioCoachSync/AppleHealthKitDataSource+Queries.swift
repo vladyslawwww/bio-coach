@@ -41,7 +41,7 @@
 
         func deleteBioCoachWorkout(id: UUID) async throws -> Bool {
             guard let sourceBundleIdentifier = Bundle.main.bundleIdentifier else {
-                throw HealthSyncError.queryFailed("Could not identify the Bio-Coach HealthKit source.")
+                throw HealthSyncError.queryFailed("Could not identify the Spindle HealthKit source.")
             }
             return try await backend.deleteBioCoachWorkout(
                 id: id,

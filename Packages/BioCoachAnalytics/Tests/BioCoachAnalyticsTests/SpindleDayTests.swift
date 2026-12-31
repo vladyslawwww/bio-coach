@@ -1,0 +1,157 @@
+import BioCoachAnalytics
+import BioCoachDomain
+import Foundation
+import Testing
+
+@Suite("Spindle day and pillar strands")
+struct SpindleDayTests {
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return calendar
+    }()
+
+    /// 2025-10-09 08:53 UTC, a morning.
+    private let now = Date(timeIntervalSince1970: 1_760_000_000)
+
+    private func day(_ offset: Int) -> Date {
+        now.addingTimeInterval(Double(offset) * 86400)
+    }
+
+    private func snapshot(
+        _ offset: Int, steps: Int = 0, sleep: Double? = nil, protein: Double? = nil, mood: Bool = false
+    ) -> DailyHealthSnapshot {
+        DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: day(offset), calendar: calendar),
+            day: calendar.startOfDay(for: day(offset)),
+            steps: steps,
+            activeEnergyKcal: 0,
+            sleep: sleep.map { SleepRecord(durationHours: $0, bedtimeHour24: 23) },
+            nutrition: protein.map {
+                DailyNutrition(
+                    caloriesKcal: 2000,
+                    proteinGrams: $0,
+                    carbsGrams: 200,
+                    fatGrams: 60,
+                    targetCaloriesKcal: 2300,
+                    targetProteinGrams: 150,
+                    source: .fitatuImport
+                )
+            },
+            mood: mood ? MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 2) : nil
+        )
+    }
+
+    private func workout(_ offset: Int, sets: Int = 3) throws -> WorkoutSession {
+        try WorkoutSession(
+            startedAt: day(offset).addingTimeInterval(-3600),
+            durationMinutes: 30,
+            sets: (0 ..< sets).map { _ in
+                try ExerciseSetLog(
+                    exerciseName: "Bench Press",
+                    loadKg: 60,
+                    reps: 8,
+                    rir: 2,
+                    mindMuscleConnection: 3,
+                    perceivedTension: 3
+                )
+            }
+        )
+    }
+
+    private func input(
+        _ snapshots: [DailyHealthSnapshot], workouts: [WorkoutSession] = []
+    ) -> HistoricalAnalytics3DEngine.Input {
+        .init(
+            workouts: workouts,
+            healthSnapshots: snapshots,
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: now,
+            calendar: calendar
+        )
+    }
+
+    private func build(_ input: HistoricalAnalytics3DEngine.Input) -> SpindleDay {
+        SpindleDay.build(
+            input: input,
+            routine: DailyRoutineEvaluator.evaluate(archive: DailyRoutineArchive(), input: input)
+        )
+    }
+
+    @Test func startsWithNoBandsAndOneInvitation() {
+        let day = build(input([]))
+        #expect(day.bands.count == 5)
+        #expect(day.knownBands.isEmpty)
+        #expect(day.headline == "Start with one thing.")
+        #expect(day.nextItem != nil)
+    }
+
+    @Test func aBandAppearsOnceItsPillarHasDataAndOpensAgainNextDay() throws {
+        let day = try build(input([snapshot(-3, protein: 140)], workouts: [workout(-9)]))
+        #expect(day.knownBands.map(\.pillar) == [.physique, .strength, .consistency])
+        #expect(day.knownBands.allSatisfy { $0.progress == 0 })
+        #expect(day.headline.hasSuffix("left this morning."))
+    }
+
+    @Test func oldDataNoLongerCountsAsKnown() {
+        let day = build(input([snapshot(-40, steps: 9000)]))
+        #expect(day.knownBands.isEmpty)
+    }
+
+    @Test func partialBandsNeverLookFinished() throws {
+        let day = build(input([snapshot(0, steps: 7900, sleep: 6.9)]))
+        let longevity = try #require(day.bands.first { $0.pillar == .longevity })
+        #expect(longevity.progress == 0.95)
+        #expect(!longevity.isWound)
+    }
+
+    @Test func fiveWoundBandsNeedNothingElse() throws {
+        let today = snapshot(0, steps: 9000, sleep: 7.5, protein: 150, mood: true)
+        let day = try build(input([today], workouts: [workout(0)]))
+        #expect(day.bands.count { $0.isWound } == 5)
+        #expect(day.headline == "Today is covered.")
+    }
+
+    @Test func aShortNightIsMeasuredAgainstYourOwnUsual() {
+        let usual = (-6 ... -1).map { snapshot($0, sleep: 7.5) }
+        let short = build(input(usual + [snapshot(0, sleep: 6.5)]))
+        #expect(short.headline == "Short night. Keep it light.")
+        #expect(short.detail == "You slept 6 h 30 min, 1 h under your usual.")
+
+        let justShort = build(input(usual + [snapshot(0, sleep: 6.75)]))
+        #expect(justShort.detail == "You slept 6 h 45 min, 45 min under your usual.")
+
+        let normal = build(input(usual + [snapshot(0, sleep: 7)]))
+        #expect(!normal.headline.contains("night"))
+
+        let tooFew = build(input(usual.suffix(4) + [snapshot(0, sleep: 5)]))
+        #expect(!tooFew.headline.contains("night"))
+    }
+
+    @Test func strandLeavesTodayOutOfTheSentenceButOnTheChart() throws {
+        let steps = (-6 ... -1).map { snapshot($0, steps: 8000) } + [snapshot(0, steps: 500)]
+        let strand = PillarStrand.build(.longevity, input: input(steps))
+        #expect(strand.samples.count == 7)
+        #expect(strand.samples.last?.isPartial == true)
+        let sentence = try #require(strand.takeaway)
+        #expect(sentence.hasPrefix("Steady"))
+        #expect(strand.goal == 8000)
+    }
+
+    @Test func strandNamesItsSourceAndWhatIsMissing() {
+        let meals = (-3 ... -1).map { snapshot($0, protein: 120) }
+        let facts = PillarStrand.build(.physique, input: input(meals)).facts
+        #expect(facts.contains(.init(label: "Source", value: "Fitatu file")))
+        #expect(facts.contains(.init(label: "Based on", value: "3 of the last 28 days")))
+        #expect(facts.contains(.init(label: "Missing", value: "25 days, left out")))
+    }
+
+    @Test(arguments: PillarKind.allCases)
+    func emptyStrandsSayNothing(pillar: PillarKind) {
+        let strand = PillarStrand.build(pillar, input: input([]))
+        #expect(strand.samples.isEmpty)
+        #expect(strand.takeaway == nil)
+        #expect(!strand.facts.contains { $0.label == "Latest" })
+    }
+}

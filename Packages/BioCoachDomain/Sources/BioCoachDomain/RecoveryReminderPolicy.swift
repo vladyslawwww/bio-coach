@@ -74,12 +74,12 @@ public struct RecoveryReminderSchedule: Equatable, Sendable {
 }
 
 public struct RecoveryReminderPreview: Equatable, Sendable {
-    public let title = "Bio-Coach"
+    public let title = "Spindle"
     public let body: String
 
     public init(actionCount: Int, discreet: Bool) {
         guard !discreet else {
-            body = "You have a Bio-Coach reminder."
+            body = "You have a Spindle reminder."
             return
         }
         body = actionCount == 1

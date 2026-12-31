@@ -17,7 +17,7 @@ struct FitNotesProgressChart: View {
         Chart {
             if let selectedRecord {
                 RuleMark(x: .value("Selected session", selectedRecord.date))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(BioColor.inkMuted)
             }
             ForEach(records) { record in
                 let yVal = metricValue(for: record)

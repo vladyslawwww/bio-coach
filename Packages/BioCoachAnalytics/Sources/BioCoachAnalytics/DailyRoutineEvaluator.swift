@@ -51,7 +51,7 @@ public enum DailyRoutineEvaluator {
             return EvaluatedRoutineItem(
                 item: item,
                 status: .skipped,
-                detailText: "Skipped today · zero shame"
+                detailText: "Skipped today"
             )
         }
         let cadenceDays = item.kind == .bodyMeasurements

@@ -5,7 +5,7 @@ import SwiftUI
 extension AnatomyCard {
     @ViewBuilder func measurements(_ snapshot: AnatomySnapshot) -> some View {
         if snapshot.readings.isEmpty {
-            Text("Neutral proportions. No measurements recorded.").font(.caption)
+            Text("Neutral proportions. No measurements recorded.").font(.footnote)
         } else {
             LazyVGrid(columns: Array(
                 repeating: GridItem(.flexible()),
@@ -14,7 +14,7 @@ extension AnatomyCard {
                 ForEach(snapshot.readings) { reading in
                     VStack(alignment: .leading, spacing: 3) {
                         Text(reading.tapeMethod == nil ? reading.kind.displayName : "Body fat (estimate)")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(BioColor.inkMuted)
                         let suffix = reading.kind.unit == "%" ? "%" : " " + reading.kind.unit
                         Text(reading.value.formatted(.number.precision(.fractionLength(0 ... 1))) + suffix)
                             .font(.headline).monospacedDigit()

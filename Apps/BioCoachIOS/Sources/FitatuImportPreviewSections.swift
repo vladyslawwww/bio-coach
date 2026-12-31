@@ -29,7 +29,7 @@ struct FitatuImportPreviewSections: View {
             }
 
             Button(importButtonTitle) { onConfirm() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(BioPrimaryButtonStyle())
                 .disabled(preview.days.isEmpty || isImporting)
 
             Button("Clear preview", role: .cancel) { onClear() }
@@ -41,7 +41,7 @@ struct FitatuImportPreviewSections: View {
         Section("Accepted dates") {
             if preview.days.isEmpty {
                 Text("No valid nutrition rows found.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(BioColor.inkMuted)
             }
             ForEach(preview.days) { entry in
                 FitatuDayPreviewRow(entry: entry)
@@ -58,8 +58,8 @@ struct FitatuImportPreviewSections: View {
                         Text("Line \(row.lineNumber)")
                             .font(.subheadline.weight(.semibold))
                         Text(row.reason.summary)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.footnote)
+                            .foregroundStyle(BioColor.inkMuted)
                     }
                     .padding(.vertical, 2)
                 }
@@ -86,12 +86,12 @@ private struct FitatuDayPreviewRow: View {
                     .font(.subheadline.weight(.semibold))
             }
             Text(macroLine)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(BioColor.inkMuted)
             if entry.rowCount > 1 {
                 Text("Combined from \(entry.rowCount) rows")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
             }
         }
         .padding(.vertical, 2)

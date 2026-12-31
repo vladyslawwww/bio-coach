@@ -9,7 +9,7 @@ Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) ([MIT](..
 
 ## What should it look like?
 
-1. Work on a throwaway branch, inside the real screen, with the real tab bar and a launch scenario's data. An isolated mockup hides density problems.
+1. Work on a throwaway branch, inside the real screen, with the real navigation and a launch scenario's data. An isolated mockup hides density problems.
 2. Read `bio-design-patterns`, then draft **three** variants that disagree about structure: a different hero, reading order or primary action. If two look alike, redo one with a constraint such as "no cards".
 3. Put them behind one switch, in a file named `<Screen>Prototype.swift` inside `#if DEBUG`:
 

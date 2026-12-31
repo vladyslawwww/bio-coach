@@ -148,27 +148,6 @@ struct GymMachineIdentityTests {
         #expect(TrainingExerciseIdentity.id(for: "Chest Press") == "chest-press")
     }
 
-    @Test("Older saved sets decode without equipment identities")
-    func legacySetRemainsReadable() throws {
-        let legacyJSON = #"""
-        {
-          "id": "00000000-0000-0000-0000-000000000001",
-          "exerciseName": "Back Squat",
-          "loadKg": 80,
-          "reps": 8,
-          "rir": 2,
-          "mindMuscleConnection": 3,
-          "perceivedTension": 4
-        }
-        """#
-        let set = try JSONDecoder().decode(ExerciseSetLog.self, from: Data(legacyJSON.utf8))
-
-        #expect(set.exerciseName == "Back Squat")
-        #expect(set.exerciseID == nil)
-        #expect(set.machineID == nil)
-        #expect(set.venueID == nil)
-    }
-
     @Test("Progression keeps loads separate across different venues")
     func progressionIsScopedToVenue() throws {
         let homeSet = try ExerciseSetLog(

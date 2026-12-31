@@ -20,19 +20,6 @@ struct WorkoutRoutineTests {
         )
         let encoded = try JSONEncoder().encode(current)
         #expect(try JSONDecoder().decode(WorkoutRoutineExercise.self, from: encoded) == current)
-        var legacy = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-        legacy.removeValue(forKey: "maximumReps")
-        legacy.removeValue(forKey: "targetRIR")
-        for key in ["coachingCue", "demoImage", "demoSource", "demoVideo"] {
-            legacy.removeValue(forKey: key)
-        }
-        let data = try JSONSerialization.data(withJSONObject: legacy)
-        let restored = try JSONDecoder().decode(WorkoutRoutineExercise.self, from: data)
-        #expect(restored.defaultReps == 8)
-        #expect(restored.maximumReps == nil)
-        #expect(restored.targetRIR == nil)
-        #expect(restored.demoVideo == nil)
-        #expect(restored.coachingCue == nil)
     }
 
     @Test("Builds a routine from a logged workout preserving unique order and ignoring warmups for defaults")
@@ -92,22 +79,8 @@ struct WorkoutRoutineTests {
         #expect(presets.contains { $0.name == "15 minutes" })
     }
 
-    @Test("ExerciseSetLog decodes legacy JSON without warmup or note fields and computes set volume")
-    func backwardCompatibleSetDecoding() throws {
-        let legacyJSON = """
-        {
-          "id": "11111111-1111-1111-1111-111111111111",
-          "exerciseName": "Bench Press",
-          "loadKg": 80,
-          "reps": 8,
-          "rir": 2,
-          "mindMuscleConnection": 4,
-          "perceivedTension": 4
-        }
-        """
-        let decoded = try JSONDecoder().decode(ExerciseSetLog.self, from: Data(legacyJSON.utf8))
-        #expect(decoded.isWarmup == false)
-        #expect(decoded.note == nil)
-        #expect(decoded.setVolumeKg == 640)
+    @Test("Set volume is load times reps")
+    func setVolume() throws {
+        #expect(try makeSet("Bench Press", load: 80, reps: 8).setVolumeKg == 640)
     }
 }

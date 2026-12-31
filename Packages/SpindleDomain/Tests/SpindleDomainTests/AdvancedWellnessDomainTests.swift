@@ -32,33 +32,6 @@ struct AdvancedWellnessDomainTests {
         #expect(BeverageKind.water.effectiveMillilitres(rawAmount: 0) == 0)
     }
 
-    @Test("Legacy JSON without beverageKind, dailyGoal, timingSlot, or mood tags decodes cleanly")
-    func legacyBackwardCompatibleDecoding() throws {
-        let waterJSON = """
-        {"id":"11111111-1111-1111-1111-111111111111","amountMillilitres":300,
-        "loggedAt":0,"source":"manualEntry","entryKind":"customAmount"}
-        """
-        let decodedWater = try JSONDecoder().decode(WaterIntakeLog.self, from: Data(waterJSON.utf8))
-        #expect(decodedWater.beverageKind == .water)
-        #expect(decodedWater.effectiveHydrationMillilitres == 300)
-
-        let routineJSON = #"{"bottleAmountMillilitres":600}"#
-        let decodedRoutine = try JSONDecoder().decode(WaterRoutine.self, from: Data(routineJSON.utf8))
-        #expect(decodedRoutine.dailyGoalMillilitres == 2500)
-
-        let suppJSON = """
-        {"id":"22222222-2222-2222-2222-222222222222","name":"Magnesium",
-        "amount":"400","unit":"mg","scheduledMinuteOfDay":1290}
-        """
-        let decodedSupp = try JSONDecoder().decode(SupplementSchedule.self, from: Data(suppJSON.utf8))
-        #expect(decodedSupp.timingSlot == .evening)
-        #expect(decodedSupp.notes == nil)
-
-        let moodJSON = #"{"moodScore":4,"energyScore":3,"stressScore":2}"#
-        let decodedMood = try JSONDecoder().decode(MoodCheckIn.self, from: Data(moodJSON.utf8))
-        #expect(decodedMood.tags.isEmpty)
-    }
-
     @Test("MoodCheckIn normalizes and deduplicates context tags")
     func moodCheckInNormalizesTags() {
         let mood = MoodCheckIn(
@@ -93,7 +66,7 @@ struct AdvancedWellnessDomainTests {
         #expect(snapshot.allSupplements.map(\.name) == ["Creatine", "Zinc"])
     }
 
-    @Test("WellnessRoutineSnapshot merges legacy active schedule and multi-supplement stack sorted by slot")
+    @Test("WellnessRoutineSnapshot merges the active schedule and multi-supplement stack sorted by slot")
     func mergedSupplementStackSorting() throws {
         let evening = try SupplementSchedule(
             name: "Creatine",

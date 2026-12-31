@@ -68,8 +68,8 @@ public struct TrainingPlanSnapshot: Codable, Equatable, Sendable {
         historyRevision = try container.decodeIfPresent(String.self, forKey: .historyRevision)
         feedback = try container.decode(TrainingRecoveryFeedback.self, forKey: .feedback)
         recommendation = try container.decodeIfPresent(TrainingRecommendation.self, forKey: .recommendation)
-        isSuggestionKept = try container.decodeIfPresent(Bool.self, forKey: .isSuggestionKept) ?? false
-        let decodedFee = try container.decodeIfPresent(Double.self, forKey: .monthlyFee) ?? 0
+        isSuggestionKept = try container.decode(Bool.self, forKey: .isSuggestionKept)
+        let decodedFee = try container.decode(Double.self, forKey: .monthlyFee)
         monthlyFee = decodedFee.isFinite ? max(0, decodedFee) : 0
         venuePreferences = try container.decodeIfPresent(
             TrainingVenuePreferences.self,

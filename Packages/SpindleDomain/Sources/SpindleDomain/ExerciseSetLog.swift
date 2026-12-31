@@ -4,7 +4,7 @@ public import Foundation
 public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public let exerciseName: String
-    /// Stable identity derived from the exercise catalog or normalized legacy name.
+    /// Stable identity derived from the exercise catalog or the normalized name.
     public let exerciseID: String?
     /// Equipment actually used for this set, scoped to its venue.
     public let machineID: String?
@@ -110,9 +110,9 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
         let rir = try container.decode(Int.self, forKey: .rir)
         let mmc = try container.decode(Int.self, forKey: .mindMuscleConnection)
         let tension = try container.decode(Int.self, forKey: .perceivedTension)
-        let technique = try container.decodeIfPresent(SetTechnique.self, forKey: .technique) ?? .straight
+        let technique = try container.decode(SetTechnique.self, forKey: .technique)
         let muscleGroup = try container.decodeIfPresent(MuscleGroup.self, forKey: .muscleGroup)
-        let isWarmup = try container.decodeIfPresent(Bool.self, forKey: .isWarmup) ?? false
+        let isWarmup = try container.decode(Bool.self, forKey: .isWarmup)
         let note = try container.decodeIfPresent(String.self, forKey: .note)
         try self.init(
             id: id,

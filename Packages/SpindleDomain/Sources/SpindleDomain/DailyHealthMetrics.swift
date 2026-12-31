@@ -53,8 +53,7 @@ public struct DailyNutrition: Codable, Equatable, Sendable {
         source = try values.decode(DataSourceKind.self, forKey: .source)
         isPartialDay = try values.decodeIfPresent(Bool.self, forKey: .isPartialDay)
         hasImportedTargets = try values.decodeIfPresent(Bool.self, forKey: .hasImportedTargets)
-        reportedFields = try values.decodeIfPresent(Set<NutritionField>.self, forKey: .reportedFields)
-            ?? Set(NutritionField.allCases)
+        reportedFields = try values.decode(Set<NutritionField>.self, forKey: .reportedFields)
     }
 
     public var isComplete: Bool {

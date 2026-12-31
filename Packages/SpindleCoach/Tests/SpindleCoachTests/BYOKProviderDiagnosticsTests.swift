@@ -78,8 +78,8 @@ struct BYOKProviderDiagnosticsTests {
         #expect(thinking["thinkingBudget"] == nil)
     }
 
-    @Test("Encodes thinkingBudget for legacy Gemini 2.5 models")
-    func geminiLegacyThinkingBudget() async throws {
+    @Test("Encodes thinkingBudget for Gemini 2.5 models")
+    func gemini25ThinkingBudget() async throws {
         let thinking = try await captureGeminiThinkingConfig(model: "gemini-2.5-flash-lite", effort: .low)
         #expect(thinking["thinkingBudget"]?.intValue == 1024)
         #expect(thinking["thinkingLevel"] == nil)

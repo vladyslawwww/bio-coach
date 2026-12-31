@@ -83,8 +83,6 @@ extension SpindleAppToolExecutor {
             switch kind {
             case "restore_body_reading":
                 return await undoBodyReading(payload)
-            case "restore_measurement_entry":
-                return await undoLegacyMeasurement(payload)
             case "restore_caffeine_entry":
                 guard let prior: CaffeineIntakeLog = decodeUndoPayload(base64: payload) else { return false }
                 try await wellness.repository.restoreCaffeineLog(prior)
@@ -102,16 +100,6 @@ extension SpindleAppToolExecutor {
             default:
                 return nil
             }
-            return true
-        } catch { return false }
-    }
-
-    private func undoLegacyMeasurement(_ payload: String) async -> Bool {
-        guard let prior: MeasurementCheckIn = decodeUndoPayload(base64: payload) else { return false }
-        do {
-            try await measurements.repository.save(prior)
-            await measurements.refresh()
-            onDataChanged()
             return true
         } catch { return false }
     }

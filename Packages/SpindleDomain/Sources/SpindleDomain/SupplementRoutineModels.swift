@@ -57,7 +57,7 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
         let amount = try container.decode(String.self, forKey: .amount)
         let unit = try container.decode(String.self, forKey: .unit)
         let minute = try container.decode(Int.self, forKey: .scheduledMinuteOfDay)
-        let slot = try container.decodeIfPresent(SupplementTimingSlot.self, forKey: .timingSlot)
+        let slot = try container.decode(SupplementTimingSlot.self, forKey: .timingSlot)
         let notes = try container.decodeIfPresent(String.self, forKey: .notes)
         let cue = try container.decodeIfPresent(RoutineCue.self, forKey: .cue)
         try self.init(
@@ -115,33 +115,5 @@ public struct SupplementChangeProposal: Identifiable, Codable, Equatable, Sendab
         self.evidenceLogIDs = evidenceLogIDs
         self.uncertainty = normalizedUncertainty
         self.createdAt = createdAt
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case id, currentScheduleID, proposedSchedule, reason, evidence, evidenceLogIDs, uncertainty, createdAt
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        currentScheduleID = try container.decodeIfPresent(UUID.self, forKey: .currentScheduleID)
-        proposedSchedule = try container.decode(SupplementSchedule.self, forKey: .proposedSchedule)
-        reason = try container.decode(String.self, forKey: .reason)
-        evidence = try container.decode(String.self, forKey: .evidence)
-        evidenceLogIDs = try container.decodeIfPresent([UUID].self, forKey: .evidenceLogIDs) ?? []
-        uncertainty = try container.decode(String.self, forKey: .uncertainty)
-        createdAt = try container.decode(Date.self, forKey: .createdAt)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encodeIfPresent(currentScheduleID, forKey: .currentScheduleID)
-        try container.encode(proposedSchedule, forKey: .proposedSchedule)
-        try container.encode(reason, forKey: .reason)
-        try container.encode(evidence, forKey: .evidence)
-        try container.encode(evidenceLogIDs, forKey: .evidenceLogIDs)
-        try container.encode(uncertainty, forKey: .uncertainty)
-        try container.encode(createdAt, forKey: .createdAt)
     }
 }

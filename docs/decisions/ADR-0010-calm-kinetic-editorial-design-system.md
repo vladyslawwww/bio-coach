@@ -18,7 +18,7 @@ Accumulated vertical slices (`#42` to `#77`) shipped functional coverage using b
 
 ## Alternatives rejected
 
-- **Separate cross-platform SwiftPM `SpindleDesignSystem` package:** Rejected after Stage 2 council review because Apple-only SwiftUI/Charts APIs would break Linux SwiftPM builds and complicate `SpindleWatch` / `BioCoachMacBridge` isolation; keeping it inside `Apps/SpindleIOS/Sources/DesignSystem/` preserves `monorepo.json` boundaries cleanly.
+- **Separate cross-platform SwiftPM `SpindleDesignSystem` package:** Rejected after Stage 2 council review because Apple-only SwiftUI/Charts APIs would break Linux SwiftPM builds and complicate `SpindleWatch` isolation; keeping it inside `Apps/SpindleIOS/Sources/DesignSystem/` preserves `monorepo.json` boundaries cleanly.
 - **Tucking RIR/MMC/tension behind a set row:** Rejected because it violates the `<= 2` tap gym-floor logging contract.
 
 ## Consequences

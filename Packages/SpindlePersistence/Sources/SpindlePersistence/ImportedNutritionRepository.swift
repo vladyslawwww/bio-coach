@@ -11,10 +11,6 @@ public actor ImportedNutritionRepository {
         var reviewedDayIDs: Set<String> = []
         var lockedTargets: [String: NutritionDailyTarget] = [:]
 
-        private enum CodingKeys: String, CodingKey {
-            case current, previous, agreement, reviewedDayIDs, lockedTargets, dailyGoals
-        }
-
         init(
             current: [String: DailyHealthSnapshot] = [:],
             previous: [String: DailyHealthSnapshot]? = nil,
@@ -29,19 +25,6 @@ public actor ImportedNutritionRepository {
             self.dailyGoals = dailyGoals
             self.reviewedDayIDs = reviewedDayIDs
             self.lockedTargets = lockedTargets
-        }
-
-        init(from decoder: any Decoder) throws {
-            let values = try decoder.container(keyedBy: CodingKeys.self)
-            current = try values.decodeIfPresent([String: DailyHealthSnapshot].self, forKey: .current) ?? [:]
-            previous = try values.decodeIfPresent([String: DailyHealthSnapshot].self, forKey: .previous)
-            agreement = try values.decodeIfPresent(NutritionTargetAgreement.self, forKey: .agreement)
-            dailyGoals = try values.decodeIfPresent(NutritionDailyTarget.self, forKey: .dailyGoals)
-            reviewedDayIDs = try values.decodeIfPresent(Set<String>.self, forKey: .reviewedDayIDs) ?? []
-            lockedTargets = try values.decodeIfPresent(
-                [String: NutritionDailyTarget].self,
-                forKey: .lockedTargets
-            ) ?? [:]
         }
     }
 

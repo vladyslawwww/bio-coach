@@ -83,13 +83,13 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         sessionNotes = try container.decodeIfPresent(String.self, forKey: .sessionNotes)
         sets = try container.decode([ExerciseSetLog].self, forKey: .sets)
         isMinimumViableSession = try container.decode(Bool.self, forKey: .isMinimumViableSession)
-        isGymVisit = try container.decodeIfPresent(Bool.self, forKey: .isGymVisit) ?? true
+        isGymVisit = try container.decode(Bool.self, forKey: .isGymVisit)
         venueID = try container.decodeIfPresent(String.self, forKey: .venueID)
-        confirmedEligibleMembershipIDs = try container.decodeIfPresent(
+        confirmedEligibleMembershipIDs = try container.decode(
             [String].self,
             forKey: .confirmedEligibleMembershipIDs
-        ) ?? []
-        isShortened = try container.decodeIfPresent(Bool.self, forKey: .isShortened) ?? false
+        )
+        isShortened = try container.decode(Bool.self, forKey: .isShortened)
         source = try container.decode(DataSourceKind.self, forKey: .source)
     }
 

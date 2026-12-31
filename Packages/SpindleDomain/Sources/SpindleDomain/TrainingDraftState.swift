@@ -30,20 +30,6 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
     public var remainingTimeMinutes: Int?
     public var revisedRemainder: [TrainingExerciseRemainder]
 
-    enum CodingKeys: String, CodingKey {
-        case isActive, isMinimumViableSession, isGymVisit, venueID, confirmedEligibleMembershipIDs
-        case sets, editingSetID, deletedSet
-        case exerciseName, exerciseID, machineID, swapOriginMachineID, swapOriginExerciseID, loadKg, reps,
-             rir,
-             mindMuscleConnection, perceivedTension, activeTarget
-        case technique
-        case muscleGroup
-        case activeSlotID
-        case plannedSession
-        case plannedDay
-        case isShortened, remainingTimeMinutes, revisedRemainder
-    }
-
     public init(
         isActive: Bool = false,
         isMinimumViableSession: Bool = false,
@@ -100,5 +86,11 @@ public struct TrainingDraftState: Codable, Equatable, Sendable {
         self.isShortened = isShortened
         self.remainingTimeMinutes = remainingTimeMinutes.map { max(0, $0) }
         self.revisedRemainder = revisedRemainder
+    }
+}
+
+public extension TrainingDraftState {
+    var canUndoDelete: Bool {
+        deletedSet != nil
     }
 }

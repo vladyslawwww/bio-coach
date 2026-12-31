@@ -109,6 +109,14 @@ implicitly_unwrapped_optional: error
 
 # Custom deterministic guardrails (inspired by pingdotgg/t3code oxlint-plugin-t3code)
 custom_rules:
+  no_legacy_code:
+    name: "No legacy or migration code"
+    included: ".*\\.swift$"
+    regex: "(?i)\\w*(legacy|migrat(e|es|ing|ion)|backwards?[- ]?compatib)\\w*"
+    excluded_match_kinds: string
+    message: "There is no old data to support (AGENTS.md, hard ban 4). Delete or rename instead of keeping an old path."
+    severity: error
+
   no_print_statements:
     name: "No print() in production code"
     included: ".*/Sources/.*\\.swift$"

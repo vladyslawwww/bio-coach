@@ -62,30 +62,6 @@ struct ActivityPlanRepositoryTests {
         try FileManager.default.removeItem(at: file)
     }
 
-    @Test("Recovery writes preserve legacy saved plans when the file format changes")
-    func migratesLegacyPlanArrayOnWrite() async throws {
-        let file = FileManager.default.temporaryDirectory
-            .appending(path: "legacy-activity-plans-\(UUID().uuidString).json")
-        let day = Date(timeIntervalSince1970: 0)
-        let plan = PlannedActivityBlock(activityKind: .gym, startDate: day, endDate: day + 3600)
-        try JSONEncoder().encode([plan]).write(to: file)
-        let moved = plan.rescheduled(by: 7200)
-        let change = revision(
-            plan,
-            after: moved,
-            reason: "A later opening fits.",
-            changedAt: day + 7200,
-            id: fixedID(9)
-        )
-
-        try await ActivityPlanRepository(file: file).apply(change)
-
-        let reopened = ActivityPlanRepository(file: file)
-        #expect(try await reopened.fetchAll() == [moved])
-        #expect(try await reopened.fetchChanges() == [change])
-        try FileManager.default.removeItem(at: file)
-    }
-
     @Test("AC-1 keeps the latest explained recovery change and moved plan after reopen")
     func recoveryChangeReopens() async throws {
         let file = FileManager.default.temporaryDirectory

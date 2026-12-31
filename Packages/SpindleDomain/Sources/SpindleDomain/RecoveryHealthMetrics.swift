@@ -94,7 +94,7 @@ public struct MoodCheckIn: Codable, Equatable, Sendable {
         let mood = try container.decode(Int.self, forKey: .moodScore)
         let energy = try container.decode(Int.self, forKey: .energyScore)
         let stress = try container.decode(Int.self, forKey: .stressScore)
-        let tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
+        let tags = try container.decode([String].self, forKey: .tags)
         self.init(moodScore: mood, energyScore: energy, stressScore: stress, tags: tags)
     }
 }

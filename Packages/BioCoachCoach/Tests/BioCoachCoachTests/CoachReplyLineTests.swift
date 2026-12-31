@@ -29,6 +29,7 @@ struct CoachReplyLineTests {
         "root = Stats([Stat(Sleep time, 7)])",
         "root = Stack([\n  Stat(\"Sleep time\", 7), // last night only\n  \"two words\", 5\n])",
         "// two words\nroot = Stack([])",
+        "root = Text(\"```\")",
         "root = Text(\"He said \\\"go now\\\" twice\")",
     ])
     func sourceStaysSource(source: String) {

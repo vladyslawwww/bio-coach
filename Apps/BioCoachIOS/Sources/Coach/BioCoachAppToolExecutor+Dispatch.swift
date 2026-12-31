@@ -36,20 +36,21 @@ extension BioCoachAppToolExecutor {
         case "get_health": readHealth(args: call.arguments)
         case "get_deep_analytics": readDeepAnalytics(args: call.arguments)
         case "get_schedule": await readSchedule()
-        case "get_calendar_conflicts": await readCalendarConflicts()
+        case "get_calendar_conflicts": await readCalendarConflicts(call)
         default: await executeDataAndSettingsTool(call)
         }
     }
 
     private func executeDataAndSettingsTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         switch call.name {
+        case "get_coach_profile": await readCoachProfile(call)
+        case "get_nutrition_targets": readNutritionGoals(call)
+        case "set_daily_nutrition_goals": await writeDailyNutritionGoals(call)
         case "get_app_records": await readAppRecords(call)
         case "get_app_settings": readAppSettings(call)
         case "update_app_settings": await writeAppSettings(call)
-        case "set_voice_pack": await writeVoicePack(call)
         case "set_health_source": await writeHealthSource(call)
         case "set_nutrition_targets": await writeNutritionTargets(call)
-        case "request_data_access": await requestAppDataAccess(call)
         case "set_measurement_schedule": await writeMeasurementSchedule(call)
         default: await executePrivateDataRead(call)
         }
@@ -60,9 +61,11 @@ extension BioCoachAppToolExecutor {
         case "get_progress_photos": await listProgressPhotos(call)
         case "read_progress_photos": await readProgressPhotos(call)
         case "get_apple_health_clinical_record": await readAppleHealthClinicalRecord(call)
+        case "get_apple_health_recovery_metrics": await readRecoveryMetrics(call)
         case "get_apple_health_series": await readAppleHealthSeries(call)
         case "get_apple_health_types": listAppleHealthTypes(call)
-        case "get_apple_health_samples": await readAppleHealthSamples(call)
+        case "get_apple_health_samples": await readAppleHealthSampleBatch(call)
+        case "set_voice_pack": await writeVoicePack(call)
         default: await executeWriteTool(call)
         }
     }

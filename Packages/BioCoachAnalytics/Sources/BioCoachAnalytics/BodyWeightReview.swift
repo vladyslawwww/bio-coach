@@ -20,7 +20,17 @@ public struct BodyWeightReview: Equatable, Sendable {
 
     public let weeks: [Period]
     public let months: [Period]
-    public let estimatedExpenditureKcal: Double?
+    public struct Expenditure: Equatable, Sendable {
+        public let estimateKcal: Double
+        public let approximate95PercentIntervalKcal: ClosedRange<Double>
+        public let intakeDays: Int
+        public let weighInDays: Int
+    }
+
+    public let expenditure: Expenditure?
+    public var estimatedExpenditureKcal: Double? {
+        expenditure?.estimateKcal
+    }
 
     public static func build(
         measurements: MeasurementCheckInSnapshot,
@@ -37,7 +47,7 @@ public struct BodyWeightReview: Equatable, Sendable {
         return Self(
             weeks: summarize(days, by: .weekOfYear, calendar: calendar),
             months: summarize(days, by: .month, calendar: calendar),
-            estimatedExpenditureKcal: observedExpenditure(
+            expenditure: observedExpenditure(
                 days,
                 referenceDate: referenceDate,
                 calendar: calendar
@@ -70,9 +80,10 @@ public struct BodyWeightReview: Equatable, Sendable {
         var result = Dictionary(uniqueKeysWithValues: weighIns.map {
             (calendar.startOfDay(for: $0.recordedAt), Day(weight: $0.value))
         })
-        for snapshot in nutrition where snapshot.day <= referenceDate {
+        let today = calendar.startOfDay(for: referenceDate)
+        for snapshot in nutrition where snapshot.day < today {
             let day = calendar.startOfDay(for: snapshot.day)
-            if let record = snapshot.nutrition {
+            if let record = snapshot.nutrition, record.isPartialDay != true {
                 result[day, default: Day()].nutrition = record
             }
         }

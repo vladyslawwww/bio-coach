@@ -74,6 +74,36 @@ struct PillarCalendarEngineEdgeTests {
         )
         let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
         #expect(day.habitHits["steps"] == true)
+        #expect(day.detail(for: .longevity)?.status == .partial)
+        #expect(day.detail(for: .longevity)?.progress == 0.5)
+        #expect(day.detail(for: .consistency)?.status == .partial)
+        #expect(day.detail(for: .consistency)?.actualSummary == "1 habit logged")
+    }
+
+    @Test(
+        "Full sleep meets longevity from exactly three quarters of the step goal",
+        arguments: [(6000, PillarGoalStatus.met), (5999, .partial)]
+    )
+    func sleepWithThreeQuarterSteps(steps: Int, expected: PillarGoalStatus) throws {
+        let cal = Self.utcCalendar()
+        let dayDate = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 12, hour: 12)))
+        let snap = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: dayDate, calendar: cal),
+            day: dayDate,
+            steps: steps,
+            activeEnergyKcal: 200,
+            sleep: SleepRecord(durationHours: 9, bedtimeHour24: 22.5)
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [snap],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: dayDate,
+            calendar: cal
+        )
+        let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
+        #expect(day.detail(for: .longevity)?.status == expected)
     }
 
     @Test("Training 3D bars normalize heights by dividing by the maximum working set count")
@@ -163,5 +193,32 @@ struct PillarCalendarEngineEdgeTests {
         )
         let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
         #expect(day.detail(for: .physique)?.status == .partial)
+    }
+
+    @Test("An unfinished strength day reports the share of required sets logged")
+    func unfinishedStrengthProgress() throws {
+        let cal = Self.utcCalendar()
+        let day = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 14, hour: 12)))
+        let set = try ExerciseSetLog(
+            exerciseName: "Squat",
+            loadKg: 100,
+            reps: 5,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [WorkoutSession(startedAt: day, durationMinutes: 20, sets: [set])],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: day,
+            calendar: cal
+        )
+        let thresholds = try PillarGoalThresholds(minimumStrengthWorkingSets: 4)
+        let days = PillarCalendarEngine.range(from: day, to: day, input: input, thresholds: thresholds)
+        let detail = days[0].detail(for: .strength)
+        #expect(detail?.status == .open)
+        #expect(detail?.progress == 0.25)
     }
 }

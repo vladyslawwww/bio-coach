@@ -20,7 +20,9 @@ extension BioCoachAppToolExecutor {
             customTitle: existing.customTitle,
             customCriteria: existing.customCriteria,
             customAvailabilityStartMinute: existing.customAvailabilityStartMinute,
-            customAvailabilityEndMinute: existing.customAvailabilityEndMinute
+            customAvailabilityEndMinute: existing.customAvailabilityEndMinute,
+            location: existing.location,
+            notes: existing.notes
         )
     }
 

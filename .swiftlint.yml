@@ -220,6 +220,20 @@ custom_rules:
     message: "Follow Apple HIG: use semantic SwiftUI colors (.primary, .secondary, .tint, system colors) so Dark Mode and High Contrast work automatically."
     severity: error
 
+  no_fixed_font_size_in_apps:
+    name: "Use Dynamic Type text styles instead of fixed font sizes"
+    included: "Apps/.*/Sources/.*\\.swift$"
+    regex: "\\.system\\(\\s*size:"
+    message: "Use a text style such as .caption2 or .system(.title2, design: .rounded) so text follows the reader's size. Size decorative symbols with .resizable() and a frame."
+    severity: error
+
+  no_overshooting_chart_curves:
+    name: "Use monotone chart curves"
+    included: "Apps/.*/Sources/.*\\.swift$"
+    regex: "\\.(catmullRom|cardinal)\\b"
+    message: "These curves can draw peaks above the recorded values. Use .monotone or .linear."
+    severity: error
+
   no_raw_quaternary_card_chrome:
     name: "Use BioCoachDesignSystem cards instead of raw .quaternary backgrounds"
     included: "Apps/.*/Sources/.*\\.swift$"

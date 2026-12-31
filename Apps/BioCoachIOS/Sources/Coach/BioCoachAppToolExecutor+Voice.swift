@@ -44,19 +44,12 @@ extension BioCoachAppToolExecutor {
             message: "Provide an installed flag and one of these languages: \(Self.voicePackLanguages)"
         ) }
 
-        let names = pack.languages.map { VoiceLanguagePack.displayName(for: $0) }.formatted()
         let isInstalled = voice.installedPacks.contains(pack)
         if install, !isInstalled {
-            guard await approve("Download the \(pack.downloadSize) voice pack for \(names)?") else {
-                return errorOutcome(tool: call.name, message: "The download was declined. Do not retry.")
-            }
             guard await voice.downloadAndWait(pack) else {
                 return errorOutcome(tool: call.name, message: voice.errorMessage ?? "The download failed.")
             }
         } else if !install, isInstalled {
-            guard await approve("Delete the voice pack for \(names)?") else {
-                return errorOutcome(tool: call.name, message: "The deletion was declined. Do not retry.")
-            }
             guard await voice.remove(pack) else {
                 return errorOutcome(tool: call.name, message: voice.errorMessage ?? "The deletion failed.")
             }

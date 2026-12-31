@@ -3,7 +3,7 @@
 - **Status:** Accepted (supersedes [ADR-0004](ADR-0004-byo-sub-ai-architecture.md))
 - **Date:** 2026-12-28
 - **Decided by:** Owner
-- **Amended:** 2026-12-31. The ban on local model runtimes is lifted ([ADR-0015](ADR-0015-on-device-voice-input.md)).
+- **Amended:** 2026-12-31. The ban on local model runtimes is lifted ([ADR-0016](ADR-0016-on-device-voice-input.md)).
 
 ## Context
 Even after a visual refresh, multi-section configuration forms, diagnostic panels, and text-heavy coaching settings still create high cognitive load. Maintaining parallel on-device Apple Foundation Models and MacBridge runtimes adds complexity without giving the user a unified AI workflow.

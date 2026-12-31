@@ -122,9 +122,12 @@ extension BYOKHarnessAgent {
         for platform: BYOKPlatform,
         onEvent: (@Sendable (BYOKTurnEvent) async -> Void)?
     ) -> any CoachHTTPTransport {
-        guard platform == .gemini, let streaming = transport as? any CoachHTTPStreamingTransport else {
+        guard let streaming = transport as? any CoachHTTPStreamingTransport else {
             return transport
         }
-        return BYOKGeminiStream(transport: streaming, onEvent: onEvent)
+        if platform == .gemini {
+            return BYOKGeminiStream(transport: streaming, onEvent: onEvent)
+        }
+        return BYOKChatCompletionStream(platform: platform, transport: streaming, onEvent: onEvent)
     }
 }

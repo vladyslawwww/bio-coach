@@ -8,16 +8,21 @@ struct FitNotesExerciseSelection: Identifiable, Equatable {
     let loadKg: Double?
     let reps: Int?
     let restSeconds: Int?
+    var gymID: String?
+    var machineID: String?
+    var category: TrainingExerciseCategory?
 }
 
 /// Fast FitNotes-style exercise picker: muscle pills, search, recent/custom exercises, and 1-tap create.
 struct FitNotesAddExerciseSheet: View {
     let history: [WorkoutSession]
+    let gymPreferences: TrainingVenuePreferences
     let onSelect: (FitNotesExerciseSelection) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) var colorScheme
     @State private var query = ""
+    @State private var category: TrainingExerciseCategory?
     @State var selectedMuscle: MuscleGroup?
 
     private var customHistoryNames: [String] {
@@ -39,7 +44,9 @@ struct FitNotesAddExerciseSheet: View {
     }
 
     private var catalogItems: [ExerciseDefinition] {
-        ExerciseCatalog.search(query: query, muscle: selectedMuscle)
+        ExerciseCatalog.search(query: query, muscle: selectedMuscle).filter {
+            category == nil || TrainingExerciseCategory(equipment: $0.equipment) == category
+        }
     }
 
     private var trimmedQuery: String {
@@ -50,6 +57,7 @@ struct FitNotesAddExerciseSheet: View {
         let lower = trimmedQuery.lowercased()
         return catalogItems.contains { $0.name.lowercased() == lower }
             || customHistoryNames.contains { $0.lowercased() == lower }
+            || (gymPreferences.exerciseLibrary ?? []).contains { $0.name.lowercased() == lower }
     }
 
     var body: some View {
@@ -57,6 +65,13 @@ struct FitNotesAddExerciseSheet: View {
             VStack(spacing: 0) {
                 muscleFilterStrip
                 List {
+                    Picker("Equipment", selection: $category) {
+                        Text("All").tag(nil as TrainingExerciseCategory?)
+                        ForEach(TrainingExerciseCategory.allCases, id: \.self) { kind in
+                            Text(kind.title).tag(Optional(kind))
+                        }
+                    }
+                    savedEquipmentSections
                     if !trimmedQuery.isEmpty, !hasExactMatch {
                         Section {
                             Button {
@@ -65,7 +80,8 @@ struct FitNotesAddExerciseSheet: View {
                                     exerciseID: nil,
                                     loadKg: nil,
                                     reps: nil,
-                                    restSeconds: nil
+                                    restSeconds: nil,
+                                    category: category
                                 ))
                                 dismiss()
                             } label: {
@@ -76,7 +92,7 @@ struct FitNotesAddExerciseSheet: View {
                         }
                     }
 
-                    if !customHistoryNames.isEmpty, selectedMuscle == nil {
+                    if !customHistoryNames.isEmpty, selectedMuscle == nil, category == nil {
                         Section("Your custom exercises") {
                             ForEach(customHistoryNames, id: \.self) { name in
                                 Button {
@@ -129,5 +145,63 @@ struct FitNotesAddExerciseSheet: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var savedEquipmentSections: some View {
+        if
+            let gym = gymPreferences.venues.first(where: { $0.id == gymPreferences.defaultVenueID }),
+            category == nil || category == .machine
+        {
+            let machines = (gym.machines ?? []).filter { matches($0.name) || matches($0.exerciseName) }
+            if !machines.isEmpty {
+                Section(gym.name) {
+                    ForEach(machines) { machine in
+                        Button {
+                            onSelect(FitNotesExerciseSelection(
+                                name: machine.exerciseName,
+                                exerciseID: machine.exerciseID,
+                                loadKg: nil,
+                                reps: nil,
+                                restSeconds: nil,
+                                gymID: gym.id,
+                                machineID: machine.id,
+                                category: .machine
+                            ))
+                            dismiss()
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(machine.exerciseName)
+                                Text(machine.name).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let custom = (gymPreferences.exerciseLibrary ?? []).filter {
+            matches($0.name) && (category == nil || category == $0.exerciseCategory)
+        }
+        if !custom.isEmpty {
+            Section("Saved Exercises") {
+                ForEach(custom) { exercise in
+                    Button(exercise.name) {
+                        onSelect(FitNotesExerciseSelection(
+                            name: exercise.name,
+                            exerciseID: exercise.id,
+                            loadKg: nil,
+                            reps: nil,
+                            restSeconds: nil,
+                            category: exercise.exerciseCategory
+                        ))
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+
+    private func matches(_ name: String) -> Bool {
+        trimmedQuery.isEmpty || name.localizedCaseInsensitiveContains(trimmedQuery)
     }
 }

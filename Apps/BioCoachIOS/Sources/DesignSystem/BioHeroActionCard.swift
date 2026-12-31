@@ -83,9 +83,12 @@ struct BioArtworkSpot: View {
                 )
             }
             Image(systemName: kind.primarySymbol)
-                .font(.system(size: size * 0.38, weight: .semibold, design: .rounded))
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.semibold)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(kind.accent)
+                .frame(width: size * 0.44, height: size * 0.44)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

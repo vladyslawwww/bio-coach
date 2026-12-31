@@ -12,8 +12,9 @@ enum CoachFollowUp {
 
     static func schedule(_ date: Date) async throws -> UUID {
         let center = UNUserNotificationCenter.current()
+        let authorization = await center.notificationSettings().authorizationStatus
         guard
-            try await center.requestAuthorization(options: [.alert, .sound]),
+            [.authorized, .provisional, .ephemeral].contains(authorization),
             due == nil, date.timeIntervalSinceNow >= 60 else { throw FollowUpError.unavailable }
         let id = UUID()
         let content = UNMutableNotificationContent()
@@ -32,6 +33,14 @@ enum CoachFollowUp {
         UserDefaults.standard.set(date, forKey: reminderPreference)
         UserDefaults.standard.set(id.uuidString, forKey: reminderPreference + ".id")
         return id
+    }
+
+    static func enableNotifications() async throws -> Bool {
+        try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+    }
+
+    static var scheduledID: UUID? {
+        UserDefaults.standard.string(forKey: reminderPreference + ".id").flatMap(UUID.init(uuidString:))
     }
 
     static func cancel(_ id: UUID) -> Bool {
@@ -55,36 +64,15 @@ enum CoachFollowUp {
     private enum FollowUpError: Error { case unavailable }
 }
 
-extension CoachHarnessStore {
-    func approveTool(_ detail: String) async -> Bool {
-        guard chatVisible, pendingApproval == nil else { return false }
-        return await withCheckedContinuation { continuation in
-            approvalReply = continuation
-            pendingApproval = detail
-        }
-    }
-
-    func resolveApproval(_ accepted: Bool) {
-        let reply = approvalReply
-        approvalReply = nil
-        pendingApproval = nil
-        reply?.resume(returning: accepted)
-    }
-}
-
 extension BioCoachAppToolExecutor {
     func scheduleCheckIn(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         guard
             let raw = call.arguments["at"]?.stringValue, let date = ISO8601DateFormatter().date(from: raw),
-            (60 ... 2_592_000).contains(date.timeIntervalSinceNow), CoachFollowUp.due == nil,
-            await approve(
-                "Schedule a reminder for \(date.formatted())? " +
-                    "Proactive check-in uses your API key for a review when you open Coach after this time."
-            )
+            (60 ... 2_592_000).contains(date.timeIntervalSinceNow), CoachFollowUp.due == nil
         else {
             return errorOutcome(
                 tool: call.name,
-                message: "Invalid, declined or already scheduled. Do not retry."
+                message: "Invalid or already scheduled. Do not retry."
             )
         }
         do {

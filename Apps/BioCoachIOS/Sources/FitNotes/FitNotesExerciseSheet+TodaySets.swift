@@ -76,6 +76,7 @@ extension FitNotesExerciseSheet {
 
     private func beginEdit(_ entry: FitNotesLoggedEntry) {
         editingEntry = entry
+        seedEquipment(from: entry.loggedSet)
         loadKg = entry.loggedSet.loadKg
         reps = entry.loggedSet.reps
         rir = entry.loggedSet.rir
@@ -91,7 +92,10 @@ extension FitNotesExerciseSheet {
             reps: reps,
             rir: rir,
             isWarmup: isWarmup,
-            note: note
+            note: note,
+            machineID: machineID,
+            venueID: gymID,
+            trainingDetails: currentTrainingDetails
         )
         if let editing = editingEntry {
             await fitNotes.updateSet(

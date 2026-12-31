@@ -88,6 +88,7 @@ extension FitNotesTrainView {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu { substitutionMenu(for: group) }
     }
 
     private func setPill(_ entry: FitNotesLoggedEntry) -> some View {
@@ -101,7 +102,7 @@ extension FitNotesTrainView {
                 .monospacedDigit()
             if !entry.prBadges.isEmpty {
                 Text("PR")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.caption2.bold())
                     .foregroundStyle(BioColor.consistency)
             }
         }

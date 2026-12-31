@@ -249,4 +249,19 @@ struct GymMembershipROITests {
 
         #expect(preferences.optionalTrialVenue(afterCompletedSessions: 4) == nil)
     }
+
+    @Test("Trials need a default venue that still exists, and never suggest that venue")
+    func trialNeedsExistingDefaultVenue() {
+        func trial(defaultVenueID: String, venueIDs: [String]) -> String? {
+            TrainingVenuePreferences(
+                venues: venueIDs.map { TrainingVenueProfile(id: $0, name: $0) },
+                defaultVenueID: defaultVenueID,
+                explorationFrequencySessions: 2,
+                suggestsTrials: true
+            ).optionalTrialVenue(afterCompletedSessions: 2)?.id
+        }
+        #expect(trial(defaultVenueID: "usual", venueIDs: ["usual", "trial"]) == "trial")
+        #expect(trial(defaultVenueID: "removed", venueIDs: ["usual", "trial"]) == nil)
+        #expect(trial(defaultVenueID: "usual", venueIDs: ["usual"]) == nil)
+    }
 }

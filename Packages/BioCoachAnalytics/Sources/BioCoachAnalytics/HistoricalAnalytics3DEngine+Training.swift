@@ -108,14 +108,6 @@ extension HistoricalAnalytics3DEngine {
         }
     }
 
-    private static func bucketStart(for date: Date, daily: Bool, calendar: Calendar) -> Date {
-        if daily {
-            return calendar.startOfDay(for: date)
-        }
-        let components = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
-        return calendar.date(from: components) ?? calendar.startOfDay(for: date)
-    }
-
     private static func buildTrainingBars(
         buckets: [TrainingBucket],
         rows: [String]

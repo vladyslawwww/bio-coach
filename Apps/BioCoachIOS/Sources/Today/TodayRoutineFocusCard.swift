@@ -17,6 +17,20 @@ struct TodayRoutineFocusCard: View {
     @State var showCompleted = false
     @Environment(\.bioSensorySafe) var sensorySafe
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Side by side at regular sizes, stacked once accessibility sizes would squeeze text into narrow
+    /// columns.
+    func adaptiveRow(
+        alignment: VerticalAlignment = .center,
+        spacing: CGFloat? = nil,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        return layout { content() }
+    }
 
     var slotItems: [EvaluatedRoutineItem] {
         evaluation.actionableItems(for: selectedSlot)
@@ -34,6 +48,7 @@ struct TodayRoutineFocusCard: View {
         BioSurfaceCard {
             headerRow
             slotPicker
+            liveActivityButton
             if let firstDue = dueItems.first {
                 primaryBluntCTA(for: firstDue)
                 VStack(spacing: BioSpacing.xs) {
@@ -54,7 +69,7 @@ struct TodayRoutineFocusCard: View {
     }
 
     private var headerRow: some View {
-        HStack(alignment: .firstTextBaseline) {
+        adaptiveRow(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(selectedSlot.title) Routine")
                     .font(.headline)
@@ -62,7 +77,7 @@ struct TodayRoutineFocusCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
+            Spacer(minLength: 0)
             Button(action: onEditSchedule) {
                 Label("Schedule", systemImage: "slider.horizontal.3")
                     .font(.caption.weight(.semibold))
@@ -88,7 +103,7 @@ struct TodayRoutineFocusCard: View {
         Button {
             onPrimaryAction(item)
         } label: {
-            HStack(spacing: BioSpacing.sm) {
+            adaptiveRow(spacing: BioSpacing.sm) {
                 Image(systemName: iconName(for: item.item.kind))
                     .font(.title3.weight(.semibold))
                 VStack(alignment: .leading, spacing: 2) {
@@ -98,15 +113,19 @@ struct TodayRoutineFocusCard: View {
                         .font(.caption)
                         .opacity(0.9)
                 }
-                Spacer()
-                Image(systemName: "arrow.right.circle.fill")
-                    .font(.title3)
+                .multilineTextAlignment(.leading)
+                if !typeSize.isAccessibilitySize {
+                    Spacer()
+                    Image(systemName: "arrow.right.circle.fill")
+                        .font(.title3)
+                }
             }
             .padding(.horizontal, BioSpacing.md)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: BioRadius.button))
         .tint(BioColor.strength)
         .accessibilityIdentifier(AccessibilityID.todayPrimaryRoutineAction)
     }

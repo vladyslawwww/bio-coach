@@ -31,6 +31,7 @@ public struct CalendarBusyWindow: Identifiable, Codable, Equatable, Sendable {
     public let startDate: Date
     public let endDate: Date
     public let isAllDay: Bool
+    public let calendarName: String?
 
     public init(
         id: String,
@@ -38,7 +39,8 @@ public struct CalendarBusyWindow: Identifiable, Codable, Equatable, Sendable {
         title: String = "Busy",
         startDate: Date,
         endDate: Date,
-        isAllDay: Bool = false
+        isAllDay: Bool = false,
+        calendarName: String? = nil
     ) {
         self.id = id
         self.calendarId = calendarId
@@ -46,6 +48,7 @@ public struct CalendarBusyWindow: Identifiable, Codable, Equatable, Sendable {
         self.startDate = startDate
         self.endDate = max(startDate, endDate)
         self.isAllDay = isAllDay
+        self.calendarName = calendarName
     }
 
     public var durationMinutes: Int {

@@ -8,13 +8,22 @@ struct CoachChatView: View {
     @ObservedObject var store: CoachHarnessStore
     let voice: VoiceInputStore
     let executor: BioCoachAppToolExecutor
+    let onOpenSetup: () -> Void
 
     @FocusState var composing: Bool
     @State var draftsByThread: [UUID?: String] = [:]
     @State var showSettings = false
     @State var showThreads = false
+    @State var followsLiveReply = true
+    @State private var showSurvey = false
+    @State var showCamera = false
+    @State var showPhotoLibrary = false
     @State var pickerItems: [PhotosPickerItem] = []
     @State var photosByThread: [UUID?: [CoachChatAttachment]] = [:]
+
+    private var isCovered: Bool {
+        showSettings || showThreads || showSurvey || showCamera || showPhotoLibrary
+    }
 
     let starterPrompts = [
         "Plan my week around my calendar",
@@ -62,6 +71,12 @@ struct CoachChatView: View {
                     .accessibilityIdentifier(AccessibilityID.coachThreadsButton)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    Menu("Coach Profile", systemImage: "list.bullet.clipboard") {
+                        Button("Coach Survey") { showSurvey = true }
+                        Button("Setup & Reassessment", action: onOpenSetup)
+                    }
+                    .accessibilityIdentifier("coach.survey")
+
                     Button { store.startNewThread() } label: {
                         Image(systemName: "square.and.pencil")
                     }
@@ -73,32 +88,36 @@ struct CoachChatView: View {
                     .accessibilityIdentifier(AccessibilityID.coachSettingsButton)
                 }
             }
+            .fullScreenCover(isPresented: $showCamera) {
+                CoachCameraCapture { data in
+                    showCamera = false
+                    if
+                        let data, stagedAttachments.count < Self.maxAttachments,
+                        let photo = CoachImageEncoder.encodeJPEGAttachment(from: data)
+                    {
+                        stagedAttachments.append(photo)
+                    }
+                }
+                .ignoresSafeArea()
+            }
+            .photosPicker(
+                isPresented: $showPhotoLibrary,
+                selection: $pickerItems,
+                maxSelectionCount: max(1, Self.maxAttachments - stagedAttachments.count),
+                matching: .images
+            )
             .sheet(isPresented: $showSettings) { CoachSettingsSheet(store: store, voice: voice) }
+            .sheet(isPresented: $showSurvey) {
+                CoachIntakeView(store: .local) { showSurvey = false }
+            }
             .sheet(isPresented: $showThreads) { CoachThreadsSheet(store: store) }
-            .onChange(of: showSettings || showThreads || store.pendingApproval != nil) { _, isCovered in
-                if isCovered {
-                    voice.finish()
-                }
-            }
-            .onChange(of: store.activeThread?.id) { _, _ in voice.finish() }
+            .modifier(CoachVoiceLifecycle(
+                voice: voice, isCovered: isCovered, threadID: store.activeThread?.id
+            ))
             .onAppear { store.chatVisible = true }
-            .onDisappear {
-                store.chatVisible = false
-                store.resolveApproval(false)
-                voice.finish()
-            }
-            .alert("Coach request", isPresented: Binding(
-                get: { store.pendingApproval != nil }, set: { _ in }
-            )) {
-                Button("Allow once") { store.resolveApproval(true) }
-                Button("Cancel", role: .cancel) { store.resolveApproval(false) }
-            } message: { Text(store.pendingApproval ?? "") }
+            .onDisappear { store.chatVisible = false }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background {
-                    voice.finish()
-                }
                 if phase == .background, let threadID = store.activeTurnThreadID {
-                    store.resolveApproval(false)
                     Task { await store.saveDraftIfNeeded(threadID: threadID) }
                 }
                 guard
@@ -121,7 +140,7 @@ struct CoachChatView: View {
 
     private func consumePendingPrompt() {
         guard let pending = store.pendingPromptDraft, !pending.isEmpty else { return }
-        draft = pending
+        draft = draft.isEmpty ? pending : draft + "\n\n" + pending
         store.pendingPromptDraft = nil
     }
 }

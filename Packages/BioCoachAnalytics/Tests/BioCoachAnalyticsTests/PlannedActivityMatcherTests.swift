@@ -224,4 +224,34 @@ struct PlannedActivityMatcherTests {
             reason: .liftingNeedsSetDetail
         ))
     }
+
+    @Test("A second activity starting exactly with the plan makes the match ambiguous")
+    func competingActivityAtExactStart() {
+        let walkPlan = plan(1, kind: .walk)
+        let atStart = ImportedActivity(
+            id: identifier("10000000-0000-0000-0000-%012d", 31),
+            activityKind: .walk,
+            startedAt: walkPlan.startDate,
+            durationMinutes: walkPlan.durationMinutes,
+            source: .appleHealth
+        )
+        let later = imported(32, kind: .walk)
+        let matches = matcher.resolve(plans: [walkPlan], activities: [later, atStart])
+        #expect(matches.first { $0.activityID == later.id }?.outcome
+            == .needsReview(candidatePlanIDs: [walkPlan.id], reason: .ambiguousPlan))
+    }
+
+    @Test("A correction cannot move an activity to a plan that ended as the activity began")
+    func correctionAtPlanEnd() throws {
+        let earlier = plan(0, kind: .walk)
+        let activity = ImportedActivity(
+            id: identifier("10000000-0000-0000-0000-%012d", 41),
+            activityKind: .walk,
+            startedAt: earlier.endDate,
+            durationMinutes: 60,
+            source: .appleHealth
+        )
+        let match = try #require(matcher.resolve(plans: [], activities: [activity]).first)
+        #expect(matcher.correct(match, activity: activity, to: earlier.id, among: [earlier]) == nil)
+    }
 }

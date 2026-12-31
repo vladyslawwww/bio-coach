@@ -59,6 +59,25 @@ struct ExerciseProgressAnalyticsTests {
         #expect(ExerciseProgressAnalytics.prBadges(for: lighter, in: [session1]).isEmpty)
     }
 
+    @Test("A session starting exactly at the cutoff does not suppress a personal record")
+    func cutoffSessionIsNotPriorHistory() throws {
+        let set = try ExerciseSetLog(
+            exerciseName: "Bench Press",
+            loadKg: 80,
+            reps: 8,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4
+        )
+        let session = WorkoutSession(startedAt: dayOne, durationMinutes: 40, sets: [set])
+        let atCutoff = ExerciseProgressAnalytics.prBadges(for: set, in: [session], priorTo: dayOne)
+        let afterCutoff = ExerciseProgressAnalytics.prBadges(
+            for: set, in: [session], priorTo: dayOne.addingTimeInterval(1)
+        )
+        #expect(atCutoff != afterCutoff)
+        #expect(afterCutoff.isEmpty)
+    }
+
     @Test("Computes chronological history, last session reference, all-time PRs, and logged days")
     func historyLastSessionAndDailyLookup() throws {
         let dayTwo = dayOne.addingTimeInterval(86400 * 3)
@@ -162,21 +181,18 @@ struct ExerciseProgressAnalyticsTests {
             for: first,
             in: [session],
             excludingSessionID: session.id,
-            priorTo: session.startedAt,
             priorSameSessionSets: []
         )
         let secondBadges = ExerciseProgressAnalytics.prBadges(
             for: equalSecond,
             in: [session],
             excludingSessionID: session.id,
-            priorTo: session.startedAt,
             priorSameSessionSets: [first]
         )
         let thirdBadges = ExerciseProgressAnalytics.prBadges(
             for: heavierThird,
             in: [session],
             excludingSessionID: session.id,
-            priorTo: session.startedAt,
             priorSameSessionSets: [first, equalSecond]
         )
         #expect(firstBadges == [.maxWeight])

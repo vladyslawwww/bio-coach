@@ -4,7 +4,7 @@ import SwiftUI
 
 extension TodayRoutineFocusCard {
     func dueRow(_ evaluated: EvaluatedRoutineItem) -> some View {
-        HStack(spacing: BioSpacing.sm) {
+        adaptiveRow(spacing: BioSpacing.sm) {
             Button {
                 onPrimaryAction(evaluated)
             } label: {
@@ -12,7 +12,7 @@ extension TodayRoutineFocusCard {
                     Image(systemName: iconName(for: evaluated.item.kind))
                         .font(.body.weight(.semibold))
                         .foregroundStyle(accentColor(for: evaluated.item.kind))
-                        .frame(width: 24)
+                        .frame(minWidth: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(evaluated.item.title)
                             .font(.subheadline.weight(.semibold))
@@ -26,7 +26,9 @@ extension TodayRoutineFocusCard {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            dueRowTrailingButtons(evaluated)
+            HStack(spacing: BioSpacing.sm) {
+                dueRowTrailingButtons(evaluated)
+            }
         }
         .padding(.horizontal, BioSpacing.sm)
         .padding(.vertical, 8)

@@ -46,7 +46,7 @@ extension DailyRoutineEvaluator {
         return EvaluatedRoutineItem(
             item: item,
             status: .due,
-            detailText: "Due every \(item.cadenceDays) days"
+            detailText: "Due every \(input.measurements.schedule?.cadenceDays ?? item.cadenceDays) days"
         )
     }
 

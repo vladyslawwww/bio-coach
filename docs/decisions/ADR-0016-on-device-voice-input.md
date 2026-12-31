@@ -1,4 +1,4 @@
-# ADR-0015: On-Device Voice Input
+# ADR-0016: On-Device Voice Input
 
 - **Status:** Accepted
 - **Date:** 2026-12-31

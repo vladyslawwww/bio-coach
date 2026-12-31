@@ -41,6 +41,15 @@ extension WeightReviewSection {
         let averages = periods.suffix(12).filter { $0.averageWeightKg != nil }
         return Group {
             if averages.count > 1 {
+                let weights = averages.compactMap(\.averageWeightKg)
+                let takeaway = ChartTakeaway.sentence(
+                    values: weights,
+                    unit: "kg",
+                    noun: monthly ? "month" : "week"
+                )
+                if let takeaway {
+                    Text(takeaway).font(.subheadline.weight(.medium))
+                }
                 Chart(averages) { period in
                     if let value = period.averageWeightKg {
                         LineMark(x: .value("Period", period.start), y: .value("Avg kg", value))
@@ -50,7 +59,16 @@ extension WeightReviewSection {
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .frame(height: 140)
-                .accessibilityLabel("Average weight by \(monthly ? "month" : "week")")
+                .accessibilityChartDescriptor(BioChartDescriptor(
+                    title: "Average weight by \(monthly ? "month" : "week")",
+                    summary: takeaway,
+                    horizontalTitle: monthly ? "Month" : "Week",
+                    verticalTitle: "Average weight in kilograms",
+                    points: averages.compactMap { period in
+                        period.averageWeightKg.map { .init(date: period.start, value: $0) }
+                    },
+                    formatValue: { "\($0.formatted(.number.precision(.fractionLength(1)))) kg" }
+                ))
             }
         }
     }

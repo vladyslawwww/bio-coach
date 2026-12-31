@@ -9,8 +9,6 @@ import Foundation
 @MainActor
 final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     var reviewOnly = false
-    var readExternalContent = false
-    let approve: @MainActor (String) async -> Bool
     var verifiedVideos: [String: String] = [:]
     var researchImages: [String: String] = [:]
     let trainingStore: TrainingSessionStore
@@ -21,6 +19,9 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let goals: ProgressGoalStore
     let dailyRoutine: DailyRoutineStore
     let planRepository: any ActivityPlanStoring
+    let mesocycleRepository: any MesocycleRepositoryProtocol
+    let coachHealthRecords: CoachHealthRecordRepository
+    let conditioningRepository: ConditioningSessionRepository
     let memoryRepository: any CoachMemoryRepositoryProtocol
     let styleRepository: any TrainingStyleRepositoryProtocol
     let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
@@ -33,6 +34,20 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         BioCoachToolCatalog.all
     }
 
+    nonisolated func allowsParallelRead(_ call: BYOKToolCall) -> Bool {
+        switch call.name {
+        case "get_cardio", "get_coach_profile", "get_overview", "get_workouts", "get_exercise_progress",
+             "analyze_training_progress",
+             "get_routines", "get_health", "get_deep_analytics", "get_schedule", "get_calendar_conflicts",
+             "get_app_records", "get_app_settings", "get_nutrition_targets", "get_progress_photos",
+             "get_apple_health_samples", "get_apple_health_types", "get_apple_health_series",
+             "get_apple_health_clinical_record", "calculate", "summarize_numbers":
+            true
+        default:
+            false
+        }
+    }
+
     init(
         trainingStore: TrainingSessionStore,
         fitNotes: FitNotesWorkoutStore,
@@ -43,6 +58,11 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         dailyRoutine: DailyRoutineStore = DailyRoutineStore(repository: DailyRoutineRepository()),
         planRepository: any ActivityPlanStoring,
         memoryRepository: any CoachMemoryRepositoryProtocol,
+        coachHealthRecords: CoachHealthRecordRepository = .local,
+        conditioningRepository: ConditioningSessionRepository = .local,
+        mesocycleRepository: any MesocycleRepositoryProtocol = FileMesocycleRepository(
+            file: URL.applicationSupportDirectory.appending(path: "BioCoach/active-mesocycle.json")
+        ),
         styleRepository: any TrainingStyleRepositoryProtocol =
             FileTrainingStyleRepository.local,
         calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol =
@@ -50,10 +70,8 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         planWriteQueue: PlanWriteQueue = PlanWriteQueue(),
         coachStore: CoachHarnessStore? = nil,
         voice: VoiceInputStore = VoiceInputStore(),
-        approve: @escaping @MainActor (String) async -> Bool = { _ in false },
         onDataChanged: @escaping @MainActor () -> Void
     ) {
-        self.approve = approve
         self.coachStore = coachStore
         self.voice = voice
         self.trainingStore = trainingStore
@@ -65,6 +83,9 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         self.dailyRoutine = dailyRoutine
         self.planRepository = planRepository
         self.memoryRepository = memoryRepository
+        self.coachHealthRecords = coachHealthRecords
+        self.conditioningRepository = conditioningRepository
+        self.mesocycleRepository = mesocycleRepository
         self.styleRepository = styleRepository
         self.calendarSource = calendarSource
         self.planWriteQueue = planWriteQueue
@@ -73,7 +94,8 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
 
     func execute(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         let safe = call.name.hasPrefix("get_") || [
-            "calculate",
+            "calculate", "summarize_numbers",
+            "list_check_ins",
             "analyze_training_progress",
             "read_progress_photos",
         ]
@@ -81,61 +103,39 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         if reviewOnly, !safe {
             return errorOutcome(tool: call.name, message: "Automatic reviews are read-only.")
         }
-        if
-            readExternalContent, !safe,
-            !["research_topic", "schedule_check_in", "verify_demo"].contains(call.name)
-        {
-            guard await approve(
-                "Apply this change after web research?\n\n\(call.name)\n" +
-                    "\(BYOKJSONValue.object(call.arguments).jsonString())"
-            )
-            else {
-                return errorOutcome(tool: call.name, message: "Change declined. Do not retry.")
-            }
+        return await executeCoachFeature(call)
+    }
+
+    private func executeCoachFeature(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        if let outcome = await executeHealthRecordTool(call) {
+            return outcome
         }
-        return switch call.name {
+        if let outcome = await executeGymTool(call) {
+            return outcome
+        }
+        if let outcome = await executeMesocycle(call) {
+            return outcome
+        }
+        if let outcome = await executeConditioningTool(call) {
+            return outcome
+        }
+        if let correction = await executeRecordCorrection(call) {
+            return correction
+        }
+        return await executeInteractiveTool(call)
+    }
+
+    private func executeInteractiveTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        switch call.name {
         case "calculate": calculate(call)
+        case "summarize_numbers": summarizeNumbers(call)
         case "verify_demo": await verifyDemo(call)
-        case "research_topic": await research(call)
+        case "research_topic", "web_search": await research(call)
         case "schedule_check_in": await scheduleCheckIn(call)
+        case "set_preferred_training_window": setPreferredTrainingWindow(call)
+        case "update_workout_session": await writeWorkoutMetadata(call)
+        case "save_habit_reminder": await saveCoachHabitReminder(call)
         default: await executeAppTool(call)
-        }
-    }
-
-    func computeProactiveSignals(now: Date = Date()) async -> [ProactiveCoachSignal] {
-        let plans = await loadPlansSafe()
-        let busy = await loadCalendarBusyWindowsSafe(from: now, days: 7)
-        return ProactiveCoachEngine.signals(
-            sessions: trainingStore.state.history,
-            snapshots: health.snapshots,
-            plans: plans,
-            busyWindows: busy,
-            now: now
-        )
-    }
-
-    func loadPlansSafe() async -> [PlannedActivityBlock] {
-        do { return try await planRepository.fetchAll() } catch { return [] }
-    }
-
-    func loadMemoriesSafe() async -> [CoachMemoryNote] {
-        do { return try await memoryRepository.loadMemories() } catch { return [] }
-    }
-
-    func loadTrainingStyleSafe() async -> TrainingStylePreferences {
-        do { return try await styleRepository.load() ?? .standard } catch { return .standard }
-    }
-
-    func loadCalendarBusyWindowsSafe(from start: Date, days: Int) async -> [CalendarBusyWindow] {
-        guard await calendarSource.permissionStatus() == .authorized else { return [] }
-        do {
-            let calendars = try await calendarSource.fetchCalendars()
-            let ids = Set(calendars.map(\.id))
-            guard !ids.isEmpty else { return [] }
-            let end = start.addingTimeInterval(Double(max(1, min(days, 14))) * 86400)
-            return try await calendarSource.fetchBusyWindows(calendarIds: ids, startDate: start, endDate: end)
-        } catch {
-            return []
         }
     }
 
@@ -148,7 +148,7 @@ final class BioCoachAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         comps.month = parts[1]
         comps.day = parts[2]
         comps.hour = 12
-        return Calendar.current.date(from: comps)
+        return health.calendar.date(from: comps)
     }
 
     func serializedPlanWrite<T>(

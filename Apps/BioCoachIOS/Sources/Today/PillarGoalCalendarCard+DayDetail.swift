@@ -21,6 +21,12 @@ extension PillarGoalCalendarCard {
             .background(isSelected ? BioColor.strength.opacity(0.12) : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
+        // Seven columns cannot fit accessibility sizes. A long press shows the day enlarged instead,
+        // and the detail below the grid scales in full.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityShowsLargeContentViewer {
+            Text("\(dayAccessibilityLabel(day)). \(dayAccessibilityValue(day))")
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(dayAccessibilityLabel(day))
         .accessibilityValue(dayAccessibilityValue(day))
@@ -59,15 +65,15 @@ extension PillarGoalCalendarCard {
         switch status {
         case .met:
             Image(systemName: pillar == .strength ? "dumbbell.fill" : "heart.fill")
-                .font(.system(size: 8.5, weight: .bold))
+                .font(.caption2.bold())
                 .foregroundStyle(tint)
         case .partial:
             Image(systemName: "heart")
-                .font(.system(size: 8.5, weight: .semibold))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(tint.opacity(0.75))
         case .protected:
             Image(systemName: "shield.fill")
-                .font(.system(size: 8, weight: .semibold))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(tint.opacity(0.75))
         case .open:
             Circle().fill(Color.secondary.opacity(0.16)).frame(width: 4, height: 4)

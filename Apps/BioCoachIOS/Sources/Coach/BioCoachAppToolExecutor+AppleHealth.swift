@@ -12,10 +12,19 @@ extension BioCoachToolCatalog {
         ),
         tool(
             "get_apple_health_samples",
-            "Read recent, per-source Apple Health samples straight from HealthKit. Requires user approval. "
+            "Read recent, per-source Apple Health samples straight from HealthKit. "
                 + "Use get_apple_health_types for the identifier. Raw overlapping samples can double count.",
             props: [
-                "type": prop("string", "Exact identifier returned by get_apple_health_types"),
+                "type": prop("string", "One identifier returned by get_apple_health_types"),
+                "types": .object([
+                    "type": .string("array"),
+                    "items": .object(["type": .string("string")]),
+                    "description": .string("Up to six identifiers. Supply either type or types."),
+                ]),
+                "availability_only": prop(
+                    "boolean",
+                    "Check for readable records without returning their values."
+                ),
                 "start": prop(
                     "string",
                     "Optional inclusive ISO-8601 timestamp or YYYY-MM-DD. Defaults to 7 days before end."
@@ -25,8 +34,7 @@ extension BioCoachToolCatalog {
                     "Optional exclusive ISO-8601 timestamp or YYYY-MM-DD. Defaults to now."
                 ),
                 "limit": prop("integer", "Maximum sample count, 1 to 100. Defaults to 30."),
-            ],
-            required: ["type"]
+            ]
         ),
     ]
 }
@@ -47,6 +55,12 @@ extension BioCoachAppToolExecutor {
     }
 
     func readAppleHealthSamples(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        guard !reviewOnly, UserDefaults.standard.bool(forKey: CoachCalendarPreferences.rawHealthKey) else {
+            return errorOutcome(
+                tool: call.name,
+                message: "Enable detailed Apple Health sharing in Coach Settings."
+            )
+        }
         guard
             !reviewOnly,
             health.canRefreshAppleHealth,
@@ -62,9 +76,6 @@ extension BioCoachAppToolExecutor {
                 tool: call.name,
                 message: "Use a type from get_apple_health_types, valid dates, and a limit between 1 and 100."
             )
-        }
-        guard await approve(request.approvalMessage) else {
-            return errorOutcome(tool: call.name, message: "Apple Health sharing was declined. Do not retry.")
         }
         guard health.canRefreshAppleHealth, !Task.isCancelled else {
             return errorOutcome(tool: call.name, message: "Apple Health sharing is no longer available.")

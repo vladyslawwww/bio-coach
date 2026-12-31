@@ -49,3 +49,22 @@ struct CoachVoiceButton: View {
         }
     }
 }
+
+/// Ends a recording as soon as the chat it belongs to is out of sight.
+struct CoachVoiceLifecycle: ViewModifier {
+    @Environment(\.scenePhase) private var scenePhase
+    let voice: VoiceInputStore
+    let isCovered: Bool
+    let threadID: UUID?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isCovered || scenePhase == .background) { _, isHidden in
+                if isHidden {
+                    voice.finish()
+                }
+            }
+            .onChange(of: threadID) { _, _ in voice.finish() }
+            .onDisappear { voice.finish() }
+    }
+}

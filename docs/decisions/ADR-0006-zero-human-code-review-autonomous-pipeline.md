@@ -13,8 +13,10 @@ The project owner acts strictly as Product Owner (defining user outcomes, ADHD b
 3. **Zero-trust cross-model adversarial slice review:** Every slice PR is reviewed by an independent agent on a **different model family** (`review-slice`). Reviewers never trust implementer PR summaries, claims, or docs; they inspect only code, tests, diffs, and independent `./scripts/check.sh --all` execution.
 4. **Independent multi-level feature UAT:** After all slices merge into `feat/issue-<N>-<slug>`, a separate cross-model UAT agent (`uat-feature`) verifies the entire integrated feature across deterministic gates, the behavior-level Feature Map (`specs/feature-map.json`), and live Simulator clicks/screenshots across every state, flow, and action sequence before merging into `develop`.
 
+5. **Same-provider fallback (added 2026-12-31 by the project owner):** Try other providers first. When none has available capacity, a fresh-context subagent on the implementer's provider may do the review or UAT. It receives the issue and commit, never the implementer's conversation. Its verdict must include `Review-Context: fresh-subagent` and `Unavailable-Providers: <provider (reason), ...>`. `./scripts/ci-review-gate.sh` rejects a same-model approval without both lines.
+
 ## Alternatives rejected
-- **Self-review by the same model or trusting PR descriptions:** Same-model review shares blind spots and accepts plausible-sounding claims without proof.
+- **Self-review in the implementer's own context or trusting PR descriptions:** It shares blind spots and accepts plausible-sounding claims without proof.
 - **Merging slices directly to `develop` without feature-level UAT:** Breaks integrated user flows when cross-slice state transitions interact.
 
 ## Consequences

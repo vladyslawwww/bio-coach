@@ -14,6 +14,9 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public let startedAt: Date
     public let durationMinutes: Int
+    public let recordedEndAt: Date?
+    public let sessionRPE: Int?
+    public let sessionNotes: String?
     public let sets: [ExerciseSetLog]
     /// True when the user showed up for a short low-friction session to preserve momentum.
     public let isMinimumViableSession: Bool
@@ -30,7 +33,7 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id
         case startedAt
-        case durationMinutes
+        case durationMinutes, recordedEndAt, sessionRPE, sessionNotes
         case sets
         case isMinimumViableSession
         case isGymVisit
@@ -50,11 +53,17 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         venueID: String? = nil,
         confirmedEligibleMembershipIDs: [String] = [],
         isShortened: Bool = false,
-        source: DataSourceKind = .manualEntry
+        source: DataSourceKind = .manualEntry,
+        recordedEndAt: Date? = nil,
+        sessionRPE: Int? = nil,
+        sessionNotes: String? = nil
     ) {
         self.id = id
         self.startedAt = startedAt
         self.durationMinutes = max(1, durationMinutes)
+        self.recordedEndAt = recordedEndAt
+        self.sessionRPE = sessionRPE
+        self.sessionNotes = sessionNotes
         self.sets = sets
         self.isMinimumViableSession = isMinimumViableSession
         self.isGymVisit = isGymVisit
@@ -69,6 +78,9 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         id = try container.decode(UUID.self, forKey: .id)
         startedAt = try container.decode(Date.self, forKey: .startedAt)
         durationMinutes = try max(1, container.decode(Int.self, forKey: .durationMinutes))
+        recordedEndAt = try container.decodeIfPresent(Date.self, forKey: .recordedEndAt)
+        sessionRPE = try container.decodeIfPresent(Int.self, forKey: .sessionRPE)
+        sessionNotes = try container.decodeIfPresent(String.self, forKey: .sessionNotes)
         sets = try container.decode([ExerciseSetLog].self, forKey: .sets)
         isMinimumViableSession = try container.decode(Bool.self, forKey: .isMinimumViableSession)
         isGymVisit = try container.decodeIfPresent(Bool.self, forKey: .isGymVisit) ?? true
@@ -79,6 +91,34 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         ) ?? []
         isShortened = try container.decodeIfPresent(Bool.self, forKey: .isShortened) ?? false
         source = try container.decode(DataSourceKind.self, forKey: .source)
+    }
+
+    public var endedAt: Date {
+        recordedEndAt ?? startedAt.addingTimeInterval(Double(durationMinutes) * 60)
+    }
+
+    public func replacingMetadata(
+        start: Date, end: Date?, rpe: Int?, notes: String?
+    ) throws -> Self {
+        guard
+            end.map({ $0 > start && $0.timeIntervalSince(start) <= 86400 }) != false,
+            rpe.map({ (0 ... 10).contains($0) }) != false
+        else { throw DomainValidationError.invalidCoachHealthRecord }
+        return Self(
+            id: id,
+            startedAt: start,
+            durationMinutes: end.map { Int($0.timeIntervalSince(start) / 60) } ?? durationMinutes,
+            sets: sets,
+            isMinimumViableSession: isMinimumViableSession,
+            isGymVisit: isGymVisit,
+            venueID: venueID,
+            confirmedEligibleMembershipIDs: confirmedEligibleMembershipIDs,
+            isShortened: isShortened,
+            source: source,
+            recordedEndAt: end,
+            sessionRPE: rpe,
+            sessionNotes: notes
+        )
     }
 
     public var averageStimulusQuality: Double {

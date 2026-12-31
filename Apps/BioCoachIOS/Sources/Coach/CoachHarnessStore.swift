@@ -9,13 +9,13 @@ import SwiftUI
 /// signals.
 @MainActor
 final class CoachHarnessStore: ObservableObject {
-    @Published var pendingApproval: String?
-    var approvalReply: CheckedContinuation<Bool, Never>?
     var chatVisible = false
     @Published var threads: [CoachChatThread] = []
     @Published var activeThreadID: UUID?
     @Published var memories: [CoachMemoryNote] = []
     @Published var trainingStyle: TrainingStylePreferences = .standard
+    /// Training defaults stay read-only until the saved ones are known, so an edit cannot overwrite them.
+    @Published var hasLoadedTrainingStyle = false
     @Published var proactiveSignals: [ProactiveCoachSignal] = []
     @Published var platform: BYOKPlatform
     @Published var model: String
@@ -24,6 +24,7 @@ final class CoachHarnessStore: ObservableObject {
     @Published var connectionState: CoachConnectionState = .idle
     var connectionCheckID: UUID?
     @Published var lastGeminiCacheUsage: String?
+    @Published var reasoningSummary = ""
     @Published var acceptsSteering = false
     var activeRunTask: Task<Void, Never>?
     var runPersistenceTask: Task<Void, any Error>?
@@ -84,11 +85,17 @@ final class CoachHarnessStore: ObservableObject {
         threads.first { $0.id == activeThreadID } ?? threads.first
     }
 
-    func load() async {
+    /// Reads what is saved on this device, without contacting the provider.
+    func loadSavedState() async {
+        do {
+            trainingStyle = try await styleRepo.load() ?? .standard
+            hasLoadedTrainingStyle = true
+        } catch {
+            errorMessage = "Could not load training defaults."
+        }
         do {
             threads = try await threadRepo.loadThreads()
             memories = try await memoryRepo.loadMemories()
-            trainingStyle = try await styleRepo.load() ?? .standard
             if activeThreadID == nil {
                 activeThreadID = threads.first?.id
             }
@@ -96,6 +103,10 @@ final class CoachHarnessStore: ObservableObject {
             errorMessage = "Could not load chat history."
         }
         await refreshKeyStatus()
+    }
+
+    func load() async {
+        await loadSavedState()
         if hasAPIKey, case .idle = connectionState {
             await testConnection()
         }
@@ -117,11 +128,18 @@ final class CoachHarnessStore: ObservableObject {
 
     func saveModel(_ nextModel: String) {
         let trimmed = nextModel.trimmingCharacters(in: .whitespacesAndNewlines)
-        model = trimmed.isEmpty ? BYOKHarnessConfig.defaultModel(for: platform) : trimmed
+        let selected = trimmed.isEmpty ? BYOKHarnessConfig.defaultModel(for: platform) : trimmed
+        guard selected != model else { return }
+        connectionCheckID = nil
+        connectionState = .idle
+        model = selected
         UserDefaults.standard.set(model, forKey: Self.modelDefaultsKey)
     }
 
     func saveReasoningEffort(_ effort: BYOKReasoningEffort) {
+        guard reasoningEffort != effort else { return }
+        connectionCheckID = nil
+        connectionState = .idle
         reasoningEffort = effort
         UserDefaults.standard.set(effort.rawValue, forKey: Self.effortDefaultsKey)
     }

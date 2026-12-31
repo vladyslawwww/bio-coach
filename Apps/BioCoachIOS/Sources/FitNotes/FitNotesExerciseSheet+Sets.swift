@@ -45,6 +45,7 @@ extension FitNotesExerciseSheet {
             weightAdjusterRow
             repsAdjusterRow
             optionalControlsRow
+            trainingEquipmentControls
             TextField("Optional note (e.g. pause rep, belt)", text: $note)
                 .font(.subheadline)
                 .padding(.horizontal, 12)

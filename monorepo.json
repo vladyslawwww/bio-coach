@@ -82,11 +82,13 @@
       "allowedExternalImports": [
         "Foundation",
         "SwiftUI",
+        "WebKit",
         "UIKit",
         "UserNotifications",
         "HealthKit",
         "SwiftData",
         "WidgetKit",
+        "Accessibility",
         "ActivityKit",
         "Charts",
         "SceneKit",
@@ -96,7 +98,8 @@
         "Security",
         "UniformTypeIdentifiers",
         "PhotosUI",
-        "SafariServices"
+        "SafariServices",
+        "OpenUI"
       ],
       "requiresUnitTests": false
     },

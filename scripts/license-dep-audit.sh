@@ -3,6 +3,7 @@
 # Audits:
 # 1. Root LICENSE file presence and exact normalized canonical SPDX license text (MIT).
 # 2. SwiftPM Package.swift (comment/string/interpolation/raw-string/nested-paren aware) + strict Package.resolved schema.
+#    XcodeGen project.yml remote packages must be registered and pinned to a full commit revision.
 # 3. Brewfile formulas, casks, and taps separated by kind (rejecting unsupported directives).
 # 4. mise.toml tools mapping (standards-compliant TOML 1.0 via Python 3.11+ tomllib) against specs/license-policy.json.
 # 5. GitHub Actions workflows parsed as real YAML (direct-child reusable workflows with on.workflow_call,
@@ -389,6 +390,31 @@ def validate_spdx(
         errors.append(f"{context}: license '{license_id}' is not in allowedSpdxLicenses.")
 
 
+def audit_project_packages(root: str, approved: dict[str, dict], errors: list[str]) -> list[dict]:
+    """Remote packages in project.yml must be registered in the policy and pinned to one commit."""
+    path = os.path.join(root, "project.yml")
+    if not os.path.isfile(path):
+        return []
+    try:
+        doc = load_yaml_via_ruby(path)
+    except ValueError as exc:
+        errors.append(f"project.yml: invalid YAML ({exc}).")
+        return []
+    packages = doc.get("packages") if isinstance(doc, dict) else None
+    found: list[dict] = []
+    for name, spec in (packages or {}).items():
+        if isinstance(spec, dict) and "path" in spec and not {"url", "github"} & set(spec):
+            continue
+        url = str(spec.get("url", "")) if isinstance(spec, dict) else ""
+        entry = approved.get(url)
+        if entry is None:
+            errors.append(f"project.yml: unapproved package '{name}' ({url or 'no url'}).")
+        if not re.fullmatch(r"[0-9a-f]{40}", str(spec.get("revision", "")) if isinstance(spec, dict) else ""):
+            errors.append(f"project.yml: package '{name}' must pin a full 40-character 'revision'.")
+        found.append({"id": url, "license": str((entry or {}).get("license", "UNAPPROVED"))})
+    return found
+
+
 def audit_repo(root: str, write_report: bool = True) -> dict:
     errors: list[str] = []
     policy_path = os.path.join(root, "specs", "license-policy.json")
@@ -469,6 +495,8 @@ def audit_repo(root: str, write_report: bool = True) -> dict:
                 lic = str(entry.get("license", "UNKNOWN"))
                 validate_spdx(lic, allowed_spdx, denied_prefixes, f"SwiftPM {ident}", errors)
                 swift_deps_found.append({"id": ident, "license": lic})
+
+    swift_deps_found.extend(audit_project_packages(root, allowed_swift, errors))
 
     pkg_resolved = os.path.join(root, "Package.resolved")
     if os.path.isfile(pkg_resolved):
@@ -916,7 +944,29 @@ def run_self_tests() -> None:
         res = audit_repo(td, write_report=False)
         assert res["passed"] is False and len(res["violations"]) == 5, res
 
-    print("Dependency and license analyzer self-tests passed (7/7 suites).")
+        write_base()
+
+        # 8. project.yml packages: local paths pass, remote ones need approval and a full commit pin.
+        lib = "https://github.com/org/lib"
+        ok_project_policy = dict(base_policy)
+        ok_project_policy["swiftPackages"] = {lib: {"license": "MIT"}}
+        with open(os.path.join(td, "specs", "license-policy.json"), "w", encoding="utf-8") as fh:
+            json.dump(ok_project_policy, fh)
+        pin = f"revision: {'a' * 40}"
+        for package, violations in (
+            ("path: .", 0),
+            (f"url: {lib}, {pin}", 0),
+            (f"url: {lib}, from: 1.0.0", 1),
+            (f"url: {lib}, revision: main", 1),
+            (f"url: https://github.com/org/other, {pin}", 1),
+            (f"github: org/lib, {pin}", 1),
+        ):
+            with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
+                fh.write("packages:\n  Lib:\n    " + package.replace(", ", "\n    ") + "\n")
+            res = audit_repo(td, write_report=False)
+            assert len(res["violations"]) == violations, (package, res)
+
+    print("Dependency and license analyzer self-tests passed (8/8 suites).")
 
 
 if mode == "--verify":

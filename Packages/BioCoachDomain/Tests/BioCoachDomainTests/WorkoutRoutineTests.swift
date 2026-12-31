@@ -55,6 +55,18 @@ struct WorkoutRoutineTests {
         #expect(routine.exercises[1].defaultLoadKg == 60)
     }
 
+    @Test("A bodyweight set logged without load leaves the routine load empty")
+    func zeroLoadHasNoDefault() throws {
+        let session = try WorkoutSession(
+            startedAt: fixedDate,
+            durationMinutes: 20,
+            sets: [makeSet("Pull-Up", load: 0, reps: 8)]
+        )
+        let routine = WorkoutRoutine.from(session: session, name: "Bodyweight", updatedAt: fixedDate)
+        #expect(routine.exercises.count == 1)
+        #expect(routine.exercises.first?.defaultLoadKg == nil)
+    }
+
     private func makeSet(
         _ name: String,
         load: Double,

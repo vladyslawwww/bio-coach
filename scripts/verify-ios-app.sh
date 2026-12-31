@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-harness runtime verification & scenario sweep for BioCoachIOS on the iOS Simulator.
+# Cross-harness runtime verification & scenario sweep for SpindleIOS on the iOS Simulator.
 # Works from T3 Code (paired with device_open / agent-device), OpenCode, Codex, Antigravity, and Claude Code.
 #
 # Usage:
@@ -84,24 +84,24 @@ fi
 
 derived_dir="$REPO_ROOT/.build/ios-sim-derived"
 xcodebuild \
-    -project "$REPO_ROOT/BioCoach.xcodeproj" \
-    -scheme BioCoachIOS \
+    -project "$REPO_ROOT/Spindle.xcodeproj" \
+    -scheme SpindleIOS \
     -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath "$derived_dir" \
     -skipMacroValidation \
     CODE_SIGNING_ALLOWED=NO \
     build
 
-app_path="$derived_dir/Build/Products/Debug-iphonesimulator/BioCoachIOS.app"
+app_path="$derived_dir/Build/Products/Debug-iphonesimulator/SpindleIOS.app"
 xcrun simctl install "$udid" "$app_path"
 
 launch_and_capture() {
     local scen="$1"
-    xcrun simctl terminate "$udid" dev.biocoach.ios >/dev/null 2>&1 || true
+    xcrun simctl terminate "$udid" io.github.vladyslawwww.spindle >/dev/null 2>&1 || true
     local pid
-    pid="$(xcrun simctl launch "$udid" dev.biocoach.ios --biocoach-scenario "$scen" | awk '{print $2}')"
+    pid="$(xcrun simctl launch "$udid" io.github.vladyslawwww.spindle --spindle-scenario "$scen" | awk '{print $2}')"
     if [[ -z "$pid" ]]; then
-        echo "VERIFY-IOS ERROR: Failed to launch dev.biocoach.ios for scenario '${scen}'." >&2
+        echo "VERIFY-IOS ERROR: Failed to launch io.github.vladyslawwww.spindle for scenario '${scen}'." >&2
         return 1
     fi
 
@@ -110,7 +110,7 @@ launch_and_capture() {
     local ready=0
     local waited=0
     while [[ "$waited" -lt 20 ]]; do
-        if xcrun simctl spawn "$udid" launchctl list | awk -v p="$pid" '$1 == p && $3 ~ /dev\.biocoach\.ios/ { found=1 } END { exit(found ? 0 : 1) }'; then
+        if xcrun simctl spawn "$udid" launchctl list | awk -v p="$pid" '$1 == p && $3 ~ /io\.github\.vladyslawwww\.spindle/ { found=1 } END { exit(found ? 0 : 1) }'; then
             if command -v agent-device >/dev/null 2>&1; then
                 if agent-device --platform ios --udid "$udid" snapshot 2>/dev/null | grep -q '"Spindle"'; then
                     ready=1
@@ -136,7 +136,7 @@ launch_and_capture() {
     fi
 
     # Always confirm the exact launched PID is still alive immediately prior to screenshot capture.
-    if ! xcrun simctl spawn "$udid" launchctl list | awk -v p="$pid" '$1 == p && $3 ~ /dev\.biocoach\.ios/ { found=1 } END { exit(found ? 0 : 1) }'; then
+    if ! xcrun simctl spawn "$udid" launchctl list | awk -v p="$pid" '$1 == p && $3 ~ /io\.github\.vladyslawwww\.spindle/ { found=1 } END { exit(found ? 0 : 1) }'; then
         echo "VERIFY-IOS ERROR: Scenario '${scen}' (pid ${pid}) exited before screenshot capture." >&2
         return 1
     fi

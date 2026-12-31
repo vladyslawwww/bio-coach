@@ -11,15 +11,15 @@ This guide gets a new contributor or external coding agent running on Spindle in
 ## 2. One-command workspace bootstrap
 
 ```bash
-git clone https://github.com/vladyslawwww/bio-coach.git
-cd bio-coach
+git clone https://github.com/vladyslawwww/spindle.git
+cd spindle
 brew bundle --file=Brewfile
 ./scripts/bootstrap.sh
 ```
 
-`./scripts/bootstrap.sh` installs `lefthook` git hooks, generates `BioCoach.xcodeproj` from `project.yml`, and runs the full deterministic verification suite (`./scripts/check.sh --all`).
+`./scripts/bootstrap.sh` installs `lefthook` git hooks, generates `Spindle.xcodeproj` from `project.yml`, and runs the full deterministic verification suite (`./scripts/check.sh --all`).
 
-To build `BioCoachIOS` for the simulator or an iPhone, install Xcode 27 or newer and select it. Coach's chat components need Swift 6.4 ([ADR-0015](decisions/ADR-0015-openui-components-in-coach-chat.md)). When Xcode asks, trust the OpenUI macros:
+To build `SpindleIOS` for the simulator or an iPhone, install Xcode 27 or newer and select it. Coach's chat components need Swift 6.4 ([ADR-0015](decisions/ADR-0015-openui-components-in-coach-chat.md)). When Xcode asks, trust the OpenUI macros:
 
 ```bash
 sudo xcode-select -s /Applications/Xcode.app
@@ -30,10 +30,10 @@ xcodebuild -runFirstLaunch
 
 ## Install an experimental build
 
-Open an experimental tag under [GitHub Releases](https://github.com/vladyslawwww/bio-coach/releases). Download the archive and `SHA256SUMS` from the same release. Run `shasum -a 256 -c SHA256SUMS` after downloading both archives.
+Open an experimental tag under [GitHub Releases](https://github.com/vladyslawwww/spindle/releases). Download the archive and `SHA256SUMS` from the same release. Run `shasum -a 256 -c SHA256SUMS` after downloading both archives.
 
-- **Simulator on Apple silicon:** Extract `BioCoachIOS-simulator-arm64.zip`. Boot an iPhone Simulator, then drag `BioCoachIOS.app` onto it and open Spindle. To try the embedded Watch app, pair a Watch simulator with that iPhone.
-- **Physical iPhone:** Check out the exact experimental tag and run `./scripts/gen-xcode.sh`. In Xcode, sign in with your Apple Developer account. Choose your development team and automatic signing for BioCoachIOS and its embedded Watch app and widget. Provision HealthKit, Background Delivery, and Clinical Health Records on the iPhone app ID and the `group.dev.biocoach.ios` App Group on the iPhone app and widget IDs. Connect and trust the iPhone, enable Developer Mode, select it in the BioCoachIOS scheme, and press Run. Use a paired Watch for companion testing. See [Apple's physical device signing instructions](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
+- **Simulator on Apple silicon:** Extract `SpindleIOS-simulator-arm64.zip`. Boot an iPhone Simulator, then drag `SpindleIOS.app` onto it and open Spindle. To try the embedded Watch app, pair a Watch simulator with that iPhone.
+- **Physical iPhone:** Check out the exact experimental tag and run `./scripts/gen-xcode.sh`. In Xcode, sign in with your Apple Developer account. Choose your development team and automatic signing for SpindleIOS and its embedded Watch app and widget. Provision HealthKit, Background Delivery, and Clinical Health Records on the iPhone app ID and the `group.io.github.vladyslawwww.spindle` App Group on the iPhone app and widget IDs. Connect and trust the iPhone, enable Developer Mode, select it in the SpindleIOS scheme, and press Run. Use a paired Watch for companion testing. See [Apple's physical device signing instructions](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
 To rebuild the archives, run `./scripts/build-experimental.sh` from the tagged source. It also builds and verifies the unsigned arm64 iPhone app. The iPhone installation step uses your team's provisioning profile.
 
@@ -67,7 +67,7 @@ All harnesses share one canonical rule file (`AGENTS.md`) and one canonical skil
 | --- | --- | --- |
 | **OpenCode** | `opencode.json`, `AGENTS.md`, `.opencode/skills/` | None |
 | **Codex** | `.codex/config.toml`, `AGENTS.md`, `.codex/skills/` | None |
-| **Antigravity** | `.agent/rules/biocoach.md`, `AGENTS.md`, `.agent/skills/` | None |
+| **Antigravity** | `.agent/rules/spindle.md`, `AGENTS.md`, `.agent/skills/` | None |
 | **Claude Code** | `CLAUDE.md` (`@AGENTS.md`), `.claude/settings.json`, `.claude/skills/` | Allow repo hooks when prompted |
 | **T3 Code** | `AGENTS.md`, `.agents/skills/`, `device_*` and `pull_request_*` MCP tools | None |
 

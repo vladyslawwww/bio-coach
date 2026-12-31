@@ -1,0 +1,151 @@
+import Foundation
+import SpindleAnalytics
+import SpindleCoach
+import SpindleDomain
+import SpindlePersistence
+import SwiftUI
+
+/// Drives the BYOK-only AI chat harness: provider/model/Keychain config, threads, memories, and proactive
+/// signals.
+@MainActor
+final class CoachHarnessStore: ObservableObject {
+    var chatVisible = false
+    @Published var threads: [CoachChatThread] = []
+    @Published var activeThreadID: UUID?
+    @Published var memories: [CoachMemoryNote] = []
+    @Published var trainingStyle: TrainingStylePreferences = .standard
+    /// Training defaults stay read-only until the saved ones are known, so an edit cannot overwrite them.
+    @Published var hasLoadedTrainingStyle = false
+    @Published var proactiveSignals: [ProactiveCoachSignal] = []
+    @Published var platform: BYOKPlatform
+    @Published var model: String
+    @Published var reasoningEffort: BYOKReasoningEffort
+    @Published var discoveredModels: [BYOKModelDescriptor]
+    @Published var connectionState: CoachConnectionState = .idle
+    var connectionCheckID: UUID?
+    @Published var lastGeminiCacheUsage: String?
+    @Published var reasoningSummary = ""
+    @Published var acceptsSteering = false
+    var activeRunTask: Task<Void, Never>?
+    var runPersistenceTask: Task<Void, any Error>?
+    @Published var draftResponse = ""
+    @Published var liveActivitySteps: [CoachLiveActivityStep] = []
+    @Published var hasAPIKey = false
+    @Published var isThinking = false
+    @Published var errorMessage: String?
+    @Published var pendingPromptDraft: String?
+    @Published var proactiveAutoCheckIn: Bool
+
+    let threadRepo: any CoachConversationRepositoryProtocol
+    let memoryRepo: any CoachMemoryRepositoryProtocol
+    let styleRepo: any TrainingStyleRepositoryProtocol
+    let secrets: any SecretStoreProtocol
+    let transport: any CoachHTTPTransport
+    let agent: BYOKHarnessAgent
+    var deletedThreadIDs: Set<UUID> = []
+    var activeTurnThreadID: UUID?
+    var lastProactiveDayID: String?
+    var onTrainingStyleChanged: ((TrainingStylePreferences) -> Void)?
+
+    private static let platformDefaultsKey = "spindle.harness.platform"
+    private static let modelDefaultsKey = "spindle.harness.model"
+    private static let effortDefaultsKey = "spindle.harness.reasoningEffort"
+    private static let proactiveDefaultsKey = "spindle.harness.proactiveAutoCheckIn"
+    static let lastProactiveDayDefaultsKey = "spindle.harness.lastProactiveDayID"
+
+    init(
+        threadRepo: (any CoachConversationRepositoryProtocol)? = nil,
+        memoryRepo: (any CoachMemoryRepositoryProtocol)? = nil,
+        styleRepo: (any TrainingStyleRepositoryProtocol)? = nil,
+        secrets: any SecretStoreProtocol = KeychainSecretStore.shared,
+        transport: any CoachHTTPTransport = BYOKHarnessURLSessionTransport()
+    ) {
+        self.threadRepo = threadRepo ?? FileCoachConversationRepository.local
+        self.memoryRepo = memoryRepo ?? FileCoachMemoryRepository.local
+        self.styleRepo = styleRepo ?? FileTrainingStyleRepository.local
+        self.secrets = secrets
+        self.transport = transport
+        agent = BYOKHarnessAgent(transport: transport)
+
+        let savedPlatform = UserDefaults.standard.string(forKey: Self.platformDefaultsKey)
+            .flatMap(BYOKPlatform.init(rawValue:)) ?? .gemini
+        let savedModel = UserDefaults.standard.string(forKey: Self.modelDefaultsKey)
+            ?? BYOKHarnessConfig.defaultModel(for: savedPlatform)
+        let savedEffort = UserDefaults.standard.string(forKey: Self.effortDefaultsKey)
+            .flatMap(BYOKReasoningEffort.init(rawValue:)) ?? .auto
+        platform = savedPlatform
+        model = savedModel
+        reasoningEffort = savedEffort
+        discoveredModels = BYOKProviderDiagnostics.curatedCatalog(for: savedPlatform)
+        proactiveAutoCheckIn = UserDefaults.standard.bool(forKey: Self.proactiveDefaultsKey)
+        lastProactiveDayID = UserDefaults.standard.string(forKey: Self.lastProactiveDayDefaultsKey)
+    }
+
+    var activeThread: CoachChatThread? {
+        threads.first { $0.id == activeThreadID } ?? threads.first
+    }
+
+    /// Reads what is saved on this device, without contacting the provider.
+    func loadSavedState() async {
+        do {
+            trainingStyle = try await styleRepo.load() ?? .standard
+            hasLoadedTrainingStyle = true
+        } catch {
+            errorMessage = "Could not load training defaults."
+        }
+        do {
+            threads = try await threadRepo.loadThreads()
+            memories = try await memoryRepo.loadMemories()
+            if activeThreadID == nil {
+                activeThreadID = threads.first?.id
+            }
+        } catch {
+            errorMessage = "Could not load chat history."
+        }
+        await refreshKeyStatus()
+    }
+
+    func load() async {
+        await loadSavedState()
+        if hasAPIKey, case .idle = connectionState {
+            await testConnection()
+        }
+    }
+
+    func selectPlatform(_ next: BYOKPlatform) async {
+        connectionCheckID = nil
+        platform = next
+        model = BYOKHarnessConfig.defaultModel(for: next)
+        discoveredModels = BYOKProviderDiagnostics.curatedCatalog(for: next)
+        connectionState = .idle
+        UserDefaults.standard.set(next.rawValue, forKey: Self.platformDefaultsKey)
+        UserDefaults.standard.set(model, forKey: Self.modelDefaultsKey)
+        await refreshKeyStatus()
+        if hasAPIKey {
+            await testConnection()
+        }
+    }
+
+    func saveModel(_ nextModel: String) {
+        let trimmed = nextModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        let selected = trimmed.isEmpty ? BYOKHarnessConfig.defaultModel(for: platform) : trimmed
+        guard selected != model else { return }
+        connectionCheckID = nil
+        connectionState = .idle
+        model = selected
+        UserDefaults.standard.set(model, forKey: Self.modelDefaultsKey)
+    }
+
+    func saveReasoningEffort(_ effort: BYOKReasoningEffort) {
+        guard reasoningEffort != effort else { return }
+        connectionCheckID = nil
+        connectionState = .idle
+        reasoningEffort = effort
+        UserDefaults.standard.set(effort.rawValue, forKey: Self.effortDefaultsKey)
+    }
+
+    func setProactiveAutoCheckIn(_ enabled: Bool) {
+        proactiveAutoCheckIn = enabled
+        UserDefaults.standard.set(enabled, forKey: Self.proactiveDefaultsKey)
+    }
+}

@@ -6,7 +6,7 @@ The film's "Today is covered" scene is redrawn at full width, with the app's own
 
 | File | Used for |
 | --- | --- |
-| `spindle-demo.mp4` | The 35-second film with sound, on the [project site](https://vladyslawwww.github.io/bio-coach/) |
+| `spindle-demo.mp4` | The 35-second film with sound, on the [project site](https://vladyslawwww.github.io/spindle/) |
 | `spindle-demo.webp` | The same film, silent and looping, in the README |
 | `weigh-in.webp`, `log-a-set.webp` | Short loops of one action |
 | `social-preview.png` | The card shown when someone shares the repository |

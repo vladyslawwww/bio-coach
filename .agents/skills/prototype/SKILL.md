@@ -10,7 +10,7 @@ Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) ([MIT](..
 ## What should it look like?
 
 1. Work on a throwaway branch, inside the real screen, with the real navigation and a launch scenario's data. An isolated mockup hides density problems.
-2. Read `bio-design-patterns`, then draft **three** variants that disagree about structure: a different hero, reading order or primary action. If two look alike, redo one with a constraint such as "no cards".
+2. Read `spindle-design-patterns`, then draft **three** variants that disagree about structure: a different hero, reading order or primary action. If two look alike, redo one with a constraint such as "no cards".
 3. Put them behind one switch, in a file named `<Screen>Prototype.swift` inside `#if DEBUG`:
 
    ```swift
@@ -19,7 +19,7 @@ Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) ([MIT](..
    #Preview("Today C: week first") { TodayPrototypeC(data: .populated) }
    ```
 
-   To compare on a simulator, select the variant with a DEBUG launch argument next to `--biocoach-scenario`.
+   To compare on a simulator, select the variant with a DEBUG launch argument next to `--spindle-scenario`.
 4. Capture each in light, dark and the largest accessibility text size, with empty and populated data. Show them side by side.
 5. Ask which one, and which parts of the others to keep.
 

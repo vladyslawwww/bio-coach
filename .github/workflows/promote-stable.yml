@@ -101,12 +101,12 @@ jobs:
           ./scripts/release-version.sh --prepare "$next_ver" --base-ref origin/main --head-ref origin/develop
 
           if ! git diff --quiet project.yml CHANGELOG.md; then
-            git config user.name "bio-coach-bot"
-            git config user.email "bio-coach-bot@users.noreply.github.com"
+            git config user.name "spindle-bot"
+            git config user.email "spindle-bot@users.noreply.github.com"
             git add project.yml CHANGELOG.md
             git commit -m "chore(release): prepare v${next_ver}" \
               -m "Refs #${ISSUE_NUMBER}" \
-              -m "Agent-Model: bio-coach-release-bot" \
+              -m "Agent-Model: spindle-release-bot" \
               -m "Agent-Harness: github-actions"
           fi
 
@@ -137,7 +137,7 @@ jobs:
             echo "- [x] Release notes and version metadata (\`project.yml\`, \`CHANGELOG.md\`)"
             echo ""
             echo "Refs #${ISSUE_NUMBER}"
-            echo "Agent-Model: bio-coach-release-bot"
+            echo "Agent-Model: spindle-release-bot"
             echo "Agent-Harness: github-actions"
           } > "$pr_body_file"
 

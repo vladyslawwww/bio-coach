@@ -2,7 +2,7 @@
 
 - **Status:** Accepted, supersedes [ADR-0002](ADR-0002-local-first-swiftdata-cloudkit.md)
 - **Date:** 2026-11-29
-- **Decided by:** Bio-Coach owner
+- **Decided by:** Spindle owner
 
 ## Context
 
@@ -16,4 +16,4 @@ The original plan called for private CloudKit sync of health snapshots and worko
 
 ## Consequences
 
-The app's health history is specific to the device holding the records. A private CloudKit container would still store personal health information in iCloud, so it is unsuitable for Bio-Coach health stores.
+The app's health history is specific to the device holding the records. A private CloudKit container would still store personal health information in iCloud, so it is unsuitable for Spindle health stores.

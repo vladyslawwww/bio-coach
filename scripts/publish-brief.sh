@@ -11,7 +11,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 cd "$REPO_ROOT"
 
-PAGES_BASE="https://vladyslawwww.github.io/bio-coach/briefs"
+PAGES_BASE="https://vladyslawwww.github.io/spindle/briefs"
 BRIEFS_DIR="$REPO_ROOT/docs/briefs"
 mkdir -p "$BRIEFS_DIR"
 

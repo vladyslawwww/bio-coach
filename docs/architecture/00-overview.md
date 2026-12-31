@@ -5,14 +5,14 @@ For the live, deterministically generated Mermaid diagrams of the monorepo DAG, 
 ## Dependency DAG
 
 ```text
-BioCoachDomain
-  ├── BioCoachAnalytics   (depends on: BioCoachDomain)
-  ├── BioCoachSync        (depends on: BioCoachDomain)
-  ├── BioCoachPersistence (depends on: BioCoachDomain)
-  └── BioCoachCoach       (depends on: BioCoachDomain, BioCoachAnalytics)
+SpindleDomain
+  ├── SpindleAnalytics   (depends on: SpindleDomain)
+  ├── SpindleSync        (depends on: SpindleDomain)
+  ├── SpindlePersistence (depends on: SpindleDomain)
+  └── SpindleCoach       (depends on: SpindleDomain, SpindleAnalytics)
 
-Apps/BioCoachIOS          (depends on: all 5 packages)
-Apps/BioCoachWatch        (depends on: BioCoachDomain, BioCoachSync)
+Apps/SpindleIOS          (depends on: all 5 packages)
+Apps/SpindleWatch        (depends on: SpindleDomain, SpindleSync)
 ```
 
 This DAG is **enforced mechanically** by `scripts/arch-check.sh` on every edit, commit, and CI run.
@@ -25,14 +25,14 @@ This DAG is **enforced mechanically** by `scripts/arch-check.sh` on every edit, 
 
 ## Data Flow
 
-1. **Capture & Sync (`BioCoachSync`):**
+1. **Capture & Sync (`SpindleSync`):**
    - Apple HealthKit supplies workouts, steps, active energy, sleep stages/bedtime, resting HR, HRV, and **Fitatu-synced calories/macros**.
    - Apple Watch logs sets (load, reps, RIR, MMC, tension) and live workouts.
    - Manual/ADHD quick capture logs mood, energy, stress, gym membership fee, and Minimum Viable Sessions.
    - `HealthSnapshotMerger` deduplicates overlapping records deterministically per calendar day (`yyyy-MM-dd`).
-2. **Local-First Storage (`BioCoachPersistence`):**
+2. **Local-First Storage (`SpindlePersistence`):**
    - Health records stay in on-device stores. WatchConnectivity transfers completed workouts directly to the paired iPhone. [ADR-0008](../decisions/ADR-0008-on-device-health-storage.md)
-3. **Deterministic Intelligence (`BioCoachAnalytics`):**
+3. **Deterministic Intelligence (`SpindleAnalytics`):**
    - Computes the 5 Pillar Scores (**Physique, Longevity, Strength, Consistency, Readiness**), **Gym Membership ROI**, and **Lagged Correlation Findings** entirely on-device and deterministically.
-4. **BYOK AI Coaching (`BioCoachCoach`):**
+4. **BYOK AI Coaching (`SpindleCoach`):**
    - The native Coach harness uses OpenAI, Anthropic, or Gemini with a user-supplied API key stored in Keychain. Tracking and deterministic analytics run locally.

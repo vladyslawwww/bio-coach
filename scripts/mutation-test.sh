@@ -26,7 +26,7 @@ if [[ ${#target_files[@]} -eq 0 ]]; then
     # Byte order, because the sample depends on file order and locales differ between a Mac and CI.
     while IFS= read -r f; do
         target_files+=("$f")
-    done < <(find Packages/BioCoachDomain/Sources Packages/BioCoachAnalytics/Sources Packages/BioCoachSync/Sources Packages/BioCoachCoach/Sources -name '*.swift' -type f | LC_ALL=C sort)
+    done < <(find Packages/SpindleDomain/Sources Packages/SpindleAnalytics/Sources Packages/SpindleSync/Sources Packages/SpindleCoach/Sources -name '*.swift' -type f | LC_ALL=C sort)
 fi
 
 python3 - "$REPO_ROOT" "$min_score" "$max_mutants" "${target_files[@]}" <<'PY'
@@ -40,7 +40,7 @@ repo_root = sys.argv[1]
 min_score = int(sys.argv[2])
 max_mutants = int(sys.argv[3])
 target_files = sys.argv[4:]
-test_timeout = int(os.environ.get("BIOCOACH_MUTANT_TIMEOUT_SECONDS", "90"))
+test_timeout = int(os.environ.get("SPINDLE_MUTANT_TIMEOUT_SECONDS", "90"))
 
 MUTATIONS = [
     (" <= ", " < "),

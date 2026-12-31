@@ -141,8 +141,8 @@ jobs:
           printf '\n[Install this build](https://github.com/%s/blob/%s/docs/getting-started.md#install-an-experimental-build)\n' \
             "$GITHUB_REPOSITORY" "$TARGET_SHA" >> "$notes_file"
 
-          git config user.name "bio-coach-bot"
-          git config user.email "bio-coach-bot@users.noreply.github.com"
+          git config user.name "spindle-bot"
+          git config user.email "spindle-bot@users.noreply.github.com"
           git tag -a "$tag_name" -m "Experimental release $tag_name"
           git push origin "$tag_name"
 

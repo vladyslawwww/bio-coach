@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deterministically generates docs/architecture/generated-map.md from monorepo.json,
-# Swift source files, specs/formal/BioCoachSafety.tla/.cfg, and .agents/skills/.
+# Swift source files, specs/formal/SpindleSafety.tla/.cfg, and .agents/skills/.
 # Output contains zero timestamps and sorts all traversal inputs so identical trees
 # produce byte-identical docs across filesystems.
 #
@@ -186,10 +186,10 @@ for mod_name, cfg in sorted(modules.items()):
 for mod_name in module_symbols:
     module_symbols[mod_name].sort(key=lambda s: (s["name"], s["kind"], s["file"], s["line"]))
 
-# Parse formal safety invariants from specs/formal/BioCoachSafety.cfg
-# AND parse state transitions directly from specs/formal/BioCoachSafety.tla so TLA+ drift fails --check.
+# Parse formal safety invariants from specs/formal/SpindleSafety.cfg
+# AND parse state transitions directly from specs/formal/SpindleSafety.tla so TLA+ drift fails --check.
 invariants: list[str] = []
-cfg_path = os.path.join(repo_root, "specs", "formal", "BioCoachSafety.cfg")
+cfg_path = os.path.join(repo_root, "specs", "formal", "SpindleSafety.cfg")
 if os.path.isfile(cfg_path):
     in_inv = False
     with open(cfg_path, "r", encoding="utf-8") as fh:
@@ -205,7 +205,7 @@ if os.path.isfile(cfg_path):
 
 tla_init_state = "idle"
 tla_transitions: list[tuple[str, str, str]] = []
-tla_path = os.path.join(repo_root, "specs", "formal", "BioCoachSafety.tla")
+tla_path = os.path.join(repo_root, "specs", "formal", "SpindleSafety.tla")
 if os.path.isfile(tla_path):
     with open(tla_path, "r", encoding="utf-8") as fh:
         tla_src = fh.read()
@@ -220,7 +220,7 @@ if os.path.isfile(tla_path):
             action_blocks[m_head.group(1)] = block
 
     if "Next" not in action_blocks:
-        sys.stderr.write("[gen-docs] ERROR: Next relation not found in BioCoachSafety.tla\n")
+        sys.stderr.write("[gen-docs] ERROR: Next relation not found in SpindleSafety.tla\n")
         sys.exit(1)
 
     next_block = re.sub(r"\(\*.*?\*\)", "", action_blocks["Next"], flags=re.DOTALL)
@@ -244,12 +244,12 @@ if os.path.isfile(tla_path):
                 expr = expr.split(":", 1)[1].strip()
             m_act = re.match(r"^([A-Za-z][A-Za-z0-9_]*)(?:\s*\([^)]*\))?$", expr)
             if not m_act:
-                sys.stderr.write(f"[gen-docs] ERROR: Unsupported Next disjunct in BioCoachSafety.tla: {expr}\n")
+                sys.stderr.write(f"[gen-docs] ERROR: Unsupported Next disjunct in SpindleSafety.tla: {expr}\n")
                 sys.exit(1)
             next_actions.append(m_act.group(1))
 
     if not next_actions:
-        sys.stderr.write("[gen-docs] ERROR: No actions parsed from Next in BioCoachSafety.tla\n")
+        sys.stderr.write("[gen-docs] ERROR: No actions parsed from Next in SpindleSafety.tla\n")
         sys.exit(1)
 
     for action_name in next_actions:
@@ -319,7 +319,7 @@ lines: list[str] = [
     "",
     "# Technical architecture and app logic map",
     "",
-    "This file is generated deterministically from `monorepo.json`, Swift `Sources/`, `specs/formal/BioCoachSafety.tla`, `specs/formal/BioCoachSafety.cfg`, and `.agents/skills/`. Pre-commit hooks and CI reject any drift.",
+    "This file is generated deterministically from `monorepo.json`, Swift `Sources/`, `specs/formal/SpindleSafety.tla`, `specs/formal/SpindleSafety.cfg`, and `.agents/skills/`. Pre-commit hooks and CI reject any drift.",
     "",
     "## 1. Monorepo module dependency DAG",
     "",
@@ -360,31 +360,31 @@ lines.extend([
     "    end",
     "",
     '    subgraph core["Implemented Swift 6 packages"]',
-    f'        BioCoachSync["BioCoachSync: {symbol_summary("BioCoachSync")}"]',
-    f'        BioCoachPersistence["BioCoachPersistence: {symbol_summary("BioCoachPersistence")}"]',
-    f'        BioCoachDomain["BioCoachDomain: {symbol_summary("BioCoachDomain")}"]',
-    f'        BioCoachAnalytics["BioCoachAnalytics: {symbol_summary("BioCoachAnalytics")}"]',
-    f'        BioCoachCoach["BioCoachCoach: {symbol_summary("BioCoachCoach")}"]',
+    f'        SpindleSync["SpindleSync: {symbol_summary("SpindleSync")}"]',
+    f'        SpindlePersistence["SpindlePersistence: {symbol_summary("SpindlePersistence")}"]',
+    f'        SpindleDomain["SpindleDomain: {symbol_summary("SpindleDomain")}"]',
+    f'        SpindleAnalytics["SpindleAnalytics: {symbol_summary("SpindleAnalytics")}"]',
+    f'        SpindleCoach["SpindleCoach: {symbol_summary("SpindleCoach")}"]',
     "    end",
     "",
     '    subgraph surfaces["Native app targets (scaffolded)"]',
-    f'        BioCoachIOS["BioCoachIOS: {symbol_summary("BioCoachIOS")}"]',
-    f'        BioCoachWatch["BioCoachWatch: {symbol_summary("BioCoachWatch")}"]',
+    f'        SpindleIOS["SpindleIOS: {symbol_summary("SpindleIOS")}"]',
+    f'        SpindleWatch["SpindleWatch: {symbol_summary("SpindleWatch")}"]',
     "    end",
     "",
-    "    HK -.->|planned| BioCoachSync",
-    "    WatchIn -.->|planned| BioCoachSync",
-    "    Manual -.->|planned| BioCoachPersistence",
+    "    HK -.->|planned| SpindleSync",
+    "    WatchIn -.->|planned| SpindleSync",
+    "    Manual -.->|planned| SpindlePersistence",
 ])
 
 diagram_nodes = {
-    "BioCoachSync",
-    "BioCoachPersistence",
-    "BioCoachDomain",
-    "BioCoachAnalytics",
-    "BioCoachCoach",
-    "BioCoachIOS",
-    "BioCoachWatch",
+    "SpindleSync",
+    "SpindlePersistence",
+    "SpindleDomain",
+    "SpindleAnalytics",
+    "SpindleCoach",
+    "SpindleIOS",
+    "SpindleWatch",
 }
 for mod_name in sorted(diagram_nodes):
     for dep in sorted(module_imports.get(mod_name, set())):
@@ -400,17 +400,17 @@ lines.extend([
     "",
     "```mermaid",
     "flowchart LR",
-    '    Inputs["HealthKit, Fitatu, Watch, 2-Tap Capture (planned)"] -.->|planned| PipeSync["BioCoachSync (HealthSnapshotMerger)"]',
-    '    PipeSync -.-> PipePersist["BioCoachPersistence (on-device stores)"]',
-    '    PipePersist -.->|planned| PipeAnalytics["BioCoachAnalytics (PillarScoringEngine + CausalityCorrelationEngine)"]',
-    '    PipeAnalytics -.->|planned| PipeCoach["BioCoachCoach (PrivacyRedactor + BYOK)"]',
-    '    PipeAnalytics -.->|planned| PipeApps["BioCoachIOS / BioCoachWatch (scaffolded)"]',
+    '    Inputs["HealthKit, Fitatu, Watch, 2-Tap Capture (planned)"] -.->|planned| PipeSync["SpindleSync (HealthSnapshotMerger)"]',
+    '    PipeSync -.-> PipePersist["SpindlePersistence (on-device stores)"]',
+    '    PipePersist -.->|planned| PipeAnalytics["SpindleAnalytics (PillarScoringEngine + CausalityCorrelationEngine)"]',
+    '    PipeAnalytics -.->|planned| PipeCoach["SpindleCoach (PrivacyRedactor + BYOK)"]',
+    '    PipeAnalytics -.->|planned| PipeApps["SpindleIOS / SpindleWatch (scaffolded)"]',
     '    PipeCoach -.->|planned| PipeApps',
     "```",
     "",
-    "## 3. Formal safety state machine (`specs/formal/BioCoachSafety.tla`)",
+    "## 3. Formal safety state machine (`specs/formal/SpindleSafety.tla`)",
     "",
-    "Transitions below are parsed directly from active `Next` disjuncts in `specs/formal/BioCoachSafety.tla`.",
+    "Transitions below are parsed directly from active `Next` disjuncts in `specs/formal/SpindleSafety.tla`.",
     "",
     "```mermaid",
     "stateDiagram-v2",

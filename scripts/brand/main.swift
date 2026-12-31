@@ -146,8 +146,8 @@ func writeBanner(to file: String, palette: Palette) throws {
 
 let onIndigo = Palette(dark: true)
 let onCloth = Palette(dark: false)
-let phone = "Apps/BioCoachIOS/Resources/AppIcon.xcassets/AppIcon.appiconset/"
-let watch = "Apps/BioCoachWatch/Resources/AppIcon.xcassets/AppIcon.appiconset/"
+let phone = "Apps/SpindleIOS/Resources/AppIcon.xcassets/AppIcon.appiconset/"
+let watch = "Apps/SpindleWatch/Resources/AppIcon.xcassets/AppIcon.appiconset/"
 let dyes = try pillars.map { try onIndigo.color($0).color }
 let indigo = try onIndigo.color("CanvasPrimary").color
 

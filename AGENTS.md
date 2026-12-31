@@ -1,19 +1,19 @@
 # Spindle
 
-Spindle (repo `bio-coach`) is an open-source, local-first, native Apple ecosystem health and gym harness for busy, ADHD, and AuDHD brains. It pairs simple, FitNotes-speed training and health tracking with a BYOK-only AI chat harness that remembers history/progress, reads all data, and modifies everything in the app ([ADR-0012](docs/decisions/ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)).
+Spindle is an open-source, local-first, native Apple ecosystem health and gym harness for busy, ADHD, and AuDHD brains. It pairs simple, FitNotes-speed training and health tracking with a BYOK-only AI chat harness that remembers history/progress, reads all data, and modifies everything in the app ([ADR-0012](docs/decisions/ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)).
 
-Read [scope](SCOPE.md), [glossary](GLOSSARY.md), [trust pyramid](docs/trust-pyramid.md), [testing guide](docs/testing-guide.md), and [design](docs/design/audhd-ux-and-apple-hig.md). UI skills: `bio-design-patterns`, `design-review`.
+Read [scope](SCOPE.md), [glossary](GLOSSARY.md), [trust pyramid](docs/trust-pyramid.md), [testing guide](docs/testing-guide.md), and [design](docs/design/audhd-ux-and-apple-hig.md). UI skills: `spindle-design-patterns`, `design-review`.
 
 ## Strict monorepo DAG ([monorepo.json](monorepo.json))
 
 ```text
-BioCoachDomain (pure Swift 6 value types, Foundation ONLY)
- ├── BioCoachAnalytics   (pure deterministic 5-pillar scoring + causality engine)
- ├── BioCoachSync        (HealthKit/Fitatu/Manual protocols + deduplication)
- ├── BioCoachPersistence (on-device SwiftData + test doubles)
- ├── BioCoachVoice       (dictation)
- └── BioCoachCoach       (BYOK-only AI chat harness, tool calling, memory + redaction)
-      └── Apps/BioCoachIOS, Apps/BioCoachWatch (+ future apps)
+SpindleDomain (pure Swift 6 value types, Foundation ONLY)
+ ├── SpindleAnalytics   (pure deterministic 5-pillar scoring + causality engine)
+ ├── SpindleSync        (HealthKit/Fitatu/Manual protocols + deduplication)
+ ├── SpindlePersistence (on-device SwiftData + test doubles)
+ ├── SpindleVoice       (dictation)
+ └── SpindleCoach       (BYOK-only AI chat harness, tool calling, memory + redaction)
+      └── Apps/SpindleIOS, Apps/SpindleWatch (+ future apps)
 ```
 
 Read local `AGENTS.md` before editing a module. Zero circular imports (`./scripts/arch-check.sh`) and zero duplicate helpers/types (`./scripts/symbol-check.sh --list` before writing new code).
@@ -23,7 +23,7 @@ Read local `AGENTS.md` before editing a module. Zero circular imports (`./script
 1. **Editing `.xcodeproj` directly.** Edit [project.yml](project.yml), [Package.swift](Package.swift), or [monorepo.json](monorepo.json) and run `./scripts/gen-xcode.sh`.
 2. **Breaking layer boundaries, circular imports, or duplicating helpers.** Check `monorepo.json` and `./scripts/symbol-check.sh --list` first.
 3. **Touching live user data, insecure transport, or pattern kills.** Never `pkill -f`, never touch live HealthKit in tests, never store secrets in `UserDefaults`, never bypass ATS or security scans (`./scripts/security-scan.sh`).
-4. **Lazy shortcuts, non-Apple UI hacks, or bloated UI.** No `!`, `try!`, silent `try?`, `print()`, `fatalError()`, `swiftlint:disable:all`, unreasoned disables, bare `TODO` without `(#<issue>)`, `Task.sleep`/`Date()` in tests, or raw `Color(red:)` in `Apps/`. **Faster-Than-a-Prompt Rule ([ADR-0012](docs/decisions/ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)):** For actions and configuration, build UI ONLY when doing the action (including cognitive load, learning time, and clicks) is faster than writing a prompt (e.g., logging sets, quick hydration/supplement/biometric sheets); route complex actions to the BYOK AI chat harness with full read/write app control. **Data visualization is exempt:** rich interactive 2D/3D historical data analysis on all tracked metrics is first-class native UI. AI uses provider API keys. Mac Bridge is retired.
+4. **Lazy shortcuts, legacy code, non-Apple UI hacks, or bloated UI.** **No legacy code:** never assume old data needs protecting. Rename and delete outright: no migrations, aliases, old-format decoding, or checks banning removed things, unless the owner names data to keep. No `!`, `try!`, silent `try?`, `print()`, `fatalError()`, `swiftlint:disable:all`, unreasoned disables, bare `TODO` without `(#<issue>)`, `Task.sleep`/`Date()` in tests, or raw `Color(red:)` in `Apps/`. **Faster-Than-a-Prompt Rule ([ADR-0012](docs/decisions/ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)):** For actions and configuration, build UI ONLY when doing the action (including cognitive load, learning time, and clicks) is faster than writing a prompt (e.g., logging sets, quick hydration/supplement/biometric sheets); route complex actions to the BYOK AI chat harness with full read/write app control. **Data visualization is exempt:** rich interactive 2D/3D historical data analysis on all tracked metrics is first-class native UI. AI uses provider API keys.
 5. **Unsigned commits/PRs, missing issues, stale docs, or Markdown walls.** Every commit and PR must be concise, unslopped, reference its issue (`Refs #N` / `Closes #N`), and sign `Agent-Model:` + `Agent-Harness:`. Publish human-facing specs/prototypes via `publish-brief` (GitHub Pages HTML), never walls of Markdown. Delete or update stale docs (`./scripts/docs-freshness.sh`).
 
 ## Model hierarchy, queues, and autonomous delivery
@@ -37,9 +37,9 @@ Read local `AGENTS.md` before editing a module. Zero circular imports (`./script
 ## Commands (local-to-CI parity)
 
 <important if="you edited any Swift file, doc, HTML brief, script, skill, or config">
-Run `./scripts/check.sh --changed` before committing (mirrors CI checks locally). Run `./scripts/check.sh --all` before opening a PR on core packages or scripts.
+Run `./scripts/check.sh --changed` before committing. Run `./scripts/check.sh --all` before opening a PR on core packages or scripts.
 </important>
 
-- `./scripts/check.sh --changed` | `./scripts/check.sh --all` (full pyramid: security, freshness, briefs, arch, symbols, unslop, format, lint, typecheck, tests, perf, metrics, formal, mutation, xcodegen).
+- `./scripts/check.sh --changed` | `./scripts/check.sh --all`.
 - `./scripts/model-router.sh --role <role>` | `./scripts/publish-brief.sh <file.html>` | `./scripts/symbol-check.sh --list`.
 - `./scripts/verify-ios-app.sh` | `./scripts/update-tools.sh [--check|--all]` | `./scripts/harness-feedback.sh [log|audit]`.

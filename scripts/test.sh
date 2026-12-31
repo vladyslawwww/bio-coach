@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast Swift Testing runner across all BioCoach SwiftPM packages.
+# Fast Swift Testing runner across all Spindle SwiftPM packages.
 # Automatically handles both full Xcode.app and standalone CommandLineTools installations.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"

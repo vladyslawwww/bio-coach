@@ -1,0 +1,108 @@
+import Foundation
+import SpindleCoach
+import SpindleDomain
+import Testing
+
+@Suite("Coach changes survive interrupted replies")
+struct BYOKActionRecoveryTests {
+    private let input = BYOKHarnessTurnInput(
+        config: BYOKHarnessConfig(platform: .gemini, apiKey: "test-key"),
+        history: [],
+        memories: [],
+        userPrompt: "Fix my last set",
+        now: Date(timeIntervalSince1970: 1_798_600_000)
+    )
+
+    private static func step(_ names: String...) -> String {
+        let calls = names.map { name in
+            let args = name == "ask_user" ? #"{"question":"Which day?"}"# : "{}"
+            return #"{"functionCall":{"name":"\#(name)","args":\#(args)}}"#
+        }
+        let parts = calls.joined(separator: ",")
+        return #"{"candidates":[{"content":{"parts":[\#(parts)]},"finishReason":"STOP"}]}"#
+    }
+
+    @Test("A change made after a private read keeps its undo when the provider then fails")
+    func changeSurvivesFailure() async throws {
+        let saved = LastCheckpoint()
+        let agent = BYOKHarnessAgent(
+            transport: ScriptedReplies([Self.step("get_app_records"), Self.step("edit_set")]),
+            waitForRetry: { _ in }
+        )
+        await #expect(throws: (any Error).self) {
+            try await agent.runTurn(
+                input, executor: RecordedTools(), resumeFrom: nil, saveCheckpoint: { await saved.keep($0) }
+            )
+        }
+        let checkpoint = try #require(await saved.data)
+        let actions = try agent.savedActions(in: checkpoint)
+        #expect(actions.map(\.toolName) == ["edit_set"])
+        #expect(actions.first?.undoPayload == "undo:edit_set")
+        #expect(String(bytes: checkpoint, encoding: .utf8)?.contains("private reading") == false)
+        #expect(!BYOKHarnessAgent.checkpointAllowsDraft(checkpoint))
+    }
+
+    @Test("A change requested beside a question is reported as not run")
+    func changeBesideQuestion() async throws {
+        let transport = ScriptedReplies([Self.step("log_set", "ask_user"), Self.step("ask_user")])
+        let executor = RecordedTools()
+        let reply = try await BYOKHarnessAgent(transport: transport).runTurn(input, executor: executor)
+        #expect(await executor.calls.isEmpty)
+        #expect(reply.question?.prompt == "Which day?")
+        let bodies = await transport.bodies
+        #expect(bodies.count == 2)
+        let retry = try #require(bodies.last.flatMap { String(bytes: $0, encoding: .utf8) })
+        #expect(retry.contains("No calls ran."))
+    }
+}
+
+private actor LastCheckpoint {
+    private(set) var data: Data?
+
+    func keep(_ value: Data) {
+        data = value
+    }
+}
+
+private actor ScriptedReplies: CoachHTTPStreamingTransport {
+    private var replies: [String]
+    private(set) var bodies: [Data] = []
+
+    init(_ replies: [String]) {
+        self.replies = replies
+    }
+
+    func send(_: CoachHTTPRequest) async throws -> CoachHTTPResponse {
+        throw BYOKCoachError.invalidResponse
+    }
+
+    func sendEvents(
+        _ request: CoachHTTPRequest,
+        receive: @Sendable (Data) async throws -> Void
+    ) async throws -> CoachHTTPResponse {
+        bodies.append(request.body)
+        guard !replies.isEmpty else { throw BYOKCoachError.requestFailed }
+        try await receive(Data(replies.removeFirst().utf8))
+        return CoachHTTPResponse(statusCode: 200, body: Data())
+    }
+}
+
+private actor RecordedTools: BYOKHarnessToolExecutorProtocol {
+    nonisolated let toolDefinitions: [BYOKToolDefinition] = []
+    private(set) var calls: [String] = []
+
+    func execute(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        calls.append(call.name)
+        let isRead = call.name.hasPrefix("get_")
+        return BYOKToolExecutionOutcome(
+            output: .string("private reading"),
+            actionRecord: CoachToolActionRecord(
+                toolName: call.name,
+                title: call.name,
+                detail: isRead ? "private reading" : "",
+                isMutation: !isRead,
+                undoPayload: isRead ? nil : "undo:\(call.name)"
+            )
+        )
+    }
+}

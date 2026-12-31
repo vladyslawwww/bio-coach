@@ -6,7 +6,7 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 look=${2:-indigo}
 mkdir -p .build/film/raw
 case $1 in a) s=todayEmpty;; coach) s=coachPopulated;; *) s=todayPopulated;; esac
-$AD open dev.biocoach.ios --relaunch --no-snapshot --launch-args "--biocoach-scenario" --launch-args $s \
+$AD open io.github.vladyslawwww.spindle --relaunch --no-snapshot --launch-args "--spindle-scenario" --launch-args $s \
     --launch-args -spindle.design.appearance --launch-args "$look" --launch-args -AppleLocale --launch-args en_US \
     --launch-args -AppleLanguages --launch-args "(en)" >/dev/null; sleep 2
 cd .build/film/raw; rm -f $1-$look.mp4

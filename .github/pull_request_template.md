@@ -29,10 +29,10 @@ Agent-Harness:
 
 Mark every surface as handled or explicitly `N/A (reason)`:
 
-- [ ] **Domain and analytics (`BioCoachDomain` / `BioCoachAnalytics`):**
-- [ ] **iOS (`Apps/BioCoachIOS`, Apple HIG components, Dynamic Type, Dark Mode, AuDHD <=2-tap):**
-- [ ] **Apple Watch (`Apps/BioCoachWatch`):**
-- [ ] **Sync and deduplication (`BioCoachSync`, HealthKit / Fitatu):**
-- [ ] **BYOK and privacy (`BioCoachCoach`, offline fallback + PII redaction):**
+- [ ] **Domain and analytics (`SpindleDomain` / `SpindleAnalytics`):**
+- [ ] **iOS (`Apps/SpindleIOS`, Apple HIG components, Dynamic Type, Dark Mode, AuDHD <=2-tap):**
+- [ ] **Apple Watch (`Apps/SpindleWatch`):**
+- [ ] **Sync and deduplication (`SpindleSync`, HealthKit / Fitatu):**
+- [ ] **BYOK and privacy (`SpindleCoach`, offline fallback + PII redaction):**
 - [ ] **Reverse states (edit / undo / delete):**
 - [ ] **Docs, briefs, and glossary (`docs/briefs/`, `GLOSSARY.md`):**

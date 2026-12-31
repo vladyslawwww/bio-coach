@@ -17,4 +17,4 @@ Never dump a wall of Markdown when asking the owner to review a spec, approve an
    ./scripts/publish-brief.sh docs/briefs/<kebab-slug>.html
    ```
    When running inside T3 Code, also preview and render inline via `html_preview` + `html_render`, and always hand the owner the copiable GitHub Pages link:
-   `https://vladyslawwww.github.io/bio-coach/briefs/<kebab-slug>.html`
+   `https://vladyslawwww.github.io/spindle/briefs/<kebab-slug>.html`

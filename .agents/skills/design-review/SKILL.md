@@ -7,7 +7,7 @@ description: Review or simplify an existing Spindle screen for native quality, c
 
 Adapted from the native audit, distill, quieter and clarify guides in [impeccable](https://github.com/pbakaus/impeccable) ([Apache-2.0](../../licenses/impeccable.txt)), rewritten for SwiftUI and this repo.
 
-Judge the running app, not only the code. Use `bio-design-patterns` as the standard.
+Judge the running app, not only the code. Use `spindle-design-patterns` as the standard.
 
 ## 1. Look before you scan
 

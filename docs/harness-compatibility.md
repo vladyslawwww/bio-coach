@@ -9,7 +9,7 @@ Spindle uses a single canonical instruction and skill architecture so agents beh
 | **Canonical** | `AGENTS.md` + `Packages/*/AGENTS.md` | `.agents/skills/` | `lefthook.yml`, `scripts/check.sh` |
 | **OpenCode** | `opencode.json` (`instructions: ["AGENTS.md", ...]`) | `.opencode/skills` -> `../.agents/skills` | `opencode.json` bash/edit deny rules |
 | **Codex** | `AGENTS.md` + `.codex/config.toml` | `.codex/skills` -> `../.agents/skills` | `lefthook.yml` + `scripts/check.sh` |
-| **Antigravity** | `AGENTS.md` + `.agent/rules/biocoach.md` | `.agent/skills` -> `../.agents/skills` | `lefthook.yml` + `scripts/check.sh` |
+| **Antigravity** | `AGENTS.md` + `.agent/rules/spindle.md` | `.agent/skills` -> `../.agents/skills` | `lefthook.yml` + `scripts/check.sh` |
 | **Claude Code** | `CLAUDE.md` (`@AGENTS.md`) | `.claude/skills` -> `../.agents/skills` | `.claude/settings.json` (`PreToolUse`, `PostToolUse`, `Stop`) |
 | **T3 Code** | `AGENTS.md` | `.agents/skills/` | `lefthook.yml` + `device_open` / `agent-device` + `pull_request_*` |
 

@@ -2,7 +2,7 @@
 
 Spindle is built specifically for someone with **ADHD and AuDHD**: a mind that struggles with starting, finishing, and falling back to unhealthy high-dopamine stimulation, yet also has the hyperfocus drive to engineer an entire system for their own health.
 
-This page holds the principles. [spindle.md](spindle.md) holds the brand: colour, type, symbol, words and navigation. The `bio-design-patterns` skill in `.agents/skills/` turns them into screen recipes, flows, the visual signature and a sourced evidence table. `design-review` checks the result.
+This page holds the principles. [spindle.md](spindle.md) holds the brand: colour, type, symbol, words and navigation. The `spindle-design-patterns` skill in `.agents/skills/` turns them into screen recipes, flows, the visual signature and a sourced evidence table. `design-review` checks the result.
 
 ## 1. AuDHD / ADHD psychology principles (mandatory for every UI flow)
 
@@ -30,7 +30,7 @@ Always use standard Apple SwiftUI and platform components rather than custom web
 - **Lists & Forms:** Inset grouped `List` and `Form` with standard `Section` headers/footers and swipe actions (for Undo / Delete reverse states).
 - **Data visualization:** Native **Swift Charts** (`Chart`, `BarMark`, `LineMark`, `RuleMark`) and SwiftUI `Gauge` / `ProgressView`.
 - **Typography & Iconography:** Dynamic Type text styles (`.title3`, `.headline`, `.body`, `.callout`, `.footnote`), `@ScaledMetric` for custom spacing, and **SF Symbols** with semantic rendering.
-- **Color & Accessibility:** `BioColor` tokens from `SpindleTokens.xcassets`, automatic Light/Dark Mode, High Contrast, Reduce Motion (`@Environment(\.accessibilityReduceMotion)`), and VoiceOver labels plus `.accessibilityIdentifier` on every interactive element.
+- **Color & Accessibility:** `SpindlePalette` tokens from `SpindleTokens.xcassets`, automatic Light/Dark Mode, High Contrast, Reduce Motion (`@Environment(\.accessibilityReduceMotion)`), and VoiceOver labels plus `.accessibilityIdentifier` on every interactive element.
 - **System surfaces:** `ActivityKit` (Live Activities), `WidgetKit` (Home/Lock Screen widgets), and `AppIntents` (Siri/Shortcuts 1-tap logging).
 - **Mechanical guard:** `.swiftlint.yml` bans raw hardcoded `Color(red: ...)` in `Apps/` so colour comes from the shared tokens.
 

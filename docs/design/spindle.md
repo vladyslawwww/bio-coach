@@ -45,7 +45,7 @@ The five dyes mean the five pillars, always in this order. They are never used f
 ## Structure
 
 - One path: the day, then a pillar, then its detail. No tab bar.
-- One filled button per screen, `BioPrimaryButtonStyle`. Others use `BioSecondaryButtonStyle` or plain text.
+- One filled button per screen, `SpindlePrimaryButtonStyle`. Others use `SpindleSecondaryButtonStyle` or plain text.
 - Quick logs open as sheets and close on the changed value.
 - Every screen is listed in "Everything" and can be found by search.
 - Coach is one tap away from the day as "Ask or change anything".
@@ -55,7 +55,7 @@ The five dyes mean the five pillars, always in this order. They are never used f
 | What | Where |
 | --- | --- |
 | Shapes, colours, font, icons | `Apps/SpindleBrand/` |
-| Buttons, cards, banners, spacing | `Apps/BioCoachIOS/Sources/DesignSystem/` |
-| Day, pillar, Everything | `Apps/BioCoachIOS/Sources/Spindle/` |
+| Buttons, cards, banners, spacing | `Apps/SpindleIOS/Sources/DesignSystem/` |
+| Day, pillar, Everything | `Apps/SpindleIOS/Sources/Spindle/` |
 | Psychology and Apple rules | [audhd-ux-and-apple-hig.md](audhd-ux-and-apple-hig.md) |
-| Screen and flow recipes | `.agents/skills/bio-design-patterns/` |
+| Screen and flow recipes | `.agents/skills/spindle-design-patterns/` |

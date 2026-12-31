@@ -1,6 +1,6 @@
 # Day, threads and Everything
 
-Launch with `--biocoach-scenario todayEmpty|todayPopulated|todayOffline|todayError`.
+Launch with `--spindle-scenario todayEmpty|todayPopulated|todayOffline|todayError`.
 
 1. Read the sentence, then the button under it. The button must do the thing the sentence names.
 2. Read the five pillars without tapping anything. Each has a name and a reading in words.

@@ -15,7 +15,7 @@ from pathlib import Path
 archive = Path(sys.argv[1])
 if hashlib.sha256(archive.read_bytes()).hexdigest() != "368e646ff5041f1b5adba867c0b2a7b0a133389e56d048fdb5492d7727eca438":
     sys.exit("Expected the OpenIPF a3d94123 archive")
-target = Path(__file__).resolve().parents[1] / "Packages/BioCoachAnalytics/Sources/BioCoachAnalytics/OpenIPF.json"
+target = Path(__file__).resolve().parents[1] / "Packages/SpindleAnalytics/Sources/SpindleAnalytics/OpenIPF.json"
 records = []
 # One performance can be listed in multiple divisions. Use names only in memory
 # to collapse repeated submissions from the same meet before removing identity.

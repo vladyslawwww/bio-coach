@@ -165,8 +165,8 @@ jobs:
           ./scripts/gen-xcode.sh
           xcodebuild \
             -quiet \
-            -project BioCoach.xcodeproj \
-            -scheme BioCoachIOS \
+            -project Spindle.xcodeproj \
+            -scheme SpindleIOS \
             -destination 'generic/platform=iOS Simulator' \
             -skipMacroValidation \
             CODE_SIGNING_ALLOWED=NO \

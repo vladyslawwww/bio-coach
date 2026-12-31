@@ -21,6 +21,6 @@ body:
     id: surface
     attributes:
       label: Where did it happen?
-      placeholder: "Training on iPhone, a widget, Apple Watch, or a package such as BioCoachAnalytics"
+      placeholder: "Training on iPhone, a widget, Apple Watch, or a package such as SpindleAnalytics"
     validations:
       required: true

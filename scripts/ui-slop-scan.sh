@@ -27,7 +27,7 @@ if [[ "$(shasum -a 256 "$detector" | cut -d' ' -f1)" != "$expected" ]]; then
 fi
 
 targets=("$@")
-[[ $# -gt 0 ]] || targets=(Apps/BioCoachIOS/Sources Apps/BioCoachWatch/Sources)
+[[ $# -gt 0 ]] || targets=(Apps/SpindleIOS/Sources Apps/SpindleWatch/Sources)
 
 # The bundle is third-party code: no writes, no child processes, no network on macOS.
 # It looks for its config in parent folders, so reads cannot be limited to the repo.

@@ -7,7 +7,7 @@ disable-model-invocation: true
 # To-Spec (Feature Specification Author)
 
 ## Procedure
-1. Verify the feature fits `SCOPE.md`. If it conflicts, stop and propose an ADR under `docs/decisions/`.
+1. Verify the feature fits `SCOPE.md`. If the owner asked for something that conflicts, update `SCOPE.md` and continue. ADRs never block a request.
 2. Use exact canonical types and names from `GLOSSARY.md`.
 3. Draft a concise spec containing:
    - **Problem & ADHD User Value**

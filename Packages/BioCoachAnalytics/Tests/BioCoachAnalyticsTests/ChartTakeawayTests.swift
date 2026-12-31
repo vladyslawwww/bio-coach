@@ -41,6 +41,8 @@ struct ChartTakeawayTests {
     func steadyThreshold() {
         #expect(sentence([100, 100.4]) == "Steady at about 100.2 kg over 2 sessions.")
         #expect(sentence([100, 100.5]) == "Up 0.5 kg over 2 sessions, from 100 kg to 100.5 kg.")
+        #expect(sentence([60, 60.3]) == "Up 0.3 kg over 2 sessions, from 60 kg to 60.3 kg.")
+        #expect(sentence([120, 120.6]) == "Up 0.6 kg over 2 sessions, from 120 kg to 120.6 kg.")
         #expect(sentence([0, 0]) == "Steady at about 0 kg over 2 sessions.")
     }
 

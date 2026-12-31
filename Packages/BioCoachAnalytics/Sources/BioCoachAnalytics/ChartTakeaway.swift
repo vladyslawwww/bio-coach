@@ -33,7 +33,8 @@ public enum ChartTakeaway {
         let end = format.rounded(averaged ? mean(readings.suffix(window)) : last)
         let change = end - start
 
-        guard change != 0, abs(change) >= abs(start) * trendFraction else {
+        // The tolerance keeps 60 to 60.3 a trend: in binary that change is a hair under 0.3.
+        guard change != 0, abs(change) >= abs(start) * (trendFraction - 1e-9) else {
             return withoutTrend(readings, noun: noun, format: format)
         }
         let movement = "\(change.sign == .plus ? "Up" : "Down") \(format.change(abs(change)))"

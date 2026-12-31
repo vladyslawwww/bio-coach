@@ -16,8 +16,8 @@ struct AnalyticsMetric: Identifiable {
     let samples: [Sample]
     /// What one sample is, in the singular.
     let noun: String
-    /// Totals from this date on are still growing, so the takeaway leaves them out.
-    let openSince: Date?
+    /// When set, only totals that start in here are final. The takeaway and average leave out the rest.
+    let wholePeriods: Range<Date>?
     var id: String {
         title
     }
@@ -28,23 +28,34 @@ struct AnalyticsMetric: Identifiable {
         _ samples: [Sample],
         direction: String = "◎ Target",
         noun: String = "reading",
-        openSince: Date? = nil
+        wholePeriods: Range<Date>? = nil
     ) {
         self.title = title
         self.unit = unit
         self.samples = samples
         self.direction = direction
         self.noun = noun
-        self.openSince = openSince
+        self.wholePeriods = wholePeriods
     }
 
+    private var comparable: [Sample] {
+        guard let wholePeriods else { return samples }
+        return samples.filter { wholePeriods.contains($0.date) }
+    }
+
+    /// Covers the same readings as the takeaway, so the two never disagree.
     var average: Double {
-        samples.reduce(0) { $0 + $1.value } / Double(max(1, samples.count))
+        let values = (comparable.isEmpty ? samples : comparable).map(\.value)
+        return values.reduce(0, +) / Double(max(1, values.count))
+    }
+
+    var averageLabel: String {
+        let scope = wholePeriods == nil || comparable.isEmpty ? "Period average" : "Average per \(noun)"
+        return "\(scope) \(formatted(average))"
     }
 
     var takeaway: String? {
-        let finished = samples.filter { $0.date < (openSince ?? .distantFuture) }
-        return ChartTakeaway.sentence(values: finished.map(\.value), unit: unit, noun: noun)
+        ChartTakeaway.sentence(values: comparable.map(\.value), unit: unit, noun: noun)
     }
 
     var chartDescriptor: BioChartDescriptor {
@@ -75,12 +86,12 @@ struct AnalyticsMetric: Identifiable {
         switch report.lens {
         case .training:
             let noun = report.range == .week ? "full day" : "full week"
-            let open = HistoricalAnalytics3DEngine.openTrainingPeriodStart(
+            let whole = HistoricalAnalytics3DEngine.wholeTrainingPeriods(
                 range: report.range, referenceDate: input.referenceDate, calendar: input.calendar
             )
             return [
-                Self("Volume", "kg", primary, noun: noun, openSince: open),
-                Self("Working sets", "sets", secondary, noun: noun, openSince: open),
+                Self("Volume", "kg", primary, noun: noun, wholePeriods: whole),
+                Self("Working sets", "sets", secondary, noun: noun, wholePeriods: whole),
             ]
         case .body:
             let weights = points.map {
@@ -115,13 +126,19 @@ struct AnalyticsMetric: Identifiable {
         }
         let today = input.calendar.startOfDay(for: input.referenceDate)
         func dayTotal(_ title: String, _ unit: String, _ samples: [Sample]) -> Self {
-            Self(title, unit, samples, noun: "full day", openSince: today)
+            Self(title, unit, samples, noun: "full day", wholePeriods: .distantPast ..< today)
         }
         if report.lens == .nutrition {
-            let calories = readings { $0.nutrition.map { Double($0.caloriesKcal) } }
+            /// A day with only one of the two logged holds a zero for the other, which is not a reading.
+            func reported(
+                _ field: NutritionField,
+                _ value: @escaping (DailyNutrition) -> Double
+            ) -> [Sample] {
+                readings { $0.nutrition.flatMap { $0.reportedFields.contains(field) ? value($0) : nil } }
+            }
             return [
-                dayTotal("Calories", "kcal", calories),
-                dayTotal("Protein", "g", secondary),
+                dayTotal("Calories", "kcal", reported(.calories) { Double($0.caloriesKcal) }),
+                dayTotal("Protein", "g", reported(.protein) { Double($0.proteinGrams) }),
                 dayTotal("Hydration", "mL", primary.filter { $0.value > 0 }),
             ]
         }

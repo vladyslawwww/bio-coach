@@ -88,6 +88,26 @@ struct ProgressRuleBoundaryTests {
         #expect(evaluation.items.first { $0.item.kind == .workoutOrMVS }?.status == .due)
     }
 
+    @Test("Whole training periods leave out the running one and a first week the range cuts into")
+    func wholeTrainingPeriods() throws {
+        func periods(_ range: AnalyticsTimeRange, day: Int) throws -> [String] {
+            let noon = try #require(Self.calendar
+                .date(from: DateComponents(year: 2026, month: 5, day: day, hour: 12)))
+            let whole = HistoricalAnalytics3DEngine
+                .wholeTrainingPeriods(range: range, referenceDate: noon, calendar: Self.calendar)
+            return [whole.lowerBound, whole.upperBound]
+                .map { DailyHealthSnapshot.dayIdentifier(for: $0, calendar: Self.calendar) }
+        }
+        #expect(try periods(.week, day: 13) == ["2026-05-07", "2026-05-13"])
+        // 13 May 2026 is a Wednesday, and the month range then starts on Tuesday 14 April.
+        #expect(try periods(.month, day: 13) == ["2026-04-20", "2026-05-11"])
+        // From Tuesday 12 May it starts on Monday 13 April, so that week is whole.
+        #expect(try periods(.month, day: 12) == ["2026-04-13", "2026-05-11"])
+        let all = HistoricalAnalytics3DEngine
+            .wholeTrainingPeriods(range: .all, referenceDate: Self.noon, calendar: Self.calendar)
+        #expect(all.lowerBound == .distantPast)
+    }
+
     @Test("Tonnage adds up every working set")
     func tonnageAddsSets() throws {
         let workout = try WorkoutSession(

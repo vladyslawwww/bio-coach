@@ -7,26 +7,13 @@ extension CoachChatView {
         Button {
             sendMessage(signal.prompt)
         } label: {
-            BioSurfaceCard(tint: BioColor.consistency) {
-                HStack(spacing: BioSpacing.sm) {
-                    Image(systemName: signalIcon(for: signal.kind))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(BioColor.consistency)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(signal.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text(signal.detail)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                    Spacer()
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(BioColor.strength)
-                }
+            BioSurfaceCard {
+                Text(signal.title).font(.body.weight(.semibold))
+                Text(signal.detail).font(.subheadline).foregroundStyle(BioColor.inkMuted)
+                Text("Ask Coach about this").font(.subheadline.weight(.semibold)).underline()
             }
+            .foregroundStyle(BioColor.ink)
+            .multilineTextAlignment(.leading)
         }
         .buttonStyle(.plain)
     }
@@ -34,51 +21,43 @@ extension CoachChatView {
     func toolActionChip(_ action: CoachToolActionRecord, in message: CoachChatMessage) -> some View {
         HStack(spacing: 6) {
             Image(systemName: action.isMutation ? "checkmark.circle.fill" : "magnifyingglass")
-                .font(.caption2)
-                .foregroundStyle(action.isMutation ? BioColor.longevity : BioColor.readiness)
+                .font(.footnote)
+                .foregroundStyle(BioColor.inkMuted)
             VStack(alignment: .leading) {
                 Text(action.title).font(.subheadline.weight(.medium))
-                Text(action.isUndone ? "Undone" : action.detail).font(.caption).foregroundStyle(.secondary)
+                Text(action.isUndone ? "Undone" : action.detail).font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
             }
             Spacer()
             if action.undoPayload != nil, !action.isUndone {
                 Button("Undo") {
                     Task { await store.undo(action: action, in: message, executor: executor) }
                 }
-                .font(.caption2.bold())
-                .foregroundStyle(BioColor.strength)
-                .buttonStyle(.borderless)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(BioColor.ink)
+                .buttonStyle(BioTextButtonStyle())
             }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
     }
 
-    private func signalIcon(for kind: ProactiveSignalKind) -> String {
-        switch kind {
-        case .calendarConflict: "calendar.badge.exclamationmark"
-        case .recoveryAdjustment: "moon.zzz.fill"
-        case .progressPlateau: "chart.line.uptrend.xyaxis"
-        case .weekPlanning: "calendar.badge.plus"
-        }
-    }
-
     var thinkingIndicator: some View {
-        BioSurfaceCard {
+        VStack(alignment: .leading, spacing: BioSpacing.sm) {
             if store.liveActivitySteps.isEmpty {
                 ProgressView("Thinking")
             }
             ForEach(store.liveActivitySteps) { step in
                 HStack {
                     if step.isCompleted {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(BioColor.longevity)
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(BioColor.ink)
                     } else {
                         ProgressView().controlSize(.small)
                     }
                     VStack(alignment: .leading) {
                         Text(step.title).font(.subheadline.weight(.medium))
                         if let detail = step.detail {
-                            Text(detail).font(.caption).foregroundStyle(.secondary)
+                            Text(detail).font(.footnote).foregroundStyle(BioColor.inkMuted)
                         }
                     }
                 }

@@ -2,6 +2,8 @@ import BioCoachSync
 import Foundation
 
 extension HealthStore {
+    nonisolated static let appleHealthFailed = "Apple Health did not answer. What you logged is safe."
+
     func fetchImportedSnapshots() async {
         guard
             sourceConnections.shouldFetchAppleHealth,
@@ -30,7 +32,7 @@ extension HealthStore {
             }
         } catch {
             guard healthFetchGeneration.accepts(generation) else { return }
-            bannerMessage = "HealthKit sync paused. Tap Retry to refresh local snapshots."
+            bannerMessage = Self.appleHealthFailed
         }
     }
 

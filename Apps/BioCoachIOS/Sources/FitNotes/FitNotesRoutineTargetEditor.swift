@@ -17,7 +17,7 @@ struct FitNotesRoutineTargetEditor: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.exerciseName).font(.subheadline.weight(.semibold))
-                Text(summary).font(.caption).foregroundStyle(.secondary)
+                Text(summary).font(.footnote).foregroundStyle(BioColor.inkMuted)
             }
         }
     }

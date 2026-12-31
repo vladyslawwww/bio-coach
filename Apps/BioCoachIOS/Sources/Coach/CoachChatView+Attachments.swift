@@ -28,8 +28,8 @@ extension CoachChatView {
                     stagedAttachments.removeAll { $0.id == item.id }
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.white, BioColor.physique)
+                        .font(.footnote)
+                        .foregroundStyle(BioColor.canvasPrimary, BioColor.ink)
                 }
                 .offset(x: 4, y: -4)
             }
@@ -50,8 +50,8 @@ extension CoachChatView {
                 loaded.append(attachment)
             }
         }
-        let available = max(0, Self.maxAttachments - photosByThread[threadID, default: []].count)
-        photosByThread[threadID, default: []].append(contentsOf: loaded.prefix(available))
+        let available = max(0, Self.maxAttachments - drafts.photos[threadID, default: []].count)
+        drafts.photos[threadID, default: []].append(contentsOf: loaded.prefix(available))
         pickerItems = []
     }
 

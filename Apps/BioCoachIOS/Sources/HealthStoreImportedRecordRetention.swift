@@ -22,7 +22,7 @@ extension HealthStore {
                 try await importedHealthRepository?.replace(with: fitatu, for: .fitatuViaHealthKit)
             }
         } catch {
-            bannerMessage = "Could not save imported health records. They remain available for this session."
+            bannerMessage = "Could not save new Apple Health readings. They stay until you close Spindle."
         }
     }
 

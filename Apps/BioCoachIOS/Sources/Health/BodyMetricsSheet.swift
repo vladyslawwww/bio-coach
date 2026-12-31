@@ -44,20 +44,19 @@ struct BodyMetricsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
                 if let saveError {
                     Section {
                         Text(saveError)
-                            .font(.caption)
-                            .foregroundStyle(BioColor.physique)
+                            .font(.footnote)
+                            .foregroundStyle(BioColor.ink)
                     }
                 }
-                bodyCompositionSection
-                Section("Log Measurements") {
+                Section("Today") {
                     ForEach(Self.essentialMeasures, id: \.self) { kind in
                         measurementField(kind)
                     }
-                    DisclosureGroup("Height & Circumferences") {
+                    DisclosureGroup("Height and tape measurements") {
                         ForEach(
                             BodyMeasurementKind.allCases.filter { !Self.essentialMeasures.contains($0) },
                             id: \.self
@@ -68,6 +67,7 @@ struct BodyMetricsSheet: View {
                     }
                 }
                 photoPickerSection
+                bodyCompositionSection
                 WeightReviewSection(report: BodyWeightReview.build(
                     measurements: measurements.snapshot,
                     nutrition: health.snapshots,
@@ -76,7 +76,7 @@ struct BodyMetricsSheet: View {
                 ), goals: goals)
                 photoGallerySection
             }
-            .navigationTitle("Body & Photos")
+            .navigationTitle("Body")
             .navigationBarTitleDisplayMode(.inline)
             .bioKeyboardDismiss()
             .toolbar {

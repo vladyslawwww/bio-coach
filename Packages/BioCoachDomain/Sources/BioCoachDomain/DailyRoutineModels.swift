@@ -51,7 +51,7 @@ public enum RoutineItemKind: String, CaseIterable, Codable, Identifiable, Sendab
         case .morningSupplements: "Morning stack"
         case .caffeineLog: "Coffee & caffeine"
         case .hydrationTarget: "Hydration goal"
-        case .workoutOrMVS: "Workout or MVS"
+        case .workoutOrMVS: "Training"
         case .eveningSupplements: "Evening stack"
         case .eveningCloseout: "Evening closeout"
         }

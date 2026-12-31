@@ -29,7 +29,7 @@ struct CompetitionResultPicker: View {
     }
 
     private var meetList: some View {
-        List {
+        SpindleList {
             if failed {
                 Text("The competition archive could not be opened. Personal history is still available.")
             } else if meets.isEmpty {

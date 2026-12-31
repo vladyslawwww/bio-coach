@@ -7,7 +7,7 @@ struct FitNotesSetPerformanceCard: View {
     private enum Metric: String, CaseIterable {
         case load = "Load"
         case reps = "Reps"
-        case reserve = "RIR"
+        case reserve = "In reserve"
 
         func value(for set: ExerciseSetLog) -> Double {
             switch self {
@@ -23,9 +23,9 @@ struct FitNotesSetPerformanceCard: View {
     @State private var selectedSet: Int?
 
     var body: some View {
-        BioSurfaceCard(tint: BioColor.strength) {
+        BioSurfaceCard {
             LabeledContent(
-                "Set Performance",
+                "Set performance",
                 value: record.date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
             )
             .font(.subheadline.weight(.semibold))
@@ -77,11 +77,11 @@ struct FitNotesSetPerformanceCard: View {
         let load = set.loadKg.formatted(.number.precision(.fractionLength(0 ... 2)))
         let estimated = set.estimatedOneRepMaxKg.formatted(.number.precision(.fractionLength(0 ... 1)))
         return VStack(alignment: .leading, spacing: 4) {
-            Text("Set \(index) · \(set.isWarmup ? "Warm-up" : "Working")").font(.caption.weight(.semibold))
-            Text("\(load) kg × \(set.reps) · \(set.rir) RIR · est. 1RM \(estimated) kg")
-                .font(.caption).foregroundStyle(.secondary)
+            Text("Set \(index) · \(set.isWarmup ? "Warm-up" : "Working")").font(.footnote.weight(.semibold))
+            Text("\(load) kg × \(set.reps), \(set.rir) in reserve, one-rep max about \(estimated) kg")
+                .font(.footnote).foregroundStyle(BioColor.inkMuted)
             Text("Connection \(set.mindMuscleConnection)/5 · Tension \(set.perceivedTension)/5")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(BioColor.inkMuted)
         }
     }
 }

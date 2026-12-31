@@ -20,7 +20,7 @@ public extension MesocycleEngine {
         return MesocycleDay(
             id: day.id,
             dayIndex: day.dayIndex,
-            title: "\(day.title) (15-min MVS)",
+            title: "\(day.title) (15 min)",
             slots: compressed
         )
     }
@@ -46,7 +46,7 @@ public extension MesocycleEngine {
         return MesocycleDay(
             id: day.id,
             dayIndex: day.dayIndex,
-            title: "\(day.title) (\(budget)-min MVS)",
+            title: "\(day.title) (\(budget) min)",
             slots: adjusted
         )
     }

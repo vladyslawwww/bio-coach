@@ -37,9 +37,8 @@ struct CoachEffortPicker: View {
 extension CoachConnectionState {
     var tint: Color {
         switch self {
-        case .idle: .gray
-        case .testing: .orange
-        case .connected: .green
+        case .idle, .testing: BioColor.inkMuted
+        case .connected: BioColor.ink
         case .failed: .red
         }
     }

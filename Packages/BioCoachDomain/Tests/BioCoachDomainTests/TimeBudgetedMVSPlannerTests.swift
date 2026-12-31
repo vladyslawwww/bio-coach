@@ -26,6 +26,21 @@ struct TimeBudgetedMVSPlannerTests {
         #expect(long.totalWorkingSets == upper.exercises.reduce(0) { $0 + $1.defaultSets })
     }
 
+    @Test("Longer rest is given only while every chosen set still fits the time")
+    func restGrowsUntilTheTimeIsUsed() {
+        let routine = WorkoutRoutine(
+            name: "Five lifts",
+            exercises: (1 ... 5).map {
+                WorkoutRoutineExercise(exerciseName: "Lift \($0)", defaultSets: 3, restSeconds: 120)
+            },
+            updatedAt: Date(timeIntervalSince1970: 1_760_000_000)
+        )
+        // 30 min leaves 1590 s of work. 14 sets need 1005 s plus nine rests, so 65 s fits and 70 s does not.
+        let plan = TimeBudgetedMVSPlanner.plan(from: routine, availableMinutes: 30)
+        #expect(plan.totalWorkingSets == 14)
+        #expect(plan.recommendedRestSeconds == 65)
+    }
+
     @Test("Preserves original exercise order among selected high-priority movements")
     func preservesLogicalExerciseOrder() {
         let upper = Self.sampleUpperRoutine()
@@ -34,7 +49,7 @@ struct TimeBudgetedMVSPlannerTests {
             upper.exercises.firstIndex(where: { $0.id == picked.id })
         }
         #expect(originalIndices == originalIndices.sorted())
-        #expect(plan.routine.name.contains("30m MVS"))
+        #expect(plan.routine.name.contains("30 min"))
     }
 
     @Test("Clamps extreme inputs and handles empty routines safely")
@@ -62,8 +77,8 @@ struct TimeBudgetedMVSPlannerTests {
         let mediumDay = MesocycleEngine.compressForTimeBudget(day: day, availableMinutes: 45)
         let shortSets = shortDay.slots.reduce(0) { $0 + $1.targetSets }
         let mediumSets = mediumDay.slots.reduce(0) { $0 + $1.targetSets }
-        #expect(shortDay.title.contains("20-min MVS"))
-        #expect(mediumDay.title.contains("45-min MVS"))
+        #expect(shortDay.title.contains("20 min"))
+        #expect(mediumDay.title.contains("45 min"))
         #expect(shortSets < mediumSets)
     }
 

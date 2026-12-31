@@ -77,6 +77,6 @@ extension HealthStore {
     }
 
     var isShowingRetryBanner: Bool {
-        bannerMessage?.contains("Retry") == true
+        bannerMessage == Self.appleHealthFailed
     }
 }

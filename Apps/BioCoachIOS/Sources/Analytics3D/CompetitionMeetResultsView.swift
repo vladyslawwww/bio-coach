@@ -11,7 +11,7 @@ struct CompetitionMeetResultsView: View {
     }
 
     var body: some View {
-        List {
+        SpindleList {
             Section("Save a result by weigh-in and best lifts") {
                 ForEach(sortedEntries.indices, id: \.self) { index in
                     let entry = sortedEntries[index]
@@ -33,7 +33,7 @@ struct CompetitionResultLabel: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text("\(entry.date) · \(entry.meet)").font(.caption)
+            Text("\(entry.date) · \(entry.meet)").font(.footnote)
             Text("\(entry.sex) · Age \(entry.age) · Weigh-in \(entry.weight.formatted()) kg")
             Text(
                 "Squat \(entry.squat.formatted()) · Bench \(entry.bench.formatted())" +

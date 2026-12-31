@@ -20,7 +20,7 @@ struct FitNotesGymEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
                 TextField("Gym name", text: $name)
                 TextField("Smallest plate (kg)", value: $plate, format: .number)
                     .keyboardType(.decimalPad)

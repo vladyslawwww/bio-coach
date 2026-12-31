@@ -301,7 +301,7 @@ extension PillarCalendarEngineTests {
         let result = PillarCalendarEngine.range(from: today, to: today, input: input)[0]
         #expect(result.detail(for: .strength)?.status == .open)
         #expect(result.detail(for: .longevity)?.status == .met)
-        #expect(result.detail(for: .longevity)?.goalSummary == "8000 steps")
+        #expect(result.detail(for: .longevity)?.goalSummary == "\(8000.formatted()) steps")
     }
 
     @Test("Zero-protein or zero-target nutrition falls back to body weigh-in partial credit")

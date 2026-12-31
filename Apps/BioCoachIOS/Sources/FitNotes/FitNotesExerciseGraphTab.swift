@@ -3,7 +3,7 @@ import BioCoachDomain
 import SwiftUI
 
 enum FitNotesGraphMetric: String, CaseIterable, Identifiable {
-    case estimated1RM = "Est. 1RM"
+    case estimated1RM = "One-rep max"
     case maxWeight = "Max Weight"
     case volume = "Volume"
     var id: String {
@@ -66,34 +66,31 @@ struct FitNotesExerciseGraphTab: View {
     private var prSummaryStrip: some View {
         HStack(spacing: BioSpacing.xs) {
             prTile(
-                title: "Max Weight",
-                value: prs.maxWeightKg.map { "\(formatKg($0)) kg" } ?? "No data",
-                accent: BioColor.strength
+                title: "Max weight",
+                value: prs.maxWeightKg.map { "\(formatKg($0)) kg" } ?? "No data"
             )
             prTile(
-                title: "Est. 1RM",
+                title: "One-rep max",
                 value: prs.bestEstimated1RMKg.map {
                     "\($0.formatted(.number.precision(.fractionLength(0)))) kg"
-                } ?? "No data",
-                accent: BioColor.consistency
+                } ?? "No data"
             )
             prTile(
-                title: "Best Set",
+                title: "Best set",
                 value: prs.maxSetVolumeKg.map {
                     "\($0.formatted(.number.precision(.fractionLength(0)))) kg"
-                } ?? "No data",
-                accent: BioColor.longevity
+                } ?? "No data"
             )
         }
     }
 
-    private func prTile(title: String, value: String, accent: Color) -> some View {
-        BioSurfaceCard(tint: accent) {
+    private func prTile(title: String, value: String) -> some View {
+        BioSurfaceCard {
             Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(BioColor.inkMuted)
             Text(value)
-                .font(.system(.headline, design: .rounded, weight: .bold))
+                .font(SpindleType.display(.headline))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -102,19 +99,19 @@ struct FitNotesExerciseGraphTab: View {
     }
 
     private var chartCard: some View {
-        BioSurfaceCard(tint: BioColor.strength) {
+        BioSurfaceCard {
             HStack {
                 Text(metric.rawValue)
                     .font(.headline)
                 Spacer()
                 Text("\(records.count) session\(records.count == 1 ? "" : "s")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
             }
             if records.isEmpty {
                 Text("Log sets across sessions to plot your progress curve.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
                     .frame(maxWidth: .infinity, minHeight: 160, alignment: .center)
             } else {
                 FitNotesProgressChart(

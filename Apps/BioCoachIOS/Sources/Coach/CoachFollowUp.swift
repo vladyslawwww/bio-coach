@@ -18,7 +18,7 @@ enum CoachFollowUp {
             due == nil, date.timeIntervalSinceNow >= 60 else { throw FollowUpError.unavailable }
         let id = UUID()
         let content = UNMutableNotificationContent()
-        content.title = "Bio-Coach"
+        content.title = "Spindle"
         content.body = "Ready for your check-in? Open Coach to review your progress."
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(

@@ -7,9 +7,9 @@ struct VoicePacksView: View {
     @State private var search = ""
 
     var body: some View {
-        List {
+        SpindleList {
             if let error = voice.errorMessage {
-                Text(error).font(.footnote).foregroundStyle(.red)
+                Text(error).font(.footnote).foregroundStyle(BioColor.ink)
             }
             if !voice.installedPacks.isEmpty {
                 Section {
@@ -20,7 +20,7 @@ struct VoicePacksView: View {
                         ))
                     }
                 } header: {
-                    Text("Languages You Speak")
+                    Text("Languages you speak")
                 } footer: {
                     Text("Turn off languages you don't speak. Similar ones can be mistaken for each other.")
                 }
@@ -33,11 +33,11 @@ struct VoicePacksView: View {
             } header: {
                 Text("Available")
             } footer: {
-                Text("TinyASR by Telegram, Apache License 2.0. Packs download from Hugging Face.")
+                Text("TinyASR by telegram, apache license 2.0. Packs download from hugging face.")
             }
         }
         .searchable(text: $search, prompt: "Find a language")
-        .navigationTitle("Voice Languages")
+        .navigationTitle("Voice languages")
         .navigationBarTitleDisplayMode(.inline)
         .task { await voice.refreshPacks() }
     }
@@ -86,7 +86,7 @@ struct VoicePacksView: View {
     private func packLabel(_ pack: VoiceLanguagePack) -> some View {
         VStack(alignment: .leading) {
             Text(title(pack))
-            Text(pack.downloadSize).font(.caption).foregroundStyle(.secondary)
+            Text(pack.downloadSize).font(.footnote).foregroundStyle(BioColor.inkMuted)
         }
     }
 

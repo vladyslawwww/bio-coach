@@ -7,7 +7,7 @@ import Testing
 struct CalendarExportTests {
     private let day = Date(timeIntervalSince1970: 1_760_000_000)
 
-    @Test("AC-1: Exports Bio-Coach-owned event to a writable target calendar and rejects read-only calendars")
+    @Test("AC-1: Exports Spindle-owned event to a writable target calendar and rejects read-only calendars")
     func exportsToWritableAndRejectsReadOnly() async throws {
         let source = InMemoryCalendarDataSource(
             status: .authorized,
@@ -15,7 +15,7 @@ struct CalendarExportTests {
                 CalendarSourceInfo(id: "work-ro", title: "Work", allowsContentModifications: false),
                 CalendarSourceInfo(
                     id: "gym-rw",
-                    title: "Bio-Coach Training",
+                    title: "Spindle Training",
                     allowsContentModifications: true
                 ),
             ]
@@ -64,7 +64,7 @@ struct CalendarExportTests {
         try await source.updateOwnedEvent(for: mvs)
         let mvsWindow = await source.eventWindow(for: eventId)
         #expect(mvsWindow?.durationMinutes == 15)
-        #expect(mvsWindow?.title == "Bio-Coach: 15-min MVS")
+        #expect(mvsWindow?.title == "Spindle: 15-minute session")
 
         let moved = mvs.rescheduled(by: 1800)
         try await source.updateOwnedEvent(for: moved)

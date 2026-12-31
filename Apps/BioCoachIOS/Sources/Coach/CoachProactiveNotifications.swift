@@ -35,7 +35,7 @@ enum CoachProactiveNotifications {
                 lowSleep && highStress && gymPlannedToday || plateau, defaults.bool(forKey: enabledKey),
                 defaults.string(forKey: deliveredDayKey) != day else { return }
             let content = UNMutableNotificationContent()
-            content.title = "Bio-Coach"
+            content.title = "Spindle"
             content.body = "Coach has a training check-in for you."
             try await center.add(UNNotificationRequest(
                 identifier: "biocoach.proactive." + day,

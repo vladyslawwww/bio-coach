@@ -5,11 +5,11 @@ struct AnalyticsSources<Content: View>: View {
     @State private var presented = false
 
     var body: some View {
-        Button("Sources & Methodology", systemImage: "info.circle") { presented = true }
+        Button("Sources and methodology", systemImage: "info.circle") { presented = true }
             .sheet(isPresented: $presented) {
                 NavigationStack {
-                    List { content() }
-                        .navigationTitle("Sources & Methodology")
+                    SpindleList { content() }
+                        .navigationTitle("Sources and methodology")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {

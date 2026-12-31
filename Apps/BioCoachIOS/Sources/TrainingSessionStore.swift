@@ -100,11 +100,11 @@ final class TrainingSessionStore: ObservableObject {
             }
             if progress.isPending {
                 pendingWorkoutDeletionIDs.insert(id)
-                state.refreshNotice = "Workout deletion is pending. Bio-Coach will retry the remaining copy."
+                state.refreshNotice = "Workout deletion is pending. Spindle will retry the remaining copy."
             } else {
                 pendingWorkoutDeletionIDs.remove(id)
-                state.refreshNotice = "Workout deleted from Bio-Coach. "
-                    + "Any Bio-Coach-created Apple Health copy was removed."
+                state.refreshNotice = "Workout deleted from Spindle. "
+                    + "Any Spindle-created Apple Health copy was removed."
             }
         } catch {
             state.refreshNotice = "Workout deletion could not be recorded. Your history is unchanged."
@@ -122,7 +122,7 @@ final class TrainingSessionStore: ObservableObject {
             }
             pendingWorkoutDeletionIDs = Set(progress.filter(\.isPending).map(\.id))
             if !pendingWorkoutDeletionIDs.isEmpty {
-                state.refreshNotice = "Workout deletion is pending. Bio-Coach will retry the remaining copy."
+                state.refreshNotice = "Workout deletion is pending. Spindle will retry the remaining copy."
             } else if !progress.isEmpty {
                 state.refreshNotice = "Pending workout deletions are complete."
             }

@@ -5,10 +5,10 @@ struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: TodayWidgetSnapshot.widgetKind, provider: TodayWidgetProvider()) { entry in
             TodayWidgetView(action: entry.action, summary: entry.summary)
-                .containerBackground(.background, for: .widget)
+                .containerBackground(SpindleColor.ground, for: .widget)
         }
-        .configurationDisplayName("BioCoach Today")
-        .description("See your next action and open daily check-in or strength training.")
+        .configurationDisplayName("Today")
+        .description("What is next, and how many goals are met today.")
         .supportedFamilies([
             .systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline,
             .accessoryCircular,
@@ -23,13 +23,20 @@ private struct TodayWidgetEntry: TimelineEntry {
 }
 
 private struct TodayWidgetProvider: TimelineProvider {
+    /// What the widget picker shows. iOS never shows it as the user's own day.
+    private static let sample = TodayWidgetSnapshot.Summary(
+        steps: [.init(id: "sample", title: "Start training")],
+        pillarStatuses: [true, true, false, true, false],
+        streakWeeks: 0
+    )
+
     func placeholder(in _: Context) -> TodayWidgetEntry {
         TodayWidgetEntry(date: .now, action: .checkIn)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (TodayWidgetEntry) -> Void) {
         if context.isPreview {
-            completion(placeholder(in: context))
+            completion(TodayWidgetEntry(date: .now, action: .training, summary: Self.sample))
         } else {
             completion(entry(at: .now, calendar: .current))
         }
@@ -64,88 +71,90 @@ private struct TodayWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryInline:
-            Text(summary?.steps.first?.title ?? "BioCoach Today")
+            Text(summary?.steps.first?.title ?? "Open today")
                 .widgetURL(TodayWidgetLink.today.url)
         case .accessoryCircular:
             Button(intent: RoutineWidgetActionIntent(action: "water")) {
-                Label("+1 Bottle", systemImage: "drop.fill").labelStyle(.iconOnly)
+                Image(systemName: "waterbottle")
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Log one bottle of water")
         case .accessoryRectangular:
-            VStack(alignment: .leading) {
-                Text("BioCoach")
-                    .font(.headline)
-                Text(summary?.steps.first?.title ?? "Open Today")
-                    .font(.caption)
-                if let step = summary?.steps.first {
-                    Button(intent: RoutineWidgetActionIntent(action: "complete:\(step.id)")) {
-                        Label("Complete next step", systemImage: "checkmark")
+            HStack(spacing: 8) {
+                mark
+                VStack(alignment: .leading) {
+                    Text(nextTitle).font(.headline).lineLimit(2)
+                    if let step = summary?.steps.first {
+                        Button(intent: RoutineWidgetActionIntent(action: "complete:\(step.id)")) {
+                            Text("Mark done")
+                        }
+                        .buttonStyle(.plain)
+                        .underline()
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("biocoach.widget.today")
             .widgetURL(TodayWidgetLink.today.url)
-        default:
-            VStack(alignment: .leading, spacing: 8) {
-                if family != .systemMedium || action != .today {
-                    Text("Today")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+        case .systemSmall:
+            VStack(alignment: .leading, spacing: 6) {
+                mark
+                Text(nextTitle).font(SpindleType.display(.title3)).lineLimit(2).minimumScaleFactor(0.8)
                 if let summary {
-                    Text(summary.steps.first?.title ?? "Routine caught up").font(.headline)
-                    HStack {
-                        Text("\(summary.pillarStatuses.count { $0 }) / 5 pillars")
-                        if summary.streakWeeks > 0 {
-                            Text("· \(summary.streakWeeks) wk streak")
-                        }
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    routineControls(summary)
-                } else if family == .systemMedium || family == .systemLarge {
-                    actionLink(action)
-                        .font(.headline)
-                    ForEach(
-                        [TodayWidgetLink.checkIn, .training].filter { $0 != action },
-                        id: \.self
-                    ) { shortcut in
-                        actionLink(shortcut)
-                    }
-                } else {
-                    actionLabel(action)
-                        .font(.headline)
+                    Text(goalText(summary)).font(.footnote).foregroundStyle(SpindleColor.inkMuted)
                 }
             }
+            .foregroundStyle(SpindleColor.ink)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .widgetURL(action.url)
+        default:
+            HStack(spacing: 16) {
+                mark
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(nextTitle).font(SpindleType.display(.title2)).lineLimit(2).minimumScaleFactor(0.8)
+                    if let summary {
+                        Text(goalText(summary)).font(.subheadline).foregroundStyle(SpindleColor.inkMuted)
+                        routineControls(summary)
+                    } else {
+                        actionLink(.checkIn)
+                        actionLink(.training)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(SpindleColor.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .widgetURL(action.url)
         }
     }
 
-    @ViewBuilder
+    private var nextTitle: String {
+        guard let summary else { return "Open today" }
+        return summary.steps.first?.title ?? "Nothing left now"
+    }
+
+    private var mark: some View {
+        // Before anything is logged the logo stands in, because five empty threads read as a fault.
+        (summary.map { SpindleMark(progress: $0.pillarStatuses.map { $0 ? 1 : 0 }) } ?? .logo)
+            .frame(maxWidth: 88, maxHeight: 88)
+            .widgetAccentable()
+            .accessibilityHidden(true)
+    }
+
+    private func goalText(_ summary: TodayWidgetSnapshot.Summary) -> String {
+        "\(summary.pillarStatuses.count { $0 }) of \(summary.pillarStatuses.count) goals met"
+    }
+
     private func routineControls(_ summary: TodayWidgetSnapshot.Summary) -> some View {
-        if let step = summary.steps.first {
-            Button(intent: RoutineWidgetActionIntent(action: "complete:\(step.id)")) {
-                Label("Complete", systemImage: "checkmark")
+        HStack {
+            if let step = summary.steps.first {
+                Button(intent: RoutineWidgetActionIntent(action: "complete:\(step.id)")) { Text("Done") }
             }
-            .buttonStyle(.bordered)
+            Button(intent: RoutineWidgetActionIntent(action: "water")) { Text("+1 bottle") }
         }
-        if family != .systemSmall {
-            HStack {
-                Button(intent: RoutineWidgetActionIntent(action: "water")) {
-                    Label("+1 Bottle", systemImage: "drop")
-                }
-                Button(intent: RoutineWidgetActionIntent(action: "supplements")) {
-                    Text("Take Due Stack")
-                }
-            }
-            .buttonStyle(.bordered)
-            actionLink(.training)
-        }
+        .buttonStyle(.bordered)
+        .tint(SpindleColor.ink)
     }
 
     @ViewBuilder
@@ -159,13 +168,13 @@ private struct TodayWidgetView: View {
     private func actionLabel(_ route: TodayWidgetLink) -> some View {
         switch route {
         case .checkIn:
-            Label("Daily Check-In", systemImage: "checkmark.circle")
+            Text("Check in").underline()
                 .accessibilityIdentifier("biocoach.widget.checkIn")
         case .training:
-            Label("Strength Training", systemImage: "dumbbell")
+            Text("Start training").underline()
                 .accessibilityIdentifier("biocoach.widget.training")
         case .today:
-            Label("Open Today", systemImage: "gauge")
+            Text("Open today").underline()
                 .accessibilityIdentifier("biocoach.widget.today")
         }
     }

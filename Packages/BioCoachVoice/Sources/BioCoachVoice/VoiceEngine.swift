@@ -20,7 +20,7 @@ public enum VoiceInputError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .microphoneDenied:
-            "Allow microphone access for BioCoach in iOS Settings."
+            "Allow microphone access for Spindle in iOS Settings."
         case .microphoneUnavailable:
             "The microphone is unavailable. Try again in a moment."
         case .appleRequiresNewerOS:

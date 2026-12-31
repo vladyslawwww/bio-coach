@@ -8,9 +8,9 @@ struct CoachSetupView: View {
 
         var title: String {
             switch self {
-            case .goals: "Goals & profile"
+            case .goals: "Goals and profile"
             case .schedule: "Schedule"
-            case .health: "Health data & habits"
+            case .health: "Health data and habits"
             case .coach: "Coach"
             }
         }
@@ -36,7 +36,7 @@ struct CoachSetupView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
                 Picker("Setup step", selection: $savedStep) {
                     ForEach(Step.allCases, id: \.rawValue) { step in
                         Text(step.title).tag(step.rawValue)
@@ -45,7 +45,7 @@ struct CoachSetupView: View {
                 currentStep
                 Button(step == .coach ? "Finish Setup" : "Next") { advance() }
             }
-            .navigationTitle("BioCoach Setup")
+            .navigationTitle("Spindle setup")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", action: onClose) } }
             .sheet(isPresented: $showsSurvey) { CoachIntakeView(store: .local) { showsSurvey = false } }
             .sheet(isPresented: $showsRoutine) { RoutineScheduleSheet(dailyRoutine: routine) }
@@ -68,16 +68,16 @@ struct CoachSetupView: View {
         Section(step.title) {
             switch step {
             case .goals:
-                Button("Coach Survey") { showsSurvey = true }
-                Button("Training & weight goals") { showsReassessment = true }
+                Button("Coach survey") { showsSurvey = true }
+                Button("Training and weight goals") { showsReassessment = true }
                 NavigationLink("Daily nutrition goals") { NutritionGoalsView(health: health) }
             case .schedule:
-                Button("Routine windows & measurement cadence") { showsRoutine = true }
-                Button("Reassess Goals & Approach") { showsReassessment = true }
+                Button("Routine windows and measurement cadence") { showsRoutine = true }
+                Button("Reassess goals and approach") { showsReassessment = true }
             case .health:
                 Button("Connect Apple Health") { Task { await connectHealth() } }
                 if let status {
-                    Text(status).foregroundStyle(.secondary)
+                    Text(status).foregroundStyle(BioColor.inkMuted)
                 }
                 Button("Set up hydration") { showsHydration = true }
                 Button("Set up supplement stack") { showsSupplements = true }
@@ -87,7 +87,7 @@ struct CoachSetupView: View {
                     Button("AI settings") { showsCoachSettings = true }
                 } else {
                     Button("Add an AI key (optional)") { showsCoachSettings = true }
-                    Text("Everything else works without a key.").foregroundStyle(.secondary)
+                    Text("Everything else works without a key.").foregroundStyle(BioColor.inkMuted)
                 }
                 if finished {
                     Button("Restart setup") {

@@ -18,7 +18,7 @@ public enum MesocycleSplitTemplate: String, Codable, Equatable, Sendable, CaseIt
         case .upperLower4x: "Upper / Lower 4x"
         case .upperLowerArms5x: "Upper / Lower + Arms 5x"
         case .pushPullLegs6x: "Push / Pull / Legs 6x"
-        case .adhdMVS3x: "ADHD 3-Day MVS Hypertrophy"
+        case .adhdMVS3x: "Three short days"
         }
     }
 

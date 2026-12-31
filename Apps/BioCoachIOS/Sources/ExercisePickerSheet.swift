@@ -40,10 +40,10 @@ struct ExercisePickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SpindleList {
                 filterSection
                 if !swaps.isEmpty, query.isEmpty, selectedMuscle == nil {
-                    Section("Recommended SFR swaps") {
+                    Section("Easier to recover from") {
                         ForEach(swaps.prefix(5)) { item in
                             exerciseRow(item, isPrimaryButton: item.id == swaps.first?.id)
                         }
@@ -59,7 +59,7 @@ struct ExercisePickerSheet: View {
                 }
             }
             .searchable(text: $query, prompt: "Search lifts, muscles, equipment")
-            .navigationTitle("Exercise Catalog")
+            .navigationTitle("Exercise catalog")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", action: onCancel)
@@ -89,18 +89,18 @@ struct ExercisePickerSheet: View {
                 HStack {
                     Text(item.name)
                         .font(.headline)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(BioColor.ink)
                     Spacer()
-                    Text("SFR \(item.stimulusToFatigueRatio)/5")
-                        .font(.caption.bold())
+                    Text("Recovery \(item.stimulusToFatigueRatio) of 5")
+                        .font(.footnote.bold())
                         .foregroundStyle(.tint)
                 }
                 Text(exerciseSubtitle(item))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
                 Text(item.cue)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
             }
         }
         .buttonStyle(.plain)

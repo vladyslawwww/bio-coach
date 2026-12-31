@@ -12,9 +12,9 @@ extension DailyMotivationSnapshot {
         let band = compareHigher(value: hrv, baseline: avg, fallbackOptimal: 45, fallbackSteady: 30)
         return HealthMetricInsight(
             id: "hrv",
-            title: "HRV",
+            title: "Heart rate variability",
             valueText: hrv.map { String(format: "%.0f ms", $0) } ?? "No data",
-            subtitle: avg.map { String(format: "7D avg %.0f ms", $0) } ?? "Higher = recovered",
+            subtitle: avg.map { String(format: "Usually %.0f ms", $0) } ?? "Higher tends to mean rested",
             directionality: .higherIsBetter,
             band: band,
             deltaText: delta.map { String(format: "%+.0f ms", $0) },
@@ -38,9 +38,9 @@ extension DailyMotivationSnapshot {
         }
         return HealthMetricInsight(
             id: "rhr",
-            title: "Resting HR",
+            title: "Resting heart rate",
             valueText: rhr.map { String(format: "%.0f bpm", $0) } ?? "No data",
-            subtitle: avg.map { String(format: "7D avg %.0f bpm", $0) } ?? "Lower = recovered",
+            subtitle: avg.map { String(format: "Usually %.0f bpm", $0) } ?? "Lower tends to mean rested",
             directionality: .lowerIsBetter,
             band: band,
             deltaText: delta.map { String(format: "%+.0f bpm", $0) },

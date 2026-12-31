@@ -44,7 +44,7 @@ public enum CalendarSyncError: Error, LocalizedError, Equatable, Sendable {
         case .calendarReadOnly:
             "Selected calendar is read-only. Pick a writable calendar."
         case .unownedEvent:
-            "Bio-Coach only modifies or removes events it created."
+            "Spindle only modifies or removes events it created."
         case let .eventWriteFailed(msg):
             "Failed to save calendar event: \(msg)"
         }

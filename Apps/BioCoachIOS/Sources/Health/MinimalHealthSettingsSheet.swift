@@ -2,11 +2,12 @@ import BioCoachPersistence
 import BioCoachSync
 import SwiftUI
 
-/// Compact settings sheet for HealthKit, Apple Calendar, Fitatu CSV import, and Sensory Safe Mode.
+/// Where data comes from, what the app looks like, and the slow settings nobody needs daily.
 struct MinimalHealthSettingsSheet: View {
     @AppStorage(AppleHealthWriteback.enabledKey) var writesLocalRecords = false
     @Bindable var health: HealthStore
     let measurements: MeasurementCheckInStore
+    @Binding var appearance: SpindleAppearance
     @Binding var sensorySafeMode: Bool
     let onOpenSetup: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -15,16 +16,24 @@ struct MinimalHealthSettingsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                NavigationLink("Nutrition Goals") { NutritionGoalsView(health: health) }
-                Button("Setup & Reassessment", action: onOpenSetup)
-                Button("Coach Profile & Survey") { showsSurvey = true }
-                NavigationLink("Log Alcohol or Medication") { LifestyleLogView() }
-
-                Section("Sources") {
+            SpindleForm {
+                Section("Look") {
+                    Picker("Colours", selection: $appearance) {
+                        ForEach(SpindleAppearance.allCases) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.settingsAppearance)
+                    Toggle("Calm mode: no motion or haptics", isOn: $sensorySafeMode)
+                        .accessibilityIdentifier(AccessibilityID.settingsSensorySafeMode)
+                }
+                Section("You") {
+                    NavigationLink("Nutrition goals") { NutritionGoalsView(health: health) }
+                    Button("What Coach knows about you") { showsSurvey = true }
+                    Button("Setup and reassessment", action: onOpenSetup)
+                }
+                Section("Where data comes from") {
                     appleHealthButton
                     Button(writesLocalRecords ? "Stop writing to Apple Health" :
-                        "Write Bio-Coach logs to Apple Health")
+                        "Write Spindle logs to Apple Health")
                     {
                         Task { await toggleWriteback() }
                     }
@@ -33,27 +42,23 @@ struct MinimalHealthSettingsSheet: View {
                     calendarStatus
                     fitatuLink
                 }
-                Section("Preferences") {
-                    Toggle("Sensory Safe Mode", isOn: $sensorySafeMode)
-                        .accessibilityIdentifier(AccessibilityID.settingsSensorySafeMode)
-                }
             }
             .sheet(isPresented: $showsSurvey) {
                 CoachIntakeView(store: .local) { showsSurvey = false }
             }
-            .navigationTitle("Health Settings")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .accessibilityIdentifier(AccessibilityID.healthSettingsDoneButton)
+                        .accessibilityIdentifier(AccessibilityID.settingsDoneButton)
                 }
             }
         }
     }
 
     private var appleHealthButton: some View {
-        Button("Connect / Sync Apple Health") {
+        Button("Connect or sync Apple Health") {
             Task { await connectAppleHealth() }
         }
     }
@@ -68,8 +73,8 @@ struct MinimalHealthSettingsSheet: View {
     private var calendarStatus: some View {
         if let calendarStatusText {
             Text(calendarStatusText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(BioColor.inkMuted)
         }
     }
 

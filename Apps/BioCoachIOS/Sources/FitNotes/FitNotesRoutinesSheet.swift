@@ -20,24 +20,24 @@ struct FitNotesRoutinesSheet: View {
         self.fitNotes = fitNotes
         self.defaultMVSMinutes = min(max(defaultMVSMinutes, 10), 120)
         self.onStartRoutine = onStartRoutine
-        _timeBudgetMinutes = State(initialValue: min(max(defaultMVSMinutes, 10), 120))
     }
 
     var body: some View {
         NavigationStack {
-            List {
+            SpindleList {
                 timeBudgetHeader
                 if fitNotes.routines.isEmpty {
                     Section {
-                        Text("No saved routines yet. Tap New to create one.")
+                        Text("No saved routines yet. Tap new to create one.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(BioColor.inkMuted)
                     }
                 } else {
                     ForEach(fitNotes.routines) { routine in
                         routineRow(routine)
                             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                             .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                     }
                 }
             }
@@ -74,15 +74,15 @@ struct FitNotesRoutinesSheet: View {
         }
         let activeRoutine = mvsPlan?.routine ?? routine
         let subtitle = mvsPlan?.strategySummary ?? "\(routine.exercises.count) exercises"
-        let buttonTitle = mvsPlan.map { "Start \($0.availableMinutes)m MVS" } ?? "Start Routine"
-        return BioSurfaceCard(tint: BioColor.readiness) {
+        let buttonTitle = mvsPlan.map { "Start \($0.availableMinutes) min version" } ?? "Start"
+        return BioSurfaceCard {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(routine.name)
                         .font(.headline)
                     Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(BioColor.inkMuted)
                 }
                 Spacer()
                 Menu {
@@ -93,22 +93,22 @@ struct FitNotesRoutinesSheet: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .font(.title3)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(BioColor.inkMuted)
                 }
                 .buttonStyle(.borderless)
             }
-            Text(activeRoutine.exercises.map { "\($0.exerciseName) (\($0.defaultSets)×)" }
-                .joined(separator: " · "))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(activeRoutine.exercises.map { "\($0.defaultSets) × \($0.exerciseName)" }
+                .joined(separator: ", "))
+                .font(.footnote)
+                .foregroundStyle(BioColor.inkMuted)
                 .lineLimit(2)
             Button {
                 onStartRoutine(activeRoutine, mvsPlan != nil)
                 dismiss()
             } label: {
-                Label(buttonTitle, systemImage: "play.fill")
+                Text(buttonTitle)
             }
-            .buttonStyle(BioPrimaryButtonStyle(accent: BioColor.strength))
+            .buttonStyle(BioSecondaryButtonStyle())
         }
     }
 }

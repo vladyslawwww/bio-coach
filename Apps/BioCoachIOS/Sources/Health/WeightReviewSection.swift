@@ -10,7 +10,7 @@ struct WeightReviewSection: View {
     @State var weightTarget = ""
 
     var body: some View {
-        Section("Weight Review") {
+        Section("Weight review") {
             Picker("Period", selection: $monthly) {
                 Text("Weekly").tag(false)
                 Text("Monthly").tag(true)

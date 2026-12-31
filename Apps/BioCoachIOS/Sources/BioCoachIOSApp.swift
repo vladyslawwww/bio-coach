@@ -25,14 +25,18 @@ struct BioCoachIOSApp: App {
         )
     )
 
+    init() {
+        SpindleNavigationType.apply()
+    }
+
     var body: some Scene {
         WindowGroup {
-            tabs
+            root
         }
     }
 
-    private var tabs: some View {
-        MainTabsView(
+    private var root: some View {
+        AppRootView(
             scenario: healthDelegate.scenario,
             health: healthDelegate.health,
             measurements: healthDelegate.measurements,

@@ -1,6 +1,6 @@
 # ADR-0010: Calm Kinetic Editorial Design System
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0017](ADR-0017-spindle-brand-and-one-path-navigation.md)
 - **Date:** 2026-12-27
 - **Decided by:** Product Owner (after 3-lab cross-model council: `gpt-6.2-sol`, `gemini-helium`, GitHub Copilot)
 

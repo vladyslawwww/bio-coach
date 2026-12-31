@@ -16,8 +16,9 @@ struct RestTimerWidget: Widget {
         ActivityConfiguration(for: RestActivity.self) { context in
             HStack {
                 VStack(alignment: .leading) {
-                    Text("Rest timer")
+                    Text("Rest").foregroundStyle(SpindleColor.inkMuted)
                     Text(timerInterval: Date.now ... max(Date.now, context.state.deadline), countsDown: true)
+                        .font(SpindleType.display(.largeTitle))
                         .monospacedDigit()
                 }
                 Spacer()
@@ -25,6 +26,9 @@ struct RestTimerWidget: Widget {
                     .buttonStyle(.bordered)
             }
             .padding()
+            .foregroundStyle(SpindleColor.ink)
+            .tint(SpindleColor.ink)
+            .activityBackgroundTint(SpindleColor.ground)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.center) {

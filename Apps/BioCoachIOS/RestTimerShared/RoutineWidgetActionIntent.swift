@@ -12,7 +12,7 @@ extension Notification.Name {
 }
 
 struct RoutineWidgetActionIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "Update your BioCoach routine"
+    static let title: LocalizedStringResource = "Update your Spindle routine"
     static let openAppWhenRun = false
 
     @Parameter(title: "Action") var action: String

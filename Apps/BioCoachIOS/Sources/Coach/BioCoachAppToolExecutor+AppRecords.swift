@@ -5,7 +5,7 @@ import Foundation
 extension BioCoachToolCatalog {
     static let appRecordsTool = tool(
         "get_app_records",
-        "Page through historical Bio-Coach records, including body readings and wellness logs.",
+        "Page through historical Spindle records, including body readings and wellness logs.",
         props: [
             "dataset": prop(
                 "string",

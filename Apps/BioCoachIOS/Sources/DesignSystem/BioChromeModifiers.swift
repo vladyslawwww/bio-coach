@@ -1,82 +1,63 @@
 import SwiftUI
 
-private struct BioCardChromeModifier: ViewModifier {
-    let radius: CGFloat
-    let tint: Color?
-    let sunken: Bool
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        content
-            .background(shape.fill(sunken ? BioColor.surfaceSunken : BioColor.surfaceCard))
-            .overlay {
-                shape.strokeBorder(
-                    sunken ? tint?.opacity(0.18) ?? .clear : BioColor.strokeSubtle,
-                    lineWidth: 0.5
-                )
-            }
-    }
-}
-
-private struct BioIconBadgeModifier: ViewModifier {
-    let color: Color
-    @ScaledMetric private var scaledSize: CGFloat
-
-    init(color: Color, baseSize: CGFloat) {
-        self.color = color
-        _scaledSize = ScaledMetric(wrappedValue: baseSize, relativeTo: .caption)
-    }
-
-    func body(content: Content) -> some View {
-        let box = min(max(scaledSize, 28), 52)
-        content
-            .minimumScaleFactor(0.6)
-            .frame(width: box, height: box)
-            .background(
-                RoundedRectangle(cornerRadius: box * 0.30, style: .continuous)
-                    .fill(color.opacity(0.14))
-            )
-            .foregroundStyle(color)
-            .clipped()
-    }
-}
-
 extension View {
     func bioCanvasBackground() -> some View {
         background(BioColor.canvasPrimary.ignoresSafeArea())
     }
 
-    func bioCardChrome(
-        radius: CGFloat = BioRadius.card,
-        tint: Color? = nil,
-        sunken: Bool = false
-    ) -> some View {
-        modifier(BioCardChromeModifier(radius: radius, tint: tint, sunken: sunken))
+    /// A raised or sunken area. Use one only where content truly sits apart, such as an input or a sheet
+    /// group.
+    func bioCardChrome(radius: CGFloat = BioRadius.card, sunken: Bool = false) -> some View {
+        background(
+            sunken ? BioColor.surfaceSunken : BioColor.surfaceCard,
+            in: .rect(cornerRadius: radius, style: .continuous)
+        )
     }
+}
 
-    func bioIconBadge(
-        color: Color,
-        size: CGFloat = 36
-    ) -> some View {
-        modifier(BioIconBadgeModifier(color: color, baseSize: size))
+/// A `Form` on brand surfaces instead of the system grey.
+struct SpindleForm<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Form {
+            Group { content }.listRowBackground(BioColor.surfaceCard)
+        }
+        .scrollContentBackground(.hidden)
+        .bioCanvasBackground()
+        // An ink switch would hide its white knob, so switches keep the colour everyone knows.
+        .toggleStyle(SwitchToggleStyle(tint: Color(uiColor: .systemGreen)))
     }
+}
 
-    @ViewBuilder
-    func bioFloatingGlassPill() -> some View {
-        #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .glassEffect(.regular.interactive(), in: .capsule)
-            } else {
-                padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: Capsule())
-            }
-        #else
-            padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.ultraThinMaterial, in: Capsule())
-        #endif
+/// A `List` on brand surfaces instead of the system grey.
+struct SpindleList<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        List {
+            Group { content }.listRowBackground(BioColor.surfaceCard)
+        }
+        .scrollContentBackground(.hidden)
+        .bioCanvasBackground()
+        // An ink switch would hide its white knob, so switches keep the colour everyone knows.
+        .toggleStyle(SwitchToggleStyle(tint: Color(uiColor: .systemGreen)))
+    }
+}
+
+/// Navigation titles in the brand face. Applied once at launch.
+@MainActor
+enum SpindleNavigationType {
+    static func apply() {
+        let metrics = UIFontMetrics(forTextStyle: .headline)
+        guard let title = UIFont(name: SpindleType.fontName, size: 18) else { return }
+        UINavigationBar.appearance().titleTextAttributes = [
+            .font: metrics.scaledFont(for: title, maximumPointSize: 24),
+        ]
+        if let large = UIFont(name: SpindleType.fontName, size: 35) {
+            UINavigationBar.appearance().largeTitleTextAttributes = [
+                .font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: large, maximumPointSize: 52),
+            ]
+        }
     }
 }

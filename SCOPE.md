@@ -1,5 +1,7 @@
 # Bio-Coach Scope
 
+People see the app as **Spindle**. Bio-Coach is the repository and module name ([ADR-0017](docs/decisions/ADR-0017-spindle-brand-and-one-path-navigation.md)).
+
 This file defines strict product boundaries. Agents and contributors must judge every GitHub Issue and PR against this scope before writing code.
 
 ## In Scope (v1.0 & Core Roadmap)
@@ -32,6 +34,6 @@ This file defines strict product boundaries. Agents and contributors must judge 
 - **No proprietary cloud backend or user accounts server** (no Postgres/Supabase/Firebase auth server for v1).
 - **No social feed, public leaderboards, or gamified shame streaks** (streaks that reset to 0 on one bad day actively harm ADHD adherence).
 - **No scraping or reverse-engineering Fitatu private APIs** (violates ToS and breaks silently; use HealthKit two-way sync + manual/CSV import).
-- **No medical diagnosis or prescription claims** (Bio-Coach is a personal performance and habit coach, never a clinical diagnostic tool).
+- **No medical diagnosis or prescription claims** (Spindle is a personal performance and habit coach, never a clinical diagnostic tool).
 - **No Android or Web client in this repository** (Apple ecosystem native only).
 - **No subscription paywall or SaaS billing server** (open-source personal + community project; BYOK).

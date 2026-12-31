@@ -11,19 +11,19 @@ struct CoachExaSettings: View {
     @State private var isSaved = false
 
     var body: some View {
-        Section("Web Search (BYOK)") {
+        Section("Web search") {
             Toggle("Gemini Google Search", isOn: $usesGoogleSearch)
             SecureField("Exa API key", text: $key)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Save Exa Key") { Task { await saveKey() } }
+            Button("Save Exa key") { Task { await saveKey() } }
                 .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             if isSaved {
                 Button("Test with a public query") { Task { await testKey() } }
-                Button("Remove Exa Key", role: .destructive) { Task { await removeKey() } }
+                Button("Remove Exa key", role: .destructive) { Task { await removeKey() } }
             }
             if let status {
-                Text(status).foregroundStyle(.secondary)
+                Text(status).foregroundStyle(BioColor.inkMuted)
             }
         }
         .task { isSaved = await Self.readKey(store) != nil }

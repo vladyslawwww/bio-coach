@@ -16,7 +16,7 @@ extension AnatomyComparisonDetails {
                 "Tape at the iliac crest, level and uncompressed, at normal expiration. " +
                     "Self-measurements may differ from trained survey measurements."
             )
-            .font(.caption)
+            .font(.footnote)
         }
     }
 
@@ -29,7 +29,7 @@ extension AnatomyComparisonDetails {
             measurementProtocol: waistProtocolReadingID == waist.id.uuidString ? .nhanes2017To2018 : nil
         ) {
             BioSurfaceCard {
-                Text("Waist percentile").font(.caption).foregroundStyle(.secondary)
+                Text("Waist percentile").font(.footnote).foregroundStyle(BioColor.inkMuted)
                 Text(result.band.displayName).font(.title3.bold())
             }
             AnalyticsSources {

@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AnalyticsExplorerView {
     var stageCard: some View {
-        BioSurfaceCard(tint: lensAccent) {
+        BioSurfaceCard {
             if visualMode != .chart2D {
                 stageHeader
             }
@@ -15,13 +15,13 @@ extension AnalyticsExplorerView {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(report.sceneTitle).font(.headline)
-                Text(report.sceneSubtitle).font(.caption).foregroundStyle(.secondary)
+                Text(report.sceneSubtitle).font(.footnote).foregroundStyle(BioColor.inkMuted)
             }
             Spacer()
             if visualMode != .chart2D {
                 Button { resetToken += 1 } label: {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.caption.weight(.bold))
+                        .font(.footnote.weight(.bold))
                         .padding(8)
                         .background(BioColor.surfaceSunken, in: Circle())
                 }
@@ -32,10 +32,10 @@ extension AnalyticsExplorerView {
     }
 
     var insightFooter: some View {
-        BioSurfaceCard(tint: lensAccent) {
+        BioSurfaceCard {
             HStack(alignment: .top, spacing: BioSpacing.sm) {
                 Image(systemName: "sparkles").foregroundStyle(lensAccent)
-                Text(report.summaryInsight).font(.caption).foregroundStyle(.secondary)
+                Text(report.summaryInsight).font(.footnote).foregroundStyle(BioColor.inkMuted)
             }
             if let onAskCoach {
                 Button {
@@ -49,7 +49,7 @@ extension AnalyticsExplorerView {
                 } label: {
                     Label("Ask Coach", systemImage: "sparkles")
                 }
-                .buttonStyle(BioSecondaryButtonStyle(accent: lensAccent))
+                .buttonStyle(BioSecondaryButtonStyle())
             }
         }
     }

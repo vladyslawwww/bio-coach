@@ -1,67 +1,51 @@
 import SwiftUI
 
+/// The one main action on a screen. Always ink, because colour is kept for pillars.
 struct BioPrimaryButtonStyle: ButtonStyle {
-    let accent: Color
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.bioSensorySafe) private var sensorySafe
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(accent: Color = BioColor.strength) {
-        self.accent = accent
-    }
 
     func makeBody(configuration: Configuration) -> some View {
-        let activeFill = isEnabled ? accent : BioColor.slateMist.opacity(0.40)
-        let labelColor: Color = colorScheme == .dark ? BioColor.canvasPrimary : .white
         configuration.label
             .font(.headline)
-            .foregroundStyle(labelColor)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(BioColor.canvasPrimary)
+            .frame(maxWidth: .infinity, minHeight: 54)
             .padding(.horizontal, BioSpacing.md)
-            .background {
-                RoundedRectangle(cornerRadius: BioRadius.button, style: .continuous)
-                    .fill(activeFill)
-            }
-            .scaleEffect(
-                configuration.isPressed && !sensorySafe && !reduceMotion ? 0.98 : 1.0
-            )
-            .opacity(configuration.isPressed ? 0.90 : 1.0)
-            .animation(
-                BioMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion),
-                value: configuration.isPressed
-            )
+            .background(isEnabled ? BioColor.ink : BioColor.inkMuted, in: .rect(cornerRadius: 27))
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
+/// Everything else: outlined, so it never competes with the main action.
 struct BioSecondaryButtonStyle: ButtonStyle {
-    let accent: Color
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.bioSensorySafe) private var sensorySafe
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(accent: Color = BioColor.strength) {
-        self.accent = accent
-    }
+    var isSelected = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let tint = isEnabled ? accent : BioColor.slateMist
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(tint)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .foregroundStyle(isSelected ? BioColor.canvasPrimary : BioColor.ink)
+            .frame(minHeight: 44)
             .padding(.horizontal, BioSpacing.md)
             .background {
-                RoundedRectangle(cornerRadius: BioRadius.button, style: .continuous)
-                    .fill(tint.opacity(0.11))
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 22).fill(BioColor.ink)
+                } else {
+                    RoundedRectangle(cornerRadius: 22).strokeBorder(BioColor.strokeSubtle, lineWidth: 1.5)
+                }
             }
-            .scaleEffect(
-                configuration.isPressed && !sensorySafe && !reduceMotion ? 0.985 : 1.0
-            )
-            .opacity(configuration.isPressed ? 0.86 : 1.0)
-            .animation(
-                BioMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion),
-                value: configuration.isPressed
-            )
+            .contentShape(.rect(cornerRadius: 22))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// Plain words that are still a full 44 points to tap. A frame outside the button would not grow its target.
+struct BioTextButtonStyle: ButtonStyle {
+    var fillsWidth = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(minWidth: 44, maxWidth: fillsWidth ? .infinity : nil, minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }

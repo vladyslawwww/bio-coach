@@ -51,7 +51,7 @@ extension CoachHarnessStore {
             try await saveRun(run, threadID: thread.id)
             return true
         } catch {
-            errorMessage = "Could not queue steering."
+            errorMessage = "Could not add that to the reply in progress."
             return false
         }
     }

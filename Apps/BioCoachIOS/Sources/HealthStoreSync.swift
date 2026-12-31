@@ -55,7 +55,7 @@ extension HealthStore {
             hasLoadedWorkoutDeletionTombstones = true
         } catch {
             hasLoadedWorkoutDeletionTombstones = false
-            bannerMessage = "Could not load deleted workout history."
+            bannerMessage = "Could not check which workouts you deleted."
         }
     }
 

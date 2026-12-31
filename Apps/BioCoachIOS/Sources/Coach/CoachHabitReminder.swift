@@ -34,7 +34,7 @@ struct CoachHabitReminder: Codable, Equatable, Identifiable {
         let status = await center.notificationSettings().authorizationStatus
         guard [.authorized, .provisional, .ephemeral].contains(status) else { throw ReminderError.permission }
         let content = UNMutableNotificationContent()
-        content.title = "Bio-Coach"
+        content.title = "Spindle"
         content.body = title
         content.sound = .default
         let trigger = UNCalendarNotificationTrigger(

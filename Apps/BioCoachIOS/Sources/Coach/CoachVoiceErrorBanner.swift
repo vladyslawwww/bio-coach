@@ -8,19 +8,19 @@ struct CoachVoiceErrorBanner: View {
     var body: some View {
         if let error = voice.errorMessage {
             VStack(alignment: .trailing, spacing: 0) {
-                BioStatusBanner(message: error, systemImage: "mic.slash.fill", accent: BioColor.physique)
+                BioStatusBanner(message: error, systemImage: "mic.slash.fill")
                 HStack {
                     if
                         voice.needsMicrophoneAccess,
                         let settings = URL(string: UIApplication.openSettingsURLString)
                     {
-                        Button("Open iOS Settings") { openURL(settings) }
+                        Button("Open iOS settings") { openURL(settings) }
                     }
                     Button("Dismiss") { voice.errorMessage = nil }
                 }
                 .font(.footnote)
-                .buttonStyle(.borderless)
-                .frame(minHeight: 44)
+                .foregroundStyle(BioColor.ink)
+                .buttonStyle(BioTextButtonStyle())
             }
             .padding(.horizontal, BioSpacing.md)
             .padding(.top, BioSpacing.xs)

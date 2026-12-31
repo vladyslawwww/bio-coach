@@ -30,10 +30,10 @@ extension AnatomyCard {
                 "Illustrative preview only; cannot predict your shape or body composition. " +
                     "Preview measurements are temporary."
             )
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.footnote).foregroundStyle(BioColor.inkMuted)
         } else {
             Text("Illustrative proportions from your measurements.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(BioColor.inkMuted)
         }
     }
 

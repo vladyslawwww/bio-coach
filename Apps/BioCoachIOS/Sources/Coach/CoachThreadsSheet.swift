@@ -8,11 +8,11 @@ struct CoachThreadsSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SpindleList {
                 if store.threads.isEmpty {
                     Text("No saved conversations yet.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(BioColor.inkMuted)
                 } else {
                     ForEach(store.threads) { thread in
                         Button {
@@ -22,12 +22,12 @@ struct CoachThreadsSheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(thread.title)
                                     .font(.headline)
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(BioColor.ink)
                                     .lineLimit(1)
                                 let dateText = thread.updatedAt.formatted(.dateTime.month(.abbreviated).day())
                                 Text("\(thread.messages.count) messages · \(dateText)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .font(.footnote)
+                                    .foregroundStyle(BioColor.inkMuted)
                             }
                         }
                     }

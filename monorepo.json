@@ -103,6 +103,14 @@
       ],
       "requiresUnitTests": false
     },
+    "SpindleBrand": {
+      "path": "Apps/SpindleBrand",
+      "kind": "app",
+      "layer": "apps",
+      "allowedInternalDeps": [],
+      "allowedExternalImports": ["Foundation", "SwiftUI"],
+      "requiresUnitTests": true
+    },
     "BioCoachWatch": {
       "path": "Apps/BioCoachWatch",
       "kind": "app",

@@ -10,7 +10,8 @@ extension CoachChatView {
             if !store.reasoningSummary.isEmpty {
                 BioSurfaceCard {
                     DisclosureGroup("Reasoning summary") {
-                        Text(store.reasoningSummary).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(store.reasoningSummary).foregroundStyle(BioColor.inkMuted)
+                            .textSelection(.enabled)
                     }
                 }
             }
@@ -19,18 +20,19 @@ extension CoachChatView {
             BioSurfaceCard {
                 VStack(alignment: .leading, spacing: BioSpacing.sm) {
                     Label("Reply paused", systemImage: "pause.circle")
-                        .font(.caption.bold())
-                        .foregroundStyle(.secondary)
+                        .font(.footnote.bold())
+                        .foregroundStyle(BioColor.inkMuted)
                     if !run.draft.isEmpty {
                         CoachReplyContent(text: run.draft, isPaused: true)
                     } else {
                         Text("Resume where Coach paused, or keep what was saved so far.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(BioColor.inkMuted)
                     }
                     if let summary = run.reasoningSummary {
                         DisclosureGroup("Reasoning summary") {
-                            Text(summary).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                            Text(summary).font(.callout).foregroundStyle(BioColor.inkMuted)
+                                .textSelection(.enabled)
                         }
                     }
                     ViewThatFits(in: .horizontal) {
@@ -52,12 +54,12 @@ extension CoachChatView {
         Button("Resume reply", systemImage: "play.circle") {
             Task { await store.resumePendingRun(executor: executor) }
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(BioPrimaryButtonStyle())
         .accessibilityIdentifier(AccessibilityID.coachResumeReply)
         Button("Keep partial reply", systemImage: "checkmark") {
             Task { await store.keepPartialRun(threadID: threadID) }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(BioSecondaryButtonStyle())
         .accessibilityIdentifier(AccessibilityID.coachKeepPartialReply)
     }
 }

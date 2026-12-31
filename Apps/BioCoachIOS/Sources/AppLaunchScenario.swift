@@ -2,7 +2,7 @@ import BioCoachDomain
 import BioCoachSync
 import Foundation
 
-/// Deterministic launch scenarios for autonomous UAT across Today, Train, Coach, and Health.
+/// Deterministic launch scenarios for autonomous UAT across the day, training, Coach and numbers.
 enum AppLaunchScenario: String, CaseIterable, Sendable {
     case todayEmpty
     case todayPopulated
@@ -52,12 +52,13 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         #endif
     }
 
-    var defaultTab: Int {
+    var initialPath: [SpindleRoute] {
         switch self {
-        case .todayEmpty, .todayPopulated, .todayOffline, .todayError: 0
-        case .empty, .populated, .offline, .error: 1
-        case .coachEmpty, .coachPopulated, .coachResponding, .coachInterrupted, .coachOffline, .coachError: 2
-        case .healthEmpty, .healthPopulated, .healthOffline, .healthError: 3
+        case .todayEmpty, .todayPopulated, .todayOffline, .todayError: []
+        case .empty, .populated, .offline, .error: [.training]
+        case .coachEmpty, .coachPopulated, .coachResponding, .coachInterrupted, .coachOffline,
+             .coachError: [.coach]
+        case .healthEmpty, .healthPopulated, .healthOffline, .healthError: [.numbers]
         }
     }
 
@@ -75,9 +76,9 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     var bannerMessage: String? {
         switch self {
         case .todayOffline, .offline, .coachOffline, .healthOffline:
-            "Offline mode. Local training and check-ins still work."
+            "You are offline. Logging still works."
         case .todayError, .error, .coachError, .healthError:
-            "Sync unavailable right now. Local data is safe."
+            HealthStore.appleHealthFailed
         default:
             nil
         }

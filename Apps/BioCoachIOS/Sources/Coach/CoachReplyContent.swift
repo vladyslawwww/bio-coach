@@ -23,7 +23,7 @@ struct CoachReplyContent: View {
                 } else if !isComplete {
                     Label("Visual in progress", systemImage: "chart.xyaxis.line")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(BioColor.inkMuted)
                 } else {
                     CoachReplyComponent(source: source).padding(.vertical, BioSpacing.xs)
                 }

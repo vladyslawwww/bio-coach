@@ -46,7 +46,7 @@ extension FitNotesExerciseSheet {
                             .labelStyle(.iconOnly)
                         }
                     }
-                    Button("Add Machine Setting", systemImage: "plus") {
+                    Button("Add machine setting", systemImage: "plus") {
                         machineSettings.append(.init(name: "", value: ""))
                     }
                 }

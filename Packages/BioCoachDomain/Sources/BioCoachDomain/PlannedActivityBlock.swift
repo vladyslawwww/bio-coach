@@ -64,15 +64,15 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
 
     public var calendarEventTitle: String {
         if let customTitle, !customTitle.isEmpty, activityKind == .gym || activityKind == .conditioning {
-            return "Bio-Coach: \(customTitle)"
+            return "Spindle: \(customTitle)"
         }
         return switch activityKind {
-        case .gym: "Bio-Coach: Gym Session"
-        case .conditioning: "Bio-Coach: Conditioning"
-        case .walk: "Bio-Coach: NEAT Walk"
-        case .standingBreak: "Bio-Coach: Standing Break"
-        case .minimumViableSession: "Bio-Coach: 15-min MVS"
-        case .custom: "Bio-Coach: \(customTitle ?? "Custom commitment")"
+        case .gym: "Spindle: Gym Session"
+        case .conditioning: "Spindle: Conditioning"
+        case .walk: "Spindle: NEAT Walk"
+        case .standingBreak: "Spindle: Standing Break"
+        case .minimumViableSession: "Spindle: 15-minute session"
+        case .custom: "Spindle: \(customTitle ?? "Custom commitment")"
         }
     }
 

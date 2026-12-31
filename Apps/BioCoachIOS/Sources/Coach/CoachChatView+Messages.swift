@@ -37,7 +37,7 @@ extension CoachChatView {
     }
 
     private func userBubble(_ message: CoachChatMessage) -> some View {
-        BioChatBubble(isUser: true) {
+        BioChatBubble {
             VStack(alignment: .leading) {
                 messageAttachmentStrip(message.attachments)
                 if !message.text.isEmpty {
@@ -50,8 +50,7 @@ extension CoachChatView {
     }
 
     private func coachCard(_ message: CoachChatMessage) -> some View {
-        BioSurfaceCard {
-            Label("Coach", systemImage: "sparkles").font(.caption.bold()).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: BioSpacing.sm) {
             if !message.attachments.isEmpty {
                 messageAttachmentStrip(message.attachments)
             }
@@ -64,11 +63,13 @@ extension CoachChatView {
             }
             if let summary = message.reasoningSummary, !summary.isEmpty {
                 DisclosureGroup("Reasoning summary") {
-                    Text(summary).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(summary).font(.callout).foregroundStyle(BioColor.inkMuted).textSelection(.enabled)
                 }
             }
             messageActions(message)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, BioSpacing.xs)
     }
 
     @ViewBuilder
@@ -81,7 +82,7 @@ extension CoachChatView {
                 }
             } label: {
                 HStack {
-                    Text("Agent actions")
+                    Text("What Coach did")
                     Text(message.toolActions.count.formatted())
                         .padding(.horizontal, 7).background(BioColor.surfaceSunken, in: Capsule())
                 }.font(.subheadline.weight(.medium))

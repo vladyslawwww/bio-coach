@@ -41,7 +41,7 @@ public extension WorkoutRoutine {
     private static func mvsPreset(now: Date) -> Self {
         Self(
             id: UUID(uuidString: "11111111-1111-1111-1111-111111111103") ?? UUID(),
-            name: "15-Min MVS",
+            name: "15 minutes",
             exercises: [
                 presetItem("Incline Dumbbell Press", sets: 2, reps: 10, rest: 60),
                 presetItem("Chest-Supported Machine Row", sets: 2, reps: 10, rest: 60),

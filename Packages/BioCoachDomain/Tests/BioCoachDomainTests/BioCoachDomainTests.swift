@@ -357,6 +357,6 @@ extension BioCoachDomainTests {
         let visible = RecoveryReminderPreview(actionCount: 2, discreet: false)
         let discreet = RecoveryReminderPreview(actionCount: 2, discreet: true)
         #expect(visible.body.contains("2 recovery actions"))
-        #expect(discreet.body == "You have a Bio-Coach reminder.")
+        #expect(discreet.body == "You have a Spindle reminder.")
     }
 }

@@ -14,6 +14,8 @@ final class FitNotesWorkoutStore: ObservableObject {
     @Published var trainingStyle: TrainingStylePreferences = .standard
     @Published var defaultRestSeconds: Int = 90
     @Published var statusNotice: String?
+    /// True while an exercise is open, so a link from outside does not throw away a half-entered set.
+    @Published var isLoggingExercise = false
 
     let routineRepository: any WorkoutRoutineRepositoryProtocol
     let calendar: Calendar

@@ -22,7 +22,7 @@ struct AnatomyCard: View {
             goals: goals,
             through: input.referenceDate
         )
-        BioSurfaceCard(tint: BioColor.strength) {
+        BioSurfaceCard {
             Text("Muscle map").font(.headline)
             scenario(snapshot)
             AnatomyScene(
@@ -37,7 +37,7 @@ struct AnatomyCard: View {
             .frame(height: 340)
             .accessibilityHidden(true)
             Text("Drag to rotate. Pinch to zoom. Tap a muscle to see its working sets.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(BioColor.inkMuted)
             ViewThatFits(in: .horizontal) {
                 HStack { facingPicker; musclePicker; Spacer(); resetButton }
                 VStack(alignment: .leading) {
@@ -98,7 +98,7 @@ struct AnatomyCard: View {
                         Text(session.date.formatted()).font(.subheadline.bold())
                         ForEach(session.sets) { set in
                             let load = set.loadKg.formatted()
-                            Text("\(set.exerciseName) · \(load) kg × \(set.reps) · RIR \(set.rir)")
+                            Text("\(set.exerciseName) · \(load) kg × \(set.reps) · \(set.rir) in reserve")
                         }
                     }
                 }

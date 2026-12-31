@@ -32,7 +32,7 @@ extension DailyMotivationSnapshot {
             id: "steps",
             title: "Steps",
             valueText: steps.map { $0.formatted() } ?? "No data",
-            subtitle: avg.map { "7D avg \(Int($0.rounded()).formatted())" } ?? "Goal 8,000+",
+            subtitle: avg.map { "Usually \(Int($0.rounded()).formatted())" } ?? "Goal 8,000 or more",
             directionality: .higherIsBetter,
             band: band,
             deltaText: delta.map(formatPercent),
@@ -53,8 +53,7 @@ extension DailyMotivationSnapshot {
         case let value? where value >= 6.5: .steady
         default: .needsFocus
         }
-        let sub = today?.hrvMilliseconds.map { String(format: "HRV %.0f ms", $0) }
-            ?? avg.map { String(format: "7D avg %.1f h", $0) } ?? "Target 7.5+ h"
+        let sub = avg.map { String(format: "Usually %.1f h", $0) } ?? "Goal 7.5 h or more"
         return HealthMetricInsight(
             id: "sleep",
             title: "Sleep",
@@ -82,9 +81,9 @@ extension DailyMotivationSnapshot {
         }
         return HealthMetricInsight(
             id: "activeEnergy",
-            title: "Active Burn",
+            title: "Energy burned",
             valueText: kcal.map { "\($0) kcal" } ?? "No data",
-            subtitle: avg.map { "7D avg \(Int($0.rounded())) kcal" } ?? "Active burn",
+            subtitle: avg.map { "Usually \(Int($0.rounded())) kcal" } ?? "From moving, not resting",
             directionality: .higherIsBetter,
             band: band,
             deltaText: delta.map(formatPercent),
@@ -104,6 +103,7 @@ extension DailyMotivationSnapshot {
 
     private static func formatPercent(_ value: Double) -> String {
         let rounded = Int(value.rounded())
-        return rounded >= 0 ? "+\(rounded)% vs 7D" : "\(rounded)% vs 7D"
+        guard rounded != 0 else { return "no change" }
+        return rounded > 0 ? "up \(rounded)%" : "down \(-rounded)%"
     }
 }

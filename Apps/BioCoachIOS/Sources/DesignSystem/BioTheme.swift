@@ -11,20 +11,33 @@ extension BioPillar {
         case .readiness: self = .readiness
         }
     }
+
+    var kind: PillarKind {
+        switch self {
+        case .physique: .physique
+        case .longevity: .longevity
+        case .strength: .strength
+        case .consistency: .consistency
+        case .readiness: .readiness
+        }
+    }
 }
 
+/// Spindle tokens for app screens. The five dyes mean their pillar and nothing else, so actions, selection
+/// and status use ink.
 enum BioColor {
-    static let canvasPrimary = Color("CanvasPrimary")
-    static let surfaceCard = Color("SurfaceCard")
-    static let surfaceSunken = Color("SurfaceSunken")
-    static let strokeSubtle = Color("StrokeSubtle")
+    static let canvasPrimary = SpindleColor.ground
+    static let surfaceCard = SpindleColor.raised
+    static let surfaceSunken = SpindleColor.sunken
+    static let strokeSubtle = SpindleColor.hairline
+    static let ink = SpindleColor.ink
+    static let inkMuted = SpindleColor.inkMuted
 
-    static let physique = Color("PillarPhysique")
-    static let longevity = Color("PillarLongevity")
-    static let strength = Color("PillarStrength")
-    static let consistency = Color("PillarConsistency")
-    static let readiness = Color("PillarReadiness")
-    static let slateMist = Color("PillarSlateMist")
+    static let physique = SpindleColor.dyes[0]
+    static let longevity = SpindleColor.dyes[1]
+    static let strength = SpindleColor.dyes[2]
+    static let consistency = SpindleColor.dyes[3]
+    static let readiness = SpindleColor.dyes[4]
 }
 
 enum BioPillar: String, CaseIterable, Identifiable, Sendable {
@@ -36,33 +49,6 @@ enum BioPillar: String, CaseIterable, Identifiable, Sendable {
 
     var id: String {
         rawValue
-    }
-
-    var title: String {
-        switch self {
-        case .physique: "Physique"
-        case .longevity: "Longevity"
-        case .strength: "Strength"
-        case .consistency: "Consistency"
-        case .readiness: "Readiness"
-        }
-    }
-
-    var fullTitle: String {
-        switch self {
-        case .readiness: "Readiness & Mind"
-        default: title
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .physique: "figure.strengthtraining.traditional"
-        case .longevity: "heart.text.square.fill"
-        case .strength: "dumbbell.fill"
-        case .consistency: "calendar.badge.checkmark"
-        case .readiness: "sparkles"
-        }
     }
 
     var color: Color {
@@ -80,31 +66,54 @@ enum BioSpacing {
     static let xs: CGFloat = 6
     static let sm: CGFloat = 10
     static let md: CGFloat = 16
-    static let lg: CGFloat = 20
-    static let xl: CGFloat = 28
+    static let lg: CGFloat = 24
+    static let xl: CGFloat = 36
 }
 
 enum BioRadius {
     static let chip: CGFloat = 12
-    static let button: CGFloat = 15
-    static let card: CGFloat = 22
-    static let hero: CGFloat = 26
+    static let card: CGFloat = 20
 }
 
 enum BioMotion {
-    static func calm(sensorySafe: Bool, reduceMotion: Bool) -> Animation? {
-        guard !sensorySafe, !reduceMotion else { return nil }
-        return .spring(response: 0.42, dampingFraction: 0.86)
-    }
-
     static func snappy(sensorySafe: Bool, reduceMotion: Bool) -> Animation? {
         guard !sensorySafe, !reduceMotion else { return nil }
-        return .spring(response: 0.28, dampingFraction: 0.82)
+        return .spring(response: 0.28, dampingFraction: 0.9)
     }
 }
 
 enum SensorySafePreference {
     static let storageKey = "biocoach.design.sensorySafeMode"
+}
+
+/// Indigo is the brand's own ground. Cloth is the same system on undyed white, for bright rooms or anyone
+/// who reads dark text more easily.
+enum SpindleAppearance: String, CaseIterable, Identifiable {
+    case indigo
+    case cloth
+    case system
+
+    static let storageKey = "spindle.design.appearance"
+
+    var id: String {
+        rawValue
+    }
+
+    var title: String {
+        switch self {
+        case .indigo: "Indigo"
+        case .cloth: "Cloth"
+        case .system: "Match iPhone"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .indigo: .dark
+        case .cloth: .light
+        case .system: nil
+        }
+    }
 }
 
 extension EnvironmentValues {

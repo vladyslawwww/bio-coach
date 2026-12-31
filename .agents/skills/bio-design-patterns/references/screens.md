@@ -2,15 +2,24 @@
 
 Each recipe is a reading order. Start with it, then remove what the screen's sentence does not need.
 
-## Today (glance, then act)
+## The day (glance, then act)
 
-1. Notice, only if something needs the user. One slot, highest priority wins, others queue behind a count.
-2. Hero: the current state in words, with the pillar arcs.
-3. The next action: one filled button. Later items sit under it as quiet rows.
-4. Two to four secondary facts. In-range facts share one summary row.
-5. This week: consistency with rest and protected days counted as valid.
+1. Notice, only if something needs the user. One slot, with "Try again" when that can help.
+2. Headline: the state of the day in words, then one line of detail.
+3. The next action: one filled button.
+4. Five rows, one per pillar: name, value in words, thread under them. A pillar without data says what starts it.
+5. "Today's list", closed, with the number left.
+6. "Ask or change anything", fixed at the bottom.
 
-Order by "Needs you", "Now", "Recently done". Empty sections are not drawn. When everything is done, say so and stop: no replacement chores.
+When everything is done, say so and offer the rest quietly: no replacement chores.
+
+## A pillar (why)
+
+One sentence, one chart, one action, then "How do you know?" with sources and gaps.
+
+## Everything (find)
+
+Every screen in four groups with a plain description of each, and search. A search with no match offers Coach.
 
 ## Log something (capture)
 
@@ -19,7 +28,7 @@ Order by "Needs you", "Now", "Recently done". Empty sections are not drawn. When
 3. One confirm button that states the result ("Log 82.5 kg x 8").
 4. Immediate feedback in place, then Undo for about five seconds.
 
-Two taps for the common case. Optional fields sit behind one disclosure and remember their last state. During a workout, an active session or rest timer stays visible across tabs.
+Two taps for the common case. Optional fields sit behind one disclosure and remember their last state. During a workout, an active session or rest timer stays visible when the user leaves the screen.
 
 ## Metric tile (preview)
 

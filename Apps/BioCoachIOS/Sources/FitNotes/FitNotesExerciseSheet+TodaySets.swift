@@ -4,23 +4,23 @@ import SwiftUI
 
 extension FitNotesExerciseSheet {
     var todaySetsCard: some View {
-        BioSurfaceCard(tint: BioColor.strength) {
+        BioSurfaceCard {
             HStack {
-                Text("Today's sets (\(todayEntries.count))")
-                    .font(.headline)
+                Text("Logged today")
+                    .font(SpindleType.display(.title3))
                 Spacer()
                 if !todayEntries.isEmpty {
                     let vol = todayEntries.filter { !$0.loggedSet.isWarmup }
                         .reduce(0.0) { $0 + $1.loggedSet.setVolumeKg }
-                    Text("\(vol.formatted(.number.precision(.fractionLength(0)))) kg vol")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    Text("\(vol.formatted(.number.precision(.fractionLength(0)))) kg lifted")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(BioColor.inkMuted)
                 }
             }
             if todayEntries.isEmpty {
-                Text("No sets yet. Tap Save Set above.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("No sets yet.")
+                    .font(.footnote)
+                    .foregroundStyle(BioColor.inkMuted)
             } else {
                 ForEach(Array(todayEntries.enumerated()), id: \.element.id) { index, entry in
                     loggedSetRow(index: index + 1, entry: entry)
@@ -31,33 +31,30 @@ extension FitNotesExerciseSheet {
 
     private func loggedSetRow(index: Int, entry: FitNotesLoggedEntry) -> some View {
         HStack(spacing: BioSpacing.sm) {
-            Text(entry.loggedSet.isWarmup ? "W" : "#\(index)")
-                .font(.caption.bold())
-                .foregroundStyle(entry.loggedSet.isWarmup ? .secondary : BioColor.strength)
+            Text(entry.loggedSet.isWarmup ? "W" : "\(index)")
+                .font(.footnote.bold())
+                .foregroundStyle(BioColor.inkMuted)
                 .frame(width: 26, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text("\(formatKg(entry.loggedSet.loadKg)) kg × \(entry.loggedSet.reps)")
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .font(.body.weight(.semibold))
                         .monospacedDigit()
                     if !entry.prBadges.isEmpty {
                         Text(entry.prBadges[0].shortLabel)
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(BioColor.consistency.opacity(0.22), in: Capsule())
-                            .foregroundStyle(BioColor.consistency)
+                            .font(.footnote.bold())
                     }
                 }
                 if let setNote = entry.loggedSet.note {
-                    Text(setNote).font(.caption2).foregroundStyle(.secondary)
+                    Text(setNote).font(.footnote).foregroundStyle(BioColor.inkMuted)
                 }
             }
             Spacer()
             Button { beginEdit(entry) } label: {
-                Image(systemName: "pencil").font(.caption)
+                Image(systemName: "pencil").frame(width: 44, height: 44)
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel("Edit set \(index)")
             Button {
                 Task {
                     await fitNotes.deleteSet(
@@ -67,11 +64,11 @@ extension FitNotesExerciseSheet {
                     )
                 }
             } label: {
-                Image(systemName: "trash").font(.caption).foregroundStyle(BioColor.physique)
+                Image(systemName: "trash").frame(width: 44, height: 44)
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel("Delete set \(index)")
         }
-        .padding(.vertical, 4)
     }
 
     private func beginEdit(_ entry: FitNotesLoggedEntry) {

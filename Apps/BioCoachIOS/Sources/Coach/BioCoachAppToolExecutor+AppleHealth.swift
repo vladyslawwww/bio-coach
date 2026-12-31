@@ -7,7 +7,7 @@ extension BioCoachToolCatalog {
     static let appleHealthReadTools = [
         tool(
             "get_apple_health_types",
-            "Find Apple Health sample identifiers, including metrics without a Bio-Coach screen.",
+            "Find Apple Health sample identifiers, including metrics without a Spindle screen.",
             props: ["search": prop("string", "Optional part of the Apple Health identifier, e.g. oxygen")]
         ),
         tool(

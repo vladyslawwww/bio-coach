@@ -13,7 +13,7 @@ struct CoachIntakeView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
                 Section {
                     Text(
                         "Tell Coach what you want to work on. Coach can use your saved answers in chat."
@@ -22,12 +22,12 @@ struct CoachIntakeView: View {
                 surveyQuestions
                 if let error {
                     Section {
-                        Text(error).foregroundStyle(.secondary)
+                        Text(error).foregroundStyle(BioColor.inkMuted)
                         Button("Reload saved answers") { Task { await load() } }
                     }
                 }
             }
-            .navigationTitle("Coach Survey")
+            .navigationTitle("Coach survey")
             .bioKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

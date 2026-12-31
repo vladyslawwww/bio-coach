@@ -8,13 +8,13 @@ struct CompetitionSources: View {
 
     var body: some View {
         AnalyticsSources {
-            Text("OpenPowerlifting · Public competition cohort").font(.headline)
-            Text("2025 sanctioned IPF affiliate meets · Raw full power · Adults with exact ages")
+            Text("OpenPowerlifting · public competition cohort").font(.headline)
+            Text("2025 sanctioned IPF affiliate meets · raw full power · adults with exact ages")
             Text("Tested division only. Individual drug tests are unknown. Gym sets are excluded.")
             Text(
                 "Only the reference is saved locally. Selecting a result does not claim it as yours."
             )
-            .font(.caption)
+            .font(.footnote)
             if let reference, let archive, let entry = archive.entry(reference: reference) {
                 Text("Result reference · \(reference)").textSelection(.enabled)
                 if let result = archive.placement(of: entry, lift: lift) {
@@ -30,7 +30,7 @@ struct CompetitionSources: View {
 
     private var provenance: some View {
         VStack(alignment: .leading, spacing: BioSpacing.xs) {
-            Text("OpenIPF · 25 Dec 2026 · revision a3d94123 · 25,035 eligible entries")
+            Text("OpenIPF · 25 dec 2026 · revision a3d94123 · 25,035 eligible entries")
             if let source = URL(string: "https://openpowerlifting.gitlab.io/opl-csv/bulk-csv.html") {
                 Link("OpenPowerlifting data archive", destination: source)
                     .accessibilityIdentifier("anatomy.competitionSource")
@@ -42,6 +42,6 @@ struct CompetitionSources: View {
                     .accessibilityIdentifier("anatomy.competitionLicense")
             }
         }
-        .font(.caption)
+        .font(.footnote)
     }
 }

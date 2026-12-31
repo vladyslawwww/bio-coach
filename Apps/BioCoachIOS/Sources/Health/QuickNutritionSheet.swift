@@ -14,7 +14,20 @@ struct QuickNutritionSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SpindleForm {
+                if let saveError {
+                    Section {
+                        Text(saveError)
+                            .font(.footnote)
+                            .foregroundStyle(BioColor.ink)
+                    }
+                }
+                Section("Eaten today") {
+                    BioDecimalInputRow(label: "Calories (kcal)", placeholder: "e.g. 2350", text: $calories)
+                    BioDecimalInputRow(label: "Protein (g)", placeholder: "e.g. 165", text: $protein)
+                    BioDecimalInputRow(label: "Carbs (g)", placeholder: "e.g. 240", text: $carbs)
+                    BioDecimalInputRow(label: "Fat (g)", placeholder: "e.g. 70", text: $fat)
+                }
                 Section("Today's goals") {
                     if let target = health.todayNutritionTarget {
                         LabeledContent("Calories", value: "\(target.caloriesKcal.formatted()) kcal")
@@ -26,29 +39,15 @@ struct QuickNutritionSheet: View {
                             LabeledContent("Fat", value: "\(fat.formatted()) g")
                         }
                     }
-                    NavigationLink("Nutrition Goals") { NutritionGoalsView(health: health) }
-                }
-
-                if let saveError {
-                    Section {
-                        Text(saveError)
-                            .font(.caption)
-                            .foregroundStyle(BioColor.physique)
-                    }
-                }
-                Section("Today's Intake (Manual Fallback)") {
-                    BioDecimalInputRow(label: "Calories (kcal)", placeholder: "e.g. 2350", text: $calories)
-                    BioDecimalInputRow(label: "Protein (g)", placeholder: "e.g. 165", text: $protein)
-                    BioDecimalInputRow(label: "Carbs (g)", placeholder: "e.g. 240", text: $carbs)
-                    BioDecimalInputRow(label: "Fat (g)", placeholder: "e.g. 70", text: $fat)
+                    NavigationLink("Nutrition goals") { NutritionGoalsView(health: health) }
                 }
                 Section {
-                    Text("Fitatu via Apple Health or CSV import stays prioritized when available.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text("Days that come from Fitatu keep the Fitatu numbers.")
+                        .font(.footnote)
+                        .foregroundStyle(BioColor.inkMuted)
                 }
             }
-            .navigationTitle("Quick Nutrition")
+            .navigationTitle("Food")
             .navigationBarTitleDisplayMode(.inline)
             .bioKeyboardDismiss()
             .toolbar {

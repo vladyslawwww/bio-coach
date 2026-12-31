@@ -3,7 +3,7 @@ import Foundation
 
 extension PillarCalendarEngine {
     static func evaluateConsistency(habits: [String: Bool]) -> PillarDayDetail {
-        let goal = "2+ daily habits logged"
+        let goal = "2 or more habits logged"
         let hitCount = habits.values.count { $0 }
         let status: PillarGoalStatus = hitCount >= 2 ? .met : (hitCount == 1 ? .partial : .open)
         let summary = hitCount == 0
@@ -19,14 +19,14 @@ extension PillarCalendarEngine {
     }
 
     static func evaluateReadiness(dayID: String, index: PillarCalendarDataIndex) -> PillarDayDetail {
-        let goal = "Mood & energy check-in"
+        let goal = "Mood and energy check-in"
         let snap = index.snapshotsByDayID[dayID]
         if let mood = snap?.mood {
             return PillarDayDetail(
                 pillar: .readiness,
                 status: .met,
                 goalSummary: goal,
-                actualSummary: "Mood \(mood.moodScore)/5 · Energy \(mood.energyScore)/5",
+                actualSummary: "Mood \(mood.moodScore), energy \(mood.energyScore) of 5",
                 progress: 1.0
             )
         }
@@ -48,7 +48,7 @@ extension PillarCalendarEngine {
     ) -> PillarDayDetail {
         guard detail.status == .open else { return detail }
         if context.isPaused {
-            return protectedDetail(detail, actual: "Routine pause · streak protected")
+            return protectedDetail(detail, actual: "Paused")
         }
         if detail.pillar == .strength, priorStatus == .met {
             let weeklyCount = context.index.weeklyTrainingDays(containing: context.day)
@@ -56,7 +56,7 @@ extension PillarCalendarEngine {
             return protectedDetail(detail, actual: "Recovery day · \(weeklyCount)/\(target) this week")
         }
         if !context.isToday, priorStatus == .met {
-            return protectedDetail(detail, actual: "Grace day · streak protected")
+            return protectedDetail(detail, actual: "Rest day")
         }
         return detail
     }
@@ -92,19 +92,19 @@ extension PillarCalendarEngine {
         switch pillar {
         case .physique:
             let pct = Int((thresholds.proteinTargetRatio * 100).rounded())
-            return "Protein >= \(pct)% target"
+            return "Protein at \(pct)% of target or more"
         case .longevity:
             return String(
-                format: "%d steps & %.1fh sleep",
+                format: "%d steps and %.1f h sleep",
                 thresholds.dailyStepGoal,
                 thresholds.sleepHoursGoal
             )
         case .strength:
-            return "\(thresholds.weeklyWorkoutTarget)x/week strength"
+            return "Strength \(thresholds.weeklyWorkoutTarget) times a week"
         case .consistency:
-            return "2+ daily habits logged"
+            return "2 or more habits logged"
         case .readiness:
-            return "Mood & energy check-in"
+            return "Mood and energy check-in"
         }
     }
 }

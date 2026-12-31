@@ -23,7 +23,7 @@ struct CaffeineSheet: View {
         let ratio = min(Double(totalMg) / Double(max(policy.dailyLimitMg, 1)), 1.0)
 
         NavigationStack {
-            List {
+            SpindleList {
                 summarySection(
                     totalMg: totalMg,
                     limitMg: policy.dailyLimitMg,
@@ -42,7 +42,7 @@ struct CaffeineSheet: View {
             .bioKeyboardDismiss()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(showPolicyEditor ? "Hide Limits" : "Limits") {
+                    Button(showPolicyEditor ? "Hide limits" : "Limits") {
                         showPolicyEditor.toggle()
                     }
                 }
@@ -67,30 +67,30 @@ struct CaffeineSheet: View {
             VStack(alignment: .leading, spacing: BioSpacing.sm) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(totalMg) / \(limitMg) mg")
-                            .font(.system(.title2, design: .rounded, weight: .bold))
+                        Text("\(totalMg) of \(limitMg) mg")
+                            .font(SpindleType.display(.title2))
                             .monospacedDigit()
-                        Text("Est. ~\(bedtimeMg) mg still active at 23:00 (5h half-life)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text("About \(bedtimeMg) mg still in you at 23:00")
+                            .font(.footnote)
+                            .foregroundStyle(BioColor.inkMuted)
                     }
-                    Spacer()
-                    Image(systemName: "cup.and.saucer.fill")
-                        .font(.title3)
-                        .foregroundStyle(totalMg > limitMg ? BioColor.physique : BioColor.consistency)
+                }
+                if totalMg > limitMg {
+                    Label("Over your daily limit", systemImage: "exclamationmark.triangle")
+                        .font(.subheadline.weight(.semibold))
                 }
                 ProgressView(value: ratio)
-                    .tint(totalMg > limitMg ? BioColor.physique : BioColor.consistency)
+                    .tint(BioColor.ink)
             }
             .padding(.vertical, 4)
         }
     }
 
     private var policySection: some View {
-        Section("Daily Cap & Sleep Cutoff") {
-            Stepper("Daily Limit: \(limitMg) mg", value: $limitMg, in: 100 ... 800, step: 50)
-            Stepper("Cutoff Time: \(String(format: "%02d:00", cutoffHour))", value: $cutoffHour, in: 8 ... 22)
-            Button("Save Limits") {
+        Section("Daily cap and sleep cutoff") {
+            Stepper("Daily limit: \(limitMg) mg", value: $limitMg, in: 100 ... 800, step: 50)
+            Stepper("Cutoff: \(String(format: "%02d:00", cutoffHour))", value: $cutoffHour, in: 8 ... 22)
+            Button("Save limits") {
                 do {
                     let policy = try CaffeinePolicy(
                         dailyLimitMg: limitMg,
@@ -104,7 +104,7 @@ struct CaffeineSheet: View {
                 } catch {}
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(BioColor.consistency)
+            .foregroundStyle(BioColor.ink)
         }
     }
 }

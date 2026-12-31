@@ -8,7 +8,7 @@ extension CoachSettingsSheet {
                 Task {
                     do {
                         if try await !CoachFollowUp.enableNotifications() {
-                            store.errorMessage = "Enable notifications for Bio-Coach in iOS Settings."
+                            store.errorMessage = "Enable notifications for Spindle in iOS Settings."
                         }
                     } catch {
                         store.errorMessage = "Could not enable check-in reminders."
@@ -25,7 +25,7 @@ extension CoachSettingsSheet {
             Toggle("Allow public web research", isOn: $publicResearch)
         } footer: {
             Text(
-                "Coach can send public search terms to Wikipedia, Europe PMC, Exa, and Google "
+                "Coach can send public search terms to wikipedia, europe PMC, Exa, and Google "
                     + "without asking each time. Each query appears in chat."
             )
         }

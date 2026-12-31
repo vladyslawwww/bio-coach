@@ -5,16 +5,20 @@ import WidgetKit
 struct RoutineActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RoutineActivityAttributes.self) { context in
-            VStack(alignment: .leading) {
-                Text("\(context.attributes.slot) routine").font(.headline)
-                ProgressView(
-                    value: Double(context.state.completed),
-                    total: Double(max(1, context.state.completed + context.state.remaining))
-                )
-                Text("\(context.state.remaining) steps left")
-                controls(context.state)
+            HStack(spacing: 14) {
+                SpindleMark(steps: steps(context.state), color: SpindleColor.ink)
+                    .frame(width: 58, height: 58)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading) {
+                    Text("\(context.state.remaining) left").font(SpindleType.display(.title2))
+                    Text(context.attributes.slot).foregroundStyle(SpindleColor.inkMuted)
+                    controls(context.state)
+                }
             }
             .padding()
+            .foregroundStyle(SpindleColor.ink)
+            .tint(SpindleColor.ink)
+            .activityBackgroundTint(SpindleColor.ground)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -37,14 +41,18 @@ struct RoutineActivityWidget: Widget {
         }
     }
 
+    private func steps(_ state: RoutineActivityAttributes.ContentState) -> [Double] {
+        Array(repeating: 1, count: state.completed) + Array(repeating: 0, count: state.remaining)
+    }
+
     private func controls(_ state: RoutineActivityAttributes.ContentState) -> some View {
         HStack {
             if let url = TodayWidgetLink.today.url {
-                Link("Open Routine", destination: url)
+                Link("Open", destination: url)
             }
             if let id = state.pendingIDs.first {
                 Button(intent: RoutineWidgetActionIntent(action: "complete:\(id)")) {
-                    Text("Complete next step")
+                    Text("Next done")
                 }
             }
             Spacer()

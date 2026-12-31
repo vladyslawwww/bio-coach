@@ -127,7 +127,9 @@ struct FitNotesExerciseSheet: View {
 
     private var trackContent: some View {
         ScrollView {
-            VStack(spacing: BioSpacing.md) {
+            VStack(spacing: BioSpacing.lg) {
+                setProgress
+                inputCard
                 if let prior = lastPriorSession {
                     lastSessionStrip(prior)
                 }
@@ -140,10 +142,9 @@ struct FitNotesExerciseSheet: View {
                         onApply: { loadKg = $0 }
                     )
                 }
-                inputCard
                 todaySetsCard
             }
-            .padding(BioSpacing.md)
+            .padding(BioSpacing.lg)
         }
     }
 

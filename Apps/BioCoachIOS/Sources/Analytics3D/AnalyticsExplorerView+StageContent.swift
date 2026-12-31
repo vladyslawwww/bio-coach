@@ -29,7 +29,7 @@ extension AnalyticsExplorerView {
                 reduceMotion: reduceMotion || sensorySafe
             )
             .frame(height: 300)
-            .clipShape(.rect(cornerRadius: BioRadius.button))
+            .clipShape(.rect(cornerRadius: BioRadius.chip))
             .accessibilityIdentifier(AccessibilityID.analytics3DViewport)
 
             if let inspected {
@@ -41,8 +41,8 @@ extension AnalyticsExplorerView {
     }
 
     private var orbitHint: some View {
-        Text("Drag to orbit · Pinch to zoom · Tap a data point")
-            .font(.caption2.weight(.medium))
+        Text("Drag to orbit · pinch to zoom · tap a data point")
+            .font(.footnote.weight(.medium))
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(.ultraThinMaterial, in: Capsule())
@@ -56,11 +56,11 @@ extension AnalyticsExplorerView {
                 .fill(Bio3DSceneBuilder.color(for: point.pillarTag))
                 .frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 1) {
-                Text(point.headline).font(.caption.weight(.bold))
-                Text(point.detail).font(.caption2).foregroundStyle(.secondary)
+                Text(point.headline).font(.footnote.weight(.bold))
+                Text(point.detail).font(.footnote).foregroundStyle(BioColor.inkMuted)
             }
             Button { inspected = nil } label: {
-                Image(systemName: "xmark.circle.fill").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "xmark.circle.fill").font(.footnote).foregroundStyle(BioColor.inkMuted)
             }
             .buttonStyle(.plain)
         }
@@ -70,7 +70,7 @@ extension AnalyticsExplorerView {
     }
 
     private var dataPointList: some View {
-        DisclosureGroup("Data Points") {
+        DisclosureGroup("Data points") {
             if visualMode == .cloud {
                 ForEach(report.scatterPoints) { point in
                     dataPointRow(headline: point.headline, detail: point.detail)
@@ -88,7 +88,7 @@ extension AnalyticsExplorerView {
     private func dataPointRow(headline: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: BioSpacing.xs) {
             Text(headline).font(.subheadline.weight(.semibold))
-            Text(detail).font(.caption).foregroundStyle(.secondary)
+            Text(detail).font(.footnote).foregroundStyle(BioColor.inkMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, BioSpacing.xs)
@@ -100,8 +100,8 @@ extension AnalyticsExplorerView {
             Image(systemName: "cube.transparent").font(.largeTitle).foregroundStyle(lensAccent)
             Text("No data in \(selectedRange.shortLabel)").font(.subheadline.weight(.semibold))
             Text(report.summaryInsight)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(BioColor.inkMuted)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 220)

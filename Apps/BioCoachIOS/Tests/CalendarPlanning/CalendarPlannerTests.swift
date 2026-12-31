@@ -48,7 +48,7 @@ struct CalendarPlannerTests {
         #expect(try await planner.repository.fetchAll() == [original])
         let revertedEvent = await source.eventWindow(for: eventId)
         #expect(revertedEvent?.startDate == original.startDate)
-        #expect(revertedEvent?.title == "Bio-Coach: Gym Session")
+        #expect(revertedEvent?.title == "Spindle: Gym Session")
         #expect(revertedEvent?.durationMinutes == 60)
     }
 

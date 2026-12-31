@@ -48,7 +48,7 @@ struct FitNotesSheetsModifier: ViewModifier {
                     onWorkoutSaved: onWorkoutSaved
                 )
             }
-            .alert("Save as Routine", isPresented: $showSaveRoutineAlert) {
+            .alert("Save as routine", isPresented: $showSaveRoutineAlert) {
                 TextField("Routine name (e.g. Push A)", text: $routineNameDraft)
                 Button("Save", action: saveDraftRoutine)
                 Button("Cancel", role: .cancel) { routineNameDraft = "" }

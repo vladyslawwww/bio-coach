@@ -45,7 +45,7 @@ public enum TimeBudgetedMVSPlanner {
         let estimatedMin = max(1, Int((Double(estimatedSec) / 60.0).rounded()))
         let fitted = WorkoutRoutine(
             id: routine.id,
-            name: "\(routine.name) (\(budgetMinutes)m MVS)",
+            name: "\(routine.name) (\(budgetMinutes) min)",
             exercises: ordered,
             notes: routine.notes,
             updatedAt: routine.updatedAt

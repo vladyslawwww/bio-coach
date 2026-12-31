@@ -29,8 +29,8 @@ struct CoachSettingsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("BYOK Provider") {
+            SpindleForm {
+                Section("AI provider") {
                     Picker("Provider", selection: Binding(
                         get: { store.platform },
                         set: { next in
@@ -57,13 +57,13 @@ struct CoachSettingsSheet: View {
                     CoachEffortPicker(store: store)
                 }
 
-                Section("API Key (Keychain)") {
+                Section("API key (keychain)") {
                     SecureField("Paste \(store.platform.displayName) API key", text: $apiKeyDraft)
                         .focused($focused)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier(AccessibilityID.coachAPIKeyField)
-                    Button("Save Key") {
+                    Button("Save key") {
                         Task {
                             store.saveModel(modelDraft)
                             await store.saveAPIKey(apiKeyDraft)
@@ -73,7 +73,7 @@ struct CoachSettingsSheet: View {
                     .disabled(apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier(AccessibilityID.coachSaveKeyButton)
                     if store.hasAPIKey {
-                        Button("Remove Key", role: .destructive) {
+                        Button("Remove key", role: .destructive) {
                             Task { await store.removeAPIKey() }
                         }
                     }
@@ -86,14 +86,14 @@ struct CoachSettingsSheet: View {
                     CoachTrainingDefaults(store: store, focus: $focused)
                 } else {
                     Section("Training defaults") {
-                        Text("Your saved defaults could not be read. Reopen BioCoach to try again.")
-                            .foregroundStyle(.secondary)
+                        Text("Your saved defaults could not be read. Reopen Spindle to try again.")
+                            .foregroundStyle(BioColor.inkMuted)
                     }
                 }
                 CoachMemorySection(store: store)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("AI Settings")
+            .navigationTitle("AI settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
@@ -120,7 +120,8 @@ struct CoachSettingsSheet: View {
                 Text(state.status)
                 Spacer()
                 if state.isConnected {
-                    Text("\(store.discoveredModels.count) models").font(.caption).foregroundStyle(.secondary)
+                    Text("\(store.discoveredModels.count) models").font(.footnote)
+                        .foregroundStyle(BioColor.inkMuted)
                 }
             }
             if case let .failed(reason) = state {
@@ -129,15 +130,15 @@ struct CoachSettingsSheet: View {
                 case let .connected(_, _, detail?) = state,
                 !store.discoveredModels.contains(where: { $0.id == store.model })
             {
-                Text(detail).font(.footnote).foregroundStyle(.secondary)
+                Text(detail).font(.footnote).foregroundStyle(BioColor.inkMuted)
             }
             if store.platform == .gemini, let usage = store.lastGeminiCacheUsage {
-                Text(usage).font(.footnote).foregroundStyle(.secondary)
+                Text(usage).font(.footnote).foregroundStyle(BioColor.inkMuted)
             }
             if let error = store.errorMessage {
-                Text(error).font(.footnote).foregroundStyle(.red)
+                Text(error).font(.footnote).foregroundStyle(BioColor.ink)
             }
-            Button("Test & Refresh Models", systemImage: "arrow.clockwise") {
+            Button("Test and refresh models", systemImage: "arrow.clockwise") {
                 store.saveModel(modelDraft)
                 Task { await store.testConnection() }
             }

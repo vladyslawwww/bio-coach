@@ -33,14 +33,8 @@ extension BioCoachToolCatalog {
             props: settingsProperties
         ),
         tool(
-            "request_data_access",
-            "Request iOS permission for more Apple Health categories, clinical records, or Apple Calendar.",
-            props: ["source": prop("string", "appleHealth, clinicalRecords, or calendar")],
-            required: ["source"]
-        ),
-        tool(
             "set_health_source",
-            "Connect or disconnect Apple Health or Fitatu sync. iOS prompts for permission when required.",
+            "Connect or disconnect Apple Health or Fitatu sync. Manage iOS permissions in Health Settings.",
             props: [
                 "source": prop("string", "appleHealth or fitatu"),
                 "connected": prop("boolean", "Whether this source should sync"),
@@ -57,6 +51,7 @@ extension BioCoachToolCatalog {
                     "description": .string("Calendar weekdays, 1 for Sunday through 7 for Saturday."),
                 ]),
                 "minute_of_day": prop("integer", "Local minute of day from 0 through 1439."),
+                "cadence_days": prop("integer", "Days between check-ins, for example 14 for biweekly."),
                 "include_progress_photo": prop(
                     "boolean",
                     "Prompt for a progress photo at each scheduled check-in."

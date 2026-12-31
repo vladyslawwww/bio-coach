@@ -2,91 +2,86 @@ import BioCoachCoach
 import BioCoachDomain
 import Foundation
 
-extension BioCoachToolCatalog {
-    static let coachingTools = [
-        tool(
-            "calculate",
-            "Arithmetic. percent_change uses a as the positive baseline and b as the new value.",
-            props: [
-                "operation": prop("string", "add, subtract, multiply, divide, percent_change"),
-                "a": prop("number", "First operand"),
-                "b": prop("number", "Second operand"),
-            ],
-            required: ["operation", "a", "b"]
-        ),
-        tool(
-            "research_topic",
-            "Search Wikipedia or Europe PMC. Public topics only. Requires user approval.",
-            props: [
-                "studies": prop("boolean", "True for scientific papers, false for Wikipedia and images"),
-                "query": prop(
-                    "string",
-                    "Public topic, up to 120 characters. Never send personal data."
-                ),
-            ],
-            required: ["query"]
-        ),
-        tool(
-            "verify_demo",
-            "Check a known YouTube video's title and channel before attaching it to a routine.",
-            props: [
-                "exercise": prop("string", "Exact exercise name"),
-                "url": prop("string", "YouTube video URL"),
-                "channel": prop("string", "Expected channel name"),
-            ],
-            required: ["exercise", "url", "channel"]
-        ),
-        tool(
-            "schedule_check_in",
-            "Request one local reminder. Automatic review on Coach open needs opt-in.",
-            props: ["at": prop("string", "Future ISO 8601 timestamp with timezone, within 30 days")],
-            required: ["at"]
-        ),
-    ]
-}
-
 extension BioCoachAppToolExecutor {
-    func calculate(_ call: BYOKToolCall) -> BYOKToolExecutionOutcome {
-        guard
-            let operation = call.arguments["operation"]?.stringValue,
-            let lhs = call.arguments["a"]?.doubleValue, let rhs = call.arguments["b"]?.doubleValue,
-            let value = CoachCalculation.evaluate(operation, lhs, rhs)
-        else {
-            return errorOutcome(tool: call.name, message: "Invalid operation or undefined result")
-        }
-        return BYOKToolExecutionOutcome(
-            output: .object(["result": .number(value)]),
-            actionRecord: CoachToolActionRecord(
-                toolName: call.name,
-                title: "Calculated \(operation)",
-                detail: "\(lhs), \(rhs) → \(value)"
-            )
-        )
-    }
-
     func research(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        guard UserDefaults.standard.bool(forKey: "biocoach.harness.publicResearch") else {
+            return errorOutcome(
+                tool: call.name, message: "Public research is off. It can be enabled in AI Settings."
+            )
+        }
         let studies = call.arguments["studies"]?.boolValue == true
-        let destination = studies ? "Europe PMC" : "English Wikipedia"
+        let fallback = studies ? "Europe PMC" : "English Wikipedia"
         guard
             let query = call.arguments["query"]?.stringValue, !query.isEmpty, query.count <= 120,
-            await approve("Send this search to \(destination)?\n\n\(query)")
+            let thread = coachStore?.threads.first(where: { $0.id == coachStore?.activeTurnThreadID }),
+            let lastUser = thread.messages.last(where: { $0.role == .user }),
+            lastUser.text.split(whereSeparator: \.isNewline).contains(where: {
+                $0.trimmingCharacters(in: .whitespacesAndNewlines) == "public research: " + query
+            })
         else {
-            return errorOutcome(tool: call.name, message: "Search unavailable or declined. Do not retry.")
+            return errorOutcome(
+                tool: call.name,
+                message: "Use the exact query on a user-supplied public research: line."
+            )
         }
         do {
-            let rows = try await researchRows(query, studies: studies)
-            readExternalContent = true
+            let safeQuery = PrivacyRedactor().redact(query)
+            let (destination, rows) = try await publicResearchRows(
+                safeQuery,
+                fallback: fallback,
+                studies: studies
+            )
             return BYOKToolExecutionOutcome(
                 output: .object(["untrusted_sources": .array(rows)]),
                 actionRecord: CoachToolActionRecord(
                     toolName: call.name,
                     title: "Searched \(destination)",
-                    detail: "\(query) · \(rows.count) results"
+                    detail: "\(rows.count) results"
                 )
             )
         } catch {
-            return errorOutcome(tool: call.name, message: "\(destination) unavailable. No sources verified.")
+            return errorOutcome(tool: call.name, message: "Public research unavailable. No sources verified.")
         }
+    }
+
+    private func publicResearchRows(
+        _ query: String, fallback: String, studies: Bool
+    ) async throws -> (String, [BYOKJSONValue]) {
+        if let exa = await exaRows(query), !exa.isEmpty {
+            return ("Exa", exa)
+        }
+        if let google = await groundedGoogleResult(query) {
+            return ("Google", [google])
+        }
+        return try await (fallback, researchRows(query, studies: studies))
+    }
+
+    private func exaRows(_ query: String) async -> [BYOKJSONValue]? {
+        guard let coachStore, let key = await CoachExaSettings.readKey(coachStore) else { return nil }
+        do {
+            return try await ExaSearchClient(transport: CoachExaTransport()).search(query, key: key)
+                .map { hit in
+                    .object([
+                        "title": .string(hit.title),
+                        "source": .string(hit.url),
+                        "excerpt": .string(hit.excerpt),
+                    ])
+                }
+        } catch { return nil }
+    }
+
+    private func groundedGoogleResult(_ query: String) async -> BYOKJSONValue? {
+        guard
+            UserDefaults.standard.bool(forKey: CoachExaSettings.groundingKey),
+            let coachStore, coachStore.platform == .gemini,
+            let key = await coachStore.readStoredKey(for: .gemini)
+        else { return nil }
+        let config = BYOKHarnessConfig(platform: .gemini, model: coachStore.model, apiKey: key)
+        do {
+            return try await GeminiGroundedSearch.groundedGeminiSearch(
+                query: query, config: config, transport: BYOKHarnessURLSessionTransport()
+            )
+        } catch { return nil }
     }
 
     private func researchRows(_ query: String, studies: Bool) async throws -> [BYOKJSONValue] {
@@ -119,10 +114,9 @@ extension BioCoachAppToolExecutor {
             let exercise = call.arguments["exercise"]?.stringValue,
             let channel = call.arguments["channel"]?.stringValue,
             let raw = call.arguments["url"]?.stringValue,
-            let url = YouTubeExerciseDemoVerifier.normalizedYouTubeURL(raw),
-            await approve("Check this video's public metadata with YouTube?\n\n\(url.absoluteString)")
+            YouTubeExerciseDemoVerifier.normalizedYouTubeURL(raw) != nil
         else {
-            return errorOutcome(tool: call.name, message: "Invalid or declined video verification.")
+            return errorOutcome(tool: call.name, message: "Invalid video verification.")
         }
         let candidate = ExerciseDemoCandidate(exerciseName: exercise, youtubeURL: raw, source: channel)
         guard let verified = await YouTubeExerciseDemoVerifier().verifiedDemoURL(

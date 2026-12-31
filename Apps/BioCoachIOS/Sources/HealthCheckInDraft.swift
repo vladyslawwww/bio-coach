@@ -13,9 +13,7 @@ struct HealthCheckInDraft: Equatable, Sendable {
     var proteinText: String = ""
     var carbsText: String = ""
     var fatText: String = ""
-
-    private static let defaultTargetCalories = 2400
-    private static let defaultTargetProtein = 160.0
+    var isPartialNutritionDay: Bool?
 
     init(
         mood: Int = 4,
@@ -56,32 +54,14 @@ struct HealthCheckInDraft: Equatable, Sendable {
             tags: manualSnapshot.mood?.tags ?? [],
             sleepHoursText: manualSnapshot.sleep.map { Self.formatMacro($0.durationHours) } ?? "",
             sleepBedtimeText: manualSnapshot.sleep.map { Self.formatMacro($0.bedtimeHour24) } ?? "",
-            caloriesText: manualNutrition.map { "\($0.caloriesKcal)" } ?? "",
-            proteinText: manualNutrition.map { Self.formatMacro($0.proteinGrams) } ?? "",
-            carbsText: manualNutrition.map { Self.formatMacro($0.carbsGrams) } ?? "",
-            fatText: manualNutrition.map { Self.formatMacro($0.fatGrams) } ?? ""
+            caloriesText: manualNutrition.filterReported(.calories).map { "\($0.caloriesKcal)" } ?? "",
+            proteinText: manualNutrition.filterReported(.protein)
+                .map { Self.formatMacro($0.proteinGrams) } ?? "",
+            carbsText: manualNutrition.filterReported(.carbohydrates)
+                .map { Self.formatMacro($0.carbsGrams) } ?? "",
+            fatText: manualNutrition.filterReported(.fat).map { Self.formatMacro($0.fatGrams) } ?? ""
         )
-    }
-
-    func makeManualNutrition() -> DailyNutrition? {
-        let calories = parseNonNegativeInt(caloriesText)
-        let protein = parseNonNegativeDouble(proteinText)
-        let carbs = parseNonNegativeDouble(carbsText)
-        let fat = parseNonNegativeDouble(fatText)
-
-        guard calories != nil || protein != nil || carbs != nil || fat != nil else {
-            return nil
-        }
-
-        return DailyNutrition(
-            caloriesKcal: calories ?? 0,
-            proteinGrams: protein ?? 0,
-            carbsGrams: carbs ?? 0,
-            fatGrams: fat ?? 0,
-            targetCaloriesKcal: Self.defaultTargetCalories,
-            targetProteinGrams: Self.defaultTargetProtein,
-            source: .manualEntry
-        )
+        isPartialNutritionDay = manualNutrition?.isPartialDay
     }
 
     func makeManualSleep() -> SleepRecord? {
@@ -96,14 +76,18 @@ struct HealthCheckInDraft: Equatable, Sendable {
         return SleepRecord(durationHours: hours, bedtimeHour24: bedtime)
     }
 
-    func makeManualSnapshot(id: String, day: Date) -> DailyHealthSnapshot {
+    func makeManualSnapshot(
+        id: String,
+        day: Date,
+        target: NutritionDailyTarget? = nil
+    ) -> DailyHealthSnapshot {
         DailyHealthSnapshot(
             id: id,
             day: day,
             steps: 0,
             activeEnergyKcal: 0,
             sleep: makeManualSleep(),
-            nutrition: makeManualNutrition(),
+            nutrition: makeManualNutrition(target: target),
             mood: MoodCheckIn(moodScore: mood, energyScore: energy, stressScore: stress, tags: tags),
             workouts: [],
             heart: nil,
@@ -112,7 +96,7 @@ struct HealthCheckInDraft: Equatable, Sendable {
         )
     }
 
-    private func parseNonNegativeInt(_ raw: String) -> Int? {
+    func parseNonNegativeInt(_ raw: String) -> Int? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let value = Int(trimmed) else {
             return nil
@@ -120,7 +104,7 @@ struct HealthCheckInDraft: Equatable, Sendable {
         return max(0, value)
     }
 
-    private func parseNonNegativeDouble(_ raw: String) -> Double? {
+    func parseNonNegativeDouble(_ raw: String) -> Double? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let value = Double(trimmed) else {
             return nil
@@ -133,5 +117,11 @@ struct HealthCheckInDraft: Equatable, Sendable {
             return "\(Int(value))"
         }
         return String(format: "%.1f", value)
+    }
+}
+
+private extension DailyNutrition? {
+    func filterReported(_ field: NutritionField) -> DailyNutrition? {
+        flatMap { $0.reportedFields.contains(field) ? $0 : nil }
     }
 }

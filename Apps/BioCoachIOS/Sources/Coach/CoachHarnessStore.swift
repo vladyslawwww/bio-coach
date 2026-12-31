@@ -9,8 +9,6 @@ import SwiftUI
 /// signals.
 @MainActor
 final class CoachHarnessStore: ObservableObject {
-    @Published var pendingApproval: String?
-    var approvalReply: CheckedContinuation<Bool, Never>?
     var chatVisible = false
     @Published var threads: [CoachChatThread] = []
     @Published var activeThreadID: UUID?
@@ -24,6 +22,7 @@ final class CoachHarnessStore: ObservableObject {
     @Published var connectionState: CoachConnectionState = .idle
     var connectionCheckID: UUID?
     @Published var lastGeminiCacheUsage: String?
+    @Published var reasoningSummary = ""
     @Published var acceptsSteering = false
     var activeRunTask: Task<Void, Never>?
     var runPersistenceTask: Task<Void, any Error>?
@@ -117,11 +116,18 @@ final class CoachHarnessStore: ObservableObject {
 
     func saveModel(_ nextModel: String) {
         let trimmed = nextModel.trimmingCharacters(in: .whitespacesAndNewlines)
-        model = trimmed.isEmpty ? BYOKHarnessConfig.defaultModel(for: platform) : trimmed
+        let selected = trimmed.isEmpty ? BYOKHarnessConfig.defaultModel(for: platform) : trimmed
+        guard selected != model else { return }
+        connectionCheckID = nil
+        connectionState = .idle
+        model = selected
         UserDefaults.standard.set(model, forKey: Self.modelDefaultsKey)
     }
 
     func saveReasoningEffort(_ effort: BYOKReasoningEffort) {
+        guard reasoningEffort != effort else { return }
+        connectionCheckID = nil
+        connectionState = .idle
         reasoningEffort = effort
         UserDefaults.standard.set(effort.rawValue, forKey: Self.effortDefaultsKey)
     }

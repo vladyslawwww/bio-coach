@@ -93,7 +93,8 @@ public struct FitatuCSVParser: Sendable {
             fatGrams: FitatuCSVRowDecoder.roundMacro(acc.fat),
             targetCaloriesKcal: acc.targetCalories ?? defaultTargetCaloriesKcal,
             targetProteinGrams: acc.targetProtein ?? defaultTargetProteinGrams,
-            source: .fitatuImport
+            source: .fitatuImport,
+            hasImportedTargets: acc.targetCalories != nil && acc.targetProtein != nil
         )
         return FitatuDailyNutrition(
             id: acc.id,

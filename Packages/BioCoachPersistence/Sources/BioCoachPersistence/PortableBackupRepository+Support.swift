@@ -45,19 +45,16 @@ extension PortableBackupRepository {
             customTitle: plan.customTitle,
             customCriteria: plan.customCriteria,
             customAvailabilityStartMinute: plan.customAvailabilityStartMinute,
-            customAvailabilityEndMinute: plan.customAvailabilityEndMinute
+            customAvailabilityEndMinute: plan.customAvailabilityEndMinute,
+            location: plan.location,
+            notes: plan.notes
         )
     }
 
     func portableMachine(_ machine: GymMachineProfile) -> GymMachineProfile {
-        GymMachineProfile(
-            id: machine.id,
-            name: machine.name,
-            description: machine.description,
-            exerciseName: machine.exerciseName,
-            exerciseID: machine.exerciseID,
-            movementGroup: machine.movementGroup
-        )
+        var copy = machine
+        copy.photoData = nil
+        return copy
     }
 
     func portablePlanChange(_ change: ActivityPlanChange) -> ActivityPlanChange {
@@ -78,6 +75,7 @@ extension PortableBackupRepository {
             name: venue.name,
             equipment: venue.equipment,
             equipmentCategory: venue.equipmentCategory,
+            smallestPlateKg: venue.smallestPlateKg,
             machines: [],
             swapPreferences: venue.swapPreferences ?? []
         )

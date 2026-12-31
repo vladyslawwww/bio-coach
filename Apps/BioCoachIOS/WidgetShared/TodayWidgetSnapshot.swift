@@ -8,8 +8,20 @@ struct TodayWidgetSnapshot: Codable, Equatable {
             .appending(path: "today-widget.plist")
     }
 
+    struct Summary: Codable, Equatable {
+        struct Step: Codable, Equatable {
+            let id: String
+            let title: String
+        }
+
+        let steps: [Step]
+        let pillarStatuses: [Bool]
+        let streakWeeks: Int
+    }
+
     private let dayStart: Date
     private let action: TodayWidgetLink
+    var summary: Summary?
 
     init(date: Date, calendar: Calendar, hasCheckIn: Bool, hasWorkout: Bool) {
         dayStart = calendar.startOfDay(for: date)
@@ -23,6 +35,19 @@ struct TodayWidgetSnapshot: Codable, Equatable {
     static func action(for date: Date, calendar: Calendar, snapshot: Self?) -> TodayWidgetLink {
         guard let snapshot, snapshot.dayStart == calendar.startOfDay(for: date) else { return .checkIn }
         return snapshot.action
+    }
+
+    func summary(for date: Date, calendar: Calendar) -> Summary? {
+        dayStart == calendar.startOfDay(for: date) ? summary : nil
+    }
+
+    mutating func removeStep(_ id: String) {
+        guard let summary else { return }
+        self.summary = Summary(
+            steps: summary.steps.filter { $0.id != id },
+            pillarStatuses: summary.pillarStatuses,
+            streakWeeks: summary.streakWeeks
+        )
     }
 
     static func load(from file: URL?) -> Self? {

@@ -10,10 +10,22 @@ extension BioCoachAppToolExecutor {
             return await undoDeleteSet(sessionText: parts[1], setText: parts[2])
         }
         guard parts.count == 2 else { return false }
+        if kind == "restore_mesocycle" {
+            return await undoMesocycle(parts[1])
+        }
+        if let result = await undoNewRecord(kind: kind, value: parts[1]) {
+            return result
+        }
         return await dispatchSingleArgUndo(kind: kind, value: parts[1])
     }
 
     private func dispatchSingleArgUndo(kind: String, value: String) async -> Bool {
+        if let result = await undoConditioning(kind: kind, payload: value) {
+            return result
+        }
+        if let result = await undoRecordCorrection(kind: kind, payload: value) {
+            return result
+        }
         if let restored = await undoRestorePayload(kind: kind, value: value) {
             return restored
         }

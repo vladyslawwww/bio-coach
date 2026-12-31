@@ -20,6 +20,12 @@ struct CoachSettingsSheet: View {
     @State private var apiKeyDraft = ""
     @State private var modelDraft = ""
 
+    @AppStorage(CoachProactiveNotifications.enabledKey) var proactiveNotifications = false
+    @AppStorage(CoachCalendarPreferences.titlesKey) var sharesCalendarTitles = false
+    @AppStorage(CoachCalendarPreferences.rawHealthKey) var sharesRawHealth = false
+    @AppStorage(CoachCalendarPreferences.photosKey) var sharesProgressPhotos = false
+    @AppStorage("biocoach.harness.publicResearch") var publicResearch = false
+
     var body: some View {
         NavigationStack {
             Form {
@@ -72,12 +78,8 @@ struct CoachSettingsSheet: View {
                     }
                 }
 
-                Section {
-                    Toggle("Proactive check-in on open", isOn: Binding(
-                        get: { store.proactiveAutoCheckIn },
-                        set: { store.setProactiveAutoCheckIn($0) }
-                    ))
-                }
+                coachPrivacyAndNotifications
+                CoachExaSettings(store: store)
                 CoachTrainingDefaults(store: store, focus: $focused)
                 CoachMemorySection(store: store)
             }

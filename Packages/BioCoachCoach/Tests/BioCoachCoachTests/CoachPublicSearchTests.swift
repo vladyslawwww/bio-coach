@@ -1,0 +1,58 @@
+import BioCoachCoach
+import Foundation
+import Testing
+
+struct CoachPublicSearchTests {
+    @Test("Exa sends a bounded public query and returns HTTPS citation excerpts")
+    func exaSearch() async throws {
+        let response = """
+        {"results":[{"title":"Paper","url":"https://example.org/study","highlights":["trial"]},
+        {"title":"Invalid","url":"javascript:alert(1)"}]}
+        """
+        let transport = PublicSearchTransport(response: response)
+        let rows = try await ExaSearchClient(transport: transport).search(
+            "test person@example.org",
+            key: "key"
+        )
+        let request = try #require(await transport.request)
+        #expect(request.url.absoluteString == "https://api.exa.ai/search")
+        #expect(request.headers["x-api-key"] == "key")
+        let body = try #require(String(bytes: request.body, encoding: .utf8))
+        #expect(!body.contains("person@example.org"))
+        #expect(rows.map(\.excerpt) == ["trial"])
+    }
+
+    @Test("Gemini search uses a standalone public query and keeps citations apart from excerpts")
+    func geminiSearch() async throws {
+        let response = """
+        {"candidates":[{"content":{"parts":[{"text":"private","thought":true},{"text":"summary"}]},
+        "groundingMetadata":{"groundingChunks":[{"web":{"uri":"https://example.org","title":"Paper"}}]}}]}
+        """
+        let transport = PublicSearchTransport(response: response)
+        let result = try await GeminiGroundedSearch.groundedGeminiSearch(
+            query: "Training studies",
+            config: BYOKHarnessConfig(platform: .gemini, apiKey: "key"),
+            transport: transport
+        )
+        let request = try #require(await transport.request)
+        let body = try JSONDecoder().decode(BYOKJSONValue.self, from: request.body)
+        #expect(body.objectValue?["tools"]?.arrayValue?.first?.objectValue?["google_search"] != nil)
+        #expect(result.objectValue?["excerpt"]?.stringValue == "summary")
+        #expect(result.objectValue?["citations"]?.arrayValue?.first?.objectValue?["title"]?
+            .stringValue == "Paper")
+    }
+}
+
+private actor PublicSearchTransport: CoachHTTPTransport {
+    let response: String
+    private(set) var request: CoachHTTPRequest?
+
+    init(response: String) {
+        self.response = response
+    }
+
+    func send(_ request: CoachHTTPRequest) async throws -> CoachHTTPResponse {
+        self.request = request
+        return CoachHTTPResponse(statusCode: 200, body: Data(response.utf8))
+    }
+}

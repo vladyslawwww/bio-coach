@@ -55,6 +55,14 @@
             startDate: Date,
             endDate: Date
         ) async throws -> [CalendarBusyWindow] {
+            try await fetchBusyWindows(
+                calendarIds: calendarIds, startDate: startDate, endDate: endDate, includeTitles: false
+            )
+        }
+
+        func fetchBusyWindows(
+            calendarIds: Set<String>, startDate: Date, endDate: Date, includeTitles: Bool
+        ) async throws -> [CalendarBusyWindow] {
             let status = await permissionStatus()
             guard status == .authorized else {
                 throw CalendarSyncError.permissionDenied
@@ -79,10 +87,11 @@
                 CalendarBusyWindow(
                     id: ekEvent.eventIdentifier ?? UUID().uuidString,
                     calendarId: ekEvent.calendar?.calendarIdentifier ?? "unknown",
-                    title: "Busy",
+                    title: includeTitles ? ekEvent.title ?? "Busy" : "Busy",
                     startDate: ekEvent.startDate,
                     endDate: ekEvent.endDate,
-                    isAllDay: ekEvent.isAllDay
+                    isAllDay: ekEvent.isAllDay,
+                    calendarName: includeTitles ? ekEvent.calendar?.title : nil
                 )
             }
         }
@@ -99,7 +108,7 @@
             }
             let ownershipTag = "\(PlannedActivityBlock.bioCoachOwnershipPrefix)\(planID.uuidString)"
             if let event = eventStore.event(withIdentifier: eventId) {
-                guard event.notes == ownershipTag else { return .indeterminate }
+                guard Self.owns(event, tag: ownershipTag) else { return .indeterminate }
                 return linkedLookup(event)
             }
 
@@ -110,7 +119,9 @@
                 end: planEndDate.addingTimeInterval(searchWindow),
                 calendars: calendars
             )
-            let markerMatches = eventStore.events(matching: predicate).filter { $0.notes == ownershipTag }
+            let markerMatches = eventStore.events(matching: predicate).filter {
+                Self.owns($0, tag: ownershipTag)
+            }
             guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else {
                 throw CalendarSyncError.permissionDenied
             }

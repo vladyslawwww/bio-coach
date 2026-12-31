@@ -5,15 +5,14 @@ extension BYOKHarnessWireCodec {
         model: String,
         effort: BYOKReasoningEffort
     ) -> BYOKJSONValue? {
-        guard effort != .auto else { return nil }
-        if model.lowercased().hasPrefix("gemini-2.5") {
-            let budget: Double = switch effort {
-            case .low: 1024
-            case .medium: 4096
-            case .high: 8192
-            case .auto: 0
-            }
-            return .object(["thinkingBudget": .number(budget)])
+        let summaries: [String: BYOKJSONValue] = ["includeThoughts": .bool(true)]
+        let name = model.lowercased()
+        let thinkingFamilies = ["gemini-2.5", "gemini-3", "gemini-4", "gemini-helium"]
+        guard thinkingFamilies.contains(where: name.hasPrefix) else { return nil }
+        guard effort != .auto else { return .object(summaries) }
+        if name.hasPrefix("gemini-2.5") {
+            return .object(summaries
+                .merging(["thinkingBudget": .number(geminiThinkingBudget(effort))]) { _, new in new })
         }
         let level = switch effort {
         case .low: "LOW"
@@ -21,7 +20,16 @@ extension BYOKHarnessWireCodec {
         case .high: "HIGH"
         case .auto: "LOW"
         }
-        return .object(["thinkingLevel": .string(level)])
+        return .object(summaries.merging(["thinkingLevel": .string(level)]) { _, new in new })
+    }
+
+    private static func geminiThinkingBudget(_ effort: BYOKReasoningEffort) -> Double {
+        switch effort {
+        case .low: 1024
+        case .medium: 4096
+        case .high: 8192
+        case .auto: 0
+        }
     }
 
     static func geminiFunctionDeclaration(_ tool: BYOKToolDefinition) -> BYOKJSONValue {

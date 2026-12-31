@@ -29,12 +29,16 @@ struct BYOKSessionTests {
         }
         sink.finish()
         var visible = ""
+        var summary = ""
         for await event in events {
             if case let .textDelta(text) = event {
                 visible += text
+            } else if case let .reasoningSummaryDelta(text) = event {
+                summary += text
             }
         }
         #expect(visible == "Working ")
+        #expect(summary == "hidden")
         #expect(await executor.actions.isEmpty)
     }
 
@@ -115,6 +119,40 @@ struct BYOKSessionTests {
         #expect(await executor.actions == ["log_set"])
     }
 
+    @Test("An agent question finishes the turn with structured options and does not execute a mutation")
+    func questionTurn() async throws {
+        let wire = """
+        {"candidates":[{"content":{"parts":[{"functionCall":{"name":"ask_user",
+        "args":{"question":"Which day works?","options":["Monday","Tuesday"]}}},
+        {"functionCall":{"name":"log_set","args":{}}}]},"finishReason":"STOP"}]}
+        """
+        let executor = SessionTool()
+        let reply = try await BYOKHarnessAgent(transport: SessionStream(steps: [[wire]]))
+            .runTurn(input, executor: executor)
+        #expect(reply.question == CoachQuestion(prompt: "Which day works?", options: ["Monday", "Tuesday"]))
+        #expect(reply.text == "Which day works?")
+        #expect(await executor.actions.isEmpty)
+    }
+
+    @Test("Independent reads overlap and their results preserve provider call order")
+    func parallelReads() async throws {
+        let wire = """
+        {"candidates":[{"content":{"parts":[{"functionCall":{"name":"read_one","args":{}}},
+        {"functionCall":{"name":"read_two","args":{}}}]},"finishReason":"STOP"}]}
+        """
+        let done = #"{"candidates":[{"content":{"parts":[{"text":"Done"}]},"finishReason":"STOP"}]}"#
+        let executor = ConcurrentReadTools()
+        let transport = SessionStream(steps: [[wire], [done]])
+        let reply = try await BYOKHarnessAgent(transport: transport).runTurn(input, executor: executor)
+        #expect(await executor.overlapped)
+        #expect(reply.toolActions.map(\.toolName) == ["read_one", "read_two"])
+        let body = try #require(await transport.sentBodies.last)
+        let json = try JSONDecoder().decode(BYOKJSONValue.self, from: body)
+        let names = json.objectValue?["contents"]?.arrayValue?.last?.objectValue?["parts"]?.arrayValue?
+            .compactMap { $0.objectValue?["functionResponse"]?.objectValue?["name"]?.stringValue }
+        #expect(names == ["read_one", "read_two"])
+    }
+
     private static let toolCall = """
     {"candidates":[{"content":{"parts":[{"functionCall":{"name":"log_set","args":{}},
     "thoughtSignature":"opaque"}]},"finishReason":"STOP"}]}
@@ -168,6 +206,35 @@ private actor SessionTool: BYOKHarnessToolExecutorProtocol {
             actionRecord: CoachToolActionRecord(
                 toolName: call.name, title: "Saved set", detail: "", isMutation: true
             )
+        )
+    }
+}
+
+private actor ConcurrentReadTools: BYOKHarnessToolExecutorProtocol {
+    nonisolated let toolDefinitions: [BYOKToolDefinition] = []
+    private var active = 0
+    private(set) var overlapped = false
+
+    nonisolated func allowsParallelRead(_ call: BYOKToolCall) -> Bool {
+        true
+    }
+
+    func execute(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        active += 1
+        defer { active -= 1 }
+        for _ in 0 ..< 1000 {
+            if active > 1 {
+                overlapped = true
+                break
+            }
+            if overlapped {
+                break
+            }
+            await Task.yield()
+        }
+        return BYOKToolExecutionOutcome(
+            output: .string(call.name),
+            actionRecord: CoachToolActionRecord(toolName: call.name, title: call.name, detail: "")
         )
     }
 }

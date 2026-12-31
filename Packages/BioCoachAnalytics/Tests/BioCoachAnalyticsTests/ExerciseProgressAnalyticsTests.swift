@@ -162,21 +162,18 @@ struct ExerciseProgressAnalyticsTests {
             for: first,
             in: [session],
             excludingSessionID: session.id,
-            priorTo: session.startedAt,
             priorSameSessionSets: []
         )
         let secondBadges = ExerciseProgressAnalytics.prBadges(
             for: equalSecond,
             in: [session],
             excludingSessionID: session.id,
-            priorTo: session.startedAt,
             priorSameSessionSets: [first]
         )
         let thirdBadges = ExerciseProgressAnalytics.prBadges(
             for: heavierThird,
             in: [session],
             excludingSessionID: session.id,
-            priorTo: session.startedAt,
             priorSameSessionSets: [first, equalSecond]
         )
         #expect(firstBadges == [.maxWeight])

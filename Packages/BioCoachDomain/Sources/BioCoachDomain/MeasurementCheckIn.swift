@@ -15,14 +15,20 @@ public struct BodyMassSample: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
-/// A user-configured weekly check-in schedule; weekdays use Calendar's 1...7 convention.
+/// A user-configured check-in schedule; weekdays use Calendar's 1...7 convention.
 public struct MeasurementCheckInSchedule: Codable, Equatable, Sendable {
     public let weekdays: Set<Int>
     public let minuteOfDay: Int
     public let includesProgressPhoto: Bool
+    public let cadenceDays: Int?
 
-    public init(weekdays: Set<Int>, minuteOfDay: Int, includesProgressPhoto: Bool = true) throws {
-        guard !weekdays.isEmpty, weekdays.allSatisfy({ (1 ... 7).contains($0) }) else {
+    public init(
+        weekdays: Set<Int>, minuteOfDay: Int, includesProgressPhoto: Bool = true, cadenceDays: Int? = nil
+    ) throws {
+        guard
+            !weekdays.isEmpty, weekdays.allSatisfy({ (1 ... 7).contains($0) }),
+            cadenceDays.map({ (1 ... 90).contains($0) }) != false
+        else {
             throw DomainValidationError.invalidMeasurementSchedule
         }
         guard (0 ..< 1440).contains(minuteOfDay) else {
@@ -31,6 +37,7 @@ public struct MeasurementCheckInSchedule: Codable, Equatable, Sendable {
         self.weekdays = weekdays
         self.minuteOfDay = minuteOfDay
         self.includesProgressPhoto = includesProgressPhoto
+        self.cadenceDays = cadenceDays
     }
 
     public func isScheduled(on date: Date, calendar: Calendar = .current) -> Bool {

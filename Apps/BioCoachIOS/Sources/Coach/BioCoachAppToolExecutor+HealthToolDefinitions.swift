@@ -13,6 +13,9 @@ extension BioCoachToolCatalog {
                 "hour": prop("integer", "Start hour 0-23"),
                 "minute": prop("integer", "Start minute 0-59 (default 0)"),
                 "duration_minutes": prop("integer", "Duration in minutes (default 45)"),
+                "title": prop("string", "Session title, e.g. Upper Body A"),
+                "location": prop("string", "Optional gym or meeting location"),
+                "notes": prop("string", "Optional session notes"),
             ],
             required: ["kind", "date", "hour"]
         ),
@@ -104,6 +107,12 @@ extension BioCoachToolCatalog {
                 "amount": prop("string", "Dose amount e.g. 5"),
                 "unit": prop("string", "Unit e.g. g, mg, IU"),
                 "timing_slot": prop("string", "morning, withMeal, preWorkout, or evening"),
+                "brand": prop("string", "Brand exactly as printed"),
+                "ingredients": .object([
+                    "type": .string("array"),
+                    "items": .object(["type": .string("string")]),
+                    "description": .string("Ingredients with amounts and units per serving as printed"),
+                ]),
                 "notes": prop("string", "Optional note"),
             ],
             required: ["action"]
@@ -122,8 +131,13 @@ extension BioCoachToolCatalog {
         ),
         tool(
             "log_nutrition",
-            "Log today's manual calories and macros for non-Fitatu days.",
+            "Log or update manual calories and macros for a local calendar day.",
             props: [
+                "date": prop("string", "Local date YYYY-MM-DD. Defaults to today."),
+                "is_partial_day": prop(
+                    "boolean",
+                    "True if the totals are incomplete; excludes the day from averages."
+                ),
                 "calories": prop("integer", "Daily calories in kcal"),
                 "protein_g": prop("number", "Protein in grams"),
                 "carbs_g": prop("number", "Carbohydrates in grams"),

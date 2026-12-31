@@ -13,42 +13,6 @@ extension BioCoachAppToolExecutor {
         let schedule: MeasurementCheckInSchedule?
     }
 
-    func requestAppDataAccess(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
-        do {
-            switch call.arguments["source"]?.stringValue {
-            case "appleHealth":
-                guard let source = health.dataSource as? AppleHealthKitDataSource else {
-                    return errorOutcome(tool: call.name, message: "Apple Health is unavailable.")
-                }
-                try await health.reconnect(.appleHealth)
-                try await source.requestCoachHealthAuthorization()
-            case "clinicalRecords":
-                guard let source = health.dataSource as? AppleHealthKitDataSource else {
-                    return errorOutcome(tool: call.name, message: "Apple Health is unavailable.")
-                }
-                try await health.reconnect(.appleHealth)
-                try await source.requestClinicalHealthAuthorization()
-            case "calendar":
-                guard try await calendarSource.requestAccess() else {
-                    return errorOutcome(tool: call.name, message: "Apple Calendar access was denied.")
-                }
-            default:
-                return errorOutcome(
-                    tool: call.name,
-                    message: "Choose appleHealth, clinicalRecords, or calendar."
-                )
-            }
-            return BYOKToolExecutionOutcome(
-                output: .object(["request_completed": .bool(true)]),
-                actionRecord: CoachToolActionRecord(
-                    toolName: call.name, title: "Requested data access", detail: "Permissions are set in iOS."
-                )
-            )
-        } catch {
-            return errorOutcome(tool: call.name, message: "iOS could not complete the permission request.")
-        }
-    }
-
     func writeHealthSource(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         guard
             let source = call.arguments["source"]?.stringValue.flatMap(HealthSource.init(rawValue:)),
@@ -60,7 +24,7 @@ extension BioCoachAppToolExecutor {
             guard await applyHealthSource(source, connected: connected) else {
                 return errorOutcome(
                     tool: call.name,
-                    message: "Could not change the health source connection."
+                    message: "Could not change the source connection. Manage iOS access in Health Settings."
                 )
             }
         }
@@ -83,7 +47,8 @@ extension BioCoachAppToolExecutor {
                 let weekdays = weekdayValues.compactMap(\.intValue)
                 guard
                     weekdays.count == weekdayValues.count,
-                    let minute = call.arguments["minute_of_day"]?.intValue
+                    let minute = call.arguments["minute_of_day"]?.intValue,
+                    call.arguments["cadence_days"] == nil || call.arguments["cadence_days"]?.intValue != nil
                 else { return errorOutcome(
                     tool: call.name,
                     message: "Provide weekdays and a local minute of day."
@@ -92,7 +57,8 @@ extension BioCoachAppToolExecutor {
                     weekdays: Set(weekdays),
                     minuteOfDay: minute,
                     includesProgressPhoto: call.arguments["include_progress_photo"]?.boolValue
-                        ?? previous?.includesProgressPhoto ?? true
+                        ?? previous?.includesProgressPhoto ?? true,
+                    cadenceDays: call.arguments["cadence_days"]?.intValue ?? previous?.cadenceDays
                 )
             }
             try await measurements.repository.saveSchedule(next)
@@ -114,6 +80,8 @@ extension BioCoachAppToolExecutor {
 
     func undoAppSetting(kind: String, payload: String) async -> Bool? {
         switch kind {
+        case "restore_daily_nutrition_goals":
+            return await undoDailyNutritionGoals(payload)
         case "restore_nutrition_targets":
             return await undoNutritionTargets(payload)
         case "restore_app_preferences":
@@ -141,7 +109,7 @@ extension BioCoachAppToolExecutor {
     private func applyHealthSource(_ source: HealthSource, connected: Bool) async -> Bool {
         guard connected else { return await health.disconnect(source) }
         do {
-            try await health.reconnect(source)
+            try await health.reconnect(source, requestPermissions: false)
             return true
         } catch {
             return false

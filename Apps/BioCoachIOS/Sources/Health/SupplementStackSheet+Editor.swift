@@ -42,7 +42,14 @@ extension SupplementStackSheet {
 
     var customAddSection: some View {
         Section("Add Custom Supplement") {
-            TextField("Name (e.g. Zinc)", text: $newName)
+            TextField("Name (e.g. Multivitamin)", text: $newName)
+            TextField("Brand (optional)", text: $newBrand)
+            TextField(
+                "Ingredients and amounts per serving, one per line",
+                text: $newIngredients,
+                axis: .vertical
+            )
+            .lineLimit(2 ... 5)
             HStack {
                 TextField("Dose", text: $newAmount).keyboardType(.decimalPad)
                 TextField("Unit (g, mg, IU)", text: $newUnit)
@@ -92,11 +99,17 @@ extension SupplementStackSheet {
                 unit: newUnit,
                 scheduledMinuteOfDay: newSlot.defaultMinuteOfDay,
                 timingSlot: newSlot,
-                notes: newNotes
+                notes: newNotes,
+                productLabel: SupplementProductLabel(
+                    brand: newBrand,
+                    ingredients: newIngredients.split(whereSeparator: \.isNewline).map(String.init)
+                )
             )
             Task {
                 if await wellness.saveSupplementStackItem(schedule) {
                     newName = ""
+                    newBrand = ""
+                    newIngredients = ""
                     newNotes = ""
                     showAddForm = false
                 }

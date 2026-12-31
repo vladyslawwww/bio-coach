@@ -36,15 +36,34 @@ extension MainTabsView {
     }
 
     func publishWidgetSnapshot() {
-        let now = Date()
+        let now = health.now()
         let hasWorkout = trainingStore.state.history.contains {
             Calendar.current.isDate($0.startedAt, inSameDayAs: now)
         }
-        let snapshot = TodayWidgetSnapshot(
+        var snapshot = TodayWidgetSnapshot(
             date: now,
             calendar: .current,
             hasCheckIn: health.todaySnapshot?.mood != nil,
             hasWorkout: hasWorkout
+        )
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: trainingStore.state.history,
+            healthSnapshots: health.snapshots,
+            wellnessSnapshot: wellness.snapshot,
+            measurements: measurements.snapshot,
+            referenceDate: now,
+            calendar: health.calendar
+        )
+        let routine = DailyRoutineEvaluator.evaluate(archive: dailyRoutine.archive, input: input)
+        let pillars = PillarCalendarEngine.range(
+            from: now, to: now, input: input, thresholds: dailyRoutine.archive.config.pillarThresholds
+        ).first?.pillars.map(\.status.isMetOrProtected) ?? []
+        snapshot.summary = .init(
+            steps: routine.dueItems(for: routine.activeSlot).map {
+                .init(id: $0.id, title: $0.item.kind.defaultTitle)
+            },
+            pillarStatuses: pillars,
+            streakWeeks: dailyMotivation.trainingStreakWeeks
         )
         TodayWidgetSync.publish(snapshot)
     }

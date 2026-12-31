@@ -79,34 +79,76 @@ public struct BYOKHarnessAgent: Sendable {
         }
         try await hooks.checkpoint(state)
 
+        return try await generateReply(
+            state: &state,
+            context: &context,
+            input: input,
+            executor: executor,
+            hooks: hooks
+        )
+    }
+
+    private func generateReply(
+        state: inout Checkpoint,
+        context: inout StepContext,
+        input: BYOKHarnessTurnInput,
+        executor: any BYOKHarnessToolExecutorProtocol,
+        hooks: TurnHooks
+    ) async throws -> CoachChatMessage {
         while state.round < maxToolRounds || !state.pendingCalls.isEmpty {
             try await applySteering(state: &state, hooks: hooks)
             try await drainPendingCalls(state: &state, executor: executor, hooks: hooks)
             guard state.round < maxToolRounds else { break }
-            await onEvent?(.thinking)
+            await hooks.event?(.thinking)
             let turn = try await sendStepWithFallback(
                 context: &context,
                 availableModels: state.round == 0 ? input.availableGeminiModels : [],
                 messages: state.messages,
                 recordedActions: state.actions,
-                onEvent: onEvent
+                onEvent: hooks.event
             )
             state.accept(turn, context: context)
-            if turn.toolCalls.isEmpty {
-                await onEvent?(.replying)
+            let questionCalls = turn.toolCalls.filter { $0.name == "ask_user" }
+            let question = Self.question(from: questionCalls)
+            if !questionCalls.isEmpty, question == nil {
+                state
+                    .rejectPendingCalls(
+                        message: "Send one valid ask_user question before requesting other actions."
+                    )
+                try await hooks.checkpoint(state)
+                continue
+            }
+            if turn.toolCalls.isEmpty || question != nil {
+                await hooks.event?(.replying)
                 if state.round < maxToolRounds, try await applySteering(state: &state, hooks: hooks) {
                     continue
                 }
-                return try await complete(state: &state, text: turn.text, now: input.now, hooks: hooks)
+                return try await complete(
+                    state: &state, text: turn.text, now: input.now, hooks: hooks, question: question
+                )
             }
             try await hooks.checkpoint(state)
         }
-        await onEvent?(.replying)
+        await hooks.event?(.replying)
         return try await complete(
             state: &state,
             text: "I reached the tool limit before finishing. Check the recorded actions before continuing.",
             now: input.now,
             hooks: hooks
+        )
+    }
+
+    private static func question(from calls: [BYOKToolCall]) -> CoachQuestion? {
+        guard
+            calls.count == 1, let call = calls.first, call.name == "ask_user",
+            let raw = call.arguments["question"]?.stringValue,
+            !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            raw.count <= 400
+        else { return nil }
+        let options = (call.arguments["options"]?.arrayValue ?? []).compactMap(\.stringValue)
+        return CoachQuestion(
+            prompt: raw,
+            options: Array(options.filter { !$0.isEmpty && $0.count <= 120 }.prefix(5))
         )
     }
 

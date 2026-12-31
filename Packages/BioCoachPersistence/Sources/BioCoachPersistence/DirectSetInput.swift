@@ -1,7 +1,12 @@
+public import BioCoachDomain
+
 /// Structured input for direct FitNotes-style set logging and AI harness set mutations.
 public struct DirectSetInput: Equatable, Sendable {
     public let exerciseName: String
     public let exerciseID: String?
+    public let machineID: String?
+    public let venueID: String?
+    public let trainingDetails: TrainingSetDetails?
     public let loadKg: Double
     public let reps: Int
     public let rir: Int
@@ -21,10 +26,16 @@ public struct DirectSetInput: Equatable, Sendable {
         perceivedTension: Int = 4,
         isWarmup: Bool = false,
         note: String? = nil,
-        isMinimumViableSession: Bool = false
+        isMinimumViableSession: Bool = false,
+        machineID: String? = nil,
+        venueID: String? = nil,
+        trainingDetails: TrainingSetDetails? = nil
     ) {
         self.exerciseName = exerciseName
         self.exerciseID = exerciseID
+        self.machineID = machineID
+        self.venueID = venueID
+        self.trainingDetails = trainingDetails
         self.loadKg = loadKg
         self.reps = reps
         self.rir = rir

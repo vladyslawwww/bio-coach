@@ -15,6 +15,7 @@ This repository synthesizes practices from four agentic engineering systems, ada
 
 ## 3. Matt Pocock (`mattpocock/skills`: grill -> spec -> vertical slices -> seam TDD)
 - **Spec-driven pipeline:** `.agents/skills/grill-me` -> `to-spec` -> `to-issues` -> `tdd` -> `verify-and-ship`, with numbered mandatory Acceptance Criteria (`AC-1`, `AC-2`, ...) per vertical slice.
+- **Adapted skills:** `writing-for-agents`, `prototype` and `diagnosing-bugs` follow his originals, rewritten for SwiftUI and this repo's checks.
 - **Behavior over implementation and zero tautological tests ([docs/testing-guide.md](testing-guide.md)):** Test at public seams, mock only at system boundaries, work one vertical slice at a time, and kill tautologies with `./scripts/mutation-test.sh`.
 - **Explicit scope, glossary, and GitHub Issues shared memory:** `SCOPE.md`, `GLOSSARY.md`, structured issue templates, 25 canonical labels, and `scripts/issue-handoff.sh` (`<!-- AGENT-HANDOFF -->`).
 

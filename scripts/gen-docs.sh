@@ -21,6 +21,7 @@ python3 - "$REPO_ROOT" "$mode" <<'PY'
 from __future__ import annotations
 from collections import defaultdict
 import difflib
+import itertools
 import json
 import os
 import re
@@ -297,8 +298,13 @@ if os.path.isdir(skills_root):
             for line in fh:
                 if line.startswith("description:"):
                     desc = line.split(":", 1)[1].strip().strip('"').strip("'")
+                    if re.fullmatch(r"[>|][+-]?", desc):
+                        # A YAML block value: the text is the indented lines that follow.
+                        block = itertools.takewhile(lambda text: text.startswith(" "), fh)
+                        desc = " ".join(text.strip() for text in block)
                     break
-        skills.append((entry, desc))
+        # Copied skills keep their own punctuation, but this page follows the repo's prose rules.
+        skills.append((entry, desc.replace(" \u2014 ", ", ")))
 
 def symbol_summary(mod: str, limit: int = 4) -> str:
     names = [s["name"] for s in module_symbols.get(mod, [])]

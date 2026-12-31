@@ -6,6 +6,7 @@ Releases track moving tags: `experimental` (`develop`) and `stable` / `latest` (
 ## [Unreleased]
 
 ### Value for athletes and AuDHD brains
+- **Readable text and charts (#144):** Text follows your Dynamic Type size, chart points can be read one by one with VoiceOver, and series no longer depend on color alone.
 - **Coach, gym profiles, and Apple Health (#142):** Stream answers and provider summaries, answer questions in chat, manage gym inventory and machine settings, and export supported BioCoach records to Apple Health. Edit calories and macros in Health Settings, and record supplement brands, ingredients, alcohol, and medication.
 - **Setup and reassessment (#130):** Reopen setup from Today, Health Settings, or Coach. Save profile details and revisit goals and measurement cadence as circumstances change.
 - **Routine reminders and widgets (#129):** Set local reminders, follow morning and evening routines on the Lock Screen, or log common actions from Today widgets.

@@ -6,6 +6,9 @@ public protocol MeasurementCheckInStoring: Sendable {
     func importBodyMass(_ samples: [BodyMassSample]) async throws -> Bool
     func saveSchedule(_ schedule: MeasurementCheckInSchedule?) async throws
     func save(_ checkIn: MeasurementCheckIn) async throws
+    func replaceReading(
+        checkInID: UUID, id: UUID, expected: BodyMeasurementReading?, replacement: BodyMeasurementReading?
+    ) async throws -> Bool
     func delete(id: UUID) async throws
     func select(_ readingID: UUID, for checkInID: UUID, kind: BodyMeasurementKind) async throws
     func removePhoto(_ photoID: UUID, from checkInID: UUID) async throws
@@ -81,6 +84,30 @@ public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
             checkIns: retained + [checkIn],
             selections: current.selections
         ))
+    }
+
+    public func replaceReading(
+        checkInID: UUID, id: UUID, expected: BodyMeasurementReading?, replacement: BodyMeasurementReading?
+    ) throws -> Bool {
+        let current = try read()
+        guard
+            let checkIn = current.checkIns.first(where: { $0.id == checkInID }),
+            checkIn.readings.first(where: { $0.id == id }) == expected,
+            replacement.map({ $0.id == id && $0.checkInID == checkInID }) != false
+        else { return false }
+        var readings = checkIn.readings.filter { $0.id != id }
+        if let replacement {
+            readings.append(replacement)
+        }
+        try save(MeasurementCheckIn(
+            id: checkIn.id,
+            scheduledAt: checkIn.scheduledAt,
+            readings: readings,
+            progressPhotoIDs: checkIn.progressPhotoIDs,
+            skippedPhoto: checkIn.skippedPhoto,
+            completedAt: checkIn.completedAt
+        ))
+        return true
     }
 
     public func delete(id: UUID) throws {

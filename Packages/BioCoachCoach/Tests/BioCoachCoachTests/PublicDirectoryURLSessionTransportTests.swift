@@ -18,6 +18,18 @@ func publicDirectoryTransportCompletesSuccessfulResponse() async throws {
     #expect(response.body == Data("Gym directory".utf8))
 }
 
+@Test("The public directory transport accepts a body at its byte limit and rejects one byte more")
+func publicDirectoryTransportEnforcesByteLimit() async throws {
+    let url = try #require(URL(string: "https://club.example/memberships"))
+    let transport = URLSessionPublicDirectoryTransport(protocolClasses: [DirectorySuccessProtocol.self])
+    let length = Data("Gym directory".utf8).count
+    let exact = try await transport.readPublicContent(from: url, maximumBytes: length)
+    #expect(exact.body.count == length)
+    await #expect(throws: (any Error).self) {
+        try await transport.readPublicContent(from: url, maximumBytes: length - 1)
+    }
+}
+
 private final class DirectorySuccessProtocol: URLProtocol, @unchecked Sendable {
     override static func canInit(with request: URLRequest) -> Bool {
         request.url?.host == "club.example"

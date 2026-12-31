@@ -73,6 +73,7 @@
       "allowedExternalImports": [
         "Foundation",
         "SwiftUI",
+        "WebKit",
         "UIKit",
         "UserNotifications",
         "HealthKit",

@@ -27,6 +27,7 @@ final class HealthStore {
     let nutritionRepository: ImportedNutritionRepository?
     let importedHealthRepository: ImportedHealthSnapshotRepository?
     var csvSnapshots: [DailyHealthSnapshot] = []
+    var nutritionDailyGoals: NutritionDailyTarget?
     var nutritionAgreement: NutritionTargetAgreement?
     var reviewedNutritionDayIDs: Set<String> = []
     var lockedNutritionTargets: [String: NutritionDailyTarget] = [:]
@@ -94,7 +95,11 @@ final class HealthStore {
     /// Number of retained imported records for a source (not manual check-ins).
     @discardableResult
     func saveCheckIn() async -> Bool {
-        let manualRecord = draft.makeManualSnapshot(id: currentDayId, day: currentDayStart)
+        let manualRecord = draft.makeManualSnapshot(
+            id: currentDayId,
+            day: currentDayStart,
+            target: todayNutritionTarget
+        )
         do {
             try await repository.upsert(manualRecord)
             manualByDayId[manualRecord.id] = manualRecord

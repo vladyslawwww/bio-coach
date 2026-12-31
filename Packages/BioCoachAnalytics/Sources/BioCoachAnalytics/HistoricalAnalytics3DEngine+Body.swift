@@ -75,14 +75,18 @@ extension HistoricalAnalytics3DEngine {
                 id: "body-scale",
                 title: "Scale",
                 value: latest.map { String(format: "%.1f kg", $0.scaleWeightKg) } ?? "No data",
-                pillarTag: "strength"
+                pillarTag: "strength",
+                numericValue: latest?.scaleWeightKg,
+                unit: "kg"
             ),
             AnalyticsKPI(
                 id: "body-trend",
                 title: "Trend",
                 value: latest.map { String(format: "%.1f kg", $0.trendWeightKg) } ?? "No data",
                 subtitle: rateLabel,
-                pillarTag: "longevity"
+                pillarTag: "longevity",
+                numericValue: latest?.trendWeightKg,
+                unit: "kg"
             ),
         ] + composition
     }

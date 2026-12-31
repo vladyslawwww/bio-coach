@@ -17,6 +17,8 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
     public let customCriteria: String?
     public let customAvailabilityStartMinute: Int?
     public let customAvailabilityEndMinute: Int?
+    public let location: String?
+    public let notes: String?
 
     public init(
         id: UUID = UUID(),
@@ -31,7 +33,9 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         customTitle: String? = nil,
         customCriteria: String? = nil,
         customAvailabilityStartMinute: Int? = nil,
-        customAvailabilityEndMinute: Int? = nil
+        customAvailabilityEndMinute: Int? = nil,
+        location: String? = nil,
+        notes: String? = nil
     ) {
         self.id = id
         self.activityKind = activityKind
@@ -46,6 +50,8 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         self.customCriteria = customCriteria
         self.customAvailabilityStartMinute = customAvailabilityStartMinute
         self.customAvailabilityEndMinute = customAvailabilityEndMinute
+        self.location = location
+        self.notes = notes
     }
 
     public var durationMinutes: Int {
@@ -57,7 +63,10 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
     }
 
     public var calendarEventTitle: String {
-        switch activityKind {
+        if let customTitle, !customTitle.isEmpty, activityKind == .gym || activityKind == .conditioning {
+            return "Bio-Coach: \(customTitle)"
+        }
+        return switch activityKind {
         case .gym: "Bio-Coach: Gym Session"
         case .conditioning: "Bio-Coach: Conditioning"
         case .walk: "Bio-Coach: NEAT Walk"
@@ -81,7 +90,9 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
             customTitle: customTitle,
             customCriteria: customCriteria,
             customAvailabilityStartMinute: customAvailabilityStartMinute,
-            customAvailabilityEndMinute: customAvailabilityEndMinute
+            customAvailabilityEndMinute: customAvailabilityEndMinute,
+            location: location,
+            notes: notes
         )
     }
 
@@ -99,7 +110,9 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
             customTitle: customTitle,
             customCriteria: customCriteria,
             customAvailabilityStartMinute: customAvailabilityStartMinute,
-            customAvailabilityEndMinute: customAvailabilityEndMinute
+            customAvailabilityEndMinute: customAvailabilityEndMinute,
+            location: location,
+            notes: notes
         )
     }
 
@@ -117,7 +130,9 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
             customTitle: customTitle,
             customCriteria: customCriteria,
             customAvailabilityStartMinute: customAvailabilityStartMinute,
-            customAvailabilityEndMinute: customAvailabilityEndMinute
+            customAvailabilityEndMinute: customAvailabilityEndMinute,
+            location: location,
+            notes: notes
         )
     }
 }

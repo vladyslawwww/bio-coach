@@ -22,7 +22,7 @@ Agent-Harness:
 - [ ] `./scripts/check.sh --changed` passed locally (same checks as CI, including security scan)
 - [ ] `./scripts/mutation-test.sh` passed (>= 80% kill score) for domain/analytics/sync/coach changes
 - [ ] Every commit is atomic, unslopped, points to an issue (`Refs #N`), and signed with `Agent-Model` + `Agent-Harness`
-- [ ] Cross-model reviewer is a different model than `Agent-Model` above
+- [ ] Reviewer is a different model than `Agent-Model` above, or a declared fresh-context fallback (ADR-0006)
 - [ ] No `.xcodeproj` files committed
 
 ## Hit every surface checklist

@@ -42,27 +42,17 @@ extension BioCoachAppToolExecutor {
 
     func readHealth(args: [String: BYOKJSONValue]) -> BYOKToolExecutionOutcome {
         let days = max(1, min(args["days"]?.intValue ?? 7, 30))
-        let rows: [BYOKJSONValue] = health.snapshots.suffix(days).map { snap in
-            .object([
-                "day": .string(snap.id),
-                "steps": snap.measuredSteps.map { .number(Double($0)) } ?? .null,
-                "sleep_hours": snap.sleep.map { .number($0.durationHours) } ?? .null,
-                "hrv_ms": snap.heart?.hrvMilliseconds.map { .number($0) } ?? .null,
-                "rhr_bpm": snap.heart?.restingHeartRateBpm.map { .number($0) } ?? .null,
-                "calories": snap.nutrition.map { .number(Double($0.caloriesKcal)) } ?? .null,
-                "protein_g": snap.nutrition.map { .number($0.proteinGrams) } ?? .null,
-                "mood": snap.mood.map { .number(Double($0.moodScore)) } ?? .null,
-                "energy": snap.mood.map { .number(Double($0.energyScore)) } ?? .null,
-                "stress": snap.mood.map { .number(Double($0.stressScore)) } ?? .null,
-                "tags": .array((snap.mood?.tags ?? []).map { .string($0) }),
-            ])
-        }
+        let dayID = health.currentDayId
+        let rows = health.snapshots.suffix(days).map { healthDayJSON($0, currentDayID: dayID) }
         let bodySummary = buildBodyHealthJSON()
         let wellnessSummary = buildWellnessHealthJSON()
         return BYOKToolExecutionOutcome(
             output: .object([
+                "timezone": .string(health.calendar.timeZone.identifier),
                 "days": .array(rows),
+                "nutrition_targets": .object(nutritionGoalJSON()),
                 "body_metrics": bodySummary,
+                "recovery_baselines": recoveryBaselines(),
                 "hydration_and_caffeine": wellnessSummary,
             ]),
             actionRecord: CoachToolActionRecord(
@@ -73,23 +63,22 @@ extension BioCoachAppToolExecutor {
         )
     }
 
-    func readSchedule() async -> BYOKToolExecutionOutcome {
-        let plans = await loadPlansSafe()
-        let items: [BYOKJSONValue] = plans.map { plan in
-            .object([
-                "id": .string(plan.id.uuidString),
-                "kind": .string(plan.activityKind.rawValue),
-                "start": .string(ISO8601DateFormatter().string(from: plan.startDate)),
-                "duration_minutes": .number(Double(plan.durationMinutes)),
+    private func recoveryBaselines() -> BYOKJSONValue {
+        let calendar = health.calendar
+        let today = health.currentDayStart
+        func window(_ days: Int) -> BYOKJSONValue {
+            let start = calendar.date(byAdding: .day, value: -days, to: today) ?? today
+            let rows = health.snapshots.filter { start <= $0.day && $0.day < today }
+            func summarize(_ samples: [Double]) -> BYOKJSONValue {
+                let average = samples.isEmpty ? BYOKJSONValue
+                    .null : .number(samples.reduce(0, +) / Double(samples.count))
+                return .object(["mean": average, "sample_days": .number(Double(samples.count))])
+            }
+            return .object([
+                "hrv_ms": summarize(rows.compactMap(\.hrvMilliseconds)),
+                "resting_hr_bpm": summarize(rows.compactMap(\.restingHeartRateBpm)),
             ])
         }
-        return BYOKToolExecutionOutcome(
-            output: .object(["schedule": .array(items)]),
-            actionRecord: CoachToolActionRecord(
-                toolName: "get_schedule",
-                title: "Read schedule",
-                detail: "\(items.count) planned"
-            )
-        )
+        return .object(["last_7_complete_days": window(7), "last_30_complete_days": window(30)])
     }
 }

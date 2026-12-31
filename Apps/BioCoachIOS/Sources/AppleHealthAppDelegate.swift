@@ -1,9 +1,10 @@
 import BioCoachPersistence
 import BioCoachSync
 import UIKit
+import UserNotifications
 
 @MainActor
-final class AppleHealthAppDelegate: NSObject, UIApplicationDelegate {
+final class AppleHealthAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     let scenario = AppLaunchScenario.current()
 
     lazy var health: HealthStore = {
@@ -30,8 +31,20 @@ final class AppleHealthAppDelegate: NSObject, UIApplicationDelegate {
         _: UIApplication,
         didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
         startObservingHealth()
         return true
+    }
+
+    nonisolated func userNotificationCenter(
+        _: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let identifier = response.notification.request.identifier
+        await MainActor.run {
+            guard let route = RoutineNotificationScheduler.destination(for: identifier) else { return }
+            UserDefaults.standard.set(route, forKey: RoutineNotificationScheduler.routeKey)
+        }
     }
 
     private func startObservingHealth() {
@@ -78,6 +91,9 @@ final class AppleHealthAppDelegate: NSObject, UIApplicationDelegate {
             pendingWeighIns = false
             if refreshSnapshots, health.canRefreshAppleHealth {
                 await health.fetchImportedSnapshots()
+                if scenario == nil {
+                    await CoachProactiveNotifications.evaluate(health: health)
+                }
             }
             if refreshWeighIns, health.canRefreshAppleHealth {
                 await measurements.syncWeighIns(from: health.dataSource, through: health.now()) {

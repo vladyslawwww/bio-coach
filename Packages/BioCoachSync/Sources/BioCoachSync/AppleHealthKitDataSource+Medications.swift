@@ -11,8 +11,18 @@
     }
 
     @available(iOS 26.0, *)
-    extension AppleHealthKitDataSource {
-        public func fetchCoachMedications() async throws -> [HealthKitCoachMedication] {
+    public extension AppleHealthKitDataSource {
+        func requestCoachMedicationAuthorization() async throws {
+            guard let store = (backend as? LiveHealthKitBackend)?.healthStore else {
+                throw HealthSyncError.healthDataUnavailable
+            }
+            try await store.requestPerObjectReadAuthorization(
+                for: .userAnnotatedMedicationType(),
+                predicate: nil
+            )
+        }
+
+        func fetchCoachMedications() async throws -> [HealthKitCoachMedication] {
             guard let store = (backend as? LiveHealthKitBackend)?.healthStore else {
                 throw HealthSyncError.healthDataUnavailable
             }
@@ -27,7 +37,7 @@
             }
         }
 
-        static func fetchCoachDoses(
+        internal static func fetchCoachDoses(
             store: HKHealthStore,
             type: HKSampleType,
             predicate: NSPredicate,
@@ -66,11 +76,7 @@
         private static func authorizedMedications(in store: HKHealthStore) async throws
             -> [HKUserAnnotatedMedication]
         {
-            try await store.requestPerObjectReadAuthorization(
-                for: .userAnnotatedMedicationType(),
-                predicate: nil
-            )
-            return try await HKUserAnnotatedMedicationQueryDescriptor().result(for: store)
+            try await HKUserAnnotatedMedicationQueryDescriptor().result(for: store)
         }
     }
 #endif

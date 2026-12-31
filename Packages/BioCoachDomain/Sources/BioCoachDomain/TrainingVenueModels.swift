@@ -27,6 +27,7 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public var name: String
     public var equipment: [String]
+    public var smallestPlateKg: Double?
     public var equipmentCategory: TrainingEquipment?
     public var eligibilityByMembershipID: [String: VenueMembershipEligibility]
     /// Public sources a user reviewed, grouped by the configured membership ID.
@@ -44,6 +45,7 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
         name: String,
         equipment: [String] = [],
         equipmentCategory: TrainingEquipment? = nil,
+        smallestPlateKg: Double? = nil,
         eligibilityByMembershipID: [String: VenueMembershipEligibility] = [:],
         membershipEvidenceByMembershipID: [String: [VenueMembershipEvidence]]? = nil,
         membershipDirectoryURLByMembershipID: [String: String]? = nil,
@@ -57,6 +59,7 @@ public struct TrainingVenueProfile: Codable, Equatable, Identifiable, Sendable {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         self.equipmentCategory = equipmentCategory
+        self.smallestPlateKg = smallestPlateKg
         self.eligibilityByMembershipID = eligibilityByMembershipID
         self.membershipEvidenceByMembershipID = membershipEvidenceByMembershipID
         self.membershipDirectoryURLByMembershipID = membershipDirectoryURLByMembershipID

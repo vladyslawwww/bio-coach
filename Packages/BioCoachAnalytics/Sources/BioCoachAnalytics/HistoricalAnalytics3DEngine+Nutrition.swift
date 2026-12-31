@@ -13,6 +13,8 @@ extension HistoricalAnalytics3DEngine {
         )
         let dailyRows = collectNutritionDays(cutoff: cutoff, input: input)
         let sampled = downsample(dailyRows, maxCount: 10)
+        let today = input.calendar.startOfDay(for: input.referenceDate)
+        let pastDays = dailyRows.filter { $0.date < today }
         let series = dailyRows.map { row in
             AnalyticsSeriesPoint(
                 id: row.dayID,
@@ -34,11 +36,11 @@ extension HistoricalAnalytics3DEngine {
             columnLabels: sampled.map { shortDateLabel($0.date, calendar: input.calendar) },
             bars: buildNutritionBars(days: sampled, goalMl: goalMl),
             scatterPoints: [],
-            kpis: buildNutritionKPIs(days: dailyRows, goalMl: goalMl),
+            kpis: buildNutritionKPIs(days: dailyRows, proteinDays: pastDays, goalMl: goalMl),
             trendSeries: series,
             primarySeriesName: "Hydration (mL)",
             secondarySeriesName: "Protein (g)",
-            summaryInsight: nutritionInsight(days: dailyRows, range: range)
+            summaryInsight: nutritionInsight(days: dailyRows, range: range, input: input)
         )
     }
 
@@ -50,15 +52,18 @@ extension HistoricalAnalytics3DEngine {
         let stackCount = max(input.wellnessSnapshot.allSupplements.count, 1)
         let cafLimit = input.wellnessSnapshot.effectiveCaffeinePolicy.dailyLimitMg
         return acc.dates.keys.sorted().map { dayID in
-            let nutrition = acc.nutrition[dayID]
+            let record = acc.nutrition[dayID]
+            let nutrition = record?.isPartialDay == true ? nil : record
             let taken = acc.supps[dayID]?.count ?? 0
             return NutritionDaySummary(
                 dayID: dayID,
                 date: acc.dates[dayID] ?? input.referenceDate,
                 effectiveHydrationMl: acc.hydration[dayID] ?? 0,
-                caloriesKcal: nutrition?.caloriesKcal,
+                caloriesKcal: nutrition
+                    .flatMap { $0.reportedFields.contains(.calories) ? $0.caloriesKcal : nil },
                 targetCaloriesKcal: nutrition?.targetCaloriesKcal ?? 2400,
-                proteinGrams: nutrition?.proteinGrams,
+                proteinGrams: nutrition
+                    .flatMap { $0.reportedFields.contains(.protein) ? $0.proteinGrams : nil },
                 targetProteinGrams: nutrition?.targetProteinGrams ?? 160,
                 supplementAdherence: taken > 0 ? min(Double(taken) / Double(stackCount), 1.0) : nil,
                 supplementsTaken: taken,
@@ -68,11 +73,17 @@ extension HistoricalAnalytics3DEngine {
         }
     }
 
-    private static func nutritionInsight(days: [NutritionDaySummary], range: AnalyticsTimeRange) -> String {
+    private static func nutritionInsight(
+        days: [NutritionDaySummary], range: AnalyticsTimeRange, input: Input
+    ) -> String {
         guard !days.isEmpty else {
             return "Log water, beverages, supplements, or nutrition to explore your 3D intake terrain."
         }
         let hydDays = days.filter { $0.effectiveHydrationMl > 0 }.count
-        return "Tracked \(hydDays) hydration days and \(days.count) total intake days in \(range.shortLabel)."
+        let today = input.calendar.startOfDay(for: input.referenceDate)
+        let intakeDays = days.filter { $0.date < today && ($0.caloriesKcal ?? 0) > 0 }.count
+        let dayLabel = intakeDays == 1 ? "day" : "days"
+        return "Tracked \(hydDays) hydration days and \(intakeDays) past \(dayLabel) with calorie intake "
+            + "in \(range.shortLabel)."
     }
 }

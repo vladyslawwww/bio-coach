@@ -18,14 +18,19 @@ extension BioCoachAppToolExecutor {
                 video == prior?.demoVideo || video.flatMap({ verifiedVideos[$0] }) == exName,
                 image == nil || source != nil,
                 !exName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            let category = obj["category"]?.stringValue
+                .flatMap(TrainingStylePreferences.Category.init(rawValue:))
+            let preset = style.prescription(for: category)
+            let defaultReps = category == nil ? preset.maxReps : preset.minReps
             return WorkoutRoutineExercise(
                 exerciseName: exName,
                 defaultSets: obj["sets"]?.intValue ?? 3,
-                defaultReps: obj["reps"]?.intValue ?? style.repRangeMax,
-                defaultLoadKg: obj["load_kg"]?.doubleValue,
-                restSeconds: obj["rest_seconds"]?.intValue ?? style.defaultRestSeconds,
-                maximumReps: obj["max_reps"]?.intValue,
-                targetRIR: obj["target_rir"]?.intValue,
+                defaultReps: obj["reps"]?.intValue ?? prior?.defaultReps ?? defaultReps,
+                defaultLoadKg: obj["load_kg"]?.doubleValue ?? prior?.defaultLoadKg,
+                restSeconds: obj["rest_seconds"]?.intValue ?? prior?.restSeconds ?? preset.restSeconds,
+                maximumReps: obj["max_reps"]?.intValue ?? prior?.maximumReps ?? category
+                    .map { _ in preset.maxReps },
+                targetRIR: obj["target_rir"]?.intValue ?? prior?.targetRIR ?? preset.rir,
                 coachingCue: obj["cue"]?.stringValue ?? prior?.coachingCue,
                 demoImage: image,
                 demoSource: source,

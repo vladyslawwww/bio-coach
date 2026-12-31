@@ -88,6 +88,7 @@ extension FitNotesTrainView {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu { substitutionMenu(for: group) }
     }
 
     private func setPill(_ entry: FitNotesLoggedEntry) -> some View {

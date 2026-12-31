@@ -15,6 +15,20 @@ struct QuickNutritionSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Today's goals") {
+                    if let target = health.todayNutritionTarget {
+                        LabeledContent("Calories", value: "\(target.caloriesKcal.formatted()) kcal")
+                        LabeledContent("Protein", value: "\(target.proteinGrams.formatted()) g")
+                        if let carbs = target.carbsGrams {
+                            LabeledContent("Carbohydrates", value: "\(carbs.formatted()) g")
+                        }
+                        if let fat = target.fatGrams {
+                            LabeledContent("Fat", value: "\(fat.formatted()) g")
+                        }
+                    }
+                    NavigationLink("Nutrition Goals") { NutritionGoalsView(health: health) }
+                }
+
                 if let saveError {
                     Section {
                         Text(saveError)

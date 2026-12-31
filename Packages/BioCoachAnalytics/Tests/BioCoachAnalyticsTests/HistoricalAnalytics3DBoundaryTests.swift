@@ -248,7 +248,7 @@ struct HistoricalAnalytics3DBoundaryTests {
     }
 }
 
-@Test("Nutrition window includes exact cutoff day and ignores zero-protein days in average")
+@Test("Nutrition window includes exact cutoff day and excludes today from the protein average")
 func nutritionCutoffAndZeroProteinKPI() throws {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
@@ -292,8 +292,8 @@ func nutritionCutoffAndZeroProteinKPI() throws {
     )
     let report = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
     #expect(report.trendSeries.count == 2)
-    #expect(report.kpis.first(where: { $0.title == "Avg Protein" })?.value == "160 g")
-    #expect(report.summaryInsight == "Tracked 0 hydration days and 2 total intake days in 7D.")
+    #expect(report.kpis.first(where: { $0.title == "Avg Protein" })?.value == "No data")
+    #expect(report.summaryInsight == "Tracked 0 hydration days and 1 past day with calorie intake in 7D.")
 }
 
 @Test("Exact start of tomorrow is excluded from historical analytics window and zero delta reads higher")

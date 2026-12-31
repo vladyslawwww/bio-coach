@@ -32,7 +32,7 @@ extension BioCoachAppToolExecutor {
         case "log_set": await toolLogSet(call.arguments)
         case "edit_set": await toolEditSet(call.arguments)
         case "delete_set": await toolDeleteSet(call.arguments)
-        case "save_training_preferences": await toolSaveTrainingPreferences(call.arguments)
+        case "save_training_preferences": await toolSaveTrainingPreferences(call)
         default: nil
         }
     }
@@ -44,18 +44,34 @@ extension BioCoachAppToolExecutor {
             let reps = args["reps"]?.intValue
         else { return errorOutcome(tool: "log_set", message: "Missing exercise, load_kg, or reps") }
         let style = await loadTrainingStyleSafe()
-        let input = DirectSetInput(
-            exerciseName: name,
-            loadKg: load,
-            reps: reps,
-            rir: args["rir"]?.intValue ?? style.preferredRIR,
-            isWarmup: args["is_warmup"]?.boolValue ?? false,
-            note: args["note"]?.stringValue
-        )
+        let preferences = trainingStore.state.venuePreferences
+        let venueID = args["gym_id"]?.stringValue ?? preferences.defaultVenueID
+        let venue = preferences.venues.first { $0.id == venueID }
+        let machineID = args["machine_id"]?.stringValue
+        let machine = venue?.machines?.first { $0.id == machineID }
+        guard args["gym_id"] == nil || venue != nil, machineID == nil || machine != nil else {
+            return errorOutcome(
+                tool: "log_set",
+                message: "Choose an existing gym and machine from get_gym_profiles."
+            )
+        }
         do {
+            let input = try DirectSetInput(
+                exerciseName: name,
+                exerciseID: machine?.exerciseID ?? args["exercise_id"]?.stringValue,
+                loadKg: load,
+                reps: reps,
+                rir: args["rir"]?.intValue ?? style.preferredRIR,
+                isWarmup: args["is_warmup"]?.boolValue ?? false,
+                note: args["note"]?.stringValue,
+                machineID: machineID,
+                venueID: venueID,
+                trainingDetails: setDetails(args, name: name, machine: machine, venue: venue)
+            )
             let result = try await trainingStore.coordinator.logDirectSet(
                 input,
-                on: parseDay(args["date"]?.stringValue) ?? Date()
+                on: parseDay(args["date"]?.stringValue) ?? health.now(),
+                calendar: health.calendar
             )
             return buildLogSetSuccess(name: name, load: load, reps: reps, result: result)
         } catch {
@@ -93,61 +109,6 @@ extension BioCoachAppToolExecutor {
                 isMutation: true,
                 undoPayload: undo
             )
-        )
-    }
-
-    private func toolEditSet(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
-        guard
-            let sID = args["session_id"]?.stringValue.flatMap(UUID.init),
-            let setID = args["set_id"]?.stringValue.flatMap(UUID.init),
-            let load = args["load_kg"]?.doubleValue,
-            let reps = args["reps"]?.intValue
-        else { return errorOutcome(tool: "edit_set", message: "Invalid edit_set arguments") }
-        guard
-            let session = trainingStore.state.history.first(where: { $0.id == sID }),
-            let original = session.sets.first(where: { $0.id == setID })
-        else { return errorOutcome(tool: "edit_set", message: "Set not found") }
-        let input = buildEditInput(original: original, args: args, load: load, reps: reps)
-        do {
-            guard try await trainingStore.coordinator.updateDirectSet(
-                sessionID: sID,
-                setID: setID,
-                input: input
-            ) != nil else { return errorOutcome(tool: "edit_set", message: "Set not found") }
-            onDataChanged()
-            let snap = CoachSetUndoSnapshot(session: session, set: original)
-            let loadText = load.formatted(.number.precision(.fractionLength(0 ... 2)))
-            return BYOKToolExecutionOutcome(
-                output: .object(["ok": .bool(true)]),
-                actionRecord: CoachToolActionRecord(
-                    toolName: "edit_set",
-                    title: "Updated \(original.exerciseName)",
-                    detail: "\(loadText) kg × \(reps)",
-                    isMutation: true,
-                    undoPayload: encodeUndoPayload(prefix: "restore_set", value: snap)
-                )
-            )
-        } catch {
-            return errorOutcome(tool: "edit_set", message: "Could not update set")
-        }
-    }
-
-    private func buildEditInput(
-        original: ExerciseSetLog,
-        args: [String: BYOKJSONValue],
-        load: Double,
-        reps: Int
-    ) -> DirectSetInput {
-        DirectSetInput(
-            exerciseName: original.exerciseName,
-            exerciseID: original.exerciseID,
-            loadKg: load,
-            reps: reps,
-            rir: args["rir"]?.intValue ?? original.rir,
-            mindMuscleConnection: original.mindMuscleConnection,
-            perceivedTension: original.perceivedTension,
-            isWarmup: args["is_warmup"]?.boolValue ?? original.isWarmup,
-            note: args["note"]?.stringValue ?? original.note
         )
     }
 }

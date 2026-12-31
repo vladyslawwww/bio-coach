@@ -27,8 +27,38 @@ extension HealthStore {
         )
     }
 
+    var baseNutritionTarget: NutritionDailyTarget {
+        configuredNutritionTarget ?? .standard
+    }
+
+    var configuredNutritionTarget: NutritionDailyTarget? {
+        if let nutritionDailyGoals {
+            return nutritionDailyGoals
+        }
+        let standard = NutritionDailyTarget.standard
+        guard
+            let previous = csvSnapshots.last(where: { $0.id == currentDayId })?.nutrition,
+            previous.hasImportedTargets ?? (previous.targetCaloriesKcal != standard.caloriesKcal
+                || previous.targetProteinGrams != standard.proteinGrams)
+        else {
+            return nil
+        }
+        return NutritionDailyTarget(
+            caloriesKcal: previous.targetCaloriesKcal,
+            proteinGrams: previous.targetProteinGrams
+        )
+    }
+
     var todayNutritionTarget: NutritionDailyTarget? {
-        nutritionFlex?.targets[currentDayId]
+        guard let weekly = nutritionFlex?.targets[currentDayId] else {
+            return configuredNutritionTarget
+        }
+        return NutritionDailyTarget(
+            caloriesKcal: weekly.caloriesKcal,
+            proteinGrams: weekly.proteinGrams,
+            carbsGrams: nutritionDailyGoals?.carbsGrams,
+            fatGrams: nutritionDailyGoals?.fatGrams
+        )
     }
 
     var todayNutritionExplanation: String? {

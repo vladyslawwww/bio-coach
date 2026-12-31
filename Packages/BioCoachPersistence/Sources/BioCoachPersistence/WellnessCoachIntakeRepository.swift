@@ -29,6 +29,7 @@ public extension WellnessRoutineRepository {
                 scheduleName: schedule.name,
                 amount: schedule.amount,
                 unit: schedule.unit,
+                productLabel: schedule.productLabel,
                 loggedAt: date
             )
             try write(WellnessRoutineSnapshot(
@@ -139,6 +140,7 @@ public extension WellnessRoutineRepository {
             scheduleName: schedule.name,
             amount: schedule.amount,
             unit: schedule.unit,
+            productLabel: schedule.productLabel,
             loggedAt: date
         )]
     }

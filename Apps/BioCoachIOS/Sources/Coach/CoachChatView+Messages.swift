@@ -37,38 +37,37 @@ extension CoachChatView {
                 if !message.attachments.isEmpty {
                     messageAttachmentStrip(message.attachments)
                 }
-                markdown(message.text).lineSpacing(3).textSelection(.enabled)
-                if !message.toolActions.isEmpty {
-                    Divider()
-                    DisclosureGroup {
-                        ForEach(message.toolActions) { action in
-                            toolActionChip(action, in: message)
-                        }
-                    } label: {
-                        HStack {
-                            Text("Agent actions")
-                            Text(message.toolActions.count.formatted())
-                                .padding(.horizontal, 7).background(BioColor.surfaceSunken, in: Capsule())
-                        }.font(.subheadline.weight(.medium))
+                if message.question?.prompt != message.text {
+                    CoachRichText(source: message.text)
+                }
+                if let question = message.question {
+                    questionCard(question, messageID: message.id)
+                }
+                if let summary = message.reasoningSummary, !summary.isEmpty {
+                    DisclosureGroup("Reasoning summary") {
+                        Text(summary).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                     }
                 }
+                messageActions(message)
             }
         }
     }
 
-    private func markdown(_ text: String) -> Text {
-        do {
-            let options = AttributedString.MarkdownParsingOptions(
-                interpretedSyntax: .inlineOnlyPreservingWhitespace
-            )
-            let content = text.replacingOccurrences(
-                of: #"(?m)^[-*] "#,
-                with: "• ",
-                options: .regularExpression
-            )
-            return try Text(AttributedString(markdown: content, options: options))
-        } catch {
-            return Text(text)
+    @ViewBuilder
+    private func messageActions(_ message: CoachChatMessage) -> some View {
+        if !message.toolActions.isEmpty {
+            Divider()
+            DisclosureGroup {
+                ForEach(message.toolActions) { action in
+                    toolActionChip(action, in: message)
+                }
+            } label: {
+                HStack {
+                    Text("Agent actions")
+                    Text(message.toolActions.count.formatted())
+                        .padding(.horizontal, 7).background(BioColor.surfaceSunken, in: Capsule())
+                }.font(.subheadline.weight(.medium))
+            }
         }
     }
 }

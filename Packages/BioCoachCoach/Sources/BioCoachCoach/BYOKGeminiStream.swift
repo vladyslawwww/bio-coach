@@ -25,8 +25,8 @@ struct BYOKGeminiStream: CoachHTTPTransport {
         let accumulator = GeminiStreamResponse()
         do {
             let response = try await transport.sendEvents(streamingRequest) { data in
-                for text in try await accumulator.receive(data) {
-                    await onEvent?(.textDelta(text))
+                for event in try await accumulator.receive(data) {
+                    await onEvent?(event)
                 }
             }
             guard (200 ..< 300).contains(response.statusCode) else { return response }
@@ -52,7 +52,7 @@ private actor GeminiStreamResponse {
     private var finishReason: String?
     private(set) var hasVisibleText = false
 
-    func receive(_ data: Data) throws -> [String] {
+    func receive(_ data: Data) throws -> [BYOKTurnEvent] {
         let root = try JSONDecoder().decode(BYOKJSONValue.self, from: data).objectValue
         if let latestUsage = root?["usageMetadata"] {
             usage = latestUsage
@@ -65,12 +65,17 @@ private actor GeminiStreamResponse {
         for part in newParts {
             appendPart(part)
         }
-        let text = newParts.compactMap { part -> String? in
-            guard let object = part.objectValue, object["thought"]?.boolValue != true else { return nil }
-            return object["text"]?.stringValue
+        return newParts.compactMap { part in
+            guard let object = part.objectValue, let text = object["text"]?.stringValue, !text.isEmpty else {
+                return nil
+            }
+            if object["thought"]?.boolValue == true {
+                hasVisibleText = true
+                return .reasoningSummaryDelta(text)
+            }
+            hasVisibleText = true
+            return .textDelta(text)
         }
-        hasVisibleText = hasVisibleText || text.contains { !$0.isEmpty }
-        return text
     }
 
     func completedBody() throws -> Data {

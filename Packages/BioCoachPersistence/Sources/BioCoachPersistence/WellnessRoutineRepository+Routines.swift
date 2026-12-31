@@ -49,6 +49,7 @@ public extension WellnessRoutineRepository {
                 scheduleName: schedule.name,
                 amount: schedule.amount,
                 unit: schedule.unit,
+                productLabel: schedule.productLabel,
                 loggedAt: date
             )
             var updatedStack = current.allSupplements.filter { $0.id != schedule.id }
@@ -126,6 +127,7 @@ public extension WellnessRoutineRepository {
             scheduledMinuteOfDay: schedule.scheduledMinuteOfDay,
             timingSlot: schedule.timingSlot,
             notes: schedule.notes,
+            productLabel: schedule.productLabel,
             cue: schedule.cue?.movingAnchor(to: time)
         )
     }

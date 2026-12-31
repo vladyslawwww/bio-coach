@@ -2,6 +2,7 @@ import BioCoachCoach
 import BioCoachDomain
 import PhotosUI
 import SwiftUI
+import UIKit
 
 extension CoachChatView {
     var draft: String {
@@ -31,15 +32,13 @@ extension CoachChatView {
                 if composing {
                     Button { composing = false } label: {
                         Image(systemName: "keyboard.chevron.compact.down")
-                            .font(.title3)
-                            .frame(width: 44, height: 44)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
-                    .accessibilityLabel("Hide keyboard")
+                    .accessibilityLabel("Dismiss keyboard")
                 }
                 if isActiveTurnThread {
                     Button {
                         store.activeRunTask?.cancel()
-                        store.resolveApproval(false)
                     } label: {
                         Image(systemName: "stop.circle").font(.title2).frame(width: 44, height: 44)
                     }
@@ -71,11 +70,12 @@ extension CoachChatView {
 
     private var photoButton: some View {
         let available = Self.maxAttachments - stagedAttachments.count
-        return PhotosPicker(
-            selection: $pickerItems,
-            maxSelectionCount: max(1, available),
-            matching: .images
-        ) {
+        return Menu {
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button("Take Photo", systemImage: "camera") { showCamera = true }
+            }
+            Button("Choose Photos", systemImage: "photo.on.rectangle") { showPhotoLibrary = true }
+        } label: {
             Image(systemName: "photo.badge.plus").font(.title3).frame(width: 44, height: 44)
         }
         .disabled(store.isThinking || available <= 0)

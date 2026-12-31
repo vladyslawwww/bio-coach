@@ -14,6 +14,7 @@ struct MinimalHealthView: View {
     @Binding var sensorySafeMode: Bool
     let onOpenAnalytics: (AnalyticsLens) -> Void
     let onOpenMilestones: () -> Void
+    let onOpenSetup: () -> Void
 
     @Environment(\.dynamicTypeSize) var typeSize
     @ScaledMetric(relativeTo: .caption) var footerHeight: CGFloat = 32
@@ -91,7 +92,11 @@ struct MinimalHealthView: View {
                 MinimalHealthSettingsSheet(
                     health: health,
                     measurements: measurements,
-                    sensorySafeMode: $sensorySafeMode
+                    sensorySafeMode: $sensorySafeMode,
+                    onOpenSetup: {
+                        showSettings = false
+                        onOpenSetup()
+                    }
                 )
             }
             .sheet(isPresented: $showHydrationSheet) {

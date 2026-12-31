@@ -48,6 +48,7 @@ struct TodayRoutineFocusCard: View {
         BioSurfaceCard {
             headerRow
             slotPicker
+            liveActivityButton
             if let firstDue = dueItems.first {
                 primaryBluntCTA(for: firstDue)
                 VStack(spacing: BioSpacing.xs) {

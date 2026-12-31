@@ -22,7 +22,10 @@ func nutritionTargetFlexHistoryInputs(
                 caloriesKcal: nutrition.targetCaloriesKcal,
                 proteinGrams: nutrition.targetProteinGrams
             )
-            if nutrition.isComplete || reviewState.reviewedDayIDs.contains(id) {
+            if
+                (nutrition.isComplete && nutrition.isPartialDay != true) || reviewState.reviewedDayIDs
+                    .contains(id)
+            {
                 if nutrition.reportedFields.contains(.calories) {
                     inputs.spentCalories += nutrition.caloriesKcal
                 }

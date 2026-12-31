@@ -4,18 +4,22 @@ import WidgetKit
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: TodayWidgetSnapshot.widgetKind, provider: TodayWidgetProvider()) { entry in
-            TodayWidgetView(action: entry.action)
+            TodayWidgetView(action: entry.action, summary: entry.summary)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("BioCoach Today")
         .description("See your next action and open daily check-in or strength training.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+        .supportedFamilies([
+            .systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline,
+            .accessoryCircular,
+        ])
     }
 }
 
 private struct TodayWidgetEntry: TimelineEntry {
     let date: Date
     let action: TodayWidgetLink
+    var summary: TodayWidgetSnapshot.Summary?
 }
 
 private struct TodayWidgetProvider: TimelineProvider {
@@ -24,7 +28,7 @@ private struct TodayWidgetProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (TodayWidgetEntry) -> Void) {
-        if context.isPreview || context.family == .accessoryRectangular {
+        if context.isPreview {
             completion(placeholder(in: context))
         } else {
             completion(entry(at: .now, calendar: .current))
@@ -32,10 +36,6 @@ private struct TodayWidgetProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayWidgetEntry>) -> Void) {
-        guard context.family != .accessoryRectangular else {
-            completion(Timeline(entries: [placeholder(in: context)], policy: .never))
-            return
-        }
         let now = Date.now
         let calendar = Calendar.current
         let current = entry(at: now, calendar: calendar)
@@ -50,22 +50,40 @@ private struct TodayWidgetProvider: TimelineProvider {
     private func entry(at date: Date, calendar: Calendar) -> TodayWidgetEntry {
         let snapshot = TodayWidgetSnapshot.load(from: TodayWidgetSnapshot.sharedFile)
         let action = TodayWidgetSnapshot.action(for: date, calendar: calendar, snapshot: snapshot)
-        return TodayWidgetEntry(date: date, action: action)
+        return TodayWidgetEntry(
+            date: date, action: action, summary: snapshot?.summary(for: date, calendar: calendar)
+        )
     }
 }
 
 private struct TodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let action: TodayWidgetLink
+    let summary: TodayWidgetSnapshot.Summary?
 
     var body: some View {
         switch family {
+        case .accessoryInline:
+            Text(summary?.steps.first?.title ?? "BioCoach Today")
+                .widgetURL(TodayWidgetLink.today.url)
+        case .accessoryCircular:
+            Button(intent: RoutineWidgetActionIntent(action: "water")) {
+                Label("+1 Bottle", systemImage: "drop.fill").labelStyle(.iconOnly)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Log one bottle of water")
         case .accessoryRectangular:
             VStack(alignment: .leading) {
                 Text("BioCoach")
                     .font(.headline)
-                Text("Open Today")
+                Text(summary?.steps.first?.title ?? "Open Today")
                     .font(.caption)
+                if let step = summary?.steps.first {
+                    Button(intent: RoutineWidgetActionIntent(action: "complete:\(step.id)")) {
+                        Label("Complete next step", systemImage: "checkmark")
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -78,7 +96,18 @@ private struct TodayWidgetView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                if family == .systemMedium {
+                if let summary {
+                    Text(summary.steps.first?.title ?? "Routine caught up").font(.headline)
+                    HStack {
+                        Text("\(summary.pillarStatuses.count { $0 }) / 5 pillars")
+                        if summary.streakWeeks > 0 {
+                            Text("· \(summary.streakWeeks) wk streak")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    routineControls(summary)
+                } else if family == .systemMedium || family == .systemLarge {
                     actionLink(action)
                         .font(.headline)
                     ForEach(
@@ -94,6 +123,28 @@ private struct TodayWidgetView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .widgetURL(action.url)
+        }
+    }
+
+    @ViewBuilder
+    private func routineControls(_ summary: TodayWidgetSnapshot.Summary) -> some View {
+        if let step = summary.steps.first {
+            Button(intent: RoutineWidgetActionIntent(action: "complete:\(step.id)")) {
+                Label("Complete", systemImage: "checkmark")
+            }
+            .buttonStyle(.bordered)
+        }
+        if family != .systemSmall {
+            HStack {
+                Button(intent: RoutineWidgetActionIntent(action: "water")) {
+                    Label("+1 Bottle", systemImage: "drop")
+                }
+                Button(intent: RoutineWidgetActionIntent(action: "supplements")) {
+                    Text("Take Due Stack")
+                }
+            }
+            .buttonStyle(.bordered)
+            actionLink(.training)
         }
     }
 

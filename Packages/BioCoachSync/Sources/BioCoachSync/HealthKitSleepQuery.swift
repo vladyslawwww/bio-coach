@@ -6,7 +6,7 @@ import Foundation
 #endif
 
 /// Platform-agnostic sleep stage classification mirroring HealthKit sleep analysis categories.
-enum SleepStageKind: Equatable, Sendable {
+enum SleepStageKind: Hashable, Sendable {
     case inBed
     case awake
     case asleepUnspecified
@@ -29,6 +29,7 @@ struct SleepSampleInterval: Equatable, Sendable {
     let startDate: Date
     let endDate: Date
     let stage: SleepStageKind
+    var sourceBundle: String?
 }
 
 enum HealthKitSleepQuery {
@@ -88,11 +89,15 @@ enum HealthKitSleepQuery {
         return SleepRecord(
             durationHours: totalSeconds / 3600.0,
             bedtimeHour24: bedtime,
-            attributedToWakeDay: true
+            attributedToWakeDay: true,
+            onsetAt: earliest,
+            lastAsleepAt: merged.last?.end,
+            stageTotals: stageTotals(samples, within: window),
+            sourceBundle: preferredStageSource(samples).first?.sourceBundle
         )
     }
 
-    private static func mergeOverlappingIntervals(
+    static func mergeOverlappingIntervals(
         _ intervals: [(start: Date, end: Date)]
     ) -> [(start: Date, end: Date)] {
         let sorted = intervals.sorted { $0.start < $1.start }
@@ -157,7 +162,12 @@ enum HealthKitSleepQuery {
             @unknown default:
                 .inBed
             }
-            return SleepSampleInterval(startDate: category.startDate, endDate: category.endDate, stage: stage)
+            return SleepSampleInterval(
+                startDate: category.startDate,
+                endDate: category.endDate,
+                stage: stage,
+                sourceBundle: category.sourceRevision.source.bundleIdentifier
+            )
         }
     #endif
 }

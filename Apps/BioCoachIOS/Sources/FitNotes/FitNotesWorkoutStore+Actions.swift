@@ -22,7 +22,10 @@ extension FitNotesWorkoutStore {
                 isWarmup: input.isWarmup,
                 note: input.note,
                 isMinimumViableSession: input.isMinimumViableSession
-                    || mvsDays.contains(dayKey(for: selectedDate))
+                    || mvsDays.contains(dayKey(for: selectedDate)),
+                machineID: input.machineID,
+                venueID: input.venueID,
+                trainingDetails: input.trainingDetails
             )
             let result = try await trainingStore.coordinator.logDirectSet(
                 effectiveInput,

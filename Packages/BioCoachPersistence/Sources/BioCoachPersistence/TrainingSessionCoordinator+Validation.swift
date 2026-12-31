@@ -25,7 +25,8 @@ extension TrainingSessionCoordinator {
              .invalidScheduledMinute, .incompleteSupplementProposal, .waterRoutineNotConfigured,
              .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal,
              .routinePauseProposalNotFound,
-             .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection:
+             .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection,
+             .invalidConditioningSession, .invalidCoachHealthRecord:
             return "Check the routine details and try again."
         case .invalidMembershipEvidence, .invalidVenueBookingIdentity:
             return "Check the public source and booking details and try again."

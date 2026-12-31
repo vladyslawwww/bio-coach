@@ -11,7 +11,7 @@ extension BodyMeasurementKind {
         case .biceps: "biceps_cm"
         case .chest: "chest_cm"
         case .waist: "waist_cm"
-        case .hip: "hip_cm"
+        case .hip, .thigh, .calf, .forearm, .shoulder: "\(rawValue)_cm"
         }
     }
 }

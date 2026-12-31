@@ -50,6 +50,9 @@ extension BioCoachAppToolExecutor {
 
     func writeAppSettings(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         let previous = appPreferenceValues()
+        if call.arguments["voice_apple_language"] != nil {
+            await voice.loadAppleLanguages()
+        }
         guard
             !call.arguments.isEmpty,
             call.arguments.allSatisfy({ key, value in

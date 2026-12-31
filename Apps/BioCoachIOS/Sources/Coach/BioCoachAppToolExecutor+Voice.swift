@@ -24,11 +24,14 @@ extension BioCoachAppToolExecutor {
     func isVoicePreferenceValid(_ key: String, text: String) -> Bool {
         switch key {
         case "voice_engine": VoiceEngine(rawValue: text) != nil
-        case "voice_apple_language": text.count <= 35
+        case "voice_apple_language": text.isEmpty || voice.appleLanguages.contains(text)
         case "voice_languages": voice.canRecognize(VoiceInputStore.languageCodes(from: text))
         default: false
         }
     }
+
+    private static let voicePackLanguages = Set(VoiceLanguagePack.all.flatMap(\.languages))
+        .sorted().joined(separator: ", ")
 
     func writeVoicePack(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         await voice.refreshPacks()
@@ -38,7 +41,7 @@ extension BioCoachAppToolExecutor {
             let pack = VoiceLanguagePack.pack(covering: language, installed: voice.installedPacks)
         else { return errorOutcome(
             tool: call.name,
-            message: "Provide a supported language and installed flag."
+            message: "Provide an installed flag and one of these languages: \(Self.voicePackLanguages)"
         ) }
 
         let names = pack.languages.map { VoiceLanguagePack.displayName(for: $0) }.formatted()
@@ -47,14 +50,18 @@ extension BioCoachAppToolExecutor {
             guard await approve("Download the \(pack.downloadSize) voice pack for \(names)?") else {
                 return errorOutcome(tool: call.name, message: "The download was declined. Do not retry.")
             }
-            guard await voice.download(pack) else {
+            guard await voice.startDownload(pack).value else {
                 return errorOutcome(tool: call.name, message: voice.errorMessage ?? "The download failed.")
             }
         } else if !install, isInstalled {
             guard await approve("Delete the voice pack for \(names)?") else {
                 return errorOutcome(tool: call.name, message: "The deletion was declined. Do not retry.")
             }
-            await voice.remove(pack)
+            guard await voice.remove(pack) else {
+                return errorOutcome(tool: call.name, message: voice.errorMessage ?? "The deletion failed.")
+            }
+        } else if !install {
+            return errorOutcome(tool: call.name, message: "No installed voice pack covers \(language).")
         }
         if install {
             voice.setSpoken(language, true)

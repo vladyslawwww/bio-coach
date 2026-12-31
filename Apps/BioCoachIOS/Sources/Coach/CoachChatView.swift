@@ -34,15 +34,7 @@ struct CoachChatView: View {
                     .padding(.horizontal, BioSpacing.md)
                     .padding(.top, BioSpacing.xs)
                 }
-                if let error = voice.errorMessage {
-                    BioStatusBanner(
-                        message: error,
-                        systemImage: "mic.slash.fill",
-                        accent: BioColor.physique
-                    )
-                    .padding(.horizontal, BioSpacing.md)
-                    .padding(.top, BioSpacing.xs)
-                }
+                CoachVoiceErrorBanner(voice: voice)
                 conversationBody
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
@@ -83,6 +75,11 @@ struct CoachChatView: View {
             }
             .sheet(isPresented: $showSettings) { CoachSettingsSheet(store: store, voice: voice) }
             .sheet(isPresented: $showThreads) { CoachThreadsSheet(store: store) }
+            .onChange(of: showSettings || showThreads) { _, isCovered in
+                if isCovered {
+                    voice.finish()
+                }
+            }
             .onAppear { store.chatVisible = true }
             .onDisappear {
                 store.chatVisible = false

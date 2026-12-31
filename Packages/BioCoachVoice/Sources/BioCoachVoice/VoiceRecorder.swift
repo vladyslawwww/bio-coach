@@ -2,9 +2,18 @@ import AVFoundation
 public import Foundation
 import Synchronization
 
+/// Captures one clip at a time from the microphone.
+@MainActor
+public protocol VoiceRecording: AnyObject {
+    /// Calls `onInterruption` when a call or audio route change ends capture early.
+    func start(onInterruption: @escaping @MainActor () -> Void) async throws
+    /// Ends capture and returns what was recorded.
+    func stop() throws -> VoiceClip
+}
+
 /// Records one microphone clip in memory. Audio is never written to disk.
 @MainActor
-public final class VoiceRecorder {
+public final class VoiceRecorder: VoiceRecording {
     /// Longest clip kept, so a forgotten recording cannot grow without bound.
     public static let maximumDuration: TimeInterval = 180
 
@@ -14,10 +23,11 @@ public final class VoiceRecorder {
 
     public init() {}
 
-    /// Calls `onInterruption` when a call or audio route change ends capture early.
     public func start(onInterruption: @escaping @MainActor () -> Void) async throws {
         guard await AVAudioApplication.requestRecordPermission()
         else { throw VoiceInputError.microphoneDenied }
+        // The user may have left while the permission prompt was up.
+        try Task.checkCancellation()
         try activateSession()
         let engine = AVAudioEngine()
         let format = engine.inputNode.outputFormat(forBus: 0)
@@ -39,7 +49,6 @@ public final class VoiceRecorder {
         observeInterruptions(of: engine, handler: onInterruption)
     }
 
-    /// Ends capture and returns what was recorded.
     public func stop() throws -> VoiceClip {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []

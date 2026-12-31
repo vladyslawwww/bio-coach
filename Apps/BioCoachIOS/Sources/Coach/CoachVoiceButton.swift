@@ -10,7 +10,7 @@ struct CoachVoiceButton: View {
             label
                 .frame(minWidth: 44, minHeight: 44)
         }
-        .disabled(isBusy)
+        .disabled(voice.phase == .transcribing)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(AccessibilityID.coachVoiceButton)
         .sensoryFeedback(.impact, trigger: isRecording)
@@ -40,14 +40,10 @@ struct CoachVoiceButton: View {
         }
     }
 
-    private var isBusy: Bool {
-        voice.phase == .starting || voice.phase == .transcribing
-    }
-
     private var accessibilityLabel: String {
         switch voice.phase {
         case .idle: "Dictate message"
-        case .starting: "Starting microphone"
+        case .starting: "Cancel dictation"
         case .recording: "Stop and transcribe"
         case .transcribing: "Transcribing"
         }

@@ -10,10 +10,18 @@ private let helloGzip = Data(base64Encoded: "H4sIAAAAAAAAA8tIzcnJVyjLz0xO5QIAak4
 
 private final class FixtureDownloader: VoicePackDownloading {
     private let payload: Data
+    private let failing: String?
+    private let beforeDownload: @Sendable (String) async throws -> Void
     private let requested = Mutex<[String]>([])
 
-    init(payload: Data = helloGzip) {
+    init(
+        payload: Data = helloGzip,
+        failing: String? = nil,
+        beforeDownload: @escaping @Sendable (String) async throws -> Void = { _ in }
+    ) {
         self.payload = payload
+        self.failing = failing
+        self.beforeDownload = beforeDownload
     }
 
     var requestedFiles: [String] {
@@ -22,6 +30,10 @@ private final class FixtureDownloader: VoicePackDownloading {
 
     func download(_ url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
         requested.withLock { $0.append(url.lastPathComponent) }
+        try await beforeDownload(url.lastPathComponent)
+        if url.lastPathComponent == failing {
+            throw VoiceInputError.downloadFailed(500)
+        }
         progress(0.5)
         let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try payload.write(to: file)
@@ -94,6 +106,28 @@ struct VoicePackStoreTests {
         try await store.remove(polish)
         #expect(await store.installedPacks() == [english])
         try await store.remove(english)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+    }
+
+    @Test("Deleting a pack while another downloads keeps the shared files")
+    func removeDuringInstall() async throws {
+        let polish = polish
+        let holder = Mutex<VoicePackStore?>(nil)
+        let store = store(FixtureDownloader { name in
+            if name == "en-uk.tzf.gz" {
+                try await holder.withLock { $0 }?.remove(polish)
+            }
+        })
+        holder.withLock { $0 = store }
+        try await store.install(polish)
+        try await store.install(english)
+        #expect(await store.installedPacks() == [english])
+    }
+
+    @Test("A failed first download leaves nothing behind")
+    func failedInstallCleansUp() async throws {
+        let store = store(FixtureDownloader(failing: "pl.tzf.gz"))
+        await #expect(throws: VoiceInputError.downloadFailed(500)) { try await store.install(polish) }
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
     }
 

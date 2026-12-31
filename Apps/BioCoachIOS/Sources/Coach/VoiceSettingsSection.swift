@@ -4,7 +4,6 @@ import SwiftUI
 /// Voice input settings: recognizer choice plus the language controls that recognizer needs.
 struct VoiceSettingsSection: View {
     @Bindable var voice: VoiceInputStore
-    @State private var appleLanguages: [String] = []
 
     var body: some View {
         Section {
@@ -22,18 +21,18 @@ struct VoiceSettingsSection: View {
         } footer: {
             Text(footer)
         }
-        .task { appleLanguages = await AppleTranscriber.supportedLanguages() }
+        .task { await voice.loadAppleLanguages() }
     }
 
     private var applePicker: some View {
         Picker("Language", selection: $voice.appleLanguage) {
             Text("Device language").tag("")
-            ForEach(appleLanguages, id: \.self) { code in
+            ForEach(voice.appleLanguages, id: \.self) { code in
                 Text(VoiceLanguagePack.displayName(for: code)).tag(code)
             }
         }
         .pickerStyle(.navigationLink)
-        .disabled(appleLanguages.isEmpty)
+        .disabled(voice.appleLanguages.isEmpty)
     }
 
     private var packsLink: some View {

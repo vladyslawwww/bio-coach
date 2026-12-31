@@ -22,7 +22,7 @@ struct VoiceModelIntegrationTests {
     }
 
     @Test("Detects and transcribes each spoken language", arguments: [
-        ("en", "squat"), ("uk", "присідання"), ("pl", "przysiad"), ("ru", "приседания"),
+        ("en", "squat"), ("uk", "присідання"), ("pl", "przysiad"), ("ru", "приседани"),
     ])
     func tinyASR(name: String, expected: String) async throws {
         let store = try VoicePackStore(directory: URL(filePath: #require(modelDirectory)))

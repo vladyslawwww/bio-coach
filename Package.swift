@@ -43,6 +43,18 @@ let strictConcurrencySettings: [SwiftSetting] = [
             path: "Packages/BioCoachVoice/Tests/BioCoachVoiceTests",
             swiftSettings: strictConcurrencySettings
         ),
+        .target(
+            name: "BioCoachVoiceInput",
+            dependencies: ["BioCoachVoice"],
+            path: "Apps/BioCoachIOS/Sources/VoiceInput",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "BioCoachVoiceInputTests",
+            dependencies: ["BioCoachVoice", "BioCoachVoiceInput"],
+            path: "Apps/BioCoachIOS/Tests/VoiceInput",
+            swiftSettings: strictConcurrencySettings
+        ),
     ]
     let macOSProducts: [Product] = [.library(name: "BioCoachVoice", targets: ["BioCoachVoice"])]
 #else

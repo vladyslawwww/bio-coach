@@ -20,18 +20,22 @@ extension VoiceInputStore {
         }
     }
 
-    func startDownload(_ pack: VoiceLanguagePack) {
-        guard downloadTasks[pack.id] == nil else { return }
-        downloadTasks[pack.id] = Task { await download(pack) }
+    /// Starts one download per pack; a repeated call joins the running one. True once installed.
+    @discardableResult
+    func startDownload(_ pack: VoiceLanguagePack) -> Task<Bool, Never> {
+        if let running = downloadTasks[pack.id] {
+            return running
+        }
+        let task = Task { await download(pack) }
+        downloadTasks[pack.id] = task
+        return task
     }
 
     func cancelDownload(_ pack: VoiceLanguagePack) {
         downloadTasks[pack.id]?.cancel()
     }
 
-    /// Returns true once the pack is installed.
-    @discardableResult
-    func download(_ pack: VoiceLanguagePack) async -> Bool {
+    private func download(_ pack: VoiceLanguagePack) async -> Bool {
         errorMessage = nil
         downloads[pack.id] = 0
         defer {
@@ -56,10 +60,17 @@ extension VoiceInputStore {
         return true
     }
 
-    func remove(_ pack: VoiceLanguagePack) async {
+    /// Returns true once the pack is gone.
+    @discardableResult
+    func remove(_ pack: VoiceLanguagePack) async -> Bool {
         errorMessage = nil
+        guard phase == .idle else {
+            errorMessage = "Finish dictating before deleting a language pack."
+            return false
+        }
         await perform { try await packs.remove(pack) }
         await refreshPacks()
+        return !installedPacks.contains(pack)
     }
 
     func setSpoken(_ language: String, _ isSpoken: Bool) {

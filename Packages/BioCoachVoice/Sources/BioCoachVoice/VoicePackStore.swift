@@ -14,9 +14,11 @@ public actor VoicePackStore {
     private let downloader: any VoicePackDownloading
     private let catalog: [VoiceLanguagePack]
     private let sharedFiles: [VoiceModelFile]
+    private var activeInstalls = 0
 
     public init(
-        directory: URL = URL.applicationSupportDirectory.appending(path: "VoicePacks"),
+        directory: URL = URL.applicationSupportDirectory
+            .appending(path: "VoicePacks/\(VoiceModelFile.revision)"),
         downloader: any VoicePackDownloading = URLSessionVoicePackDownloader()
     ) {
         self.init(
@@ -48,6 +50,11 @@ public actor VoicePackStore {
         _ pack: VoiceLanguagePack,
         progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws {
+        activeInstalls += 1
+        defer {
+            activeInstalls -= 1
+            discardUnusedSharedFiles()
+        }
         // The model goes last: a pack only counts as installed once everything it needs is there.
         let missing = (sharedFiles + [pack.model]).filter { !isInstalled($0) }
         let total = Double(missing.reduce(0) { $0 + $1.compressedBytes })
@@ -64,8 +71,14 @@ public actor VoicePackStore {
     /// Removes a pack, and the shared files once no pack is left.
     public func remove(_ pack: VoiceLanguagePack) throws {
         try delete(pack.model)
-        if !catalog.contains(where: { isInstalled($0.model) }) {
-            try sharedFiles.forEach(delete)
+        discardUnusedSharedFiles()
+    }
+
+    /// A running install relies on the shared files it found, so they stay until it ends.
+    private func discardUnusedSharedFiles() {
+        guard activeInstalls == 0, !catalog.contains(where: { isInstalled($0.model) }) else { return }
+        for file in sharedFiles where isInstalled(file) {
+            discard(location(of: file))
         }
     }
 
@@ -105,7 +118,7 @@ public actor VoicePackStore {
         do {
             try FileManager.default.removeItem(at: url)
         } catch {
-            // The system purges its temporary directory; a leftover file is harmless.
+            // Leftovers are harmless: temporary files get purged and shared files get reused.
         }
     }
 

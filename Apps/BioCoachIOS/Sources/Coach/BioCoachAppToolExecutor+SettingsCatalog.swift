@@ -13,7 +13,7 @@ extension BioCoachToolCatalog {
         "voice_engine": prop("string", "Coach microphone recognizer: apple (default) or tinyASR."),
         "voice_apple_language": prop(
             "string",
-            "BCP 47 language for Apple, or empty for the device language."
+            "BCP 47 language with region for Apple, e.g. uk-UA, or empty for the device language."
         ),
         "voice_languages": prop(
             "string",

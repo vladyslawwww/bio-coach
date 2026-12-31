@@ -11,8 +11,10 @@ struct FitNotesTrainView: View {
     let onWorkoutSaved: () -> Void
     let onOpenAnalytics: () -> Void
     let onOpenMilestones: () -> Void
+    let askCoach: (String) -> Void
 
     @State var showAddExercise = false
+    @State private var showGyms = false
     @State var showRoutines = false
     @State var showDatePicker = false
     @State var showSaveRoutineAlert = false
@@ -48,6 +50,9 @@ struct FitNotesTrainView: View {
             .navigationTitle("Train")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Gym Profiles", systemImage: "building.2") { showGyms = true }
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button(action: onOpenAnalytics) {
                         Image(systemName: "cube.transparent")
@@ -63,6 +68,9 @@ struct FitNotesTrainView: View {
                     }
                     .accessibilityIdentifier(AccessibilityID.trainAddExerciseButton)
                 }
+            }
+            .sheet(isPresented: $showGyms) {
+                FitNotesGymProfilesSheet(store: trainingStore, askCoach: askCoach)
             }
             .sheet(isPresented: $showDatePicker) { datePickerSheet }
             .modifier(FitNotesSheetsModifier(

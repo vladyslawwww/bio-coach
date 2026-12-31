@@ -7,7 +7,7 @@ extension BioCoachToolCatalog {
     static let appleHealthSeriesTool = tool(
         "get_apple_health_series",
         "Read ECG waveforms, heartbeat intervals, or workout route coordinates from a sample returned by "
-            + "get_apple_health_samples. Requires user approval.",
+            + "get_apple_health_samples.",
         props: [
             "type": prop("string", "The series identifier from get_apple_health_samples."),
             "id": prop("string", "The sample UUID returned by get_apple_health_samples."),
@@ -19,6 +19,12 @@ extension BioCoachToolCatalog {
 
 extension BioCoachAppToolExecutor {
     func readAppleHealthSeries(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        guard !reviewOnly, UserDefaults.standard.bool(forKey: CoachCalendarPreferences.rawHealthKey) else {
+            return errorOutcome(
+                tool: call.name,
+                message: "Enable detailed Apple Health sharing in Coach Settings."
+            )
+        }
         let offset = call.arguments["offset"].map(\.intValue) ?? 0
         guard
             !reviewOnly,
@@ -33,12 +39,10 @@ extension BioCoachAppToolExecutor {
             tool: call.name,
             message: "Provide an accessible Apple Health series type and sample UUID."
         ) }
-        guard await approve(
-            "Share up to 150 points from this Apple Health series with your AI provider?\n\n\(type)\n\(id)"
-        ), health.canRefreshAppleHealth, !Task.isCancelled else {
+        guard health.canRefreshAppleHealth, !Task.isCancelled else {
             return errorOutcome(
                 tool: call.name,
-                message: "Apple Health series sharing was declined. Do not retry."
+                message: "Apple Health series is unavailable or the request was cancelled."
             )
         }
         do {

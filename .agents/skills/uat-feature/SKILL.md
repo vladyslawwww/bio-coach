@@ -9,7 +9,7 @@ Run after ALL child slices have merged into the feature integration branch `feat
 
 ## Non-negotiable rules
 
-1. **Independent cross-model reviewer:** Must run on a different model family from the feature implementers.
+1. **Independent cross-model reviewer:** Must run on a different model family from the feature implementers, unless the ADR-0006 same-provider fallback applies.
 2. **Zero trust:** Ignore implementer summaries and PR checkboxes. Prove every Feature Acceptance Criterion (`FAC-1`, `FAC-2`, ...) directly from the integrated build.
 
 ## Multi-level verification procedure

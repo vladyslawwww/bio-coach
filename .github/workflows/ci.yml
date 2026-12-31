@@ -38,6 +38,7 @@ jobs:
           ./scripts/verify-feature-map.sh
           ./scripts/gen-docs.sh --check
           ./scripts/model-router.sh --verify
+          ./scripts/ci-review-gate.sh --verify
           ./scripts/release-version.sh --verify
           ./scripts/license-dep-audit.sh
           ./scripts/license-dep-audit.sh --verify

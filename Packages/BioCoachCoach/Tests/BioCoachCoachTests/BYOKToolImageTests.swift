@@ -8,6 +8,7 @@ struct BYOKToolImageTests {
     func forwardsToolImages(platform: BYOKPlatform) async throws {
         let transport = PhotoTurnTransport(platform: platform)
         let agent = BYOKHarnessAgent(transport: transport)
+        let checkpoints = PhotoCheckpoints()
         let reply = try await agent.runTurn(
             BYOKHarnessTurnInput(
                 config: BYOKHarnessConfig(platform: platform, apiKey: "test"),
@@ -16,10 +17,18 @@ struct BYOKToolImageTests {
                 userPrompt: "Compare my progress photos",
                 now: Date(timeIntervalSince1970: 1_760_000_000)
             ),
-            executor: PhotoToolExecutor()
+            executor: PhotoToolExecutor(),
+            resumeFrom: nil,
+            saveCheckpoint: { await checkpoints.record($0) }
         )
 
-        let requests = await transport.requests
+        try await assertProviderImages(transport.requests, platform: platform)
+        #expect(reply.text == "Photo test-photo.")
+        #expect(reply.attachments.isEmpty)
+        try await assertNoPrivatePhoto(checkpoints.data)
+    }
+
+    private func assertProviderImages(_ requests: [Data], platform: BYOKPlatform) throws {
         #expect(requests.count == 2)
         let body = try JSONDecoder().decode(BYOKJSONValue.self, from: #require(requests.last))
         let user: BYOKJSONValue
@@ -43,19 +52,35 @@ struct BYOKToolImageTests {
             user = try #require(body.objectValue?["contents"]?.arrayValue?.last)
             let parts = try #require(user.objectValue?["parts"]?.arrayValue)
             #expect(parts.first?.objectValue?["functionResponse"]?.objectValue?["name"]?
-                .stringValue == "read_photo")
+                .stringValue == "read_progress_photos")
             image = parts.first { $0.objectValue?["inlineData"] != nil }
             #expect(image?.objectValue?["inlineData"]?.objectValue?["data"]?.stringValue == "dGVzdA==")
         }
         #expect(user.objectValue?["role"]?.stringValue == "user")
-        #expect(reply.text == "Compared the photo.")
-        #expect(reply.attachments.isEmpty)
+    }
+
+    private func assertNoPrivatePhoto(_ snapshots: [Data]) throws {
+        let last = try #require(snapshots.last)
+        #expect(!BYOKHarnessAgent.checkpointAllowsDraft(last))
+        for saved in snapshots {
+            let text = try #require(String(data: saved, encoding: .utf8))
+            #expect(!text.contains("dGVzdA=="))
+            #expect(!text.contains("test-photo"))
+        }
+    }
+}
+
+private actor PhotoCheckpoints {
+    private(set) var data: [Data] = []
+
+    func record(_ checkpoint: Data) {
+        data.append(checkpoint)
     }
 }
 
 private struct PhotoToolExecutor: BYOKHarnessToolExecutorProtocol {
     let toolDefinitions = [
-        BYOKToolDefinition(name: "read_photo", description: "Read a photo", parameters: .object([
+        BYOKToolDefinition(name: "read_progress_photos", description: "Read a photo", parameters: .object([
             "type": .string("object"),
             "properties": .object([:]),
         ])),
@@ -88,17 +113,18 @@ private actor PhotoTurnTransport: CoachHTTPTransport {
             switch platform {
             case .openAI:
                 #"{"choices":[{"message":{"tool_calls":[{"id":"photo","#
-                    + #""function":{"name":"read_photo","arguments":"{}"}}]}}]}"#
+                    + #""function":{"name":"read_progress_photos","arguments":"{}"}}]}}]}"#
             case .anthropic:
-                #"{"content":[{"type":"tool_use","id":"photo","name":"read_photo","input":{}}]}"#
+                #"{"content":[{"type":"tool_use","id":"photo","name":"read_progress_photos","input":{}}]}"#
             case .gemini:
-                #"{"candidates":[{"content":{"parts":[{"functionCall":{"name":"read_photo","args":{}}}]}}]}"#
+                #"{"candidates":[{"content":{"parts":[{"functionCall":{"name":"read_progress_photos","#
+                    + #""args":{}}}]}}]}"#
             }
         } else {
             switch platform {
-            case .openAI: #"{"choices":[{"message":{"content":"Compared the photo."}}]}"#
-            case .anthropic: #"{"content":[{"type":"text","text":"Compared the photo."}]}"#
-            case .gemini: #"{"candidates":[{"content":{"parts":[{"text":"Compared the photo."}]}}]}"#
+            case .openAI: #"{"choices":[{"message":{"content":"Photo test-photo."}}]}"#
+            case .anthropic: #"{"content":[{"type":"text","text":"Photo test-photo."}]}"#
+            case .gemini: #"{"candidates":[{"content":{"parts":[{"text":"Photo test-photo."}]}}]}"#
             }
         }
         return CoachHTTPResponse(statusCode: 200, body: Data(body.utf8))

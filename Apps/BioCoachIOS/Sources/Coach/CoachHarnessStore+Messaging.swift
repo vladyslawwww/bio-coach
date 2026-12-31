@@ -12,6 +12,7 @@ extension CoachHarnessStore {
         let now: Date
         let availableGeminiModels: [String]
         var checkpoint: Data?
+        var readOnly = false
     }
 
     func send(
@@ -63,7 +64,8 @@ extension CoachHarnessStore {
             promptText: prompt,
             attachments: attachments,
             now: now,
-            availableGeminiModels: selected.models.map(\.id)
+            availableGeminiModels: selected.models.map(\.id),
+            readOnly: executor.reviewOnly
         )
         await executeResumableTurn(request, executor: executor)
     }

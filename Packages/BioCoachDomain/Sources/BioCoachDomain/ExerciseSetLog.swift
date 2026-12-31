@@ -22,9 +22,10 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
     public let muscleGroup: MuscleGroup?
     public let isWarmup: Bool
     public let note: String?
+    public let trainingDetails: TrainingSetDetails?
     private enum CodingKeys: String, CodingKey {
         case id, exerciseName, exerciseID, machineID, venueID, loadKg, reps, rir
-        case mindMuscleConnection, perceivedTension, technique, muscleGroup, isWarmup, note
+        case mindMuscleConnection, perceivedTension, technique, muscleGroup, isWarmup, note, trainingDetails
     }
 
     public static let maxLoadKg: Double = 2000
@@ -44,10 +45,13 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
         technique: SetTechnique = .straight,
         muscleGroup: MuscleGroup? = nil,
         isWarmup: Bool = false,
-        note: String? = nil
+        note: String? = nil,
+        trainingDetails: TrainingSetDetails? = nil
     ) throws {
         try Self.validateCore(exerciseName: exerciseName, loadKg: loadKg, reps: reps)
         try Self.validateRatings(rir: rir, mmc: mindMuscleConnection, tension: perceivedTension)
+        try trainingDetails?.validate()
+        self.trainingDetails = trainingDetails
         self.id = id
         self.exerciseName = exerciseName
         self.exerciseID = exerciseID
@@ -124,7 +128,8 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
             technique: technique,
             muscleGroup: muscleGroup,
             isWarmup: isWarmup,
-            note: note
+            note: note,
+            trainingDetails: container.decodeIfPresent(TrainingSetDetails.self, forKey: .trainingDetails)
         )
     }
 
@@ -136,7 +141,8 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
         rir: Int,
         ratings: (mindMuscleConnection: Int, perceivedTension: Int),
         isWarmup: Bool? = nil,
-        note: String? = nil
+        note: String? = nil,
+        trainingDetails: TrainingSetDetails? = nil
     ) throws -> Self {
         try Self(
             id: id,
@@ -152,30 +158,8 @@ public struct ExerciseSetLog: Identifiable, Codable, Equatable, Sendable {
             technique: technique,
             muscleGroup: ExerciseCatalog.match(name: exerciseName)?.primaryMuscle ?? muscleGroup,
             isWarmup: isWarmup ?? self.isWarmup,
-            note: note ?? self.note
+            note: note ?? self.note,
+            trainingDetails: trainingDetails ?? self.trainingDetails
         )
-    }
-
-    /// Hypertrophy stimulus quality (0.0...1.0) favoring 0...3 RIR with high MMC and tension.
-    public var stimulusQuality: Double {
-        let rirFactor = rir <= 3 ? 1.0 : max(0.2, 1.0 - Double(rir - 3) * 0.25)
-        let mmcFactor = Double(mindMuscleConnection) / 5.0
-        let tensionFactor = Double(perceivedTension) / 5.0
-        return (rirFactor * 0.45) + (mmcFactor * 0.25) + (tensionFactor * 0.30)
-    }
-
-    /// Epley estimated 1RM in kilograms (always finite).
-    public var estimatedOneRepMaxKg: Double {
-        guard reps > 1 else {
-            return loadKg
-        }
-        let value = loadKg * (1.0 + Double(reps) / 30.0)
-        return value.isFinite ? value : .greatestFiniteMagnitude
-    }
-
-    /// Total set tonnage in kilograms (`loadKg * reps`, always finite).
-    public var setVolumeKg: Double {
-        let value = loadKg * Double(reps)
-        return value.isFinite ? value : .greatestFiniteMagnitude
     }
 }

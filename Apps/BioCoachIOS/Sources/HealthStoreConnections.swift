@@ -28,7 +28,12 @@ extension HealthStore {
     }
 
     /// Re-enables sync for `source`; retained + newly fetched records deduplicate by day.
-    func reconnect(_ source: HealthSource) async throws {
+    func reconnect(_ source: HealthSource, requestPermissions: Bool = true) async throws {
+        if source == .appleHealth, !requestPermissions {
+            let status = await dataSource.authorizationStatus()
+            guard status.canQueryHealthData else { throw HealthSyncError.authorizationDenied }
+            authStatus = status
+        }
         invalidateHealthFetches()
         do {
             sourceConnections = try await sourceConnectionStore.setDisconnected(source, false)
@@ -36,7 +41,7 @@ extension HealthStore {
             bannerMessage = "Couldn't update \(source.displayName) connection. Records are unchanged."
             throw error
         }
-        if source == .appleHealth {
+        if source == .appleHealth, requestPermissions {
             try await requestAuthorization()
         } else {
             await loadFitatuHistory()

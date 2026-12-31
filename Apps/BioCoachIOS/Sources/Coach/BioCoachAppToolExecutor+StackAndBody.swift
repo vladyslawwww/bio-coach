@@ -60,19 +60,27 @@ extension BioCoachAppToolExecutor {
         named name: String,
         args: [String: BYOKJSONValue]
     ) async -> BYOKToolExecutionOutcome {
-        let slot = args["timing_slot"]?.stringValue.flatMap(SupplementTimingSlot.init(rawValue:)) ?? .morning
         let existing = wellness.snapshot.allSupplements.first {
             $0.name.caseInsensitiveCompare(name) == .orderedSame
+                && (args["brand"]?.stringValue == nil || $0.productLabel?.brand == args["brand"]?.stringValue)
         }
+        let slot = args["timing_slot"]?.stringValue.flatMap(SupplementTimingSlot.init(rawValue:))
+            ?? existing?.timingSlot ?? .morning
+        let label = SupplementProductLabel(
+            brand: args["brand"]?.stringValue ?? existing?.productLabel?.brand,
+            ingredients: args["ingredients"]?.arrayValue?.compactMap(\.stringValue)
+                ?? existing?.productLabel?.ingredients ?? []
+        )
         do {
             let schedule = try SupplementSchedule(
                 id: existing?.id ?? UUID(),
                 name: name,
-                amount: args["amount"]?.stringValue ?? "1",
-                unit: args["unit"]?.stringValue ?? "serving",
+                amount: args["amount"]?.stringValue ?? existing?.amount ?? "1",
+                unit: args["unit"]?.stringValue ?? existing?.unit ?? "serving",
                 scheduledMinuteOfDay: slot.defaultMinuteOfDay,
                 timingSlot: slot,
-                notes: args["notes"]?.stringValue
+                notes: args["notes"]?.stringValue ?? existing?.notes,
+                productLabel: label
             )
             guard await wellness.saveSupplementStackItem(schedule) else {
                 return errorOutcome(tool: "manage_supplement_stack", message: "Save failed")

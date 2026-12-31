@@ -77,6 +77,24 @@ struct GymMachineIdentityTests {
         #expect(ranked.contains(where: { $0.machine.id == "machine-6" }))
     }
 
+    @Test("A saved exercise identity ranks its own machine first despite a different display name")
+    func savedExerciseIdentityRanksFirst() {
+        let machines = [("a-other", "row"), ("z-match", "press-custom")].map { id, exerciseID in
+            GymMachineProfile(
+                id: id, name: id, exerciseName: "Plate Press", exerciseID: exerciseID, movementGroup: .push
+            )
+        }
+        let ranked = GymMachineAlternativeRanker.rank(
+            machines: machines,
+            exerciseName: "Renamed Press",
+            movementGroup: .push,
+            excluding: nil,
+            exerciseID: "press-custom"
+        )
+        #expect(ranked.map(\.machine.id) == ["z-match", "a-other"])
+        #expect(ranked.map(\.fitScore) == [100, 50])
+    }
+
     @Test("Equal machine names use stable machine identity as the tie-breaker")
     func equalMachineNamesUseStableIdentityOrder() {
         let machines = [

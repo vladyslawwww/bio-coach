@@ -16,7 +16,11 @@ struct FitNotesSheetsModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $showAddExercise) {
-                FitNotesAddExerciseSheet(history: trainingStore.state.history, onSelect: handleSelection)
+                FitNotesAddExerciseSheet(
+                    history: trainingStore.state.history,
+                    gymPreferences: trainingStore.state.venuePreferences,
+                    onSelect: handleSelection
+                )
             }
             .sheet(isPresented: $showRoutines) {
                 FitNotesRoutinesSheet(
@@ -38,6 +42,7 @@ struct FitNotesSheetsModifier: ViewModifier {
                     initialLoadKg: item.loadKg,
                     initialReps: item.reps,
                     initialRestSeconds: item.restSeconds,
+                    equipment: item,
                     fitNotes: fitNotes,
                     trainingStore: trainingStore,
                     onWorkoutSaved: onWorkoutSaved
@@ -72,7 +77,10 @@ struct FitNotesSheetsModifier: ViewModifier {
             exerciseID: selection.exerciseID,
             loadKg: selection.loadKg,
             reps: resolvedReps,
-            restSeconds: resolvedRest
+            restSeconds: resolvedRest,
+            gymID: selection.gymID,
+            machineID: selection.machineID,
+            category: selection.category
         )
     }
 

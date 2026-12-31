@@ -24,7 +24,7 @@ struct CoachTrainingDefaults: View {
             let previous = pending
             pending = Task {
                 await previous?.value
-                await store.saveTrainingStyle(value.preferences)
+                await store.saveTrainingStyle(value.preferences(categories: store.trainingStyle.categories))
             }
         }
     }
@@ -51,14 +51,17 @@ struct CoachTrainingDefaults: View {
         let rest: Int
         let notes: String
 
-        var preferences: TrainingStylePreferences {
+        func preferences(
+            categories: [TrainingStylePreferences.Category: TrainingStylePreferences.Prescription]?
+        ) -> TrainingStylePreferences {
             TrainingStylePreferences(
                 preferredRIR: rir,
                 repRangeMin: minimum,
                 repRangeMax: maximum,
                 defaultRestSeconds: rest,
                 notes: notes,
-                updatedAt: Date()
+                updatedAt: Date(),
+                categories: categories
             )
         }
     }

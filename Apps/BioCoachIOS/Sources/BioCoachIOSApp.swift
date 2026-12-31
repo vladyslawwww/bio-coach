@@ -27,17 +27,21 @@ struct BioCoachIOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MainTabsView(
-                scenario: healthDelegate.scenario,
-                health: healthDelegate.health,
-                measurements: healthDelegate.measurements,
-                refreshAppleHealth: { await healthDelegate.refreshAppleHealth() },
-                updateHealthObservation: { await healthDelegate.updateHealthObservation(enabled: $0) }
-            )
-            .task {
-                if healthDelegate.scenario == nil {
-                    watchReceiver.activate()
-                }
+            tabs
+        }
+    }
+
+    private var tabs: some View {
+        MainTabsView(
+            scenario: healthDelegate.scenario,
+            health: healthDelegate.health,
+            measurements: healthDelegate.measurements,
+            refreshAppleHealth: { await healthDelegate.refreshAppleHealth() },
+            updateHealthObservation: { await healthDelegate.updateHealthObservation(enabled: $0) }
+        )
+        .task {
+            if healthDelegate.scenario == nil {
+                watchReceiver.activate()
             }
         }
     }

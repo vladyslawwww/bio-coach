@@ -32,28 +32,46 @@ extension BioCoachAppToolExecutor {
         }
     }
 
-    func toolSaveTrainingPreferences(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
+    func toolSaveTrainingPreferences(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        let args = call.arguments
         let previous = await loadTrainingStyleSafe()
+        let category = args["category"]?.stringValue
+            .flatMap(TrainingStylePreferences.Category.init(rawValue:))
+        if args["category"] != nil, category == nil {
+            return errorOutcome(
+                tool: "save_training_preferences",
+                message: "Choose an advertised training category."
+            )
+        }
+        let current = previous.prescription(for: category)
+        let updatedPreset = TrainingStylePreferences.Prescription(
+            rir: args["preferred_rir"]?.intValue ?? current.rir,
+            minReps: args["rep_range_min"]?.intValue ?? current.minReps,
+            maxReps: args["rep_range_max"]?.intValue ?? current.maxReps,
+            restSeconds: args["default_rest_seconds"]?.intValue ?? current.restSeconds
+        )
+        var categories = previous.categories ?? [:]
+        if let category {
+            categories[category] = updatedPreset
+        }
+        let global = category == nil ? updatedPreset : previous.prescription(for: nil)
         let updated = TrainingStylePreferences(
-            preferredRIR: args["preferred_rir"]?.intValue ?? previous.preferredRIR,
-            repRangeMin: args["rep_range_min"]?.intValue ?? previous.repRangeMin,
-            repRangeMax: args["rep_range_max"]?.intValue ?? previous.repRangeMax,
-            defaultRestSeconds: args["default_rest_seconds"]?.intValue ?? previous.defaultRestSeconds,
+            preferredRIR: global.rir,
+            repRangeMin: global.minReps,
+            repRangeMax: global.maxReps,
+            defaultRestSeconds: global.restSeconds,
             notes: args["notes"]?.stringValue ?? previous.notes,
-            updatedAt: Date()
+            updatedAt: health.now(),
+            categories: categories
         )
         do {
             try await styleRepository.save(updated)
             fitNotes.applyTrainingStyle(updated)
-            let undo = encodeUndoPayload(prefix: "restore_style", value: previous)
-            return BYOKToolExecutionOutcome(
-                output: .object(["ok": .bool(true), "summary": .string(updated.summaryText)]),
-                actionRecord: CoachToolActionRecord(
-                    toolName: "save_training_preferences",
-                    title: "Saved training style",
-                    detail: updated.summaryText,
-                    isMutation: true,
-                    undoPayload: undo
+            return settingChange(
+                call,
+                title: "Saved training style",
+                undo: encodeUndoPayload(
+                    prefix: "restore_style", value: GuardedUndo(expected: updated, previous: previous)
                 )
             )
         } catch {

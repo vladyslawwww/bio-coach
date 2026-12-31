@@ -14,7 +14,8 @@ extension CoachHarnessStore {
                 role: .assistant,
                 text: run.draft.isEmpty ? "This reply was interrupted." : run.draft,
                 toolActions: actions,
-                createdAt: Date()
+                createdAt: Date(),
+                reasoningSummary: run.reasoningSummary
             )
             let (applied, unapplied) = splitSteering(for: thread)
             let history = applied.reduce(thread) { $0.appending($1) }
@@ -34,6 +35,7 @@ extension CoachHarnessStore {
         else { return }
         beginRun(threadID: thread.id, executor: executor)
         draftResponse = run.draft
+        reasoningSummary = run.reasoningSummary ?? ""
         defer { endRun() }
         guard let apiKey = await readStoredKey(for: route) else {
             errorMessage = "Add your \(route.displayName) API key to resume this turn."
@@ -57,7 +59,8 @@ extension CoachHarnessStore {
             attachments: user.attachments,
             now: user.createdAt,
             availableGeminiModels: geminiModels,
-            checkpoint: run.checkpoint
+            checkpoint: run.checkpoint,
+            readOnly: run.readOnly ?? true
         )
         await executeResumableTurn(request, executor: executor)
     }

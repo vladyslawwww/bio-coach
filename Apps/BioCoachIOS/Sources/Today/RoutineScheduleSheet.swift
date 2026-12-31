@@ -4,6 +4,7 @@ import SwiftUI
 /// Compact offline sheet to edit Morning/Daytime/Evening routine windows, item cadences, and pillar goals.
 struct RoutineScheduleSheet: View {
     @Bindable var dailyRoutine: DailyRoutineStore
+    @AppStorage(RoutineNotificationScheduler.enabledKey) private var notificationsEnabled = false
     @Environment(\.dismiss) private var dismiss
 
     @State private var morningHour: Int = 5
@@ -31,6 +32,7 @@ struct RoutineScheduleSheet: View {
                 cadenceSection
                 itemsSection
                 pillarGoalsSection
+                remindersSection
                 resetSection
             }
             .navigationTitle("Daily Routine")
@@ -119,6 +121,21 @@ struct RoutineScheduleSheet: View {
                 step: 5
             )
             Stepper("Weekly workouts: \(weeklyWorkoutTarget)", value: $weeklyWorkoutTarget, in: 1 ... 7)
+        }
+    }
+
+    private var remindersSection: some View {
+        Section("Reminders") {
+            Toggle("Routine & measurement reminders", isOn: Binding(
+                get: { notificationsEnabled },
+                set: { enabled in
+                    Task {
+                        if await RoutineNotificationScheduler.setEnabled(enabled) == false {
+                            errorNotice = "Allow BioCoach notifications in iOS Settings."
+                        }
+                    }
+                }
+            ))
         }
     }
 

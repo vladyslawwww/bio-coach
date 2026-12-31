@@ -7,6 +7,7 @@ struct BioCoachWidgetBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         RestTimerWidget()
+        RoutineActivityWidget()
     }
 }
 

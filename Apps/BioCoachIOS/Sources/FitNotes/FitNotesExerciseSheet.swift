@@ -19,6 +19,7 @@ struct FitNotesExerciseSheet: View {
     let initialLoadKg: Double?
     let initialReps: Int?
     let initialRestSeconds: Int?
+    var equipment: FitNotesExerciseSelection?
     @ObservedObject var fitNotes: FitNotesWorkoutStore
     @ObservedObject var trainingStore: TrainingSessionStore
     let onWorkoutSaved: () -> Void
@@ -30,6 +31,11 @@ struct FitNotesExerciseSheet: View {
     @State var reps: Int = 10
     @State var rir: Int = 2
     @State var isWarmup = false
+    @State var category: TrainingExerciseCategory?
+    @State var gymID: String?
+    @State var machineID: String?
+    @State var machineSettings: [MachineSettingDraft] = []
+    @State var showEquipmentDetails = false
     @State var note = ""
     @State var restSeconds: Int = 90
     @State var editingEntry: FitNotesLoggedEntry?
@@ -38,6 +44,9 @@ struct FitNotesExerciseSheet: View {
     @State var didSeedInputs = false
 
     var loadStepKg: Double {
+        if let step = selectedMachine?.loadIncrementKg, step > 0 {
+            return step
+        }
         let step = ExerciseCatalog.match(name: exerciseName)?.equipment.defaultLoadStepKg ?? 2.5
         return step > 0 ? step : 2.5
     }

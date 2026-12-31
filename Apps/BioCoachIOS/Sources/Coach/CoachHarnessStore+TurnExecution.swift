@@ -4,6 +4,9 @@ import Foundation
 
 extension CoachHarnessStore {
     func executeTurn(_ request: TurnRequest, executor: BioCoachAppToolExecutor) async {
+        let previousAccess = executor.reviewOnly
+        executor.reviewOnly = request.readOnly
+        defer { executor.reviewOnly = previousAccess }
         do {
             let input = try await turnInput(for: request)
             let reply = try await agent.runTurn(
@@ -43,8 +46,10 @@ extension CoachHarnessStore {
     }
 
     private func turnInput(for request: TurnRequest) async throws -> BYOKHarnessTurnInput {
-        let latestMemories = try await memoryRepo.loadMemories()
-        let latestStyle = try await styleRepo.load() ?? .standard
+        async let savedMemories = memoryRepo.loadMemories()
+        async let savedStyle = styleRepo.load()
+        let latestMemories = try await savedMemories
+        let latestStyle = try await savedStyle ?? .standard
         memories = latestMemories
         trainingStyle = latestStyle
         return BYOKHarnessTurnInput(

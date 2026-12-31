@@ -8,6 +8,8 @@ struct SupplementStackSheet: View {
 
     @State var showAddForm = false
     @State var newName = ""
+    @State var newBrand = ""
+    @State var newIngredients = ""
     @State var newAmount = "5"
     @State var newUnit = "g"
     @State var newSlot: SupplementTimingSlot = .morning
@@ -75,34 +77,6 @@ struct SupplementStackSheet: View {
                         .buttonStyle(.borderedProminent)
                         .tint(BioColor.consistency)
                 }
-            }
-        }
-    }
-
-    private func supplementRow(item: SupplementSchedule, taken: Bool) -> some View {
-        HStack(spacing: BioSpacing.sm) {
-            Button { Task { await toggleSupplement(item: item, currentlyTaken: taken) } } label: {
-                Image(systemName: taken ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(taken ? BioColor.longevity : .secondary)
-            }
-            .buttonStyle(.plain)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
-                    .font(.subheadline.weight(.semibold))
-                    .strikethrough(taken, color: .secondary)
-                Text("\(item.amount) \(item.unit)\(item.notes.map { " · \($0)" } ?? "")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .swipeActions(edge: .trailing) {
-            Button(role: .destructive) {
-                Task { _ = await wellness.deleteSupplementStackItem(id: item.id) }
-            } label: {
-                Label("Remove", systemImage: "trash")
             }
         }
     }

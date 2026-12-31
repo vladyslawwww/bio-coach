@@ -15,8 +15,10 @@ struct TodayView: View {
     let onOpenTrain: () -> Void
     let onOpenAnalytics: (AnalyticsLens) -> Void
     let onOpenMilestones: () -> Void
+    let onOpenSetup: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(RoutineNotificationScheduler.routeKey) private var reminderRoute = ""
     @State private var selectedSlot: RoutineSlot = .morning
     @State var showScheduleSheet = false
     @State var showBodySheet = false
@@ -79,11 +81,20 @@ struct TodayView: View {
             .toolbar { toolbarButtons }
             .task {
                 await dailyRoutine.refresh()
-                selectedSlot = evaluation.activeSlot
+                selectedSlot = RoutineSlot(rawValue: reminderRoute) ?? evaluation.activeSlot
+            }
+            .onChange(of: reminderRoute, initial: true) { _, route in
+                if route == "measurements" {
+                    showBodySheet = true
+                } else if route == "check-in" {
+                    showMoodSheet = true
+                } else if let slot = RoutineSlot(rawValue: route) {
+                    selectedSlot = slot
+                }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
-                    selectedSlot = evaluation.activeSlot
+                    selectedSlot = RoutineSlot(rawValue: reminderRoute) ?? evaluation.activeSlot
                 }
             }
             .onChange(of: dailyRoutine.archive.config) { _, _ in
@@ -110,6 +121,7 @@ struct TodayView: View {
             Button { onOpenAnalytics(.recovery) } label: { Image(systemName: "cube.transparent") }
                 .accessibilityLabel("Open 3D Analytics")
                 .accessibilityIdentifier(AccessibilityID.todayAnalyticsButton)
+            Button("Setup & Reassessment", systemImage: "list.bullet.clipboard", action: onOpenSetup)
             Button(action: onOpenMilestones) { Image(systemName: "trophy") }
                 .accessibilityLabel("Progress and Awards")
                 .accessibilityIdentifier(AccessibilityID.todayMilestonesButton)

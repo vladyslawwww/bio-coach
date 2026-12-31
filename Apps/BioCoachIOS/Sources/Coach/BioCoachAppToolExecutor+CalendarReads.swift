@@ -1,77 +1,99 @@
 import BioCoachAnalytics
 import BioCoachCoach
 import BioCoachDomain
+import BioCoachSync
 import Foundation
 
 extension BioCoachAppToolExecutor {
-    func readCalendarConflicts() async -> BYOKToolExecutionOutcome {
-        let now = Date()
-        let status = await calendarSource.permissionStatus()
-        let plans = await loadPlansSafe().filter { $0.endDate > now }
-        let busy = await loadCalendarBusyWindowsSafe(from: now, days: 7)
+    func readCalendarConflicts(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
+        let now = health.now()
+        let calendar = health.calendar
+        async let permission = calendarSource.permissionStatus()
+        async let savedPlans = coachCalendarPlans()
+        async let calendarWindows = coachCalendarWindows(from: now)
+        let (status, planResult, windowResult) = await (permission, savedPlans, calendarWindows)
+        let plans = planResult ?? []
+        let rawBusy = windowResult ?? []
+        let available = status == .authorized && windowResult != nil && planResult != nil
         let iso = ISO8601DateFormatter()
-
-        let conflicts = plans.compactMap { plan in
-            encodeConflict(for: plan, busy: busy, now: now, iso: iso)
+        iso.timeZone = calendar.timeZone
+        let includeAllDay = call.arguments["include_all_day"]?.boolValue == true
+        var seen: Set<BusyIntervalKey> = []
+        let busy = rawBusy.sorted { $0.startDate < $1.startDate }.filter {
+            (includeAllDay || !$0.isAllDay) && seen.insert(BusyIntervalKey(window: $0)).inserted
         }
-        let busySummary: [BYOKJSONValue] = busy.prefix(25).map { win in
-            .object([
-                "title": .string(win.title),
-                "start": .string(iso.string(from: win.startDate)),
-                "end": .string(iso.string(from: win.endDate)),
-            ])
+        let conflicts = plans.filter { $0.endDate > now }.compactMap { plan in
+            encodeConflict(for: plan, busy: rawBusy, plans: plans, now: now, iso: iso)
         }
+        let busySummary = summarizeBusyWindows(busy, using: iso)
         return BYOKToolExecutionOutcome(
             output: .object([
                 "calendar_permission": .string(status.rawValue),
+                "schedule_data_available": .bool(available),
+                "timezone": .string(calendar.timeZone.identifier),
+                "preferred_start_minute": .number(Double(CoachCalendarPreferences.trainingWindow.lowerBound)),
+                "preferred_end_minute": .number(Double(CoachCalendarPreferences.trainingWindow.upperBound)),
                 "conflicts": .array(conflicts),
                 "busy_windows": .array(busySummary),
+                "busy_windows_truncated": .bool(busy.count > busySummary.count),
+                "suggested_free_slots": .array(available ?
+                    suggestedFreeSlots(from: now, busy: rawBusy, plans: plans, iso: iso) : []),
             ]),
             actionRecord: CoachToolActionRecord(
-                toolName: "get_calendar_conflicts",
+                toolName: call.name,
                 title: "Checked calendar",
                 detail: "\(conflicts.count) conflict\(conflicts.count == 1 ? "" : "s")"
             )
         )
     }
 
-    private func encodeConflict(
-        for plan: PlannedActivityBlock,
-        busy: [CalendarBusyWindow],
-        now: Date,
-        iso: ISO8601DateFormatter
-    ) -> BYOKJSONValue? {
-        let hits = busy.filter { win in
-            let owned = plan.calendarEventId != nil && win.id == plan.calendarEventId
-            return !owned && !win.isAllDay && win.startDate < plan.endDate && win.endDate > plan.startDate
+    private func summarizeBusyWindows(
+        _ busy: [CalendarBusyWindow], using iso: ISO8601DateFormatter
+    ) -> [BYOKJSONValue] {
+        busy.prefix(60).map { win in
+            .object([
+                "title": .string(win.title),
+                "calendar_name": win.calendarName.map(BYOKJSONValue.string) ?? .null,
+                "start": .string(iso.string(from: win.startDate)),
+                "end": .string(iso.string(from: win.endDate)),
+                "is_all_day": .bool(win.isAllDay),
+            ])
         }
-        guard !hits.isEmpty else { return nil }
-        let suggestion = suggestReplacementSlot(for: plan, busy: busy, now: now)
-        return .object([
-            "plan_id": .string(plan.id.uuidString),
-            "kind": .string(plan.activityKind.rawValue),
-            "start": .string(iso.string(from: plan.startDate)),
-            "duration_minutes": .number(Double(plan.durationMinutes)),
-            "conflicting_events": .array(hits.map { .string($0.title) }),
-            "suggested_start": suggestion.map { .string(iso.string(from: $0.start)) } ?? .null,
-        ])
     }
 
-    private func suggestReplacementSlot(
-        for plan: PlannedActivityBlock,
-        busy: [CalendarBusyWindow],
-        now: Date
-    ) -> DateInterval? {
-        let searchStart = max(now.addingTimeInterval(1800), plan.startDate)
-        let searchEnd = searchStart.addingTimeInterval(36 * 3600)
-        let busyIntervals = busy
-            .filter { !$0.isAllDay && $0.id != plan.calendarEventId }
-            .map { DateInterval(start: $0.startDate, end: $0.endDate) }
-        return CalendarSlotFinder().find(
-            in: DateInterval(start: searchStart, end: searchEnd),
-            busy: busyIntervals,
-            duration: TimeInterval(plan.durationMinutes) * 60,
-            buffer: 15 * 60
-        )
+    private func coachCalendarPlans() async -> [PlannedActivityBlock]? {
+        do { return try await planRepository.fetchAll() } catch { return nil }
+    }
+
+    private func coachCalendarWindows(from start: Date) async -> [CalendarBusyWindow]? {
+        guard
+            await calendarSource.permissionStatus() == .authorized,
+            let end = health.calendar.date(byAdding: .day, value: 7, to: start)
+        else { return nil }
+        do {
+            let ids = try await Set(calendarSource.fetchCalendars().map(\.id))
+            guard !ids.isEmpty else { return [] }
+            if
+                let source = calendarSource as? EventKitCalendarDataSource,
+                UserDefaults.standard.bool(forKey: CoachCalendarPreferences.titlesKey), !reviewOnly
+            {
+                return try await source.fetchBusyWindows(
+                    calendarIds: ids, startDate: start, endDate: end, includeTitles: true
+                )
+            }
+            return try await calendarSource.fetchBusyWindows(calendarIds: ids, startDate: start, endDate: end)
+        } catch { return nil }
+    }
+
+    private struct BusyIntervalKey: Hashable {
+        let start: Date
+        let end: Date
+        let allDay: Bool
+
+        init(window: CalendarBusyWindow) {
+            start = window.startDate
+            end = window.endDate
+            allDay = window.isAllDay
+        }
     }
 }

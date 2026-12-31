@@ -8,6 +8,18 @@ public enum ReferenceAgeBand: String, CaseIterable, Sendable {
     case age60To69
     case age70Plus
 
+    public init?(ageYears: Int) {
+        switch ageYears {
+        case 20 ... 29: self = .age20To29
+        case 30 ... 39: self = .age30To39
+        case 40 ... 49: self = .age40To49
+        case 50 ... 59: self = .age50To59
+        case 60 ... 69: self = .age60To69
+        case 70 ... 125: self = .age70Plus
+        default: return nil
+        }
+    }
+
     public var displayName: String {
         switch self {
         case .age20To29: "20-29"

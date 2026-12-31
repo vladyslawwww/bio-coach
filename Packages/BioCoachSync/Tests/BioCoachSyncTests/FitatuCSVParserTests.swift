@@ -41,7 +41,8 @@ struct FitatuCSVParserTests {
             fatGrams: 68,
             targetCaloriesKcal: 2400,
             targetProteinGrams: 160,
-            source: .fitatuImport
+            source: .fitatuImport,
+            hasImportedTargets: false
         ))
         #expect(day10.rowCount == 1)
 

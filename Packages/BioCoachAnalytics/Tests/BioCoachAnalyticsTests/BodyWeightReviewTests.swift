@@ -26,7 +26,10 @@ struct BodyWeightReviewTests {
         #expect(full.estimatedExpenditureKcal == 2300)
         #expect(full.weeks.last?.averageCarbohydratesGrams == nil)
         #expect(full.weeks.last?.averageProteinGrams == 110)
-        #expect(full.estimatedExpenditureKcal != nil)
+        let estimate = try #require(full.expenditure)
+        #expect(estimate.approximate95PercentIntervalKcal == 2300 ... 2300)
+        #expect(estimate.intakeDays == 28)
+        #expect(estimate.weighInDays == 28)
         let atWindowStart = try #require(calendar.date(byAdding: .day, value: -28, to: Self.reference))
         let outsideBeforeStart = try #require(calendar.date(byAdding: .day, value: -29, to: Self.reference))
         #expect(atWindowStart < Self.reference)
@@ -67,6 +70,29 @@ struct BodyWeightReviewTests {
         let report = review(checkIns, days: recent + [beforeStart], calendar: calendar)
         #expect(report.estimatedExpenditureKcal != nil)
         #expect(report.estimatedExpenditureKcal.map { $0 > 3000 } == true)
+        let result = try #require(report.expenditure)
+        #expect(result.approximate95PercentIntervalKcal.lowerBound < result.estimateKcal)
+        #expect(result.approximate95PercentIntervalKcal.upperBound > result.estimateKcal)
+    }
+
+    @Test("The current local day is excluded from intake averages and coverage")
+    func excludesOpenDay() throws {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 3600))
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: Self.reference))
+        let report = review([], days: [yesterday, Self.reference], calendar: calendar)
+        #expect(report.weeks.reduce(0) { $0 + $1.intakeDays } == 1)
+    }
+
+    @Test("A weigh-in after a long gap does not inherit the previous season's trend")
+    func weightTrendAfterGap() throws {
+        let first = try checkIn(
+            weight: 80, source: .manualEntry, date: Self.reference.addingTimeInterval(-120 * 86400)
+        )
+        let next = try checkIn(weight: 90, source: .manualEntry, date: Self.reference)
+        let trend = HistoricalAnalytics3DEngine.computeWeightTrend(readings: first.readings + next.readings)
+        let latest = try #require(trend.last?.trendWeightKg)
+        #expect(latest > 89.99 && latest <= 90)
     }
 
     private func review(

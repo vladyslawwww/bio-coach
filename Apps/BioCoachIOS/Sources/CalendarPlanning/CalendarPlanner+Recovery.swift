@@ -52,7 +52,9 @@ extension CalendarPlanner {
             customTitle: plan.customTitle,
             customCriteria: plan.customCriteria,
             customAvailabilityStartMinute: plan.customAvailabilityStartMinute,
-            customAvailabilityEndMinute: plan.customAvailabilityEndMinute
+            customAvailabilityEndMinute: plan.customAvailabilityEndMinute,
+            location: plan.location,
+            notes: plan.notes
         )
     }
 

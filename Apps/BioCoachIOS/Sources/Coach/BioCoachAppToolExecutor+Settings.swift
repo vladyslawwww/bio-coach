@@ -6,6 +6,9 @@ import Foundation
 extension BioCoachAppToolExecutor {
     func readAppSettings(_ call: BYOKToolCall) -> BYOKToolExecutionOutcome {
         var settings = appPreferenceValues()
+        settings["routine_reminders_enabled"] = .bool(UserDefaults.standard.bool(
+            forKey: RoutineNotificationScheduler.enabledKey
+        ))
         settings["apple_health_connected"] = .bool(health.sourceConnections.isConnected(.appleHealth))
         settings["fitatu_connected"] = .bool(health.sourceConnections.isConnected(.fitatu))
         settings["coach_check_in_at"] = CoachFollowUp.due.map { .string($0.ISO8601Format()) } ?? .null
@@ -13,6 +16,7 @@ extension BioCoachAppToolExecutor {
             settings["measurement_schedule"] = .object([
                 "weekdays": .array(schedule.weekdays.sorted().map { .number(Double($0)) }),
                 "minute_of_day": .number(Double(schedule.minuteOfDay)),
+                "cadence_days": schedule.cadenceDays.map { .number(Double($0)) } ?? .null,
                 "include_progress_photo": .bool(schedule.includesProgressPhoto),
             ])
         } else {
@@ -52,13 +56,6 @@ extension BioCoachAppToolExecutor {
                 previous[key] != nil && isAppPreferenceValid(key, value: value)
             })
         else { return errorOutcome(tool: call.name, message: "Provide valid app setting names and values.") }
-        if
-            let provider = call.arguments["provider"]?.stringValue,
-            provider != coachStore?.platform.rawValue,
-            await !approve("Switch the AI provider to \(provider) for future Coach messages?")
-        {
-            return errorOutcome(tool: call.name, message: "Provider change was declined. Do not retry.")
-        }
         await applyAppPreferences(call.arguments)
         let undo = previous.filter {
             call.arguments[$0.key] != nil || ($0.key == "model" && call.arguments["provider"] != nil)

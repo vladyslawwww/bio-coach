@@ -101,4 +101,11 @@ public struct BYOKTurnResponse: Equatable, Sendable {
 public protocol BYOKHarnessToolExecutorProtocol: Sendable {
     var toolDefinitions: [BYOKToolDefinition] { get }
     func execute(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome
+    func allowsParallelRead(_ call: BYOKToolCall) -> Bool
+}
+
+public extension BYOKHarnessToolExecutorProtocol {
+    func allowsParallelRead(_ call: BYOKToolCall) -> Bool {
+        false
+    }
 }

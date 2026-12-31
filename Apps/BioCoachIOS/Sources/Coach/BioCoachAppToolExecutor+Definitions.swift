@@ -7,10 +7,20 @@ enum BioCoachToolCatalog {
         appRecordsTool,
         appleHealthSeriesTool,
         clinicalRecordTool,
-    ] + appleHealthReadTools + progressPhotoTools + appSettingsTools + [nutritionSettingsTool]
-        + trainingWriteTools + healthAndMemoryWriteTools + progressTools + dailyRoutineTools + coachingTools
+        recoveryMetricTool,
+        habitReminderTool,
+        preferredCalendarWindowTool,
+        sessionMetadataTool,
+    ] +
+        appleHealthReadTools +
+        progressPhotoTools + appSettingsTools + nutritionGoalTools + [nutritionSettingsTool] +
+        trainingWriteTools +
+        healthAndMemoryWriteTools +
+        progressTools + dailyRoutineTools + coachingTools + recordCorrectionTools + conditioningTools +
+        mesocycleTools + gymTools + healthRecordTools
 
     private static let readTools: [BYOKToolDefinition] = [
+        tool("get_coach_profile", "Read the user's saved Coach Survey answers.", props: [:]),
         tool(
             "get_overview",
             "Get today's date, 5-pillar scores, workout summary, routines, health, schedule, and memories.",
@@ -62,8 +72,8 @@ enum BioCoachToolCatalog {
         ),
         tool(
             "get_calendar_conflicts",
-            "Inspect Apple Calendar busy windows for 7 days, detect conflicts, and suggest free slots.",
-            props: [:]
+            "Check 7 local days for calendar conflicts and suggest free slots from 07:00 to 21:00.",
+            props: ["include_all_day": prop("boolean", "Include all-day calendar entries in the display")]
         ),
     ]
 
@@ -71,7 +81,7 @@ enum BioCoachToolCatalog {
         tool(
             "log_set",
             "Log a set on a date (defaults to today). Returns session_id, set_id, and any PR badges.",
-            props: [
+            props: setObservationFields.merging(newSetEquipmentFields) { _, field in field }.merging([
                 "exercise": prop("string", "Exercise name"),
                 "load_kg": prop("number", "Weight in kg (0 for bodyweight)"),
                 "reps": prop("integer", "Repetitions completed"),
@@ -79,13 +89,13 @@ enum BioCoachToolCatalog {
                 "is_warmup": prop("boolean", "True if warmup set"),
                 "note": prop("string", "Optional short set note"),
                 "date": prop("string", "Optional YYYY-MM-DD date (defaults to today)"),
-            ],
+            ]) { _, requiredField in requiredField },
             required: ["exercise", "load_kg", "reps"]
         ),
         tool(
             "edit_set",
             "Edit an existing set by session_id and set_id (omitted fields stay unchanged).",
-            props: [
+            props: setObservationFields.merging([
                 "session_id": prop("string", "Workout session UUID"),
                 "set_id": prop("string", "Set UUID"),
                 "load_kg": prop("number", "Updated weight in kg"),
@@ -93,7 +103,7 @@ enum BioCoachToolCatalog {
                 "rir": prop("integer", "Optional updated RIR 0-10"),
                 "is_warmup": prop("boolean", "Optional warmup flag"),
                 "note": prop("string", "Optional updated note"),
-            ],
+            ]) { _, requiredField in requiredField },
             required: ["session_id", "set_id", "load_kg", "reps"]
         ),
         tool(
@@ -137,6 +147,10 @@ enum BioCoachToolCatalog {
                             "sets": prop("integer", "Target sets (default 3)"),
                             "reps": prop("integer", "Minimum or fixed reps (defaults to user style)"),
                             "max_reps": prop("integer", "Optional upper rep target"),
+                            "category": prop(
+                                "string",
+                                "Training category for default rep range, rest, and RIR"
+                            ),
                             "target_rir": prop("integer", "Optional reps in reserve (0–10)"),
                             "load_kg": prop("number", "Optional target load in kg"),
                             "rest_seconds": prop("integer", "Rest seconds (defaults to user style)"),
@@ -168,6 +182,10 @@ enum BioCoachToolCatalog {
             "save_training_preferences",
             "Persist durable training defaults (RIR, rep range, rest) for Coach and Train UI.",
             props: [
+                "category": prop(
+                    "string",
+                    "compound_strength, compound_hypertrophy, isolation_strength, isolation_hypertrophy"
+                ),
                 "preferred_rir": prop("integer", "Preferred working RIR 0-10 (e.g. 0 for failure)"),
                 "rep_range_min": prop("integer", "Preferred minimum reps (e.g. 4)"),
                 "rep_range_max": prop("integer", "Preferred maximum reps (e.g. 8)"),

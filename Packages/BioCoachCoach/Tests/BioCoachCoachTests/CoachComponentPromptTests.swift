@@ -11,6 +11,10 @@ struct CoachComponentPromptTests {
     private func declaredSignatures() throws -> Set<String> {
         let root = URL(fileURLWithPath: #filePath).pathComponents.dropLast(5).joined(separator: "/")
         let folder = URL(fileURLWithPath: root).appendingPathComponent("Apps/BioCoachIOS/Sources/Coach")
+        let components = try String(
+            contentsOf: folder.appendingPathComponent("CoachComponents.swift"), encoding: .utf8
+        )
+        let registered = try #require(components.firstMatch(of: /components: \[([^\]]*)\]/)).1
         var signatures: Set<String> = []
         for file in ["CoachComponents.swift", "CoachChartComponents.swift"] {
             let source = try String(contentsOf: folder.appendingPathComponent(file), encoding: .utf8)
@@ -19,6 +23,12 @@ struct CoachComponentPromptTests {
                 let props = declaration.components(separatedBy: "\n").dropFirst()
                     .prefix { $0 != "}" && !$0.contains("var body") && !$0.contains("@Environment") }
                     .compactMap(Self.prop)
+                // An unregistered type would be described to the model but never drawn.
+                let type = try #require(declaration.firstMatch(of: /struct (\w+)/)).1
+                #expect(
+                    registered.contains("\(type).self"),
+                    "\(type) is missing from CoachComponents.library"
+                )
                 signatures.insert("\(name)(\(props.joined(separator: ", ")))")
             }
         }

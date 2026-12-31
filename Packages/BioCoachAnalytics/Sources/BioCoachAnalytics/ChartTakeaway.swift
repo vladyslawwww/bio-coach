@@ -4,7 +4,10 @@ public import Foundation
 public enum ChartTakeaway {
     /// From this many readings on, averages replace single readings so one odd day cannot decide the trend.
     private static let averagingMinimum = 6
-    private static let steadyFraction = 0.01
+    /// Smaller changes than this share of the starting value do not count as a trend.
+    private static let trendFraction = 0.005
+    /// Readings spread wider than this share of their average are not called steady.
+    private static let steadySpreadFraction = 0.05
 
     /// - Parameters:
     ///   - values: Readings in time order. Non-finite readings are ignored.
@@ -23,20 +26,31 @@ public enum ChartTakeaway {
 
         let averaged = readings.count >= averagingMinimum
         let window = readings.count / 3
-        let start = averaged ? mean(readings.prefix(window)) : first
-        let end = averaged ? mean(readings.suffix(window)) : last
+        // Rounded before comparing, so the change always matches the two numbers shown.
+        let start = format.rounded(averaged ? mean(readings.prefix(window)) : first)
+        let end = format.rounded(averaged ? mean(readings.suffix(window)) : last)
         let change = end - start
-        let count = "\(readings.count) \(noun)s"
 
-        guard change != 0, abs(change) >= abs(start) * steadyFraction else {
-            return "Steady at about \(format.value(mean(readings[...]))) over \(count)."
+        guard change != 0, abs(change) >= abs(start) * trendFraction else {
+            return withoutTrend(readings, noun: noun, format: format)
         }
         let movement = "\(change.sign == .plus ? "Up" : "Down") \(format.change(abs(change)))"
         let from = format.value(start)
         let to = format.value(end)
         return averaged
             ? "\(movement): recent \(noun)s average \(to), earlier ones \(from)."
-            : "\(movement) over \(count), from \(from) to \(to)."
+            : "\(movement) over \(readings.count) \(noun)s, from \(from) to \(to)."
+    }
+
+    private static func withoutTrend(_ readings: [Double], noun: String, format: Format) -> String {
+        let average = mean(readings[...])
+        let low = readings.min() ?? average
+        let high = readings.max() ?? average
+        let count = "\(readings.count) \(noun)s"
+        guard high - low > abs(average) * steadySpreadFraction, format.value(low) != format.value(high) else {
+            return "Steady at about \(format.value(average)) over \(count)."
+        }
+        return "No clear trend over \(count), between \(format.value(low)) and \(format.value(high))."
     }
 
     /// One reading with its unit, in the same style as the sentence.
@@ -58,16 +72,26 @@ public enum ChartTakeaway {
         let digits: Int
         let locale: Locale
 
+        func rounded(_ value: Double) -> Double {
+            digits == 0 ? value.rounded() : (value * 10).rounded() / 10
+        }
+
         func value(_ value: Double) -> String {
             let isSuffix = unit.isEmpty || unit == "%" || unit.hasPrefix("/")
-            return number(value) + (isSuffix ? unit : " \(unit)")
+            return number(value) + (isSuffix ? unit : " \(name(for: value))")
         }
 
         func change(_ value: Double) -> String {
             if unit == "%" {
                 return "\(number(value)) points"
             }
-            return unit.isEmpty || unit.hasPrefix("/") ? number(value) : "\(number(value)) \(unit)"
+            let isBare = unit.isEmpty || unit.hasPrefix("/")
+            return isBare ? number(value) : "\(number(value)) \(name(for: value))"
+        }
+
+        private func name(for value: Double) -> String {
+            let isOne = abs(rounded(value)) == 1
+            return isOne && ["sets", "steps"].contains(unit) ? String(unit.dropLast()) : unit
         }
 
         private func number(_ value: Double) -> String {

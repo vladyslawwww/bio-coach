@@ -126,9 +126,10 @@ extension CoachChatView {
 
     static let maxAttachments = 3
 
-    func sendMessage(_ text: String) {
+    /// - Parameter includesPhotos: False for suggested replies, which promise to send only their own text.
+    func sendMessage(_ text: String, includesPhotos: Bool = true) {
         let payload = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let attachments = stagedAttachments
+        let attachments = includesPhotos ? stagedAttachments : []
         guard !payload.isEmpty || !attachments.isEmpty else { return }
         let threadID = store.activeThread?.id
         let sentAttachmentIDs = Set(attachments.map(\.id))

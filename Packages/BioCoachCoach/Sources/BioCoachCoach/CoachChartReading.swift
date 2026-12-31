@@ -1,5 +1,16 @@
 public import Foundation
 
+/// Bounds for numbers a model wrote. Swift Charts crashes on values far outside any real health data.
+private enum CoachChartLimit {
+    static let readings = 1000
+    static let bars = 24
+    static let magnitude = 1e9
+
+    static func allows(_ values: [Double]) -> Bool {
+        values.allSatisfy { $0.isFinite && abs($0) <= magnitude }
+    }
+}
+
 /// One dated number in a chart Coach draws.
 public struct CoachChartReading: Equatable, Sendable {
     public let date: Date
@@ -13,14 +24,18 @@ public struct CoachChartReading: Equatable, Sendable {
         values: [Double],
         calendar: Calendar = .current
     ) -> [Self]? {
-        guard !dates.isEmpty, dates.count == values.count, values.allSatisfy(\.isFinite) else { return nil }
+        guard
+            !dates.isEmpty, dates.count == values.count, dates.count <= CoachChartLimit.readings,
+            CoachChartLimit.allows(values)
+        else { return nil }
         // Noon keeps a calendar day on its own date in every daylight saving change.
         let strategy = Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day()
         var readings: [Self] = []
         for (text, value) in zip(dates, values) {
-            guard text.count == 10 else { return nil }
             do {
                 let day = try strategy.parse(text)
+                // Parsing rolls 30 February over to March, which would plot a reading on the wrong day.
+                guard strategy.format(day) == text else { return nil }
                 let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day)
                 readings.append(Self(date: noon ?? day, value: value))
             } catch {
@@ -43,8 +58,9 @@ public struct CoachChartBar: Equatable, Sendable {
     ///   not a number, because bar lengths would then mislead.
     public static func series(labels: [String], values: [Double]) -> [Self]? {
         guard
-            !labels.isEmpty, labels.count == values.count, Set(labels).count == labels.count,
-            values.allSatisfy({ $0.isFinite && $0 >= 0 }), let largest = values.max()
+            !labels.isEmpty, labels.count == values.count, labels.count <= CoachChartLimit.bars,
+            Set(labels).count == labels.count, CoachChartLimit.allows(values),
+            values.allSatisfy({ $0 >= 0 }), let largest = values.max()
         else { return nil }
         return zip(labels, values).map { label, value in
             Self(label: label, value: value, fraction: largest > 0 ? value / largest : 0)

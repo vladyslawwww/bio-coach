@@ -15,6 +15,22 @@ struct HistoricalAnalytics3DBoundaryTests {
         return cal
     }
 
+    @Test("The running training period starts today for the week range and this week for longer ones")
+    func openTrainingPeriod() throws {
+        let calendar = try Self.utcCalendar()
+        let noon = try #require(calendar.date(from: DateComponents(year: 2026, month: 5, day: 13, hour: 12)))
+        func start(_ range: AnalyticsTimeRange) -> DateComponents {
+            calendar.dateComponents(
+                [.month, .day, .hour],
+                from: HistoricalAnalytics3DEngine
+                    .openTrainingPeriodStart(range: range, referenceDate: noon, calendar: calendar)
+            )
+        }
+        #expect(start(.week) == DateComponents(month: 5, day: 13, hour: 0))
+        // 13 May 2026 is a Wednesday, and this calendar's weeks start on Sunday.
+        #expect(start(.month) == DateComponents(month: 5, day: 10, hour: 0))
+    }
+
     @Test("AC-3 A protein-only entry shows its protein bar without a zero-calorie bar")
     func proteinOnlyNutritionBars() throws {
         let calendar = try Self.utcCalendar()

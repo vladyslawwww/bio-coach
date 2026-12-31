@@ -15,6 +15,8 @@ struct BioChartDescriptor: AXChartDescriptorRepresentable {
     let horizontalTitle: String
     let verticalTitle: String
     let points: [Point]
+    /// A smoothed line drawn over the points, if the chart has one.
+    var trend: [Point] = []
     var isContinuous = true
     let formatValue: (Double) -> String
 
@@ -24,7 +26,7 @@ struct BioChartDescriptor: AXChartDescriptorRepresentable {
             summary: summary,
             xAxis: horizontalAxis,
             yAxis: verticalAxis,
-            series: [series]
+            series: allSeries
         )
     }
 
@@ -33,31 +35,39 @@ struct BioChartDescriptor: AXChartDescriptorRepresentable {
         descriptor.summary = summary
         descriptor.xAxis = horizontalAxis
         descriptor.yAxis = verticalAxis
-        descriptor.series = [series]
+        descriptor.series = allSeries
     }
 
     private var horizontalAxis: AXNumericDataAxisDescriptor {
-        let pairs = points.map { ($0.position, $0.label) }
-        let labels = Dictionary(pairs, uniquingKeysWith: { first, _ in first })
-        return AXNumericDataAxisDescriptor(
+        AXNumericDataAxisDescriptor(
             title: horizontalTitle,
             range: Self.range(of: points.map(\.position)),
             gridlinePositions: []
-        ) { labels[$0] ?? "" }
+        ) { position in
+            // VoiceOver also asks about positions between the points.
+            points.min { abs($0.position - position) < abs($1.position - position) }?.label ?? ""
+        }
     }
 
     private var verticalAxis: AXNumericDataAxisDescriptor {
         AXNumericDataAxisDescriptor(
             title: verticalTitle,
-            range: Self.range(of: points.map(\.value)),
+            range: Self.range(of: (points + trend).map(\.value)),
             gridlinePositions: [],
             valueDescriptionProvider: formatValue
         )
     }
 
-    private var series: AXDataSeriesDescriptor {
+    private var allSeries: [AXDataSeriesDescriptor] {
+        let readings = series(name: title, points: points, isContinuous: isContinuous)
+        return trend.isEmpty
+            ? [readings]
+            : [readings, series(name: "\(title), smoothed trend", points: trend, isContinuous: true)]
+    }
+
+    private func series(name: String, points: [Point], isContinuous: Bool) -> AXDataSeriesDescriptor {
         AXDataSeriesDescriptor(
-            name: title,
+            name: name,
             isContinuous: isContinuous,
             dataPoints: points.map { AXDataPoint(x: $0.position, y: $0.value, label: $0.label) }
         )

@@ -3,88 +3,48 @@ import Foundation
 /// One piece of a Coach reply: words, or a block of OpenUI source the app draws as native components.
 public enum CoachReplySegment: Equatable, Sendable {
     case prose(String)
+    /// `isComplete` is false while the block is still arriving, and when it was cut off for good. Never
+    /// draw an incomplete block: `[84.1, 8` would show a reading of 8.
     case component(source: String, isComplete: Bool)
-
-    private struct Block {
-        let source: String
-        let isComplete: Bool
-        /// Index of the first line after the block.
-        let next: Int
-    }
-
-    private static let fence = "```"
-    private static let openingFences: Set<String> = ["```openui", "```openui-lang"]
 
     /// Splits a reply into prose and component blocks, in reading order.
     ///
-    /// Prose always survives. When a block never closes, text after a blank line that is not an OpenUI
-    /// statement counts as prose.
-    /// - Parameter isStreaming: Holds back a last line that may still become an opening fence.
+    /// Models forget closing fences and write sentences inside blocks. Those sentences come back as prose
+    /// after the block, so words are never lost with it.
+    /// - Parameter isStreaming: Holds back a last line that may still become a fence or a statement.
     public static func split(_ reply: String, isStreaming: Bool = false) -> [Self] {
-        var lines = reply.components(separatedBy: "\n")
-        if isStreaming, let last = lines.last, isPartialOpening(last) {
+        var lines = reply
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .components(separatedBy: "\n")[...]
+        if isStreaming, let last = lines.last, mayBecomeOpening(last) {
             lines.removeLast()
         }
         var segments: [Self] = []
         var prose: [String] = []
-        var index = 0
-        while index < lines.count {
-            guard isOpening(lines[index]) else {
-                prose.append(lines[index])
-                index += 1
+        while let line = lines.popFirst() {
+            guard isOpening(line) else {
+                prose.append(line)
                 continue
             }
             segments.appendProse(prose)
-            prose = []
-            let block = readBlock(lines[(index + 1)...], isStreaming: isStreaming)
+            let block = CoachReplyBlock(reading: &lines, isStreaming: isStreaming)
             segments.append(.component(source: block.source, isComplete: block.isComplete))
-            index = block.next
+            prose = block.strayProse
         }
         segments.appendProse(prose)
         return segments
     }
 
-    private static func readBlock(
-        _ lines: ArraySlice<String>,
-        isStreaming: Bool
-    ) -> Block {
-        let boundary = lines.firstIndex { isClosing($0) || isOpening($0) } ?? lines.endIndex
-        let body = lines[..<boundary]
-        if boundary < lines.endIndex, isClosing(lines[boundary]) {
-            return Block(source: body.joined(separator: "\n"), isComplete: true, next: boundary + 1)
-        }
-        let end = body.indices.first { index in
-            index > body.startIndex && isBlank(body[index - 1])
-                && !isBlank(body[index]) && !isStatement(
-                    body[index],
-                    mayGrow: isStreaming && index == body.endIndex - 1
-                )
-        } ?? boundary
-        return Block(source: body[..<end].joined(separator: "\n"), isComplete: false, next: end)
+    static func isOpening(_ line: String) -> Bool {
+        line
+            .range(of: #"^\s*`{3,}\s*openui(-lang)?\s*$"#, options: [.regularExpression, .caseInsensitive]) !=
+            nil
     }
 
-    private static func isOpening(_ line: String) -> Bool {
-        openingFences.contains(line.trimmingCharacters(in: .whitespaces).lowercased())
-    }
-
-    private static func isPartialOpening(_ line: String) -> Bool {
-        let text = line.trimmingCharacters(in: .whitespaces).lowercased()
-        return !text.isEmpty && openingFences.contains { $0.hasPrefix(text) && $0 != text }
-            && !openingFences.contains(text)
-    }
-
-    private static func isClosing(_ line: String) -> Bool {
-        line.trimmingCharacters(in: .whitespaces) == fence
-    }
-
-    private static func isBlank(_ line: String) -> Bool {
-        line.allSatisfy(\.isWhitespace)
-    }
-
-    /// - Parameter mayGrow: The line is still arriving, so a lone name may yet become a statement.
-    private static func isStatement(_ line: String, mayGrow: Bool) -> Bool {
-        let pattern = mayGrow ? #"^\s*[$A-Za-z_]\w*\s*(=|$)"# : #"^\s*[$A-Za-z_]\w*\s*="#
-        return line.range(of: pattern, options: .regularExpression) != nil
+    private static func mayBecomeOpening(_ line: String) -> Bool {
+        let text = line.filter { !$0.isWhitespace }.lowercased()
+        return !text.isEmpty && !isOpening(line) && "```openui-lang".hasPrefix(text)
     }
 }
 

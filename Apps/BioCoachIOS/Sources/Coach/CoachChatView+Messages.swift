@@ -21,7 +21,7 @@ extension CoachChatView {
     /// Only the latest reply offers suggestions, because older ones no longer fit the conversation.
     private func replyAction(for message: CoachChatMessage) -> CoachReplyAction? {
         guard !store.isThinking, message.id == store.activeThread?.messages.last?.id else { return nil }
-        return CoachReplyAction(messageID: message.id) { sendMessage($0) }
+        return CoachReplyAction(messageID: message.id) { sendMessage($0, includesPhotos: false) }
     }
 
     @ViewBuilder

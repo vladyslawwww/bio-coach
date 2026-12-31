@@ -14,8 +14,10 @@ struct CoachReplyContent: View {
             case let .prose(prose):
                 Text(Self.formatted(prose)).lineSpacing(3).textSelection(.enabled)
             case let .component(source, isComplete):
-                if isStreaming, !isComplete {
-                    // Half a chart shows the wrong shape, so a block appears once it is whole.
+                // Half a chart shows wrong numbers, so a block appears only once it is whole.
+                if !isComplete, !isStreaming {
+                    CoachComponentNotice()
+                } else if !isComplete {
                     Label("Visual in progress", systemImage: "chart.xyaxis.line")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

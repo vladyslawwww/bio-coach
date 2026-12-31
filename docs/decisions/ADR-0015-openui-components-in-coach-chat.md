@@ -13,8 +13,8 @@ Coach could only answer in text. Trends, comparisons and plans are quicker to gr
 
 1. **OpenUI renders the blocks.** Coach writes prose plus a fenced `openui` block. The iOS app draws the block with SwiftUI through [OpenUI](https://github.com/thesysdev/openui) (MIT). Rendering is local and adds no network request.
 2. **A small fixed library.** `CoachComponents` holds stats, a trend chart, a bar chart, steps and suggested replies, all built from the design system. New components need the same review as any other screen.
-3. **Components cannot change data.** No tool provider or action handler is attached. A suggested reply sends its visible text as the user's message, so changes still go through Coach's tools, action log and undo.
-4. **Words come first.** Coach states the main point in prose. A broken block shows one short notice and never hides the prose. Numbers that do not line up draw no chart.
+3. **Components cannot change data.** No tool provider or action handler is attached. A suggested reply sends only its visible text as the user's message, without photos waiting in the composer, so changes still go through Coach's tools, action log and undo.
+4. **Words come first.** Coach states the main point in prose. Sentences inside a broken block are shown as prose. A block that was cut off is never drawn, because half a list shows wrong numbers. Dates and values that do not line up draw no chart. Each case shows one short notice.
 5. **Pinned dependency.** `project.yml` pins OpenUI and its build-time dependency swift-syntax to full commits. `license-dep-audit.sh` rejects unpinned or unregistered packages there. Only the iOS app imports OpenUI.
 
 ## Alternatives rejected

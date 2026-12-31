@@ -23,7 +23,7 @@ enum CoachComponentPrompt {
         "  the end or pass null. Start with `root = Stack([...])`. Components:",
     ] + signatures.map { "  \($0)" } + [
         "- Pillar is \"physique\", \"longevity\", \"strength\", \"consistency\", or \"readiness\".",
-        "- TrendChart: dates as YYYY-MM-DD, one per value. BarChart: 2 to 8 different labels, no negatives.",
+        "- TrendChart: a YYYY-MM-DD date per value, never null. BarChart: 2 to 8 labels, none below 0.",
         "- Replies: 1 to 3 short messages the user might send next, best first. A tap sends that exact text.",
         "- Components never change data. Use tools for changes.",
         "Example:",

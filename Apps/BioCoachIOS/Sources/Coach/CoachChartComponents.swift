@@ -30,14 +30,22 @@ private struct CoachTrendPlot: View {
     let unit: String
     let readings: [CoachChartReading]
     let accent: Color
-    @State private var selectedDate: Date?
+    @State private var selected: CoachChartReading?
 
     var body: some View {
         VStack(alignment: .leading, spacing: BioSpacing.xs) {
             Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            if let caption = selected.map(describe) ?? takeaway {
-                Text(caption).font(.subheadline).foregroundStyle(.secondary)
-            }
+            // The takeaway keeps its space while a reading is selected, so the chart does not jump.
+            Text(takeaway ?? " ")
+                .opacity(selected == nil ? 1 : 0)
+                .accessibilityHidden(selected != nil)
+                .overlay(alignment: .topLeading) {
+                    if let selected {
+                        Text(describe(selected))
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
             Chart {
                 if let selected {
                     RuleMark(x: .value("Selected date", selected.date)).foregroundStyle(.secondary)
@@ -62,7 +70,13 @@ private struct CoachTrendPlot: View {
                     )
                 }
             }
-            .chartXSelection(value: $selectedDate)
+            // A tap, because holding down opens the message menu around the chart.
+            .chartGesture { chart in
+                SpatialTapGesture().onEnded { tap in
+                    let reading = chart.value(atX: tap.location.x, as: Date.self).flatMap(nearest)
+                    selected = reading == selected ? nil : reading
+                }
+            }
             .frame(height: 180)
             .accessibilityChartDescriptor(chartDescriptor)
         }
@@ -77,11 +91,8 @@ private struct CoachTrendPlot: View {
         readings.count > 1 ? [readings.first, readings.last].compactMap { $0?.date } : readings.map(\.date)
     }
 
-    private var selected: CoachChartReading? {
-        guard let selectedDate else { return nil }
-        return readings.min {
-            abs($0.date.timeIntervalSince(selectedDate)) < abs($1.date.timeIntervalSince(selectedDate))
-        }
+    private func nearest(to date: Date) -> CoachChartReading? {
+        readings.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
     }
 
     private func describe(_ reading: CoachChartReading) -> String {

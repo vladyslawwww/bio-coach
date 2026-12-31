@@ -1,5 +1,5 @@
 public import BioCoachDomain
-import Foundation
+public import Foundation
 
 extension HistoricalAnalytics3DEngine {
     static func buildTrainingReport(
@@ -106,6 +106,15 @@ extension HistoricalAnalytics3DEngine {
                 workingSetCount: sets.count
             )
         }
+    }
+
+    /// When the training period that is still running began. Its totals are not final yet.
+    public static func openTrainingPeriodStart(
+        range: AnalyticsTimeRange,
+        referenceDate: Date,
+        calendar: Calendar
+    ) -> Date {
+        bucketStart(for: referenceDate, daily: range == .week, calendar: calendar)
     }
 
     private static func bucketStart(for date: Date, daily: Bool, calendar: Calendar) -> Date {

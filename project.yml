@@ -32,7 +32,6 @@ targets:
       - path: Apps/BioCoachIOS/Sources
       - path: Apps/BioCoachIOS/Resources
       - path: Vendor/CTinyASR-LICENSE.txt
-        buildPhase: resources
       - path: Apps/BioCoachIOS/RestTimerShared
       - path: Apps/BioCoachIOS/WidgetShared
     settings:

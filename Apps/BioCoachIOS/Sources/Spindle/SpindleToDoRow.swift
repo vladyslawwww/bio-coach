@@ -22,7 +22,7 @@ struct SpindleToDoRow: View {
             Button("Skip") { actions.skip(item) }
                 .font(.subheadline)
                 .foregroundStyle(BioColor.inkMuted)
-                .frame(minWidth: 44, minHeight: 44)
+                .buttonStyle(BioTextButtonStyle())
                 .accessibilityLabel("Skip \(item.item.title) today")
             Button { actions.markDone(item) } label: {
                 Image(systemName: "circle").font(.title2).frame(width: 44, height: 44)

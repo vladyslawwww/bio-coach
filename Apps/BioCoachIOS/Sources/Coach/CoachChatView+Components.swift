@@ -34,9 +34,8 @@ extension CoachChatView {
                     Task { await store.undo(action: action, in: message, executor: executor) }
                 }
                 .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
                 .foregroundStyle(BioColor.ink)
-                .buttonStyle(.borderless)
+                .buttonStyle(BioTextButtonStyle())
             }
         }
         .padding(.horizontal, 10)

@@ -31,7 +31,16 @@ extension AppRootView {
             .onChange(of: reminderRoute, initial: true) { _, route in
                 openReminder(route)
             }
-            .onOpenURL(perform: openWidgetRoute)
+            .onOpenURL { url in
+                if let link = TodayWidgetLink(url: url) {
+                    follow(AppLinkDestination(link))
+                }
+            }
+            .onChange(of: isEntering) { _, isEntering in
+                if !isEntering, let waitingLink {
+                    follow(waitingLink)
+                }
+            }
             .task(id: notice) { await expireNotice() }
             .onChange(of: dailyRoutine.archive) { _, _ in publishWidgetSnapshot() }
             .onChange(of: wellness.snapshot) { _, _ in publishWidgetSnapshot() }
@@ -97,31 +106,5 @@ extension AppRootView {
             return
         }
         self.notice = nil
-    }
-
-    private func openWidgetRoute(_ url: URL) {
-        guard let route = TodayWidgetLink(url: url) else { return }
-        sheet = nil
-        switch route {
-        case .training:
-            openTraining()
-        case .checkIn:
-            path = []
-            sheet = .checkIn
-        case .today:
-            path = []
-        }
-    }
-
-    /// Reminders name either a sheet to open or a part of the day, which shows the list of what is left.
-    private func openReminder(_ route: String) {
-        guard !route.isEmpty else { return }
-        path = []
-        switch route {
-        case "measurements": sheet = .body
-        case "check-in": sheet = .checkIn
-        default: showsList = true
-        }
-        reminderRoute = ""
     }
 }

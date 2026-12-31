@@ -55,8 +55,8 @@ struct SpindleToDoList: View {
                     Button("Show on Lock Screen") {
                         Task { await RoutineLockScreen.show(routine, slot: slot) }
                     }
+                    .buttonStyle(BioTextButtonStyle())
                     .font(.subheadline)
-                    .frame(minHeight: 44)
                 }
             }
             ForEach(due) { item in
@@ -77,8 +77,8 @@ struct SpindleToDoList: View {
                     Text(item.detailText).font(.subheadline).foregroundStyle(BioColor.inkMuted)
                     if item.status == .completedManual || item.status == .skipped {
                         Button("Put back") { actions.restore(item) }
+                            .buttonStyle(BioTextButtonStyle())
                             .font(.subheadline.weight(.semibold))
-                            .frame(minHeight: 44)
                     }
                 }
                 .frame(minHeight: 44)

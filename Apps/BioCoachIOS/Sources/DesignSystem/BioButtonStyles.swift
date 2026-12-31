@@ -37,3 +37,15 @@ struct BioSecondaryButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
+
+/// Plain words that are still a full 44 points to tap. A frame outside the button would not grow its target.
+struct BioTextButtonStyle: ButtonStyle {
+    var fillsWidth = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(minWidth: 44, maxWidth: fillsWidth ? .infinity : nil, minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}

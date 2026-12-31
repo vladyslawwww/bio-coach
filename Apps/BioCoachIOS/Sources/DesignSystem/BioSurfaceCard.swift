@@ -33,9 +33,7 @@ struct BioStatusBanner: View {
                 Button("Try again", action: retry)
                     .font(.callout.weight(.semibold))
                     .underline()
-                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .buttonStyle(.plain)
+                    .buttonStyle(BioTextButtonStyle())
                     .accessibilityIdentifier(AccessibilityID.bannerRetry)
             }
         }

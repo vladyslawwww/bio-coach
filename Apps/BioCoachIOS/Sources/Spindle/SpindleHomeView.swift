@@ -82,7 +82,7 @@ struct SpindleHomeView: View {
     }
 
     private var listToggle: some View {
-        let left = routine.items.count { !$0.status.isDoneOrSkipped }
+        let left = routine.items.count(where: \.status.isDueNow)
         return Button {
             withAnimation(BioMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion)) {
                 showsList.toggle()
@@ -144,8 +144,8 @@ struct SpindleHomeView: View {
             }
             if item.item.kind != .workoutOrMVS, isStrengthOpen {
                 Button("Start training instead") { navigator.open(.training) }
+                    .buttonStyle(BioTextButtonStyle(fillsWidth: true))
                     .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
                     .accessibilityIdentifier(AccessibilityID.dayTrainInstead)
             }
         } else if isStrengthOpen {

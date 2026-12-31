@@ -58,17 +58,18 @@ extension FitNotesTrainView {
         .scrollContentBackground(.hidden)
     }
 
-    /// Working sets done and planned for one exercise. Without a plan, whatever is logged is the plan.
-    private func sets(in group: FitNotesExerciseGroup) -> (done: Int, planned: Int) {
-        (group.workingSetCount, max(1, group.targetSets ?? group.workingSetCount))
-    }
-
     private var sessionProgress: some View {
         SpindleSetProgress(
-            done: groups.reduce(0) { $0 + sets(in: $1).done },
-            planned: groups.reduce(0) { $0 + max(sets(in: $1).done, sets(in: $1).planned) }
+            done: groups.reduce(0) { $0 + $1.workingSetCount },
+            planned: plannedSets
         )
         .padding(.vertical, BioSpacing.sm)
+    }
+
+    /// `nil` unless a routine planned at least one exercise. Unplanned exercises count as they are logged.
+    private var plannedSets: Int? {
+        guard groups.contains(where: { $0.targetSets != nil }) else { return nil }
+        return groups.reduce(0) { $0 + max($1.workingSetCount, $1.targetSets ?? 0) }
     }
 
     private var hasTopBanner: Bool {

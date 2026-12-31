@@ -53,8 +53,7 @@ extension DailyMotivationSnapshot {
         case let value? where value >= 6.5: .steady
         default: .needsFocus
         }
-        let sub = today?.hrvMilliseconds.map { String(format: "HRV %.0f ms", $0) }
-            ?? avg.map { String(format: "Usually %.1f h", $0) } ?? "Goal 7.5 h or more"
+        let sub = avg.map { String(format: "Usually %.1f h", $0) } ?? "Goal 7.5 h or more"
         return HealthMetricInsight(
             id: "sleep",
             title: "Sleep",

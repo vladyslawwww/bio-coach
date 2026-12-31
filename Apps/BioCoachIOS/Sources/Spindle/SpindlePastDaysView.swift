@@ -133,6 +133,7 @@ struct SpindlePastDaysView: View {
                 }
                 .padding(.vertical, BioSpacing.sm)
                 .accessibilityElement(children: .combine)
+                .accessibilityValue(pillar.status == .protected ? "Rest day" : pillar.status.label)
             }
         }
     }

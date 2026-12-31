@@ -22,9 +22,8 @@ extension FitNotesTrainView {
                 Spacer()
                 Button("Dismiss", systemImage: "xmark") { fitNotes.statusNotice = nil }
                     .labelStyle(.iconOnly)
-                    .frame(width: 44, height: 44)
+                    .buttonStyle(BioTextButtonStyle())
             }
-            .buttonStyle(.borderless)
             .foregroundStyle(BioColor.ink)
         }
     }

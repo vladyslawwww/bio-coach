@@ -50,6 +50,8 @@ struct FitNotesTrainView: View {
                 }
             }
             .sheet(isPresented: $showDatePicker) { datePickerSheet }
+            .onChange(of: activeExercise != nil) { _, isOpen in fitNotes.isLoggingExercise = isOpen }
+            .onDisappear { fitNotes.isLoggingExercise = false }
             .modifier(FitNotesSheetsModifier(
                 fitNotes: fitNotes,
                 trainingStore: trainingStore,

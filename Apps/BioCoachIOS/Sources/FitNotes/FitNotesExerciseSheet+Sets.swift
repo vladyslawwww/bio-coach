@@ -6,8 +6,8 @@ extension FitNotesExerciseSheet {
         todayEntries.count { !$0.loggedSet.isWarmup }
     }
 
-    private var plannedSets: Int {
-        max(workingSets, exerciseGroup?.targetSets ?? 3)
+    private var plannedSets: Int? {
+        exerciseGroup?.targetSets.map { max(workingSets, $0) }
     }
 
     var setProgress: some View {
@@ -79,7 +79,7 @@ extension FitNotesExerciseSheet {
                     Button("kg") { showPlates = true }
                         .font(SpindleType.display(.title2))
                         .underline()
-                        .frame(minWidth: 44, minHeight: 44)
+                        .buttonStyle(BioTextButtonStyle())
                         .accessibilityLabel("Plates for this weight")
                 }
             }

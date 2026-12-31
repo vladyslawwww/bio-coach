@@ -19,8 +19,8 @@ struct CoachVoiceErrorBanner: View {
                     Button("Dismiss") { voice.errorMessage = nil }
                 }
                 .font(.footnote)
-                .buttonStyle(.borderless)
-                .frame(minHeight: 44)
+                .foregroundStyle(BioColor.ink)
+                .buttonStyle(BioTextButtonStyle())
             }
             .padding(.horizontal, BioSpacing.md)
             .padding(.top, BioSpacing.xs)

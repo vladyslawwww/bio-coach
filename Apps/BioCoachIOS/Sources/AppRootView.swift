@@ -19,6 +19,8 @@ struct AppRootView: View {
     @State var sheet: SpindleSheet?
     @State var showsList = false
     @State var notice: String?
+    /// Where a widget or reminder asked to go while something was still being entered.
+    @State var waitingLink: AppLinkDestination?
     @State var chatDrafts = CoachChatDrafts()
     @State var goals: ProgressGoalStore
     @State var health: HealthStore

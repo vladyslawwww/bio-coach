@@ -9,7 +9,7 @@ extension FitNotesTrainView {
             .accessibilityLabel("Previous day")
             .accessibilityIdentifier(AccessibilityID.trainPrevDay)
             dateTitleButton
-                .frame(minHeight: 44)
+                .buttonStyle(BioTextButtonStyle())
             Button { fitNotes.shiftDay(by: 1) } label: {
                 Image(systemName: "chevron.right").frame(width: 44, height: 44)
             }

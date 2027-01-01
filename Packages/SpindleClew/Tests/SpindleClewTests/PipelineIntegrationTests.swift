@@ -72,6 +72,7 @@ struct PipelineIntegrationTests {
             healthSnapshots: stored,
             wellnessSnapshot: WellnessRoutineSnapshot(),
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: baseDate,
             calendar: calendar
         ))

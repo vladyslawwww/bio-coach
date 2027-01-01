@@ -94,6 +94,7 @@ final class SpindleSurfaces {
             healthSnapshots: health.snapshots,
             wellnessSnapshot: wellness.snapshot(),
             measurements: MeasurementCheckInRepository.local.snapshot(),
+            cardio: ConditioningSessionRepository.local.sessions(),
             referenceDate: now,
             calendar: calendar
         )

@@ -15,6 +15,7 @@ struct PillarCalendarDataIndex {
     let workingSetsByDayID: [String: Int]
     let waterMlByDayID: [String: Int]
     let waterGoalMl: Int
+    let cardioMinutesByDayID: [String: Int]
     let proteinDays: Set<Date>
     let calorieDays: Set<Date>
     let waterDays: Set<Date>
@@ -53,6 +54,7 @@ struct PillarCalendarDataIndex {
             1,
             input.wellnessSnapshot.waterRoutine.dailyGoalMillilitres
         )
+        cardioMinutesByDayID = Self.cardioMinutes(input)
         func days(where holds: (DailyHealthSnapshot) -> Bool) -> Set<Date> {
             Set(input.healthSnapshots.filter(holds).map { cal.startOfDay(for: $0.day) })
         }
@@ -82,6 +84,24 @@ struct PillarCalendarDataIndex {
     func weeklyTrainingDays(containing day: Date, minimumSets: Int) -> Int {
         guard let week = calendar.dateInterval(of: .weekOfYear, for: day) else { return 0 }
         return trainingSets.count { $0.key >= week.start && $0.key <= day && $0.value >= minimumSets }
+    }
+
+    /// Days of that week with a check-in, up to and including `day`.
+    func weeklyCheckInDays(containing day: Date) -> Int {
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: day) else { return 0 }
+        return checkInDays.count { $0 >= week.start && $0 <= day }
+    }
+
+    /// Sessions logged in Spindle come back from Apple Health too, so those copies are left out.
+    private static func cardioMinutes(_ input: HistoricalAnalytics3DEngine.Input) -> [String: Int] {
+        let logged = input.cardio.map { ($0.startedAt, $0.durationSeconds / 60) }
+        let imported = input.healthSnapshots.flatMap(\.importedActivities)
+            .filter { $0.activityKind == .conditioning && !$0.isSpindleOwned }
+            .map { ($0.startedAt, $0.durationMinutes) }
+        return (logged + imported).filter { $0.0 <= input.referenceDate }.reduce(into: [:]) {
+            let dayID = DailyHealthSnapshot.dayIdentifier(for: $1.0, calendar: input.calendar)
+            $0[dayID, default: 0] += $1.1
+        }
     }
 
     /// Whether the user has logged this at all in the four weeks up to `day`.

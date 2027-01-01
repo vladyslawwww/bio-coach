@@ -187,7 +187,7 @@ struct GoalPlanTests {
         let baseline = try GoalBaseline(input: input(snapshots: [
             snapshot(0, steps: 20000, mood: true),
             snapshot(-1, steps: 6000, sleep: 7),
-            snapshot(-4, mood: true),
+            snapshot(-4, sleep: 0, mood: true),
             snapshot(-10, mood: true),
             snapshot(-28, steps: 4000, sleep: 6),
             snapshot(-29, steps: 90000, sleep: 12),

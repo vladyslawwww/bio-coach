@@ -3,14 +3,14 @@
 # Gates nesting-weighted branching per function and the copy-paste ratio. Reports hotspots and module coupling.
 # Sums over a whole file are never gated: they only measure length, so they push agents to split one type
 # into pieces and loosen `private`. SwiftLint owns file, type and function length.
-# Writes JSON + Markdown reports to .build/reports/.
+# Writes JSON + Markdown reports to .build/reports/. `--verify` tests the scoring itself.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 cd "$REPO_ROOT"
 mkdir -p "$REPO_ROOT/.build/reports"
 
-python3 - "$REPO_ROOT" <<'PY'
+python3 - "$REPO_ROOT" "$@" <<'PY'
 from __future__ import annotations
 from collections import Counter
 import json
@@ -28,8 +28,81 @@ with open(os.path.join(repo_root, "monorepo.json"), "r", encoding="utf-8") as fh
 
 modules: dict[str, dict] = manifest["modules"]
 
-BRANCH_RE = re.compile(r"\b(if|for|while|switch|catch)\b")
-BODY_RE = re.compile(r"\b(func\s|init[?!]?\s*[(<]|subscript\s*[(<])|\bvar\s+\w+[^={]*\{")
+# Comments and string literals, so that a brace or keyword inside them counts for nothing.
+LITERAL_RE = re.compile(
+    r'//[^\n]*|/\*.*?\*/|(?P<hashes>#*)"""(?s:.*?)"""(?P=hashes)|(?P<raw>#+)".*?"(?P=raw)|"(?:\\.|[^"\\\n])*"',
+    re.DOTALL,
+)
+TYPE_RE = re.compile(r"(?<![.\w])(class|struct|enum|extension|actor|protocol)\s+(?!func\b|var\b|let\b|subscript\b)[\w`]")
+DECLARATION_RE = re.compile(r"(?<![.\w])(?:func|init|deinit|subscript|var|let)\b")
+TOKEN_RE = re.compile(r"[{}]|(?<![.\w])(?:if|for|while|switch|catch)\b(?!\s*:)")
+
+def code_bodies(source: str) -> list[dict]:
+    """Every outermost block that holds code: functions, accessors, observers, closures, `init` and `deinit`.
+
+    `cognitive` adds one per branch, and one more for each level the branch is nested in.
+    """
+    code = LITERAL_RE.sub(lambda m: re.sub(r"[^\n]", " ", m[0]), source)
+    bodies: list[dict] = []
+    body: dict | None = None
+    type_depth = depth = header_start = 0
+    for token in TOKEN_RE.finditer(code):
+        if token[0] == "{":
+            header = code[header_start : token.start()]
+            if body is not None:
+                depth += 1
+            elif TYPE_RE.search(header):
+                type_depth += 1
+            else:
+                start = max((m.start() for m in DECLARATION_RE.finditer(header)), default=0)
+                body = {
+                    "line": code.count("\n", 0, header_start + start) + 1,
+                    "name": " ".join(header[start:].split())[:80],
+                    "cognitive": 0,
+                }
+                depth = 1
+        elif token[0] == "}":
+            if body is None:
+                type_depth = max(0, type_depth - 1)
+            else:
+                depth -= 1
+                if depth == 0:
+                    bodies.append(body)
+                    body = None
+        elif body is not None:
+            body["cognitive"] += depth
+        if body is None:
+            header_start = token.end()
+    if body is not None or type_depth:
+        raise ValueError("unbalanced braces")
+    return bodies
+
+def verify() -> None:
+    """Self-test: every kind of body is scored, and text that only looks like code is not."""
+    nested = "for a in b { if a { } }"  # 1 + 2
+    cases = [
+        ("function", "struct A { func f() { %s } }", 3),
+        ("closure default in the signature", "func f(\n    now: () -> Date = { .now }\n) async {\n%s }", 3),
+        ("after a protocol", "protocol P {\n    func a()\n}\nfunc work() { %s }", 3),
+        ("observer of a value", "class A { var total = 0 { didSet { %s } } }", 5),
+        ("stored closure", "enum A { static let work: () -> Void = { %s } }", 3),
+        ("deinit", "final class A { deinit { %s } }", 3),
+        ("brace in a string", 'func f() { let close = "}"; %s }', 3),
+        ("brace in a comment", "func f() { // }\n /* } */ %s }", 3),
+        ("brace in a raw string", 'func f() { let a = #"}" "}"#; %s }', 3),
+        ("type in a function", "func f() { struct B { func g() { %s } } }", 7),
+        ("class function", "class A { class func f() { %s } }", 3),
+        ("words that are labels", "func f() { wait(for: a, while: b); x.if }%.0s", 0),
+    ]
+    for name, source, expected in cases:
+        found = max((b["cognitive"] for b in code_bodies(source % nested)), default=0)
+        if found != expected:
+            sys.exit(f"ERROR: code metrics case failed: {name} scored {found}, expected {expected}")
+    print(f"Code metrics verified ({len(cases)} cases).")
+
+if sys.argv[2:] == ["--verify"]:
+    verify()
+    sys.exit(0)
 
 def git_churn_commits(rel_path: str) -> int:
     try:
@@ -47,30 +120,17 @@ def analyze_swift_file(abs_path: str, rel_path: str) -> dict:
     with open(abs_path, "r", encoding="utf-8") as fh:
         raw_lines = fh.readlines()
 
-    code_lines: list[tuple[int, str]] = []
-    for number, line in enumerate(raw_lines, start=1):
+    code_lines: list[str] = []
+    for line in raw_lines:
         stripped = line.strip()
         if not stripped or stripped.startswith("//"):
             continue
-        code_lines.append((number, stripped))
+        code_lines.append(stripped)
 
-    # Nesting-weighted branching of each function, initializer, subscript and computed property.
-    functions: list[dict] = []
-    current: dict | None = None
-    depth = 0
-    for number, line in code_lines:
-        if current is None and BODY_RE.search(line):
-            current = {"line": number, "name": line[:80], "cognitive": 0, "depth": depth, "open": False}
-        elif current is not None and current["open"] and BRANCH_RE.search(line):
-            current["cognitive"] += 1 + max(0, depth - current["depth"] - 1)
-        depth = max(0, depth + line.count("{") - line.count("}"))
-        if current is None:
-            continue
-        if depth > current["depth"]:
-            current["open"] = True
-        elif current["open"] or "{" in line:
-            functions.append(current)
-            current = None
+    try:
+        functions = code_bodies("".join(raw_lines))
+    except ValueError as error:
+        sys.exit(f"METRICS ERROR: {rel_path}: {error}. Fix code_bodies() so the file can be scored.")
 
     worst = max(functions, key=lambda f: f["cognitive"], default=None)
     cognitive = sum(f["cognitive"] for f in functions)
@@ -83,7 +143,7 @@ def analyze_swift_file(abs_path: str, rel_path: str) -> dict:
         "functions": functions,
         "gitChurnCommits": churn,
         "hotspotScore": round(churn * (1.0 + cognitive / 10.0), 2),
-        "normalizedLines": [line for _, line in code_lines],
+        "normalizedLines": code_lines,
     }
 
 file_metrics: list[dict] = []

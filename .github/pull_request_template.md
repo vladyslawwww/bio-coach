@@ -27,7 +27,7 @@ Repo-Friction:
 ## Proof it works (verification pyramid)
 
 - [ ] `./scripts/check.sh --changed` passed locally (same checks as CI, including security scan)
-- [ ] `./scripts/mutation-test.sh` passed (>= 80% kill score) for domain/analytics/sync/clew changes
+- [ ] `./scripts/mutation-test.sh --changed-since origin/develop` passed (>= 80% kill score) for domain/analytics/sync/clew changes
 - [ ] Every commit is atomic, unslopped, points to an issue (`Refs #N`), and signed with `Agent-Model` + `Agent-Harness`
 - [ ] Reviewer is a different model than `Agent-Model` above, or a declared fresh-context fallback (ADR-0006)
 - [ ] No `.xcodeproj` files committed

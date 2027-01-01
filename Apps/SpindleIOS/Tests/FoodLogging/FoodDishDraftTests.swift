@@ -42,6 +42,13 @@ struct FoodDishDraftTests {
         #expect(light.doubt?.contains("weigh more") == true)
     }
 
+    @Test("Asks for a name when the ingredients suggest none") func nameless() throws {
+        let nameless = try [ingredient(",", 100)]
+        #expect(draft(nameless, weight: "").dish == nil)
+        #expect(draft(nameless, weight: "").doubt == "Type a name for the dish.")
+        #expect(draft(nameless, name: "Soup", weight: "").dish?.name == "Soup")
+    }
+
     @Test("A weight is needed when something was not added in grams") func otherUnits() throws {
         let soup = try [ingredient("Pasta", 100), ingredient("Milk", 200, unit: .milliliters)]
         #expect(draft(soup, weight: "").dish == nil)

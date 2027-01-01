@@ -10,7 +10,7 @@ struct FoodFinderSection<Chosen: View>: View {
     @Binding var path: [FoodRoute]
     let purpose: FoodPurpose
     let ask: (String) -> Void
-    var addAgain: ((RecentFood) -> Void)?
+    var addAgain: ((Food, Double) -> Void)?
     /// What was picked so far, between the search field and the recent foods.
     @ViewBuilder var chosen: Chosen
 

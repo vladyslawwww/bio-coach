@@ -8,7 +8,7 @@ extension FoodSheet {
         let entry = try FoodEntry(
             food: food,
             amount: amount,
-            loggedAt: health.calendar.foodTime(on: day, now: health.now()),
+            loggedAt: health.calendar.foodTime(on: pastDay ?? health.now(), now: health.now()),
             estimateMargin: margin
         )
         switch purpose {
@@ -23,8 +23,8 @@ extension FoodSheet {
         finder.clear()
     }
 
-    func addAgain(_ recent: RecentFood) {
-        run { try await add(recent.food, amount: recent.lastAmount, margin: nil, purpose: .log) }
+    func addAgain(_ food: Food, amount: Double) {
+        run { try await add(food, amount: amount, margin: nil, purpose: .log) }
     }
 
     func replace(_ old: FoodEntry, with new: FoodEntry, purpose: FoodPurpose) async throws {

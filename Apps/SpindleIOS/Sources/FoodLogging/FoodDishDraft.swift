@@ -14,6 +14,11 @@ struct FoodDishDraft {
             .joined(separator: ", ")
     }
 
+    private var finalName: String {
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty ? suggestedName.trimmingCharacters(in: .whitespacesAndNewlines) : typed
+    }
+
     /// What went in, for a dish that keeps its weight, such as a salad. Needs everything in grams.
     var rawWeight: Double? {
         ingredients.allSatisfy { $0.unit == .grams } ? ingredients.map(\.amount).reduce(0, +) : nil
@@ -48,16 +53,18 @@ struct FoodDishDraft {
         if let doubt = Self.doubt(cookedWeight: weight, from: ingredients) {
             return doubt
         }
+        if finalName.isEmpty {
+            return "Type a name for the dish."
+        }
         return dish == nil ? "The protein, carbs and fat in it weigh more. Check the cooked weight." : nil
     }
 
     /// Nil until there is a weight that can be true.
     var dish: Food? {
         guard let weight, weight <= Self.mostGain * Self.rawWeight(of: ingredients) else { return nil }
-        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             return try Food(
-                cooking: typed.isEmpty ? suggestedName : typed,
+                cooking: finalName,
                 from: ingredients,
                 cookedWeightGrams: weight
             )

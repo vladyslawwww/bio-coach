@@ -1,7 +1,7 @@
 import Foundation
 
 /// Which printed column is the one for 100 g or 100 ml.
-struct NutritionColumns {
+struct NutritionColumns: Equatable {
     let basis: NutritionLabel.Basis
     private let index: Int
     private let count: Int
@@ -24,13 +24,20 @@ struct NutritionColumns {
         basis = columns[index].hasSuffix("l") || columns[index].hasSuffix("л") ? .milliliters : .grams
     }
 
-    /// Nil when the text has more or fewer numbers than the table has columns, or states a range.
+    private static let range = #"\d ?[-–—−~] ?\d"#
+
+    /// "<0,1 g" and "-57 kcal", but not "białko - 12 g" or "<1%".
+    private static let bound = #"(?<!\p{L})[-–—−]\d|"#
+        + #"(?:[<>≤≥]|less than|under|mniej niz|ponizej|weniger als|unter|менше(?: ніж)?) ?"#
+        + #"\d++(?:[.,]\d++)?+(?! ?%)"#
+
+    /// Nil when the text has more or fewer numbers than the table has columns, or states no exact number.
     func value(of field: NutritionLabel.Field, in printed: String) -> Double? {
         // An apostrophe groups thousands, and the ends of a range are not two columns.
         let text = printed.replacingOccurrences(
             of: #"(?<=\d)['’‘ʼ´`](?=\d{3}(?!\d))"#, with: "", options: .regularExpression
         )
-        guard !LabelText.contains(#"\d ?[-–—−~] ?\d"#, in: text) else { return nil }
+        guard !LabelText.contains("\(Self.range)|\(Self.bound)", in: text) else { return nil }
         let numbers = field == .energyKcal ? Self.energies(in: text) : Self.weights(in: text)
         return numbers.count == count ? numbers[index] : nil
     }
@@ -48,7 +55,7 @@ struct NutritionColumns {
         if !stated.isEmpty {
             return stated.map { number($0[1]) }
         }
-        let pairs = LabelText.matches(#"\#(printed) ?/ ?(\d+)(?![\p{L}\d])"#, in: text)
+        let pairs = LabelText.matches(#"\#(printed) ?/ ?(\d+(?:[.,]\d{1,2})?)(?![\p{L}\d]|[.,]\d)"#, in: text)
         if !pairs.isEmpty, LabelText.contains("k[jJ] ?/ ?kcal|кдж ?/ ?ккал", in: text) {
             return pairs.map { number($0[2]) }
         }

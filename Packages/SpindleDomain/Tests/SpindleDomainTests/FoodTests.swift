@@ -144,14 +144,63 @@ func servings() throws {
     (82.0, true), (105.0, true), (57.0, true), (110.0, false), (50.0, false), (343.0, false),
 ])
 func energyCheck(energy: Double, isConsistent: Bool) throws {
-    let facts = try FoodFacts(energyKcal: energy, proteinGrams: 10, carbsGrams: 6, fatGrams: 2)
+    let facts = try FoodFacts(
+        energyKcal: energy, proteinGrams: 10, carbsGrams: 6, fatGrams: 2, nutrients: [.fiber: 0]
+    )
     #expect(facts.hasConsistentEnergy == isConsistent)
 }
 
-@Test("Fibre counts towards expected energy")
+@Test("AC-2 unknown fibre is not read as no fibre")
 func fibreEnergy() throws {
-    let bran = try FoodFacts(
-        energyKcal: 200, proteinGrams: 10, carbsGrams: 10, fatGrams: 4, nutrients: [.fiber: 40]
-    )
-    #expect(bran.hasConsistentEnergy)
+    func check(energy: Double, _ nutrients: [Nutrient: Double]) throws -> Bool? {
+        try FoodFacts(
+            energyKcal: energy, proteinGrams: 10, carbsGrams: 10, fatGrams: 4, nutrients: nutrients
+        ).hasConsistentEnergy
+    }
+    #expect(try check(energy: 200, [.fiber: 40]) == true)
+    #expect(try check(energy: 200, [.fiber: 0]) == false)
+    #expect(try check(energy: 200, [:]) == nil)
+    #expect(try check(energy: 20, [:]) == false, "More fibre cannot explain too little energy")
+    #expect(try check(energy: 116, [:]) == true)
+}
+
+@Test("An estimated ingredient keeps its margin through cooking and portioning")
+func cookedMargin() throws {
+    let guessed = try FoodEntry(food: food("Meat"), amount: 250, loggedAt: noon, estimateMargin: 0.25)
+    let weighed = try FoodEntry(food: food("Rice"), amount: 250, loggedAt: noon)
+    let dish = try Food(cooking: "Plov", from: [guessed, weighed], cookedWeightGrams: 800)
+    #expect(dish.estimateMargin == 0.125)
+    let whole = try FoodTotals([FoodEntry(food: dish, amount: 800, loggedAt: noon)])
+    #expect(whole.energyKcal == 400)
+    #expect(whole.energyMarginKcal == 50)
+    let quarter = try FoodTotals([FoodEntry(food: dish, amount: 200, loggedAt: noon)])
+    #expect(quarter.energyMarginKcal == 12.5)
+    let plain = try Food(cooking: "Rice", from: [weighed], cookedWeightGrams: 400)
+    #expect(plain.estimateMargin == nil)
+}
+
+@Test("Guessing the food and the amount adds up, but never past everything")
+func combinedMargins() throws {
+    let guess = try Food(name: "Soup", facts: food().facts, origin: .estimate, estimateMargin: 0.3)
+    func margin(_ amountMargin: Double?) throws -> Double? {
+        try FoodEntry(food: guess, amount: 300, loggedAt: noon, estimateMargin: amountMargin).estimateMargin
+    }
+    #expect(try margin(nil) == 0.3)
+    #expect(try margin(0.25) == 0.55)
+    #expect(try margin(0.9) == 1)
+}
+
+@Test("Stored records that break the rules do not load", arguments: [
+    (#""amount":50"#, #""amount":-50"#),
+    (#""energyKcal":40"#, #""energyKcal":-40"#),
+    (#""estimateMargin":0.5"#, #""estimateMargin":2"#),
+])
+func rejectsInvalidStoredEntry(valid: String, invalid: String) throws {
+    let entry = try FoodEntry(food: food(), amount: 50, loggedAt: noon, estimateMargin: 0.5)
+    let data = try JSONEncoder().encode(entry)
+    #expect(try JSONDecoder().decode(FoodEntry.self, from: data) == entry)
+    let text = try #require(String(bytes: data, encoding: .utf8))
+    #expect(text.contains(valid))
+    let broken = Data(text.replacingOccurrences(of: valid, with: invalid).utf8)
+    #expect(throws: DomainValidationError.self) { try JSONDecoder().decode(FoodEntry.self, from: broken) }
 }

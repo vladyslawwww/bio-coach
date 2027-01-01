@@ -12,6 +12,14 @@ public struct FoodPortion: Codable, Equatable, Sendable {
         self.name = cleaned
         self.amount = amount
     }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            name: values.decode(String.self, forKey: .name),
+            amount: values.decode(Double.self, forKey: .amount)
+        )
+    }
 }
 
 /// Where a food's facts came from.
@@ -37,6 +45,8 @@ public struct Food: Identifiable, Codable, Equatable, Sendable {
     public let facts: FoodFacts
     public let portions: [FoodPortion]
     public let origin: FoodOrigin
+    /// How far off estimated facts could be, as a share of their value. `nil` when not estimated.
+    public let estimateMargin: Double?
 
     public init(
         id: UUID = UUID(),
@@ -46,8 +56,10 @@ public struct Food: Identifiable, Codable, Equatable, Sendable {
         unit: FoodUnit = .grams,
         facts: FoodFacts,
         portions: [FoodPortion] = [],
-        origin: FoodOrigin
+        origin: FoodOrigin,
+        estimateMargin: Double? = nil
     ) throws {
+        try Self.validate(margin: estimateMargin)
         let cleanedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !cleanedName.isEmpty else { throw DomainValidationError.emptyFoodName }
@@ -59,6 +71,28 @@ public struct Food: Identifiable, Codable, Equatable, Sendable {
         self.facts = facts
         self.portions = portions
         self.origin = origin
+        self.estimateMargin = estimateMargin
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            id: values.decode(UUID.self, forKey: .id),
+            name: values.decode(String.self, forKey: .name),
+            brand: values.decodeIfPresent(String.self, forKey: .brand),
+            barcodes: values.decode(Set<String>.self, forKey: .barcodes),
+            unit: values.decode(FoodUnit.self, forKey: .unit),
+            facts: values.decode(FoodFacts.self, forKey: .facts),
+            portions: values.decode([FoodPortion].self, forKey: .portions),
+            origin: values.decode(FoodOrigin.self, forKey: .origin),
+            estimateMargin: values.decodeIfPresent(Double.self, forKey: .estimateMargin)
+        )
+    }
+
+    static func validate(margin: Double?) throws {
+        if let margin, !(0 ... 1).contains(margin) {
+            throw DomainValidationError.invalidFoodAmount
+        }
     }
 
     /// A dish cooked from weighed ingredients. The cooked weight covers water lost or added.
@@ -72,11 +106,13 @@ public struct Food: Identifiable, Codable, Equatable, Sendable {
             throw DomainValidationError.invalidFoodAmount
         }
         let total = try ingredients.dropFirst().reduce(first.facts) { try $0.adding($1.facts) }
+        let uncertain = FoodTotals(ingredients).energyMarginKcal
         try self.init(
             id: id,
             name: name,
             facts: total.scaled(by: 100 / cookedWeightGrams),
-            origin: .cooked
+            origin: .cooked,
+            estimateMargin: uncertain > 0 ? min(1, uncertain / total.energyKcal) : nil
         )
     }
 }
@@ -90,7 +126,8 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
     public let unit: FoodUnit
     public let facts: FoodFacts
     public let loggedAt: Date
-    /// How far off an estimate could be, as a share of its value. `nil` when weighed or stated on a pack.
+    /// How far off the facts could be, as a share of their value, from guessing the food, the amount or
+    /// both. `nil` when weighed and stated on a pack.
     public let estimateMargin: Double?
     public let source: DataSourceKind
 
@@ -103,9 +140,7 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
         source: DataSourceKind = .manualEntry
     ) throws {
         guard amount.isFinite, amount > 0 else { throw DomainValidationError.invalidFoodAmount }
-        if let estimateMargin, !(0 ... 1).contains(estimateMargin) {
-            throw DomainValidationError.invalidFoodAmount
-        }
+        try Food.validate(margin: estimateMargin)
         self.id = id
         foodID = food.id
         foodName = food.name
@@ -113,7 +148,23 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
         unit = food.unit
         facts = try food.facts.scaled(by: amount / food.unit.basis)
         self.loggedAt = loggedAt
-        self.estimateMargin = estimateMargin
+        let margins = [food.estimateMargin, estimateMargin].compactMap(\.self)
+        self.estimateMargin = margins.isEmpty ? nil : min(1, margins.reduce(0, +))
         self.source = source
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        foodID = try values.decode(UUID.self, forKey: .foodID)
+        foodName = try values.decode(String.self, forKey: .foodName)
+        amount = try values.decode(Double.self, forKey: .amount)
+        unit = try values.decode(FoodUnit.self, forKey: .unit)
+        facts = try values.decode(FoodFacts.self, forKey: .facts)
+        loggedAt = try values.decode(Date.self, forKey: .loggedAt)
+        estimateMargin = try values.decodeIfPresent(Double.self, forKey: .estimateMargin)
+        source = try values.decode(DataSourceKind.self, forKey: .source)
+        guard amount.isFinite, amount > 0 else { throw DomainValidationError.invalidFoodAmount }
+        try Food.validate(margin: estimateMargin)
     }
 }

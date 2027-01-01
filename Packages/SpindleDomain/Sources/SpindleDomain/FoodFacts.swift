@@ -37,11 +37,26 @@ public struct FoodFacts: Codable, Equatable, Sendable {
         self.nutrients = nutrients
     }
 
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            energyKcal: values.decode(Double.self, forKey: .energyKcal),
+            proteinGrams: values.decode(Double.self, forKey: .proteinGrams),
+            carbsGrams: values.decode(Double.self, forKey: .carbsGrams),
+            fatGrams: values.decode(Double.self, forKey: .fatGrams),
+            nutrients: values.decode([Nutrient: Double].self, forKey: .nutrients)
+        )
+    }
+
     /// Whether the energy fits the protein, carbohydrates, fat and fibre. A mismatch often means a typing
-    /// mistake, though alcohol and sweeteners also cause one.
-    public var hasConsistentEnergy: Bool {
-        let expected = 4 * proteinGrams + 4 * carbsGrams + 9 * fatGrams + 2 * (nutrients[.fiber] ?? 0)
-        return abs(expected - energyKcal) <= max(25, 0.2 * max(expected, energyKcal))
+    /// mistake, though alcohol and sweeteners also cause one. `nil` when unknown fibre could explain it.
+    public var hasConsistentEnergy: Bool? {
+        let fiber = nutrients[.fiber]
+        let expected = 4 * proteinGrams + 4 * carbsGrams + 9 * fatGrams + 2 * (fiber ?? 0)
+        if abs(expected - energyKcal) <= max(25, 0.2 * max(expected, energyKcal)) {
+            return true
+        }
+        return fiber == nil && energyKcal > expected ? nil : false
     }
 
     public func scaled(by factor: Double) throws -> Self {

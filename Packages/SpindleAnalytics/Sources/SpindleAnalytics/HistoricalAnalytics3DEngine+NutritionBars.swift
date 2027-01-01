@@ -36,7 +36,7 @@ extension HistoricalAnalytics3DEngine {
                 row: (0, "Hydration"),
                 col: (colIdx, row.dayID),
                 value: ratio,
-                meta: ("\(row.effectiveHydrationMl) / \(Int(goalMl)) mL effective", "longevity")
+                meta: ("\(row.effectiveHydrationMl) / \(Int(goalMl)) mL effective", "food")
             ))
         }
         if let protein = row.proteinGrams, protein > 0 {
@@ -46,7 +46,7 @@ extension HistoricalAnalytics3DEngine {
                 row: (1, "Protein"),
                 col: (colIdx, row.dayID),
                 value: ratio,
-                meta: (String(format: "%.0f / %.0f g", protein, row.targetProteinGrams), "physique")
+                meta: (String(format: "%.0f / %.0f g", protein, row.targetProteinGrams), "food")
             ))
         }
         if let kcal = row.caloriesKcal, kcal > 0 {
@@ -56,7 +56,7 @@ extension HistoricalAnalytics3DEngine {
                 row: (2, "Calories"),
                 col: (colIdx, row.dayID),
                 value: ratio,
-                meta: ("\(kcal) / \(row.targetCaloriesKcal) kcal", "strength")
+                meta: ("\(kcal) / \(row.targetCaloriesKcal) kcal", "food")
             ))
         }
         return result
@@ -74,7 +74,7 @@ extension HistoricalAnalytics3DEngine {
                 intensity: adh,
                 headline: "Supplements · \(row.dayID)",
                 detail: "\(row.supplementsTaken) taken",
-                pillarTag: "consistency"
+                pillarTag: "food"
             ))
         }
         if row.caffeineMg > 0 {
@@ -88,7 +88,7 @@ extension HistoricalAnalytics3DEngine {
                 intensity: ratio,
                 headline: "Caffeine · \(row.dayID)",
                 detail: "\(row.caffeineMg) / \(row.caffeineLimitMg) mg",
-                pillarTag: "readiness"
+                pillarTag: "sleep"
             ))
         }
         return result

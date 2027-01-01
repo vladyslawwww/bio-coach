@@ -30,13 +30,13 @@ Labels promise the outcome: "Log 500 ml", not "Submit". Skip and "not today" are
 4. **Reward:** the affected thread and number move in place, with one haptic. The reward is information about the user, not points.
 5. **Close:** "Today is covered." An app that lets people leave is one they reopen.
 
-Variety comes from the user's data: a new personal best, a finished week, a pattern Coach noticed. It never comes from random rewards or fear of losing a streak.
+Variety comes from the user's data: a new personal best, a finished week, a pattern Clew noticed. It never comes from random rewards or fear of losing a streak.
 
 ## First run
 
 1. One screen of value and one question: what do you want help with first.
 2. Ask for Apple Health when the first health feature needs it, after saying what it unlocks.
-3. Land on the day with "Start with one thing." and one button. A Coach key is optional and offered later.
+3. Land on the day with "Start with one thing." and one button. A Clew key is optional and offered later.
 
 Useful within a minute with no permissions granted.
 

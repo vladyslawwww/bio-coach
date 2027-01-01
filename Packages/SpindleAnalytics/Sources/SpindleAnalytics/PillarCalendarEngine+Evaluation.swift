@@ -1,132 +1,106 @@
 import Foundation
 import SpindleDomain
 
+/// What fills each pillar. Every part belongs to one pillar, parts of a pillar count the same, and a part
+/// that is not tracked is left out instead of guessed.
 extension PillarCalendarEngine {
-    static func evaluatePhysique(
-        dayID: String,
-        index: PillarCalendarDataIndex,
-        thresholds: PillarGoalThresholds
-    ) -> PillarDayDetail {
-        let goal = goalLabel(for: .physique, thresholds: thresholds)
-        let nutrition = index.snapshotsByDayID[dayID]?.nutrition
-        let hasBody = index.bodyDays.contains(dayID)
-        if let nutrition, nutrition.proteinGrams.isFinite, nutrition.proteinGrams > 0 {
-            let safeTarget = nutrition.targetProteinGrams.isFinite
-                ? max(1, nutrition.targetProteinGrams)
-                : 1
-            let rawRatio = nutrition.proteinGrams / safeTarget
-            let ratio = rawRatio.isFinite ? max(0, rawRatio) : 0
-            let grams = safeRoundedInt(nutrition.proteinGrams)
-            let target = safeRoundedInt(safeTarget)
-            let status: PillarGoalStatus = ratio >= thresholds.proteinTargetRatio
-                ? .met
-                : (ratio >= 0.5 ? .partial : .open)
-            let suffix = hasBody ? ", weighed in" : ""
-            return PillarDayDetail(
-                pillar: .physique,
-                status: status,
-                goalSummary: goal,
-                actualSummary: "\(grams) of \(target) g protein\(suffix)",
-                progress: min(1, ratio / max(0.01, thresholds.proteinTargetRatio))
-            )
-        }
-        return PillarDayDetail(
-            pillar: .physique,
-            status: hasBody ? .partial : .open,
-            goalSummary: goal,
-            actualSummary: hasBody ? "Body check-in logged" : "No nutrition or weigh-in",
-            progress: hasBody ? 0.5 : 0
-        )
-    }
-
-    static func evaluateLongevity(
-        dayID: String,
-        index: PillarCalendarDataIndex,
-        thresholds: PillarGoalThresholds
-    ) -> PillarDayDetail {
-        let snap = index.snapshotsByDayID[dayID]
-        let steps = snap?.measuredSteps ?? 0
-        let rawSleep = snap?.sleep?.durationHours
-        let sleepHours = rawSleep.flatMap { $0.isFinite ? $0 : nil }
-        let goal = sleepHours == nil
-            ? "\(thresholds.dailyStepGoal.formatted()) steps"
-            : goalLabel(for: .longevity, thresholds: thresholds)
-        let stepRatio = Double(steps) / Double(max(1, thresholds.dailyStepGoal))
-        let sleepRatio = sleepHours.map { $0 / max(1, thresholds.sleepHoursGoal) } ?? 0
-        let waterRatio = index.hydrationRatio(for: dayID)
-
-        let stepsMet = stepRatio >= 1.0
-        let sleepMet = sleepRatio >= 1.0
-        let isMet = (stepsMet && (sleepHours == nil || sleepMet)) || (sleepMet && stepRatio >= 0.75)
-        let isPartial = stepRatio >= 0.5 || sleepRatio >= 0.8 || waterRatio >= thresholds.hydrationTargetRatio
-        let status: PillarGoalStatus = isMet ? .met : (isPartial ? .partial : .open)
-        let progress = sleepHours == nil
-            ? min(1, stepRatio)
-            : min(1, (min(1, stepRatio) + min(1, sleepRatio)) / 2)
-        return PillarDayDetail(
-            pillar: .longevity,
-            status: status,
-            goalSummary: goal,
-            actualSummary: longevitySummary(steps: steps, sleepHours: sleepHours, waterRatio: waterRatio),
-            progress: progress
-        )
-    }
-
-    private static func longevitySummary(steps: Int, sleepHours: Double?, waterRatio: Double) -> String {
-        var parts: [String] = []
-        if steps > 0 {
-            parts.append("\(steps.formatted()) steps")
-        }
-        if let sleepHours {
-            parts.append("\(sleepHours.formatted(.number.precision(.fractionLength(1)))) h sleep")
-        }
-        if parts.isEmpty, waterRatio > 0 {
-            parts.append("\(safeRoundedInt(waterRatio * 100, maxValue: 1000))% water")
-        }
-        return parts.isEmpty ? "No steps or sleep" : parts.joined(separator: ", ")
-    }
-
-    private static func safeRoundedInt(_ value: Double, maxValue: Int = 100_000) -> Int {
-        guard value.isFinite else { return 0 }
-        let clamped = min(max(value, 0), Double(maxValue))
-        return Int(clamped.rounded())
-    }
-
-    static func evaluateStrength(
+    static func evaluate(
+        _ pillar: PillarKind,
         day: Date,
         dayID: String,
         index: PillarCalendarDataIndex,
         thresholds: PillarGoalThresholds
     ) -> PillarDayDetail {
-        let goal = goalLabel(for: .strength, thresholds: thresholds)
-        let sets = index.workingSetsByDayID[dayID, default: 0]
-        let required = max(1, thresholds.minimumStrengthWorkingSets)
-        if sets >= required {
-            let suffix = sets == 1 ? "set" : "sets"
-            return PillarDayDetail(
-                pillar: .strength,
-                status: .met,
-                goalSummary: goal,
-                actualSummary: "\(sets) working \(suffix)",
-                progress: 1.0
-            )
+        if pillar == .strength {
+            return evaluateStrength(day: day, dayID: dayID, index: index, thresholds: thresholds)
         }
-        let weeklyCount = index.weeklyTrainingDays(containing: day)
-        if weeklyCount >= thresholds.weeklyWorkoutTarget {
-            return PillarDayDetail(
-                pillar: .strength,
-                status: .protected,
-                goalSummary: goal,
-                actualSummary: "Rest day · \(weeklyCount)/\(thresholds.weeklyWorkoutTarget) this week",
-                progress: 1.0
-            )
+        let parts = switch pillar {
+        case .food: foodParts(day: day, dayID: dayID, index: index, thresholds: thresholds)
+        case .movement: stepParts(dayID: dayID, index: index, thresholds: thresholds)
+        case .mind: checkInParts(day: day, dayID: dayID, index: index)
+        case .sleep: sleepParts(day: day, dayID: dayID, index: index, thresholds: thresholds)
+        case .strength: [PillarPart]()
         }
+        let progress = parts.isEmpty ? 0 : parts.reduce(0) { $0 + $1.progress } / Double(parts.count)
+        let isMet = !parts.isEmpty && parts.allSatisfy(\.isMet)
         return PillarDayDetail(
-            pillar: .strength,
-            status: .open,
-            goalSummary: goal,
-            actualSummary: sets > 0 ? "\(sets) / \(required) sets" : "No workout logged",
-            progress: Double(sets) / Double(required)
+            pillar: pillar,
+            status: isMet ? .met : (progress >= 0.5 ? .partial : .open),
+            goalSummary: goalLabel(for: pillar, thresholds: thresholds),
+            actualSummary: (parts.first { !$0.isMet } ?? parts.first)?.reading ?? pillar.nothingYet,
+            progress: progress,
+            parts: parts
         )
+    }
+
+    private static func stepParts(
+        dayID: String, index: PillarCalendarDataIndex, thresholds: PillarGoalThresholds
+    ) -> [PillarPart] {
+        guard let steps = index.snapshotsByDayID[dayID]?.measuredSteps else { return [] }
+        return [PillarPart(
+            title: "Steps",
+            reading: "\(steps.formatted()) steps",
+            progress: Double(steps) / Double(max(1, thresholds.dailyStepGoal))
+        )]
+    }
+
+    /// Checking in is what counts. How someone feels never raises or lowers it.
+    private static func checkInParts(
+        day: Date, dayID: String, index: PillarCalendarDataIndex
+    ) -> [PillarPart] {
+        if let mood = index.snapshotsByDayID[dayID]?.mood {
+            return [PillarPart(
+                title: "Check-in",
+                reading: "Mood \(mood.moodScore), energy \(mood.energyScore) of 5",
+                progress: 1
+            )]
+        }
+        guard index.isTracked(index.checkInDays, on: day) else { return [] }
+        return [PillarPart(title: "Check-in", reading: "No check-in", progress: 0)]
+    }
+
+    private static func sleepParts(
+        day: Date, dayID: String, index: PillarCalendarDataIndex, thresholds: PillarGoalThresholds
+    ) -> [PillarPart] {
+        guard
+            let sleep = index.snapshotsByDayID[dayID]?.sleep,
+            sleep.durationHours.isFinite, sleep.durationHours > 0
+        else { return [] }
+        var parts = [PillarPart(
+            title: "Hours",
+            reading: "\(sleep.durationHours.formatted(.number.precision(.fractionLength(1)))) h sleep",
+            progress: sleep.durationHours / max(1, thresholds.sleepHoursGoal)
+        )]
+        if let hours = index.hoursFromUsualBedtime(on: day, dayID: dayID) {
+            parts.append(PillarPart(
+                title: "Regular bedtime",
+                reading: hours < 0.25 ? "Bed at your usual time"
+                    : "Bed \(SpindleDuration.text(hours: hours)) from your usual",
+                progress: hours <= 1 ? 1 : 1 / hours
+            ))
+        }
+        return parts
+    }
+
+    static func goalLabel(for pillar: PillarKind, thresholds: PillarGoalThresholds) -> String {
+        switch pillar {
+        case .food: "Protein, calories and water near your targets"
+        case .movement: "\(thresholds.dailyStepGoal.formatted()) steps"
+        case .strength: "Strength \(thresholds.weeklyWorkoutTarget) times a week"
+        case .mind: "One check-in"
+        case .sleep: "\(thresholds.sleepHoursGoal.formatted()) h, at a regular time"
+        }
+    }
+}
+
+private extension PillarKind {
+    var nothingYet: String {
+        switch self {
+        case .food: "No food or water"
+        case .movement: "No steps"
+        case .strength: "No workout"
+        case .mind: "No check-in"
+        case .sleep: "No sleep data"
+        }
     }
 }

@@ -1,5 +1,5 @@
 import SpindleAnalytics
-import SpindleCoach
+import SpindleClew
 import SpindleDomain
 import SpindlePersistence
 import SpindleSync

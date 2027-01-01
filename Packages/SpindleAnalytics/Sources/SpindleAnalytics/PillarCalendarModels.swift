@@ -22,6 +22,28 @@ public enum PillarGoalStatus: String, Codable, Equatable, Sendable {
     }
 }
 
+/// One thing that fills a pillar, such as protein or steps.
+public struct PillarPart: Equatable, Identifiable, Sendable {
+    public let title: String
+    public let reading: String
+    /// From 0 to 1, where 1 means done.
+    public let progress: Double
+
+    public var id: String {
+        title
+    }
+
+    public var isMet: Bool {
+        progress >= 1
+    }
+
+    public init(title: String, reading: String, progress: Double) {
+        self.title = title
+        self.reading = reading
+        self.progress = progress.isFinite ? min(max(progress, 0), 1) : 0
+    }
+}
+
 /// Goal vs actual breakdown for a single pillar on a specific calendar day.
 public struct PillarDayDetail: Equatable, Identifiable, Sendable {
     public let id: String
@@ -30,13 +52,16 @@ public struct PillarDayDetail: Equatable, Identifiable, Sendable {
     public let goalSummary: String
     public let actualSummary: String
     public let progress: Double
+    /// Empty when nothing is known about this day.
+    public let parts: [PillarPart]
 
     public init(
         pillar: PillarKind,
         status: PillarGoalStatus,
         goalSummary: String,
         actualSummary: String,
-        progress: Double
+        progress: Double,
+        parts: [PillarPart] = []
     ) {
         id = pillar.rawValue
         self.pillar = pillar
@@ -44,10 +69,11 @@ public struct PillarDayDetail: Equatable, Identifiable, Sendable {
         self.goalSummary = goalSummary
         self.actualSummary = actualSummary
         self.progress = progress.isFinite ? min(max(progress, 0), 1) : 0
+        self.parts = parts
     }
 }
 
-/// Complete 5-pillar and habit summary for one calendar day.
+/// All five pillars for one calendar day.
 public struct PillarCalendarDay: Equatable, Identifiable, Sendable {
     public let id: String
     public let date: Date
@@ -75,6 +101,14 @@ public struct PillarCalendarDay: Equatable, Identifiable, Sendable {
 
     public var protectedCount: Int {
         pillars.count { $0.status == .protected }
+    }
+
+    /// How full each pillar looks on the day screen. One with nothing to go by is left out.
+    public var shownProgress: [PillarKind: Double] {
+        pillars.reduce(into: [:]) { result, detail in
+            guard !detail.parts.isEmpty else { return }
+            result[detail.pillar] = detail.status.isMetOrProtected ? 1 : detail.progress
+        }
     }
 
     public func detail(for pillar: PillarKind) -> PillarDayDetail? {

@@ -28,9 +28,12 @@
         private var onState: (@MainActor (BarcodeCaptureState) -> Void)?
         /// Changes on every start and stop, so a start that waited for permission knows it is out of date.
         private var currentStart = UUID()
+        /// One automatic restart for each start. After that the user decides.
+        private var canRecover = false
 
         public init() {
             videoLayer.videoGravity = .resizeAspectFill
+            videoLayer.session = runner.session
         }
 
         /// Asks for camera access if needed, then calls `onBarcodes` for every frame that shows a product
@@ -44,10 +47,12 @@
             let isAllowed = await AVCaptureDevice.requestAccess(for: .video)
             guard thisStart == currentStart, !Task.isCancelled else { return }
             guard isAllowed else { return onState(.denied) }
-            guard let device = runner.configure(reader: reader) else { return onState(.unavailable) }
+            let device = await runner.configure(reader: reader)
+            guard thisStart == currentStart, !Task.isCancelled else { return }
+            guard let device else { return onState(.unavailable) }
             self.onState = onState
             reader.onBarcodes = onBarcodes
-            videoLayer.session = runner.session
+            canRecover = true
             followRotation(of: device)
             observe()
             startRunning()
@@ -78,7 +83,8 @@
             on(AVCaptureSession.wasInterruptedNotification) { session, _ in session.onState?(.interrupted) }
             on(AVCaptureSession.runtimeErrorNotification) { session, error in
                 // Only a reset is worth starting again. Any other error would repeat.
-                if error == .mediaServicesWereReset {
+                if error == .mediaServicesWereReset, session.canRecover {
+                    session.canRecover = false
                     session.startRunning()
                 } else {
                     session.onState?(.unavailable)

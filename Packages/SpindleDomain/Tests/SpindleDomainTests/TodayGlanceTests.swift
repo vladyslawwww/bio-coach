@@ -45,17 +45,22 @@ struct TodayGlanceTests {
     @Test("A goal counts as met only when it is full")
     func goalsMet() {
         let day = glance(goals: [
-            .init(pillar: .physique, progress: 1, reading: ""),
-            .init(pillar: .longevity, progress: 0.99, reading: ""),
+            .init(pillar: .food, progress: 1, reading: ""),
+            .init(pillar: .movement, progress: 0.99, reading: ""),
             .init(pillar: .strength, progress: nil, reading: ""),
         ])
         #expect(day.goalsMet == 1)
+        #expect(day.goalsInUse == 2)
         #expect(!day.isCovered)
     }
 
     @Test("A day is covered when every goal is met, and never before there are goals")
     func covered() {
-        #expect(glance(goals: [.init(pillar: .physique, progress: 1, reading: "")]).isCovered)
+        #expect(glance(goals: [.init(pillar: .food, progress: 1, reading: "")]).isCovered)
+        #expect(glance(goals: [
+            .init(pillar: .food, progress: 1, reading: ""),
+            .init(pillar: .sleep, progress: nil, reading: ""),
+        ]).isCovered)
         #expect(!glance().isCovered)
     }
 

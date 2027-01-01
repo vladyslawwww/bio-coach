@@ -19,7 +19,12 @@ struct SpindleDayTests {
     }
 
     private func snapshot(
-        _ offset: Int, steps: Int = 0, sleep: Double? = nil, protein: Double? = nil, mood: Bool = false
+        _ offset: Int,
+        steps: Int = 0,
+        sleep: Double? = nil,
+        protein: Double? = nil,
+        calories: Int = 2000,
+        mood: Bool = false
     ) -> DailyHealthSnapshot {
         DailyHealthSnapshot(
             id: DailyHealthSnapshot.dayIdentifier(for: day(offset), calendar: calendar),
@@ -29,7 +34,7 @@ struct SpindleDayTests {
             sleep: sleep.map { SleepRecord(durationHours: $0, bedtimeHour24: 23) },
             nutrition: protein.map {
                 DailyNutrition(
-                    caloriesKcal: 2000,
+                    caloriesKcal: calories,
                     proteinGrams: $0,
                     carbsGrams: 200,
                     fatGrams: 60,
@@ -93,7 +98,7 @@ struct SpindleDayTests {
 
     @Test func aBandAppearsOnceItsPillarHasDataAndOpensAgainNextDay() throws {
         let day = try build(input([snapshot(-3, protein: 140)], workouts: [workout(-9)]))
-        #expect(known(day).map(\.pillar) == [.physique, .strength, .consistency])
+        #expect(known(day).map(\.pillar) == [.food, .strength])
         #expect(known(day).allSatisfy { $0.progress == 0 })
         #expect(day.headline.hasSuffix("left this morning."))
     }
@@ -105,21 +110,29 @@ struct SpindleDayTests {
 
     @Test func partialBandsNeverLookFinished() throws {
         let day = build(input([snapshot(0, steps: 7900, sleep: 6.9)]))
-        let longevity = try #require(day.bands.first { $0.pillar == .longevity })
-        #expect(longevity.progress == 0.95)
-        #expect(!longevity.isWound)
+        let sleep = try #require(day.bands.first { $0.pillar == .sleep })
+        #expect(sleep.progress == 0.95)
+        #expect(!sleep.isWound)
         #expect(!day.isCovered)
         #expect(day.listTitle(open: 7) == "Today's list, 7 left")
     }
 
     @Test func fiveWoundBandsNeedNothingElse() throws {
-        let today = snapshot(0, steps: 9000, sleep: 7.5, protein: 150, mood: true)
+        let today = snapshot(0, steps: 9000, sleep: 7.5, protein: 150, calories: 2300, mood: true)
         let day = try build(input([today], workouts: [workout(0)]))
         #expect(day.bands.count { $0.isWound } == 5)
         #expect(day.headline == "Today is covered.")
         #expect(day.isCovered)
         #expect(day.listTitle(open: 7) == "Today's list, 7 optional")
         #expect(day.listTitle(open: 0) == "Today's list")
+    }
+
+    @Test func aGoalThatWasNeverUsedDoesNotHoldUpTheDay() {
+        let day = build(input([snapshot(0, steps: 9000, mood: true)]))
+        #expect(known(day).map(\.pillar) == [.movement, .mind])
+        #expect(day.isCovered)
+        #expect(day.headline == "Today is covered.")
+        #expect(!build(input([])).isCovered)
     }
 
     @Test func aShortNightIsMeasuredAgainstYourOwnUsual() {
@@ -140,17 +153,17 @@ struct SpindleDayTests {
 
     @Test func strandLeavesTodayOutOfTheSentenceButOnTheChart() throws {
         let steps = (-6 ... -1).map { snapshot($0, steps: 8000) } + [snapshot(0, steps: 500)]
-        let strand = PillarStrand.build(.longevity, input: input(steps))
+        let strand = PillarStrand.build(.movement, input: input(steps))
         #expect(strand.samples.count == 7)
         #expect(strand.samples.last?.isPartial == true)
         let sentence = try #require(strand.takeaway)
         #expect(sentence.hasPrefix("Steady"))
-        #expect(strand.goal == 8000)
+        #expect(strand.goal == 7000)
     }
 
     @Test func strandNamesItsSourceAndWhatIsMissing() {
         let meals = (-3 ... -1).map { snapshot($0, protein: 120) }
-        let facts = PillarStrand.build(.physique, input: input(meals)).facts
+        let facts = PillarStrand.build(.food, input: input(meals)).facts
         #expect(facts.contains(.init(label: "Source", value: "Fitatu file")))
         #expect(facts.contains(.init(label: "Based on", value: "3 of the last 28 days")))
         #expect(facts.contains(.init(label: "Missing", value: "25 days, left out")))

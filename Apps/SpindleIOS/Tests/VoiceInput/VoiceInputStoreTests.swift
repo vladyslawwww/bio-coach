@@ -48,7 +48,7 @@ private final class FakeDownloader: VoicePackDownloading {
 }
 
 @MainActor
-@Suite("Coach voice input")
+@Suite("Clew voice input")
 final class VoiceInputStoreTests {
     private let suite = "voice-input-tests-\(UUID().uuidString)"
     private let recorder = FakeRecorder()
@@ -148,7 +148,7 @@ final class VoiceInputStoreTests {
         #expect(store.downloadTasks.isEmpty)
     }
 
-    @Test("Pausing Coach cancels only a download it started")
+    @Test("Pausing Clew cancels only a download it started")
     func pausedCaller() async throws {
         let store = try store()
         let pack = try #require(VoiceLanguagePack.pack(covering: "pl"))
@@ -201,7 +201,7 @@ final class VoiceInputStoreTests {
         #expect(store.errorMessage != nil)
     }
 
-    @Test("Coach and the settings screen share one download per pack")
+    @Test("Clew and the settings screen share one download per pack")
     func sharedDownload() async throws {
         let store = try store()
         let pack = try #require(VoiceLanguagePack.pack(covering: "pl"))

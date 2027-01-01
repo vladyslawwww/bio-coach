@@ -10,6 +10,6 @@ struct SpindleWidgets: WidgetBundle {
         RoutineActivityWidget()
         WaterControl()
         TrainingControl()
-        CoachControl()
+        ClewControl()
     }
 }

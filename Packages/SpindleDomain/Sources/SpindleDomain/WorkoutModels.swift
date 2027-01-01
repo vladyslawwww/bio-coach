@@ -88,7 +88,7 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         guard
             end.map({ $0 > start && $0.timeIntervalSince(start) <= 86400 }) != false,
             rpe.map({ (0 ... 10).contains($0) }) != false
-        else { throw DomainValidationError.invalidCoachHealthRecord }
+        else { throw DomainValidationError.invalidClewHealthRecord }
         return Self(
             id: id,
             startedAt: start,

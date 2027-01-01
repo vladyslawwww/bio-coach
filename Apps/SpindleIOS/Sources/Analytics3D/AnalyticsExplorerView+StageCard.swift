@@ -37,7 +37,7 @@ extension AnalyticsExplorerView {
                 Image(systemName: "sparkles").foregroundStyle(lensAccent)
                 Text(report.summaryInsight).font(.footnote).foregroundStyle(SpindlePalette.inkMuted)
             }
-            if let onAskCoach {
+            if let onAskClew {
                 Button {
                     let topic = selectedLens == .training
                         ? (selectedMuscle.map { "\($0.displayName) training" } ?? "training")
@@ -45,9 +45,9 @@ extension AnalyticsExplorerView {
                     let prompt =
                         "Analyze my \(topic) over \(selectedRange.shortLabel) and suggest adjustments."
                     dismiss()
-                    onAskCoach(prompt)
+                    onAskClew(prompt)
                 } label: {
-                    Label("Ask Coach", systemImage: "sparkles")
+                    Label("Ask Clew", systemImage: "sparkles")
                 }
                 .buttonStyle(SpindleSecondaryButtonStyle())
             }

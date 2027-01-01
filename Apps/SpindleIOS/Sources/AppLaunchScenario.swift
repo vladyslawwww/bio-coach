@@ -2,7 +2,7 @@ import Foundation
 import SpindleDomain
 import SpindleSync
 
-/// Deterministic launch scenarios for autonomous UAT across the day, training, Coach and numbers.
+/// Deterministic launch scenarios for autonomous UAT across the day, training, Clew and numbers.
 enum AppLaunchScenario: String, CaseIterable, Sendable {
     case todayEmpty
     case todayPopulated
@@ -12,12 +12,12 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case populated
     case offline
     case error
-    case coachEmpty
-    case coachPopulated
-    case coachResponding
-    case coachInterrupted
-    case coachOffline
-    case coachError
+    case clewEmpty
+    case clewPopulated
+    case clewResponding
+    case clewInterrupted
+    case clewOffline
+    case clewError
     case healthEmpty
     case healthPopulated
     case healthOffline
@@ -52,8 +52,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         switch self {
         case .todayEmpty, .todayPopulated, .todayOffline, .todayError: []
         case .empty, .populated, .offline, .error: [.training]
-        case .coachEmpty, .coachPopulated, .coachResponding, .coachInterrupted, .coachOffline,
-             .coachError: [.coach]
+        case .clewEmpty, .clewPopulated, .clewResponding, .clewInterrupted, .clewOffline,
+             .clewError: [.clew]
         case .healthEmpty, .healthPopulated, .healthOffline, .healthError: [.numbers]
         }
     }
@@ -71,9 +71,9 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var bannerMessage: String? {
         switch self {
-        case .todayOffline, .offline, .coachOffline, .healthOffline:
+        case .todayOffline, .offline, .clewOffline, .healthOffline:
             "You are offline. Logging still works."
-        case .todayError, .error, .coachError, .healthError:
+        case .todayError, .error, .clewError, .healthError:
             HealthStore.appleHealthFailed
         default:
             nil
@@ -82,8 +82,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var initialSnapshots: [DailyHealthSnapshot] {
         switch self {
-        case .todayPopulated, .populated, .healthPopulated, .coachPopulated, .coachResponding,
-             .coachInterrupted:
+        case .todayPopulated, .populated, .healthPopulated, .clewPopulated, .clewResponding,
+             .clewInterrupted:
             Self.populatedSnapshots
         default:
             []

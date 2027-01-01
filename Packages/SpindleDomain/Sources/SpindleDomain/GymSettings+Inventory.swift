@@ -1,4 +1,4 @@
-/// Gym inventory edits shared by the Train screens and Coach tools.
+/// Gym inventory edits shared by the Train screens and Clew tools.
 public extension GymSettings {
     /// Replaces the gym in place or appends a new one.
     mutating func upsertVenue(_ venue: TrainingVenueProfile) {

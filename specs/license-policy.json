@@ -24,7 +24,7 @@
   "swiftPackages": {
     "https://github.com/thesysdev/openui": {
       "license": "MIT",
-      "purpose": "Render the native components Coach writes in chat (ADR-0015)"
+      "purpose": "Render the native components Clew writes in chat (ADR-0015)"
     },
     "https://github.com/swiftlang/swift-syntax.git": {
       "license": "Apache-2.0",

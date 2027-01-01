@@ -43,7 +43,7 @@ extension WellnessRoutineStore {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return await change(
             failure: trimmed.isEmpty
-                ? "No supplement saved yet. Tell Coach what you take."
+                ? "No supplement saved yet. Tell Clew what you take."
                 : "Could not log supplement.",
             success: { "Logged \($0.scheduleName)." },
             { snapshot in

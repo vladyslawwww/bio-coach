@@ -92,12 +92,12 @@ struct PipelineIntegrationTests {
             )
             #expect(try await dataSource.requestAuthorization() == .requestCompleted)
 
-            let container1 = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let container1 = try SpindleDatabase.makeFileContainer(at: storeURL)
             let repo1 = SwiftDataHealthSnapshotRepository(modelContainer: container1)
             let manual = makeManualCheckInSnapshot(day: day)
             try await repo1.upsert(manual)
 
-            let container2 = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let container2 = try SpindleDatabase.makeFileContainer(at: storeURL)
             let repo2 = SwiftDataHealthSnapshotRepository(modelContainer: container2)
             let fetchedImported = try await dataSource.fetchSnapshots(
                 from: day.addingTimeInterval(-3600),

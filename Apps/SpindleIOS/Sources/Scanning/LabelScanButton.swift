@@ -5,13 +5,15 @@ import SwiftUI
 /// Takes a photo of a label and hands back its text. The photo is read on this device and then dropped.
 struct LabelScanButton: View {
     let title: LocalizedStringKey
-    /// Runs when reading starts, before the user can change anything.
+    /// Runs when a photo is taken or chosen, before it loads, so later edits can be told apart.
     var onStart: () -> Void = {}
     /// Returns what the user should check or do next.
     let onScan: (LabelScan) -> String
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openURL) private var openURL
     @State private var showCamera = false
+    @State private var isDenied = false
     @State private var picked: PhotosPickerItem?
     @State private var photo: Data?
     @State private var outcome: String?
@@ -22,7 +24,7 @@ struct LabelScanButton: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: SpindleSpacing.sm))
                 : AnyLayout(HStackLayout(spacing: SpindleSpacing.sm))
             actions {
-                Button(title, systemImage: "text.viewfinder") { showCamera = true }
+                Button(title, systemImage: "text.viewfinder") { Task { await openCamera() } }
                     .buttonStyle(SpindleSecondaryButtonStyle())
                 PhotosPicker("Choose a photo", selection: $picked, matching: .images)
                     .font(.subheadline)
@@ -30,6 +32,15 @@ struct LabelScanButton: View {
                     .buttonStyle(SpindleTextButtonStyle())
             }
             .disabled(isReading)
+            if isDenied {
+                Text("Spindle can't use the camera. Allow it in iOS settings, or choose a photo.")
+                    .font(.footnote)
+                    .foregroundStyle(SpindlePalette.ink)
+                if let settings = URL(string: UIApplication.openSettingsURLString) {
+                    Button("Open iOS settings") { openURL(settings) }
+                        .buttonStyle(SpindleTextButtonStyle())
+                }
+            }
             if isReading {
                 HStack {
                     ProgressView()
@@ -49,10 +60,16 @@ struct LabelScanButton: View {
             CameraCapture { data in
                 showCamera = false
                 outcome = nil
+                onStart()
                 photo = data
             }
             .ignoresSafeArea()
         }
+    }
+
+    private func openCamera() async {
+        isDenied = await !CameraAccess.request()
+        showCamera = !isDenied
     }
 
     private var isReading: Bool {
@@ -62,6 +79,8 @@ struct LabelScanButton: View {
     private func loadPicked() async {
         guard let item = picked else { return }
         outcome = nil
+        isDenied = false
+        onStart()
         let data: Data?
         do {
             data = try await item.loadTransferable(type: Data.self)
@@ -80,7 +99,6 @@ struct LabelScanButton: View {
 
     private func readPhoto() async {
         guard let taken = photo else { return }
-        onStart()
         let message: String
         do {
             let scan = try await LabelReader().read(taken)

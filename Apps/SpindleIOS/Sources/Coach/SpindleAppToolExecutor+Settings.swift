@@ -7,7 +7,7 @@ extension SpindleAppToolExecutor {
     func readAppSettings(_ call: BYOKToolCall) -> BYOKToolExecutionOutcome {
         var settings = appPreferenceValues()
         settings["routine_reminders_enabled"] = .bool(UserDefaults.standard.bool(
-            forKey: RoutineNotificationScheduler.enabledKey
+            forKey: RoutineReminderScheduler.enabledKey
         ))
         settings["apple_health_connected"] = .bool(health.sourceConnections.isConnected(.appleHealth))
         settings["fitatu_connected"] = .bool(health.sourceConnections.isConnected(.fitatu))

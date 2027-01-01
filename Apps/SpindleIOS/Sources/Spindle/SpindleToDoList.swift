@@ -9,6 +9,7 @@ struct SpindleToDoActions {
     let restore: @MainActor (EvaluatedRoutineItem) -> Void
     /// `nil` when there is nothing to undo.
     let undo: (@MainActor () -> Void)?
+    let showOnLockScreen: @MainActor (RoutineSlot) -> Void
 }
 
 /// What is left today, starting with now. Finished items fold away and can always come back.
@@ -53,7 +54,7 @@ struct SpindleToDoList: View {
                 Spacer()
                 if slot == routine.activeSlot, RoutineLockScreen.isAvailable(for: slot) {
                     Button("Show on Lock Screen") {
-                        Task { await RoutineLockScreen.show(routine, slot: slot) }
+                        actions.showOnLockScreen(slot)
                     }
                     .buttonStyle(SpindleTextButtonStyle())
                     .font(.subheadline)

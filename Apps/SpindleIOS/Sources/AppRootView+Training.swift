@@ -42,41 +42,14 @@ extension AppRootView {
         await dailyRoutine.refresh()
         hasLoadedRoutine = true
         routineIsCurrent = true
-        publishWidgetSnapshot()
+        publishGlance()
     }
 
-    /// Picks up steps finished from a widget or Live Activity before anything is synced back to them.
+    /// Picks up what was finished outside the app before anything is synced back.
     func refreshRoutine() async {
         guard hasLoadedRoutine else { return }
         await dailyRoutine.refresh()
         await wellness.refresh()
         routineIsCurrent = true
-    }
-
-    func publishWidgetSnapshot() {
-        let now = health.now()
-        let hasWorkout = trainingStore.state.history.contains {
-            Calendar.current.isDate($0.startedAt, inSameDayAs: now)
-        }
-        var snapshot = TodayWidgetSnapshot(
-            date: now,
-            calendar: .current,
-            hasCheckIn: health.todaySnapshot?.mood != nil,
-            hasWorkout: hasWorkout
-        )
-        let input = analyticsInput
-        let routine = routineEvaluation
-        let pillars = PillarCalendarEngine.range(
-            from: now, to: now, input: input, thresholds: dailyRoutine.archive.config.pillarThresholds
-        ).first?.pillars.map(\.status.isMetOrProtected) ?? []
-        snapshot.summary = .init(
-            steps: routine.dueItems(for: routine.activeSlot).map {
-                .init(id: $0.id, title: $0.item.kind.defaultTitle)
-            },
-            pillarStatuses: pillars,
-            streakWeeks: ProgressMilestones(input: input).tracks.first { $0.id == "training" }?
-                .streak(workoutDaysPerWeek: goals.current.workoutDaysPerWeek ?? 4).current ?? 0
-        )
-        TodayWidgetSync.publish(snapshot)
     }
 }

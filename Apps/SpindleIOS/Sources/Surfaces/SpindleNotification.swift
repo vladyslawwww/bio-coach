@@ -1,0 +1,91 @@
+import Foundation
+import SpindleDomain
+import UserNotifications
+
+/// One way to build notifications, so each opens the right screen and can be put off for an hour.
+enum SpindleNotification {
+    static let linkKey = "link"
+    static let stepKey = "step"
+    static let finishAction = "spindle.finish"
+    static let laterAction = "spindle.later"
+    static let plainCategory = "spindle.reminder"
+
+    static func content(
+        title: String, body: String, link: SpindleLink, about step: TodayGlance.Step? = nil
+    ) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.userInfo = [linkKey: link.rawValue]
+        content.categoryIdentifier = plainCategory
+        if let step {
+            content.userInfo[stepKey] = step.id
+            if step.finishesWithTap {
+                content.categoryIdentifier = category(for: step)
+            }
+        }
+        return content
+    }
+
+    /// Button titles belong to a category, so each step that can be finished needs its own.
+    static func registerCategories(finishing steps: [TodayGlance.Step] = []) async {
+        let later = UNNotificationAction(identifier: laterAction, title: "In 1 hour")
+        let finishing = steps.filter(\.finishesWithTap).map { step in
+            let title = step.kind == .hydrationTarget ? "Log one bottle" : "\(step.title) done"
+            return UNNotificationCategory(
+                identifier: category(for: step),
+                actions: [
+                    // Saved data is encrypted while the iPhone is locked.
+                    UNNotificationAction(
+                        identifier: finishAction, title: title, options: .authenticationRequired
+                    ),
+                    later,
+                ],
+                intentIdentifiers: []
+            )
+        }
+        let plain = UNNotificationCategory(
+            identifier: plainCategory, actions: [later], intentIdentifiers: []
+        )
+        let new = Set(finishing + [plain])
+        let ids = new.map(\.identifier)
+        let center = UNUserNotificationCenter.current()
+        // Delivered notifications keep their buttons only while their category exists.
+        let old = await center.notificationCategories().filter { !ids.contains($0.identifier) }
+        center.setNotificationCategories(old.union(new))
+    }
+
+    static func laterID(_ id: String) -> String {
+        id.hasSuffix(".later") ? id : id + ".later"
+    }
+
+    /// Asks again in an hour. After midnight it can only open the list, because its day is over.
+    static func putOff(
+        _ request: UNNotificationRequest, at now: Date = .now, calendar: Calendar = .current
+    ) async throws {
+        let content = UNMutableNotificationContent()
+        content.title = request.content.title
+        content.body = request.content.body
+        content.sound = .default
+        content.userInfo = request.content.userInfo
+        content.categoryIdentifier = calendar.isDate(now + 3600, inSameDayAs: now)
+            ? request.content.categoryIdentifier : plainCategory
+        try await UNUserNotificationCenter.current().add(UNNotificationRequest(
+            identifier: laterID(request.identifier),
+            content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false)
+        ))
+    }
+
+    static var isAllowed: Bool {
+        get async {
+            let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            return [.authorized, .provisional, .ephemeral].contains(status)
+        }
+    }
+
+    private static func category(for step: TodayGlance.Step) -> String {
+        "\(plainCategory).\(step.id)"
+    }
+}

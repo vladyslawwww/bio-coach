@@ -21,7 +21,7 @@ struct CoachHabitReminder: Codable, Equatable, Identifiable {
             else { return nil }
             return Self(
                 id: id,
-                title: request.content.body,
+                title: request.content.title,
                 hour: hour,
                 minute: minute,
                 weekday: trigger.dateComponents.weekday
@@ -30,18 +30,13 @@ struct CoachHabitReminder: Codable, Equatable, Identifiable {
     }
 
     func save() async throws {
-        let center = UNUserNotificationCenter.current()
-        let status = await center.notificationSettings().authorizationStatus
-        guard [.authorized, .provisional, .ephemeral].contains(status) else { throw ReminderError.permission }
-        let content = UNMutableNotificationContent()
-        content.title = "Spindle"
-        content.body = title
-        content.sound = .default
+        guard await SpindleNotification.isAllowed else { throw ReminderError.permission }
+        let content = SpindleNotification.content(title: title, body: "", link: .today)
         let trigger = UNCalendarNotificationTrigger(
             dateMatching: DateComponents(hour: hour, minute: minute, weekday: weekday),
             repeats: true
         )
-        try await center.add(UNNotificationRequest(
+        try await UNUserNotificationCenter.current().add(UNNotificationRequest(
             identifier: Self.prefix + id.uuidString,
             content: content,
             trigger: trigger
@@ -50,7 +45,9 @@ struct CoachHabitReminder: Codable, Equatable, Identifiable {
 
     func cancel() {
         UNUserNotificationCenter.current()
-            .removePendingNotificationRequests(withIdentifiers: [Self.prefix + id.uuidString])
+            .removePendingNotificationRequests(withIdentifiers: [
+                Self.prefix + id.uuidString, SpindleNotification.laterID(Self.prefix + id.uuidString),
+            ])
     }
 
     private enum ReminderError: Error { case permission }

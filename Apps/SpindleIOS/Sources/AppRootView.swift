@@ -20,7 +20,7 @@ struct AppRootView: View {
     @State var showsList = false
     @State var notice: String?
     /// Where a widget or reminder asked to go while something was still being entered.
-    @State var waitingLink: AppLinkDestination?
+    @State var waitingLink: SpindleLink?
     @State var chatDrafts = CoachChatDrafts()
     @State var goals: ProgressGoalStore
     @State var health: HealthStore
@@ -38,8 +38,8 @@ struct AppRootView: View {
     /// False until routine data matches the disk, which widgets and Live Activities also write to.
     @State var routineIsCurrent = false
     @State var hasLoadedRoutine = false
-    @AppStorage(RoutineNotificationScheduler.enabledKey) var routineReminders = false
-    @AppStorage(RoutineNotificationScheduler.routeKey) var reminderRoute = ""
+    @AppStorage(RoutineReminderScheduler.enabledKey) var routineReminders = false
+    @AppStorage(SpindleAppDelegate.linkKey) var notificationLink = ""
     let styleRepository: any TrainingStyleRepositoryProtocol
     private let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
     let scenario: AppLaunchScenario?
@@ -110,7 +110,7 @@ struct AppRootView: View {
             coachStore: coachStore,
             voice: voice,
             onDataChanged: {
-                publishWidgetSnapshot()
+                publishGlance()
                 conditioningRevision += 1
             }
         )

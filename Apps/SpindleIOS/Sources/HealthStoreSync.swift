@@ -8,16 +8,29 @@ extension HealthStore {
         }
         guard !hasLoadedInitialData else { return }
         let task = Task {
-            await loadSourceConnections()
-            await loadFitatuHistory()
-            await loadNutritionPlan()
-            authStatus = await dataSource.authorizationStatus()
-            await reload()
+            await loadEverything()
             hasLoadedInitialData = true
             initialLoadTask = nil
         }
         initialLoadTask = task
         await task.value
+    }
+
+    /// For a tap while the app sat in the background, maybe since yesterday.
+    func loadAgain() async {
+        if hasLoadedInitialData {
+            await loadEverything()
+        } else {
+            await loadOnAppear()
+        }
+    }
+
+    private func loadEverything() async {
+        await loadSourceConnections()
+        await loadFitatuHistory()
+        await loadNutritionPlan()
+        authStatus = await dataSource.authorizationStatus()
+        await reload()
     }
 
     func requestAuthorization() async throws {

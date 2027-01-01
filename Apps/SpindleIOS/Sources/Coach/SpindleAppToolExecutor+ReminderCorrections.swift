@@ -17,6 +17,7 @@ extension SpindleAppToolExecutor {
                 "timezone": .string(health.calendar.timeZone.identifier),
                 "id": CoachFollowUp.scheduledID.map { .string($0.uuidString) } ?? .null,
                 "at": CoachFollowUp.due.map { .string(ISO8601DateFormatter().string(from: $0)) } ?? .null,
+                "about": CoachFollowUp.topic.map(BYOKJSONValue.string) ?? .null,
             ]),
             actionRecord: CoachToolActionRecord(
                 toolName: call.name,
@@ -33,10 +34,10 @@ extension SpindleAppToolExecutor {
         if let result = await cancelHabitReminder(id, call: call) {
             return result
         }
-        guard let date = CoachFollowUp.due, CoachFollowUp.cancel(id)
+        guard let date = CoachFollowUp.due, let topic = CoachFollowUp.topic, CoachFollowUp.cancel(id)
         else { return errorOutcome(tool: call.name, message: "No matching Coach reminder.") }
         return settingChange(call, title: "Cancelled Coach reminder", undo: encodeUndoPayload(
-            prefix: "restore_coach_reminder", value: date
+            prefix: "restore_coach_reminder", value: CoachFollowUp.Plan(date: date, topic: topic)
         ))
     }
 }

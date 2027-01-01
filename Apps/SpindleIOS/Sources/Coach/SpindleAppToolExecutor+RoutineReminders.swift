@@ -3,7 +3,7 @@ import SpindleCoach
 
 extension SpindleAppToolExecutor {
     func writeRoutineReminders(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
-        let oldValue = UserDefaults.standard.bool(forKey: RoutineNotificationScheduler.enabledKey)
+        let oldValue = UserDefaults.standard.bool(forKey: RoutineReminderScheduler.enabledKey)
         guard
             let enabled = call.arguments["enabled"]?.boolValue,
             await applyRoutineReminders(enabled)
@@ -21,18 +21,13 @@ extension SpindleAppToolExecutor {
     }
 
     private func applyRoutineReminders(_ enabled: Bool) async -> Bool {
-        guard await RoutineNotificationScheduler.setEnabled(enabled, requestPermission: false)
+        guard await RoutineReminderScheduler.setEnabled(enabled, requestPermission: false)
         else { return false }
         if enabled {
             await dailyRoutine.refresh()
             await measurements.refresh()
-            await RoutineNotificationScheduler.sync(
-                RoutineReminderPlan(
-                    config: dailyRoutine.archive.config,
-                    measurements: measurements.snapshot,
-                    finishedSlots: evaluatedRoutine().finishedSlots,
-                    pauses: wellness.snapshot.routinePauses
-                ),
+            await RoutineReminderScheduler.sync(
+                RoutineReminderPlan(archive: dailyRoutine.archive, input: routineInput(at: health.now())),
                 now: health.now(),
                 calendar: health.calendar
             )

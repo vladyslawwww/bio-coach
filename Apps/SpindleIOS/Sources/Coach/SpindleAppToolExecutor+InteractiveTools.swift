@@ -57,8 +57,14 @@ extension SpindleToolCatalog {
         tool(
             "schedule_check_in",
             "Request one local reminder. Automatic review on Coach open needs opt-in.",
-            props: ["at": prop("string", "Future ISO 8601 timestamp with timezone, within 30 days")],
-            required: ["at"]
+            props: [
+                "at": prop("string", "Future ISO 8601 timestamp with timezone, within 30 days"),
+                "about": prop(
+                    "string",
+                    "What to look at together, in a few words. Shown on the Lock Screen, so no health values"
+                ),
+            ],
+            required: ["at", "about"]
         ),
     ]
 }

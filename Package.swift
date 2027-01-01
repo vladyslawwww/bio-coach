@@ -181,14 +181,15 @@ let package = Package(
             swiftSettings: strictConcurrencySettings
         ),
         .target(
-            name: "SpindleWidgetShared",
-            path: "Apps/SpindleIOS/WidgetShared",
+            name: "SpindleGlance",
+            dependencies: ["SpindleDomain"],
+            path: "Apps/SpindleGlance/Sources",
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "SpindleWidgetSharedTests",
-            dependencies: ["SpindleWidgetShared"],
-            path: "Apps/SpindleIOS/Tests/WidgetShared",
+            name: "SpindleGlanceTests",
+            dependencies: ["SpindleGlance", "SpindleDomain"],
+            path: "Apps/SpindleGlance/Tests",
             swiftSettings: strictConcurrencySettings
         ),
     ] + macOSTargets

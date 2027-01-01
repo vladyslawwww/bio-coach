@@ -10,7 +10,6 @@ final class FitNotesWorkoutStore: ObservableObject {
     @Published var routines: [WorkoutRoutine] = []
     @Published var queuedByDay: [String: [WorkoutRoutineExercise]] = [:]
     @Published var mvsDays: Set<String> = []
-    @Published var restTimer: RestTimer?
     @Published var trainingStyle: TrainingStylePreferences = .standard
     @Published var defaultRestSeconds: Int = 90
     @Published var statusNotice: String?

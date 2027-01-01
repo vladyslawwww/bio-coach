@@ -94,8 +94,8 @@ extension SpindleAppToolExecutor {
                 else { return false }
                 try await memoryRepository.save(prior)
             case "restore_coach_reminder":
-                guard let prior: Date = decodeUndoPayload(base64: payload) else { return false }
-                _ = try await CoachFollowUp.schedule(prior)
+                guard let prior: CoachFollowUp.Plan = decodeUndoPayload(base64: payload) else { return false }
+                _ = try await CoachFollowUp.schedule(prior.date, about: prior.topic)
             default:
                 return nil
             }

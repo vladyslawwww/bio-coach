@@ -111,6 +111,14 @@
       "allowedExternalImports": ["Foundation", "SwiftUI"],
       "requiresUnitTests": true
     },
+    "SpindleGlance": {
+      "path": "Apps/SpindleGlance",
+      "kind": "app",
+      "layer": "apps",
+      "allowedInternalDeps": ["SpindleDomain"],
+      "allowedExternalImports": ["Foundation"],
+      "requiresUnitTests": true
+    },
     "SpindleWatch": {
       "path": "Apps/SpindleWatch",
       "kind": "app",

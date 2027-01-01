@@ -27,3 +27,5 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Set Technique** | `SetTechnique` | Hypertrophy execution modifier on `ExerciseSetLog` (`straight`, `myoRep`, `myoRepMatch`, `dropSet`, `lengthenedPartial`, `restPause`). |
 | **Daily Routine** | `DailyRoutineConfig` | User-configurable Morning, Daytime, and Evening routine checklist with per-item cadences (such as daily weigh-ins and 14-day body measurements), automatic log detection, and zero-shame skips. |
 | **Pillar Goal Calendar** | `PillarCalendarEngine` | Deterministic daily calendar of `met`, `partial`, `protected`, and `open` statuses across all five Spindle pillars for any month or date range. |
+| **Glance** | `TodayGlance` | Today or tomorrow in the few facts a widget, notification or watch face needs: steps left, five goals, and water. |
+| **Surface Action** | `SurfaceAction` | What a tap outside the app asks for: finish a step or log a bottle. |

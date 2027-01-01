@@ -32,8 +32,8 @@ extension FitNotesWorkoutStore {
                 on: selectedDate,
                 calendar: calendar
             )
-            if !input.isWarmup {
-                restTimer = .started(duration: TimeInterval(restSeconds), at: Date())
+            if !input.isWarmup, isSelectedToday {
+                startRest(restSeconds, after: result.set, in: result.session)
             }
             let priorSameSession = result.session.sets.filter { $0.id != result.set.id }
             let badges = ExerciseProgressAnalytics.prBadges(
@@ -48,6 +48,16 @@ extension FitNotesWorkoutStore {
         } catch {
             statusNotice = "Could not save set."
         }
+    }
+
+    private func startRest(_ seconds: Int, after set: ExerciseSetLog, in session: WorkoutSession) {
+        let done = session.sets.count { !$0.isWarmup && $0.isExercise(named: set.exerciseName) }
+        let load = set.loadKg > 0 ? "\(set.loadKg.formatted()) kg × \(set.reps)" : "\(set.reps) reps"
+        RestTimerCenter.shared.start(
+            seconds: TimeInterval(seconds),
+            exercise: set.exerciseName,
+            next: "Set \(done + 1) · \(load)"
+        )
     }
 
     func updateSet(

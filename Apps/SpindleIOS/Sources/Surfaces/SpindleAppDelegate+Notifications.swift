@@ -1,0 +1,35 @@
+import SpindleDomain
+import UserNotifications
+
+extension SpindleAppDelegate: UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(
+        _: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let request = response.notification.request
+        let link = (request.content.userInfo[SpindleNotification.linkKey] as? String)
+            .flatMap(SpindleLink.init(rawValue:)) ?? .today
+        do {
+            switch response.actionIdentifier {
+            case SpindleNotification.laterAction:
+                try await SpindleNotification.putOff(request)
+            case SpindleNotification.finishAction:
+                guard let step = request.content.userInfo[SpindleNotification.stepKey] as? String
+                else { return }
+                try await finish(step, shownAt: response.notification.date)
+            case UNNotificationDefaultActionIdentifier:
+                await Self.open(link)
+            default: return
+            }
+        } catch {
+            // The app then shows the step as still open instead of losing the tap.
+            await Self.open(link)
+        }
+    }
+
+    /// Counts for the day the reminder came, so answering after midnight never ticks off the next day.
+    private func finish(_ step: String, shownAt date: Date) async throws {
+        let day = DailyHealthSnapshot.dayIdentifier(for: date, calendar: .current)
+        try await surfaces.perform(.finishStep(id: step, dayID: day))
+    }
+}

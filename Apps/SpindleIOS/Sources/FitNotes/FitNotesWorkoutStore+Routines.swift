@@ -92,14 +92,4 @@ extension FitNotesWorkoutStore {
             return false
         }
     }
-
-    func adjustRestTimer(by delta: TimeInterval) {
-        let now = Date()
-        let remaining = restTimer?.remaining(at: now) ?? 0
-        restTimer = .started(duration: max(5, remaining + delta), at: now)
-    }
-
-    func skipRestTimer() {
-        restTimer = nil
-    }
 }

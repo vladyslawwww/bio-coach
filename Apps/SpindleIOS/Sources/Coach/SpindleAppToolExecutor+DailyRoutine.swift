@@ -54,7 +54,7 @@ extension SpindleToolCatalog {
 }
 
 extension SpindleAppToolExecutor {
-    private func routineInput(at now: Date) -> HistoricalAnalytics3DEngine.Input {
+    func routineInput(at now: Date) -> HistoricalAnalytics3DEngine.Input {
         HistoricalAnalytics3DEngine.Input(
             workouts: trainingStore.state.history,
             healthSnapshots: health.snapshots,

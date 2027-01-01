@@ -1,63 +1,46 @@
+import SpindleDomain
 import SwiftUI
 
-/// Where a widget, Live Activity or reminder can lead.
-enum AppLinkDestination: Equatable {
-    case day
-    case dayList
-    case training
-    case checkIn
-    case body
+extension AppRootView {
+    var isEntering: Bool {
+        sheet != nil || showsCoachSetup || fitNotes.isLoggingExercise
+    }
 
-    init(_ link: TodayWidgetLink) {
+    /// Goes there now, or once the open sheet closes, so nothing half-entered is lost.
+    func follow(_ link: SpindleLink) {
+        guard !isEntering else {
+            waitingLink = link
+            return
+        }
+        waitingLink = nil
         switch link {
-        case .today: self = .day
-        case .training: self = .training
-        case .checkIn: self = .checkIn
+        case .training: openTraining()
+        case .coach: navigator.open(.coach)
+        default:
+            path = []
+            showsList = link == .list
+            sheet = link.sheet
         }
     }
 
-    /// Reminders name either a sheet to open or a part of the day, which shows the list of what is left.
-    init(reminder route: String) {
-        switch route {
-        case "measurements": self = .body
-        case "check-in": self = .checkIn
-        default: self = .dayList
+    func openNotification(_ link: String) {
+        guard !link.isEmpty else { return }
+        notificationLink = ""
+        if let link = SpindleLink(rawValue: link) {
+            follow(link)
         }
     }
 }
 
-extension AppRootView {
-    var isEntering: Bool {
-        sheet != nil || fitNotes.isLoggingExercise
-    }
-
-    /// Goes there now, or once the open sheet closes, so nothing half-entered is lost.
-    func follow(_ destination: AppLinkDestination) {
-        guard !isEntering else {
-            waitingLink = destination
-            return
+private extension SpindleLink {
+    var sheet: SpindleSheet? {
+        switch self {
+        case .checkIn: .checkIn
+        case .body: .body
+        case .water: .water
+        case .supplements: .supplements
+        case .caffeine: .caffeine
+        case .today, .list, .training, .coach: nil
         }
-        waitingLink = nil
-        switch destination {
-        case .day:
-            path = []
-        case .dayList:
-            path = []
-            showsList = true
-        case .training:
-            openTraining()
-        case .checkIn:
-            path = []
-            sheet = .checkIn
-        case .body:
-            path = []
-            sheet = .body
-        }
-    }
-
-    func openReminder(_ route: String) {
-        guard !route.isEmpty else { return }
-        reminderRoute = ""
-        follow(AppLinkDestination(reminder: route))
     }
 }

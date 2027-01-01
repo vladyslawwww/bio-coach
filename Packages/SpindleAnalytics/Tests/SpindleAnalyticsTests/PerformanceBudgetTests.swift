@@ -1,6 +1,7 @@
 import Foundation
 import SpindleAnalytics
 import SpindleDomain
+import SpindleTestSupport
 import Testing
 
 /// Runs only in `scripts/perf-gate.sh`, because the rest of the suite shares the processor and would be timed
@@ -19,10 +20,13 @@ struct PerformanceBudgetTests {
             mindMuscleConnection: 4,
             perceivedTension: 5
         )
-        return (0 ..< 365).map { idx in
+        var dice = SeededGenerator(seed: 1)
+        let lateNights = (0 ..< 365).map { _ in dice.nextInt(in: 0 ... 2) == 0 }
+        return lateNights.indices.map { idx in
             let day = baseDate.addingTimeInterval(Double(idx) * 86400)
-            let lateNight = idx % 3 == 0
-            let trained = idx % 3 != 1
+            let lateNight = lateNights[idx]
+            // No training on the day after a late night, which the scan has to find.
+            let trained = idx == 0 || !lateNights[idx - 1]
             return DailyHealthSnapshot(
                 id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: calendar),
                 day: day,
@@ -46,12 +50,6 @@ struct PerformanceBudgetTests {
         }
     }
 
-    /// Other tests share the processor, which only ever adds time, so the fastest of several runs is the
-    /// code's own.
-    private func fastest(on clock: ContinuousClock, _ work: () -> Void) -> Duration {
-        (0 ..< 5).map { _ in clock.measure(work) }.min() ?? .zero
-    }
-
     @Test("PERF-1: 365-day pillar scoring and the pattern scan stay under 150ms")
     func annualWindowScoringAndPatternLatencyBudget() throws {
         var calendar = Calendar(identifier: .gregorian)
@@ -59,8 +57,9 @@ struct PerformanceBudgetTests {
         let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
         let yearSnapshots = try yearOfSnapshots(from: baseDate, calendar: calendar)
 
+        // Each is timed on its first call, as the app makes it.
         let clock = ContinuousClock()
-        let scoresDuration = fastest(on: clock) {
+        let scoresDuration = clock.measure {
             let input = HistoricalAnalytics3DEngine.Input.fixture(
                 workouts: yearSnapshots.flatMap(\.workouts),
                 days: yearSnapshots,
@@ -70,7 +69,7 @@ struct PerformanceBudgetTests {
             let days = PillarCalendarEngine.range(from: baseDate, to: input.referenceDate, input: input)
             #expect(PillarCalendarEngine.averages(of: days).count == 5)
         }
-        let patternDuration = fastest(on: clock) {
+        let patternDuration = clock.measure {
             let input = PatternFinder.Input(
                 snapshots: yearSnapshots,
                 sessions: yearSnapshots.flatMap(\.workouts),

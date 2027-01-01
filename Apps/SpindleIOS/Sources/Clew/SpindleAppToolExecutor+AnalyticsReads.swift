@@ -4,7 +4,7 @@ import SpindleClew
 import SpindleDomain
 
 extension SpindleAppToolExecutor {
-    func readDeepAnalytics(args: [String: BYOKJSONValue]) -> BYOKToolExecutionOutcome {
+    func readDeepAnalytics(args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
         let lens = args["lens"]?.stringValue.flatMap(AnalyticsLens.init(rawValue:)) ?? .training
         let range = args["range"]?.stringValue.flatMap(AnalyticsTimeRange.init(rawValue:)) ?? .month
         let muscle = args["muscle"]?.stringValue.flatMap(MuscleGroup.init(named:))
@@ -32,7 +32,7 @@ extension SpindleAppToolExecutor {
             .sorted { $0.normalizedHeight > $1.normalizedHeight }
             .prefix(8)
             .map { .object(["label": .string($0.headline), "detail": .string($0.detail)]) }
-        return BYOKToolExecutionOutcome(
+        return await BYOKToolExecutionOutcome(
             output: .object([
                 "lens": .string(lens.rawValue),
                 "muscle": muscle.map { .string($0.displayName) } ?? .null,
@@ -51,8 +51,8 @@ extension SpindleAppToolExecutor {
         )
     }
 
-    func healthPatterns() -> [CorrelationFinding] {
-        PatternFinder().patterns(in: PatternFinder.Input(
+    func healthPatterns() async -> [CorrelationFinding] {
+        await PatternScan.patterns(in: PatternFinder.Input(
             snapshots: health.snapshots,
             sessions: trainingStore.state.history,
             caffeine: wellness.snapshot.caffeineLogs,

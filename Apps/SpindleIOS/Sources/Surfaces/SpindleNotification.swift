@@ -6,6 +6,7 @@ import UserNotifications
 enum SpindleNotification {
     static let linkKey = "link"
     static let stepKey = "step"
+    static let patternKey = "pattern"
     static let finishAction = "spindle.finish"
     static let laterAction = "spindle.later"
     static let plainCategory = "spindle.reminder"

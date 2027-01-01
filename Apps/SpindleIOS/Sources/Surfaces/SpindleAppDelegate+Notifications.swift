@@ -9,6 +9,7 @@ extension SpindleAppDelegate: UNUserNotificationCenterDelegate {
         let request = response.notification.request
         let link = (request.content.userInfo[SpindleNotification.linkKey] as? String)
             .flatMap(SpindleLink.init(rawValue:)) ?? .today
+        let pattern = request.content.userInfo[SpindleNotification.patternKey] as? String
         do {
             switch response.actionIdentifier {
             case SpindleNotification.laterAction:
@@ -18,7 +19,7 @@ extension SpindleAppDelegate: UNUserNotificationCenterDelegate {
                 else { return }
                 try await finish(step, shownAt: response.notification.date)
             case UNNotificationDefaultActionIdentifier:
-                await Self.open(link)
+                await Self.open(link, patternID: pattern)
             default: return
             }
         } catch {

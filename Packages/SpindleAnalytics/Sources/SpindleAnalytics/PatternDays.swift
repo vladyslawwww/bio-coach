@@ -12,12 +12,12 @@ struct PatternDays {
 
     init(_ input: PatternFinder.Input) {
         let clock = DayClock(calendar: input.calendar)
-        let today = clock.day(of: input.now)
+        let today = clock.day(of: input.today)
         let snapshots = input.snapshots.sorted { ($0.day, $0.id) < ($1.day, $1.id) }
-        let dated = Dictionary(snapshots.map { (clock.day(of: $0.day), $0) }) { $1 }.filter { $0.key < today }
+        let dated = Dictionary(snapshots.map { (clock.day(of: $0.day), $0) }) { $1 }
         let nights = Self.nights(dated)
         let training = Self.training(dated, sessions: input.sessions, today: today, clock: clock)
-        let caffeine = Self.caffeine(input.caffeine, today: today, clock: clock)
+        let caffeine = Self.caffeine(input.caffeine, clock: clock)
 
         func series(_ value: (DailyHealthSnapshot) -> Double?) -> DailySeries {
             dated.compactMapValues(value).filter(\.value.isFinite)
@@ -44,7 +44,7 @@ struct PatternDays {
             .sleep: nights.mapValues(\.durationHours),
             .hrv: series(\.hrvMilliseconds),
             .restingHeartRate: series(\.restingHeartRateBpm),
-            .strength: Self.strength(input.sessions, today: today, clock: clock),
+            .strength: Self.strength(input.sessions, clock: clock),
         ]
         weekends = Set(dated.keys.filter { clock.isWeekend($0) })
     }
@@ -103,14 +103,12 @@ struct PatternDays {
     }
 
     /// Milligrams per day. Days without a log stay unknown, because the user may not have been tracking.
-    private static func caffeine(_ logs: [CaffeineIntakeLog], today: Int, clock: DayClock) -> DailySeries {
+    private static func caffeine(_ logs: [CaffeineIntakeLog], clock: DayClock) -> DailySeries {
         Dictionary(logs.map { (clock.day(of: $0.loggedAt), Double($0.milligrams)) }, uniquingKeysWith: +)
-            .filter { $0.key < today }
     }
 
-    private static func strength(_ sessions: [WorkoutSession], today: Int, clock: DayClock) -> DailySeries {
-        let byDay = Dictionary(grouping: sessions) { clock.day(of: $0.startedAt) }.filter { $0.key < today }
-        return StrengthTrend.changes(in: byDay)
+    private static func strength(_ sessions: [WorkoutSession], clock: DayClock) -> DailySeries {
+        StrengthTrend.changes(in: Dictionary(grouping: sessions) { clock.day(of: $0.startedAt) })
     }
 }
 

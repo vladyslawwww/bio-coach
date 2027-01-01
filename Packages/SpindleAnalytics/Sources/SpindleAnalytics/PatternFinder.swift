@@ -6,12 +6,13 @@ public import SpindleDomain
 /// Many pairs are compared, and some always match by luck. A link is reported only when it covers enough
 /// days, is large enough to notice, and stays unlikely after counting every pair that was tried.
 public struct PatternFinder: Sendable {
-    public struct Input: Sendable {
+    /// Equal inputs give equal patterns, whatever happened today.
+    public struct Input: Equatable, Sendable {
         public let snapshots: [DailyHealthSnapshot]
         public let sessions: [WorkoutSession]
         public let caffeine: [CaffeineIntakeLog]
-        /// Today is left out, because it is not over yet.
-        public let now: Date
+        /// Start of today, which is left out because it is not over yet.
+        public let today: Date
         public let calendar: Calendar
 
         public init(
@@ -21,10 +22,11 @@ public struct PatternFinder: Sendable {
             now: Date,
             calendar: Calendar
         ) {
-            self.snapshots = snapshots
-            self.sessions = sessions
-            self.caffeine = caffeine
-            self.now = now
+            let today = calendar.startOfDay(for: now)
+            self.snapshots = snapshots.filter { $0.day < today }
+            self.sessions = sessions.filter { $0.startedAt < today }
+            self.caffeine = caffeine.filter { $0.loggedAt < today }
+            self.today = today
             self.calendar = calendar
         }
     }

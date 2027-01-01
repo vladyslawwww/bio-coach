@@ -4,38 +4,41 @@ import SpindleDomain
 import SpindlePersistence
 import UserNotifications
 
-/// Local event delivery from workout changes and Apple Health refreshes.
+/// Background pattern scan and local event delivery from workout changes and Apple Health refreshes.
 @MainActor
 enum ClewProactiveNotifications {
     static let enabledKey = "clew.proactive.localNotifications"
     private static let deliveredDayKey = "clew.proactive.lastLocalNotification"
 
     static func evaluate(health: HealthStore) async {
-        let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: enabledKey) else { return }
-        let day = health.currentDayId
-        guard
-            defaults.string(forKey: deliveredDayKey) != day,
-            await SpindleNotification.isAllowed else { return }
         do {
-            async let sessions = TrainingSessionStore.localRepository.fetchAll()
-            async let plans = ActivityPlanRepository.local.fetchAll()
-            let evidence = try await (sessions, plans)
             let now = health.now()
+            let sessions = try await TrainingSessionStore.localRepository.fetchAll()
+            // The switch below only silences notifications. Clew shows what was found either way.
             let found = try await HiddenPatterns.unannounced(in: patterns(
-                health: health, sessions: evidence.0, now: now
+                health: health, sessions: sessions, now: now
             ))
+            let defaults = UserDefaults.standard
+            let day = health.currentDayId
+            guard
+                defaults.bool(forKey: enabledKey),
+                defaults.string(forKey: deliveredDayKey) != day,
+                await SpindleNotification.isAllowed else { return }
+            let plans = try await ActivityPlanRepository.local.fetchAll()
             guard
                 let news = news(
                     health: health,
-                    sessions: evidence.0,
-                    plans: evidence.1,
+                    sessions: sessions,
+                    plans: plans,
                     pattern: found,
                     now: now
                 ),
                 defaults.bool(forKey: enabledKey),
                 defaults.string(forKey: deliveredDayKey) != day else { return }
             let content = SpindleNotification.content(title: news.title, body: news.body, link: .clew)
+            if news == .pattern {
+                content.userInfo[SpindleNotification.patternKey] = found?.id
+            }
             try await UNUserNotificationCenter.current().add(UNNotificationRequest(
                 identifier: "spindle.proactive." + day,
                 content: content,
@@ -97,7 +100,7 @@ enum ClewProactiveNotifications {
         health: HealthStore, sessions: [WorkoutSession], now: Date
     ) async throws -> [CorrelationFinding] {
         let wellness = try await WellnessRoutineRepository.local.snapshot()
-        return PatternFinder().patterns(in: PatternFinder.Input(
+        return await PatternScan.patterns(in: PatternFinder.Input(
             snapshots: health.snapshots,
             sessions: sessions,
             caffeine: wellness.caffeineLogs,

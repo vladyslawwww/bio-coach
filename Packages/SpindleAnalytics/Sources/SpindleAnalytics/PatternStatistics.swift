@@ -24,19 +24,23 @@ enum PatternStatistics {
 
     /// Rank correlation after taking out weekends and slow trends, which move many things at once.
     ///
-    /// Neighbouring days resemble each other, so they count as fewer independent days (Bartlett's formula).
+    /// Days that resemble their neighbours, or come back in cycles, count as fewer independent days.
     static func link(_ first: [Double], _ second: [Double], days: [Int], isWeekend: [Bool]) -> Link? {
         let shared = basis(days: days, isWeekend: isWeekend)
         guard
             let one = standardized(removing(shared, from: ranks(first))),
             let two = standardized(removing(shared, from: ranks(second)))
         else { return nil }
-        let correlation = min(max(dot(one, two), -0.999), 0.999)
-        let independent = Double(days.count) / sharedMemory(one, two, days: days)
-        let freedom = independent - 3 - Double(shared.count)
+        let correlation = dot(one, two)
+        // Too weak to report, so the slow part below would change nothing.
+        guard abs(correlation) >= PatternFinder.minimumCorrelation else {
+            return Link(correlation: correlation, chance: 1)
+        }
+        let (first, second) = (DayLine(one, days: days), DayLine(two, days: days))
+        let memory = max(1, neighbourMemory(first, second), cycleMemory(first, second))
+        let freedom = Double(days.count) / memory - 3 - Double(shared.count)
         guard freedom > 1 else { return nil }
-        // Fisher's transformation makes the correlation follow a normal curve.
-        let score = abs(atanh(correlation)) * freedom.squareRoot()
+        let score = abs(correlation) * freedom.squareRoot()
         return Link(correlation: correlation, chance: erfc(score / 2.0.squareRoot()))
     }
 
@@ -83,19 +87,78 @@ enum PatternStatistics {
         zip(one, two).reduce(0) { $0 + $1.0 * $1.1 }
     }
 
-    /// How many real days stand for one independent day. One when days do not resemble their neighbours.
-    private static func sharedMemory(_ one: [Double], _ two: [Double], days: [Int]) -> Double {
-        let position = Dictionary(uniqueKeysWithValues: days.enumerated().map { ($0.element, $0.offset) })
-        let sum = (1 ... 10).reduce(0.0) { total, lag in
-            var first = 0.0
-            var second = 0.0
-            for (index, day) in days.enumerated() {
-                guard let later = position[day + lag] else { continue }
-                first += one[index] * one[later]
-                second += two[index] * two[later]
-            }
-            return total + first * second
+    // MARK: - Memory: how many real days stand for one independent day
+
+    /// From how much each day resembles the ten after it (Bartlett's formula).
+    private static func neighbourMemory(_ one: DayLine, _ two: DayLine) -> Double {
+        1 + 2 * (1 ... 10).reduce(0.0) { $0 + one.similarity(after: $1) * two
+            .similarity(after: $1)
         }
-        return max(1, 1 + 2 * sum)
+    }
+
+    /// From how well the two match when one is moved by days or months, where a real link cannot be.
+    ///
+    /// Two unrelated cycles of the same length match about as well after any move, so matching unmoved
+    /// says little.
+    private static func cycleMemory(_ one: DayLine, _ two: DayLine) -> Double {
+        let furthest = one.values.count - 7
+        // Even steps could keep pace with a cycle, so a long history is sampled by the golden ratio.
+        let moves = furthest <= 100 ? Array(4 ..< max(4, furthest + 4)) : (0 ..< 100).map {
+            4 + Int((Double($0) * 0.618034).truncatingRemainder(dividingBy: 1) * Double(furthest))
+        }
+        var squares = 0.0
+        var expected = 0.0
+        var counted = 0.0
+        for move in moves {
+            let (sum, pairs) = one.match(two, movedBy: move)
+            guard pairs >= 10 else { continue }
+            squares += (sum * one.days / pairs) * (sum * one.days / pairs)
+            expected += 1 / pairs
+            counted += 1
+        }
+        // Too few days in common after a move to tell, so nothing is claimed.
+        guard counted >= 8 else { return one.days }
+        return one.days * (squares - expected) / counted + 1
+    }
+}
+
+/// Unit-length values placed on consecutive calendar days, with zero where a day is missing.
+private struct DayLine {
+    let values: [Double]
+    let days: Double
+    private let isKnown: [Double]
+
+    init(_ known: [Double], days: [Int]) {
+        let first = days.first ?? 0
+        var values = Array(repeating: 0.0, count: (days.last ?? 0) - first + 1)
+        var isKnown = values
+        for (day, value) in zip(days, known) {
+            values[day - first] = value
+            isKnown[day - first] = 1
+        }
+        self.values = values
+        self.isKnown = isKnown
+        self.days = Double(days.count)
+    }
+
+    /// Sum of products with the other line moved in a circle, and the number of days both have then.
+    func match(_ other: Self, movedBy move: Int) -> (sum: Double, pairs: Double) {
+        var (sum, pairs) = (0.0, 0.0)
+        for index in values.indices {
+            let moved = (index + move) % values.count
+            sum += values[index] * other.values[moved]
+            pairs += isKnown[index] * other.isKnown[moved]
+        }
+        return (sum, pairs)
+    }
+
+    /// Correlation between days this far apart, whatever share of them is missing.
+    func similarity(after lag: Int) -> Double {
+        var (sum, pairs) = (0.0, 0.0)
+        for index in values.indices.dropLast(lag) {
+            sum += values[index] * values[index + lag]
+            pairs += isKnown[index] * isKnown[index + lag]
+        }
+        return pairs > 0 ? sum * days / pairs : 0
     }
 }

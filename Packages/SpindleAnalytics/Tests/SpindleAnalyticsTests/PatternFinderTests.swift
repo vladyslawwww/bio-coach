@@ -135,6 +135,62 @@ struct PatternFinderTests {
         #expect(fooled <= people / 20, "\(fooled) of \(people)")
     }
 
+    struct Habitat: Sendable, CustomTestStringConvertible {
+        let days: Int
+        /// Length of an unrelated cycle in both, or nil for none.
+        let cycle: Double?
+        let logged: Double
+
+        var testDescription: String {
+            "\(days) days, cycle \(cycle.map { "\(Int($0))" } ?? "none"), \(Int(logged * 100))% logged"
+        }
+    }
+
+    @Test("Unrelated cycles and gaps in the log are not a link", arguments: [
+        Habitat(days: 90, cycle: 14, logged: 1),
+        Habitat(days: 180, cycle: 14, logged: 1),
+        Habitat(days: 180, cycle: 28, logged: 1),
+        Habitat(days: 180, cycle: 14, logged: 0.4),
+        Habitat(days: 180, cycle: 28, logged: 0.4),
+        Habitat(days: 180, cycle: nil, logged: 0.4),
+        Habitat(days: 700, cycle: 28, logged: 1),
+    ])
+    func cyclesAndGaps(habitat: Habitat) {
+        let people = 100
+        let fooled = (0 ..< people).count { person in
+            var dice = SeededGenerator(seed: UInt64(5000 + person))
+            func wave() -> [Double] {
+                let start = dice.uniform() * 2 * .pi
+                let noise = dice.series(habitat.days, memory: habitat.cycle == nil ? 0.8 : 0.3)
+                guard let cycle = habitat.cycle else { return noise }
+                return noise.enumerated().map {
+                    1.2 * sin(2 * .pi * Double($0.offset) / cycle + start) + 0.5 * $0.element
+                }
+            }
+            let (sleep, energy) = (wave(), wave())
+            let days = (0 ..< habitat.days).filter { _ in dice.uniform() < habitat.logged }.map {
+                snapshot($0, sleep: 7 + sleep[$0], energy: 3 + energy[$0])
+            }
+            return !patterns(days, today: habitat.days).isEmpty
+        }
+        #expect(fooled <= people / 20, "\(fooled) of \(people)")
+    }
+
+    @Test("A real link is still found when days are missing or repeat")
+    func realLinksSurvive() {
+        let people = 100
+        let found = (0 ..< people).count { person in
+            var dice = SeededGenerator(seed: UInt64(9000 + person))
+            let sleep = dice.series(120, memory: 0.5)
+            let own = dice.series(120, memory: 0.5)
+            let days = (0 ..< 120).filter { _ in dice.uniform() < 0.7 }.map {
+                snapshot($0, sleep: 7 + sleep[$0], energy: 3 + 0.7 * sleep[$0] + 0.7 * own[$0])
+            }
+            return patterns(days, today: 120).contains { $0.id == "sleep-energy" }
+        }
+        #expect(found >= 90, "\(found) of \(people)")
+    }
+
     @Test("Two things that both change at weekends are not a link")
     func weekendsExplainIt() {
         var dice = SeededGenerator(seed: 3)

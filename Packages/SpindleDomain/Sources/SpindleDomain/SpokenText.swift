@@ -10,6 +10,8 @@ struct SpokenText {
         let number: Double?
 
         static let pause = Self(raw: "", word: "", number: nil)
+        /// A symbol or phrase whose meaning for the numbers around it is not known.
+        static let unknown = Self(raw: "", word: "?", number: nil)
         /// Marks the next number as a weight.
         static let load = Self(raw: "", word: "at", number: nil)
     }
@@ -19,9 +21,16 @@ struct SpokenText {
     init(_ text: String) {
         let plain = text.replacingOccurrences(of: "[’'ʼ`]", with: "", options: .regularExpression)
             .replacingOccurrences(of: "×", with: " x ")
+            .replacingOccurrences(of: "°", with: " degree ")
+            .replacingOccurrences(of: #"(?<=\s|^)\+(?=\s?\d)"#, with: " plus ", options: .regularExpression)
+            // The recogniser writes "eighty pounds" as "£80".
+            .replacingOccurrences(
+                of: #"£\s?(\d+(?:[.,]\d+)*)"#, with: "$1 pounds", options: .regularExpression
+            )
         var found: [Token] = []
-        // Numbers, words, and punctuation that ends a phrase.
+        // Numbers, words, punctuation that ends a phrase, and symbols that belong to a number: "80%", "-20".
         let pattern = #"\d+(?:[.,]\d+)?|\p{L}+|[,.;:!?](?=\s|$)"#
+            + #"|[-–−/~+*=<>\p{Sc}#&.,:](?=\d)|[%‰\p{Sc}*/+=<>]"#
         var rest = plain[...]
         while let range = rest.range(of: pattern, options: .regularExpression) {
             let raw = String(rest[range])
@@ -32,7 +41,11 @@ struct SpokenText {
                 let number = Double(raw.replacingOccurrences(of: ",", with: isThousands ? "" : "."))
                 found.append(Token(raw: raw, word: raw, number: number))
             } else {
-                found.append(raw.first?.isLetter == true ? Token(raw: raw, word: word, number: nil) : .pause)
+                let isPause = ",.;:!?".contains(raw) && (rest[range.upperBound...].first?.isNumber != true)
+                found.append(
+                    raw.first?.isLetter == true
+                        ? Token(raw: raw, word: word, number: nil) : isPause ? .pause : .unknown
+                )
             }
             rest = rest[range.upperBound...]
         }

@@ -1,9 +1,11 @@
 /// Finds what each number of a spoken set means.
 ///
-/// A number counts only when the words around it say what it is. Every other number is left out, because a
-/// wrong weight in the log is worse than saying the set again.
+/// The numbers count only when everything from the first to the last of them has a known shape, such as "80
+/// kg
+/// for 8 reps". Otherwise they are all left out, because a wrong weight in the log is worse than saying the
+/// set again.
 struct SpokenSetReading {
-    private var tokens: [SpokenText.Token]
+    private(set) var tokens: [SpokenText.Token]
     private(set) var isWarmup = false
     private(set) var rir: Int?
     private(set) var loadKg: Double?
@@ -12,110 +14,27 @@ struct SpokenSetReading {
     init(_ tokens: [SpokenText.Token]) {
         self.tokens = tokens
         isWarmup = takeWarmup()
-        rir = takeFailure() ?? takeEffort() ?? takeReserve()
-        dropSetCount()
         let isBodyweight = takeBodyweight()
-
-        let meanings = self.tokens.indices.map { self.tokens[$0].number == nil ? nil : meaning(of: $0) }
-        var loads: Set<Double> = isBodyweight ? [0] : []
-        var repetitions: Set<Double> = []
-        for (index, meaning) in meanings.enumerated() {
-            switch meaning {
-            case let .load(kilograms): loads.insert(kilograms)
-            case let .reps(count): repetitions.insert(count)
-            case .unclear: break
-            case .name, nil: continue
-            }
-            clear(index ..< index + (hasUnit(index) ? 2 : 1))
+        rir = takeFailure()
+        let effort = takeEffort(), reserve = takeReserve()
+        rir = rir ?? effort ?? reserve
+        dropSetCount()
+        let shape = SpokenSetShape(self.tokens)
+        let numbers = shape.numbers(isBodyweight: isBodyweight)
+        for index in shape.numberIndices {
+            clear(index ..< index + (Self.isUnit(word(index + 1)) ? 2 : 1))
         }
-        // Two different answers are no answer.
-        loadKg = loads.count == 1 ? loads.first : nil
-        reps = repetitions.count == 1 ? repetitions.first : nil
+        loadKg = isBodyweight && numbers.load == nil ? 0 : numbers.load
+        if isBodyweight, numbers.load != nil {
+            loadKg = nil
+        }
+        reps = numbers.reps
     }
 
     /// The words that are left, as they were heard.
     var names: String {
-        tokens.filter { !$0.word.isEmpty && !Self.fillers.contains($0.word) }.map(\.raw)
+        tokens.filter { !$0.raw.isEmpty && !Self.fillers.contains($0.word) }.map(\.raw)
             .joined(separator: " ")
-    }
-
-    // MARK: - Numbers
-
-    private enum Meaning {
-        case load(Double)
-        case reps(Double)
-        case unclear
-        /// Goes with the word after it, as in "45 degree leg press" or "30 seconds".
-        case name
-    }
-
-    private func meaning(of index: Int) -> Meaning {
-        guard let value = number(index), !isPiece(index) else { return .unclear }
-        let next = word(index + 1)
-        if Self.isKilograms(next) {
-            return .load(value)
-        }
-        if Self.isPounds(next) {
-            return .load(value * 0.45359237)
-        }
-        if Self.isRepetitions(next) {
-            return .reps(value)
-        }
-        if number(index + 1) != nil {
-            return meaningBeforeNumber(index, value)
-        }
-        guard next.isEmpty || Self.fillers.contains(next) else { return .name }
-        if Self.beforeReps.contains(word(index - 1)) || followsLoad(index) {
-            return .reps(value)
-        }
-        if Self.beforeLoad.contains(word(index - 1)) {
-            return .load(value)
-        }
-        return meaningBeforeLink(index, value)
-    }
-
-    /// "For 8 80 kg" and "80 8 reps" are clear. "For 8 80" is not.
-    private func meaningBeforeNumber(_ index: Int, _ value: Double) -> Meaning {
-        if Self.beforeReps.contains(word(index - 1)), hasUnit(index + 1) {
-            return .reps(value)
-        }
-        return Self.isRepetitions(word(index + 2)) && value >= 10 ? .load(value) : .unclear
-    }
-
-    /// A number explained by the one after it: "80 for 8", "8 at 80" or "80, 8 reps".
-    private func meaningBeforeLink(_ index: Int, _ value: Double) -> Meaning {
-        guard number(index + 2) != nil else { return .unclear }
-        let link = word(index + 1)
-        switch meaning(of: index + 2) {
-        case .reps where Self.beforeReps.contains(link):
-            // "3 by 8" is three sets of eight.
-            return Self.betweenSetsAndReps.contains(link) && value <= 6 ? .unclear : .load(value)
-        case .reps where link.isEmpty && hasUnit(index + 2):
-            return value >= 10 ? .load(value) : .unclear
-        case .load where Self.beforeLoad.contains(link):
-            return .reps(value)
-        default:
-            return .unclear
-        }
-    }
-
-    /// Part of a longer number that was written in pieces: "80. 05 kg", or 225 as "two twenty five".
-    private func isPiece(_ index: Int) -> Bool {
-        let raw = tokens[index].raw
-        if raw.count > 1, raw.hasPrefix("0"), raw.allSatisfy(\.isNumber) {
-            return true
-        }
-        guard let previous = number(index - 1) else { return false }
-        if Self.beforeReps.contains(word(index - 2)) {
-            return !hasUnit(index)
-        }
-        return !Self.isRepetitions(word(index + 1)) || previous < 10
-    }
-
-    /// "80 kg 8", with or without a pause.
-    private func followsLoad(_ index: Int) -> Bool {
-        let unit = word(index - 1).isEmpty ? index - 2 : index - 1
-        return number(unit - 1) != nil && (Self.isKilograms(word(unit)) || Self.isPounds(word(unit)))
     }
 
     // MARK: - Whole phrases
@@ -134,35 +53,54 @@ struct SpokenSetReading {
         return false
     }
 
-    /// "To failure" leaves nothing in reserve. "Not to failure" says nothing about how much is left, and
-    /// "close to failure" keeps its words, so it is not taken for a set.
+    /// "To failure" leaves nothing in reserve when only the set comes before it. "Not quite to failure" and
+    /// "2 to failure" do not say that.
     private mutating func takeFailure() -> Int? {
         guard
             let index = tokens.indices.first(where: {
                 Self.failure.contains(word($0)) && ["to", "do", "до"].contains(word($0 - 1))
             })
         else { return nil }
-        if ["not", "nie", "не"].contains(word(index - 2)) {
-            clear(index - 2 ..< index + 1)
+        let start = ["all", "az", "аж"].contains(word(index - 2)) ? index - 2 : index - 1
+        let before = word(start - 1)
+        if number(start - 1) != nil, !Self.beforeReps.contains(word(start - 2)) {
+            clear(start - 1 ..< index + 1)
             return nil
         }
-        guard !Self.almost.contains(word(index - 2)) else { return nil }
-        clear(index - 1 ..< index + 1)
+        if ["not", "nie", "не"].contains(before) {
+            clear(start - 1 ..< index + 1)
+            return nil
+        }
+        guard before.isEmpty || number(start - 1) != nil || Self.isUnit(before) else { return nil }
+        clear(start ..< index + 1)
         return 0
     }
 
     /// RPE 8 is two reps in reserve.
     private mutating func takeEffort() -> Int? {
-        guard
-            let index = tokens.indices.first(where: { word($0) == "rpe" }),
-            let effort = number(index + 1)
-        else { return nil }
+        guard let index = tokens.indices.first(where: { word($0) == "rpe" }) else { return nil }
+        dropJoiningWord(after: index)
+        guard let effort = number(index + 1) else {
+            tokens[index] = .unknown
+            return nil
+        }
         clear(index ..< index + 2)
         return (5 ... 10).contains(effort) ? Int(exactly: 10 - effort) : nil
     }
 
+    /// "RIR of 2" is "RIR 2".
+    private mutating func dropJoiningWord(after index: Int) {
+        if
+            ["of", "is", "was", "at", "to", "about", "around", "okolo", "близько"].contains(word(index + 1)),
+            number(index + 2) != nil
+        {
+            tokens.remove(at: index + 1)
+        }
+    }
+
     private mutating func takeReserve() -> Int? {
         guard let index = tokens.indices.first(where: { Self.reserve.contains(word($0)) }) else { return nil }
+        dropJoiningWord(after: index)
         let start = phraseStart(before: index)
         let after = smallNumber(at: index + 1)
         // The number before may be the reps of the set: "for 8 RIR 2" or "8 reps RIR 2".
@@ -231,8 +169,7 @@ struct SpokenSetReading {
     }
 
     private func hasUnit(_ index: Int) -> Bool {
-        let next = word(index + 1)
-        return Self.isKilograms(next) || Self.isPounds(next) || Self.isRepetitions(next)
+        Self.isUnit(word(index + 1))
     }
 
     private func isPair(_ index: Int) -> Bool {

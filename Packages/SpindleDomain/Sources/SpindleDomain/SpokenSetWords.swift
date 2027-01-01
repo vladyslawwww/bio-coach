@@ -5,17 +5,6 @@ extension SpokenSetReading {
     static let beforeLoad: Set = ["at", "with", "z", "przy", "з", "із"]
     static let added: Set = ["plus", "плюс"]
     static let failure: Set = ["failure", "upadku", "відмови"]
-    static let almost: Set = [
-        "close",
-        "almost",
-        "nearly",
-        "near",
-        "next",
-        "prawie",
-        "blisko",
-        "маиже",
-        "близько",
-    ]
     static let bodyweight: Set = [
         ["bodyweight"], ["body", "weight"], ["bez", "obciazenia"], ["bez", "ciezaru"], ["без", "ваги"],
     ]
@@ -25,8 +14,13 @@ extension SpokenSetReading {
     ]
     static let fillers = beforeReps.union(beforeLoad).union([
         "i", "did", "just", "log", "and", "then", "next", "set", "zrobilem", "zrobilam", "zapisz", "dodaj",
-        "seria", "serie", "w", "зробив", "зробила", "запиши", "додаи", "сет", "підхід", "в", "у", "і",
+        "seria", "serie", "w", "зробив", "зробила", "запиши", "додаи", "сет", "підхід", "в", "у", "і", "plus",
+        "плюс",
     ])
+
+    static func isUnit(_ word: String) -> Bool {
+        isKilograms(word) || isPounds(word) || isRepetitions(word)
+    }
 
     static func isKilograms(_ word: String) -> Bool {
         fits(word, ["kg", "kgs", "kilo", "kilos", "kilogram", "кг", "кіло", "кілограм"])

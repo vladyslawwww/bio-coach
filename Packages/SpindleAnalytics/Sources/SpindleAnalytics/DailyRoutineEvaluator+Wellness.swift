@@ -2,17 +2,6 @@ import Foundation
 import SpindleDomain
 
 extension DailyRoutineEvaluator {
-    /// A stack is only a step once there is something in it.
-    static func hasUse(_ kind: RoutineItemKind, _ input: HistoricalAnalytics3DEngine.Input) -> Bool {
-        let supplements = input.wellnessSnapshot.supplements
-        return switch kind {
-        case .morningSupplements: supplements
-            .contains { $0.timingSlot == .morning || $0.timingSlot == .withMeal }
-        case .eveningSupplements: supplements.contains { $0.timingSlot == .evening }
-        default: true
-        }
-    }
-
     static func evaluateSupplements(
         _ item: RoutineItem,
         slots: Set<SupplementTimingSlot>,

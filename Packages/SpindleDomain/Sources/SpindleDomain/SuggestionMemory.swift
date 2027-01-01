@@ -8,10 +8,16 @@ public struct SuggestionMemory: Codable, Equatable, Sendable {
     /// After trying something, or changing it by hand. The logs need this long to show the new way.
     public static let settlingDays = 28.0
 
+    private struct Quiet: Codable, Equatable {
+        var until: Date
+        /// Only waiting for the logs to catch up, and not a no.
+        var isTrial: Bool
+    }
+
     /// What is in use because of a suggestion, oldest first.
     public private(set) var inUse: [Suggestion] = []
     private var lastSeen: [SuggestedSetting] = []
-    private var quietUntil: [String: Date] = [:]
+    private var quiet: [String: Quiet] = [:]
     private var answeredAt: Date?
 
     public init() {}
@@ -38,9 +44,12 @@ public struct SuggestionMemory: Codable, Equatable, Sendable {
             to: suggestion.to,
             title: suggestion.title,
             reason: suggestion.reason,
-            pillar: suggestion.pillar
+            pillar: suggestion.pillar,
+            isNeeded: suggestion.isNeeded
         ))
-        keepQuiet(suggestion.id, days: Self.settlingDays, now: now)
+        quiet[suggestion.id] = Quiet(
+            until: now.addingTimeInterval(Self.settlingDays * Self.day), isTrial: true
+        )
         answeredAt = now
         lastSeen = settings.all
     }
@@ -61,8 +70,12 @@ public struct SuggestionMemory: Codable, Equatable, Sendable {
         lastSeen = settings.all
     }
 
+    /// A new goal can need what an earlier trial changed, so that wait does not hold it back. A no does.
     public func open(_ suggestions: [Suggestion], now: Date) -> [Suggestion] {
-        suggestions.filter { suggestion in quietUntil[suggestion.id].map { $0 <= now } ?? true }
+        suggestions.filter { suggestion in
+            guard let quiet = quiet[suggestion.id] else { return true }
+            return quiet.until <= now || suggestion.isNeeded && quiet.isTrial
+        }
     }
 
     /// The day brings up one thing, and nothing more once it was answered.
@@ -78,12 +91,12 @@ public struct SuggestionMemory: Codable, Equatable, Sendable {
         _ suggestions: [Suggestion], in settings: AdjustableSettings
     ) throws -> AdjustableSettings {
         try suggestions.reduce(settings) { current, suggestion in
-            current.all.contains(suggestion.to) ? try suggestion.from.applied(to: current) : current
+            current.holds(suggestion.to) ? try suggestion.from.applied(to: current) : current
         }
     }
 
     private mutating func keepQuiet(_ key: String, days: Double, now: Date) {
         let until = now.addingTimeInterval(days * Self.day)
-        quietUntil[key] = quietUntil[key].map { max($0, until) } ?? until
+        quiet[key] = Quiet(until: max(until, quiet[key]?.until ?? until), isTrial: false)
     }
 }

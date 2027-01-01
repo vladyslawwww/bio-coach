@@ -7,21 +7,31 @@ extension SuggestionEngine {
         func add(_ kind: RoutineItemKind, _ title: String, _ reason: String) {
             guard let item = context.config.item(kind: kind), !item.isEnabled else { return }
             found.append(Suggestion(
-                from: .isOnList(kind, false),
-                to: .isOnList(kind, true),
+                from: .place(kind, nil),
+                to: .place(kind, item.slot),
                 title: title,
                 reason: reason,
-                pillar: .food
+                pillar: .food,
+                isNeeded: true
             ))
         }
+        let planned = context.input.measurements.schedule?.cadenceDays
+        let days = planned ?? context.config.measurementCadenceDays
         switch context.goals.result?.measure {
         case .weight: add(.weighIn, "Weigh in as part of your day", "Your goal is a weight.")
-        case .waist:
-            add(.bodyMeasurements, "Measure your waist every two weeks", "Your goal is a waist size.")
-        case nil: break
-        }
-        if let planned = context.input.measurements.schedule?.cadenceDays {
-            add(.bodyMeasurements, "Put measuring on your list", "You plan to measure every \(planned) days.")
+        case .waist: add(
+                .bodyMeasurements,
+                "Measure your waist every \(days) days",
+                "Your goal is a waist size."
+            )
+        case nil:
+            if planned != nil {
+                add(
+                    .bodyMeasurements,
+                    "Put measuring on your list",
+                    "You plan to measure every \(days) days."
+                )
+            }
         }
         return food(context) + found
     }

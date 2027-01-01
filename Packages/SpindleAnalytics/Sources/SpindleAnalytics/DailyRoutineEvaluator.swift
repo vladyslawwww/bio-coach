@@ -30,10 +30,25 @@ public enum DailyRoutineEvaluator {
             completedManual: Set(override.completedItemIDs),
             skipped: Set(override.skippedItemIDs)
         )
-        let evaluated = archive.config.items.filter { $0.isEnabled && hasUse($0.kind, input) }.map { item in
+        let evaluated = list(archive.config, wellness: input.wellnessSnapshot).map { item in
             evaluateItem(item, context: context)
         }
         return DailyRoutineEvaluation(dayID: dayID, activeSlot: activeSlot, items: evaluated)
+    }
+
+    /// The steps the day asks for. A stack is only one of them once there is something in it.
+    public static func list(
+        _ config: DailyRoutineConfig, wellness: WellnessRoutineSnapshot
+    ) -> [RoutineItem] {
+        let slots = Set(wellness.supplements.map(\.timingSlot))
+        return config.items.filter { item in
+            guard item.isEnabled else { return false }
+            return switch item.kind {
+            case .morningSupplements: !slots.isDisjoint(with: [.morning, .withMeal])
+            case .eveningSupplements: slots.contains(.evening)
+            default: true
+            }
+        }
     }
 
     private static func evaluateItem(

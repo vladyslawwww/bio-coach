@@ -12,7 +12,7 @@ struct StepUse {
         let of: Int
     }
 
-    /// Days on which anything was logged or ticked. Other days say nothing about a single step.
+    /// Days on which someone logged or ticked anything. A scale that reports by itself is not use.
     let usedDays: Int
     private let doneDays: [RoutineItemKind: Set<String>]
     /// The first time on each day, where the logs know it.
@@ -42,9 +42,15 @@ struct StepUse {
             doneDays[kind] = Set(byDay.keys).union(ticked)
             times[kind] = kind.hasLoggedTime ? byDay.values.compactMap { $0.min() } : []
         }
-        self.doneDays = doneDays
+        let ownWeighIns = input.measurements.checkIns
+            .filter { $0.readings.contains { $0.source == .manualEntry } }
+            .map { id($0.scheduledAt) }
+        let used = doneDays.filter { $0.key != .weighIn && $0.key != .bodyMeasurements }.values
+            .reduce(Set(overrides.map(\.dayID)).union(ownWeighIns)) { $0.union($1) }
+            .intersection(window)
+        self.doneDays = doneDays.mapValues { $0.intersection(used) }
         self.times = times
-        usedDays = doneDays.values.reduce(Set(overrides.map(\.dayID))) { $0.union($1) }.count
+        usedDays = used.count
     }
 
     /// Any drink counts here, because the question is whether water is logged and not whether it was enough.

@@ -123,7 +123,9 @@ extension SpindleAppToolExecutor {
             "measurement_cadence_days": .number(Double(config.measurementCadenceDays)),
             "preferred_mvs_minutes": .number(Double(config.preferredMVSMinutes)),
             "items": .array(itemJSON),
-            "off_the_list": .array(config.items.filter { !$0.isEnabled }.map { .string($0.id) }),
+            "off_the_list": .array(config.items.map(\.id).filter { id in
+                !eval.items.contains { $0.id == id }
+            }.map(BYOKJSONValue.string)),
             "calendar_full_sweep_days": .number(Double(month.fullSweepDays)),
             "calendar_pillar_met_days": .object(pillarCounts),
         ]

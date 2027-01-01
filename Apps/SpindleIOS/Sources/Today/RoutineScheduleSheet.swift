@@ -80,7 +80,7 @@ struct RoutineScheduleSheet: View {
     }
 
     private var itemsSection: some View {
-        Section("Routine checklist items") {
+        Section {
             ForEach(dailyRoutine.archive.config.items) { item in
                 HStack {
                     Toggle(
@@ -104,6 +104,10 @@ struct RoutineScheduleSheet: View {
                 }
                 .pickerStyle(.segmented)
             }
+        } header: {
+            Text("Routine checklist items")
+        } footer: {
+            Text("A stack shows up once it has supplements in it.")
         }
     }
 

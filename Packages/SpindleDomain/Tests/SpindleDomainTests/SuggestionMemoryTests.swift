@@ -23,8 +23,8 @@ struct SuggestionMemoryTests {
     }
 
     @Test("Every setting can be changed and put back", arguments: [
-        (.isOnList(.weighIn, true), .isOnList(.weighIn, false)),
-        (.slot(.workoutOrMVS, .daytime), .slot(.workoutOrMVS, .evening)),
+        (.place(.weighIn, .morning), .place(.weighIn, nil)),
+        (.place(.workoutOrMVS, .daytime), .place(.workoutOrMVS, .evening)),
         (.everyDays(.weighIn, 1), .everyDays(.weighIn, 3)),
         (.steps(7000), .steps(5500)),
         (.workouts(4), .workouts(3)),
@@ -45,7 +45,7 @@ struct SuggestionMemoryTests {
     func undoAll() throws {
         let both = [
             suggestion(.steps(7000), .steps(5500)),
-            suggestion(.isOnList(.eveningCloseout, true), .isOnList(.eveningCloseout, false)),
+            suggestion(.place(.eveningCloseout, .evening), .place(.eveningCloseout, nil)),
         ]
         let changed = try both.reduce(base) { try $1.to.applied(to: $0) }
         #expect(try SuggestionMemory.undoing(both, in: changed) == base)
@@ -112,6 +112,36 @@ struct SuggestionMemoryTests {
         #expect(memory.inUse.isEmpty)
         #expect(memory.open([steps, checkIns], now: days(67)) == [checkIns])
         #expect(memory.open([steps, checkIns], now: days(68)) == [steps, checkIns])
+    }
+
+    @Test("A step joins the list in the part of the day it is done in, and leaves again")
+    func joins() throws {
+        let coffee = suggestion(.place(.caffeineLog, nil), .place(.caffeineLog, .daytime))
+        #expect(base.holds(coffee.from))
+        let after = try coffee.to.applied(to: base)
+        #expect(after.holds(coffee.to))
+        #expect(after.routine.item(kind: .caffeineLog)?.slot == .daytime)
+        #expect(try SuggestionMemory.undoing([coffee], in: after).holds(coffee.from))
+    }
+
+    @Test("What a goal needs does not wait for a trial to settle, but a no and a change by hand hold")
+    func neededOffers() throws {
+        let removed = suggestion(.place(.weighIn, .morning), .place(.weighIn, nil))
+        let needed = Suggestion(
+            from: removed.to, to: removed.from, title: "", reason: "", pillar: .food, isNeeded: true
+        )
+        let after = try removed.to.applied(to: base)
+        var tried = SuggestionMemory()
+        tried.tried(removed, leaving: after, now: now)
+        #expect(tried.open([needed], now: days(5)) == [needed])
+        #expect(tried.open([suggestion(needed.from, needed.to)], now: days(5)).isEmpty)
+        tried.refused(needed, now: days(5))
+        #expect(tried.open([needed], now: days(30)).isEmpty)
+
+        var byHand = SuggestionMemory()
+        byHand.look(at: base, now: now)
+        byHand.look(at: after, now: now)
+        #expect(byHand.open([needed], now: days(5)).isEmpty)
     }
 
     @Test("The first look does not count as a change")

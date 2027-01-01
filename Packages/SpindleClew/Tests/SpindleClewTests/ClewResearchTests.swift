@@ -34,6 +34,14 @@ struct ClewResearchTests {
         }
     }
 
+    @Test("A search of up to 120 characters is sent, a longer one is not") func searchLength() async throws {
+        let longest = String(repeating: "a", count: 120)
+        #expect(try await !ClewResearch.search(longest, transport: WikiFixture(query: longest)).isEmpty)
+        await #expect(throws: PublicWebError.unsafeURL) {
+            try await ClewResearch.search(longest + "a", transport: WikiFixture(query: longest + "a"))
+        }
+    }
+
     @Test("AC-2 sources use the article ID and omit unrelated image hosts")
     func research() async throws {
         let pages = try await ClewResearch.search("row & limit=500", transport: WikiFixture())
@@ -44,9 +52,11 @@ struct ClewResearchTests {
 }
 
 private struct WikiFixture: PublicWebTransport {
+    var query = "row & limit=500"
+
     func readPublicContent(from url: URL, maximumBytes: Int) async throws -> PublicWebResponse {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-        #expect(items?.first { $0.name == "gsrsearch" }?.value == "row & limit=500")
+        #expect(items?.first { $0.name == "gsrsearch" }?.value == query)
         #expect(url.host == "en.wikipedia.org")
         let data = """
         {"query":{"pages":[

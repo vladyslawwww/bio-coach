@@ -15,4 +15,19 @@ struct ShortListTests {
             .weighIn, .moodEnergyCheckIn, .hydrationTarget, .workoutOrMVS, .eveningCloseout,
         ])
     }
+
+    @Test("A stack is on the list once it holds something for that part of the day", arguments: [
+        (SupplementTimingSlot.morning, RoutineItemKind.morningSupplements),
+        (.withMeal, .morningSupplements), (.evening, .eveningSupplements),
+    ])
+    func stacks(slot: SupplementTimingSlot, step: RoutineItemKind) throws {
+        let magnesium = try SupplementSchedule(
+            name: "Magnesium", amount: "200", unit: "mg", scheduledMinuteOfDay: 600, timingSlot: slot
+        )
+        let list = DailyRoutineEvaluator.list(
+            .standard, wellness: WellnessRoutineSnapshot(supplements: [magnesium])
+        )
+        let stacks = Set(list.map(\.kind)).intersection([.morningSupplements, .eveningSupplements])
+        #expect(stacks == [step])
+    }
 }

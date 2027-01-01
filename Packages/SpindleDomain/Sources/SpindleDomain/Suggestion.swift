@@ -8,11 +8,15 @@ public struct AdjustableSettings: Equatable, Sendable {
         self.food = food
     }
 
+    public func holds(_ setting: SuggestedSetting) -> Bool {
+        all.contains(setting)
+    }
+
     var all: [SuggestedSetting] {
         let goals = routine.pillarThresholds
         let steps = RoutineItemKind.allCases.compactMap { routine.item(kind: $0) }.flatMap { item in
             [
-                .isOnList(item.kind, item.isEnabled), .slot(item.kind, item.slot),
+                .place(item.kind, item.isEnabled ? item.slot : nil),
                 .everyDays(item.kind, item.cadenceDays),
             ] as [SuggestedSetting]
         }
@@ -25,8 +29,8 @@ public struct AdjustableSettings: Equatable, Sendable {
 
 /// One setting with a value.
 public enum SuggestedSetting: Codable, Equatable, Sendable {
-    case isOnList(RoutineItemKind, Bool)
-    case slot(RoutineItemKind, RoutineSlot)
+    /// The part of the day a step belongs to. Nil takes it off the list.
+    case place(RoutineItemKind, RoutineSlot?)
     case everyDays(RoutineItemKind, Int)
     case steps(Int)
     case workouts(Int)
@@ -36,8 +40,7 @@ public enum SuggestedSetting: Codable, Equatable, Sendable {
     /// The same for every value of one setting.
     public var key: String {
         switch self {
-        case let .isOnList(kind, _): "\(kind.rawValue).isOnList"
-        case let .slot(kind, _): "\(kind.rawValue).slot"
+        case let .place(kind, _): "\(kind.rawValue).place"
         case let .everyDays(kind, _): "\(kind.rawValue).everyDays"
         case .steps: "steps"
         case .workouts: "workouts"
@@ -49,13 +52,9 @@ public enum SuggestedSetting: Codable, Equatable, Sendable {
     public func applied(to settings: AdjustableSettings) throws -> AdjustableSettings {
         var next = settings
         switch self {
-        case let .isOnList(kind, isOn):
+        case let .place(kind, slot):
             next.routine = try settings.routine.updatingItem(kind) { id in
-                try settings.routine.updatingItem(id: id, isEnabled: isOn)
-            }
-        case let .slot(kind, slot):
-            next.routine = try settings.routine.updatingItem(kind) { id in
-                try settings.routine.updatingItem(id: id, slot: slot)
+                try settings.routine.updatingItem(id: id, isEnabled: slot != nil, slot: slot)
             }
         case let .everyDays(kind, days):
             next.routine = try settings.routine.updatingItem(kind) { id in
@@ -101,18 +100,26 @@ public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
     public let reason: String
     /// Whose colour the first number in `reason` gets.
     public let pillar: PillarKind
+    /// Whether the wanted result cannot be followed without it.
+    public let isNeeded: Bool
 
     public var id: String {
         to.key
     }
 
     public init(
-        from: SuggestedSetting, to: SuggestedSetting, title: String, reason: String, pillar: PillarKind
+        from: SuggestedSetting,
+        to: SuggestedSetting,
+        title: String,
+        reason: String,
+        pillar: PillarKind,
+        isNeeded: Bool = false
     ) {
         self.from = from
         self.to = to
         self.title = title
         self.reason = reason
         self.pillar = pillar
+        self.isNeeded = isNeeded
     }
 }

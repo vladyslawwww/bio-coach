@@ -42,6 +42,23 @@ struct CoachPublicSearchTests {
             .stringValue == "Paper")
     }
 
+    @Test("Gemini search accepts a reply up to the size limit and no larger")
+    func geminiSearchSizeLimit() async throws {
+        let reply = #"{"candidates":[{"groundingMetadata":{"groundingChunks":[{}]}}]}"#
+        let limit = 262_144
+        func search(size: Int) async throws -> BYOKJSONValue {
+            try await GeminiGroundedSearch.groundedGeminiSearch(
+                query: "Training studies",
+                config: BYOKHarnessConfig(platform: .gemini, apiKey: "key"),
+                transport: PublicSearchTransport(
+                    response: reply + String(repeating: " ", count: size - reply.utf8.count)
+                )
+            )
+        }
+        #expect(try await search(size: limit).objectValue?["excerpt"]?.stringValue?.isEmpty == true)
+        await #expect(throws: BYOKCoachError.self) { try await search(size: limit + 1) }
+    }
+
     @Test("Public topics pass unchanged apart from outer whitespace")
     func publicTopicsPass() {
         #expect(PublicSearchQuery.prepare(" creatine 5 g trial 2024 \n", personalTerms: ["Sam"])

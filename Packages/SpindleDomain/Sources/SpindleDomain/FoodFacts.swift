@@ -2,6 +2,13 @@
 public enum FoodUnit: String, Codable, Equatable, Sendable {
     case grams
     case milliliters
+    /// For food with no known weight, such as one restaurant plate.
+    case servings
+
+    /// The amount a food's facts are stated for.
+    public var basis: Double {
+        self == .servings ? 1 : 100
+    }
 }
 
 /// Energy and nutrients for a stated amount of food. A nutrient that is absent is unknown, never zero.
@@ -28,6 +35,13 @@ public struct FoodFacts: Codable, Equatable, Sendable {
         self.carbsGrams = carbsGrams
         self.fatGrams = fatGrams
         self.nutrients = nutrients
+    }
+
+    /// Whether the energy fits the protein, carbohydrates, fat and fibre. A mismatch often means a typing
+    /// mistake, though alcohol and sweeteners also cause one.
+    public var hasConsistentEnergy: Bool {
+        let expected = 4 * proteinGrams + 4 * carbsGrams + 9 * fatGrams + 2 * (nutrients[.fiber] ?? 0)
+        return abs(expected - energyKcal) <= max(25, 0.2 * max(expected, energyKcal))
     }
 
     public func scaled(by factor: Double) throws -> Self {

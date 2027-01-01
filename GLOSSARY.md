@@ -30,5 +30,5 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Glance** | `TodayGlance` | Today or tomorrow in the few facts a widget, notification or watch face needs: steps left, five goals, and water. |
 | **Surface Action** | `SurfaceAction` | What a tap outside the app asks for: finish a step or log a bottle. |
 | **Handoff** | `WatchHandoff` | What the iPhone tells the Watch: the coming days, recent exercises, rest length, and which Watch taps are already counted. |
-| **Food** | `Food` | A product, loose food or cooked dish with facts per 100 g or 100 ml. |
+| **Food** | `Food` | A product, loose food or cooked dish with facts per 100 g, 100 ml or serving. |
 | **Food Entry** | `FoodEntry` | An amount of food eaten, with the numbers it had when logged. |

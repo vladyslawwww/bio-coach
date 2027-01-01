@@ -12,7 +12,7 @@ private func food(
         id: id,
         name: name,
         barcodes: barcodes,
-        factsPer100: FoodFacts(energyKcal: kcal, proteinGrams: 1, carbsGrams: 2, fatGrams: 3),
+        facts: FoodFacts(energyKcal: kcal, proteinGrams: 1, carbsGrams: 2, fatGrams: 3),
         portions: [FoodPortion(name: "Pack", amount: 150)],
         origin: .manual
     )

@@ -27,14 +27,14 @@ public enum FoodOrigin: String, Codable, Equatable, Sendable {
     case estimate
 }
 
-/// A product, a loose food or a cooked dish, with facts per 100 g or 100 ml.
+/// A product, a loose food or a cooked dish, with facts for `unit.basis`: 100 g, 100 ml or one serving.
 public struct Food: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public let name: String
     public let brand: String?
     public let barcodes: Set<String>
     public let unit: FoodUnit
-    public let factsPer100: FoodFacts
+    public let facts: FoodFacts
     public let portions: [FoodPortion]
     public let origin: FoodOrigin
 
@@ -44,7 +44,7 @@ public struct Food: Identifiable, Codable, Equatable, Sendable {
         brand: String? = nil,
         barcodes: Set<String> = [],
         unit: FoodUnit = .grams,
-        factsPer100: FoodFacts,
+        facts: FoodFacts,
         portions: [FoodPortion] = [],
         origin: FoodOrigin
     ) throws {
@@ -56,7 +56,7 @@ public struct Food: Identifiable, Codable, Equatable, Sendable {
         self.brand = cleanedBrand.isEmpty ? nil : cleanedBrand
         self.barcodes = barcodes
         self.unit = unit
-        self.factsPer100 = factsPer100
+        self.facts = facts
         self.portions = portions
         self.origin = origin
     }
@@ -75,7 +75,7 @@ public struct Food: Identifiable, Codable, Equatable, Sendable {
         try self.init(
             id: id,
             name: name,
-            factsPer100: total.scaled(by: 100 / cookedWeightGrams),
+            facts: total.scaled(by: 100 / cookedWeightGrams),
             origin: .cooked
         )
     }
@@ -92,13 +92,15 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
     public let loggedAt: Date
     /// How far off an estimate could be, as a share of its value. `nil` when weighed or stated on a pack.
     public let estimateMargin: Double?
+    public let source: DataSourceKind
 
     public init(
         id: UUID = UUID(),
         food: Food,
         amount: Double,
         loggedAt: Date,
-        estimateMargin: Double? = nil
+        estimateMargin: Double? = nil,
+        source: DataSourceKind = .manualEntry
     ) throws {
         guard amount.isFinite, amount > 0 else { throw DomainValidationError.invalidFoodAmount }
         if let estimateMargin, !(0 ... 1).contains(estimateMargin) {
@@ -109,8 +111,9 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
         foodName = food.name
         self.amount = amount
         unit = food.unit
-        facts = try food.factsPer100.scaled(by: amount / 100)
+        facts = try food.facts.scaled(by: amount / food.unit.basis)
         self.loggedAt = loggedAt
         self.estimateMargin = estimateMargin
+        self.source = source
     }
 }

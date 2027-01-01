@@ -8,7 +8,7 @@ private func food(_ name: String = "Yoghurt", salt: Double? = 0.1, unit: FoodUni
     try Food(
         name: name,
         unit: unit,
-        factsPer100: FoodFacts(
+        facts: FoodFacts(
             energyKcal: 80,
             proteinGrams: 10,
             carbsGrams: 6,
@@ -56,10 +56,10 @@ func cookedDish() throws {
         FoodEntry(food: food("Flour", salt: nil), amount: 100, loggedAt: noon),
     ]
     let dish = try Food(cooking: "Cutlets", from: ingredients, cookedWeightGrams: 400)
-    #expect(dish.factsPer100.energyKcal == 120)
-    #expect(dish.factsPer100.proteinGrams == 15)
-    #expect(dish.factsPer100.nutrients[.sugars] == 6)
-    #expect(dish.factsPer100.nutrients[.salt] == nil, "One unknown ingredient makes the dish unknown")
+    #expect(dish.facts.energyKcal == 120)
+    #expect(dish.facts.proteinGrams == 15)
+    #expect(dish.facts.nutrients[.sugars] == 6)
+    #expect(dish.facts.nutrients[.salt] == nil, "One unknown ingredient makes the dish unknown")
     #expect(dish.origin == .cooked)
     let whole = try FoodEntry(food: dish, amount: 400, loggedAt: noon)
     #expect(whole.facts.energyKcal == 480)
@@ -97,7 +97,7 @@ func rejectsFacts(value: Double) {
 
 @Test("Names are trimmed and cannot be blank")
 func names() throws {
-    let item = try Food(name: " Milk ", brand: "  ", factsPer100: food().factsPer100, origin: .manual)
+    let item = try Food(name: " Milk ", brand: "  ", facts: food().facts, origin: .manual)
     #expect(item.name == "Milk")
     #expect(item.brand == nil)
     #expect(throws: DomainValidationError.emptyFoodName) { try food(" \n") }
@@ -124,11 +124,34 @@ func rejectsMargin(margin: Double) throws {
 
 @Test("Nutrients are stored by name so the file stays readable")
 func nutrientEncoding() throws {
-    let facts = try food().factsPer100
+    let facts = try food().facts
     let data = try JSONEncoder().encode(facts)
     #expect(String(bytes: data, encoding: .utf8)?.contains("\"sugars\":4") == true)
     #expect(try JSONDecoder().decode(FoodFacts.self, from: data) == facts)
     #expect(Nutrient.iron.unit.perGram == 1000)
     #expect(Nutrient.vitaminD.unit.perGram == 1_000_000)
     #expect(Nutrient.salt.unit.perGram == 1)
+}
+
+@Test("A serving's facts are for one serving, not a hundred")
+func servings() throws {
+    let plate = try FoodEntry(food: food("Pierogi", unit: .servings), amount: 1.5, loggedAt: noon)
+    #expect(plate.facts.energyKcal == 120)
+    #expect(plate.source == .manualEntry)
+}
+
+@Test("Energy that does not fit the macros is noticed", arguments: [
+    (82.0, true), (105.0, true), (57.0, true), (110.0, false), (50.0, false), (343.0, false),
+])
+func energyCheck(energy: Double, isConsistent: Bool) throws {
+    let facts = try FoodFacts(energyKcal: energy, proteinGrams: 10, carbsGrams: 6, fatGrams: 2)
+    #expect(facts.hasConsistentEnergy == isConsistent)
+}
+
+@Test("Fibre counts towards expected energy")
+func fibreEnergy() throws {
+    let bran = try FoodFacts(
+        energyKcal: 200, proteinGrams: 10, carbsGrams: 10, fatGrams: 4, nutrients: [.fiber: 40]
+    )
+    #expect(bran.hasConsistentEnergy)
 }

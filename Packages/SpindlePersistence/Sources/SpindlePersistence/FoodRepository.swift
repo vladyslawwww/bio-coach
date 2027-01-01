@@ -34,7 +34,7 @@ public actor FoodRepository {
                 brand: other.brand,
                 barcodes: other.barcodes.subtracting(food.barcodes),
                 unit: other.unit,
-                factsPer100: other.factsPer100,
+                facts: other.facts,
                 portions: other.portions,
                 origin: other.origin
             )

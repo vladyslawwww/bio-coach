@@ -122,6 +122,14 @@ struct SpindleDayTests {
         #expect(day.listTitle(open: 0) == "Today's list")
     }
 
+    @Test func yourUsualReachesBackExactlyTwoWeeks() {
+        let tonight = snapshot(0, sleep: 6)
+        let inReach = (-14 ... -10).map { snapshot($0, sleep: 7.5) }
+        #expect(build(input(inReach + [tonight])).headline.contains("Short night"))
+        let tooOld = (-15 ... -11).map { snapshot($0, sleep: 7.5) }
+        #expect(!build(input(tooOld + [tonight])).headline.contains("Short night"))
+    }
+
     @Test func aShortNightIsMeasuredAgainstYourOwnUsual() {
         let usual = (-6 ... -1).map { snapshot($0, sleep: 7.5) }
         let short = build(input(usual + [snapshot(0, sleep: 6.5)]))

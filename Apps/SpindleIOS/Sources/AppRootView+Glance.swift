@@ -9,6 +9,8 @@ extension AppRootView {
             .onChange(of: health.snapshots) { _, _ in publishGlance() }
             .onChange(of: measurements.snapshot) { _, _ in publishGlance() }
             .onChange(of: dailyRoutine.archive) { _, _ in publishGlance() }
+            .onChange(of: appearance) { _, _ in publishGlance() }
+            .onChange(of: sensorySafeMode) { _, _ in publishGlance() }
     }
 
     /// Hands the day to widgets, the Lock Screen and the watch face.

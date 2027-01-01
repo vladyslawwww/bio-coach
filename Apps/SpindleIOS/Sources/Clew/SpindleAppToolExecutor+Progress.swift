@@ -18,7 +18,8 @@ extension SpindleToolCatalog {
         ),
         tool(
             "get_progress",
-            "Read the wanted result, pillar goals, their limits, training days and lifetime awards.",
+            "Read the wanted result, pillar goals, their limits, what each pillar means and what fills it, "
+                + "training days and lifetime awards.",
             props: [:]
         ),
         tool(

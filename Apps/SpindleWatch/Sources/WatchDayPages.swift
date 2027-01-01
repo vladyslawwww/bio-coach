@@ -1,66 +1,85 @@
 import SpindleDomain
 import SwiftUI
 
-/// The next thing the Watch can finish, large. What needs the iPhone is only named.
+/// What is next, in the words the iPhone uses, and the first step the Watch can finish.
 struct NextPage: View {
+    @Environment(\.spindleSky) private var sky
     let day: TodayGlance?
     let date: Date
     let finish: (TodayGlance.Step) -> Void
     let startTraining: () -> Void
+    let logBottle: () -> Void
+    /// False while another page or screen is shown.
+    let isInFront: Bool
 
     private var steps: [TodayGlance.Step] {
         day?.steps(at: date) ?? []
     }
 
-    private var next: TodayGlance.Step? {
-        steps.first(where: \.isDoneOnWatch) ?? steps.first
-    }
-
-    private var others: [String] {
-        steps.filter { $0.id != next?.id }.map(\.title)
+    private var next: NextStep {
+        day?.next(at: date) ?? NextStep(
+            action: .rest, headline: "Open Spindle.", detail: "Your iPhone sends the day here.", pillar: nil
+        )
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(day?.headline(at: date) ?? "Open Spindle on your iPhone once")
-                .font(.footnote)
-                .foregroundStyle(SpindleColor.inkMuted)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(next.headline)
+                .font(SpindleType.display(.title2))
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
                 .accessibilityIdentifier("spindle.watch.headline")
-            if let next {
-                Text(next.title)
-                    .font(SpindleType.display(.title2))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                if !others.isEmpty {
-                    Text("Then \(others.formatted(.list(type: .and)))")
-                        .font(.footnote)
-                        .foregroundStyle(SpindleColor.inkMuted)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 0)
-                action(next)
+            Text(next.detail, number: number)
+                .font(.footnote)
+                .lineLimit(2)
+            if let sky {
+                GlanceScene(
+                    action: next.action,
+                    sky: sky,
+                    isStill: !isInFront || day?.isCalm == true,
+                    below: hasButton ? 0 : 40
+                )
             } else {
-                if let day {
-                    Text(day.goalText).font(SpindleType.display(.title2)).minimumScaleFactor(0.7)
-                }
                 Spacer(minLength: 0)
             }
+            action
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder
-    private func action(_ step: TodayGlance.Step) -> some View {
-        if step.kind == .workoutOrMVS {
-            Button("Start training", action: startTraining).buttonStyle(WatchPrimaryButtonStyle())
-        } else if step.finishesWithTap {
-            Button(step.kind == .hydrationTarget ? "Log one bottle" : "Done") { finish(step) }
-                .buttonStyle(WatchPrimaryButtonStyle())
-                .accessibilityLabel(step.kind == .hydrationTarget ? "Log one bottle" : "Finish \(step.title)")
-                .accessibilityIdentifier("spindle.watch.finishStep")
-        } else {
+    private var number: Color {
+        guard let pillar = next.pillar else { return SpindleColor.ink }
+        return sky?.textDye(pillar.order).color ?? SpindleColor.dyes[pillar.order]
+    }
+
+    private var hasButton: Bool {
+        !steps.isEmpty || [.train, .drink].contains(next.action)
+    }
+
+    @ViewBuilder private var action: some View {
+        if let step = steps.first(where: \.isDoneOnWatch) {
+            button(step)
+        } else if !steps.isEmpty {
             Text("Log this on your iPhone.").font(.footnote)
+        } else if next.action == .train {
+            Button("Start training", action: startTraining).buttonStyle(WatchPrimaryButtonStyle())
+        } else if next.action == .drink {
+            Button("Log one bottle", action: logBottle).buttonStyle(WatchPrimaryButtonStyle())
         }
+    }
+
+    private func button(_ step: TodayGlance.Step) -> some View {
+        Button(step.kind.actionTitle) {
+            if step.kind == .workoutOrMVS {
+                startTraining()
+            } else {
+                finish(step)
+            }
+        }
+        .buttonStyle(WatchPrimaryButtonStyle())
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityIdentifier("spindle.watch.finishStep")
     }
 }
 
@@ -73,20 +92,31 @@ struct GoalsPage: View {
                 .font(SpindleType.display(.title3))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+            rows
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(zip(day?.goals ?? [], SpindleColor.dyes)), id: \.0.id) { goal, color in
-                HStack {
-                    Text(goal.pillar.title).font(.footnote.weight(.semibold))
-                    Spacer()
-                    SpindleThreadShape(progress: goal.progress ?? 0)
-                        .fill(color)
-                        .frame(width: 72, height: 9)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(goal.pillar.title).font(.footnote.weight(.semibold))
+                        Spacer(minLength: 6)
+                        Text(goal.reading, number: color)
+                            .font(.footnote)
+                            .foregroundStyle(SpindleColor.inkMuted)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .lineLimit(1)
+                    SpindleThreadShape(progress: goal.progress ?? 0).fill(color).frame(height: 5)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(goal.pillar.title), \(goal.reading)\(goal.isMet ? ", done" : "")")
             }
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
@@ -102,9 +132,10 @@ struct WaterPage: View {
                 .minimumScaleFactor(0.7)
                 .accessibilityIdentifier("spindle.watch.waterLeft")
             if let water {
-                Text(water.amountText).font(.footnote).foregroundStyle(SpindleColor.inkMuted)
+                Text(water.amountText, number: SpindleColor.dyes[0])
+                    .font(.footnote).foregroundStyle(SpindleColor.inkMuted)
                 SpindleThreadShape(progress: water.progress)
-                    .fill(SpindleColor.ink)
+                    .fill(SpindleColor.dyes[0])
                     .frame(height: 10)
                     .accessibilityHidden(true)
             }

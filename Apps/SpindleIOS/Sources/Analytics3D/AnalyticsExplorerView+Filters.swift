@@ -28,8 +28,8 @@ extension AnalyticsExplorerView {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
-                    .background(isSelected ? SpindlePalette.ink : SpindlePalette.surfaceCard, in: Capsule())
-                    .foregroundStyle(isSelected ? SpindlePalette.canvasPrimary : SpindlePalette.ink)
+                    .background(isSelected ? SpindleTone.ink : SpindlePalette.surfaceCard, in: Capsule())
+                    .foregroundStyle(isSelected ? SpindlePalette.canvasPrimary : SpindleTone.ink)
                 }
                 .buttonStyle(.plain)
             }
@@ -46,7 +46,11 @@ extension AnalyticsExplorerView {
                         .padding(.horizontal, 9)
                         .padding(.vertical, 6)
                         .background(active ? SpindlePalette.ink : Color.clear, in: Capsule())
-                        .foregroundStyle(active ? SpindlePalette.canvasPrimary : SpindlePalette.inkMuted)
+                        .foregroundStyle(
+                            active
+                                ? AnyShapeStyle(SpindlePalette.canvasPrimary) :
+                                AnyShapeStyle(SpindlePalette.inkMuted)
+                        )
                         .buttonStyle(.plain)
                 }
             }

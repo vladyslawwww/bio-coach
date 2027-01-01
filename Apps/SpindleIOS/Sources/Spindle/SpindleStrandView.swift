@@ -6,6 +6,7 @@ import SwiftUI
 struct SpindleStrandView: View {
     let strand: PillarStrand
     let band: SpindleBand?
+    let goal: PillarGoalThresholds
     let calendar: Calendar
     let navigator: SpindleNavigator
 
@@ -13,11 +14,16 @@ struct SpindleStrandView: View {
         strand.pillar
     }
 
+    private var color: Color {
+        SpindlePillar(kind: pillar).color
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SpindleSpacing.lg) {
                 today
-                Text(strand.takeaway ?? pillar.emptySentence)
+                SpindlePillarExplanation(pillar: pillar, goal: goal, askClew: navigator.ask)
+                Text(strand.takeaway ?? pillar.emptySentence, number: color)
                     .font(SpindleType.display(.title))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -46,9 +52,10 @@ struct SpindleStrandView: View {
 
     private var today: some View {
         VStack(alignment: .leading, spacing: SpindleSpacing.sm) {
-            Text(band?.reading ?? "").font(.subheadline).foregroundStyle(SpindlePalette.inkMuted)
+            Text(band?.reading ?? "", number: color).font(.subheadline)
+                .foregroundStyle(SpindlePalette.inkMuted)
             SpindleThreadShape(progress: band?.progress ?? 0)
-                .fill(SpindlePillar(kind: pillar).color)
+                .fill(color)
                 .opacity(band?.progress == nil ? 0.45 : 1)
                 .frame(height: 12)
                 .accessibilityHidden(true)
@@ -83,7 +90,7 @@ struct SpindleStrandView: View {
     }
 
     private func partReading(_ part: PillarPart) -> some View {
-        Text(part.reading).foregroundStyle(SpindlePalette.inkMuted)
+        Text(part.reading, number: color).foregroundStyle(SpindlePalette.inkMuted)
     }
 
     private var further: some View {

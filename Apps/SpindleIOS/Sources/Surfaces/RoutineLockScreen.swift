@@ -10,14 +10,14 @@ enum RoutineLockScreen {
     }
 
     /// The day ends at midnight, and so does its list.
-    static func show(_ slot: RoutineSlot, finished: Int, glance: TodayGlance) async {
+    static func show(_ slot: RoutineSlot, glance: TodayGlance) async {
         await end()
         RoutineReminders.undoDismissal(of: slot)
         do {
             _ = try Activity<RoutineActivity>.request(
                 attributes: .init(slot: slot, dayID: glance.dayID),
                 content: .init(
-                    state: .init(finished: finished, steps: glance.steps.filter { $0.slot == slot }),
+                    state: .init(steps: glance.steps.filter { $0.slot == slot }),
                     staleDate: Calendar.current.dateInterval(of: .day, for: .now)?.end
                 )
             )
@@ -27,17 +27,14 @@ enum RoutineLockScreen {
     /// Follows the day, whichever screen, widget or Coach tool changed it.
     static func update(from glance: TodayGlance) async {
         for activity in Activity<RoutineActivity>.activities {
-            let previous = activity.content.state
             let steps = glance.steps.filter { $0.slot == activity.attributes.slot }
             guard activity.attributes.dayID == glance.dayID, !steps.isEmpty else {
                 await activity.end(nil, dismissalPolicy: .immediate)
                 continue
             }
-            guard steps != previous.steps else { continue }
-            let total = previous.finished + previous.steps.count
+            guard steps != activity.content.state.steps else { continue }
             await activity.update(.init(
-                state: .init(finished: max(0, total - steps.count), steps: steps),
-                staleDate: activity.content.staleDate
+                state: .init(steps: steps), staleDate: activity.content.staleDate
             ))
         }
     }

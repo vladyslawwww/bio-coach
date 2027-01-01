@@ -9,7 +9,7 @@ import UserNotifications
 final class RestTimerCenter {
     static let shared = RestTimerCenter()
     private static let notificationID = "spindle.rest"
-    /// How long "Ready" stays up when nobody comes back to it.
+    /// "Ready" older than this goes away when the app is opened. Until then it can be closed in place.
     private static let linger: TimeInterval = 600
 
     private(set) var timer: RestTimer?

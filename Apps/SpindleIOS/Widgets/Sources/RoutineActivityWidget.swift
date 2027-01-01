@@ -6,7 +6,7 @@ import WidgetKit
 struct RoutineActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RoutineActivity.self) { context in
-            RoutineActivityView(attributes: context.attributes, state: context.state)
+            RoutineActivityView(attributes: context.attributes, state: context.state, isOver: context.isStale)
                 .activityBackgroundTint(SpindleColor.ground)
                 .activitySystemActionForegroundColor(SpindleColor.ink)
         } dynamicIsland: { context in
@@ -21,7 +21,7 @@ struct RoutineActivityWidget: Widget {
                         .accessibilityLabel("Hide for today")
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    ForEach(context.state.steps.prefix(2)) {
+                    ForEach(context.isStale ? [] : context.state.steps.prefix(2)) {
                         StepRow(step: $0, dayID: context.attributes.dayID, showsDetail: false)
                     }
                 }
@@ -43,19 +43,24 @@ private struct RoutineActivityView: View {
     @Environment(\.activityFamily) private var family
     let attributes: RoutineActivity
     let state: RoutineActivity.ContentState
+    /// Past midnight the steps belong to a day that is gone.
+    let isOver: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if family != .small {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("\(state.leftText) \(attributes.slot.moment)").font(SpindleType.display(.title3))
+                    Text(isOver ? "This list has ended" : "\(state.leftText) \(attributes.slot.moment)")
+                        .font(SpindleType.display(.title3))
                     Spacer()
-                    Button(intent: HideRoutineIntent()) { Text("Hide for today").font(.subheadline) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(SpindleColor.inkMuted)
+                    Button(intent: HideRoutineIntent()) {
+                        Text(isOver ? "Close" : "Hide for today").font(.subheadline)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(SpindleColor.inkMuted)
                 }
             }
-            ForEach(state.steps.prefix(family == .small ? 1 : 2)) {
+            ForEach(isOver ? [] : state.steps.prefix(family == .small ? 1 : 2)) {
                 StepRow(step: $0, dayID: attributes.dayID)
             }
         }

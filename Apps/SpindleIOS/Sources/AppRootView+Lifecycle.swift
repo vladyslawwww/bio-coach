@@ -21,7 +21,7 @@ extension AppRootView {
 
     func withLifecycle(_ content: some View) -> some View {
         let shouldSync = scenePhase == .active && health.canRefreshAppleHealth
-        return withRoutineSync(content)
+        return withGlance(withRoutineSync(content))
             .task { await loadTrainingAndHealth() }
             .task { await coachStore.loadSavedState() }
             .onChange(of: notificationLink, initial: true) { _, link in
@@ -38,7 +38,6 @@ extension AppRootView {
                 }
             }
             .task(id: notice) { await expireNotice() }
-            .onChange(of: wellness.snapshot) { _, _ in publishGlance() }
             .task(id: writebackTrigger) { await reconcileAppleHealthExports() }
             .task(id: shouldSync) {
                 if shouldSync {
@@ -48,15 +47,6 @@ extension AppRootView {
             .task(id: health.appleHealthBackgroundDelivery) {
                 guard let enabled = health.appleHealthBackgroundDelivery else { return }
                 await updateHealthObservation(enabled)
-            }
-            .onReceive(
-                NotificationCenter.default.publisher(for: .spindleWatchWorkoutSaved)
-                    .receive(on: DispatchQueue.main)
-            ) { _ in
-                Task {
-                    await trainingStore.loadHistory()
-                    publishGlance()
-                }
             }
     }
 

@@ -25,6 +25,8 @@ enum SurfaceError: Error, CustomLocalizedStringResourceConvertible {
 
 struct FinishStepIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Finish a step"
+    /// Saved data is encrypted while the iPhone is locked, so iOS unlocks it first.
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let isDiscoverable = false
 
     @Parameter(title: "Step") var stepID: String
@@ -47,6 +49,7 @@ struct FinishStepIntent: LiveActivityIntent {
 
 struct LogBottleIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Log one bottle of water"
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let description = IntentDescription("Adds one bottle of your usual size to today.")
 
     @MainActor

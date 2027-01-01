@@ -50,8 +50,6 @@ struct TodayGlanceTests {
             .init(pillar: .strength, progress: nil, reading: ""),
         ])
         #expect(day.goalsMet == 1)
-        #expect(day.replacingGoals(with: []).goals.isEmpty)
-        #expect(day.replacingGoals(with: []).steps == day.steps)
     }
 
     @Test("Bottles left round up, and never go below none", arguments: [

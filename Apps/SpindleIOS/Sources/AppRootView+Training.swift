@@ -52,11 +52,4 @@ extension AppRootView {
         await wellness.refresh()
         routineIsCurrent = true
     }
-
-    /// Hands the day to widgets, the Lock Screen and the watch face.
-    func publishGlance() {
-        let archive = dailyRoutine.archive
-        let input = analyticsInput
-        Task { await SpindleSurfaces.publish(archive: archive, input: input) }
-    }
 }

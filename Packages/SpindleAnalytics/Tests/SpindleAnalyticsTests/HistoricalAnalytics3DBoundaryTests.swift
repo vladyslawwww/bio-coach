@@ -45,6 +45,22 @@ struct HistoricalAnalytics3DBoundaryTests {
         #expect(report.bars.first?.normalizedHeight == 0.25)
     }
 
+    @Test("A past day with only water does not count as a day with calories")
+    func waterOnlyDay() throws {
+        let water = try WaterIntakeLog(amountMillilitres: 750, loggedAt: Self.fixedNow - 86400)
+        let input = try HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(waterLogs: [water]),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: Self.fixedNow,
+            calendar: Self.utcCalendar()
+        )
+        let report = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
+        #expect(report.summaryInsight
+            == "Tracked 1 hydration days and 0 past days with calorie intake in 7D.")
+    }
+
     @Test("AC-5 A zero sampling limit preserves every historical point in order")
     func zeroSamplingLimit() {
         let points = [6, 2, 6, 3]

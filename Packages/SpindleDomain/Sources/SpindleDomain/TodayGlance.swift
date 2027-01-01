@@ -109,16 +109,4 @@ public struct TodayGlance: Codable, Equatable, Sendable {
         let slot = slotStarts.last { $0.date <= date }?.slot
         return steps.filter { $0.slot == slot }
     }
-
-    /// The same day with goals read earlier, for when health data cannot be read.
-    public func replacingGoals(with goals: [Goal]) -> Self {
-        Self(
-            dayID: dayID,
-            isPaused: isPaused,
-            steps: steps,
-            goals: goals,
-            water: water,
-            slotStarts: slotStarts
-        )
-    }
 }

@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AppRootView {
     var isEntering: Bool {
-        sheet != nil || fitNotes.isLoggingExercise
+        sheet != nil || showsCoachSetup || fitNotes.isLoggingExercise
     }
 
     /// Goes there now, or once the open sheet closes, so nothing half-entered is lost.

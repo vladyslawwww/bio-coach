@@ -32,7 +32,7 @@ extension FitNotesWorkoutStore {
                 on: selectedDate,
                 calendar: calendar
             )
-            if !input.isWarmup {
+            if !input.isWarmup, isSelectedToday {
                 startRest(restSeconds, after: result.set, in: result.session)
             }
             let priorSameSession = result.session.sets.filter { $0.id != result.set.id }

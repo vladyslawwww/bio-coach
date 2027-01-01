@@ -11,7 +11,7 @@ enum SpindleNotification {
     static let plainCategory = "spindle.reminder"
 
     static func content(
-        title: String, body: String, link: SpindleLink, finishing step: TodayGlance.Step? = nil
+        title: String, body: String, link: SpindleLink, about step: TodayGlance.Step? = nil
     ) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -19,9 +19,11 @@ enum SpindleNotification {
         content.sound = .default
         content.userInfo = [linkKey: link.rawValue]
         content.categoryIdentifier = plainCategory
-        if let step, step.finishesWithTap {
+        if let step {
             content.userInfo[stepKey] = step.id
-            content.categoryIdentifier = category(for: step)
+            if step.finishesWithTap {
+                content.categoryIdentifier = category(for: step)
+            }
         }
         return content
     }
@@ -33,7 +35,13 @@ enum SpindleNotification {
             let title = step.kind == .hydrationTarget ? "Log one bottle" : "\(step.title) done"
             return UNNotificationCategory(
                 identifier: category(for: step),
-                actions: [UNNotificationAction(identifier: finishAction, title: title), later],
+                actions: [
+                    // Saved data is encrypted while the iPhone is locked.
+                    UNNotificationAction(
+                        identifier: finishAction, title: title, options: .authenticationRequired
+                    ),
+                    later,
+                ],
                 intentIdentifiers: []
             )
         }
@@ -52,11 +60,20 @@ enum SpindleNotification {
         id.hasSuffix(".later") ? id : id + ".later"
     }
 
-    /// Asks again in an hour.
-    static func putOff(_ request: UNNotificationRequest) async throws {
+    /// Asks again in an hour. After midnight it can only open the list, because its day is over.
+    static func putOff(
+        _ request: UNNotificationRequest, at now: Date = .now, calendar: Calendar = .current
+    ) async throws {
+        let content = UNMutableNotificationContent()
+        content.title = request.content.title
+        content.body = request.content.body
+        content.sound = .default
+        content.userInfo = request.content.userInfo
+        content.categoryIdentifier = calendar.isDate(now + 3600, inSameDayAs: now)
+            ? request.content.categoryIdentifier : plainCategory
         try await UNUserNotificationCenter.current().add(UNNotificationRequest(
             identifier: laterID(request.identifier),
-            content: request.content,
+            content: content,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false)
         ))
     }

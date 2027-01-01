@@ -33,7 +33,9 @@ struct StepButton: View {
         if step.finishesWithTap {
             Button(intent: FinishStepIntent(step, dayID: dayID)) { icon("circle") }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Finish \(step.title)")
+                .accessibilityLabel(
+                    step.kind == .hydrationTarget ? "Log one bottle" : "Finish \(step.title)"
+                )
         } else if let url = step.kind.link.url {
             Link(destination: url) { icon("arrow.up.right.circle") }
                 .accessibilityLabel("Open \(step.title)")

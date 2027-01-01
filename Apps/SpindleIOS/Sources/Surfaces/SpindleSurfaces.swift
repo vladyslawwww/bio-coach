@@ -14,6 +14,7 @@ extension Notification.Name {
 /// Carries out taps made outside the app and redraws every surface, also while no window is open.
 @MainActor
 final class SpindleSurfaces {
+    private static let logger = Logger(subsystem: "io.github.vladyslawwww.spindle", category: "surfaces")
     private let health: HealthStore
     private let routine = DailyRoutineRepository.local
     private let wellness = WellnessRoutineRepository.local
@@ -38,8 +39,13 @@ final class SpindleSurfaces {
             guard dayID == DailyHealthSnapshot.dayIdentifier(for: now, calendar: calendar) else { break }
             try await finish(id, dayID: dayID, at: now)
         }
-        try await refresh(at: now)
         NotificationCenter.default.post(name: .spindleChangedOutsideApp, object: nil)
+        do {
+            try await refresh(at: now)
+        } catch {
+            // The tap is saved. Reporting a failure here would make people tap twice.
+            Self.logger.error("Could not redraw after a saved tap.")
+        }
     }
 
     /// Does what the step stands for. Taking a stack logs its supplements instead of only ticking a box.
@@ -63,7 +69,7 @@ final class SpindleSurfaces {
     }
 
     private func refresh(at now: Date) async throws {
-        await health.loadOnAppear()
+        await health.loadAgain()
         let archive = try await routine.loadArchive()
         let input = try await HistoricalAnalytics3DEngine.Input(
             workouts: TrainingSessionStore.localRepository.fetchAll(),
@@ -73,34 +79,23 @@ final class SpindleSurfaces {
             referenceDate: now,
             calendar: calendar
         )
-        await Self.publish(
-            archive: archive, input: input, canReadHealth: UIApplication.shared.isProtectedDataAvailable
-        )
+        await Self.publish(archive: archive, input: input)
         await RoutineReminderScheduler.sync(
             RoutineReminderPlan(archive: archive, input: input), now: now, calendar: calendar
         )
     }
 
     /// Hands the coming days to widgets and the Lock Screen.
-    /// - Parameter canReadHealth: False while the iPhone is locked. Goals then keep their last reading.
-    static func publish(
-        archive: DailyRoutineArchive, input: HistoricalAnalytics3DEngine.Input, canReadHealth: Bool = true
-    ) async {
-        let file = TodayGlanceFile.shared
-        var days = TodayGlance.upcoming(archive: archive, input: input)
-        if !canReadHealth {
-            let saved = file.load()
-            days = days.map { day in
-                saved.first { $0.dayID == day.dayID }.map { day.replacingGoals(with: $0.goals) } ?? day
-            }
-        }
+    static func publish(archive: DailyRoutineArchive, input: HistoricalAnalytics3DEngine.Input) async {
+        // Nothing can be read while the iPhone is locked, so what is shown already is more accurate.
+        guard UIApplication.shared.isProtectedDataAvailable else { return }
+        let days = TodayGlance.upcoming(archive: archive, input: input)
         do {
-            if try file.save(days) {
+            if try TodayGlanceFile.shared.save(days) {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         } catch {
-            Logger(subsystem: "io.github.vladyslawwww.spindle", category: "widget")
-                .error("Could not save the day for widgets.")
+            logger.error("Could not save the day for widgets.")
         }
         if let today = days.first {
             await RoutineLockScreen.update(from: today)

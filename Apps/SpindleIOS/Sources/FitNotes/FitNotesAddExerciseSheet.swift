@@ -44,7 +44,7 @@ struct FitNotesAddExerciseSheet: View {
     }
 
     private var catalogItems: [ExerciseDefinition] {
-        ExerciseCatalog.search(query: query, muscle: selectedMuscle).filter {
+        ExerciseCatalog.search(query: query, muscle: selectedMuscle) {
             category == nil || TrainingExerciseCategory(equipment: $0.equipment) == category
         }
     }

@@ -33,49 +33,6 @@ extension PillarCalendarEngine {
         )
     }
 
-    private static func foodParts(
-        day: Date, dayID: String, index: PillarCalendarDataIndex, thresholds: PillarGoalThresholds
-    ) -> [PillarPart] {
-        let nutrition = index.snapshotsByDayID[dayID]?.nutrition
-        var parts: [PillarPart] = []
-        if index.isTracked(index.proteinDays, on: day) {
-            let grams = nutrition?.proteinGrams ?? 0
-            let target = nutrition?.targetProteinGrams ?? 0
-            parts.append(PillarPart(
-                title: "Protein",
-                reading: target > 0
-                    ? "\(safeRoundedInt(grams)) of \(safeRoundedInt(target)) g protein" : "No food yet",
-                progress: target > 0 ? grams / target / thresholds.proteinTargetRatio : 0
-            ))
-        }
-        if index.isTracked(index.calorieDays, on: day) {
-            let eaten = Double(nutrition?.caloriesKcal ?? 0)
-            let target = Double(nutrition?.targetCaloriesKcal ?? 0)
-            parts.append(PillarPart(
-                title: "Calories",
-                reading: target > 0
-                    ? "\(Int(eaten).formatted()) of \(Int(target).formatted()) kcal" : "No food yet",
-                progress: calorieProgress(eaten: eaten, target: target)
-            ))
-        }
-        if index.isTracked(index.waterDays, on: day) {
-            let logged = index.waterMlByDayID[dayID, default: 0]
-            parts.append(PillarPart(
-                title: "Water",
-                reading: "\(logged.formatted()) of \(index.waterGoalMl.formatted()) mL water",
-                progress: index.hydrationRatio(for: dayID) / thresholds.hydrationTargetRatio
-            ))
-        }
-        return parts
-    }
-
-    /// Full within a tenth of the target on either side, because no day lands on the exact number.
-    static func calorieProgress(eaten: Double, target: Double) -> Double {
-        guard target > 0, eaten > 0 else { return 0 }
-        let ratio = eaten / target
-        return ratio > 1.1 ? 1.1 / ratio : ratio / 0.9
-    }
-
     private static func stepParts(
         dayID: String, index: PillarCalendarDataIndex, thresholds: PillarGoalThresholds
     ) -> [PillarPart] {
@@ -123,43 +80,6 @@ extension PillarCalendarEngine {
             ))
         }
         return parts
-    }
-
-    /// Strength is a weekly goal. A day is done once it holds a session, or the week has enough of them.
-    private static func evaluateStrength(
-        day: Date, dayID: String, index: PillarCalendarDataIndex, thresholds: PillarGoalThresholds
-    ) -> PillarDayDetail {
-        let sets = index.workingSetsByDayID[dayID, default: 0]
-        let required = max(1, thresholds.minimumStrengthWorkingSets)
-        let trained = index.weeklyTrainingDays(containing: day, minimumSets: required)
-        let target = max(1, thresholds.weeklyWorkoutTarget)
-        let week = "\(trained) of \(target) this week"
-        func detail(_ status: PillarGoalStatus, _ reading: String, _ progress: Double) -> PillarDayDetail {
-            PillarDayDetail(
-                pillar: .strength,
-                status: status,
-                goalSummary: goalLabel(for: .strength, thresholds: thresholds),
-                actualSummary: reading,
-                progress: progress,
-                parts: index.isTracked(index.trainingDays, on: day)
-                    ? [PillarPart(title: "Sessions", reading: week, progress: progress)] : []
-            )
-        }
-        if sets >= required {
-            return detail(.met, "\(sets) working \(sets == 1 ? "set" : "sets"), \(week)", 1)
-        }
-        if trained >= target {
-            return detail(.protected, "Rest day, \(week)", 1)
-        }
-        if sets > 0 {
-            return detail(.open, "\(sets) of \(required) sets", Double(sets) / Double(required))
-        }
-        return detail(.open, week, Double(trained) / Double(target))
-    }
-
-    private static func safeRoundedInt(_ value: Double) -> Int {
-        guard value.isFinite else { return 0 }
-        return Int(min(max(value, 0), 100_000).rounded())
     }
 
     static func goalLabel(for pillar: PillarKind, thresholds: PillarGoalThresholds) -> String {

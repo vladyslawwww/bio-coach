@@ -31,8 +31,8 @@ struct CoachResearchTests {
     }
 }
 
-private struct WikiFixture: PublicDirectoryHTTPTransport {
-    func readPublicContent(from url: URL, maximumBytes: Int) async throws -> PublicDirectoryHTTPResponse {
+private struct WikiFixture: PublicWebTransport {
+    func readPublicContent(from url: URL, maximumBytes: Int) async throws -> PublicWebResponse {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
         #expect(items?.first { $0.name == "gsrsearch" }?.value == "row & limit=500")
         #expect(url.host == "en.wikipedia.org")
@@ -42,7 +42,7 @@ private struct WikiFixture: PublicDirectoryHTTPTransport {
           {"pageid":14,"title":"Lift","extract":"A lift",
            "thumbnail":{"source":"https://upload.wikimedia.org/wikipedia/commons/a.jpg"}}]}}
         """
-        return PublicDirectoryHTTPResponse(
+        return PublicWebResponse(
             statusCode: 200,
             contentType: "application/json",
             finalURL: url,
@@ -51,15 +51,15 @@ private struct WikiFixture: PublicDirectoryHTTPTransport {
     }
 }
 
-private struct StudyFixture: PublicDirectoryHTTPTransport {
-    func readPublicContent(from url: URL, maximumBytes: Int) async throws -> PublicDirectoryHTTPResponse {
+private struct StudyFixture: PublicWebTransport {
+    func readPublicContent(from url: URL, maximumBytes: Int) async throws -> PublicWebResponse {
         #expect(url.host == "www.ebi.ac.uk")
         let data = """
         {"resultList":{"result":[
         {"pmid":"123","title":"Exercise","abstractText":"Example abstract"},
         {"pmid":"../","title":"Bad ID"},{"title":"No ID"},{"pmid":"0","title":"Zero ID"}]}}
         """
-        return PublicDirectoryHTTPResponse(
+        return PublicWebResponse(
             statusCode: 200,
             contentType: "application/json",
             finalURL: url,

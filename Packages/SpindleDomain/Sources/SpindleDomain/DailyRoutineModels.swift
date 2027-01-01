@@ -105,7 +105,7 @@ public struct RoutineItem: Identifiable, Codable, Equatable, Sendable {
         }
         let resolvedTitle = (title ?? kind.defaultTitle).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !resolvedTitle.isEmpty else {
-            throw DomainValidationError.emptyRecoveryReminderAction
+            throw DomainValidationError.emptyRoutineItemTitle
         }
         let resolvedCadence = cadenceDays ?? kind.defaultCadenceDays
         guard (1 ... 90).contains(resolvedCadence) else {

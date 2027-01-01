@@ -2,17 +2,17 @@ public import Foundation
 
 /// Boundary for bounded requests to YouTube's public oEmbed metadata endpoint.
 public protocol YouTubeMetadataHTTPTransport: Sendable {
-    func fetchMetadata(from url: URL, maximumBytes: Int) async throws -> PublicDirectoryHTTPResponse
+    func fetchMetadata(from url: URL, maximumBytes: Int) async throws -> PublicWebResponse
 }
 
 public struct URLSessionYouTubeMetadataTransport: YouTubeMetadataHTTPTransport {
-    private let transport: any PublicDirectoryHTTPTransport
+    private let transport: any PublicWebTransport
 
-    public init(transport: any PublicDirectoryHTTPTransport = URLSessionPublicDirectoryTransport()) {
+    public init(transport: any PublicWebTransport = URLSessionPublicWebTransport()) {
         self.transport = transport
     }
 
-    public func fetchMetadata(from url: URL, maximumBytes: Int) async throws -> PublicDirectoryHTTPResponse {
+    public func fetchMetadata(from url: URL, maximumBytes: Int) async throws -> PublicWebResponse {
         try await transport.readPublicContent(from: url, maximumBytes: maximumBytes)
     }
 }

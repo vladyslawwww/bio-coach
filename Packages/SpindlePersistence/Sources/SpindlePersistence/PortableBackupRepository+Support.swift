@@ -16,10 +16,7 @@ extension PortableBackupRepository {
             venuePreferences: venuePreferences,
             pendingConcern: value.pendingConcern,
             concernDecision: value.concernDecision,
-            concernDecisionDate: value.concernDecisionDate,
-            coachingTrial: value.coachingTrial,
-            goalConfiguration: value.goalConfiguration,
-            goalStrategyState: value.goalStrategyState
+            concernDecisionDate: value.concernDecisionDate
         )
     }
 

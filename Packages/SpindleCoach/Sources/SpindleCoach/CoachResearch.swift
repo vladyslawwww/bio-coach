@@ -65,7 +65,7 @@ public enum CoachResearch {
 
     public static func search(
         _ query: String,
-        transport: any PublicDirectoryHTTPTransport = URLSessionPublicDirectoryTransport()
+        transport: any PublicWebTransport = URLSessionPublicWebTransport()
     ) async throws -> [Page] {
         var components = URLComponents()
         components.scheme = "https"
@@ -78,17 +78,17 @@ public enum CoachResearch {
         ]
         components.queryItems = params.map { URLQueryItem(name: $0.key, value: $0.value) }
         guard !query.isEmpty, query.count <= 120, let url = components.url else {
-            throw PublicDirectoryReadError.unsafeURL
+            throw PublicWebError.unsafeURL
         }
         let response = try await transport.readPublicContent(from: url, maximumBytes: 64000)
         guard
             response.statusCode == 200, response.finalURL == url, response.body.count <= 64000,
             response.contentType?.lowercased().hasPrefix("application/json") == true
         else {
-            throw PublicDirectoryReadError.invalidResponse
+            throw PublicWebError.invalidResponse
         }
         let result = try JSONDecoder().decode(Response.self, from: response.body)
-        guard result.error == nil else { throw PublicDirectoryReadError.invalidResponse }
+        guard result.error == nil else { throw PublicWebError.invalidResponse }
         return Array((result.query?.pages ?? []).prefix(4))
     }
 }
@@ -112,7 +112,7 @@ public extension CoachResearch {
 
     static func studies(
         _ query: String,
-        transport: any PublicDirectoryHTTPTransport = URLSessionPublicDirectoryTransport()
+        transport: any PublicWebTransport = URLSessionPublicWebTransport()
     ) async throws -> [Study] {
         var components = URLComponents()
         components.scheme = "https"
@@ -125,14 +125,14 @@ public extension CoachResearch {
             URLQueryItem(name: "format", value: "json"),
         ]
         guard !query.isEmpty, query.count <= 120, let url = components.url else {
-            throw PublicDirectoryReadError.unsafeURL
+            throw PublicWebError.unsafeURL
         }
         let response = try await transport.readPublicContent(from: url, maximumBytes: 256_000)
         guard
             response.statusCode == 200, response.finalURL == url, response.body.count <= 256_000,
             response.contentType?.lowercased().hasPrefix("application/json") == true
         else {
-            throw PublicDirectoryReadError.invalidResponse
+            throw PublicWebError.invalidResponse
         }
         let records = try JSONDecoder().decode(Literature.self, from: response.body)
         return records.resultList.result.prefix(3).filter { $0.source != nil }

@@ -10,7 +10,7 @@ import Testing
 @Test("The public directory transport returns a successful HTTP response and its body")
 func publicDirectoryTransportCompletesSuccessfulResponse() async throws {
     let url = try #require(URL(string: "https://club.example/memberships"))
-    let transport = URLSessionPublicDirectoryTransport(protocolClasses: [DirectorySuccessProtocol.self])
+    let transport = URLSessionPublicWebTransport(protocolClasses: [DirectorySuccessProtocol.self])
     let response = try await transport.readPublicContent(from: url, maximumBytes: 1024)
 
     #expect(response.statusCode == 200)
@@ -21,7 +21,7 @@ func publicDirectoryTransportCompletesSuccessfulResponse() async throws {
 @Test("The public directory transport accepts a body at its byte limit and rejects one byte more")
 func publicDirectoryTransportEnforcesByteLimit() async throws {
     let url = try #require(URL(string: "https://club.example/memberships"))
-    let transport = URLSessionPublicDirectoryTransport(protocolClasses: [DirectorySuccessProtocol.self])
+    let transport = URLSessionPublicWebTransport(protocolClasses: [DirectorySuccessProtocol.self])
     let length = Data("Gym directory".utf8).count
     let exact = try await transport.readPublicContent(from: url, maximumBytes: length)
     #expect(exact.body.count == length)

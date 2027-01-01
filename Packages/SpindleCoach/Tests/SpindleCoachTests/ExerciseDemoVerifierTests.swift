@@ -178,17 +178,17 @@ private actor DemoMetadataFixtureTransport: YouTubeMetadataHTTPTransport {
         self.fails = fails
     }
 
-    func fetchMetadata(from url: URL, maximumBytes: Int) async throws -> PublicDirectoryHTTPResponse {
+    func fetchMetadata(from url: URL, maximumBytes: Int) async throws -> PublicWebResponse {
         requests.append(url)
         if fails {
-            throw PublicDirectoryReadError.invalidResponse
+            throw PublicWebError.invalidResponse
         }
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let videoURL = components?.queryItems?.first(where: { $0.name == "url" })?.value
         let videoComponents = videoURL.flatMap(URLComponents.init(string:))
         let identifier = videoComponents?.queryItems?.first(where: { $0.name == "v" })?.value ?? ""
         let body = Data((responses[identifier] ?? "{}").utf8)
-        return PublicDirectoryHTTPResponse(
+        return PublicWebResponse(
             statusCode: 200,
             contentType: "application/json",
             finalURL: url,

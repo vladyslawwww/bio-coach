@@ -39,6 +39,7 @@ private struct NextStepView: View {
     private var more: String {
         switch entry.steps.count {
         case 0: entry.day?.goalText ?? ""
+        case _ where entry.day?.isCovered == true: "Optional. \(entry.headline)"
         case 1: "The only thing left"
         default: "and \(entry.steps.count - 1) more"
         }

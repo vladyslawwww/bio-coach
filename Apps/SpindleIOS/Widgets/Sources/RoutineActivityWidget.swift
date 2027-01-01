@@ -28,7 +28,7 @@ struct RoutineActivityWidget: Widget {
             } compactLeading: {
                 Image(systemName: "checklist").accessibilityLabel(context.state.leftText)
             } compactTrailing: {
-                Text("\(context.state.steps.count) left").font(.footnote.weight(.semibold))
+                Text(context.state.countText).font(.footnote.weight(.semibold))
             } minimal: {
                 Text("\(context.state.steps.count)").font(.footnote.weight(.semibold))
                     .accessibilityLabel(context.state.leftText)
@@ -72,6 +72,10 @@ private struct RoutineActivityView: View {
 
 private extension RoutineActivity.ContentState {
     var leftText: String {
-        steps.count == 1 ? "One thing left" : "\(steps.count) left"
+        steps.count == 1 && !isCovered ? "One thing left" : countText
+    }
+
+    var countText: String {
+        "\(steps.count) \(isCovered ? "optional" : "left")"
     }
 }

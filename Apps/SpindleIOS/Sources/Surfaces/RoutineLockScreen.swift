@@ -17,7 +17,9 @@ enum RoutineLockScreen {
             _ = try Activity<RoutineActivity>.request(
                 attributes: .init(slot: slot, dayID: glance.dayID),
                 content: .init(
-                    state: .init(steps: glance.steps.filter { $0.slot == slot }),
+                    state: .init(
+                        steps: glance.steps.filter { $0.slot == slot }, isCovered: glance.isCovered
+                    ),
                     staleDate: Calendar.current.dateInterval(of: .day, for: .now)?.end
                 )
             )
@@ -32,10 +34,9 @@ enum RoutineLockScreen {
                 await activity.end(nil, dismissalPolicy: .immediate)
                 continue
             }
-            guard steps != activity.content.state.steps else { continue }
-            await activity.update(.init(
-                state: .init(steps: steps), staleDate: activity.content.staleDate
-            ))
+            let state = RoutineActivity.ContentState(steps: steps, isCovered: glance.isCovered)
+            guard state != activity.content.state else { continue }
+            await activity.update(.init(state: state, staleDate: activity.content.staleDate))
         }
     }
 

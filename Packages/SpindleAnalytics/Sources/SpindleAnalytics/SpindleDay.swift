@@ -27,6 +27,15 @@ public struct SpindleDay: Equatable, Sendable {
     public let detail: String
     public let nextItem: EvaluatedRoutineItem?
 
+    /// Every goal is met, so anything still open is an offer and not a duty.
+    public var isCovered: Bool {
+        bands.allSatisfy(\.isWound)
+    }
+
+    public func listTitle(open: Int) -> String {
+        open == 0 ? "Today's list" : "Today's list, \(open) \(isCovered ? "optional" : "left")"
+    }
+
     public static func build(
         input: HistoricalAnalytics3DEngine.Input,
         routine: DailyRoutineEvaluation,

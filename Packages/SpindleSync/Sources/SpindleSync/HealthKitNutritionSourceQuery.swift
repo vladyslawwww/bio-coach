@@ -43,13 +43,7 @@
             end: Date,
             healthStore: HKHealthStore
         ) async -> [NutritionSampleRecord] {
-            // Spindle's own food comes from its log. Reading its copy back would count it twice.
-            let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-                HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate),
-                NSCompoundPredicate(
-                    notPredicateWithSubpredicate: HKQuery.predicateForObjects(from: HKSource.default())
-                ),
-            ])
+            let predicate = HKQuery.predicateForOtherApps(from: start, to: end)
             do {
                 let samples: [HKSample] = try await withCheckedThrowingContinuation { continuation in
                     let query = HKSampleQuery(

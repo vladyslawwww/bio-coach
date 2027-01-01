@@ -7,7 +7,7 @@ Launch with `--spindle-scenario healthEmpty|healthPopulated|healthOffline|health
 3. In `healthOffline`, check that food, water and check-ins still save.
 4. From **Everything**, open **Food**, **Water**, **Coffee**, **Supplements**, **Body**, **Check-in** and **Alcohol or medication**. Log one thing in each, see it in the list, then undo or delete it.
 5. Open **Settings**. Connect Apple Health, then turn it off. Imported readings go away and manual ones stay.
-6. In **Settings**, import a Fitatu CSV, check the preview, import it, then undo.
+6. Check food in [food.md](food.md), including the Fitatu import.
 
 ## What usually lies
 

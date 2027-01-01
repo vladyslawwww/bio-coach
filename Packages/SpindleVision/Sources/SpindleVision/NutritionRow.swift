@@ -1,0 +1,67 @@
+import Foundation
+
+/// One printed line, with the places where it names a nutrient.
+struct NutritionRow {
+    private struct Mention {
+        /// Nil for a nutrient that is recognised only so its number is not given to the one before it.
+        let field: NutritionLabel.Field?
+        let range: Range<String.Index>
+    }
+
+    private let text: String
+    private let mentions: [Mention]
+
+    /// Words after `LabelText.folded`, which also turns "й" into "и".
+    private static let names: [(field: NutritionLabel.Field?, pattern: String)] = [
+        (
+            .energyKcal,
+            "wartosc energetyczna|energia|energy|energie|brennwert|енергетична|енергія|калоріиність"
+        ),
+        (.fat, #"tluszcz(?:e|u)?(?!\p{L})|fat(?!\p{L})|fett(?!\p{L})|жир(?:и|ів)?(?!\p{L})"#),
+        (.saturates, "nasycon|saturat|gesattigt|насичен"),
+        (.carbs, "weglowodan|carbohydrate|kohlenhydrat|вуглевод"),
+        (.sugars, "cukr|sugar|zucker|цукр|цукор"),
+        (.fiber, "blonnik|fibre|fiber|ballaststoff|клітковин|харчові волокна"),
+        (.protein, "bialk|protein|eiwei|білк|білок"),
+        (.salt, #"(?:sol|salt|salz|сіль)(?!\p{L})"#),
+        (nil, #"\p{L}*(?:nienasycon|unsaturat|ungesattigt|ненасичен)|poliol|polyol|starch|skrobi|крохмал"#),
+        (nil, #"sod(?:ium)?(?!\p{L})|натріи|witamin|vitamin|вітамін|wapn|calcium|кальціи"#),
+    ]
+
+    init(_ text: String) {
+        self.text = text
+        mentions = Self.names.flatMap { name in
+            LabelText.ranges(#"(?<!\p{L})(?:\#(name.pattern))"#, in: text).compactMap { groups in
+                groups[0].map { Mention(field: name.field, range: $0) }
+            }
+        }
+        .sorted { $0.range.lowerBound < $1.range.lowerBound }
+    }
+
+    var statesEnergy: Bool {
+        mentions.contains { $0.field == .energyKcal }
+    }
+
+    /// Where a table or a list names its columns.
+    var heading: String {
+        let energy = mentions.first { $0.field == .energyKcal } ?? mentions.first
+        return energy.map { String(text[..<$0.range.lowerBound]) } ?? text
+    }
+
+    var beforeFirstMention: String {
+        mentions.first.map { String(text[..<$0.range.lowerBound]) } ?? text
+    }
+
+    /// Each nutrient with the text up to the next one. The last may state its numbers on the following line.
+    func statements(continuedBy next: String) -> [(NutritionLabel.Field, String)] {
+        // Ingredients can share a line with the start of a list.
+        let first = mentions.firstIndex { $0.field == .energyKcal } ?? 0
+        return mentions.indices.dropFirst(first).compactMap { index in
+            guard let field = mentions[index].field else { return nil }
+            let isLast = index == mentions.count - 1
+            let end = isLast ? text.endIndex : mentions[index + 1].range.lowerBound
+            let own = String(text[mentions[index].range.upperBound ..< end])
+            return (field, isLast && !own.contains(where: \.isNumber) ? own + " " + next : own)
+        }
+    }
+}

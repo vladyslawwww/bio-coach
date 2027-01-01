@@ -12,7 +12,7 @@ public enum FoodUnit: String, Codable, Equatable, Sendable {
 }
 
 /// Energy and nutrients for a stated amount of food. A nutrient that is absent is unknown, never zero.
-public struct FoodFacts: Codable, Equatable, Sendable {
+public struct FoodFacts: Codable, Hashable, Sendable {
     /// Far above any real meal. More is a typing mistake or a damaged file.
     private static let largestAmount = 1_000_000.0
 

@@ -1,0 +1,103 @@
+import Foundation
+import SpindleDomain
+import SpindleVision
+
+/// The editor's text fields.
+struct FoodEditorDraft: Equatable {
+    /// What a food cannot be logged without, in the order of the screen.
+    enum Needed: String {
+        case name = "Name"
+        case energy = "Energy (kcal)"
+        case protein = "Protein (g)"
+        case carbs = "Carbs (g)"
+        case fat = "Fat (g)"
+    }
+
+    static let optionalNutrients: [Nutrient] = [.saturates, .sugars, .fiber, .salt]
+    private static let packName = "Pack"
+
+    var name = ""
+    var unit = FoodUnit.grams
+    var energy = ""
+    var protein = ""
+    var carbs = ""
+    var fat = ""
+    var nutrients: [Nutrient: String] = [:]
+    var pack = ""
+    private var wasScanned = false
+
+    init() {}
+
+    init(_ start: FoodEditorStart) {
+        name = start.name
+        guard let food = start.food else { return }
+        name = food.name
+        unit = food.unit
+        energy = food.facts.energyKcal.foodInput
+        protein = food.facts.proteinGrams.foodInput
+        carbs = food.facts.carbsGrams.foodInput
+        fat = food.facts.fatGrams.foodInput
+        nutrients = food.facts.nutrients.filter { Self.optionalNutrients.contains($0.key) }
+            .mapValues(\.foodInput)
+        pack = food.portions.first { $0.name == Self.packName }?.amount.foodInput ?? ""
+    }
+
+    var firstMissing: Needed? {
+        if name.allSatisfy(\.isWhitespace) {
+            return .name
+        }
+        return [(Needed.energy, energy), (.protein, protein), (.carbs, carbs), (.fat, fat)]
+            .first { $0.1.foodNumber == nil }?.0
+    }
+
+    /// Keeps the brand, barcode, other nutrients and other portions of a food being corrected.
+    func food(from start: FoodEditorStart) throws -> Food {
+        guard
+            let energy = energy.foodNumber, let protein = protein.foodNumber,
+            let carbs = carbs.foodNumber, let fat = fat.foodNumber
+        else { throw DomainValidationError.invalidFoodFacts }
+        let old = start.food
+        var facts = old?.unit == unit ? old?.facts.nutrients ?? [:] : [:]
+        for nutrient in Self.optionalNutrients {
+            facts[nutrient] = nutrients[nutrient]?.foodNumber
+        }
+        let others = old?.unit == unit ? old?.portions.filter { $0.name != Self.packName } ?? [] : []
+        let packs = try pack.foodNumber.map { try [FoodPortion(name: Self.packName, amount: $0)] } ?? []
+        return try Food(
+            id: old?.id ?? UUID(),
+            name: name,
+            brand: old?.brand,
+            barcodes: old?.barcodes ?? Set([start.barcode].compactMap(\.self)),
+            unit: unit,
+            facts: FoodFacts(
+                energyKcal: energy, proteinGrams: protein, carbsGrams: carbs, fatGrams: fat, nutrients: facts
+            ),
+            portions: unit == .servings ? [] : packs + others,
+            origin: wasScanned ? .label : .manual
+        )
+    }
+
+    /// Fills in what the photo showed and says what to do next. Fields typed in meanwhile are kept.
+    mutating func fill(from label: NutritionLabel?, unlessChangedSince before: Self) -> String {
+        guard let label else {
+            return "No column for 100 g or 100 ml could be read. Fill the photo with the table and try again."
+        }
+        unit = unit == before.unit ? (label.basis == .grams ? .grams : .milliliters) : unit
+        let main: [(NutritionLabel.Field, WritableKeyPath<Self, String>)] = [
+            (.energyKcal, \.energy), (.protein, \.protein), (.carbs, \.carbs), (.fat, \.fat),
+        ]
+        for (field, path) in main where self[keyPath: path] == before[keyPath: path] {
+            self[keyPath: path] = label.values[field]?.foodInput ?? self[keyPath: path]
+        }
+        let optional: [(NutritionLabel.Field, Nutrient)] = [
+            (.saturates, .saturates), (.sugars, .sugars), (.fiber, .fiber), (.salt, .salt),
+        ]
+        for (field, nutrient) in optional where nutrients[nutrient] == before.nutrients[nutrient] {
+            nutrients[nutrient] = label.values[field]?.foodInput ?? nutrients[nutrient]
+        }
+        wasScanned = true
+        let missing = main.filter { label.values[$0.0] == nil && self[keyPath: $0.1].isEmpty }.count
+        return missing == 0 ? "Filled in. Check the numbers against the pack."
+            : "Filled in what was clear. Type in the empty numbers."
+    }
+}

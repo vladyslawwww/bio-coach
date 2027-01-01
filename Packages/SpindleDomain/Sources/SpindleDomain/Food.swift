@@ -1,7 +1,7 @@
 public import Foundation
 
 /// A named amount, such as one cup or a whole pack, in the food's own unit.
-public struct FoodPortion: Codable, Equatable, Sendable {
+public struct FoodPortion: Codable, Hashable, Sendable {
     public let name: String
     public let amount: Double
 
@@ -36,7 +36,7 @@ public enum FoodOrigin: String, Codable, Equatable, Sendable {
 }
 
 /// A product, a loose food or a cooked dish, with facts for `unit.basis`: 100 g, 100 ml or one serving.
-public struct Food: Identifiable, Codable, Equatable, Sendable {
+public struct Food: Identifiable, Codable, Hashable, Sendable {
     public let id: UUID
     public let name: String
     public let brand: String?
@@ -111,6 +111,7 @@ public struct Food: Identifiable, Codable, Equatable, Sendable {
             id: id,
             name: name,
             facts: total.scaled(by: 100 / cookedWeightGrams),
+            portions: [FoodPortion(name: "whole dish", amount: cookedWeightGrams)],
             origin: .cooked,
             estimateMargin: uncertain > 0 ? min(1, uncertain / total.energyKcal) : nil
         )
@@ -118,7 +119,7 @@ public struct Food: Identifiable, Codable, Equatable, Sendable {
 }
 
 /// An amount of food eaten. It keeps its own numbers when the food later changes or is deleted.
-public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
+public struct FoodEntry: Identifiable, Codable, Hashable, Sendable {
     public let id: UUID
     public let foodID: UUID
     public let foodName: String
@@ -151,6 +152,23 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
         let margins = [food.estimateMargin, estimateMargin].compactMap(\.self)
         self.estimateMargin = margins.isEmpty ? nil : min(1, margins.reduce(0, +))
         self.source = source
+    }
+
+    /// The same food with another amount or time. Keeps the numbers it was logged with.
+    public func changing(amount: Double, loggedAt: Date) throws -> Self {
+        try Self(id: id, food: food(), amount: amount, loggedAt: loggedAt, source: source)
+    }
+
+    /// The food as it was when logged, without its barcode and portions.
+    public func food() throws -> Food {
+        try Food(
+            id: foodID,
+            name: foodName,
+            unit: unit,
+            facts: facts.scaled(by: unit.basis / amount),
+            origin: .manual,
+            estimateMargin: estimateMargin
+        )
     }
 
     public init(from decoder: any Decoder) throws {

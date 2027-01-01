@@ -21,10 +21,6 @@ private func food(
     )
 }
 
-private func memoryRepository() throws -> FoodRepository {
-    try FoodRepository(modelContainer: SpindleDatabase.makeDefaultContainer(inMemoryOnly: true))
-}
-
 private func withStore(_ body: (URL) async throws -> Void) async throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -143,7 +139,7 @@ func longHistory() async throws {
 
 @Test("AC-3 an entry can be corrected and deleted")
 func entryCorrection() async throws {
-    let repository = try memoryRepository()
+    let repository = try FoodRepository.inMemory()
     let item = try food("Bread")
     let entry = try FoodEntry(food: item, amount: 50, loggedAt: noon)
     let corrected = try FoodEntry(id: entry.id, food: item, amount: 80, loggedAt: noon)
@@ -158,7 +154,7 @@ func entryCorrection() async throws {
 
 @Test("A day's entries are in order and exclude the next midnight")
 func entriesForOneDay() async throws {
-    let repository = try memoryRepository()
+    let repository = try FoodRepository.inMemory()
     let item = try food("Bread")
     for offset in [-1.0, 3600, 0, 86400] {
         let entry = try FoodEntry(food: item, amount: 10, loggedAt: noon.addingTimeInterval(offset))
@@ -170,7 +166,7 @@ func entriesForOneDay() async throws {
 
 @Test("A barcode finds one food and moves when another food takes it")
 func barcodeBelongsToOneFood() async throws {
-    let repository = try memoryRepository()
+    let repository = try FoodRepository.inMemory()
     let first = try food("Old", barcodes: ["111", "222"])
     let second = try food("New", barcodes: ["222"])
     try await repository.save(first)
@@ -204,7 +200,7 @@ func databaseGainsFood() async throws {
 
 @Test("Importing twice replaces the day, skips days logged here, and can be undone")
 func importAndUndo() async throws {
-    let repository = try memoryRepository()
+    let repository = try FoodRepository.inMemory()
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = .gmt
     let bread = try food("Bread")
@@ -234,4 +230,13 @@ func importAndUndo() async throws {
     try await repository.undo(receipt)
     #expect(try await repository.entries(in: all) == [own])
     #expect(try await repository.foods() == [bread], "Food logged since still uses it")
+}
+
+@Test("An in-memory repository starts with what it is given")
+func inMemoryStart() async throws {
+    let item = try food("Bread")
+    let entry = try FoodEntry(food: item, amount: 50, loggedAt: noon)
+    let repository = try FoodRepository.inMemory(foods: [item], entries: [entry])
+    #expect(try await repository.foods() == [item])
+    #expect(try await repository.entries(in: DateInterval(start: noon, duration: 1)) == [entry])
 }

@@ -32,7 +32,7 @@ extension AppRootView {
         switch item {
         case .body:
             BodyMetricsSheet(measurements: measurements, health: health, goals: goals) { notice = $0 }
-        case .food: QuickNutritionSheet(health: health) { notice = $0 }
+        case .food: FoodSheet(health: health) { askClew($0) }
         case .water: HydrationSheet(wellness: wellness)
         case .caffeine: CaffeineSheet(wellness: wellness)
         case .supplements: SupplementStackSheet(wellness: wellness)

@@ -1,0 +1,56 @@
+import Foundation
+
+/// Which printed column is the one for 100 g or 100 ml.
+struct NutritionColumns {
+    let basis: NutritionLabel.Basis
+    private let index: Int
+    private let count: Int
+
+    init?(_ row: NutritionRow) {
+        let amount = #"(?<![\d.,])\d+(?:[.,]\d+)? ?(?:g|ml|г|мл)(?!\p{L})"#
+        let serving = #"(?:porcj|serving|portion|порці)\p{L}*(?: ?\(?\#(amount))?"#
+        let columns = LabelText.matches("\(serving)|\(amount)", in: row.heading).map { $0[0] }
+        let hundreds = columns.indices.filter {
+            LabelText.contains(#"(?<!\d)100 ?(?:g|ml|г|мл)$"#, in: columns[$0])
+        }
+        guard hundreds.count == 1 else { return nil }
+        index = hundreds[0]
+        count = columns.count
+        basis = columns[index].hasSuffix("l") || columns[index].hasSuffix("л") ? .milliliters : .grams
+    }
+
+    /// Nil when the text has more or fewer numbers than the table has columns.
+    func value(of field: NutritionLabel.Field, in text: String) -> Double? {
+        let numbers = field == .energyKcal ? Self.energies(in: text) : Self.weights(in: text)
+        return numbers.count == count ? numbers[index] : nil
+    }
+
+    private static func energies(in text: String) -> [Double?] {
+        // "1500 kJ / 358 kcal", or "(kJ/kcal) 1500/358" with the units in front.
+        let number = #"(?<![\p{L}\d.,])(\d{1,2} \d{3}|\d+(?:[.,]\d{1,2})?)"#
+        let kilocalories = LabelText.matches("\(number) ?(?:kcal|ккал)", in: text)
+        if !kilocalories.isEmpty {
+            return kilocalories.map { self.number($0[1]) }
+        }
+        let pairs = LabelText.matches(#"\#(number) ?/ ?(\d+)(?![\p{L}\d])"#, in: text)
+        if !pairs.isEmpty, LabelText.contains("k[jJ] ?/ ?kcal|кдж ?/ ?ккал", in: text) {
+            return pairs.map { self.number($0[2]) }
+        }
+        return LabelText.matches("\(number) ?(?:kj|кдж)", in: text)
+            .map { self.number($0[1]).map { ($0 / 4.184).rounded() } }
+    }
+
+    private static func weights(in text: String) -> [Double?] {
+        // "Fat (g) 1,2" and "Жири, г 1,2" state the unit once, in front.
+        if LabelText.contains(#"^[^\d]*[(,\[] ?(g|г)(?!\p{L})"#, in: text) {
+            return LabelText.matches(#"(?<![\p{L}\d.,])(\d+(?:[.,]\d+)?)(?![\d.,]| ?%)"#, in: text)
+                .map { number($0[1]) }
+        }
+        return LabelAmount.all(in: text).filter { $0.unit != .internationalUnits }
+            .map { $0.micrograms.map { $0 / 1_000_000 } }
+    }
+
+    private static func number(_ text: String) -> Double? {
+        Double(text.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: "."))
+    }
+}

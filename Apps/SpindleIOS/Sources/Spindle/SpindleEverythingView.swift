@@ -72,7 +72,7 @@ struct SpindleEverythingView: View {
     private static let groups = [
         Group(title: "Log", entries: [
             Entry(title: "Training", detail: "Sets, rest timer and past workouts") { $0.open(.training) },
-            Entry(title: "Food", detail: "Calories, protein, carbs and fat") { $0.present(.food) },
+            Entry(title: "Food", detail: "Scan, weigh or cook, with every nutrient") { $0.present(.food) },
             Entry(title: "Water", detail: "Bottles and other drinks") { $0.present(.water) },
             Entry(title: "Coffee", detail: "Caffeine and your cutoff") { $0.present(.caffeine) },
             Entry(title: "Supplements", detail: "Your stack and what is due") { $0.present(.supplements) },

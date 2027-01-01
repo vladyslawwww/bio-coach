@@ -24,11 +24,20 @@ final class HealthStore {
     var manualByDayId: [String: DailyHealthSnapshot]
     let nutritionGoalRepository: NutritionGoalRepository?
     let foodRepository: FoodRepository?
+    let productLookup: OpenFoodFactsClient
     let importedHealthRepository: ImportedHealthSnapshotRepository?
     /// Kept until the app closes, so the last import can be undone.
     var lastFoodImport: FoodImportReceipt?
+    /// The log exists but could not be read, which is not the same as an empty day.
+    var isFoodLogUnreadable = false
+    /// Products, loose foods and dishes logged or saved before.
+    var foods: [Food] = []
+    /// Everything ever logged, in no order.
+    var foodEntries: [FoodEntry] = []
     /// One snapshot per day with food entries.
     var foodDays: [DailyHealthSnapshot] = []
+    /// Ingredients of a dish being cooked. Kept while the app is open, so leaving the kitchen loses nothing.
+    var dishIngredients: [FoodEntry] = []
     var nutritionDailyGoals: NutritionDailyTarget?
     var nutritionAgreement: NutritionTargetAgreement?
     var hasLoadedInitialData = false
@@ -62,6 +71,7 @@ final class HealthStore {
         initialBannerMessage: String? = nil,
         nutritionGoalRepository: NutritionGoalRepository? = nil,
         foodRepository: FoodRepository? = nil,
+        productLookup: OpenFoodFactsClient = .live,
         importedHealthRepository: ImportedHealthSnapshotRepository? = nil,
         sourceConnectionStore: any HealthSourceConnectionStoreProtocol =
             InMemoryHealthSourceConnectionStore(),
@@ -73,6 +83,7 @@ final class HealthStore {
         self.now = now
         self.nutritionGoalRepository = nutritionGoalRepository
         self.foodRepository = foodRepository
+        self.productLookup = productLookup
         self.importedHealthRepository = importedHealthRepository
         authStatus = initialAuthStatus
         bannerMessage = initialBannerMessage

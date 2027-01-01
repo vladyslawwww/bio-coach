@@ -4,13 +4,24 @@ import Foundation
 public struct FoodSearch: Sendable {
     /// A food's names, split into words once so that every keystroke stays fast.
     public struct Names: Sendable {
-        fileprivate let names: [[String]]
+        fileprivate let names: [Name]
         fileprivate let isCommon: Bool
 
         /// All names, such as translations. Common foods come before rarer ones that match equally well.
         public init(_ names: [String], isCommon: Bool = false) {
             self.isCommon = isCommon
-            self.names = names.map(FoodSearch.words).filter { !$0.isEmpty }
+            self.names = names.map(Name.init).filter { !$0.words.isEmpty }
+        }
+    }
+
+    fileprivate struct Name {
+        let words: [String]
+        /// Words before the first comma: one in "Potato, peeled, raw" but two in "Potato starch".
+        let headCount: Int
+
+        init(_ text: String) {
+            words = FoodSearch.words(text)
+            headCount = text.split(separator: ",").first.map { FoodSearch.words(String($0)).count } ?? 0
         }
     }
 
@@ -35,24 +46,26 @@ public struct FoodSearch: Sendable {
 
     /// Lower is better. `nil` when a typed word is missing.
     private func rank(_ food: Names) -> Int? {
-        food.names.compactMap(rank).min().map { food.isCommon ? $0 - 10 : $0 }
+        food.names.compactMap(rank).min().map { food.isCommon ? $0 - 40 : $0 }
     }
 
-    private func rank(_ name: [String]) -> Int? {
-        var total = min(name.count, 12) - min(query.count, 12)
+    private func rank(_ name: Name) -> Int? {
+        var total = min(max(name.headCount - query.count, 0), 3)
         for (index, typed) in query.enumerated() {
-            let best = name.enumerated().compactMap { position, word in
-                Self.distance(typed, word).map { $0 * 20 + (position == index ? 0 : position == 0 ? 2 : 5) }
+            let best = name.words.enumerated().compactMap { position, word in
+                Self.distance(typed, word).map { $0 * 20 + (position == index ? 0 : position == 0 ? 3 : 8) }
             }.min()
             guard let best else { return nil }
             total += best
         }
-        return total
+        // Among equals, the shorter description first: "Egg, raw" before "Egg, hard-boiled, peeled".
+        return total * 4 + min(max(name.words.count - query.count, 0), 3)
     }
 
-    /// 0 for the same word, 1 for its beginning and 2 for another ending, as in "jajka" and "jajko".
+    /// 0 for the same word or its English plural, 1 for its beginning and 2 for another ending, as in "jajka"
+    /// and "jajko".
     private static func distance(_ typed: String, _ word: String) -> Int? {
-        if typed == word {
+        if typed == word || typed == word + "s" || typed == word + "es" {
             return 0
         }
         if word.hasPrefix(typed) {

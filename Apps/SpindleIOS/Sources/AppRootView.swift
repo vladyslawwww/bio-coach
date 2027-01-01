@@ -63,6 +63,7 @@ struct AppRootView: View {
         _conditioningRepository =
             State(initialValue: scenario == nil ? .local : ConditioningSessionRepository(file: nil))
         _path = State(initialValue: scenario?.initialPath ?? [])
+        _sheet = State(initialValue: scenario?.initialSheet)
         _health = State(initialValue: health)
         _goals =
             State(initialValue: ProgressGoalStore(repository: scenario == nil ? .local :

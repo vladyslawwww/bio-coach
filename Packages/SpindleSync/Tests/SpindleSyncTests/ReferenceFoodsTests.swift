@@ -22,11 +22,11 @@ struct ReferenceFoodsTests {
     }
 
     @Test("Everyday words find the plain food first", arguments: [
-        ("jajko", "Egg, raw"), ("egg", "Egg, raw"), ("jajka", "Egg, raw"), (
-            "banan",
-            "Banana, flesh without skin, raw"
-        ),
-        ("bananas", "Banana, flesh without skin, raw"), ("яйця", "Egg, raw"),
+        ("jajko", "Egg, raw"), ("egg", "Egg, raw"), ("jajka", "Egg, raw"), ("яйця", "Egg, raw"),
+        ("banan", "Banana, flesh without skin, raw"), ("bananas", "Banana, flesh without skin, raw"),
+        ("butter", "Butter, 80% fat minimum, unsalted"), ("masło", "Butter, 80% fat minimum, unsalted"),
+        ("potato", "Potato, peeled, raw"), ("potatoes", "Potato, peeled, raw"), ("milk", "Milk, whole, UHT"),
+        ("kurczak", "Chicken, breast, without skin, raw"),
     ])
     func everydayWords(text: String, name: String) throws {
         #expect(try ReferenceFoods().search(text).first?.name == name)

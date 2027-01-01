@@ -223,3 +223,41 @@ func dayFromEntries() throws {
     #expect(day.source == .manualEntry)
     #expect(DailyNutrition(foodLog: [imported], target: target)?.source == .fitatuImport)
 }
+
+@Test("Correcting an entry keeps the numbers it was logged with")
+func correctedEntry() throws {
+    let entry = try FoodEntry(
+        food: food(unit: .milliliters),
+        amount: 250,
+        loggedAt: noon,
+        estimateMargin: 0.2,
+        source: .fitatuImport
+    )
+    let later = noon.addingTimeInterval(60)
+    let half = try entry.changing(amount: 125, loggedAt: later)
+    #expect(half.id == entry.id)
+    #expect(half.foodID == entry.foodID)
+    #expect(half.facts.energyKcal == 100)
+    #expect(half.facts.nutrients == [.sugars: 5, .salt: 0.125])
+    #expect(half.loggedAt == later)
+    #expect(half.estimateMargin == 0.2)
+    #expect(half.source == .fitatuImport)
+    #expect(half.unit == .milliliters)
+}
+
+@Test("A cooked dish can be eaten whole")
+func wholeDish() throws {
+    let dish = try Food(
+        cooking: "Soup", from: [FoodEntry(food: food(), amount: 100, loggedAt: noon)], cookedWeightGrams: 250
+    )
+    #expect(try dish.portions == [FoodPortion(name: "whole dish", amount: 250)])
+}
+
+@Test("Reference intakes are stated in the nutrient's own unit")
+func referenceIntakes() {
+    #expect(Nutrient.vitaminD.dailyReference == 5)
+    #expect(Nutrient.iron.dailyReference == 14)
+    #expect(Nutrient.cholesterol.dailyReference == nil)
+    #expect(Nutrient.allCases.filter(\.isLimited) == [.sugars, .saturates, .salt])
+    #expect(Nutrient.allCases.allSatisfy { ($0.dailyReference ?? 1) > 0 })
+}

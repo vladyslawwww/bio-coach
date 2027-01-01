@@ -22,6 +22,10 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case healthPopulated
     case healthOffline
     case healthError
+    case foodEmpty
+    case foodPopulated
+    case foodOffline
+    case foodError
 
     static let fixtureDate = Date(timeIntervalSince1970: 1_760_000_000)
 
@@ -50,11 +54,19 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var initialPath: [SpindleRoute] {
         switch self {
-        case .todayEmpty, .todayPopulated, .todayOffline, .todayError: []
+        case .todayEmpty, .todayPopulated, .todayOffline, .todayError, .foodEmpty, .foodPopulated,
+             .foodOffline, .foodError: []
         case .empty, .populated, .offline, .error: [.training]
         case .clewEmpty, .clewPopulated, .clewResponding, .clewInterrupted, .clewOffline,
              .clewError: [.clew]
         case .healthEmpty, .healthPopulated, .healthOffline, .healthError: [.numbers]
+        }
+    }
+
+    var initialSheet: SpindleSheet? {
+        switch self {
+        case .foodEmpty, .foodPopulated, .foodOffline, .foodError: .food
+        default: nil
         }
     }
 
@@ -71,7 +83,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var bannerMessage: String? {
         switch self {
-        case .todayOffline, .offline, .clewOffline, .healthOffline:
+        case .todayOffline, .offline, .clewOffline, .healthOffline, .foodOffline:
             "You are offline. Logging still works."
         case .todayError, .error, .clewError, .healthError:
             HealthStore.appleHealthFailed

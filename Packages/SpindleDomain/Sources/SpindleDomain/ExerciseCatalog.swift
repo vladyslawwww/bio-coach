@@ -41,27 +41,56 @@ public enum ExerciseCatalog {
         }
     }
 
-    /// Searches the catalog by text query across name, primary muscle, and equipment.
+    /// Searches by name, muscle and equipment. Names include Polish, Ukrainian, gym shorthand and small
+    /// typos.
+    /// The closest name comes first. Pass every filter here: a typo is looked for only among `isAllowed`.
     public static func search(
         query: String,
         muscle: MuscleGroup? = nil,
-        equipment: EquipmentKind? = nil
+        where isAllowed: (ExerciseDefinition) -> Bool = { _ in true }
     ) -> [ExerciseDefinition] {
-        let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return all.filter { item in
-            let matchesMuscle = muscle == nil || item.primaryMuscle == muscle
-            let matchesEquip = equipment == nil || item.equipment == equipment
-            guard matchesMuscle, matchesEquip else {
-                return false
-            }
-            guard !normalized.isEmpty else {
-                return true
-            }
-            return item.name.lowercased().contains(normalized)
-                || item.primaryMuscle.displayName.lowercased().contains(normalized)
-                || item.equipment.displayName.lowercased().contains(normalized)
+        let allowed = all.filter { (muscle == nil || $0.primaryMuscle == muscle) && isAllowed($0) }
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !typed.isEmpty else { return allowed.sorted(by: preferredOrder) }
+        let labelled = allowed.filter { item in
+            [item.name, item.primaryMuscle.displayName, item.equipment.displayName]
+                .contains { $0.lowercased().contains(typed) }
+        }.sorted(by: preferredOrder)
+        let isMuscleOrEquipment = all.contains {
+            [$0.primaryMuscle.displayName, $0.equipment.displayName].contains { $0.lowercased() == typed }
         }
-        .sorted(by: preferredOrder)
+        guard !isMuscleOrEquipment else { return labelled }
+        let named = named(ExerciseNames.words(typed), in: allowed)
+        return named + labelled.filter { item in !named.contains { $0.id == item.id } }
+    }
+
+    /// Whether the text is in full a name of a catalog exercise, in any language or shorthand the search
+    /// knows.
+    public static func knowsName(_ text: String) -> Bool {
+        let words = ExerciseNames.words(text)
+        return !words.isEmpty && all.contains { ExerciseNames.isName(words, of: $0) }
+    }
+
+    /// Typos are considered only when no name contains what was typed, and words from several names of one
+    /// exercise only when no single name fits.
+    private static func named(_ words: [String], in items: [ExerciseDefinition]) -> [ExerciseDefinition] {
+        let typed = words.map(ExerciseNames.Typed.init)
+        for loosely in [false, true] {
+            let found = ranked(items) { ExerciseNames.fit(typed, to: $0, loosely: loosely) }
+            if !found.isEmpty {
+                return found
+            }
+        }
+        return ranked(items) { ExerciseNames.fitAcrossNames(typed, to: $0) }
+    }
+
+    private static func ranked(
+        _ items: [ExerciseDefinition],
+        by fit: (ExerciseDefinition) -> ExerciseNames.Fit?
+    ) -> [ExerciseDefinition] {
+        items.compactMap { item in fit(item).map { (item: item, fit: $0) } }
+            .sorted { $0.fit == $1.fit ? preferredOrder($0.item, $1.item) : $0.fit < $1.fit }
+            .map(\.item)
     }
 
     /// Recommends safer, high-SFR same-muscle replacements when joint pain or equipment limits occur.

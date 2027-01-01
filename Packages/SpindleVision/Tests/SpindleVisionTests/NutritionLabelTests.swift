@@ -1,0 +1,100 @@
+import SpindleVision
+import Testing
+
+@Suite("Nutrition labels")
+struct NutritionLabelTests {
+    private func label(_ rows: [String]) -> NutritionLabel? {
+        NutritionLabel(LabelScan(rows: rows.map { LabelScan.Row(text: $0) }))
+    }
+
+    private static let bread: [NutritionLabel.Field: Double] = [
+        .energyKcal: 358, .fat: 1.2, .saturates: 0.3, .carbs: 71, .sugars: 3, .fiber: 4, .protein: 12,
+        .salt: 0.5,
+    ]
+
+    @Test("Reads the table in the languages on the shelf", arguments: [
+        [
+            "Wartość odżywcza w 100 g produktu", "Wartość energetyczna 1500 kJ / 358 kcal", "Tłuszcz 1,2 g",
+            "w tym kwasy tłuszczowe nasycone 0,3 g", "Węglowodany 71 g", "w tym cukry 3,0 g", "Błonnik 4 g",
+            "Białko 12 g", "Sól 0,50 g", "Masa netto 500 g",
+        ],
+        [
+            "Nutrition information per 100 g", "Energy 1500kJ/358kcal", "Fat 1.2g", "of which saturates 0.3g",
+            "Carbohydrate 71g", "of which sugars 3g", "Fibre 4g", "Protein 12g", "Salt 0.5g",
+        ],
+        [
+            "Поживна цінність на 100 г", "Енергетична цінність, кДж/ккал 1500/358", "Жири, г 1,2",
+            "з них насичені, г 0,3", "Вуглеводи, г 71", "з них цукри, г 3", "Клітковина, г 4", "Білки, г 12",
+            "Сіль, г 0,5",
+        ],
+        [
+            "Durchschnittliche Nährwerte je 100 g", "Energie 1500 kJ 358 kcal", "Fett 1,2 g",
+            "davon gesättigte Fettsäuren 0,3 g", "Kohlenhydrate 71 g", "davon Zucker 3 g",
+            "Ballaststoffe 4 g", "Eiweiß 12 g", "Salz 0,5 g",
+        ],
+    ])
+    func readsTable(rows: [String]) throws {
+        let label = try #require(label(rows))
+        #expect(label.basis == .grams)
+        #expect(label.values == Self.bread)
+    }
+
+    @Test("Reads a list printed as running text") func runningText() throws {
+        let label = try #require(label([
+            "Składniki: mleko, białko mleka. Wartość odżywcza w 100 ml: wartość energetyczna",
+            "190 kJ/45 kcal, tłuszcz 1,5 g, w tym kwasy tłuszczowe nasycone 1 g, węglowodany 4,8 g, w tym",
+            "cukry 4,8 g, białko 3,2 g, sól 0,1 g. Przechowywać w lodówce.",
+        ]))
+        #expect(label.basis == .milliliters)
+        #expect(label.values == [
+            .energyKcal: 45, .fat: 1.5, .saturates: 1, .carbs: 4.8, .sugars: 4.8, .protein: 3.2, .salt: 0.1,
+        ])
+    }
+
+    @Test("Takes the column for 100 g, wherever it stands", arguments: [
+        ["w 100 g porcja 30 g %RWS*", "Energia 1500 kJ 358 kcal 450 kJ 107 kcal 5%", "Białko 12 g 3,6 g 7%"],
+        ["Serving (30 g) 100 g", "Energy 450 kJ/107 kcal 1500 kJ/358 kcal", "Protein 3.6 g 12 g"],
+        ["Porcja (30 g) 100 g", "Energia 107 kcal 358 kcal", "Białko (g) 3,6 12"],
+    ])
+    func takesTheRightColumn(rows: [String]) throws {
+        let label = try #require(label(rows))
+        #expect(label.values == [.energyKcal: 358, .protein: 12])
+    }
+
+    @Test("Without a column per 100 there is nothing to read", arguments: [
+        ["Serving size 30 g", "Energy 107 kcal", "Fat 1 g"],
+        ["w 100 g", "Tłuszcz 1,2 g"],
+        ["Czekolada mleczna", "Masa netto 100 g"],
+        [],
+    ])
+    func refusesOtherText(rows: [String]) {
+        #expect(label(rows) == nil)
+    }
+
+    @Test("A number that is unclear or cannot be true is left out", arguments: [
+        // Two numbers under one heading, or one number for two.
+        ["Tłuszcz 1,2 g 0,4 g"],
+        // A lost decimal comma.
+        ["Tłuszcz 120 g"],
+        ["Tłuszcz 12 g", "kwasy nasycone 33 g"],
+        ["Tłuszcz 60 g", "Węglowodany 60 g"],
+        // Two different statements.
+        ["Tłuszcz 1,2 g", "Fat 12 g"],
+        ["Tłuszcz"],
+        ["Sól", "Białko 12 g 3 g"],
+        ["Tłuszcz śladowe ilości"],
+        ["w tym kwasy jednonienasycone 0,5 g", "Witamina C 0,012 g"],
+    ])
+    func leavesUnclearNumbersOut(rows: [String]) throws {
+        let label = try #require(label(["w 100 g", "Energia 358 kcal"] + rows))
+        #expect(label.values == [.energyKcal: 358])
+    }
+
+    @Test("Kilojoules are enough, and a photo too unsure to read is ignored") func energyAndConfidence() {
+        #expect(label(["100 g", "Energia 1 498 kJ", "Sól 0 g"])?.values == [.energyKcal: 358, .salt: 0])
+        let unsure = LabelScan(rows: [
+            .init(text: "100 g"), .init(text: "Energia 358 kcal"), .init(text: "Sól 9 g", confidence: 0.2),
+        ])
+        #expect(NutritionLabel(unsure)?.values == [.energyKcal: 358])
+    }
+}

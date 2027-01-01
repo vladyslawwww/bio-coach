@@ -152,6 +152,7 @@ let package = Package(
             name: "SpindleSync",
             dependencies: ["SpindleDomain"],
             path: "Packages/SpindleSync/Sources/SpindleSync",
+            resources: [.copy("Resources/reference-foods.tsv")],
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(

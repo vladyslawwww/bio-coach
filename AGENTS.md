@@ -31,9 +31,9 @@ Read local `AGENTS.md` before editing a module. Zero circular imports (`./script
 
 1. **Model routing ([specs/model-hierarchy.json](specs/model-hierarchy.json), [ADR-0007](docs/decisions/ADR-0007-model-hierarchy-and-quota-routing.md)):** Use `./scripts/model-router.sh --role <role>` to maximize free/local/subscription quotas with fallback (exclude Astra/Carbon; 14-day `artificialanalysis.ai` refresh). No self-review (fallback: ADR-0006); prefer cross-lab reviewers and `council` for hard trade-offs.
 2. **PO-to-slices & zero-human review ([ADR-0006](docs/decisions/ADR-0006-zero-human-code-review-autonomous-pipeline.md), [docs/automation-queues.md](docs/automation-queues.md)):** Interview owner on outcomes ONLY (`grill-me`), triage `queue:triage` -> `queue:implementation` (`status:ready`, `AC-1..N`), build slices on `feat/issue-<N>-<slug>` with cross-lab `review-slice` + `uat-feature` ([specs/feature-map.json](specs/feature-map.json)) before merging to `develop` (nightly `experimental` tags; Release PRs to `main` advance `stable`/`latest`).
-3. **ADRs explain, never bind:** Override any ADR without approval for a better option or need; update or delete it (`record-adr`). On owner correction, run `course-correct` to encode a Layer 1/2 guard and log via `./scripts/harness-feedback.sh`.
-4. **Owner delegation.** Agents may take in-scope actions without asking again when they cost the owner nothing and carry no risk of irreversible loss of important private data. Follow safety and access rules. If an action needs owner input, continue independent work while waiting. For iOS, run tests and unsigned builds while signing or pairing is pending.
-   - When explicitly asked to continue until merged, the active agent owns delivery through merge. After delegated work or reviews, address findings, rerun checks, and continue in the existing worktree even if a delegate fails or exhausts quota. Hand off early only when blocked on owner input or access.
+3. **Fix the repo, never the solution:** If an ADR, rule, hook, gate or CI check pushes you to a worse or less complete option, never take it and never bypass the check. Improve what pushed you, without approval, and name it on the PR's `Repo-Friction:` line. Safety, privacy and access rules stay. Update outdated ADRs (`record-adr`). On owner correction, run `course-correct`.
+4. **Owner delegation.** Agents may take in-scope actions without asking again when they cost the owner nothing and carry no risk of irreversible loss of important private data. If an action needs owner input, continue independent work while waiting. For iOS, run tests and unsigned builds while signing or pairing is pending.
+   - When explicitly asked to continue until merged, the active agent owns delivery through merge. Address findings and rerun checks, even if a delegate fails or exhausts quota. Hand off early only when blocked on owner input or access.
 
 ## Commands (local-to-CI parity)
 
@@ -41,6 +41,5 @@ Read local `AGENTS.md` before editing a module. Zero circular imports (`./script
 Run `./scripts/check.sh --changed` before committing. Run `./scripts/check.sh --all` before opening a PR on core packages or scripts.
 </important>
 
-- `./scripts/check.sh --changed` | `./scripts/check.sh --all`.
 - `./scripts/model-router.sh --role <role>` | `./scripts/publish-brief.sh <file.html>` | `./scripts/symbol-check.sh --list`.
-- `./scripts/verify-ios-app.sh` | `./scripts/update-tools.sh [--check|--all]` | `./scripts/harness-feedback.sh [log|audit]`.
+- `./scripts/verify-ios-app.sh` | `./scripts/update-tools.sh [--check|--all]` | `./scripts/harness-feedback.sh [log|resolve|audit]`.

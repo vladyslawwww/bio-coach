@@ -6,7 +6,7 @@ struct LabelLine {
     let height: Double
     let mentions: [SupplementSubstance.Mention]
     /// The row without "(as magnesium citrate)", which names the source and not another ingredient.
-    private let statement: String
+    let statement: String
     private let holdsWholeDose: Bool
 
     init(_ row: LabelScan.Row) {
@@ -58,44 +58,12 @@ struct LabelLine {
         contains(#"(?<!\p{L})(net|netto|masa|нетто|маса)(?!\p{L})"#)
     }
 
-    var describesPer100: Bool {
-        contains(#"(?<!\d)100 ?(?:(?:g|г|ml|мл)(?!\p{L})|gram|грам|mil+ilit|мілілітр)"#)
-    }
-
-    var describesServing: Bool {
-        contains("serving|porcj|порці|dawk|dose|доз|" + LabelVocabulary.units)
-    }
-
-    /// "Serving size: 2 capsules", "2 kapsułki dziennie", "20 drops". Larger counts of anything but drops are
-    /// the pack.
-    var describesSeveralUnits: Bool {
-        let few = #"(?<![\p{L}\d.,])(?:[2-9]|1[0-2]|\#(LabelVocabulary.severalInWords))(?: ?\(\d+\))?"#
-        return contains(few + #" (?:\p{L}+ )?(?:\#(LabelVocabulary.units))"#)
-            || contains(#"(?<![\p{L}\d.,])(?:[2-9]|[1-9]\d) (?:drop|kropl|крапл)"#)
-    }
-
-    /// "100 mg per capsule", "w 1 tabletce", "500 mg each".
-    var describesOneUnit: Bool {
-        contains(LabelVocabulary.units + #"|(?<!\p{L})(?:each|kazd|кожн)"#) && !describesSeveralUnits
-    }
-
-    /// The weight of the serving itself, such as "serving size 0.6 g".
-    var describesServingWeight: Bool {
-        contains("weight|waga|вага|serving size|wielkosc porcji|розмір порції")
-            || contains("(?:" + LabelVocabulary.units + #")\p{L}* ?\("#)
-    }
-
-    /// The weight of what is swallowed, filler and shell included: "2 capsules (1200 mg)".
-    var describesCapsuleWeight: Bool {
-        contains("(?:" + LabelVocabulary.swallowed + #")\p{L}* ?\([^)]*\d"#)
-    }
-
     /// "Magnesium citrate", "cytrynian magnezu", "магній цитрат".
     var namesSalt: Bool {
         contains(LabelVocabulary.salts)
     }
 
-    private func contains(_ pattern: String) -> Bool {
+    func contains(_ pattern: String) -> Bool {
         LabelText.contains(pattern, in: text)
     }
 
@@ -104,12 +72,16 @@ struct LabelLine {
     /// Every amount in a row that holds nothing else of unknown meaning.
     var amounts: [LabelAmount] {
         guard holdsWholeDose else { return [] }
-        // "Omega 3 500 mg" is 500 mg.
+        return LabelAmount.all(in: withoutNames)
+    }
+
+    /// The row with a mark in place of each substance, because "Omega 3 500 mg" is 500 mg.
+    var withoutNames: String {
         var rest = statement
         for mention in mentions.reversed() {
             rest.replaceSubrange(mention.range, with: " ; ")
         }
-        return LabelAmount.all(in: rest)
+        return rest
     }
 
     /// Amounts of one substance. With several in the row, each needs its own amount right after it, because

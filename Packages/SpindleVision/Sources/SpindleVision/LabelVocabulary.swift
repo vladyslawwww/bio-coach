@@ -7,13 +7,16 @@ enum LabelVocabulary {
 
     /// Units that weigh more than what they hold.
     static let swallowed = [
-        "tablet|таблет|kaps|caps|капсул|softgel|pill|pigul|пігул|lozenge|pastyl|пастил",
-        "gumm|zelk|zuj|chew|жуи|желе|sztuk|штук|piece",
+        "(?<!\\p{L})tab(?:let|[ls]?(?!\\p{L}))|(?<!\\p{L})таб(?:лет|л?(?!\\p{L}))",
+        "kaps|caps|капс|softgel|pill|pigul|пігул|lozenge|pastyl|пастил",
+        "gumm|zelk|zuj|chew|жуи|желе|szt|шт|piece",
     ].joined(separator: "|")
 
     static let severalInWords = [
-        "two|three|four|five|six|dwie|dwa|dwoch|trzy|cztery|piec|szesc",
-        "дві|два|двох|три|чотири|пять|шість",
+        "two|three|four|five|six|seven|eight|nine|ten",
+        "dwie|dwa|dwoch|dwach|trzy|trzech|cztery|czterech|piec|szesc",
+        "couple|pair|few|para|pary|kilka|пара|пари|кілька",
+        "дві|два|двох|три|трьох|чотири|чотирьох|п['’]?ять|шість",
     ].joined(separator: "|")
 
     /// What a substance is made from, as written in brackets after it.

@@ -70,12 +70,18 @@ public struct SupplementLabel: Equatable, Sendable {
             Set(rows.flatMap(\.mentions).map(\.substance.name)).count == 1,
             !(substance.isMineral && rows.contains(where: \.namesSalt))
         else { return nil }
+        // Of a product in capsules, "Porcja 4,8 g" is what the capsules weigh.
+        let isSwallowed = rows.contains(where: \.describesSwallowing)
         let perServing = usable
             .filter { $0.describesServing && !$0.describesCapsuleWeight }
+            .filter { !isSwallowed || $0.statesContent || $0.describesSwallowing }
             .filter { substance.isDosedByWeight || !$0.describesServingWeight }
-            .flatMap(\.amounts)
+        // On the front of a pack the dose stands under the name.
+        let underName = takesSeveral ? [] : zip(rows, rows.dropFirst())
+            .filter { !$0.mentions.isEmpty && $1.isOnlyADose }.map(\.1)
+        let stated = (perServing + underName).flatMap(\.amounts)
             .filter { isServing($0) && ($0.unit != .grams || substance.isDosedByWeight) }
-        return agreed(perServing, for: substance)
+        return agreed(stated, for: substance)
     }
 
     private static func isServing(_ amount: LabelAmount) -> Bool {

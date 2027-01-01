@@ -66,6 +66,24 @@ struct SupplementLabelTests {
         Example(["Creatine", "1 scoop (5 g)"], "Creatine", "5 g"),
         Example(["Jod (jako jodek potasu) 150 µg"], "Iodine", "150 µg"),
         Example(["Witamina C (askorbinian wapnia) 500 mg"], "Vitamin C", "500 mg"),
+        // The front of a pack.
+        Example(["VITAMIN D3", "2000 IU", "120 softgels"], "Vitamin D3", "2000 IU"),
+        Example(["WITAMINA D3", "2000 j.m.", "120 kapsułek"], "Vitamin D3", "2000 IU"),
+        Example(["ВІТАМІН D3", "2000 МО", "120 капсул"], "Vitamin D3", "2000 IU"),
+        Example(["Ashwagandha", "600 mg w 1 kapsułce", "Ilość porcji: 60"], "Ashwagandha", "600 mg"),
+        Example(
+            ["Ashwagandha", "Take 1 capsule 2 times daily with 200 ml of water", "300 mg per capsule"],
+            "Ashwagandha",
+            "300 mg"
+        ),
+        Example(
+            ["Ashwagandha", "Porcja: 1 kaps. Porcji: 60 porcji", "300 mg w 1 kaps."],
+            "Ashwagandha",
+            "300 mg"
+        ),
+        Example(["Melatonin", "1 mg", "Take 1 tablet 30 minutes before bed"], "Melatonin", "1 mg"),
+        Example(["Ashwagandha", "1 tabl. zawiera 300 mg"], "Ashwagandha", "300 mg"),
+        Example(["Magnez 200 mg w 2 tabletkach"], "Magnesium", "200 mg"),
     ]
 
     @Test("Reads the name and dose", arguments: examples)
@@ -138,6 +156,21 @@ struct SupplementLabelTests {
         ["Ashwagandha", "Per 100 grams", "Ashwagandha 400 mg"],
         ["Ashwagandha", "w 100 gramach", "Ashwagandha 400 mg"],
         ["Ашваганда", "на 100 грамів", "Ашваганда 400 мг"],
+        ["Ashwagandha", "w 100 gr", "Ashwagandha 400 mg"],
+        ["Ашваганда", "на 100 гр", "Ашваганда 400 мг"],
+        // The weight of the capsules without brackets around it.
+        ["Kreatyna", "Porcja 4,8 g (4 kapsułki)"],
+        ["Kreatyna", "Porcja: 4 kapsułki - 4,8 g"],
+        ["Kreatyna", "Porcja: 4 kapsułki, 4,8 g"],
+        ["Kreatyna", "Porcja: 4 kapsułki / 4,8 g"],
+        ["Kreatyna", "Porcja 4,8 g", "120 kapsułek"],
+        ["BCAA", "Porcja: 6 tabletek 9 g"],
+        ["BCAA 6 tabletek 9 g"],
+        ["Ashwagandha", "Porcja 1200 mg (2 kapsułki)"],
+        // The pack, and one of several with the dose under the name.
+        ["Creatine", "300 g"],
+        ["Cytrynian magnezu", "1200 mg"],
+        ["Ashwagandha", "300 mg", "Take 2 capsules daily"],
         // Nobody sells half a gram of it.
         ["Vitamin B12", "500 mg per capsule"],
         // A limit.
@@ -148,6 +181,25 @@ struct SupplementLabelTests {
         #expect(label.name != nil)
         #expect(label.amount == nil)
         #expect(label.unit == nil)
+    }
+
+    @Test("The dose of one unit is not the dose of several", arguments: [
+        "Porcja dzienna: 2 tabl.", "По 2 табл. на день", "Take 2 tabs daily", "Take 2 (two) capsules daily",
+        "Serving Size 2 Rapid Release Capsules", "Serving size: 2", "Serving size: 15 gummies", "Take 2",
+        "Przyjmować dwie kapsułki", "Вживати 3 капс.", "2", "Zażywać po 2 szt. dziennie",
+        "1-2 kapsułki dziennie",
+        "2 per day", "Dorośli: 2 szt.", "Use 3 each morning", "A couple of capsules daily", "½ tablet daily",
+    ])
+    func oneOfSeveral(serving: String) throws {
+        for dose in [
+            "300 mg per capsule",
+            "300 mg w 1 kaps.",
+            "300 мг в 1 табл.",
+            "Ashwagandha 300 mg each",
+        ] {
+            let label = try #require(read(["Ashwagandha", serving, dose]))
+            #expect(label.amount == nil, "\(dose)")
+        }
     }
 
     @Test(

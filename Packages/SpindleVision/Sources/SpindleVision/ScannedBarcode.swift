@@ -62,7 +62,8 @@ public struct ScannedBarcode: Hashable, Sendable {
         if values.count == 8 {
             return values[0] == 0 || values[0] == 2
         }
-        if values[0] == 2 || (values[0] == 0 && (values[1] == 2 || values[1] == 4)) {
+        guard values[0] == 0 else { return values[0] == 2 }
+        if values[1] == 2 || values[1] == 4 {
             return true
         }
         let companyPrefix = values[1 ... 6].reduce(0) { $0 * 10 + $1 }

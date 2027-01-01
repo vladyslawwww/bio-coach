@@ -61,7 +61,7 @@ extension ExerciseNames {
         "reverse_pec_deck": [
             "Rear Delt Machine", "Reverse Fly Machine", "Odwrotny butterfly",
             "Odwrotne rozpiętki na maszynie",
-            "Зворотний метелик", "Задня дельта у тренажері",
+            "Зворотний метелик", "Задня дельта у тренажері", "Розведення рук у тренажері",
         ],
         "rear_delt_cable_fly": ["Rear Delt Fly", "Odwrotne rozpiętki na wyciągu", "Задня дельта у кросовері"],
         "cable_face_pull": ["Face Pull", "Facepull", "Przyciąganie liny do twarzy", "Тяга до обличчя"],
@@ -115,7 +115,12 @@ extension ExerciseNames {
             "Uginanie ramion z hantlami",
             "Підйом гантелей на біцепс",
         ],
-        "bayesian_cable_curl": ["Cable Curl", "Uginanie ramion na wyciągu", "Біцепс на блоці"],
+        "bayesian_cable_curl": [
+            "Cable Curl",
+            "Uginanie ramion na wyciągu",
+            "Біцепс на блоці",
+            "Згинання рук на блоці",
+        ],
         "preacher_curl": [
             "Preacher Curl", "Scott Curl", "Modlitewnik", "Uginanie na modlitewniku", "Лава Скотта",
             "Біцепс у тренажері",
@@ -140,7 +145,7 @@ extension ExerciseNames {
         ],
         "ez_skullcrusher": [
             "Skullcrusher", "Skull Crusher", "Lying Tricep Extension", "Wyciskanie francuskie", "Francuz",
-            "Французький жим",
+            "Французький жим", "Розгинання рук зі штангою",
         ],
         "cable_wrist_curl": ["Wrist Curl", "Uginanie nadgarstków", "Згинання зап'ясть"],
     ]

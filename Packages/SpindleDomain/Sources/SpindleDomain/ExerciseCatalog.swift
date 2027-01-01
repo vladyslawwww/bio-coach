@@ -74,13 +74,14 @@ public enum ExerciseCatalog {
     /// Typos are considered only when no name contains what was typed, and words from several names of one
     /// exercise only when no single name fits.
     private static func named(_ words: [String], in items: [ExerciseDefinition]) -> [ExerciseDefinition] {
+        let typed = words.map(ExerciseNames.Typed.init)
         for loosely in [false, true] {
-            let found = ranked(items) { ExerciseNames.fit(words, to: $0, loosely: loosely) }
+            let found = ranked(items) { ExerciseNames.fit(typed, to: $0, loosely: loosely) }
             if !found.isEmpty {
                 return found
             }
         }
-        return ranked(items) { ExerciseNames.fitAcrossNames(words, to: $0) }
+        return ranked(items) { ExerciseNames.fitAcrossNames(typed, to: $0) }
     }
 
     private static func ranked(

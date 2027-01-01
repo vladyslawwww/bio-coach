@@ -57,6 +57,19 @@ struct ExerciseNameSearchTests {
         ("OPH", "seated_db_ohp"),
         ("przysiady wahadłowe", "pendulum_squat"),
         ("маятникові присідання", "pendulum_squat"),
+        // Opposite movements are two letters apart.
+        ("розведення рук у тренажері", "reverse_pec_deck"),
+        ("розведенням рук у тренажері", "reverse_pec_deck"),
+        ("зведення рук у тренажері", "pec_deck_fly"),
+        ("згинання рук на блоці", "bayesian_cable_curl"),
+        ("розгинання рук на блоці", "cable_tricep_pushdown"),
+        ("розгинання рук зі штангою", "ez_skullcrusher"),
+        ("згинання рук зі штангою", "ez_bar_curl"),
+        ("згинання рук над головою", nil),
+        ("розгинання ніг лежачи", nil),
+        ("розгинань ніг лежачи", nil),
+        ("згинання ніг лежачи", "lying_leg_curl"),
+        ("hip adduction", nil),
         ("pressure", nil),
         ("pulley", nil),
         ("military press", nil),
@@ -97,6 +110,28 @@ struct ExerciseNameSearchTests {
     @Test("A short word is not taken for another one letter away")
     func shortWords() {
         #expect(!ExerciseCatalog.search(query: "hack").contains { $0.id == "back_squat" })
+    }
+
+    @Test("A word of one name is never read as a typo of another")
+    func namesAreNotTypos() {
+        let words = [
+            "згинання",
+            "розгинання",
+            "зведення",
+            "розведення",
+            "підйом",
+            "махи",
+            "uginanie",
+            "unoszenie",
+        ]
+        for word in words {
+            let found = ExerciseCatalog.search(query: word)
+            #expect(!found.isEmpty)
+            let others = words.filter { $0 != word }
+            for other in others {
+                #expect(Set(found.map(\.id)) != Set(ExerciseCatalog.search(query: other).map(\.id)))
+            }
+        }
     }
 
     @Test("Plural rows are found", arguments: ["rows", "cable rows", "dumbbell rows"])

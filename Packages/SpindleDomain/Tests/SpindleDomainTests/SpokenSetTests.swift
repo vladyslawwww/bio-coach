@@ -64,6 +64,27 @@ struct SpokenSetTests {
         Example("Incline dumbbell press 30 by 12.", "Incline dumbbell press", 30, 12),
         Example("Жим лежачи 80 по 8", "Жим лежачи", 80, 8),
         Example("жим ногами двісті десять кілограмів дванадцять разів", "жим ногами", 210, 12),
+        Example("bench eighty point one two five kilos for eight", "bench", 80.13, 8),
+        Example("bench eighty two point five zero kilos for eight", "bench", 82.5, 8),
+        Example("bench eighty point six two kilos for eight", "bench", 80.62, 8),
+        Example("przysiad osiemdziesiąt przecinek jeden dwa pięć kilo na osiem", "przysiad", 80.13, 8),
+        Example("присідання вісімдесят кома шість два кіло по вісім", "присідання", 80.62, 8),
+        Example("bench 3 sets of 8 80 kg", "bench", 80, 8),
+        Example("bench 80 kilos 8", "bench", 80, 8),
+        Example("bench 80, 8 reps", "bench", 80, 8),
+        Example("bench 8 at 80", "bench", 80, 8),
+        Example("80 for 8 RIR 2 reps", "", 80, 8, 2),
+        Example("80 на 8 запас 2 повторення", "", 80, 8, 2),
+        Example("80 kg 8 reps RIR 2", "", 80, 8, 2),
+        Example("80 kg 2 RIR 8 reps", "", 80, 8, 2),
+        Example("bench 80 kg for 8 RPE 8", "bench", 80, 8, 2),
+        Example("bench 80 for 8 not to failure", "bench", 80, 8),
+        Example("przysiad 80 na 8 nie do upadku", "przysiad", 80, 8),
+        Example("присідання 80 на 8 не до відмови", "присідання", 80, 8),
+        Example("pull up bodyweight plus 20 kg for 8", "pull up", 20, 8),
+        Example("pull up bodyweight with 20 for 8", "pull up", 20, 8),
+        Example("pull up bodyweight for 8", "pull up", 0, 8),
+        Example("45-Degree Leg Press 100 for 10", "45 Degree Leg Press", 100, 10),
     ]
 
     @Test("Reads a set in three languages", arguments: clear)
@@ -90,6 +111,21 @@ struct SpokenSetTests {
         Example("leg press 1,000 pounds for 5", "leg press", 453.59, 5),
         Example("leg press 1,200 pounds for 5", "leg press", nil, 5),
         Example("8 reps in reserve", "", nil, nil, 8),
+        // A number in pieces, or one that is something else.
+        Example("80. 05 kg", "", nil, nil),
+        Example("bench two twenty five pounds", "bench", nil, nil),
+        Example("bench 80 kg rest 2 minutes", "bench rest 2 minutes", 80, nil),
+        Example("plank 60 kg 30 seconds", "plank 30 seconds", 60, nil),
+        Example("45-Degree Leg Press for 10", "45 Degree Leg Press", nil, 10),
+        Example("bench 3 by 8", "bench", nil, 8),
+        Example("przysiad 3 po 8", "przysiad", nil, 8),
+        Example("присідання 3 по 8", "присідання", nil, 8),
+        Example("bench 2 plates for 5", "bench 2 plates", nil, 5),
+        Example("for 8 80", "", nil, nil),
+        Example("bench 80 kg RPE 3", "bench", 80, nil),
+        Example("80 for 8 close to failure", "8 close to failure", nil, nil),
+        Example("pull up bodyweight 20 kg for 8", "pull up", nil, 8),
+        Example("2 RIR 3", "", nil, nil),
         Example("", "", nil, nil),
     ]
 
@@ -127,6 +163,13 @@ struct SpokenSetTests {
     ])
     func exercise(text: String, id: String?) {
         #expect(ExerciseCatalog.exercise(spoken: text, own: [])?.id == id)
+    }
+
+    @Test("An opposite one letter away is another exercise")
+    func opposites() {
+        let own = [NamedExercise(name: "Hip Abduction", id: "abduction")]
+        #expect(ExerciseCatalog.exercise(spoken: "hip adduction", own: own) == nil)
+        #expect(ExerciseCatalog.exercise(spoken: "hip abduction", own: own)?.id == "abduction")
     }
 
     @Test("The user's own exercise wins over the catalog")

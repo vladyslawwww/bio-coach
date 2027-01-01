@@ -17,15 +17,11 @@ public struct SpokenSet: Equatable, Sendable {
     }
 
     public init(_ text: String) {
-        var reading = SpokenSetReading(SpokenText(text).tokens)
-        isWarmup = reading.takeWarmup()
-        rir = reading.takeReserve()
-        reading.dropSetCount()
-        let load = reading.takeLoad()
-        let reps = reading.takeReps()
-        let rest = reading.takeRest(load: load, reps: reps)
-        loadKg = rest.load.flatMap { (0 ... 500).contains($0) ? ($0 * 100).rounded() / 100 : nil }
-        self.reps = rest.reps.flatMap { (1 ... 100).contains($0) ? Int(exactly: $0) : nil }
+        let reading = SpokenSetReading(SpokenText(text).tokens)
+        isWarmup = reading.isWarmup
+        rir = reading.rir
+        loadKg = reading.loadKg.flatMap { (0 ... 500).contains($0) ? ($0 * 100).rounded() / 100 : nil }
+        reps = reading.reps.flatMap { (1 ... 100).contains($0) ? Int(exactly: $0) : nil }
         exercise = reading.names
     }
 }

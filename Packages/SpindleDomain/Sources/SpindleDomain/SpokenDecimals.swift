@@ -1,39 +1,37 @@
 /// What is said after the decimal point.
 extension SpokenText {
     /// "Five" is 0.5, "two five" and "twenty five" are 0.25, and "zero five" is 0.05.
+    /// Every number in a row belongs to the decimals, except one with its own word for reps:
+    /// "point five eight reps" is 0.5 and then 8 reps.
     static func decimals(at start: Int, in tokens: [Token]) -> (Double, Int)? {
-        var zeros = ""
+        var groups: [(digits: String, end: Int)] = []
         var index = start
-        while index < tokens.count, Self.zeros.contains(tokens[index].word) || tokens[index].raw == "0" {
-            zeros += "0"
-            index += 1
+        while let group = digits(at: index, in: tokens) {
+            groups.append(group)
+            index = group.end
         }
-        guard let (digits, end) = decimalDigits(at: index, in: tokens) else {
-            return zeros.isEmpty ? nil : (0, index)
+        let isQuarter = ["25", "75"].contains(groups.map(\.digits).joined())
+        if
+            groups.count > 1, !isQuarter, index < tokens.count,
+            SpokenSetReading.isRepetitions(tokens[index].word)
+        {
+            groups.removeLast()
         }
-        return Double("0." + zeros + digits).map { ($0, end) }
+        guard let end = groups.last?.end, let value = Double("0." + groups.map(\.digits).joined()) else {
+            return nil
+        }
+        return (value, end)
     }
 
-    private static func decimalDigits(at index: Int, in tokens: [Token]) -> (String, Int)? {
+    private static func digits(at index: Int, in tokens: [Token]) -> (digits: String, end: Int)? {
         guard index < tokens.count else { return nil }
-        let digits = tokens[index].raw
-        if digits.allSatisfy(\.isNumber) {
-            return (digits, index + 1)
+        if zeros.contains(tokens[index].word) {
+            return ("0", index + 1)
         }
-        if let quarter = quarter(at: index, in: tokens) {
-            return (quarter, index + 2)
+        if tokens[index].number != nil {
+            return tokens[index].raw.allSatisfy(\.isNumber) ? (tokens[index].raw, index + 1) : nil
         }
         guard let (value, end) = words(at: index, in: tokens), value < 100 else { return nil }
         return (String(Int(value)), end)
-    }
-
-    /// Only a quarter is read digit by digit, because "point five eight" may go on with the reps.
-    private static func quarter(at index: Int, in tokens: [Token]) -> String? {
-        guard
-            index + 1 < tokens.count,
-            let first = values[tokens[index].word], let second = values[tokens[index + 1].word]
-        else { return nil }
-        let digits = "\(first)\(second)"
-        return ["25", "75"].contains(digits) ? digits : nil
     }
 }

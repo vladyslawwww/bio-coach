@@ -10,6 +10,8 @@ struct SpokenText {
         let number: Double?
 
         static let pause = Self(raw: "", word: "", number: nil)
+        /// Marks the next number as a weight.
+        static let load = Self(raw: "", word: "at", number: nil)
     }
 
     var tokens: [Token]

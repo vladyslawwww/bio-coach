@@ -81,6 +81,7 @@ extension SpindleToolCatalog {
         "protein_g": prop("number", "Protein"),
         "carbs_g": prop("number", "Carbohydrates without fibre, as on EU packs"),
         "fat_g": prop("number", "Fat"),
+        "alcohol_g": prop("number", "Alcohol, for an estimate of a drink or dish that has it"),
         "nutrients": .object([
             "type": .string("array"),
             "description": .string("Only those you know. Names and units: " + Nutrient.allCases.map {

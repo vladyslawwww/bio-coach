@@ -16,6 +16,10 @@ public struct ClewFood: Equatable, Sendable {
     public let entry: FoodEntry
 
     private static let largestMeal = 30
+    /// Far above anyone's plate or bottle, so what exceeds them is a slip in units or digits.
+    private static let largestAmount = 5000.0
+    private static let mostServings = 20.0
+    private static let mostEnergy = 10000.0
 
     /// Reads `items`: known foods by `food_id`, and new ones with their own numbers.
     public static func items(
@@ -32,16 +36,46 @@ public struct ClewFood: Equatable, Sendable {
             guard let amount = fields["amount"]?.doubleValue, amount > 0 else {
                 throw Problem(message: "\(food.name) needs an amount above 0 in \(food.unit.clewName).")
             }
-            do {
-                return try Self(food: food, entry: FoodEntry(
-                    food: food,
-                    amount: amount,
-                    loggedAt: loggedAt,
-                    estimateMargin: margin(fields["amount_margin_percent"], of: "amount_margin_percent")
-                ))
-            } catch is DomainValidationError {
-                throw Problem(message: "The amount of \(food.name) is not possible.")
-            }
+            let margin = try margin(fields["amount_margin_percent"], of: "amount_margin_percent")
+            return try Self(food: food, entry: possible(food.name) {
+                try FoodEntry(food: food, amount: amount, loggedAt: loggedAt, estimateMargin: margin)
+            })
+        }
+    }
+
+    /// The entry with a new amount, a new time, or both.
+    public static func correct(
+        _ entry: FoodEntry, amount: BYOKJSONValue?, loggedAt: Date?
+    ) throws -> FoodEntry {
+        guard let amount, amount != .null else {
+            return try entry.changing(amount: entry.amount, loggedAt: loggedAt ?? entry.loggedAt)
+        }
+        guard let amount = amount.doubleValue, amount > 0 else {
+            throw Problem(message: "The amount must be a number above 0.")
+        }
+        return try possible(entry.foodName) {
+            try entry.changing(amount: amount, loggedAt: loggedAt ?? entry.loggedAt)
+        }
+    }
+
+    /// Whether `delete` asks for it. Anything but true or false is refused, not ignored.
+    public static func isDeletion(_ json: BYOKJSONValue?) throws -> Bool {
+        guard let json, json != .null else { return false }
+        guard let answer = json.boolValue else {
+            throw Problem(message: "delete must be true or false.")
+        }
+        return answer
+    }
+
+    private static func possible(_ name: String, _ make: () throws -> FoodEntry) throws -> FoodEntry {
+        let problem = Problem(message: "The amount of \(name) is more than anyone eats. Check its unit.")
+        do {
+            let entry = try make()
+            let limit = entry.unit == .servings ? mostServings : largestAmount
+            guard entry.amount <= limit, entry.facts.energyKcal <= mostEnergy else { throw problem }
+            return entry
+        } catch is DomainValidationError {
+            throw problem
         }
     }
 
@@ -68,9 +102,11 @@ public struct ClewFood: Equatable, Sendable {
     /// When it was eaten: now, a day at the present time of day, or a day and time. Never in the future.
     public static func time(_ text: String?, now: Date, calendar: Calendar) throws -> Date {
         guard let text, !text.isEmpty else { return now }
+        // A zone in the text would shift the meal, perhaps to another day.
+        let format = /20\d\d-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d)?)?/
+        guard text.wholeMatch(of: format) != nil else { throw unreadable }
         let numbers = text.split { !$0.isNumber }.compactMap { Int($0) }
         let clock = calendar.dateComponents([.hour, .minute], from: now)
-        guard numbers.count == 3 || numbers.count >= 5 else { throw unreadable }
         let parts = DateComponents(
             year: numbers[0],
             month: numbers[1],
@@ -85,7 +121,7 @@ public struct ClewFood: Equatable, Sendable {
     }
 
     private static let unreadable = Problem(
-        message: "Give the local time as YYYY-MM-DD or YYYY-MM-DDTHH:mm, now or earlier."
+        message: "Give the local time as YYYY-MM-DD or YYYY-MM-DDTHH:mm without a time zone, now or earlier."
     )
 }
 

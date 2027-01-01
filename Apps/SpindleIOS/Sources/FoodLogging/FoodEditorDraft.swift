@@ -50,6 +50,14 @@ struct FoodEditorDraft: Equatable {
             .first { $0.1.foodNumber == nil }?.0
     }
 
+    /// The draft without what can change while the nutrition stays true.
+    private var nutrition: Self {
+        var copy = self
+        copy.name = ""
+        copy.pack = ""
+        return copy
+    }
+
     /// Keeps the brand, barcode, other nutrients and other portions of a food being corrected.
     func food(from start: FoodEditorStart) throws -> Food {
         guard
@@ -57,6 +65,8 @@ struct FoodEditorDraft: Equatable {
             let carbs = carbs.foodNumber, let fat = fat.foodNumber
         else { throw DomainValidationError.invalidFoodFacts }
         let old = start.food
+        // Renaming a food must not turn an estimate into a fact, or round its numbers.
+        let kept = nutrition == Self(start).nutrition ? old : nil
         var facts = old?.unit == unit ? old?.facts.nutrients ?? [:] : [:]
         for nutrient in Self.optionalNutrients {
             facts[nutrient] = nutrients[nutrient]?.foodNumber
@@ -69,15 +79,17 @@ struct FoodEditorDraft: Equatable {
             brand: old?.brand,
             barcodes: old?.barcodes ?? Set([start.barcode].compactMap(\.self)),
             unit: unit,
-            facts: FoodFacts(
+            facts: kept?.facts ?? FoodFacts(
                 energyKcal: energy, proteinGrams: protein, carbsGrams: carbs, fatGrams: fat, nutrients: facts
             ),
             portions: unit == .servings ? [] : packs + others,
-            origin: wasScanned ? .label : .manual
+            origin: kept?.origin ?? (wasScanned ? .label : .manual),
+            estimateMargin: kept?.estimateMargin
         )
     }
 
-    /// Fills in what the photo showed and says what to do next. Fields typed in meanwhile are kept.
+    /// Fills in what the photo showed and says what to do next. What it did not show is emptied, because an
+    /// old number may be for a serving. Fields typed in meanwhile are kept.
     mutating func fill(from label: NutritionLabel?, unlessChangedSince before: Self) -> String {
         guard let label else {
             return "No column for 100 g or 100 ml could be read. Fill the photo with the table and try again."
@@ -87,16 +99,16 @@ struct FoodEditorDraft: Equatable {
             (.energyKcal, \.energy), (.protein, \.protein), (.carbs, \.carbs), (.fat, \.fat),
         ]
         for (field, path) in main where self[keyPath: path] == before[keyPath: path] {
-            self[keyPath: path] = label.values[field]?.foodInput ?? self[keyPath: path]
+            self[keyPath: path] = label.values[field]?.foodInput ?? ""
         }
         let optional: [(NutritionLabel.Field, Nutrient)] = [
             (.saturates, .saturates), (.sugars, .sugars), (.fiber, .fiber), (.salt, .salt),
         ]
         for (field, nutrient) in optional where nutrients[nutrient] == before.nutrients[nutrient] {
-            nutrients[nutrient] = label.values[field]?.foodInput ?? nutrients[nutrient]
+            nutrients[nutrient] = label.values[field]?.foodInput
         }
         wasScanned = true
-        let missing = main.filter { label.values[$0.0] == nil && self[keyPath: $0.1].isEmpty }.count
+        let missing = main.count { self[keyPath: $0.1].isEmpty }
         return missing == 0 ? "Filled in. Check the numbers against the pack."
             : "Filled in what was clear. Type in the empty numbers."
     }

@@ -46,7 +46,7 @@ public struct FoodSearch: Sendable {
 
     /// Lower is better. `nil` when a typed word is missing.
     private func rank(_ food: Names) -> Int? {
-        food.names.compactMap(rank).min().map { food.isCommon ? $0 - 40 : $0 }
+        food.names.compactMap(rank).min().map { food.isCommon ? $0 - 24 : $0 }
     }
 
     private func rank(_ name: Name) -> Int? {

@@ -55,32 +55,49 @@ public final class HealthExportReconciler {
         var ledger = try readLedger()
         let desired = Dictionary(records.map { ($0.syncID, $0) }, uniquingKeysWith: { _, latest in latest })
         var succeeded = true
-        for (id, exported) in ledger where desired[id] == nil {
-            guard isEnabled() else { return succeeded }
-            do {
-                try await writer.deleteSpindleRecord(exported.record)
-                ledger.removeValue(forKey: id)
-                try saveLedger(ledger)
-            } catch {
-                succeeded = false
+        let removed = ledger.filter { desired[$0.key] == nil }.map { ($0.key, $0.value.record) }
+        for batch in Self.batches(of: removed) {
+            for (id, record) in batch where isEnabled() {
+                do {
+                    try await writer.deleteSpindleRecord(record)
+                    ledger.removeValue(forKey: id)
+                } catch {
+                    succeeded = false
+                }
             }
+            try saveLedger(ledger)
         }
-        for (id, record) in desired where ledger[id]?.record != record || ledger[id]?.confirmed != true {
+        let changed = desired
+            .filter { ledger[$0.key]?.record != $0.value || ledger[$0.key]?.confirmed != true }
+        for batch in Self.batches(of: changed.map { ($0.key, $0.value) }) {
             guard isEnabled() else { return succeeded }
-            do {
+            for (id, record) in batch {
                 ledger[id] = Export(record: record, confirmed: false)
-                try saveLedger(ledger)
-                try await writer.writeSpindleRecord(record)
-                ledger[id]?.confirmed = true
-                try saveLedger(ledger)
-            } catch HealthSyncError.authorizationDenied {
-                // The user declined this type. It stays unconfirmed until access is granted.
-                continue
-            } catch {
-                succeeded = false
             }
+            try saveLedger(ledger)
+            for (id, record) in batch where isEnabled() {
+                do {
+                    try await writer.writeSpindleRecord(record)
+                    ledger[id]?.confirmed = true
+                } catch HealthSyncError.authorizationDenied {
+                    // The user declined this type. It stays unconfirmed until access is granted.
+                    continue
+                } catch {
+                    succeeded = false
+                }
+            }
+            try saveLedger(ledger)
         }
         return succeeded
+    }
+
+    /// Every save writes the whole ledger, so one save per record would take minutes for years of food.
+    /// A crash repeats at most one batch, and repeating a write or deletion changes nothing.
+    private static func batches(of records: [(String, HealthWriteRecord)]) -> [ArraySlice<(
+        String,
+        HealthWriteRecord
+    )>] {
+        stride(from: 0, to: records.count, by: 200).map { records[$0...].prefix(200) }
     }
 
     private func readLedger() throws -> [String: Export] {

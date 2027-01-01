@@ -102,6 +102,32 @@ struct HealthExportReconcilerTests {
         #expect(await writer.log == ["write 250"])
     }
 
+    @Test("Years of records are written once each, and a failure in the middle is the only one sent again")
+    func manyRecords() async {
+        let records = (1 ... 450).map { water(Double($0)) }
+        await writer.fail(with: .queryFailed("offline"), for: 300)
+        #expect(await sync(records) == false)
+        #expect(await writer.log.count == 450)
+        await writer.fail(with: nil)
+        #expect(await sync(records))
+        #expect(await writer.log.count == 451)
+        #expect(await writer.log.last == "write 300")
+        #expect(await sync([]))
+        #expect(await sync([]))
+        #expect(await writer.log.count == 901)
+    }
+
+    @Test("Turning export off in the middle of a batch keeps what was written") func disabledMidway() async {
+        let records = (1 ... 3).map { water(Double($0)) }
+        let setting = ExportSetting()
+        await writer.onNextWrite { await MainActor.run { setting.isOn = false } }
+        _ = await HealthExportReconciler(file: file)
+            .reconcile(records: { records }, writer: writer, isEnabled: { setting.isOn })
+        #expect(await writer.log.count == 1)
+        #expect(await sync(records))
+        #expect(await writer.log.count == 3)
+    }
+
     @Test("A change that arrives during a run is exported by the same run")
     func changeDuringRun() async {
         let reconciler = HealthExportReconciler(file: file)
@@ -128,13 +154,21 @@ private final class LocalRecords {
     }
 }
 
+@MainActor
+private final class ExportSetting {
+    var isOn = true
+}
+
 private actor HealthRecordWriterSpy: HealthRecordWriting {
     private(set) var log: [String] = []
     private var error: HealthSyncError?
+    private var failingValue: Int?
     private var hook: (@Sendable () async -> Void)?
 
-    func fail(with error: HealthSyncError?) {
+    /// Fails every call, or only those for one value.
+    func fail(with error: HealthSyncError?, for value: Int? = nil) {
         self.error = error
+        failingValue = value
     }
 
     func onNextWrite(_ hook: @escaping @Sendable () async -> Void) {
@@ -146,14 +180,16 @@ private actor HealthRecordWriterSpy: HealthRecordWriting {
         let pending = hook
         hook = nil
         await pending?()
-        if let error {
-            throw error
-        }
+        try failIfAsked(record)
     }
 
     func deleteSpindleRecord(_ record: HealthWriteRecord) async throws {
         log.append("delete \(Int(record.value ?? 0))")
-        if let error {
+        try failIfAsked(record)
+    }
+
+    private func failIfAsked(_ record: HealthWriteRecord) throws {
+        if let error, failingValue.map({ $0 == Int(record.value ?? 0) }) ?? true {
             throw error
         }
     }

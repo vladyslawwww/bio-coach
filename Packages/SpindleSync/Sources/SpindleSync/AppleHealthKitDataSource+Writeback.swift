@@ -82,8 +82,10 @@
                 store: store
             )
             if !samples.isEmpty {
-                // Deleting a correlation leaves the samples inside it.
+                // Deleting a correlation leaves the samples inside it. One nutrient the user no longer allows
+                // would fail the whole deletion.
                 let parts = samples.compactMap { $0 as? HKCorrelation }.flatMap(\.objects)
+                    .filter { store.authorizationStatus(for: $0.sampleType) == .sharingAuthorized }
                 try await store.delete(samples + parts)
             }
         }

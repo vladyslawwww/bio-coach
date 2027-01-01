@@ -1,0 +1,137 @@
+import Foundation
+import SpindleDomain
+import SpindleVision
+import Testing
+
+// WHITEBOX: the draft is app-internal and holds the rules for what gets saved.
+@testable import SpindleFoodLogging
+
+@Suite("Food editor draft")
+struct FoodEditorDraftTests {
+    private static func label(_ rows: [String]) -> NutritionLabel? {
+        NutritionLabel(LabelScan(rows: rows.map { LabelScan.Row(text: $0) }))
+    }
+
+    private static func estimate() throws -> Food {
+        let facts = try FoodFacts(
+            energyKcal: 123.456,
+            proteinGrams: 6.789,
+            carbsGrams: 10,
+            fatGrams: 5,
+            nutrients: [.salt: 1, .iron: 2]
+        )
+        return try Food(
+            name: "Curry",
+            brand: "Próbna",
+            barcodes: ["5900000000008"],
+            facts: facts,
+            portions: [FoodPortion(name: "Pack", amount: 400), FoodPortion(name: "Bowl", amount: 250)],
+            origin: .estimate,
+            estimateMargin: 0.3
+        )
+    }
+
+    private static let full = [
+        "100 g", "Energia 358 kcal", "Tłuszcz 1,2 g", "Węglowodany 71 g", "Białko 12 g", "Sól 0,5 g",
+    ]
+
+    @Test("Renaming a food or changing its pack keeps its exact numbers, origin and margin")
+    func renaming() throws {
+        let food = try Self.estimate()
+        let start = FoodEditorStart(food: food)
+        var draft = FoodEditorDraft(start)
+        draft.name = "Green curry"
+        draft.pack = "500"
+        let saved = try draft.food(from: start)
+        #expect(saved.id == food.id)
+        #expect(saved.name == "Green curry")
+        #expect(saved.brand == food.brand)
+        #expect(saved.barcodes == food.barcodes)
+        #expect(saved.facts == food.facts)
+        #expect(saved.origin == .estimate)
+        #expect(saved.estimateMargin == 0.3)
+        #expect(saved.portions.map(\.amount) == [500, 250])
+    }
+
+    @Test("Correcting a number makes it the user's own, and keeps what the editor does not show")
+    func correcting() throws {
+        let start = try FoodEditorStart(food: Self.estimate())
+        var draft = FoodEditorDraft(start)
+        draft.protein = "8,5"
+        let saved = try draft.food(from: start)
+        #expect(saved.facts.proteinGrams == 8.5)
+        #expect(saved.facts.nutrients == [.salt: 1, .iron: 2])
+        #expect(saved.origin == .manual)
+        #expect(saved.estimateMargin == nil)
+    }
+
+    @Test("Another unit drops numbers that were stated for the old one")
+    func anotherUnit() throws {
+        let start = try FoodEditorStart(food: Self.estimate())
+        var draft = FoodEditorDraft(start)
+        draft.unit = .servings
+        let saved = try draft.food(from: start)
+        #expect(saved.portions.isEmpty)
+        #expect(saved.facts.nutrients == [.salt: 1])
+    }
+
+    @Test("Names the first thing still missing") func missing() {
+        var draft = FoodEditorDraft(FoodEditorStart(name: " ", barcode: "5900000000008"))
+        #expect(draft.firstMissing == .name)
+        draft.name = "Skyr"
+        #expect(draft.firstMissing == .energy)
+        draft.energy = "64"
+        draft.protein = "12"
+        draft.carbs = "4"
+        draft.fat = "much"
+        #expect(draft.firstMissing == .fat)
+        draft.fat = "0"
+        #expect(draft.firstMissing == nil)
+    }
+
+    @Test("A photo fills an empty form, and the food keeps its barcode") func photo() throws {
+        let start = FoodEditorStart(name: "Chleb", barcode: "5900000000008")
+        var draft = FoodEditorDraft(start)
+        let message = draft.fill(from: Self.label(Self.full), unlessChangedSince: draft)
+        #expect(message == "Filled in. Check the numbers against the pack.")
+        let saved = try draft.food(from: start)
+        #expect(saved.facts.energyKcal == 358)
+        #expect(saved.facts.nutrients == [.salt: 0.5])
+        #expect(saved.origin == .label)
+        #expect(saved.barcodes == ["5900000000008"])
+    }
+
+    @Test("A number the photo does not show is emptied, so none is left from an older reading")
+    func partialPhoto() throws {
+        var draft = try FoodEditorDraft(FoodEditorStart(food: Self.estimate()))
+        let message = draft.fill(
+            from: Self.label(["100 g", "Energia 358 kcal", "Białko 12 g"]), unlessChangedSince: draft
+        )
+        #expect(message == "Filled in what was clear. Type in the empty numbers.")
+        #expect(draft.energy == "358")
+        #expect(draft.protein == "12")
+        #expect(draft.carbs.isEmpty)
+        #expect(draft.fat.isEmpty)
+        #expect(draft.nutrients[.salt] == nil)
+        #expect(draft.firstMissing == .carbs)
+    }
+
+    @Test("Numbers typed while the photo was read are kept") func typedMeanwhile() {
+        let before = FoodEditorDraft()
+        var draft = before
+        draft.energy = "360"
+        draft.nutrients[.salt] = "0,6"
+        _ = draft.fill(from: Self.label(Self.full), unlessChangedSince: before)
+        #expect(draft.energy == "360")
+        #expect(draft.nutrients[.salt] == "0,6")
+        #expect(draft.protein == "12")
+    }
+
+    @Test("A photo without a readable table changes nothing") func unreadablePhoto() {
+        var draft = FoodEditorDraft()
+        draft.energy = "360"
+        let before = draft
+        #expect(draft.fill(from: nil, unlessChangedSince: before).contains("try again"))
+        #expect(draft == before)
+    }
+}

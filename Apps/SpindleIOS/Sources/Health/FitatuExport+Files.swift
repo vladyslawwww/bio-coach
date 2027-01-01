@@ -3,7 +3,7 @@ import SpindleDomain
 import SpindleSync
 
 extension FitatuExport {
-    private static let maxBytes = 10 * 1024 * 1024
+    private static let maxBytes = 7 * 1024 * 1024
 
     /// Reads the files one after another, so a food in two of them stays one food.
     init(files: [URL], known: [Food], calendar: Calendar) throws {

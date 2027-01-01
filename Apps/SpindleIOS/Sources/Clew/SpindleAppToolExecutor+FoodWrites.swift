@@ -19,12 +19,12 @@ extension SpindleAppToolExecutor {
             throw ClewFood
                 .Problem(message: "A dish needs a name and a cooked weight that fits its ingredients.")
         }
-        try await health.save(dish)
+        let change = try await health.save(dish)
         return foodChanged(
             call,
             title: "Saved a dish",
             detail: dish.name,
-            undo: FoodLogUndo(remove: [], restore: [], forget: [dish.id]),
+            undo: change,
             output: ["dish": ClewFood.record(of: dish)]
         )
     }
@@ -34,24 +34,18 @@ extension SpindleAppToolExecutor {
             let id = call.arguments["entry_id"]?.stringValue.flatMap(UUID.init(uuidString:)),
             let old = health.foodEntries.first(where: { $0.id == id })
         else { throw ClewFood.Problem(message: "No entry has that ID. Read get_food_log first.") }
-        let undo = FoodLogUndo(remove: [], restore: [old], forget: [])
-        if call.arguments["delete"]?.boolValue == true {
-            try await health.deleteFoodEntry(id: id)
-            return foodChanged(call, title: "Deleted food", detail: old.foodName, undo: undo, output: [:])
+        if try ClewFood.isDeletion(call.arguments["delete"]) {
+            let change = try await health.deleteFoodEntry(id: id)
+            return foodChanged(call, title: "Deleted food", detail: old.foodName, undo: change, output: [:])
         }
         let time = try call.arguments["eaten_at"]?.stringValue.map {
             try ClewFood.time($0, now: health.now(), calendar: health.calendar)
         }
-        let new: FoodEntry
-        do {
-            new = try old.changing(
-                amount: call.arguments["amount"]?.doubleValue ?? old.amount, loggedAt: time ?? old.loggedAt
-            )
-        } catch {
-            throw ClewFood.Problem(message: "The amount must be above 0.")
-        }
-        try await health.log(new)
+        let new = try ClewFood.correct(old, amount: call.arguments["amount"], loggedAt: time)
+        let change = try await health.log([new])
         let output = ["entry": ClewFood.record(of: new, timeZone: health.calendar.timeZone)]
-        return foodChanged(call, title: "Corrected food", detail: old.foodName, undo: undo, output: output)
+        return foodChanged(
+            call, title: "Corrected food", detail: old.foodName, undo: change, output: output
+        )
     }
 }

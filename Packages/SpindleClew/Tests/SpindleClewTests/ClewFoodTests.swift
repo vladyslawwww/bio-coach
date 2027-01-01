@@ -81,7 +81,14 @@ struct ClewFoodTests {
         Mistake("margin_percent", .number(4), "margin_percent"),
         Mistake("protein_g", .null, "protein_g"), Mistake("fat_g", .number(-1), "negative"),
         Mistake("energy_kcal", .number(911), "100 g"), Mistake("carbs_g", .number(85), "100 g"),
-        Mistake("energy_kcal", .number(120), "below"),
+        Mistake("energy_kcal", .number(120), "266 kcal"), Mistake("energy_kcal", .number(600), "alcohol_g"),
+        Mistake("nutrients", nutrient("sugars", 40), "sugars"),
+        Mistake("nutrients", nutrient("saturates", 12), "saturates"),
+        Mistake("nutrients", nutrient("salt", 200), "salt"),
+        Mistake("nutrients", nutrient("vitaminC", 200_000), "vitaminC"),
+        Mistake("nutrients", .array([.object(["name": .string("iron")])]), "iron"),
+        Mistake("name", .string(String(repeating: "a", count: 121)), "120"),
+        Mistake("amount", .number(5001), "amount"),
         Mistake("nutrients", nutrient("joy", 1), "joy"),
     ])
     func refuses(mistake: Mistake) throws {
@@ -112,8 +119,45 @@ struct ClewFoodTests {
         #expect(try log(plate).first?.entry.facts.energyKcal == 1200)
         let wine = pizza([
             "energy_kcal": .number(85), "protein_g": .number(0), "carbs_g": .number(3), "fat_g": .number(0),
+            "nutrients": .null, "alcohol_g": .number(10.4),
         ])
         #expect(try log(wine).first?.food.facts.energyKcal == 85, "Alcohol has energy of its own")
+    }
+
+    @Test("A serving and an entry have limits that catch a wrong unit") func slips() throws {
+        func plate(_ changes: [String: BYOKJSONValue]) -> [String: BYOKJSONValue] {
+            pizza(["unit": .string("serving"), "amount": .number(1)]).merging(changes) { $1 }
+        }
+        #expect(throws: ClewFood.Problem.self) { try log(plate(["amount": .number(300)])) }
+        #expect(throws: ClewFood.Problem.self) { try log(plate(["energy_kcal": .number(5001)])) }
+        #expect(throws: ClewFood.Problem.self) { try log(plate(["carbs_g": .number(2000)])) }
+        let oil = pizza([
+            "energy_kcal": .number(900), "protein_g": .number(0), "carbs_g": .number(0),
+            "fat_g": .number(100), "nutrients": .null, "amount": .number(1200),
+        ])
+        #expect(throws: ClewFood.Problem.self) { try log(oil) }
+    }
+
+    @Test("A correction changes only what was sent, and refuses what it cannot read") func correction(
+    ) throws {
+        let entry = try #require(log(pizza([:])).first).entry
+        let earlier = noon.addingTimeInterval(-600)
+        let moved = try ClewFood.correct(entry, amount: nil, loggedAt: earlier)
+        #expect(moved.loggedAt == earlier)
+        #expect(moved.amount == 300)
+        let halved = try ClewFood.correct(entry, amount: .number(150), loggedAt: nil)
+        #expect(halved.id == entry.id)
+        #expect(halved.loggedAt == noon)
+        #expect(halved.facts.energyKcal == 390)
+        for amount in [BYOKJSONValue.number(0), .number(-5), .string("half"), .number(50000)] {
+            #expect(throws: ClewFood.Problem.self) {
+                try ClewFood.correct(entry, amount: amount, loggedAt: nil)
+            }
+        }
+        #expect(try ClewFood.isDeletion(.bool(true)))
+        #expect(try !ClewFood.isDeletion(.bool(false)))
+        #expect(try !ClewFood.isDeletion(nil))
+        #expect(throws: ClewFood.Problem.self) { try ClewFood.isDeletion(.string("yes")) }
     }
 
     @Test("A meal has 1 to 30 items") func count() throws {
@@ -136,7 +180,17 @@ struct ClewFoodTests {
         #expect(try time("2027-01-15") == 0)
         #expect(try time("2027-01-14") == -86400)
         #expect(try time("2027-01-15T12:30") == -1800)
-        for text in ["2027-01-15T13:01", "2027-01-16", "2027-02-30", "2026-13-01", "yesterday", "2027-01"] {
+        for text in [
+            "2027-01-15T13:01",
+            "2027-01-16",
+            "2027-02-30",
+            "2026-13-01",
+            "yesterday",
+            "2027-01",
+            "0001-01-01",
+            "2027-01-15T12:30Z",
+            "2027-01-15T12:30:00+01:00",
+        ] {
             #expect(throws: ClewFood.Problem.self) { try time(text) }
         }
     }

@@ -11,6 +11,7 @@ struct FoodDishView: View {
     @State private var name = ""
     @State private var cookedWeight = ""
     @State private var problem: String?
+    @State private var isSaving = false
 
     var body: some View {
         SpindleForm {
@@ -26,7 +27,7 @@ struct FoodDishView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             if !finder.isSearching, !ingredients.isEmpty {
-                FoodButton(title: "Save dish", isDisabled: dish == nil, action: save)
+                FoodButton(title: "Save dish", isDisabled: isSaving || dish == nil, action: save)
                     .accessibilityIdentifier(AccessibilityID.foodDishSave)
             }
         }
@@ -62,6 +63,11 @@ struct FoodDishView: View {
                 Text("\(dish.facts.energyKcal.kcal) per 100 g. \(dish.facts.macros).")
                     .font(.footnote)
                     .foregroundStyle(SpindlePalette.inkMuted)
+            } else {
+                Text("Type the cooked weight in grams to save it.").foregroundStyle(SpindlePalette.ink)
+            }
+            if let doubt {
+                Text(doubt).foregroundStyle(SpindlePalette.ink)
             }
             if let problem {
                 Text(problem).foregroundStyle(SpindlePalette.ink)
@@ -88,8 +94,18 @@ struct FoodDishView: View {
         ingredients.allSatisfy { $0.unit == .grams } ? ingredients.map(\.amount).reduce(0, +) : nil
     }
 
+    private var weight: Double? {
+        cookedWeight.isEmpty ? rawWeight : cookedWeight.foodNumber
+    }
+
+    /// A lost or extra digit changes every later plate tenfold.
+    private var doubt: String? {
+        guard let weight, let rawWeight, !(0.3 ... 4).contains(weight / rawWeight) else { return nil }
+        return "\(rawWeight.foodAmount) g went in. Check the cooked weight."
+    }
+
     private var dish: Food? {
-        guard let weight = cookedWeight.isEmpty ? rawWeight : cookedWeight.foodNumber else { return nil }
+        guard let weight else { return nil }
         do {
             let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
             return try Food(
@@ -103,7 +119,9 @@ struct FoodDishView: View {
     }
 
     private func save() {
-        guard let dish else { return }
+        guard let dish, !isSaving else { return }
+        isSaving = true
+        problem = nil
         Task {
             do {
                 try await health.save(dish)
@@ -112,6 +130,7 @@ struct FoodDishView: View {
             } catch {
                 problem = "Could not save it. Nothing changed."
             }
+            isSaving = false
         }
     }
 }

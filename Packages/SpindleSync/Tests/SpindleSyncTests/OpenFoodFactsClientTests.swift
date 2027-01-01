@@ -143,7 +143,9 @@ func sendsOnlyTheBarcode() async throws {
         "https://world.openfoodfacts.org/api/v2/product/5900000000008.json?fields="
     ))
     #expect(request.httpBody == nil)
-    #expect(request.allHTTPHeaderFields == ["User-Agent": "Spindle/1.0 (iOS)"])
+    #expect(request.allHTTPHeaderFields == [
+        "User-Agent": "Spindle/1.0 (iOS)", "Accept-Language": "en",
+    ])
 }
 
 @Test("Codes that are not product barcodes never leave the phone", arguments: [

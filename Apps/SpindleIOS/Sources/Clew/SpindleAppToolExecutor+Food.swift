@@ -1,18 +1,25 @@
 import Foundation
 import SpindleClew
 import SpindleDomain
+import SpindlePersistence
 
 /// Reading, logging, cooking and correcting food for Clew.
 extension SpindleAppToolExecutor {
+    private static let foodUndoKind = "undo_food_change"
+
     func executeFoodTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
         do {
             switch call.name {
             case "get_food": return try await findFood(call)
             case "get_food_log": return try readFoodLog(call)
-            case "log_food": return try await logFood(call)
-            case "cook_dish": return try await cookDish(call)
-            case "change_food_entry": return try await changeFoodEntry(call)
+            case "log_food", "cook_dish", "change_food_entry": break
             default: return nil
+            }
+            guard !health.isFoodLogUnreadable else { throw FoodLogError.unavailable }
+            return switch call.name {
+            case "log_food": try await logFood(call)
+            case "cook_dish": try await cookDish(call)
+            default: try await changeFoodEntry(call)
             }
         } catch let problem as ClewFood.Problem {
             return errorOutcome(tool: call.name, message: problem.message)
@@ -38,19 +45,7 @@ extension SpindleAppToolExecutor {
             call.arguments["eaten_at"]?.stringValue, now: health.now(), calendar: health.calendar
         )
         let items = try await foodItems(call.arguments["items"], eatenAt: time)
-        let undo = FoodLogUndo(
-            remove: items.map(\.entry.id),
-            restore: [],
-            forget: items.map(\.food.id).filter { id in !health.foods.contains { $0.id == id } }
-        )
-        do {
-            for item in items {
-                try await health.log(item.entry, of: item.food)
-            }
-        } catch {
-            try await health.undo(undo)
-            throw error
-        }
+        let change = try await health.log(items.map(\.entry), of: items.map(\.food))
         let names = items.map(\.food.name).joined(separator: ", ")
         let energy = FoodTotals(items.map(\.entry)).energyKcal.kcal
         let output: [String: BYOKJSONValue] = [
@@ -59,7 +54,7 @@ extension SpindleAppToolExecutor {
             "day_energy_kcal": .number(FoodTotals(health.foodEntries(on: time)).energyKcal.rounded()),
         ]
         return foodChanged(
-            call, title: "Logged food", detail: "\(names), \(energy)", undo: undo, output: output
+            call, title: "Logged food", detail: "\(names), \(energy)", undo: change, output: output
         )
     }
 
@@ -67,7 +62,7 @@ extension SpindleAppToolExecutor {
         _ call: BYOKToolCall,
         title: String,
         detail: String,
-        undo: FoodLogUndo,
+        undo: FoodLogChange,
         output: [String: BYOKJSONValue]
     ) -> BYOKToolExecutionOutcome {
         onDataChanged()
@@ -78,16 +73,16 @@ extension SpindleAppToolExecutor {
                 title: title,
                 detail: detail,
                 isMutation: true,
-                undoPayload: encodeUndoPayload(prefix: FoodLogUndo.kind, value: undo)
+                undoPayload: encodeUndoPayload(prefix: Self.foodUndoKind, value: undo)
             )
         )
     }
 
     func undoFood(kind: String, payload: String) async -> Bool? {
-        guard kind == FoodLogUndo.kind else { return nil }
-        guard let undo: FoodLogUndo = decodeUndoPayload(base64: payload) else { return false }
+        guard kind == Self.foodUndoKind else { return nil }
+        guard let change: FoodLogChange = decodeUndoPayload(base64: payload) else { return false }
         do {
-            try await health.undo(undo)
+            guard try await health.undo(change) else { return false }
             onDataChanged()
             return true
         } catch {

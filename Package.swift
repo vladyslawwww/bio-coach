@@ -27,6 +27,19 @@ let strictConcurrencySettings: [SwiftSetting] = [
             swiftSettings: strictConcurrencySettings
         ),
 
+        .target(
+            name: "SpindleFoodLogging",
+            dependencies: ["SpindleDomain", "SpindleSync", "SpindleVision"],
+            path: "Apps/SpindleIOS/Sources/FoodLogging",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "SpindleFoodLoggingTests",
+            dependencies: ["SpindleDomain", "SpindleFoodLogging", "SpindleSync", "SpindleVision"],
+            path: "Apps/SpindleIOS/Tests/FoodLogging",
+            swiftSettings: strictConcurrencySettings
+        ),
+
         // MARK: - Voice Input (Apple Speech + downloadable TinyASR packs)
 
         // Built from pinned source by scripts/build-tinyasr.sh.

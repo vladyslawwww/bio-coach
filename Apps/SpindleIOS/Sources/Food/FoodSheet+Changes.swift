@@ -1,28 +1,23 @@
 import Foundation
 import SpindleDomain
+import SpindlePersistence
 
 /// Adding, correcting, deleting and undoing.
 extension FoodSheet {
-    /// Now on today, and the same time of day on a day filled in later.
-    private var loggingTime: Date {
-        let now = health.now()
-        let time = health.calendar.dateComponents([.hour, .minute, .second], from: now)
-        return health.calendar.isDate(day, inSameDayAs: now) ? now
-            : health.calendar.date(
-                bySettingHour: time.hour ?? 12, minute: time.minute ?? 0, second: time.second ?? 0, of: day
-            ) ?? day
-    }
-
     func add(_ food: Food, amount: Double, margin: Double?, purpose: FoodPurpose) async throws {
-        let entry = try FoodEntry(food: food, amount: amount, loggedAt: loggingTime, estimateMargin: margin)
+        let entry = try FoodEntry(
+            food: food,
+            amount: amount,
+            loggedAt: health.calendar.foodTime(on: day, now: health.now()),
+            estimateMargin: margin
+        )
         switch purpose {
         case .ingredient:
             health.dishIngredients.append(entry)
             path = [.dish]
         case .log:
-            try await health.log(entry, of: food)
+            notice = try await .added(entry, health.log([entry], of: [food]))
             path = []
-            notice = .added(entry)
         }
         finder.query = ""
         finder.clear()
@@ -36,14 +31,13 @@ extension FoodSheet {
         if purpose == .ingredient {
             health.dishIngredients = health.dishIngredients.map { $0.id == new.id ? new : $0 }
         } else {
-            try await health.log(new)
-            notice = .corrected(from: old, to: new)
+            notice = try await .corrected(new, health.log([new]))
         }
-        path.removeLast()
+        close(.correct(old, purpose))
     }
 
     func remove(_ entry: FoodEntry, purpose: FoodPurpose) {
-        path.removeLast()
+        close(.correct(entry, purpose))
         if purpose == .ingredient {
             health.dishIngredients.removeAll { $0.id == entry.id }
         } else {
@@ -52,22 +46,37 @@ extension FoodSheet {
     }
 
     func delete(_ entry: FoodEntry) {
-        run {
-            try await health.deleteFoodEntry(id: entry.id)
-            notice = .deleted(entry)
+        run { notice = try await .deleted(entry, health.deleteFoodEntry(id: entry.id)) }
+    }
+
+    /// Saves a food from the editor and goes on to its amount.
+    func save(_ food: Food, from editor: FoodRoute, purpose: FoodPurpose) async throws {
+        try await health.save(food)
+        finder.clear()
+        finder.query = ""
+        close(editor) {
+            // The amount screen that led here still shows the old numbers.
+            if case .amount = path.last {
+                path.removeLast()
+            }
+            path.append(.amount(food, purpose))
         }
     }
 
-    func undo(_ undone: FoodNotice) {
-        run {
-            switch undone {
-            case let .added(entry): try await health.deleteFoodEntry(id: entry.id)
-            case let .corrected(old, _): try await health.log(old)
-            case let .deleted(entry): try await health.log(entry)
-            case .failed: break
-            }
-            notice = nil
-        }
+    func deleteFood(_ food: Food, purpose: FoodPurpose) {
+        path = purpose == .ingredient ? [.dish] : []
+        run { notice = try await .deleted(food, health.deleteFood(id: food.id)) }
+    }
+
+    func undo(_ change: FoodLogChange) {
+        run { notice = try await health.undo(change) ? nil : .changedSince }
+    }
+
+    /// Leaves a screen, unless a second tap or the back button already did.
+    private func close(_ route: FoodRoute, then next: () -> Void = {}) {
+        guard path.last == route else { return }
+        path.removeLast()
+        next()
     }
 
     private func run(_ change: @escaping @MainActor () async throws -> Void) {

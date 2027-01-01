@@ -41,7 +41,7 @@ func entriesKeepTheirNumbers() async throws {
         let original = try food("Skyr")
         let entry = try FoodEntry(food: original, amount: 150, loggedAt: noon)
         try await repository.save(original)
-        try await repository.save(entry)
+        try await repository.log([entry])
         let edited = try food(id: original.id, "Skyr", kcal: 90)
         try await repository.save(edited)
         #expect(try await repository.foods() == [edited])
@@ -65,7 +65,7 @@ func concurrentWriters() async throws {
                 group.addTask {
                     let writer = FoodRepository(modelContainer: container)
                     try await writer.save(food("Food \(index)"))
-                    try await writer.save(FoodEntry(food: item, amount: 10, loggedAt: noon))
+                    try await writer.log([FoodEntry(food: item, amount: 10, loggedAt: noon)])
                 }
             }
             try await group.waitForAll()
@@ -84,8 +84,8 @@ func entryChangesDate() async throws {
         let newYear = Date(timeIntervalSince1970: 1_798_761_600)
         let entry = try FoodEntry(food: item, amount: 50, loggedAt: newYear.addingTimeInterval(-1))
         let moved = try FoodEntry(id: entry.id, food: item, amount: 80, loggedAt: newYear)
-        try await repository.save(entry)
-        try await repository.save(moved)
+        try await repository.log([entry])
+        try await repository.log([moved])
         let both = DateInterval(start: newYear.addingTimeInterval(-86400), duration: 2 * 86400)
         #expect(try await open(store).entries(in: both) == [moved])
         try await repository.deleteEntry(id: entry.id)
@@ -100,7 +100,7 @@ func failedSave() async throws {
         let owner = try food("Bread", barcodes: ["111"])
         let entry = try FoodEntry(food: owner, amount: 50, loggedAt: noon)
         try await repository.save(owner)
-        try await repository.save(entry)
+        try await repository.log([entry])
         await repository.setSaveOperation { _ in throw DiskFull() }
         let moved = try FoodEntry(
             id: entry.id,
@@ -108,7 +108,7 @@ func failedSave() async throws {
             amount: 80,
             loggedAt: noon.addingTimeInterval(60)
         )
-        await #expect(throws: DiskFull.self) { try await repository.save(moved) }
+        await #expect(throws: DiskFull.self) { try await repository.log([moved]) }
         await #expect(throws: DiskFull.self) { try await repository.save(food("Thief", barcodes: ["111"])) }
         await #expect(throws: DiskFull.self) { try await repository.deleteEntry(id: entry.id) }
         await #expect(throws: DiskFull.self) { try await repository.deleteFood(id: owner.id) }
@@ -133,7 +133,7 @@ func longHistory() async throws {
     try context.save()
     let repository = FoodRepository(modelContainer: container)
     let entry = try FoodEntry(food: food("Bread"), amount: 10, loggedAt: noon)
-    try await repository.save(entry)
+    try await repository.log([entry])
     #expect(try await repository.entries(in: DateInterval(start: noon, duration: 86400)) == [entry])
 }
 
@@ -144,8 +144,8 @@ func entryCorrection() async throws {
     let entry = try FoodEntry(food: item, amount: 50, loggedAt: noon)
     let corrected = try FoodEntry(id: entry.id, food: item, amount: 80, loggedAt: noon)
     let day = DateInterval(start: noon, duration: 60)
-    try await repository.save(entry)
-    try await repository.save(corrected)
+    try await repository.log([entry])
+    try await repository.log([corrected])
     #expect(try await repository.entries(in: day) == [corrected])
     try await repository.deleteEntry(id: corrected.id)
     try await repository.deleteEntry(id: corrected.id)
@@ -158,7 +158,7 @@ func entriesForOneDay() async throws {
     let item = try food("Bread")
     for offset in [-1.0, 3600, 0, 86400] {
         let entry = try FoodEntry(food: item, amount: 10, loggedAt: noon.addingTimeInterval(offset))
-        try await repository.save(entry)
+        try await repository.log([entry])
     }
     let day = DateInterval(start: noon, duration: 86400)
     #expect(try await repository.entries(in: day).map(\.loggedAt) == [noon, noon.addingTimeInterval(3600)])

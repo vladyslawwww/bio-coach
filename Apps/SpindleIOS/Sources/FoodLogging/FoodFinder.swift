@@ -17,7 +17,14 @@ final class FoodFinder {
         case failed(barcode: String, message: String)
     }
 
-    var query = ""
+    var query = "" {
+        didSet {
+            if isSearching {
+                stopLookingUp()
+            }
+        }
+    }
+
     private(set) var scan = Scan.idle
     private(set) var reference: ReferenceFoods?
     private let client: OpenFoodFactsClient
@@ -55,6 +62,13 @@ final class FoodFinder {
         scan = .idle
     }
 
+    /// The user went on to something else, so a late answer must not open a screen.
+    func stopLookingUp() {
+        if case .lookingUp = scan {
+            scan = .idle
+        }
+    }
+
     /// The food to log, or `nil` after setting `scan` to what the user can do instead.
     func food(for code: ScannedBarcode, saved: Food?) async -> Food? {
         if let saved {
@@ -65,6 +79,8 @@ final class FoodFinder {
             scan = .storeCode
             return nil
         }
+        // The camera keeps seeing the code while it is looked up.
+        guard scan != .lookingUp(code.digits) else { return nil }
         return await lookUp(code.digits)
     }
 

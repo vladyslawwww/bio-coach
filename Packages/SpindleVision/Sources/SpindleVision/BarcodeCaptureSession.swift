@@ -2,9 +2,13 @@
     import AVFoundation
     public import QuartzCore
 
-    public enum BarcodeCaptureError: Error, Equatable {
-        case cameraDenied
-        case cameraUnavailable
+    /// What the camera is doing. Interruptions end by themselves.
+    public enum BarcodeCaptureState: Equatable, Sendable {
+        case running
+        /// Another app or a call has the camera.
+        case interrupted
+        case denied
+        case unavailable
     }
 
     /// Live camera that reads product barcodes. Frames stay in memory and are never saved.
@@ -20,6 +24,10 @@
         private let runner = CaptureRunner()
         private var rotation: AVCaptureDevice.RotationCoordinator?
         private var rotationObservation: NSKeyValueObservation?
+        private var observers: [any NSObjectProtocol] = []
+        private var onState: (@MainActor (BarcodeCaptureState) -> Void)?
+        /// Changes on every start and stop, so a start that waited for permission knows it is out of date.
+        private var currentStart = UUID()
 
         public init() {
             videoLayer.videoGravity = .resizeAspectFill
@@ -27,24 +35,64 @@
 
         /// Asks for camera access if needed, then calls `onBarcodes` for every frame that shows a product
         /// code.
-        public func start(onBarcodes: @escaping @MainActor ([ScannedBarcode]) -> Void) async throws {
-            guard await AVCaptureDevice.requestAccess(for: .video) else {
-                throw BarcodeCaptureError.cameraDenied
-            }
-            // The user may have left while the permission prompt was up.
-            try Task.checkCancellation()
+        public func start(
+            onState: @escaping @MainActor (BarcodeCaptureState) -> Void,
+            onBarcodes: @escaping @MainActor ([ScannedBarcode]) -> Void
+        ) async {
+            stop()
+            let thisStart = currentStart
+            let isAllowed = await AVCaptureDevice.requestAccess(for: .video)
+            guard thisStart == currentStart, !Task.isCancelled else { return }
+            guard isAllowed else { return onState(.denied) }
+            guard let device = runner.configure(reader: reader) else { return onState(.unavailable) }
+            self.onState = onState
             reader.onBarcodes = onBarcodes
-            let device = try runner.configure(reader: reader)
             videoLayer.session = runner.session
             followRotation(of: device)
-            runner.start()
+            observe()
+            startRunning()
         }
 
         public func stop() {
+            currentStart = UUID()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            onState = nil
             reader.onBarcodes = nil
             rotationObservation = nil
             rotation = nil
             runner.stop()
+        }
+
+        private func startRunning() {
+            let thisStart = currentStart
+            runner.start { [weak self] isRunning in
+                guard let self, thisStart == currentStart else { return }
+                onState?(isRunning ? .running : .unavailable)
+            }
+        }
+
+        private func observe() {
+            on(AVCaptureSession.didStartRunningNotification) { $0.onState?(.running) }
+            on(AVCaptureSession.interruptionEndedNotification) { $0.onState?(.running) }
+            on(AVCaptureSession.wasInterruptedNotification) { $0.onState?(.interrupted) }
+            // A media services reset stops the session for good unless it is started again.
+            on(AVCaptureSession.runtimeErrorNotification) { $0.startRunning() }
+        }
+
+        private func on(
+            _ name: Notification.Name,
+            then act: @escaping @MainActor (BarcodeCaptureSession) -> Void
+        ) {
+            observers.append(NotificationCenter.default.addObserver(
+                forName: name, object: runner.session, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    if let self {
+                        act(self)
+                    }
+                }
+            })
         }
 
         private func followRotation(of device: AVCaptureDevice) {
@@ -76,18 +124,21 @@
         private var device: AVCaptureDevice?
 
         @MainActor
-        func configure(reader: BarcodeMetadataReader) throws -> AVCaptureDevice {
+        func configure(reader: BarcodeMetadataReader) -> AVCaptureDevice? {
             if let device {
                 return device
             }
-            guard let camera = Self.bestCamera() else { throw BarcodeCaptureError.cameraUnavailable }
-            let input = try AVCaptureDeviceInput(device: camera)
+            guard let camera = Self.bestCamera() else { return nil }
+            let input: AVCaptureDeviceInput
+            do {
+                input = try AVCaptureDeviceInput(device: camera)
+            } catch {
+                return nil
+            }
             let output = AVCaptureMetadataOutput()
             session.beginConfiguration()
             defer { session.commitConfiguration() }
-            guard session.canAddInput(input), session.canAddOutput(output) else {
-                throw BarcodeCaptureError.cameraUnavailable
-            }
+            guard session.canAddInput(input), session.canAddOutput(output) else { return nil }
             session.addInput(input)
             session.addOutput(output)
             output.setMetadataObjectsDelegate(reader, queue: .main)
@@ -98,11 +149,14 @@
             return camera
         }
 
-        func start() {
+        func start(whenDone: @escaping @MainActor @Sendable (_ isRunning: Bool) -> Void) {
             queue.async { [self] in
                 if !session.isRunning {
                     session.startRunning()
                 }
+                // An interrupted session starts by itself later and reports that separately.
+                let isRunning = session.isRunning || session.isInterrupted
+                Task { @MainActor in whenDone(isRunning) }
             }
         }
 

@@ -4,7 +4,8 @@ public struct BarcodeGate: Sendable {
     /// How long a code must be out of view before it counts as shown again.
     public static let absence: Duration = .seconds(1)
 
-    private var lastSeen: [ScannedBarcode: ContinuousClock.Instant] = [:]
+    /// By digits, because one product can carry its number in two symbologies.
+    private var lastSeen: [String: ContinuousClock.Instant] = [:]
 
     public init() {}
 
@@ -15,7 +16,7 @@ public struct BarcodeGate: Sendable {
     ) -> [ScannedBarcode] {
         lastSeen = lastSeen.filter { now - $0.value < Self.absence }
         var fresh: [ScannedBarcode] = []
-        for code in codes where lastSeen.updateValue(now, forKey: code) == nil {
+        for code in codes where lastSeen.updateValue(now, forKey: code.digits) == nil {
             fresh.append(code)
         }
         return fresh

@@ -10,6 +10,7 @@ struct WatchRootView: View {
 
     let model: WatchLoggerModel
     @Bindable var store: WatchDayStore
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var page = Page.next
     @State private var showsTraining = false
     @State private var openedLink: SpindleLink?
@@ -17,12 +18,17 @@ struct WatchRootView: View {
     var body: some View {
         NavigationStack {
             TimelineView(.everyMinute) { context in
+                let sky = SpindleSky(at: context.date, calendar: .current, look: .dark)
                 pages(at: context.date)
+                    .environment(\.spindleSky, contrast == .increased ? nil : sky)
+                    .containerBackground(
+                        contrast == .increased ? SpindleColor.ground : sky.base.color,
+                        for: .navigation
+                    )
             }
             .navigationDestination(isPresented: $showsTraining) {
                 WatchTrainingView(model: model)
             }
-            .containerBackground(SpindleColor.ground, for: .navigation)
         }
         .foregroundStyle(SpindleColor.ink)
         .tint(SpindleColor.ink)
@@ -61,7 +67,9 @@ struct WatchRootView: View {
                         guard let day else { return }
                         perform(.finishStep(id: step.id, dayID: day.dayID))
                     },
-                    startTraining: { startTraining(isShort: false) }
+                    startTraining: { startTraining(isShort: false) },
+                    logBottle: { perform(.logBottle) },
+                    isInFront: page == .next && !showsTraining
                 )
                 .tag(Page.next)
                 GoalsPage(day: day).tag(Page.goals)
@@ -106,6 +114,7 @@ struct WatchPrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .foregroundStyle(SpindleColor.ground)
+            .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(SpindleColor.ink, in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : isEnabled ? 1 : 0.5)

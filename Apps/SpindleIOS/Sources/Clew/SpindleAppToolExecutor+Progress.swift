@@ -53,7 +53,7 @@ extension SpindleAppToolExecutor {
         case "get_competition_result": await readCompetitionResult(call.arguments)
         case "get_progress": await readProgress()
         case "set_goals": await writeGoals(call)
-        default: nil
+        default: await executeSuggestionTool(call)
         }
     }
 
@@ -96,6 +96,7 @@ extension SpindleAppToolExecutor {
         case "undo_routine": await undoRoutineChange(value)
         case "restore_competition": undoCompetitionResult(value)
         case "restore_goals": await undoGoals(value)
+        case "undo_suggestion": await undoSuggestion(value)
         default: nil
         }
     }

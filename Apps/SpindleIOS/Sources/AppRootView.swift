@@ -23,6 +23,7 @@ struct AppRootView: View {
     @State var waitingLink: SpindleLink?
     @State var chatDrafts = ClewChatDrafts()
     @State var goals: GoalStore
+    @State var suggestions: SuggestionStore
     @State var health: HealthStore
     @State var wellness: WellnessRoutineStore
     @State var dailyRoutine: DailyRoutineStore
@@ -73,9 +74,14 @@ struct AppRootView: View {
             ? DailyRoutineStore()
             : DailyRoutineStore(repository: DailyRoutineRepository(file: nil))
         _dailyRoutine = State(initialValue: routine)
-        _goals = State(initialValue: GoalStore(
-            repository: scenario == nil ? .local : BodyGoalRepository(),
+        let goals = GoalStore(
+            repository: scenario == nil ? .local : BodyGoalRepository(), routine: routine, health: health
+        )
+        _goals = State(initialValue: goals)
+        _suggestions = State(initialValue: SuggestionStore(
+            repository: scenario == nil ? .local : SuggestionRepository(),
             routine: routine,
+            goals: goals,
             health: health
         ))
         let resolvedTraining = TrainingSessionStore(scenario: scenario)
@@ -103,6 +109,7 @@ struct AppRootView: View {
             wellness: wellness,
             measurements: measurements,
             goals: goals,
+            suggestions: suggestions,
             dailyRoutine: dailyRoutine,
             planRepository: planRepository,
             memoryRepository: scenario == nil

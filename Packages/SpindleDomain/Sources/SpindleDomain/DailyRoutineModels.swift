@@ -80,6 +80,11 @@ public enum RoutineItemKind: String, CaseIterable, Codable, Identifiable, Sendab
     public var defaultCadenceDays: Int {
         self == .bodyMeasurements ? 14 : 1
     }
+
+    /// The day starts short. These are suggested once a goal needs them or the logs show them.
+    var startsOnList: Bool {
+        self != .bodyMeasurements && self != .caffeineLog
+    }
 }
 
 /// Single configurable routine action with time-of-day slot and repeat cadence.
@@ -97,7 +102,7 @@ public struct RoutineItem: Identifiable, Codable, Equatable, Sendable {
         title = kind.defaultTitle
         slot = kind.defaultSlot
         cadenceDays = kind.defaultCadenceDays
-        isEnabled = true
+        isEnabled = kind.startsOnList
     }
 
     public init(

@@ -11,6 +11,7 @@ struct SpindleHomeView: View {
     let retry: (() -> Void)?
     let toDo: SpindleToDoActions
     let navigator: SpindleNavigator
+    let suggestions: SuggestionStore
     /// False while a sheet or another screen covers the day.
     let isInFront: Bool
     @Binding var showsList: Bool
@@ -30,7 +31,18 @@ struct SpindleHomeView: View {
                         .accessibilityIdentifier(AccessibilityID.dayStatusBanner)
                 }
                 summary
-                VStack(spacing: 0) { ForEach(day.bands) { row($0) } }
+                VStack(spacing: 0) {
+                    ForEach(day.bands) { band in
+                        SpindleBandRow(band: band) { navigator.open(.strand(band.pillar)) }
+                    }
+                }
+                if let offer = suggestions.offer {
+                    SpindleSurfaceCard {
+                        SuggestionRow(suggestion: offer) {
+                            SuggestionAnswers(suggestion: offer, store: suggestions)
+                        }
+                    }
+                }
                 listToggle
                 if showsList {
                     SpindleToDoList(routine: routine, actions: toDo, navigator: navigator)
@@ -54,49 +66,11 @@ struct SpindleHomeView: View {
         }
     }
 
-    // MARK: - One labelled thread per pillar
-
-    private func row(_ band: SpindleBand) -> some View {
-        Button { navigator.open(.strand(band.pillar)) } label: {
-            let layout = typeSize >= .xxLarge
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-            VStack(alignment: .leading, spacing: 8) {
-                layout {
-                    Text(band.pillar.title).font(.body.weight(.semibold)).foregroundStyle(SpindlePalette.ink)
-                    if typeSize < .xxLarge {
-                        Spacer(minLength: SpindleSpacing.sm)
-                    }
-                    Text(band.reading, number: SpindlePillar(kind: band.pillar).color).font(.subheadline)
-                        .foregroundStyle(SpindlePalette.inkMuted)
-                }
-                SpindleThreadShape(progress: band.progress ?? 0)
-                    .fill(SpindlePillar(kind: band.pillar).color)
-                    .opacity(band.progress == nil ? 0.45 : 1)
-                    .frame(height: 10)
-            }
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(band.pillar.title)
-        .accessibilityValue(spoken(band))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier(AccessibilityID.dayThread)
-    }
-
     private var listToggle: some View {
         SpindleDisclosureRow(
             title: day.listTitle(open: routine.items.count(where: \.status.isDueNow)), isOpen: $showsList
         )
         .accessibilityIdentifier(AccessibilityID.dayListToggle)
-    }
-
-    private func spoken(_ band: SpindleBand) -> String {
-        guard let progress = band.progress else { return band.reading }
-        let state = band.isWound ? "Done" : "\(Int((progress * 100).rounded())) percent"
-        return "\(band.reading). \(state)"
     }
 
     // MARK: - The sentence and the next step

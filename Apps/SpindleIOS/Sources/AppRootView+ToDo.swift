@@ -55,10 +55,6 @@ extension AppRootView {
     }
 
     private func takeSupplements(_ slots: Set<SupplementTimingSlot>) {
-        guard wellness.snapshot.supplements.contains(where: { slots.contains($0.timingSlot) }) else {
-            sheet = .supplements
-            return
-        }
         Task {
             _ = await wellness.logDueSupplements(in: slots, at: health.now(), calendar: health.calendar)
             notice = wellness.status

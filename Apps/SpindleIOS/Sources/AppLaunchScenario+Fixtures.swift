@@ -5,7 +5,8 @@ import SpindleVision
 extension AppLaunchScenario {
     /// A slow loss over eight weeks, with the last weigh-in yesterday.
     var initialMeasurements: MeasurementCheckInSnapshot {
-        guard self == .todayPopulated else { return MeasurementCheckInSnapshot() }
+        guard self == .todayPopulated || self == .todaySuggestions
+        else { return MeasurementCheckInSnapshot() }
         let weights = [84.1, 84.0, 83.9, 83.6, 83.3, 83.1, 82.8, 82.4].enumerated()
         var readings = weights
             .map { index, value in (BodyMeasurementKind.weight, value, 7 * (7 - index) + 1) }
@@ -20,6 +21,21 @@ extension AppLaunchScenario {
             })
         } catch {
             return MeasurementCheckInSnapshot()
+        }
+    }
+
+    /// Four weeks of check-ins on most days, with fewer steps than the goal.
+    static var habitSnapshots: [DailyHealthSnapshot] {
+        (1 ... 28).filter { $0 % 7 != 0 }.map { daysAgo in
+            let day = fixtureDayStart.addingTimeInterval(-Double(daysAgo) * 86400)
+            return DailyHealthSnapshot(
+                id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: fixtureCalendar),
+                day: day,
+                steps: 4200 + daysAgo % 5 * 200,
+                activeEnergyKcal: 300,
+                sleep: SleepRecord(durationHours: 7.2, bedtimeHour24: 23),
+                mood: MoodCheckIn(moodScore: 4, energyScore: 3, stressScore: 2)
+            )
         }
     }
 

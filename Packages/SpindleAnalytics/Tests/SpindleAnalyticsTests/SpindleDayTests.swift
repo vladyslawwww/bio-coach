@@ -153,6 +153,7 @@ struct SpindleDayTests {
         func last(_ hours: Double) -> String? {
             shortNight(usual + [snapshot(0, sleep: hours)])
         }
+        #expect(last(0) == nil)
         #expect(last(6.5) == "You slept 6 h 30 min, 1 h under your usual.")
         #expect(last(6.75) == "You slept 6 h 45 min, 45 min under your usual.")
         #expect(last(7) == nil)

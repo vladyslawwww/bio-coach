@@ -40,6 +40,10 @@
         "spindle.goals.stepper",
         "spindle.goals.save",
         "spindle.goals.undo",
+        "spindle.suggestions.try",
+        "spindle.suggestions.refuse",
+        "spindle.suggestions.undo",
+        "spindle.suggestions.undoAll",
         "spindle.pastDays.previousMonth",
         "spindle.pastDays.nextMonth",
         "spindle.everything.list",
@@ -75,6 +79,10 @@
         "spindle.goals.stepper",
         "spindle.goals.save",
         "spindle.goals.undo",
+        "spindle.suggestions.try",
+        "spindle.suggestions.refuse",
+        "spindle.suggestions.undo",
+        "spindle.suggestions.undoAll",
         "spindle.pastDays.previousMonth",
         "spindle.pastDays.nextMonth",
         "spindle.everything.list",
@@ -194,6 +202,53 @@
             "spindle.goals.measure",
             "spindle.goals.stepper",
             "spindle.goals.undo"
+          ]
+        },
+        {
+          "id": "suggestionsDay",
+          "scenario": "todaySuggestions",
+          "expectation": "The day with one offer under the pillars, the numbers behind it, and two answers.",
+          "expectedVisible": [
+            "spindle.day.headline",
+            "spindle.day.listToggle",
+            "spindle.day.everything",
+            "spindle.suggestions.try",
+            "spindle.suggestions.refuse"
+          ]
+        },
+        {
+          "id": "suggestionsTried",
+          "expectation": "The same card says what changed, with a way back.",
+          "expectedVisible": [
+            "spindle.day.headline",
+            "spindle.day.listToggle",
+            "spindle.day.everything",
+            "spindle.suggestions.undo"
+          ]
+        },
+        {
+          "id": "suggestionsAnswered",
+          "expectation": "The same day without an offer.",
+          "expectedVisible": [
+            "spindle.day.headline",
+            "spindle.day.listToggle",
+            "spindle.day.everything"
+          ]
+        },
+        {
+          "id": "suggestions",
+          "expectation": "What could fit better, each with its numbers.",
+          "expectedVisible": [
+            "spindle.suggestions.try",
+            "spindle.suggestions.refuse"
+          ]
+        },
+        {
+          "id": "suggestionsInUse",
+          "expectation": "What is in use, each with Undo, and one button for all of it.",
+          "expectedVisible": [
+            "spindle.suggestions.undo",
+            "spindle.suggestions.undoAll"
           ]
         },
         {
@@ -572,6 +627,93 @@
           "from": "goalsSaved",
           "to": "goals",
           "action": "tap:spindle.goals.stepper"
+        },
+        {
+          "id": "day-suggestionsDay-try",
+          "from": "suggestionsDay",
+          "to": "suggestionsTried",
+          "action": "tap:spindle.suggestions.try"
+        },
+        {
+          "id": "day-suggestionsDay-refuse",
+          "from": "suggestionsDay",
+          "to": "suggestionsAnswered",
+          "action": "tap:spindle.suggestions.refuse"
+        },
+        {
+          "id": "day-suggestionsDay-listToggle",
+          "from": "suggestionsDay",
+          "to": "list",
+          "action": "tap:spindle.day.listToggle"
+        },
+        {
+          "id": "day-suggestionsDay-everything",
+          "from": "suggestionsDay",
+          "to": "everything",
+          "action": "tap:spindle.day.everything"
+        },
+        {
+          "id": "day-suggestionsTried-undo",
+          "from": "suggestionsTried",
+          "to": "suggestionsAnswered",
+          "action": "tap:spindle.suggestions.undo",
+          "isReverseState": true
+        },
+        {
+          "id": "day-suggestionsTried-listToggle",
+          "from": "suggestionsTried",
+          "to": "list",
+          "action": "tap:spindle.day.listToggle"
+        },
+        {
+          "id": "day-suggestionsTried-everything",
+          "from": "suggestionsTried",
+          "to": "everything",
+          "action": "tap:spindle.day.everything"
+        },
+        {
+          "id": "day-suggestionsAnswered-listToggle",
+          "from": "suggestionsAnswered",
+          "to": "list",
+          "action": "tap:spindle.day.listToggle"
+        },
+        {
+          "id": "day-suggestionsAnswered-everything",
+          "from": "suggestionsAnswered",
+          "to": "everything",
+          "action": "tap:spindle.day.everything"
+        },
+        {
+          "id": "day-everything-to-suggestions",
+          "from": "everything",
+          "to": "suggestions",
+          "action": "choose:Suggestions in Everything"
+        },
+        {
+          "id": "day-suggestions-try",
+          "from": "suggestions",
+          "to": "suggestionsInUse",
+          "action": "tap:spindle.suggestions.try"
+        },
+        {
+          "id": "day-suggestions-refuse",
+          "from": "suggestions",
+          "to": "suggestions",
+          "action": "tap:spindle.suggestions.refuse"
+        },
+        {
+          "id": "day-suggestions-undo",
+          "from": "suggestionsInUse",
+          "to": "suggestions",
+          "action": "tap:spindle.suggestions.undo",
+          "isReverseState": true
+        },
+        {
+          "id": "day-suggestions-undoAll",
+          "from": "suggestionsInUse",
+          "to": "suggestions",
+          "action": "tap:spindle.suggestions.undoAll",
+          "isReverseState": true
         }
       ]
     },

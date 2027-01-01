@@ -18,6 +18,8 @@ final class DailyRoutineStore {
 
     var archive: DailyRoutineArchive = .empty
     var status: String?
+    /// False until the saved list was read once, so the standard one is never taken for it.
+    private(set) var hasLoaded = false
     var pendingUndo: PendingUndo?
     let repository: any DailyRoutineRepositoryProtocol
 
@@ -32,6 +34,7 @@ final class DailyRoutineStore {
     func refresh() async {
         do {
             archive = try await repository.loadArchive()
+            hasLoaded = true
         } catch {
             status = "Could not load routine settings."
         }

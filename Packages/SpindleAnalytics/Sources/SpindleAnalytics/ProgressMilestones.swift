@@ -7,12 +7,14 @@ public struct ProgressMilestones: Equatable, Sendable {
         public let title: String
         public let count: Int
         fileprivate let periods: [Int: Int]
+        /// Days, or weeks, with at least one paused day.
+        fileprivate let paused: Set<Int>
 
         public let weekly: Bool
 
         public func streak(workoutDaysPerWeek: Int? = nil) -> Streak {
             let target = id == "training" ? max(1, min(7, workoutDaysPerWeek ?? 1)) : 1
-            return Streak(periods: periods, target: target)
+            return Streak(periods: periods, paused: paused, target: target)
         }
 
         fileprivate init(
@@ -29,15 +31,20 @@ public struct ProgressMilestones: Equatable, Sendable {
             let unit: Calendar.Component = weekly ? .weekOfYear : .day
             let today = input.referenceDate
             let anchor = calendar.dateInterval(of: unit, for: today)?.start ?? calendar.startOfDay(for: today)
-            var totals: [Int: Int] = [:]
-            for day in days {
-                guard
-                    let start = calendar.dateInterval(of: unit, for: day)?.start,
-                    let distance = calendar.dateComponents([.day], from: start, to: anchor).day
-                else { continue }
-                totals[weekly ? distance / 7 : distance, default: 0] += 1
+            let daysPerPeriod = weekly ? 7 : 1
+            func period(of day: Date) -> Int? {
+                guard let start = calendar.dateInterval(of: unit, for: day)?.start else { return nil }
+                return calendar.dateComponents([.day], from: start, to: anchor).day.map { $0 / daysPerPeriod }
             }
-            periods = totals
+            periods = days.compactMap(period).reduce(into: [:]) { $0[$1, default: 0] += 1 }
+            let pauses = input.wellnessSnapshot.routinePauses ?? []
+            paused = pauses.reduce(into: []) { offsets, pause in
+                guard
+                    let newest = period(of: min(pause.lastDay, today)),
+                    let oldest = period(of: pause.firstDay), newest <= oldest
+                else { return }
+                offsets.formUnion(newest ... oldest)
+            }
         }
 
         public var earned: [Int] {
@@ -105,16 +112,19 @@ public extension ProgressMilestones {
         public let recent: [Bool]
         public let target: Int
 
-        fileprivate init(periods: [Int: Int], target: Int) {
+        fileprivate init(periods: [Int: Int], paused: Set<Int>, target: Int) {
             self.target = target
             let hits = periods.filter { $0.value >= target }.keys.sorted(by: >)
             recent = (0 ... 6).reversed().map { periods[$0, default: 0] >= target }
+            func missed(between newer: Int, and older: Int) -> Int {
+                older - newer - 1 - paused.count { $0 > newer && $0 < older }
+            }
             var run = 0
             var longest = 0
             var previous: Int?
             for offset in hits {
                 // A single gap preserves the run without adding unearned credit.
-                if let previous, previous - offset > 2 {
+                if let previous, missed(between: offset, and: previous) > 1 {
                     run = 0
                 }
                 run += 1
@@ -122,8 +132,9 @@ public extension ProgressMilestones {
                 previous = offset
             }
             best = longest
-            current = (previous ?? 3) <= 2 ? run : 0
-            isProtected = previous == 2
+            let missedSince = previous.map { missed(between: 0, and: $0) } ?? 0
+            current = missedSince <= 1 ? run : 0
+            isProtected = missedSince == 1
         }
     }
 }

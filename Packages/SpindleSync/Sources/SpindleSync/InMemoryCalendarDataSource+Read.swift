@@ -53,12 +53,6 @@ public extension InMemoryCalendarDataSource {
         }
         guard status == .authorized else { throw CalendarSyncError.permissionDenied }
         let expectedTag = "\(PlannedActivityBlock.spindleOwnershipPrefix)\(planID.uuidString)"
-        if
-            let deleted = explicitlyDeletedEvents[eventId],
-            deleted.calendarId == calendarId, deleted.planID == planID
-        {
-            return .explicitlyDeleted
-        }
         if let stored = ownedEvents[eventId] {
             guard stored.notes == expectedTag else { return .indeterminate }
             return located(stored)
@@ -73,7 +67,7 @@ public extension InMemoryCalendarDataSource {
             return located(match)
         }
         guard calendars.contains(where: { $0.id == calendarId }) else { return .calendarUnavailable }
-        return .notFoundOnAccessibleCalendar
+        return .deleted
     }
 
     private func located(_ event: StoredEvent) -> CalendarLinkedEventLookup {

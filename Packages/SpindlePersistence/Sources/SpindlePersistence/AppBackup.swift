@@ -4,7 +4,16 @@ import SQLite3
 /// Everything Spindle keeps on this device, in one file. API keys stay in the Keychain and are left out.
 public struct AppBackup: Codable, Equatable, Sendable {
     public let createdAt: Date
-    let files: [String: Data]
+    let files: [String: File]
+
+    struct File: Codable, Equatable {
+        let data: Data
+        /// Unreadable while the phone is locked.
+        let locksWithDevice: Bool
+        /// Left out of iCloud and computer backups, as progress photos are.
+        let staysOnDevice: Bool
+    }
+
     let settings: Data
 }
 
@@ -30,7 +39,9 @@ public struct AppBackupStore: Sendable {
 
     public func export(at date: Date) throws -> Data {
         var files = try readDataFolder()
-        files[Self.database] = try copyDatabase()
+        files[Self.database] = try copyDatabase().map {
+            AppBackup.File(data: $0, locksWithDevice: false, staysOnDevice: false)
+        }
         let settings = (UserDefaults.standard.persistentDomain(forName: settingsDomain) ?? [:])
             .filter { Self.isAppSetting($0.key) }
         let backup = try AppBackup(
@@ -62,10 +73,19 @@ public struct AppBackupStore: Sendable {
         try data.write(to: pendingRestore, options: .atomic)
     }
 
+    /// True from `prepareRestore` until the restore has finished. Anything logged meanwhile would be lost.
+    public var hasPendingRestore: Bool {
+        FileManager.default.fileExists(atPath: pendingRestore.path)
+    }
+
+    public func cancelRestore() throws {
+        try FileManager.default.removeItem(at: pendingRestore)
+    }
+
     /// Replaces all data with a prepared backup. Returns false when there is none.
     public func applyPendingRestore() throws -> Bool {
         let manager = FileManager.default
-        guard manager.fileExists(atPath: pendingRestore.path) else { return false }
+        guard hasPendingRestore else { return false }
         let backup = try read(Data(contentsOf: pendingRestore))
         let staging = root.appending(path: "restoring")
         if manager.fileExists(atPath: staging.path) {
@@ -75,13 +95,13 @@ public struct AppBackupStore: Sendable {
             at: staging.appending(path: Self.dataFolder),
             withIntermediateDirectories: true
         )
-        for (path, data) in backup.files {
+        for (path, content) in backup.files {
             let file = staging.appending(path: path)
             try manager.createDirectory(
                 at: file.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
-            try data.write(to: file)
+            try Self.write(content, to: file)
         }
         let replaced = [Self.dataFolder] + ["", "-wal", "-shm"].map { Self.database + $0 }
         for name in replaced where manager.fileExists(atPath: root.appending(path: name).path) {
@@ -100,17 +120,37 @@ public struct AppBackupStore: Sendable {
         root.appending(path: Self.pendingFile)
     }
 
-    private func readDataFolder() throws -> [String: Data] {
+    private func readDataFolder() throws -> [String: AppBackup.File] {
         let folder = root.appending(path: Self.dataFolder)
         guard FileManager.default.fileExists(atPath: folder.path) else { return [:] }
-        var files: [String: Data] = [:]
+        var files: [String: AppBackup.File] = [:]
         for path in try FileManager.default.subpathsOfDirectory(atPath: folder.path) {
             let file = folder.appending(path: path)
-            guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
-            else { continue }
-            files["\(Self.dataFolder)/\(path)"] = try Data(contentsOf: file)
+            let values = try file.resourceValues(forKeys: [
+                .isRegularFileKey, .fileProtectionKey, .isExcludedFromBackupKey,
+            ])
+            guard values.isRegularFile == true else { continue }
+            files["\(Self.dataFolder)/\(path)"] = try AppBackup.File(
+                data: Data(contentsOf: file),
+                locksWithDevice: values.fileProtection == .complete,
+                staysOnDevice: values.isExcludedFromBackup == true
+            )
         }
         return files
+    }
+
+    private static func write(_ content: AppBackup.File, to file: URL) throws {
+        var options: Data.WritingOptions = []
+        #if os(iOS)
+            if content.locksWithDevice {
+                options = .completeFileProtection
+            }
+        #endif
+        try content.data.write(to: file, options: options)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = content.staysOnDevice
+        var file = file
+        try file.setResourceValues(values)
     }
 
     /// Copies the open database through SQLite, so changes still in its journal are included.

@@ -44,6 +44,32 @@ struct DailyMotivationSnapshotTests {
         #expect(steps?.isPositiveTrend == true)
     }
 
+    @Test("Sleep bands include their lower limits", arguments: [
+        (7.5, MetricHealthBand.optimal), (7.4, .steady), (6.5, .steady), (6.4, .needsFocus),
+    ])
+    func sleepBands(hours: Double, band: MetricHealthBand) {
+        let now = Date(timeIntervalSince1970: 1_765_411_200)
+        let today = DailyHealthSnapshot(
+            id: DailyHealthSnapshot.dayIdentifier(for: now, calendar: utcCalendar),
+            day: now,
+            steps: 0,
+            activeEnergyKcal: 0,
+            sleep: SleepRecord(durationHours: hours, bedtimeHour24: 22.5)
+        )
+        let snapshot = DailyMotivationSnapshot.build(
+            input: HistoricalAnalytics3DEngine.Input(
+                workouts: [],
+                healthSnapshots: [today],
+                wellnessSnapshot: WellnessRoutineSnapshot(),
+                measurements: MeasurementCheckInSnapshot(),
+                referenceDate: now,
+                calendar: utcCalendar
+            ),
+            goals: ProgressGoals()
+        )
+        #expect(snapshot.metric(id: "sleep")?.band == band)
+    }
+
     @Test("Handles empty snapshots safely without division by zero")
     func handlesEmptyDataGracefully() throws {
         let reference = Date(timeIntervalSince1970: 1_765_411_200)

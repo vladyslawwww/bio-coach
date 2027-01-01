@@ -17,7 +17,7 @@ enum SpindleToolCatalog {
         trainingWriteTools +
         healthAndMemoryWriteTools +
         progressTools + dailyRoutineTools + coachingTools + recordCorrectionTools + conditioningTools +
-        mesocycleTools + gymTools + [gymFeeTool] + healthRecordTools + dayPlanningTools
+        mesocycleTools + gymTools + [gymFeeTool, routinePauseTool] + healthRecordTools + dayPlanningTools
 
     private static let readTools: [BYOKToolDefinition] = [
         tool("get_coach_profile", "Read the user's saved Coach Survey answers.", props: [:]),

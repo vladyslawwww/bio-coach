@@ -8,14 +8,15 @@ extension AppBackupStore {
         Bundle.main.bundleIdentifier.map { AppBackupStore(settingsDomain: $0) }
     }
 
-    /// Runs before any store opens its files. A failed restore stays ready for the next launch.
-    static func restorePreparedBackup() {
+    /// Runs before any store opens its files. Returns true when a failed restore still waits for a launch.
+    static func restorePreparedBackup() -> Bool {
         do {
             _ = try app?.applyPendingRestore()
         } catch {
             Logger(subsystem: "io.github.vladyslawwww.spindle", category: "backup")
                 .error("Restore failed: \(error.localizedDescription, privacy: .public)")
         }
+        return app?.hasPendingRestore == true
     }
 }
 
@@ -49,6 +50,7 @@ struct BackupSection: View {
     @State private var showsExporter = false
     @State private var showsImporter = false
     @State private var showsConfirmation = false
+    @State private var showsPendingRestore = false
     @State private var isWorking = false
     @State private var message: String?
 
@@ -91,6 +93,7 @@ struct BackupSection: View {
             )
         }
         .disabled(isWorking)
+        .pendingRestoreCover(isPresented: $showsPendingRestore)
         .alert(message ?? "", isPresented: Binding(
             get: { message != nil },
             set: {
@@ -137,7 +140,7 @@ struct BackupSection: View {
         await work(failure: "Could not prepare the backup. Nothing was changed.") { store in
             try await Task.detached { try store.prepareRestore(restore.data) }.value
             self.restore = nil
-            message = "Almost done. Close Spindle from the app switcher, then open it to see your backup."
+            showsPendingRestore = true
         }
     }
 

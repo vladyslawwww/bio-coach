@@ -18,6 +18,22 @@ public struct RoutinePause: Codable, Equatable, Sendable {
 }
 
 public extension [RoutinePause] {
+    /// Adds a pause, joined with any it overlaps. Other pauses stay.
+    func adding(_ pause: RoutinePause, calendar: Calendar) throws -> [RoutinePause] {
+        let overlapping = filter {
+            $0.covers(pause.firstDay, calendar: calendar) || $0.covers(pause.lastDay, calendar: calendar)
+                || pause.covers($0.firstDay, calendar: calendar)
+        }
+        let joined = overlapping + [pause]
+        let firstDay = joined.map(\.firstDay).min() ?? pause.firstDay
+        let lastDay = joined.map(\.lastDay).max() ?? pause.lastDay
+        return try (filter { !overlapping.contains($0) } + [RoutinePause(
+            firstDay: firstDay,
+            lastDay: lastDay
+        )])
+        .sorted { $0.firstDay < $1.firstDay }
+    }
+
     /// Ends whatever covers `date` or starts later. Days already spent paused stay paused.
     func resuming(on date: Date, calendar: Calendar) -> [RoutinePause] {
         let today = calendar.startOfDay(for: date)

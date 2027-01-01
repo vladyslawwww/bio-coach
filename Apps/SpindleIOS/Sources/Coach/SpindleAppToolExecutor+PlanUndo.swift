@@ -2,6 +2,15 @@ import Foundation
 import SpindleDomain
 
 extension SpindleAppToolExecutor {
+    func undoPlanningPayload(kind: String, value: String) async -> Bool? {
+        switch kind {
+        case "delete_plans", "restore_plans": await undoPlanChange(kind: kind, base64: value)
+        case "restore_routine_pauses": await undoRoutinePause(base64: value)
+        case "restore_gym_fee": await undoGymFee(base64: value)
+        default: nil
+        }
+    }
+
     func undoRestoreStyle(base64: String) async -> Bool {
         guard
             let undo: GuardedUndo<TrainingStylePreferences> = decodeUndoPayload(base64: base64),
@@ -28,11 +37,7 @@ extension SpindleAppToolExecutor {
                 guard let plans: [PlannedActivityBlock] = decodeUndoPayload(base64: base64) else {
                     return false
                 }
-                try await serializedPlanWrite {
-                    for plan in plans {
-                        try await linkedPlans.restore(plan)
-                    }
-                }
+                try await serializedPlanWrite { try await linkedPlans.restore(plans) }
             }
             onDataChanged()
             return true

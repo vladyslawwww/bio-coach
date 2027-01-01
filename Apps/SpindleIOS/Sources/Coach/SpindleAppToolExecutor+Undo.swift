@@ -60,15 +60,6 @@ extension SpindleAppToolExecutor {
         }
     }
 
-    private func undoPlanningPayload(kind: String, value: String) async -> Bool? {
-        switch kind {
-        case "delete_plans", "restore_plans": await undoPlanChange(kind: kind, base64: value)
-        case "restore_routine_pauses": await undoRoutinePause(base64: value)
-        case "restore_gym_fee": await undoGymFee(base64: value)
-        default: nil
-        }
-    }
-
     private func undoRestoreDailyCheckIn(base64: String) async -> Bool {
         guard
             let snap: DailyCheckInUndoSnapshot = decodeUndoPayload(base64: base64),

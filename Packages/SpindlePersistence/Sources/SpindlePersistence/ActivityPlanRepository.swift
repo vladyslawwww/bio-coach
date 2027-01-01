@@ -35,16 +35,37 @@ public actor ActivityPlanRepository {
     }
 
     public func insert(_ plan: PlannedActivityBlock) throws {
-        guard plan.startDate < plan.endDate else { throw ActivityPlanConflict.invalidDuration }
-        let others = try fetchAll().filter { $0.id != plan.id }
-        guard !others.contains(where: { $0.startDate < plan.endDate && $0.endDate > plan.startDate }) else {
-            throw ActivityPlanConflict.overlapsExistingPlan
+        try insert([plan])
+    }
+
+    /// Saves several plans at once, so plans that swap places never collide halfway.
+    public func insert(_ plans: [PlannedActivityBlock]) throws {
+        let all = try merging(plans)
+        for plan in plans {
+            let overlaps = all.contains {
+                $0.id != plan.id && $0.startDate < plan.endDate && $0.endDate > plan.startDate
+            }
+            guard !overlaps else { throw ActivityPlanConflict.overlapsExistingPlan }
         }
-        try write((others + [plan]).sorted { $0.startDate < $1.startDate })
+        try write(all)
+    }
+
+    /// Takes over what the user did in their calendar app, where workouts may overlap.
+    public func follow(moved: [PlannedActivityBlock], deleted: Set<UUID>) throws {
+        try write(merging(moved).filter { !deleted.contains($0.id) })
     }
 
     public func delete(id: UUID) throws {
         try write(fetchAll().filter { $0.id != id })
+    }
+
+    private func merging(_ plans: [PlannedActivityBlock]) throws -> [PlannedActivityBlock] {
+        guard plans.allSatisfy({ $0.startDate < $0.endDate }) else {
+            throw ActivityPlanConflict.invalidDuration
+        }
+        let ids = Set(plans.map(\.id))
+        return try (fetchAll().filter { !ids.contains($0.id) } + plans)
+            .sorted { $0.startDate < $1.startDate }
     }
 
     private func write(_ plans: [PlannedActivityBlock]) throws {

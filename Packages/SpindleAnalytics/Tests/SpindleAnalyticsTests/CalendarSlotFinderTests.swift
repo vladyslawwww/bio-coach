@@ -40,13 +40,7 @@ func workdayMovementBreaksUseFreeWorkHours() {
     let workHours = DateInterval(start: start, duration: 8 * 3600)
     let meeting = DateInterval(start: start, duration: 3600)
 
-    let breaks = MovementBreakScheduler().schedule(
-        in: workHours,
-        busy: [meeting],
-        walkDuration: 900,
-        standingDuration: 300,
-        buffer: 600
-    )
+    let breaks = MovementBreakScheduler.schedule(in: workHours, busy: [meeting])
 
     #expect(breaks?.walk == DateInterval(start: start + 4200, duration: 900))
     #expect(breaks?.standing == DateInterval(start: start + 5700, duration: 300))
@@ -58,13 +52,7 @@ func workdayMovementBreaksRequireTwoFreeSlots() {
     let workHours = DateInterval(start: start, duration: 900)
     let meeting = DateInterval(start: start, duration: 900)
 
-    let breaks = MovementBreakScheduler().schedule(
-        in: workHours,
-        busy: [meeting],
-        walkDuration: 900,
-        standingDuration: 300,
-        buffer: 0
-    )
+    let breaks = MovementBreakScheduler.schedule(in: workHours, busy: [meeting])
 
     #expect(breaks == nil)
 }

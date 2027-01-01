@@ -67,10 +67,10 @@ struct LinkedPlansTests {
     func replacesAndRestores() async throws {
         let plan = try await linked.add(block(.gym, 1, 2))
         let moved = plan.scheduled(from: hours(3), to: hours(4))
-        try await linked.replace(plan, with: moved)
+        try await linked.replace([plan], with: [moved])
         #expect(try await eventStart(plan) == hours(3))
 
-        try await linked.restore(plan)
+        try await linked.restore([plan])
         #expect(try await eventStart(plan) == hours(1))
         #expect(try await repository.fetchAll() == [plan])
     }
@@ -80,7 +80,7 @@ struct LinkedPlansTests {
         let plan = try await linked.add(block(.gym, 1, 2))
         await calendar.setShouldThrowError(true)
         await #expect(throws: CalendarSyncError.self) {
-            try await linked.replace(plan, with: plan.scheduled(from: hours(3), to: hours(4)))
+            try await linked.replace([plan], with: [plan.scheduled(from: hours(3), to: hours(4))])
         }
         await #expect(throws: CalendarSyncError.self) { try await linked.remove(id: plan.id) }
         #expect(try await repository.fetchAll() == [plan])
@@ -93,7 +93,7 @@ struct LinkedPlansTests {
         #expect(await calendar.ownedEventCount() == 0)
         #expect(try await linked.remove(id: plan.id) == nil)
 
-        try await linked.restore(plan)
+        try await linked.restore([plan])
         let restored = try #require(try await repository.fetchAll().first)
         #expect(try await eventStart(restored) == hours(1))
     }
@@ -114,9 +114,7 @@ struct LinkedPlansTests {
         let past = try await linked.add(block(.gym, -2, -1))
         let plan = try await linked.add(block(.gym, 1, 2))
         for deleted in [past, plan] {
-            try await calendar.externallyDeleteOwnedEvent(
-                eventId: #require(deleted.calendarEventId), planID: deleted.id
-            )
+            try await calendar.deleteOwnedEventExternally(eventId: #require(deleted.calendarEventId))
         }
 
         try await linked.followCalendarChanges(now: now)
@@ -124,10 +122,44 @@ struct LinkedPlansTests {
         #expect(try await repository.fetchAll() == [past])
     }
 
-    @Test("A plan whose event cannot be found, or read, is kept")
+    @Test("AC-2: workouts swapped in the calendar app are both followed, and may overlap")
+    func followsSwaps() async throws {
+        let first = try await linked.add(block(.gym, 1, 2))
+        let second = try await linked.add(block(.walk, 3, 4))
+        for (plan, start) in [(first, 3.5), (second, 1)] {
+            try await calendar.moveOwnedEventExternally(
+                eventId: #require(plan.calendarEventId), startDate: hours(start), endDate: hours(start + 3)
+            )
+        }
+
+        try await linked.followCalendarChanges(now: now)
+
+        #expect(try await repository.fetchAll() == [
+            second.scheduled(from: hours(1), to: hours(4)), first.scheduled(from: hours(3.5), to: hours(6.5)),
+        ])
+    }
+
+    @Test("A plan whose event the user deleted can still be removed or moved")
+    func changesPlansWithoutEvents() async throws {
+        let walk = try await linked.add(block(.walk, 1, 2))
+        let gym = try await linked.add(block(.gym, 3, 4))
+        for plan in [walk, gym] {
+            try await calendar.deleteOwnedEventExternally(eventId: #require(plan.calendarEventId))
+        }
+
+        #expect(try await linked.remove(id: walk.id) == walk)
+        try await linked.replace([gym], with: [gym.scheduled(from: hours(5), to: hours(6))])
+
+        let moved = try #require(try await repository.fetchAll().first)
+        #expect(try await eventStart(moved) == hours(5))
+        #expect(await calendar.ownedEventCount() == 1)
+    }
+
+    @Test("A plan whose calendar is gone, or cannot be read, is kept")
     func keepsUnresolvedPlans() async throws {
         let plan = try await linked.add(block(.gym, 1, 2))
-        try await calendar.makeOwnedEventUnresolvable(eventId: #require(plan.calendarEventId))
+        try await calendar.deleteOwnedEventExternally(eventId: #require(plan.calendarEventId))
+        await calendar.setCalendars([])
         try await linked.followCalendarChanges(now: now)
         await calendar.setStatus(.denied)
         try await linked.followCalendarChanges(now: now)
@@ -174,8 +206,25 @@ struct LinkedPlansTests {
         #expect(try await eventStart(walk) == hours(3))
         #expect(try await eventStart(gym) == hours(6.5))
 
-        try await linked.restore(walk)
+        try await linked.restore([walk])
         #expect(try await repository.fetchAll() == [walk, gym])
+    }
+
+    @Test("AC-2: undoing a wind-down puts back plans whose old and new times cross")
+    func undoesCrossingMoves() async throws {
+        await calendar.setBusyWindows([busy("meeting", 0, 4.5)])
+        let walk = try await linked.add(block(.walk, 5, 6.25))
+        let stretch = try await linked.add(block(.standingBreak, 6.25, 6.5))
+
+        let previous = try await linked.protectWindDown(
+            DateInterval(start: hours(6), end: hours(7)), now: now
+        )
+        #expect(try await eventStart(walk) == hours(4.5))
+        #expect(try await eventStart(stretch) == hours(5.75))
+
+        try await linked.restore(previous)
+        #expect(try await repository.fetchAll() == [walk, stretch])
+        #expect(try await eventStart(stretch) == hours(6.25))
     }
 
     @Test("A wind-down that cannot be cleared changes nothing")

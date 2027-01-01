@@ -23,14 +23,16 @@ extension SpindleAppToolExecutor {
     private func applyRoutineReminders(_ enabled: Bool) async -> Bool {
         guard await RoutineNotificationScheduler.setEnabled(enabled, requestPermission: false)
         else { return false }
-        let isPaused = wellness.snapshot.pause(on: health.now(), calendar: health.calendar) != nil
-        if enabled, !isPaused {
+        if enabled {
             await dailyRoutine.refresh()
             await measurements.refresh()
             await RoutineNotificationScheduler.sync(
-                config: dailyRoutine.archive.config,
-                measurements: measurements.snapshot,
-                finishedSlots: evaluatedRoutine().finishedSlots,
+                RoutineReminderPlan(
+                    config: dailyRoutine.archive.config,
+                    measurements: measurements.snapshot,
+                    finishedSlots: evaluatedRoutine().finishedSlots,
+                    pauses: wellness.snapshot.routinePauses ?? []
+                ),
                 now: health.now(),
                 calendar: health.calendar
             )

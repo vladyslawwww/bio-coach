@@ -91,6 +91,47 @@ struct AppBackupTests {
         #expect(try !source.applyPendingRestore())
     }
 
+    @Test("A waiting restore is visible, and cancelling it keeps the current data")
+    func cancelsRestore() throws {
+        let target = phone("cancel")
+        let log = target.folder.appending(path: "Spindle/workouts.json")
+        let backup = try target.store.export(at: date)
+        try write("[2]", to: log)
+        #expect(!target.store.hasPendingRestore)
+        try target.store.prepareRestore(backup)
+        #expect(target.store.hasPendingRestore)
+
+        try target.store.cancelRestore()
+
+        #expect(!target.store.hasPendingRestore)
+        #expect(try !target.store.applyPendingRestore())
+        #expect(try Data(contentsOf: log) == Data("[2]".utf8))
+        try FileManager.default.removeItem(at: root)
+    }
+
+    @Test("Files kept out of iCloud stay out of it after a restore")
+    func keepsFilesOnDevice() throws {
+        let target = phone("private")
+        var photo = target.folder.appending(path: "Spindle/front.jpg")
+        let log = target.folder.appending(path: "Spindle/workouts.json")
+        try write("photo", to: photo)
+        try write("[1]", to: log)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try photo.setResourceValues(values)
+
+        try target.store.prepareRestore(target.store.export(at: date))
+        #expect(try target.store.applyPendingRestore())
+
+        let excluded = try [photo, log].map { file in
+            // A new URL, because the old one remembers its values.
+            try URL(filePath: file.path).resourceValues(forKeys: [.isExcludedFromBackupKey])
+                .isExcludedFromBackup
+        }
+        #expect(excluded == [true, false])
+        try FileManager.default.removeItem(at: root)
+    }
+
     @Test("A file that is not a backup is refused and changes nothing", arguments: [
         "hello", "<plist version=\"1.0\"><dict/></plist>",
     ])
@@ -105,7 +146,11 @@ struct AppBackupTests {
     ])
     func refusesOutsidePaths(path: String) throws {
         let settings = try PropertyListSerialization.data(fromPropertyList: [:], format: .binary, options: 0)
-        let backup: [String: Any] = ["createdAt": date, "files": [path: Data()], "settings": settings]
+        let backup: [String: Any] = [
+            "createdAt": date,
+            "files": [path: ["data": Data(), "locksWithDevice": false, "staysOnDevice": false]],
+            "settings": settings,
+        ]
         let data = try PropertyListSerialization.data(fromPropertyList: backup, format: .binary, options: 0)
         #expect(throws: AppBackupError.notABackup) { try phone("escape").store.read(data) }
     }

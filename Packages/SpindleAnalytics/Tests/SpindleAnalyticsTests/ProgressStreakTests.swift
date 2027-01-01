@@ -39,11 +39,35 @@ struct ProgressStreakTests {
         #expect(training.streak(workoutDaysPerWeek: 3).best == 0)
     }
 
-    private func progress(offsets: [Int]) throws -> ProgressMilestones {
+    @Test("AC-2: paused days and weeks never break a streak or count towards it")
+    func pausesKeepStreaks() throws {
+        func health(_ offsets: [Int], pause: ClosedRange<Int>) throws -> ProgressMilestones.Streak {
+            let report = try progress(offsets: offsets, pause: pause)
+            return try #require(report.tracks.first { $0.id == "health" }).streak()
+        }
+        let away = try health([-7, -6], pause: -5 ... 3)
+        #expect(away.current == 2)
+        #expect(!away.isProtected)
+        let back = try health([-7, -6, 0], pause: -5 ... -2)
+        #expect(back.current == 3)
+        #expect(try health([-7, -6], pause: -5 ... -2).isProtected)
+        #expect(try health([-7, -6], pause: -5 ... -3).current == 0)
+
+        let training = try #require(progress(offsets: [-28, 0], pause: -20 ... -2).tracks.first)
+        #expect(training.streak().current == 2)
+    }
+
+    private func progress(offsets: [Int], pause: ClosedRange<Int>? = nil) throws -> ProgressMilestones {
         var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Warsaw"))
         let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 30, hour: 12)))
         let dates = offsets.compactMap { calendar.date(byAdding: .day, value: $0, to: now) }
+        let pauses = try pause.map { days in
+            try [RoutinePause(
+                firstDay: #require(calendar.date(byAdding: .day, value: days.lowerBound, to: now)),
+                lastDay: #require(calendar.date(byAdding: .day, value: days.upperBound, to: now))
+            )]
+        }
         let set = try ExerciseSetLog(
             exerciseName: "Row",
             loadKg: 20,
@@ -64,7 +88,7 @@ struct ProgressStreakTests {
                     mood: mood
                 )
             },
-            wellnessSnapshot: WellnessRoutineSnapshot(),
+            wellnessSnapshot: WellnessRoutineSnapshot(routinePauses: pauses),
             measurements: MeasurementCheckInSnapshot(),
             referenceDate: now,
             calendar: calendar

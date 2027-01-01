@@ -71,7 +71,7 @@ extension SpindleAppToolExecutor {
                         from: newStart,
                         to: newStart.addingTimeInterval(Double(duration) * 60)
                     )
-                    try await linkedPlans.replace(existing, with: moved)
+                    try await linkedPlans.replace([existing], with: [moved])
                     return (existing, moved)
                 }
             guard let pair else {

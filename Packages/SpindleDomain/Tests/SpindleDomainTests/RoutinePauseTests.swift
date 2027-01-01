@@ -44,6 +44,45 @@ struct RoutinePauseTests {
         #expect(try [pause(0, 2)].resuming(on: now, calendar: calendar).isEmpty)
     }
 
+    @Test("AC-2: a new pause keeps the others and joins the ones it overlaps")
+    func adding() throws {
+        let pauses = try [pause(-8, -6), pause(-1, 3)]
+        #expect(try covered(pauses.adding(pause(6, 7), calendar: calendar))
+            == [-8, -7, -6, -1, 0, 1, 2, 3, 6, 7])
+        #expect(try pauses.adding(pause(3, 5), calendar: calendar) == [pause(-8, -6), pause(-1, 5)])
+        #expect(try pauses.adding(pause(-9, -7), calendar: calendar) == [pause(-9, -6), pause(-1, 3)])
+        #expect(try pauses.adding(pause(-9, 9), calendar: calendar) == [pause(-9, 9)])
+        #expect(try pauses.adding(pause(0, 1), calendar: calendar) == pauses)
+    }
+
+    private func reminder(in days: Int, _ pauses: [RoutinePause]) -> WeeklyReminder? {
+        let date = day(days)
+        return WeeklyReminder(
+            weekday: calendar.component(.weekday, from: date),
+            hour: 7,
+            pauses: pauses,
+            after: calendar.startOfDay(for: now),
+            calendar: calendar
+        )
+    }
+
+    private func morning(in days: Int) -> WeeklyReminder {
+        .once(calendar.startOfDay(for: day(days)) + 7 * 3600)
+    }
+
+    @Test("AC-2: reminders skip paused days and come back after them without opening the app")
+    func remindersSkipPauses() throws {
+        let weekend = try [pause(4, 6)]
+        #expect((0 ... 6).map { reminder(in: $0, weekend) } == [
+            .everyWeek, .everyWeek, .everyWeek, .everyWeek,
+            morning(in: 11), morning(in: 12), morning(in: 13),
+        ])
+        #expect(try reminder(in: 2, [pause(0, 20)]) == morning(in: 23))
+        #expect(try reminder(in: 2, [pause(9, 9)]) == morning(in: 2))
+        #expect(try reminder(in: 2, [pause(16, 16)]) == .everyWeek)
+        #expect(reminder(in: 2, []) == .everyWeek)
+    }
+
     @Test("Only the pause covering a date is reported")
     func snapshotPause() throws {
         let current = try pause(-1, 1)

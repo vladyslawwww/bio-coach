@@ -26,16 +26,6 @@ extension SpindleToolCatalog {
             ],
             required: ["date", "hour"]
         ),
-        tool(
-            "set_routine_pause",
-            "Pause the routine for whole days off, such as a holiday or illness. Paused days keep streaks "
-                + "and send no reminders. Ask before pausing for a trip found in the calendar.",
-            props: [
-                "first_day": prop("string", "YYYY-MM-DD"),
-                "last_day": prop("string", "YYYY-MM-DD, included in the pause"),
-                "resume_now": prop("boolean", "True to end the current pause and cancel later ones"),
-            ]
-        ),
     ]
 }
 
@@ -135,53 +125,5 @@ extension SpindleAppToolExecutor {
             "start": .string(ISO8601DateFormatter().string(from: plan.startDate)),
             "duration_minutes": .number(Double(plan.durationMinutes)),
         ])
-    }
-}
-
-extension SpindleAppToolExecutor {
-    func setRoutinePause(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
-        let previous = wellness.snapshot.routinePauses ?? []
-        var next = previous.resuming(on: health.now(), calendar: health.calendar)
-        var title = "Resumed your routine"
-        var detail = ""
-        if call.arguments["resume_now"]?.boolValue != true {
-            guard
-                let first = parseDay(call.arguments["first_day"]?.stringValue),
-                let last = parseDay(call.arguments["last_day"]?.stringValue)
-            else {
-                return errorOutcome(tool: call.name, message: "Give the first and last day as YYYY-MM-DD.")
-            }
-            do {
-                try next.append(RoutinePause(firstDay: first, lastDay: last))
-            } catch {
-                return errorOutcome(tool: call.name, message: "The last day is before the first day.")
-            }
-            title = "Paused your routine"
-            detail = (first ..< last).formatted(.interval.day().month())
-        }
-        guard await wellness.saveRoutinePauses(next) else {
-            return errorOutcome(tool: call.name, message: "Could not save the pause.")
-        }
-        return BYOKToolExecutionOutcome(
-            output: .object(["ok": .bool(true)]),
-            actionRecord: CoachToolActionRecord(
-                toolName: call.name,
-                title: title,
-                detail: detail,
-                isMutation: true,
-                undoPayload: encodeUndoPayload(
-                    prefix: "restore_routine_pauses",
-                    value: GuardedUndo(expected: next, previous: previous)
-                )
-            )
-        )
-    }
-
-    func undoRoutinePause(base64: String) async -> Bool {
-        guard
-            let undo: GuardedUndo<[RoutinePause]> = decodeUndoPayload(base64: base64),
-            undo.applies(to: wellness.snapshot.routinePauses ?? [])
-        else { return false }
-        return await wellness.saveRoutinePauses(undo.previous ?? [])
     }
 }

@@ -109,7 +109,7 @@ extension ProgressMilestones {
         let total = abs(goal.target - goal.start)
         let completed = losing ? max(0, goal.start - current) : max(0, current - goal.start)
         let remaining = losing ? max(0, current - goal.target) : max(0, goal.target - current)
-        let doneText = completed > 0.05
+        let doneText = completed > 0
             ? "\(formatNumber(completed)) \(unit.symbol) behind you"
             : "At \(formatNumber(current)) \(unit.symbol)"
         return Item(
@@ -194,7 +194,7 @@ extension ProgressMilestones {
         dailyBest: [Date: Double],
         input: HistoricalAnalytics3DEngine.Input
     ) -> TrackBuild? {
-        guard let best = dailyBest.values.max(), best > 0 else { return nil }
+        guard let best = dailyBest.values.max() else { return nil }
         let earnedValues = liftThresholds(upTo: best)
         let previous = earnedValues.last ?? 0
         let target = nextLiftThreshold(after: best)

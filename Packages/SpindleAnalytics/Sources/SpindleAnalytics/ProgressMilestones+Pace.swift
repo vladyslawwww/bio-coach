@@ -9,7 +9,6 @@ extension ProgressMilestones {
     }
 
     static let maxForecastDays = 1825.0
-    private static let minSlopeThreshold = 0.001
 
     /// Date range from a daily progress rate. Unevenness widens only the later bound so slower weeks never
     /// pull the earlier date forward.
@@ -93,7 +92,6 @@ extension ProgressMilestones {
             return nil
         }
         let progressSlope = increasing ? rawSlope : -rawSlope
-        guard progressSlope > minSlopeThreshold else { return nil }
         let fullSpan = calendar.dateComponents([.day], from: first.day, to: today).day ?? 0
         let effectiveSpan = max(dataSpan, fullSpan)
         let dilutedRate = progressSlope * (Double(dataSpan) / Double(max(1, effectiveSpan)))
@@ -116,8 +114,7 @@ extension ProgressMilestones {
         }
         let count = Double(coords.count)
         let meanX = coords.reduce(0) { $0 + $1.x } / count
-        let meanY = coords.reduce(0) { $0 + $1.y } / count
-        let numerator = coords.reduce(0) { $0 + ($1.x - meanX) * ($1.y - meanY) }
+        let numerator = coords.reduce(0) { $0 + ($1.x - meanX) * $1.y }
         let denominator = coords.reduce(0) { $0 + ($1.x - meanX) * ($1.x - meanX) }
         guard denominator > 0 else { return nil }
         return numerator / denominator

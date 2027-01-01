@@ -70,6 +70,14 @@ struct LabelScanTests {
         #expect(scan.rows.map(\.text) == ["Energy per serving 90 kcal", "Fat per serving 2 g"])
     }
 
+    @Test("A second panel beside the first is another row")
+    func separatePanels() {
+        let scan = LabelScan(pieces: [
+            piece("Vitamin B12", x: 0, y: 100), piece("Capsule shell 500 mg", x: 300, y: 100),
+        ])
+        #expect(scan.rows.count == 2)
+    }
+
     @Test(
         "A row is only as certain as its least certain piece"
     ) func aRowIsOnlyAsCertainAsItsLeastCertainPiece() {

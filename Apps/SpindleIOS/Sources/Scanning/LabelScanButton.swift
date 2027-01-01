@@ -5,9 +5,12 @@ import SwiftUI
 /// Takes a photo of a label and hands back its text. The photo is read on this device and then dropped.
 struct LabelScanButton: View {
     let title: LocalizedStringKey
+    /// Runs when reading starts, before the user can change anything.
+    var onStart: () -> Void = {}
     /// Returns what the user should check or do next.
     let onScan: (LabelScan) -> String
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showCamera = false
     @State private var picked: PhotosPickerItem?
     @State private var photo: Data?
@@ -15,7 +18,10 @@ struct LabelScanButton: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SpindleSpacing.xs) {
-            HStack(spacing: SpindleSpacing.sm) {
+            let actions = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: SpindleSpacing.sm))
+                : AnyLayout(HStackLayout(spacing: SpindleSpacing.sm))
+            actions {
                 Button(title, systemImage: "text.viewfinder") { showCamera = true }
                     .buttonStyle(SpindleSecondaryButtonStyle())
                 PhotosPicker("Choose a photo", selection: $picked, matching: .images)
@@ -56,31 +62,40 @@ struct LabelScanButton: View {
     private func loadPicked() async {
         guard let item = picked else { return }
         outcome = nil
+        let data: Data?
         do {
-            photo = try await item.loadTransferable(type: Data.self)
+            data = try await item.loadTransferable(type: Data.self)
         } catch {
-            photo = nil
+            data = nil
         }
-        if photo == nil {
-            outcome = Self.unreadable
-        }
+        guard !Task.isCancelled else { return }
         picked = nil
+        photo = data
+        if data == nil {
+            report(Self.unreadable)
+        }
     }
 
     private static let unreadable = "That photo could not be read. Try again in better light."
 
     private func readPhoto() async {
         guard let taken = photo else { return }
+        onStart()
         let message: String
         do {
             let scan = try await LabelReader().read(taken)
             guard !Task.isCancelled else { return }
             message = onScan(scan)
         } catch {
+            guard !Task.isCancelled else { return }
             message = Self.unreadable
         }
-        outcome = message
         photo = nil
+        report(message)
+    }
+
+    private func report(_ message: String) {
+        outcome = message
         AccessibilityNotification.Announcement(message).post()
     }
 }

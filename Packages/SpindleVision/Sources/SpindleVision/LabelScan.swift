@@ -109,8 +109,22 @@ private struct Placed {
         let middle = (end.x + next.start.x) / 2
         let mine = end.y + slope * (middle - end.x)
         let other = next.start.y + next.slope * (middle - next.start.x)
+        guard !startsAnotherPanel(next) else { return nil }
         let gap = abs(mine - other)
         return gap < smaller * 0.5 ? gap : nil
+    }
+
+    /// A title beside small print, or a second statement with its own number far to the right. A table's
+    /// value
+    /// column has the same size as its names and starts with the number.
+    private func startsAnotherPanel(_ next: Self) -> Bool {
+        let (small, large) = (min(piece.height, next.piece.height), max(piece.height, next.piece.height))
+        if large > small * 1.8 {
+            return true
+        }
+        let firstWord = next.piece.text.prefix { $0.isLetter }
+        return next.start.x - end.x > large * 6 && firstWord.count >= 4
+            && next.piece.text.contains(where: \.isNumber)
     }
 
     private static func rotate(_ point: CGPoint, by angle: Double) -> CGPoint {

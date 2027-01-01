@@ -132,7 +132,7 @@ struct ClewSettingsSheet: View {
             {
                 Text(detail).font(.footnote).foregroundStyle(SpindlePalette.inkMuted)
             }
-            if store.platform == .gemini, let usage = store.lastGeminiCacheUsage {
+            if let usage = store.lastCacheUsage {
                 Text(usage).font(.footnote).foregroundStyle(SpindlePalette.inkMuted)
             }
             if let error = store.errorMessage {

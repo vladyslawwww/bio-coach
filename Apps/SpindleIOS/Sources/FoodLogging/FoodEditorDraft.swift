@@ -50,6 +50,19 @@ struct FoodEditorDraft: Equatable {
             .first { $0.1.foodNumber == nil }?.0
     }
 
+    /// Says which number cannot be true. A food cannot hold more than its own weight, except by rounding, or
+    /// more energy than pure fat. 100 ml of honey weighs 142 g.
+    func doubt(from start: FoodEditorStart) -> String? {
+        guard unit != .servings, nutrition != Self(start).nutrition || start.food == nil else { return nil }
+        let hundred = unit == .grams ? "100 g" : "100 ml"
+        if (energy.foodNumber ?? 0) > 910 {
+            return "\(hundred) cannot have more than 900 kcal. Check that the number is kcal, not kJ."
+        }
+        let macros = [protein, carbs, fat].compactMap(\.foodNumber).reduce(0, +)
+        return macros > (unit == .grams ? 105 : 150)
+            ? "Protein, carbs and fat weigh more than \(hundred) together. Check them against the pack." : nil
+    }
+
     /// The draft without what can change while the nutrition stays true.
     private var nutrition: Self {
         var copy = self
@@ -67,11 +80,7 @@ struct FoodEditorDraft: Equatable {
         let old = start.food
         // Renaming a food must not turn an estimate into a fact, or round its numbers.
         let kept = nutrition == Self(start).nutrition ? old : nil
-        // Food cannot hold more than its own weight, except by rounding. 100 ml of honey weighs 142 g.
-        let heaviest = [FoodUnit.grams: 105, .milliliters: 150][unit] ?? .infinity
-        guard kept != nil || protein + carbs + fat <= heaviest else {
-            throw DomainValidationError.invalidFoodFacts
-        }
+        guard doubt(from: start) == nil else { throw DomainValidationError.invalidFoodFacts }
         var facts = old?.unit == unit ? old?.facts.nutrients ?? [:] : [:]
         for nutrient in Self.optionalNutrients {
             facts[nutrient] = nutrients[nutrient]?.foodNumber

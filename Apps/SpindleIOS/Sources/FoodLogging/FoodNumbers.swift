@@ -1,4 +1,5 @@
 import Foundation
+import SpindleDomain
 
 extension Double {
     /// "63", "1.5". Never more digits than a kitchen scale shows.
@@ -17,6 +18,18 @@ extension String {
     var foodNumber: Double? {
         let value = Double(trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
         return value.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+    }
+
+    /// An amount someone can eat or cook at once.
+    func foodAmount(in unit: FoodUnit) -> Double? {
+        foodNumber.flatMap { $0 > 0 && $0 <= unit.mostAtOnce ? $0 : nil }
+    }
+}
+
+extension FoodUnit {
+    /// More is a wrong digit or unit.
+    var mostAtOnce: Double {
+        self == .servings ? 100 : 10000
     }
 }
 

@@ -32,7 +32,7 @@ struct FoodSheet: View {
             .listStyle(.insetGrouped)
             .safeAreaInset(edge: .bottom) {
                 if let notice, !finder.isSearching {
-                    FoodNoticeBar(notice: notice) { notice.undo.map(undo) }
+                    FoodNoticeBar(notice: notice) { notice.undo.map(undo) } expire: { self.notice = nil }
                 }
             }
             .navigationTitle("Food")

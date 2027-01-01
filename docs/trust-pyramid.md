@@ -34,7 +34,7 @@ Pick the strongest rung that fits the rule:
 - **Spec-driven acceptance criteria (`AC-*`):** Every vertical slice issue lists explicit numbered criteria (`AC-1`, `AC-2`, ...). Each criterion maps to executable tests that pass before a PR opens.
 - **Unit, integration, and regression tests:** Test observable behavior at public seams (`./scripts/test.sh`).
 - **Property-based (Hypothesis-style) tests:** `SpindleTestSupport` runs seeded randomized trials with counterexample shrinking to verify universal invariants (score bounds `0...100`, monotonicity, merge idempotency, privacy redaction idempotency).
-- **Mutation testing:** `./scripts/mutation-test.sh` mutates operators and boundary checks in pure packages and fails if tests fail to kill surviving mutants. Tautological tests cannot pass mutation testing.
+- **Mutation testing:** `./scripts/mutation-test.sh` mutates operators and boundary checks in pure packages and fails if tests fail to kill surviving mutants. Tautological tests cannot pass mutation testing. A PR is scored on the lines it changes, and a push to `develop` on a sample of every package.
 
 ## Layer 3: Prose and human judgment
 

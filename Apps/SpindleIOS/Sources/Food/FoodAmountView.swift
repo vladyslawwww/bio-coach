@@ -34,9 +34,6 @@ struct FoodAmountView: View {
                         .foregroundStyle(SpindlePalette.ink)
                 }
             }
-            if let problem {
-                Text(problem).foregroundStyle(SpindlePalette.ink)
-            }
         }
         .navigationTitle(food.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -47,13 +44,13 @@ struct FoodAmountView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            FoodButton(title: title, isDisabled: amount == nil || isSaving, action: submit)
+            FoodButton(title: title, isDisabled: amount == nil || isSaving, problem: problem, action: submit)
                 .accessibilityIdentifier(AccessibilityID.foodAdd)
         }
     }
 
     private var amount: Double? {
-        text.foodNumber.flatMap { $0 > 0 ? $0 : nil }
+        text.foodAmount(in: food.unit)
     }
 
     private var title: String {
@@ -65,15 +62,15 @@ struct FoodAmountView: View {
     private func submit() {
         guard let amount, !isSaving else { return }
         isSaving = true
+        problem = nil
         Task {
             do {
+                // Saving closes this screen. Until it is gone, a second tap must not save again.
                 try await save(amount, isGuess ? Self.guessMargin : nil)
-            } catch is DomainValidationError {
-                problem = "That amount is too large."
             } catch {
                 problem = "Could not save it. Nothing changed."
+                isSaving = false
             }
-            isSaving = false
         }
     }
 }

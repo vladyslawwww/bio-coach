@@ -25,7 +25,7 @@ extension SpindleAppToolExecutor {
             let doubt = FoodDishDraft.doubt(cookedWeight: weight, from: parts.map(\.entry))
         {
             throw ClewFood.Problem(
-                message: "\(doubt) Add what is missing, such as water, or ask the user to confirm the weight."
+                message: "\(doubt) Ask the user. Send weight_confirmed only if they say it is right."
             )
         }
         let change = try await health.save(dish)

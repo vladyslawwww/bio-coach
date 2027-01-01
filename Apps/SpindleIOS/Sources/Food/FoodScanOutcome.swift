@@ -32,7 +32,7 @@ struct FoodScanOutcome: View {
         case let .failed(barcode, message):
             outcome(message) {
                 Button("Try again") { Task { await open(finder.lookUp(barcode)) } }
-                Button("Type it in") {
+                Button("Type in this product") {
                     add(FoodEditorStart(barcode: barcode))
                 }
             }

@@ -35,13 +35,16 @@ struct FoodNotice: Equatable {
 struct FoodNoticeBar: View {
     let notice: FoodNotice
     let undo: () -> Void
+    let expire: () -> Void
+    @Environment(\.accessibilityVoiceOverEnabled) private var usesVoiceOver
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack {
+        typeSize.foodRow {
             Text(notice.message)
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
             if notice.undo != nil {
                 Button("Undo", action: undo)
                     .font(.callout.weight(.semibold))
@@ -57,6 +60,17 @@ struct FoodNoticeBar: View {
         .padding(.horizontal, SpindleSpacing.md)
         .onChange(of: notice, initial: true) {
             AccessibilityNotification.Announcement(notice.message).post()
+        }
+        .task(id: notice) {
+            do {
+                try await Task.sleep(for: .seconds(10))
+            } catch {
+                return
+            }
+            // Reaching the button takes longer with VoiceOver.
+            if !usesVoiceOver {
+                expire()
+            }
         }
     }
 }

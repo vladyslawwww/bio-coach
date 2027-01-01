@@ -94,6 +94,27 @@ struct FoodEditorDraftTests {
         #expect(try draft.food(from: FoodEditorStart()).facts.carbsGrams == 110)
     }
 
+    @Test("Says which number cannot be true") func doubts() throws {
+        var draft = FoodEditorDraft(FoodEditorStart(name: "Oil"))
+        draft.energy = "910"
+        draft.fat = "100"
+        #expect(draft.doubt(from: FoodEditorStart()) == nil)
+        draft.energy = "3700"
+        #expect(draft.doubt(from: FoodEditorStart())?.contains("not kJ") == true)
+        draft.energy = "900"
+        draft.carbs = "6"
+        #expect(draft.doubt(from: FoodEditorStart())?.contains("weigh more than 100 g") == true)
+        draft.unit = .servings
+        #expect(draft.doubt(from: FoodEditorStart()) == nil)
+        let heavy = try Food(
+            name: "Old import",
+            facts: FoodFacts(energyKcal: 950, proteinGrams: 0, carbsGrams: 0, fatGrams: 108),
+            origin: .fitatuImport
+        )
+        let start = FoodEditorStart(food: heavy)
+        #expect(FoodEditorDraft(start).doubt(from: start) == nil, "It can still be renamed")
+    }
+
     @Test("Names the first thing still missing") func missing() {
         var draft = FoodEditorDraft(FoodEditorStart(name: " ", barcode: "5900000000008"))
         #expect(draft.firstMissing == .name)

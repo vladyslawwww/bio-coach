@@ -5,7 +5,7 @@
 #
 # Usage:
 #   ./scripts/harness-feedback.sh log --harness <name> --category <cat> --friction "..." --cause "..." --layer <layer1-script|layer1-lint|layer2-tests|layer3-docs>
-#   ./scripts/harness-feedback.sh resolve --line <row-number> --commit <sha>
+#   ./scripts/harness-feedback.sh resolve --entry <number from audit> --commit <sha|#PR>
 #   ./scripts/harness-feedback.sh audit
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
@@ -50,6 +50,37 @@ case "$action" in
             "$(sanitize "$friction")" "$(sanitize "$cause")" "$(sanitize "$layer")" >> "$LOG_FILE"
         echo "Logged harness friction to .agents/harness/friction-log.tsv"
         ;;
+    resolve)
+        entry=""
+        commit=""
+        while [[ $# -gt 0 ]]; do
+            case "$1" in
+                --entry) entry="$2"; shift 2 ;;
+                --commit) commit="$2"; shift 2 ;;
+                *) printf "Unknown flag: %s\n" "$1" >&2; exit 1 ;;
+            esac
+        done
+        if [[ ! "$entry" =~ ^[0-9]+$ || -z "$commit" ]]; then
+            echo "ERROR: resolve requires --entry <number from audit> and --commit" >&2
+            exit 1
+        fi
+        python3 - "$LOG_FILE" "$entry" "$(sanitize "$commit")" <<'PY'
+import sys
+
+path, entry, commit = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+with open(path, "r", encoding="utf-8") as fh:
+    lines = fh.read().splitlines()
+open_lines = [i for i, line in enumerate(lines) if i > 0 and line.split("\t")[6:7] != ["resolved"]]
+if not 1 <= entry <= len(open_lines):
+    sys.exit(f"ERROR: no open entry #{entry}")
+fields = lines[open_lines[entry - 1]].split("\t")
+fields[6:] = ["resolved", commit]
+lines[open_lines[entry - 1]] = "\t".join(fields)
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(lines) + "\n")
+print(f"Resolved entry #{entry}: {fields[3]}")
+PY
+        ;;
     audit)
         python3 - "$LOG_FILE" <<'PY'
 import csv
@@ -65,7 +96,7 @@ for idx, r in enumerate(open_rows, start=1):
 PY
         ;;
     *)
-        printf "Unknown action: %s (expected log|audit)\n" "$action" >&2
+        printf "Unknown action: %s (expected log|resolve|audit)\n" "$action" >&2
         exit 1
         ;;
 esac

@@ -30,6 +30,7 @@ struct FoodEditorView: View {
         SpindleForm {
             Section {
                 TextField("Name", text: $draft.name)
+                    .accessibilityLabel("Name")
                     .focused($focus, equals: .name)
                     .accessibilityIdentifier(AccessibilityID.foodName)
                 LabelScanButton(title: "Scan nutrition") {
@@ -77,15 +78,12 @@ struct FoodEditorView: View {
                         .accessibilityIdentifier(AccessibilityID.foodDeleteFood)
                 }
             }
-            if let problem {
-                Text(problem).foregroundStyle(SpindlePalette.ink)
-            }
         }
         .navigationTitle(start.food == nil ? "New food" : "Edit food")
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            FoodButton(title: buttonTitle, isDisabled: isSaving, action: next)
+            FoodButton(title: buttonTitle, isDisabled: isSaving, problem: problem, action: next)
                 .accessibilityIdentifier(AccessibilityID.foodSaveFood)
         }
     }
@@ -120,17 +118,19 @@ struct FoodEditorView: View {
     private func submit() {
         guard !isSaving else { return }
         focus = nil
-        problem = nil
+        problem = draft.doubt(from: start)
+        guard problem == nil else { return }
         isSaving = true
         Task {
             do {
                 try await save(draft.food(from: start))
             } catch is DomainValidationError {
                 problem = "Some of these numbers cannot be right. Check them against the pack."
+                isSaving = false
             } catch {
                 problem = "Could not save it. Nothing changed."
+                isSaving = false
             }
-            isSaving = false
         }
     }
 }

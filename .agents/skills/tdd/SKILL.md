@@ -19,4 +19,4 @@ Combines Matt Pocock's seam-based vertical TDD, Lauren Tan's selective verificat
    - Test at the lowest layer that catches the bug. Extend existing suites before creating new files.
    - Never use `Task.sleep`, polling loops, or wall-clock `Date()` in tests.
 6. **Commit each green verifiable unit.** Once an AC passes `./scripts/check.sh --changed`, make one atomic, unslopped commit before starting the next slice.
-7. **Prove strength with mutation testing.** Run `./scripts/mutation-test.sh` before shipping core domain, analytics, sync, or privacy changes. Fix any surviving mutant caused by weak assertions.
+7. **Prove strength with mutation testing.** Run `./scripts/mutation-test.sh --changed-since origin/develop` before shipping core domain, analytics, sync, or privacy changes. Fix any surviving mutant caused by weak assertions.

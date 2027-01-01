@@ -22,5 +22,5 @@ Treat the agent environment (scripts, hooks, linters, skills, CI, and dev tools)
    - Prefer a compiler invariant, `monorepo.json` rule, `.swiftlint.yml` rule, or script fix over adding prose to `AGENTS.md`.
    - Keep `AGENTS.md` inside `.agents/context-budget.json`.
 3. **Verify across all checks:** Run `./scripts/check.sh --all` (including `check-agent-config.sh` and `context-budget.sh`).
-4. **Commit the harness improvement separately:** Make one atomic commit (`chore(harness): ...`) and mark the entry `resolved` in `.agents/harness/friction-log.tsv` with the commit SHA.
+4. **Commit the harness improvement separately:** Make one atomic commit (`chore(harness): ...`) and mark the entry with `./scripts/harness-feedback.sh resolve --entry <number from audit> --commit <sha or #PR>`.
 5. **Audit regularly:** Run `./scripts/harness-feedback.sh audit` at the start of maintenance sessions to close open friction items.

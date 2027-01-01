@@ -19,7 +19,7 @@ private struct WatchWorkoutSink: WatchSessionSinkProtocol {
 @main
 struct SpindleIOSApp: App {
     @UIApplicationDelegateAdaptor(AppleHealthAppDelegate.self) private var healthDelegate
-    @State private var showsPendingRestore = false
+    @State private var pendingRestore = PendingRestore()
     let watchReceiver = WatchConnectivityReceiver(
         receiver: WatchSessionIngestor(
             sink: WatchWorkoutSink(repository: TrainingSessionStore.localRepository)
@@ -29,14 +29,17 @@ struct SpindleIOSApp: App {
     init() {
         SpindleNavigationType.apply()
         if AppLaunchScenario.current() == nil {
-            _showsPendingRestore = State(initialValue: AppBackupStore.restorePreparedBackup())
+            pendingRestore.isWaiting = AppBackupStore.restorePreparedBackup()
         }
     }
 
     var body: some Scene {
         WindowGroup {
-            root
-                .pendingRestoreCover(isPresented: $showsPendingRestore)
+            if pendingRestore.isWaiting {
+                PendingRestoreView().environment(pendingRestore)
+            } else {
+                root.environment(pendingRestore)
+            }
         }
     }
 

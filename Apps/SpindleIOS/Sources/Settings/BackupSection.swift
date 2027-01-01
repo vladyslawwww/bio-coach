@@ -50,7 +50,7 @@ struct BackupSection: View {
     @State private var showsExporter = false
     @State private var showsImporter = false
     @State private var showsConfirmation = false
-    @State private var showsPendingRestore = false
+    @Environment(PendingRestore.self) private var pendingRestore
     @State private var isWorking = false
     @State private var message: String?
 
@@ -93,7 +93,6 @@ struct BackupSection: View {
             )
         }
         .disabled(isWorking)
-        .pendingRestoreCover(isPresented: $showsPendingRestore)
         .alert(message ?? "", isPresented: Binding(
             get: { message != nil },
             set: {
@@ -140,7 +139,7 @@ struct BackupSection: View {
         await work(failure: "Could not prepare the backup. Nothing was changed.") { store in
             try await Task.detached { try store.prepareRestore(restore.data) }.value
             self.restore = nil
-            showsPendingRestore = true
+            pendingRestore.isWaiting = true
         }
     }
 

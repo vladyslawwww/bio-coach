@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "SpindleIOS",
   "launchFlag": "--spindle-scenario",
-  "description": "One stack (ADR-0017). The day is the root. Training, Coach, Numbers, Past days and Everything are pushed. Quick logs are sheets.",
+  "description": "One stack (ADR-0017). The day is the root. Training, Clew, Numbers, Past days and Everything are pushed. Quick logs are sheets.",
   "requiredBaselineStates": [
     "empty",
     "populated",
@@ -155,7 +155,7 @@
         },
         {
           "id": "everything",
-          "expectation": "Every feature by name, with search. No match offers Coach.",
+          "expectation": "Every feature by name, with search. No match offers Clew.",
           "expectedVisible": [
             "spindle.everything.list"
           ]
@@ -733,125 +733,125 @@
       ]
     },
     {
-      "id": "coach",
-      "name": "Coach",
-      "featureDoc": ".agents/skills/verify-app/references/features/coach.md",
+      "id": "clew",
+      "name": "Clew",
+      "featureDoc": ".agents/skills/verify-app/references/features/clew.md",
       "accessibilityIDs": [
-        "spindle.coach.moreMenu",
-        "spindle.coach.threadsButton",
-        "spindle.coach.newChatButton",
-        "spindle.coach.settingsButton",
-        "spindle.coach.emptyTitle",
-        "spindle.coach.addKeyButton",
-        "spindle.coach.inputField",
-        "spindle.coach.voiceButton",
-        "spindle.coach.voiceEnginePicker",
-        "spindle.coach.voicePacksLink",
-        "spindle.coach.sendButton",
-        "spindle.coach.pauseReply",
-        "spindle.coach.resumeReply",
-        "spindle.coach.keepPartialReply",
-        "spindle.coach.branchHere",
-        "spindle.coach.replayPrompt",
-        "spindle.coach.apiKeyField",
-        "spindle.coach.saveKeyButton",
-        "spindle.coach.settingsDoneButton"
+        "spindle.clew.moreMenu",
+        "spindle.clew.threadsButton",
+        "spindle.clew.newChatButton",
+        "spindle.clew.settingsButton",
+        "spindle.clew.emptyTitle",
+        "spindle.clew.addKeyButton",
+        "spindle.clew.inputField",
+        "spindle.clew.voiceButton",
+        "spindle.clew.voiceEnginePicker",
+        "spindle.clew.voicePacksLink",
+        "spindle.clew.sendButton",
+        "spindle.clew.pauseReply",
+        "spindle.clew.resumeReply",
+        "spindle.clew.keepPartialReply",
+        "spindle.clew.branchHere",
+        "spindle.clew.replayPrompt",
+        "spindle.clew.apiKeyField",
+        "spindle.clew.saveKeyButton",
+        "spindle.clew.settingsDoneButton"
       ],
       "interactiveIDs": [
-        "spindle.coach.moreMenu",
-        "spindle.coach.threadsButton",
-        "spindle.coach.newChatButton",
-        "spindle.coach.settingsButton",
-        "spindle.coach.addKeyButton",
-        "spindle.coach.inputField",
-        "spindle.coach.voiceButton",
-        "spindle.coach.voiceEnginePicker",
-        "spindle.coach.voicePacksLink",
-        "spindle.coach.sendButton",
-        "spindle.coach.pauseReply",
-        "spindle.coach.resumeReply",
-        "spindle.coach.keepPartialReply",
-        "spindle.coach.branchHere",
-        "spindle.coach.replayPrompt",
-        "spindle.coach.apiKeyField",
-        "spindle.coach.saveKeyButton",
-        "spindle.coach.settingsDoneButton"
+        "spindle.clew.moreMenu",
+        "spindle.clew.threadsButton",
+        "spindle.clew.newChatButton",
+        "spindle.clew.settingsButton",
+        "spindle.clew.addKeyButton",
+        "spindle.clew.inputField",
+        "spindle.clew.voiceButton",
+        "spindle.clew.voiceEnginePicker",
+        "spindle.clew.voicePacksLink",
+        "spindle.clew.sendButton",
+        "spindle.clew.pauseReply",
+        "spindle.clew.resumeReply",
+        "spindle.clew.keepPartialReply",
+        "spindle.clew.branchHere",
+        "spindle.clew.replayPrompt",
+        "spindle.clew.apiKeyField",
+        "spindle.clew.saveKeyButton",
+        "spindle.clew.settingsDoneButton"
       ],
       "states": [
         {
           "id": "empty",
-          "scenario": "coachEmpty",
-          "expectation": "The symbol, one line on what Coach can do, and Add your API key.",
+          "scenario": "clewEmpty",
+          "expectation": "The symbol, one line on what Clew can do, and Add your API key.",
           "expectedVisible": [
-            "spindle.coach.moreMenu",
-            "spindle.coach.newChatButton",
-            "spindle.coach.emptyTitle",
-            "spindle.coach.addKeyButton",
-            "spindle.coach.inputField",
-            "spindle.coach.voiceButton",
-            "spindle.coach.sendButton"
+            "spindle.clew.moreMenu",
+            "spindle.clew.newChatButton",
+            "spindle.clew.emptyTitle",
+            "spindle.clew.addKeyButton",
+            "spindle.clew.inputField",
+            "spindle.clew.voiceButton",
+            "spindle.clew.sendButton"
           ]
         },
         {
           "id": "populated",
-          "scenario": "coachPopulated",
+          "scenario": "clewPopulated",
           "expectation": "Conversation bubbles with tool-call action chips, native charts and plans in replies, suggested replies on the latest one, and composer.",
           "expectedVisible": [
-            "spindle.coach.moreMenu",
-            "spindle.coach.newChatButton",
-            "spindle.coach.inputField",
-            "spindle.coach.voiceButton",
-            "spindle.coach.sendButton"
+            "spindle.clew.moreMenu",
+            "spindle.clew.newChatButton",
+            "spindle.clew.inputField",
+            "spindle.clew.voiceButton",
+            "spindle.clew.sendButton"
           ]
         },
         {
           "id": "responding",
-          "scenario": "coachResponding",
+          "scenario": "clewResponding",
           "expectation": "Show the reply in progress, with a short note while a chart is still arriving, a pause control, and steering composer.",
           "expectedVisible": [
-            "spindle.coach.pauseReply"
+            "spindle.clew.pauseReply"
           ]
         },
         {
           "id": "interrupted",
-          "scenario": "coachInterrupted",
+          "scenario": "clewInterrupted",
           "expectation": "Offer to resume the saved turn or keep its partial reply.",
           "expectedVisible": [
-            "spindle.coach.resumeReply",
-            "spindle.coach.keepPartialReply"
+            "spindle.clew.resumeReply",
+            "spindle.clew.keepPartialReply"
           ]
         },
         {
           "id": "promptMenu",
           "expectation": "A text prompt can seed a branch or be edited for replay.",
           "expectedVisible": [
-            "spindle.coach.branchHere",
-            "spindle.coach.replayPrompt"
+            "spindle.clew.branchHere",
+            "spindle.clew.replayPrompt"
           ]
         },
         {
           "id": "settings",
           "expectation": "Simple 3-field BYOK provider, model, and Keychain API key sheet.",
           "expectedVisible": [
-            "spindle.coach.apiKeyField",
-            "spindle.coach.saveKeyButton",
-            "spindle.coach.voiceEnginePicker",
-            "spindle.coach.settingsDoneButton"
+            "spindle.clew.apiKeyField",
+            "spindle.clew.saveKeyButton",
+            "spindle.clew.voiceEnginePicker",
+            "spindle.clew.settingsDoneButton"
           ]
         },
         {
           "id": "settingsTinyASR",
           "expectation": "TinyASR selected, with a link to download and choose voice languages.",
           "expectedVisible": [
-            "spindle.coach.voiceEnginePicker",
-            "spindle.coach.voicePacksLink"
+            "spindle.clew.voiceEnginePicker",
+            "spindle.clew.voicePacksLink"
           ]
         },
         {
           "id": "recording",
           "expectation": "Timer and stop control while recording; Send is off. Stopping, or opening a sheet, adds the transcript to the draft.",
           "expectedVisible": [
-            "spindle.coach.voiceButton"
+            "spindle.clew.voiceButton"
           ]
         },
         {
@@ -862,273 +862,273 @@
         },
         {
           "id": "offline",
-          "scenario": "coachOffline",
-          "expectation": "Offline notice displayed cleanly above Coach chat.",
+          "scenario": "clewOffline",
+          "expectation": "Offline notice displayed cleanly above Clew chat.",
           "expectedVisible": [
-            "spindle.coach.moreMenu",
-            "spindle.coach.newChatButton",
-            "spindle.coach.emptyTitle",
-            "spindle.coach.addKeyButton",
-            "spindle.coach.inputField",
-            "spindle.coach.voiceButton",
-            "spindle.coach.sendButton"
+            "spindle.clew.moreMenu",
+            "spindle.clew.newChatButton",
+            "spindle.clew.emptyTitle",
+            "spindle.clew.addKeyButton",
+            "spindle.clew.inputField",
+            "spindle.clew.voiceButton",
+            "spindle.clew.sendButton"
           ]
         },
         {
           "id": "error",
-          "scenario": "coachError",
-          "expectation": "API error notice displayed cleanly above Coach chat.",
+          "scenario": "clewError",
+          "expectation": "API error notice displayed cleanly above Clew chat.",
           "expectedVisible": [
-            "spindle.coach.moreMenu",
-            "spindle.coach.newChatButton",
-            "spindle.coach.emptyTitle",
-            "spindle.coach.addKeyButton",
-            "spindle.coach.inputField",
-            "spindle.coach.voiceButton",
-            "spindle.coach.sendButton"
+            "spindle.clew.moreMenu",
+            "spindle.clew.newChatButton",
+            "spindle.clew.emptyTitle",
+            "spindle.clew.addKeyButton",
+            "spindle.clew.inputField",
+            "spindle.clew.voiceButton",
+            "spindle.clew.sendButton"
           ]
         },
         {
           "id": "more",
-          "expectation": "Menu with past chats, Coach settings, what Coach knows, and setup.",
+          "expectation": "Menu with past chats, Clew settings, what Clew knows, and setup.",
           "expectedVisible": [
-            "spindle.coach.threadsButton",
-            "spindle.coach.settingsButton"
+            "spindle.clew.threadsButton",
+            "spindle.clew.settingsButton"
           ]
         }
       ],
       "transitions": [
         {
-          "id": "coach-empty-more",
+          "id": "clew-empty-more",
           "from": "empty",
           "to": "more",
-          "action": "tap:spindle.coach.moreMenu"
+          "action": "tap:spindle.clew.moreMenu"
         },
         {
-          "id": "coach-populated-more",
+          "id": "clew-populated-more",
           "from": "populated",
           "to": "more",
-          "action": "tap:spindle.coach.moreMenu"
+          "action": "tap:spindle.clew.moreMenu"
         },
         {
-          "id": "coach-offline-more",
+          "id": "clew-offline-more",
           "from": "offline",
           "to": "more",
-          "action": "tap:spindle.coach.moreMenu"
+          "action": "tap:spindle.clew.moreMenu"
         },
         {
-          "id": "coach-error-more",
+          "id": "clew-error-more",
           "from": "error",
           "to": "more",
-          "action": "tap:spindle.coach.moreMenu"
+          "action": "tap:spindle.clew.moreMenu"
         },
         {
-          "id": "coach-add-key",
+          "id": "clew-add-key",
           "from": "empty",
           "to": "settings",
-          "action": "tap:spindle.coach.addKeyButton"
+          "action": "tap:spindle.clew.addKeyButton"
         },
         {
-          "id": "coach-new-chat",
+          "id": "clew-new-chat",
           "from": "empty",
           "to": "empty",
-          "action": "tap:spindle.coach.newChatButton"
+          "action": "tap:spindle.clew.newChatButton"
         },
         {
-          "id": "coach-focus-input",
+          "id": "clew-focus-input",
           "from": "empty",
           "to": "empty",
-          "action": "tap:spindle.coach.inputField"
+          "action": "tap:spindle.clew.inputField"
         },
         {
-          "id": "coach-send-empty",
+          "id": "clew-send-empty",
           "from": "empty",
           "to": "populated",
-          "action": "tap:spindle.coach.sendButton"
+          "action": "tap:spindle.clew.sendButton"
         },
         {
-          "id": "coach-voice",
+          "id": "clew-voice",
           "from": "populated",
           "to": "recording",
-          "action": "tap:spindle.coach.voiceButton"
+          "action": "tap:spindle.clew.voiceButton"
         },
         {
-          "id": "coach-voice-stop",
+          "id": "clew-voice-stop",
           "from": "recording",
           "to": "populated",
-          "action": "tap:spindle.coach.voiceButton",
+          "action": "tap:spindle.clew.voiceButton",
           "isReverseState": true
         },
         {
-          "id": "coach-voice-empty",
+          "id": "clew-voice-empty",
           "from": "empty",
           "to": "recording",
-          "action": "tap:spindle.coach.voiceButton"
+          "action": "tap:spindle.clew.voiceButton"
         },
         {
-          "id": "coach-voice-offline",
+          "id": "clew-voice-offline",
           "from": "offline",
           "to": "recording",
-          "action": "tap:spindle.coach.voiceButton"
+          "action": "tap:spindle.clew.voiceButton"
         },
         {
-          "id": "coach-voice-error",
+          "id": "clew-voice-error",
           "from": "error",
           "to": "recording",
-          "action": "tap:spindle.coach.voiceButton"
+          "action": "tap:spindle.clew.voiceButton"
         },
         {
-          "id": "coach-voice-engine",
+          "id": "clew-voice-engine",
           "from": "settings",
           "to": "settingsTinyASR",
-          "action": "tap:spindle.coach.voiceEnginePicker"
+          "action": "tap:spindle.clew.voiceEnginePicker"
         },
         {
-          "id": "coach-voice-engine-back",
+          "id": "clew-voice-engine-back",
           "from": "settingsTinyASR",
           "to": "settings",
-          "action": "tap:spindle.coach.voiceEnginePicker",
+          "action": "tap:spindle.clew.voiceEnginePicker",
           "isReverseState": true
         },
         {
-          "id": "coach-voice-packs",
+          "id": "clew-voice-packs",
           "from": "settingsTinyASR",
           "to": "voicePacks",
-          "action": "tap:spindle.coach.voicePacksLink"
+          "action": "tap:spindle.clew.voicePacksLink"
         },
         {
-          "id": "coach-pop-new",
+          "id": "clew-pop-new",
           "from": "populated",
           "to": "empty",
-          "action": "tap:spindle.coach.newChatButton",
+          "action": "tap:spindle.clew.newChatButton",
           "isReverseState": true
         },
         {
-          "id": "coach-pop-input",
+          "id": "clew-pop-input",
           "from": "populated",
           "to": "populated",
-          "action": "tap:spindle.coach.inputField"
+          "action": "tap:spindle.clew.inputField"
         },
         {
-          "id": "coach-pop-send",
+          "id": "clew-pop-send",
           "from": "populated",
           "to": "responding",
-          "action": "tap:spindle.coach.sendButton"
+          "action": "tap:spindle.clew.sendButton"
         },
         {
-          "id": "coach-pause",
+          "id": "clew-pause",
           "from": "responding",
           "to": "interrupted",
-          "action": "tap:spindle.coach.pauseReply"
+          "action": "tap:spindle.clew.pauseReply"
         },
         {
-          "id": "coach-resume",
+          "id": "clew-resume",
           "from": "interrupted",
           "to": "responding",
-          "action": "tap:spindle.coach.resumeReply"
+          "action": "tap:spindle.clew.resumeReply"
         },
         {
-          "id": "coach-keep-partial",
+          "id": "clew-keep-partial",
           "from": "interrupted",
           "to": "populated",
-          "action": "tap:spindle.coach.keepPartialReply"
+          "action": "tap:spindle.clew.keepPartialReply"
         },
         {
-          "id": "coach-open-prompt-menu",
+          "id": "clew-open-prompt-menu",
           "from": "populated",
           "to": "promptMenu",
           "action": "longPress:text prompt"
         },
         {
-          "id": "coach-branch",
+          "id": "clew-branch",
           "from": "promptMenu",
           "to": "populated",
-          "action": "tap:spindle.coach.branchHere"
+          "action": "tap:spindle.clew.branchHere"
         },
         {
-          "id": "coach-replay",
+          "id": "clew-replay",
           "from": "promptMenu",
           "to": "populated",
-          "action": "tap:spindle.coach.replayPrompt"
+          "action": "tap:spindle.clew.replayPrompt"
         },
         {
-          "id": "coach-settings-key",
+          "id": "clew-settings-key",
           "from": "settings",
           "to": "settings",
-          "action": "tap:spindle.coach.apiKeyField"
+          "action": "tap:spindle.clew.apiKeyField"
         },
         {
-          "id": "coach-settings-save",
+          "id": "clew-settings-save",
           "from": "settings",
           "to": "settings",
-          "action": "tap:spindle.coach.saveKeyButton"
+          "action": "tap:spindle.clew.saveKeyButton"
         },
         {
-          "id": "coach-settings-done",
+          "id": "clew-settings-done",
           "from": "settings",
           "to": "empty",
-          "action": "tap:spindle.coach.settingsDoneButton",
+          "action": "tap:spindle.clew.settingsDoneButton",
           "isReverseState": true
         },
         {
-          "id": "coach-offline-add-key",
+          "id": "clew-offline-add-key",
           "from": "offline",
           "to": "settings",
-          "action": "tap:spindle.coach.addKeyButton"
+          "action": "tap:spindle.clew.addKeyButton"
         },
         {
-          "id": "coach-offline-new",
+          "id": "clew-offline-new",
           "from": "offline",
           "to": "offline",
-          "action": "tap:spindle.coach.newChatButton"
+          "action": "tap:spindle.clew.newChatButton"
         },
         {
-          "id": "coach-offline-input",
+          "id": "clew-offline-input",
           "from": "offline",
           "to": "offline",
-          "action": "tap:spindle.coach.inputField"
+          "action": "tap:spindle.clew.inputField"
         },
         {
-          "id": "coach-offline-send",
+          "id": "clew-offline-send",
           "from": "offline",
           "to": "offline",
-          "action": "tap:spindle.coach.sendButton"
+          "action": "tap:spindle.clew.sendButton"
         },
         {
-          "id": "coach-error-add-key",
+          "id": "clew-error-add-key",
           "from": "error",
           "to": "settings",
-          "action": "tap:spindle.coach.addKeyButton"
+          "action": "tap:spindle.clew.addKeyButton"
         },
         {
-          "id": "coach-error-new",
+          "id": "clew-error-new",
           "from": "error",
           "to": "error",
-          "action": "tap:spindle.coach.newChatButton"
+          "action": "tap:spindle.clew.newChatButton"
         },
         {
-          "id": "coach-error-input",
+          "id": "clew-error-input",
           "from": "error",
           "to": "error",
-          "action": "tap:spindle.coach.inputField"
+          "action": "tap:spindle.clew.inputField"
         },
         {
-          "id": "coach-error-send",
+          "id": "clew-error-send",
           "from": "error",
           "to": "error",
-          "action": "tap:spindle.coach.sendButton"
+          "action": "tap:spindle.clew.sendButton"
         },
         {
-          "id": "coach-more-threads",
+          "id": "clew-more-threads",
           "from": "more",
           "to": "populated",
-          "action": "tap:spindle.coach.threadsButton"
+          "action": "tap:spindle.clew.threadsButton"
         },
         {
-          "id": "coach-more-settings",
+          "id": "clew-more-settings",
           "from": "more",
           "to": "settings",
-          "action": "tap:spindle.coach.settingsButton"
+          "action": "tap:spindle.clew.settingsButton"
         }
       ]
     },

@@ -7,6 +7,7 @@ public struct SpindleBand: Equatable, Identifiable, Sendable {
     /// `nil` until this pillar has any data, so the app grows with what it knows.
     public let progress: Double?
     public let reading: String
+    public let parts: [PillarPart]
 
     public var id: PillarKind {
         pillar
@@ -27,9 +28,14 @@ public struct SpindleDay: Equatable, Sendable {
     public let detail: String
     public let nextItem: EvaluatedRoutineItem?
 
-    /// Every goal is met, so anything still open is an offer and not a duty.
+    /// Every goal in use is met, so anything still open is an offer and not a duty.
     public var isCovered: Bool {
-        bands.allSatisfy(\.isWound)
+        Self.isCovered(bands)
+    }
+
+    private static func isCovered(_ bands: [SpindleBand]) -> Bool {
+        let inUse = bands.filter { $0.progress != nil }
+        return !inUse.isEmpty && inUse.allSatisfy(\.isWound)
     }
 
     public func listTitle(open: Int) -> String {
@@ -67,7 +73,8 @@ public struct SpindleDay: Equatable, Sendable {
                 pillar: pillar,
                 progress: isKnown ? today
                     .map { $0.status.isMetOrProtected ? 1 : min(0.95, $0.progress) } : nil,
-                reading: isKnown ? today?.actualSummary ?? "Nothing yet today" : pillar.firstStep
+                reading: isKnown ? today?.actualSummary ?? "Nothing yet today" : pillar.firstStep,
+                parts: isKnown ? today?.parts ?? [] : []
             )
         }
     }
@@ -81,7 +88,7 @@ public struct SpindleDay: Equatable, Sendable {
         guard bands.contains(where: { $0.progress != nil }) else {
             return ("Start with one thing.", "Whatever you log shows up here.")
         }
-        if bands.allSatisfy(\.isWound) {
+        if isCovered(bands) {
             let open = due.first.map { "\($0.item.title) is still there if you want it." }
             return ("Today is covered.", open ?? "Nothing else needs you today.")
         }
@@ -91,7 +98,8 @@ public struct SpindleDay: Equatable, Sendable {
         }
         guard let first = due.first else {
             let wound = bands.count { $0.isWound }
-            return ("Nothing left \(slot.moment).", "\(wound) of \(bands.count) goals met.")
+            let inUse = bands.count { $0.progress != nil }
+            return ("Nothing left \(slot.moment).", "\(wound) of \(inUse) goals met.")
         }
         let count = due.count == 1 ? "One thing" : "\(due.count) things"
         return ("\(count) left \(slot.moment).", "First up: \(first.item.title).")
@@ -129,11 +137,11 @@ extension PillarKind {
     /// What adds this pillar's first thread.
     var firstStep: String {
         switch self {
-        case .physique: "Starts with food or weight"
-        case .longevity: "Starts with steps or sleep"
+        case .food: "Starts with food or water"
+        case .movement: "Starts with your steps"
         case .strength: "Starts with one set"
-        case .consistency: "Starts with anything you log"
-        case .readiness: "Starts with a check-in"
+        case .mind: "Starts with a check-in"
+        case .sleep: "Starts with one night"
         }
     }
 }

@@ -56,14 +56,14 @@ struct LifestyleLogView: View {
         defer { isSaving = false }
         do {
             let quantity = try quantityValue.map {
-                try CoachHealthRecord.Quantity(
+                try ClewHealthRecord.Quantity(
                     value: $0,
                     unit: unit,
                     lowerReference: nil,
                     upperReference: nil
                 )
             }
-            let record = try CoachHealthRecord(
+            let record = try ClewHealthRecord(
                 id: UUID(),
                 category: .lifestyle,
                 name: kind.rawValue,
@@ -71,7 +71,7 @@ struct LifestyleLogView: View {
                 quantity: quantity,
                 notes: name.isEmpty ? nil : name
             )
-            guard try await CoachHealthRecordRepository.local.replace(
+            guard try await ClewHealthRecordRepository.local.replace(
                 id: record.id,
                 expected: nil,
                 with: record

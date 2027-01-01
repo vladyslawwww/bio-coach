@@ -51,8 +51,8 @@
       "allowedExternalImports": ["Foundation", "SQLite3", "SwiftData", "CloudKit", "OSLog"],
       "requiresUnitTests": true
     },
-    "SpindleCoach": {
-      "path": "Packages/SpindleCoach",
+    "SpindleClew": {
+      "path": "Packages/SpindleClew",
       "kind": "package",
       "layer": "orchestration",
       "allowedInternalDeps": ["SpindleDomain", "SpindleAnalytics"],
@@ -83,7 +83,7 @@
         "SpindleDomain",
         "SpindleAnalytics",
         "SpindleSync",
-        "SpindleCoach",
+        "SpindleClew",
         "SpindlePersistence",
         "SpindleVision",
         "SpindleVoice"

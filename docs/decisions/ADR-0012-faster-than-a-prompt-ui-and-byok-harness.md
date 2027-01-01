@@ -13,7 +13,7 @@ Even after a visual refresh, multi-section configuration forms, diagnostic panel
 2. **Data Visualization Carve-Out (First-Class 2D & 3D Exploration):** The Faster-Than-a-Prompt action rule applies **only to actions and configuration workflows, never to data visualization or historical analysis**. Users must be able to deeply analyze all historical training, recovery, nutrition, hydration, and body data with rich, interactive native 2D (`Swift Charts`) and GPU-accelerated 3D (`SceneKit`) visualizations, multi-range filtering (`7D / 30D / 90D / 1Y / All`), and tap-to-inspect detail views without overloading primary daily screens.
 3. **AI Chat Harness for Complex Actions:** Complex planning, schedule edits, program adjustments, weekly reviews, setup tuning, and multi-step workflows live in a persistent AI chat harness instead of dense forms.
 4. **Full App Control and Memory:** The AI harness remembers chat history and user progress, reads all on-device training, health, and schedule data, and exposes structured read/write tools to modify anything the user can modify (with atomic persistence and undo).
-5. **BYOK-Only AI Runtime:** Coach chat runs exclusively through user-supplied BYOK API keys (OpenAI, Anthropic, Gemini) stored in Keychain. All core training, health tracking, and 2D/3D historical analytics remain 100% usable offline without a key.
+5. **BYOK-Only AI Runtime:** Clew chat runs exclusively through user-supplied BYOK API keys (OpenAI, Anthropic, Gemini) stored in Keychain. All core training, health tracking, and 2D/3D historical analytics remain 100% usable offline without a key.
 6. **Delivery Order:** Ship a simple, FitNotes-grade gym training experience first (`#106`), then ship the complete BYOK AI chat harness and app-wide form declutter (`#107`), followed by the Deep 3D Historical Analytics Studio and advanced hydration, supplement-stack, and biometric logging sheets (`#113`).
 
 ## Alternatives Rejected
@@ -23,4 +23,4 @@ Even after a visual refresh, multi-section configuration forms, diagnostic panel
 ## Consequences
 - Every new UI screen or form must pass the Faster-Than-a-Prompt test during design and review.
 - Every user-mutable app entity must be reachable by AI harness tools using the same domain and persistence repositories.
-- `SpindleCoach` focuses strictly on Keychain-backed BYOK multi-turn chat, memory, and tool calling.
+- `SpindleClew` focuses strictly on Keychain-backed BYOK multi-turn chat, memory, and tool calling.

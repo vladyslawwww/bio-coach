@@ -78,8 +78,7 @@ public extension DailyRoutineConfigPatch {
                 sleepHoursGoal: sleep,
                 proteinTargetRatio: current.proteinTargetRatio,
                 hydrationTargetRatio: current.hydrationTargetRatio,
-                weeklyWorkoutTarget: workouts,
-                minimumStrengthWorkingSets: current.minimumStrengthWorkingSets
+                weeklyWorkoutTarget: workouts
             )
         } catch {
             return nil

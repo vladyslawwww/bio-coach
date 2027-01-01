@@ -16,7 +16,7 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
 <a href="https://vladyslawwww.github.io/spindle/">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/spindle-demo-poster.jpg">
-    <img alt="Demo: five things to track become five rows in Spindle. Someone weighs in, logs three sets, asks Coach a question and sees the day covered." src="docs/media/spindle-demo.webp" width="100%">
+    <img alt="Demo: five things to track become five rows in Spindle. Someone weighs in, logs three sets, asks Clew a question and sees the day covered." src="docs/media/spindle-demo.webp" width="100%">
   </picture>
 </a>
 
@@ -38,7 +38,7 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
     <td width="33%" valign="top">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/weigh-in.jpg">
-        <img alt="Tapping Weigh in, entering 82.4 kg, and seeing the Physique row start to fill" src="docs/media/weigh-in.webp" width="100%">
+        <img alt="Tapping Weigh in, entering 82.4 kg, and seeing the day start to fill" src="docs/media/weigh-in.webp" width="100%">
       </picture>
       <h3>Do one thing</h3>
       The day says what to do next. Do it, and its row fills in.
@@ -52,14 +52,14 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
       Weight and reps are already filled in. One tap logs the set and starts your rest.
     </td>
     <td width="33%" valign="top">
-      <img alt="Coach answering how a cut is going, with two numbers, a weight chart and a button to plan next week" src="docs/media/coach.jpg" width="100%">
-      <h3>Ask Coach</h3>
-      Get a chart and a next step. Coach can also log and change things for you.
+      <img alt="Clew answering how a cut is going, with two numbers, a weight chart and a button to plan next week" src="docs/media/clew.jpg" width="100%">
+      <h3>Ask Clew</h3>
+      Get a chart and a next step. Clew can also log and change things for you.
     </td>
   </tr>
   <tr>
     <td width="33%" valign="top">
-      <img alt="Longevity page: a sentence about steps, a bar chart and How do you know" src="docs/media/longevity.jpg" width="100%">
+      <img alt="Movement page: a sentence about steps, a bar chart and How do you know" src="docs/media/movement.jpg" width="100%">
       <h3>See how it knows</h3>
       Every page starts with a sentence. The numbers behind it are one tap away.
     </td>
@@ -82,11 +82,13 @@ These are recordings of the real app in the iPhone Simulator with demo data. In 
 
 | Row | Fills with |
 | --- | --- |
-| **Physique** | Protein, meals and weigh-ins |
-| **Longevity** | Steps and sleep |
-| **Strength** | Sets, or a rest day once your week is on track |
-| **Consistency** | Any two habits, including a 15-minute session |
-| **Readiness** | Mood and energy, with sleep and heart data |
+| **Food** | Protein, calories and water, if you track them |
+| **Movement** | Steps |
+| **Strength** | A session, or a rest day once your week is on track |
+| **Mind** | One check-in. A bad day counts as much as a good one |
+| **Sleep** | Hours, and how close bedtime is to your usual |
+
+Nothing counts twice, and nothing missing is guessed.
 
 ## What it does
 
@@ -94,13 +96,13 @@ These are recordings of the real app in the iPhone Simulator with demo data. In 
 - **Health:** Apple Health sync, food targets, Fitatu import, water, caffeine, supplements and body measurements
 - **Looking back:** charts for everything you track, in 2D and 3D, with patterns such as late nights and skipped sessions
 - **Around the app:** widgets, Live Activities, reminders you choose, and your day and training on Apple Watch
-- **Coach:** optional chat with your own OpenAI, Anthropic or Gemini key, typed or spoken
+- **Clew:** optional chat with your own OpenAI, Anthropic or Gemini key, typed or spoken
 
 ## Private by design
 
 - Your records stay on your iPhone. There is no Spindle account or server.
 - Logging, charts and plans work offline and without an AI key.
-- Your key stays in the Keychain. When you use Coach, it sends your messages and the training, food and health data it needs to the AI provider you chose. Calendar titles, detailed Apple Health records and photos have their own switches.
+- Your key stays in the Keychain. When you use Clew, it sends your messages and the training, food and health data it needs to the AI provider you chose. Calendar titles, detailed Apple Health records and photos have their own switches.
 - Web research is off until you turn it on. It sends search words to Wikipedia, Europe PMC, Exa and Google.
 
 Spindle is a personal training and habit app. It does not diagnose or treat anything.
@@ -145,8 +147,8 @@ flowchart LR
     Sync --> Store["Storage on your device"]
     Store --> Rules["Rules: rows, plans, patterns"]
     Rules --> Apps["iPhone, Watch, widgets"]
-    Rules --> Coach["Coach, with your key"]
-    Coach --> Apps
+    Rules --> Clew["Clew, with your key"]
+    Clew --> Apps
 ```
 
 See the [architecture map](docs/architecture/generated-map.md) and the [decisions](docs/decisions/README.md) behind it.

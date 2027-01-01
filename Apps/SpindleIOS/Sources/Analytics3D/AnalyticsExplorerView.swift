@@ -9,7 +9,7 @@ struct AnalyticsExplorerView: View {
     @Bindable var wellness: WellnessRoutineStore
     @Bindable var measurements: MeasurementCheckInStore
     let goals: ProgressGoalStore
-    let onAskCoach: ((String) -> Void)?
+    let onAskClew: ((String) -> Void)?
 
     @Environment(\.dismiss) var dismiss
     @Environment(\.colorScheme) var colorScheme
@@ -32,7 +32,7 @@ struct AnalyticsExplorerView: View {
         wellness: WellnessRoutineStore,
         measurements: MeasurementCheckInStore,
         goals: ProgressGoalStore,
-        onAskCoach: ((String) -> Void)? = nil
+        onAskClew: ((String) -> Void)? = nil
     ) {
         _selectedLens = State(initialValue: initialLens)
         self.trainingStore = trainingStore
@@ -40,7 +40,7 @@ struct AnalyticsExplorerView: View {
         self.wellness = wellness
         self.measurements = measurements
         self.goals = goals
-        self.onAskCoach = onAskCoach
+        self.onAskClew = onAskClew
     }
 
     var report: HistoricalAnalyticsLensReport {
@@ -66,9 +66,9 @@ struct AnalyticsExplorerView: View {
     var lensAccent: Color {
         switch selectedLens {
         case .training: SpindlePalette.strength
-        case .recovery: SpindlePalette.readiness
-        case .nutrition: SpindlePalette.longevity
-        case .body: SpindlePalette.physique
+        case .recovery: SpindlePalette.sleep
+        case .nutrition: SpindlePalette.food
+        case .body: SpindlePalette.food
         }
     }
 

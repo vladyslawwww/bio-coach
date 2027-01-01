@@ -38,7 +38,7 @@ private struct MetricHistoryChart: View {
                 chart(metric).frame(height: 225)
                 if metric.samples.contains(where: { $0.trend != nil }) {
                     Label("Smoothed weight", systemImage: "line.diagonal")
-                        .font(.footnote).foregroundStyle(SpindlePalette.longevity)
+                        .font(.footnote).foregroundStyle(SpindlePalette.ink)
                 }
             }
         }
@@ -100,7 +100,7 @@ private struct MetricHistoryChart: View {
                         y: .value("Trend", trend),
                         series: .value("Series", "Trend")
                     )
-                    .foregroundStyle(SpindlePalette.longevity)
+                    .foregroundStyle(SpindlePalette.ink)
                     .lineStyle(StrokeStyle(lineWidth: 2, dash: [6, 3]))
                 }
             }

@@ -8,17 +8,15 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **MMC** | `ExerciseSetLog.mindMuscleConnection` | Mind-Muscle Connection rating (1 to 5) measuring target muscle focus during a set. |
 | **Mechanical Tension** | `ExerciseSetLog.perceivedTension` | Subjective perceived tension rating (1 to 5) on the target muscle during a set. |
 | **Stimulus Quality** | `ExerciseSetLog.stimulusQuality` | Deterministic 0.0 to 1.0 score combining RIR proximity, MMC, and perceived tension. |
-| **Minimum Viable Session (MVS)** | `WorkoutSession.isMinimumViableSession`, `TimeBudgetedMVSPlanner` | Time-budgeted workout session (planned by `TimeBudgetedMVSPlanner` from the minutes the user has) maximizing high-SFR working sets to protect Consistency without shame spirals. |
+| **Minimum Viable Session (MVS)** | `WorkoutSession.isMinimumViableSession`, `TimeBudgetedMVSPlanner` | Time-budgeted workout session (planned by `TimeBudgetedMVSPlanner` from the minutes the user has) maximizing high-SFR working sets to keep training regular without shame spirals. |
 | **NEAT** | `DailyHealthSnapshot.steps`, `activeEnergyKcal` | Non-Exercise Activity Thermogenesis: daily walking steps and non-workout movement. |
 | **Daily Snapshot** | `DailyHealthSnapshot` | Canonical merged record for a single local calendar day (`yyyy-MM-dd` id) across HealthKit, Watch, Fitatu, and manual inputs. |
 | **Gym ROI** | `GymMembershipROI` | Financial return on gym membership: `monthlyFee / visitsInPeriod` (`costPerVisit`). |
-| **Physique Score** | `CoachPillarScores.physique` | 0 to 100 score combining protein/macro adherence and hypertrophy stimulus quality. |
-| **Longevity Score** | `CoachPillarScores.longevity` | 0 to 100 score combining sleep duration, bedtime regularity, cardio/HRV markers, and NEAT steps. |
-| **Strength Score** | `CoachPillarScores.strength` | 0 to 100 score combining hard-set ratio (RIR <= 3), stimulus quality, and e1RM progression. |
+| **Pillar** | `PillarKind` | One of five things Spindle helps with: Food, Movement, Strength, Mind, Sleep. |
+| **Part** | `PillarPart` | One thing that fills a pillar, such as protein or hours of sleep. Parts of a pillar count the same, and only tracked parts count. |
 | **Streak** | `ProgressMilestones.Streak` | Counts completed periods. One missed period preserves the run without credit. Two consecutive misses end it. Training uses the current weekly target (default one day), body check-ins count weekly, and other tracks count daily. |
-| **Consistency Score** | `CoachPillarScores.consistency` | 0 to 100 ADHD-friendly momentum score rewarding showing up (including MVS) without cliff-drop streak resets. |
-| **Readiness Score** | `CoachPillarScores.readiness` | 0 to 100 mind and recovery score combining mood, energy, stress, and sleep debt. |
 | **Correlation Finding** | `CorrelationFinding` | Deterministic lagged behavioral relationship (e.g., bedtime > 23:00 -> next-day gym skip rate delta) with explicit `sampleSize` and `actionableNudge`. |
+| **Clew** | `SpindleClew`, `ClewHarnessStore` | The AI chat in Spindle, which can read and change everything in the app. An old word for a ball of thread, and the origin of "clue". It is said the same way. |
 | **BYOK** | `BYOKPlatform` | Bring Your Own API Key. Provider keys are stored in Keychain. |
 | **Vertical Slice** | GitHub label `type:slice` | Smallest independently testable end-to-end feature increment (domain + behavioral tests + adapter/UI) completable by one agent session. |
 | **Volume Landmarks** | `VolumeLandmarks` (`mv`, `mev`, `mav`, `mrv`) | Weekly hard-set thresholds per muscle group: Maintenance Volume (MV), Minimum Effective Volume (MEV), Maximum Adaptive Volume (MAV), and Maximum Recoverable Volume (MRV). |

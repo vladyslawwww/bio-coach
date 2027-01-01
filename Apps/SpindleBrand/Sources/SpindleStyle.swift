@@ -9,13 +9,13 @@ enum SpindleColor {
     static let ink = Color("Ink")
     static let inkMuted = Color("InkMuted")
 
-    /// Physique, longevity, strength, consistency, readiness. The order never changes.
+    /// Food, movement, strength, mind, sleep. The order never changes.
     static let dyes = [
-        Color("PillarPhysique"),
-        Color("PillarLongevity"),
+        Color("PillarFood"),
+        Color("PillarMovement"),
         Color("PillarStrength"),
-        Color("PillarConsistency"),
-        Color("PillarReadiness"),
+        Color("PillarMind"),
+        Color("PillarSleep"),
     ]
     static let strength = Color("PillarStrength")
 }

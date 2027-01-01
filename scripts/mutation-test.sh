@@ -26,7 +26,7 @@ if [[ ${#target_files[@]} -eq 0 ]]; then
     # Byte order, because the sample depends on file order and locales differ between a Mac and CI.
     while IFS= read -r f; do
         target_files+=("$f")
-    done < <(find Packages/SpindleDomain/Sources Packages/SpindleAnalytics/Sources Packages/SpindleSync/Sources Packages/SpindleCoach/Sources -name '*.swift' -type f | LC_ALL=C sort)
+    done < <(find Packages/SpindleDomain/Sources Packages/SpindleAnalytics/Sources Packages/SpindleSync/Sources Packages/SpindleClew/Sources -name '*.swift' -type f | LC_ALL=C sort)
 fi
 
 python3 - "$REPO_ROOT" "$min_score" "$max_mutants" "${target_files[@]}" <<'PY'
@@ -53,6 +53,8 @@ MUTATIONS = [
     (" / Double(", " * Double("),
     ("guard !", "guard "),
 ]
+
+COMPARATORS = (".sorted {", ".sorted(by:", ".min {", ".min(by:", ".max {", ".max(by:")
 
 active_backup: tuple[str, str] | None = None
 active_test: subprocess.Popen[str] | None = None
@@ -120,10 +122,13 @@ for rel_path in target_files:
             continue
         for old, new in MUTATIONS:
             if old in line:
-                # Probe order direction in sorting closures. Including equality there only
+                nearby = "".join(lines[max(0, idx - 4) : idx + 1])
+                # Probe order direction in sorting closures, also when they span lines. Including equality there only
                 # violates the comparator contract and often leaves observable order intact.
-                if old == " < " and any(token in stripped for token in (".sorted", ".min(by:", ".max(by:")):
+                if old == " < " and any(token in nearby for token in COMPARATORS):
                     new = " > "
+                elif old == " > " and any(token in nearby for token in COMPARATORS):
+                    new = " < "
                 mutated = line.replace(old, new, 1)
                 if mutated != line:
                     candidates.append((abs_path, idx, old.strip(), new.strip(), mutated))

@@ -32,12 +32,17 @@ public struct LabelScan: Equatable, Sendable {
         let placed = ordered.map { Placed(piece: $0, tilt: tilt) }.sorted { $0.start.x < $1.start.x }
         var lines: [[Placed]] = []
         for piece in placed {
-            let candidates = lines.indices.compactMap { index -> (index: Int, gap: Double)? in
-                guard let last = lines[index].last, let gap = last.verticalGap(to: piece) else { return nil }
-                return (index, gap)
+            let level = lines.indices.filter { lines[$0].last?.verticalGap(to: piece) != nil }
+            // A piece belongs to its neighbour, not to text further left that the neighbour hides.
+            let neighbours = level.filter { one in
+                !level.contains { Self.start(of: lines[$0]) >= Self.end(of: lines[one]) }
             }
-            if let best = candidates.min(by: { $0.gap < $1.gap }) {
-                lines[best.index].append(piece)
+            let best = neighbours.min {
+                (lines[$0].last?.verticalGap(to: piece) ?? .infinity)
+                    < (lines[$1].last?.verticalGap(to: piece) ?? .infinity)
+            }
+            if let best, lines[best].last?.startsAnotherPanel(piece) == false {
+                lines[best].append(piece)
             } else {
                 lines.append([piece])
             }
@@ -49,6 +54,15 @@ public struct LabelScan: Equatable, Sendable {
                 height: line.map(\.piece.height).max() ?? 0
             )
         }
+    }
+
+    /// Where the last piece of a line starts and ends.
+    private static func start(of line: [Placed]) -> Double {
+        line.last.map { Double($0.start.x) } ?? -.infinity
+    }
+
+    private static func end(of line: [Placed]) -> Double {
+        line.last.map { Double($0.end.x) } ?? -.infinity
     }
 
     private static func top(of line: [Placed]) -> Double {
@@ -109,22 +123,17 @@ private struct Placed {
         let middle = (end.x + next.start.x) / 2
         let mine = end.y + slope * (middle - end.x)
         let other = next.start.y + next.slope * (middle - next.start.x)
-        guard !startsAnotherPanel(next) else { return nil }
         let gap = abs(mine - other)
         return gap < smaller * 0.5 ? gap : nil
     }
 
-    /// A title beside small print, or a second statement with its own number far to the right. A table's
-    /// value
-    /// column has the same size as its names and starts with the number.
-    private func startsAnotherPanel(_ next: Self) -> Bool {
+    /// A title beside small print, or words far to the right. A table's value column has the size of its
+    /// names
+    /// and starts with a number.
+    func startsAnotherPanel(_ next: Self) -> Bool {
         let (small, large) = (min(piece.height, next.piece.height), max(piece.height, next.piece.height))
-        if large > small * 1.8 {
-            return true
-        }
-        let firstWord = next.piece.text.prefix { $0.isLetter }
-        return next.start.x - end.x > large * 6 && firstWord.count >= 4
-            && next.piece.text.contains(where: \.isNumber)
+        return large > small * 1.8
+            || (next.start.x - end.x > large * 6 && next.piece.text.first?.isLetter == true)
     }
 
     private static func rotate(_ point: CGPoint, by angle: Double) -> CGPoint {

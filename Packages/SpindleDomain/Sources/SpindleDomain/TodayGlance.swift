@@ -35,6 +35,8 @@ public struct TodayGlance: Codable, Equatable, Sendable {
         /// `nil` until the pillar has any data.
         public let progress: Double?
         public let reading: String
+        /// What would move it on now. `nil` when nothing should, because it was skipped or already overshot.
+        public let next: NextAction?
 
         public var id: PillarKind {
             pillar
@@ -44,10 +46,11 @@ public struct TodayGlance: Codable, Equatable, Sendable {
             (progress ?? 0) >= 1
         }
 
-        public init(pillar: PillarKind, progress: Double?, reading: String) {
+        public init(pillar: PillarKind, progress: Double?, reading: String, next: NextAction? = nil) {
             self.pillar = pillar
             self.progress = progress
             self.reading = reading
+            self.next = next
         }
     }
 
@@ -88,8 +91,12 @@ public struct TodayGlance: Codable, Equatable, Sendable {
     public let water: Water
     /// In order, the first at the start of the day.
     public let slotStarts: [SlotStart]
+    /// Last night in words, when it was well under the usual.
+    public let shortNight: String?
     /// So widgets keep the same colours as the app.
     public let look: SkyLook
+    /// So the Watch stands still when the app does.
+    public let isCalm: Bool
 
     public init(
         dayID: String,
@@ -98,7 +105,9 @@ public struct TodayGlance: Codable, Equatable, Sendable {
         goals: [Goal],
         water: Water,
         slotStarts: [SlotStart],
-        look: SkyLook = .day
+        shortNight: String? = nil,
+        look: SkyLook = .day,
+        isCalm: Bool = false
     ) {
         self.dayID = dayID
         self.isPaused = isPaused
@@ -106,7 +115,9 @@ public struct TodayGlance: Codable, Equatable, Sendable {
         self.goals = goals
         self.water = water
         self.slotStarts = slotStarts
+        self.shortNight = shortNight
         self.look = look
+        self.isCalm = isCalm
     }
 
     public var goalsMet: Int {
@@ -140,7 +151,7 @@ public struct TodayGlance: Codable, Equatable, Sendable {
             } else if steps.contains(where: { $0.id == id && $0.kind == .hydrationTarget }) {
                 addingBottle()
             } else {
-                replacing(steps: steps.filter { $0.id != id }, water: water)
+                finishing(id)
             }
         }
     }
@@ -151,10 +162,23 @@ public struct TodayGlance: Codable, Equatable, Sendable {
             routine: water.routine
         )
         let left = water.bottlesLeft > 0 ? steps : steps.filter { $0.kind != .hydrationTarget }
-        return replacing(steps: left, water: water)
+        return replacing(steps: left, goals: goals, water: water)
     }
 
-    private func replacing(steps: [Step], water: Water) -> Self {
+    /// The goals wait for the iPhone, but the day must not ask again for what was just done.
+    private func finishing(_ id: String) -> Self {
+        let done = steps.first { $0.id == id }.map { NextAction($0.kind) }
+        return replacing(
+            steps: steps.filter { $0.id != id },
+            goals: goals.map { goal in
+                done == .windDown || goal.next == done
+                    ? Goal(pillar: goal.pillar, progress: goal.progress, reading: goal.reading) : goal
+            },
+            water: water
+        )
+    }
+
+    private func replacing(steps: [Step], goals: [Goal], water: Water) -> Self {
         Self(
             dayID: dayID,
             isPaused: isPaused,
@@ -162,7 +186,9 @@ public struct TodayGlance: Codable, Equatable, Sendable {
             goals: goals,
             water: water,
             slotStarts: slotStarts,
-            look: look
+            shortNight: shortNight,
+            look: look,
+            isCalm: isCalm
         )
     }
 }

@@ -4,29 +4,50 @@ import Testing
 
 @Suite("What is next, in the same words everywhere")
 struct NextStepTests {
-    private let water = TodayGlance.Water(loggedMillilitres: 500, routine: .standard)
-
-    private func step(_ kind: RoutineItemKind) -> TodayGlance.Step {
+    private func step(_ kind: RoutineItemKind, slot: RoutineSlot) -> TodayGlance.Step {
         .init(
             id: "a",
             title: "Morning stack",
             detail: "0/2 taken",
             kind: kind,
-            slot: .morning,
+            slot: slot,
             finishesWithTap: true
         )
     }
 
     private func goals(_ progress: Double?...) -> [TodayGlance.Goal] {
-        zip(PillarKind.allCases, progress).map {
-            .init(pillar: $0, progress: $1, reading: "\($0.title) reading")
+        let actions: [NextAction?] = [.eat, .walk, .train, .checkIn, nil]
+        return zip(zip(PillarKind.allCases, actions), progress).map {
+            .init(pillar: $0.0, progress: $1, reading: "\($0.0.title) reading", next: $0.1)
         }
+    }
+
+    private func day(
+        _ due: RoutineItemKind?,
+        _ goals: [TodayGlance.Goal],
+        slot: RoutineSlot = .daytime,
+        logged: Int = 500,
+        paused: Bool = false,
+        shortNight: String? = nil
+    ) -> TodayGlance {
+        TodayGlance(
+            dayID: "d",
+            isPaused: paused,
+            steps: due.map { [step($0, slot: slot)] } ?? [],
+            goals: goals,
+            water: .init(loggedMillilitres: logged, routine: .standard),
+            slotStarts: [
+                .init(slot: .morning, date: Date(timeIntervalSince1970: 0)),
+                .init(slot: .evening, date: Date(timeIntervalSince1970: 100)),
+            ],
+            shortNight: shortNight
+        )
     }
 
     private func next(
         _ due: RoutineItemKind?, _ goals: [TodayGlance.Goal], slot: RoutineSlot = .daytime
     ) -> NextStep {
-        NextStep(due: due.map(step), goals: goals, water: water, slot: slot)
+        day(due, goals, slot: slot).next(in: slot)
     }
 
     @Test("A due step names its action", arguments: [
@@ -43,10 +64,8 @@ struct NextStepTests {
 
     @Test("Water says what is left, and never less than nothing")
     func waterLeft() {
-        let left = water.routine.dailyGoalMillilitres - 500
-        #expect(next(.hydrationTarget, goals(0.5)).detail == "\(left.formatted()) mL to go today.")
-        let full = TodayGlance.Water(loggedMillilitres: 90000, routine: .standard)
-        let over = NextStep(due: step(.hydrationTarget), goals: goals(0.5), water: full, slot: .daytime)
+        #expect(next(.hydrationTarget, goals(0.5)).detail == "\(1000.formatted()) mL to go today.")
+        let over = day(.hydrationTarget, goals(0.5), logged: 90000).next(in: .daytime)
         #expect(over.detail == "0 mL to go today.")
     }
 
@@ -76,24 +95,57 @@ struct NextStepTests {
         #expect(next(nil, goals(nil, nil)).action == .rest)
     }
 
+    @Test("Before anything is logged, the day asks for one thing")
+    func firstUse() {
+        let first = next(.weighIn, goals(nil, nil))
+        #expect(first.headline == "Start with one thing.")
+        #expect(first.action == .weighIn)
+    }
+
+    @Test("A goal that nothing should move is passed over")
+    func nothingMovesIt() {
+        var goals = goals(0.5, 0.3, 1, 1, 1)
+        goals[0] = .init(pillar: .food, progress: 0.5, reading: "2,600 of 2,000 kcal")
+        #expect(next(nil, goals).action == .walk)
+        goals[1] = .init(pillar: .movement, progress: 0.3, reading: "")
+        #expect(next(nil, goals, slot: .evening).action == .windDown)
+    }
+
+    @Test("Water that is left asks for a drink, not for food")
+    func water() {
+        let drink = next(nil, [.init(pillar: .food, progress: 0.5, reading: "500 of 1,500 mL", next: .drink)])
+        #expect(drink.headline == "Time for a drink.")
+        #expect(drink.detail == "\(1000.formatted()) mL to go today.")
+    }
+
+    @Test("A short night is mentioned where it matters")
+    func shortNight() {
+        func next(_ due: RoutineItemKind?, _ goals: [TodayGlance.Goal]) -> NextStep {
+            day(due, goals, shortNight: "You slept 5 h.").next(in: .daytime)
+        }
+        #expect(next(.workoutOrMVS, goals(0.5)).detail == "You slept 5 h. Keep it light.")
+        #expect(next(nil, goals(1, 1, 0.5)).pillar == .sleep)
+        #expect(next(.hydrationTarget, goals(0.5)).pillar == .food)
+        #expect(next(nil, goals(1, 1, 1, 1, 0.5)).detail == "You slept 5 h.")
+        #expect(next(nil, goals(1, 1)).action == .covered)
+    }
+
+    @Test("What was finished on the Watch is not asked for again while the iPhone answers")
+    func finished() {
+        let trained = day(.workoutOrMVS, goals(1, 1, 0.5, 0.5)).applying(.finishStep(id: "a", dayID: "d"))
+        #expect(trained.next(in: .daytime).action == .checkIn)
+        let closed = day(.eveningCloseout, goals(1, 0.2, 0.5), slot: .evening)
+            .applying(.finishStep(id: "a", dayID: "d"))
+        #expect(closed.next(in: .evening).action == .windDown)
+        #expect(closed.goals.map(\.progress) == [1, 0.2, 0.5])
+    }
+
     @Test("The glance uses the part of the day, and a pause asks for nothing")
     func glance() {
-        func day(paused: Bool) -> TodayGlance {
-            TodayGlance(
-                dayID: "d",
-                isPaused: paused,
-                steps: [step(.weighIn)],
-                goals: goals(0.5),
-                water: water,
-                slotStarts: [
-                    .init(slot: .morning, date: Date(timeIntervalSince1970: 0)),
-                    .init(slot: .evening, date: Date(timeIntervalSince1970: 100)),
-                ]
-            )
-        }
-        #expect(day(paused: false).next(at: Date(timeIntervalSince1970: 50)).action == .weighIn)
-        #expect(day(paused: false).next(at: Date(timeIntervalSince1970: 100)).action == .eat)
-        #expect(day(paused: true).next(at: Date(timeIntervalSince1970: 50))
-            .headline == "Your routine is paused.")
+        let open = day(.weighIn, goals(0.5), slot: .morning)
+        #expect(open.next(at: Date(timeIntervalSince1970: 50)).action == .weighIn)
+        #expect(open.next(at: Date(timeIntervalSince1970: 100)).action == .eat)
+        let paused = day(.weighIn, goals(0.5), slot: .morning, paused: true)
+        #expect(paused.next(at: Date(timeIntervalSince1970: 50)).headline == "Your routine is paused.")
     }
 }

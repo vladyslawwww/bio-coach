@@ -4,12 +4,13 @@ import SwiftUI
 /// What is next, in the words the iPhone uses, and the first step the Watch can finish.
 struct NextPage: View {
     @Environment(\.spindleSky) private var sky
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isLuminanceReduced) private var isDimmed
     let day: TodayGlance?
     let date: Date
     let finish: (TodayGlance.Step) -> Void
     let startTraining: () -> Void
+    let logBottle: () -> Void
+    /// False while another page or screen is shown.
+    let isInFront: Bool
 
     private var steps: [TodayGlance.Step] {
         day?.steps(at: date) ?? []
@@ -35,7 +36,7 @@ struct NextPage: View {
                 GlanceScene(
                     action: next.action,
                     sky: sky,
-                    isStill: reduceMotion || isDimmed,
+                    isStill: !isInFront || day?.isCalm == true,
                     below: hasButton ? 0 : 40
                 )
             } else {
@@ -52,7 +53,7 @@ struct NextPage: View {
     }
 
     private var hasButton: Bool {
-        !steps.isEmpty || next.action == .train
+        !steps.isEmpty || [.train, .drink].contains(next.action)
     }
 
     @ViewBuilder private var action: some View {
@@ -62,23 +63,23 @@ struct NextPage: View {
             Text("Log this on your iPhone.").font(.footnote)
         } else if next.action == .train {
             Button("Start training", action: startTraining).buttonStyle(WatchPrimaryButtonStyle())
+        } else if next.action == .drink {
+            Button("Log one bottle", action: logBottle).buttonStyle(WatchPrimaryButtonStyle())
         }
     }
 
-    @ViewBuilder
     private func button(_ step: TodayGlance.Step) -> some View {
-        if step.kind == .workoutOrMVS {
-            Button("Start training", action: startTraining).buttonStyle(WatchPrimaryButtonStyle())
-        } else {
-            // "Done" is only clear while the words above are about the same step.
-            let short = step.id == steps.first?.id ? "Done" : "Finish \(step.title)"
-            Button(step.kind == .hydrationTarget ? "Log one bottle" : short) { finish(step) }
-                .buttonStyle(WatchPrimaryButtonStyle())
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .accessibilityLabel(step.kind == .hydrationTarget ? "Log one bottle" : "Finish \(step.title)")
-                .accessibilityIdentifier("spindle.watch.finishStep")
+        Button(step.kind.actionTitle) {
+            if step.kind == .workoutOrMVS {
+                startTraining()
+            } else {
+                finish(step)
+            }
         }
+        .buttonStyle(WatchPrimaryButtonStyle())
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityIdentifier("spindle.watch.finishStep")
     }
 }
 
@@ -91,20 +92,36 @@ struct GoalsPage: View {
                 .font(SpindleType.display(.title3))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            ForEach(Array(zip(day?.goals ?? [], SpindleColor.dyes)), id: \.0.id) { goal, color in
-                HStack {
-                    Text(goal.pillar.title).font(.footnote.weight(.semibold))
-                    Spacer()
-                    SpindleThreadShape(progress: goal.progress ?? 0)
-                        .fill(color)
-                        .frame(width: 72, height: 9)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(goal.pillar.title), \(goal.reading)\(goal.isMet ? ", done" : "")")
+            ViewThatFits(in: .vertical) {
+                rows(showReadings: true)
+                rows(showReadings: false)
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func rows(showReadings: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(zip(day?.goals ?? [], SpindleColor.dyes)), id: \.0.id) { goal, color in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(goal.pillar.title).font(.footnote.weight(.semibold))
+                        Spacer(minLength: 6)
+                        if showReadings {
+                            Text(goal.reading, number: color)
+                                .font(.footnote)
+                                .foregroundStyle(SpindleColor.inkMuted)
+                                .minimumScaleFactor(0.7)
+                        }
+                    }
+                    .lineLimit(1)
+                    SpindleThreadShape(progress: goal.progress ?? 0).fill(color).frame(height: 5)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(goal.pillar.title), \(goal.reading)\(goal.isMet ? ", done" : "")")
+            }
+        }
     }
 }
 

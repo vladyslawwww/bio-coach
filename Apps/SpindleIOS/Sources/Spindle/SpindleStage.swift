@@ -5,11 +5,11 @@ import SwiftUI
 struct SpindleStage: View {
     let action: NextAction
     let skyAbove: CGFloat
+    /// False while a sheet or another screen covers the day.
+    let isInFront: Bool
     @Environment(\.spindleSky) private var sky
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spindleSensorySafe) private var sensorySafe
-    @Environment(\.scenePhase) private var phase
-    @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @State private var isOnScreen = true
 
     private static let height: CGFloat = 180
 
@@ -22,7 +22,7 @@ struct SpindleStage: View {
                     SpindleSceneView(
                         scene: action.scene,
                         sky: sky,
-                        isStill: reduceMotion || sensorySafe || savesPower || phase != .active,
+                        isStill: sensorySafe || !isInFront || !isOnScreen,
                         above: skyAbove
                     )
                     .frame(height: Self.height + skyAbove)
@@ -33,10 +33,9 @@ struct SpindleStage: View {
                     .containerRelativeFrame(.horizontal)
                 }
                 .allowsHitTesting(false)
+                .onScrollVisibilityChange(threshold: 0.01) { isOnScreen = $0 }
+                // Last, so the words above stay in front of the sky.
                 .zIndex(-1)
-                .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)
-                    .receive(on: RunLoop.main)
-                ) { _ in savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
         }
     }
 }
@@ -49,7 +48,8 @@ extension NextAction {
         case .walk: "See your steps"
         case .train: "Start training"
         case .checkIn: "Check in"
-        case .weighIn, .drink, .windDown, .rest, .covered: nil
+        case .drink: "Log water"
+        case .weighIn, .windDown, .rest, .covered: nil
         }
     }
 }
@@ -62,7 +62,8 @@ extension SpindleNavigator {
         case .walk: open(.strand(.movement))
         case .train: open(.training)
         case .checkIn: present(.checkIn)
-        case .weighIn, .drink, .windDown, .rest, .covered: break
+        case .drink: present(.water)
+        case .weighIn, .windDown, .rest, .covered: break
         }
     }
 }

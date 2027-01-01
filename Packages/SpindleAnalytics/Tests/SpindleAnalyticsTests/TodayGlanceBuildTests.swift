@@ -27,7 +27,8 @@ struct TodayGlanceBuildTests {
                 referenceDate: now,
                 calendar: calendar
             ),
-            look: .light
+            look: .light,
+            isCalm: true
         )
     }
 
@@ -53,6 +54,7 @@ struct TodayGlanceBuildTests {
         #expect(days.map { $0.steps.contains { $0.id == "eveningCloseout" } } == [false, true])
         #expect(days[0].goals.map(\.pillar) == PillarKind.allCases)
         #expect(days.map(\.look) == [.light, .light])
+        #expect(days.map(\.isCalm) == [true, true])
     }
 
     @Test("Each part of the day starts at its own hour, and the night belongs to the evening")

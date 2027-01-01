@@ -85,6 +85,10 @@ struct SpindleDayTests {
         )
     }
 
+    private func shortNight(_ snapshots: [DailyHealthSnapshot]) -> String? {
+        TodayGlance(archive: DailyRoutineArchive(), input: input(snapshots)).shortNight
+    }
+
     private func known(_ day: SpindleDay) -> [SpindleBand] {
         day.bands.filter { $0.progress != nil }
     }
@@ -131,9 +135,9 @@ struct SpindleDayTests {
     @Test func yourUsualReachesBackExactlyTwoWeeks() {
         let tonight = snapshot(0, sleep: 6)
         let inReach = (-14 ... -10).map { snapshot($0, sleep: 7.5) }
-        #expect(build(input(inReach + [tonight])).next.headline.contains("Short night"))
+        #expect(shortNight(inReach + [tonight]) != nil)
         let tooOld = (-15 ... -11).map { snapshot($0, sleep: 7.5) }
-        #expect(!build(input(tooOld + [tonight])).next.headline.contains("Short night"))
+        #expect(shortNight(tooOld + [tonight]) == nil)
     }
 
     @Test func aGoalThatWasNeverUsedDoesNotHoldUpTheDay() {
@@ -146,18 +150,13 @@ struct SpindleDayTests {
 
     @Test func aShortNightIsMeasuredAgainstYourOwnUsual() {
         let usual = (-6 ... -1).map { snapshot($0, sleep: 7.5) }
-        let short = build(input(usual + [snapshot(0, sleep: 6.5)]))
-        #expect(short.next.headline == "Short night. Keep it light.")
-        #expect(short.next.detail == "You slept 6 h 30 min, 1 h under your usual.")
-
-        let justShort = build(input(usual + [snapshot(0, sleep: 6.75)]))
-        #expect(justShort.next.detail == "You slept 6 h 45 min, 45 min under your usual.")
-
-        let normal = build(input(usual + [snapshot(0, sleep: 7)]))
-        #expect(!normal.next.headline.contains("night"))
-
-        let tooFew = build(input(usual.suffix(4) + [snapshot(0, sleep: 5)]))
-        #expect(!tooFew.next.headline.contains("night"))
+        func last(_ hours: Double) -> String? {
+            shortNight(usual + [snapshot(0, sleep: hours)])
+        }
+        #expect(last(6.5) == "You slept 6 h 30 min, 1 h under your usual.")
+        #expect(last(6.75) == "You slept 6 h 45 min, 45 min under your usual.")
+        #expect(last(7) == nil)
+        #expect(shortNight(usual.suffix(4) + [snapshot(0, sleep: 5)]) == nil)
     }
 
     @Test func strandLeavesTodayOutOfTheSentenceButOnTheChart() throws {

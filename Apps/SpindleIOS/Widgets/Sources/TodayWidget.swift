@@ -5,7 +5,7 @@ import WidgetKit
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "SpindleToday", provider: GlanceTimeline()) { entry in
-            TodayWidgetView(entry: entry).onSky(at: entry.date, look: entry.day?.look ?? .day)
+            TodayWidgetView(entry: entry).onSky(at: entry.date, look: entry.look)
         }
         .configurationDisplayName("Today")
         .description("What is next, and your five goals. Finish a step without opening the app.")
@@ -43,6 +43,7 @@ private struct TodayWidgetView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.next.headline).font(.headline).lineLimit(2)
                 Text(entry.next.detail).font(.footnote).lineLimit(1).minimumScaleFactor(0.8)
+                    .privacySensitive(entry.next.pillar != nil)
             }
             Spacer(minLength: 0)
         }
@@ -55,7 +56,7 @@ private struct TodayWidgetView: View {
             StageView(action: entry.next.action)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .widgetURL((step?.kind.link ?? .today).url)
+        .widgetURL((step?.kind.link ?? (entry.next.action == .drink ? .water : .today)).url)
     }
 
     @ViewBuilder private var large: some View {

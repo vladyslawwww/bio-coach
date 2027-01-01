@@ -11,6 +11,8 @@ struct SpindleHomeView: View {
     let retry: (() -> Void)?
     let toDo: SpindleToDoActions
     let navigator: SpindleNavigator
+    /// False while a sheet or another screen covers the day.
+    let isInFront: Bool
     @Binding var showsList: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -108,7 +110,7 @@ struct SpindleHomeView: View {
                 .accessibilityIdentifier(AccessibilityID.dayHeadline)
             detail
                 .fixedSize(horizontal: false, vertical: true)
-            SpindleStage(action: day.next.action, skyAbove: Self.skyAbove)
+            SpindleStage(action: day.next.action, skyAbove: Self.skyAbove, isInFront: isInFront)
             nextStep
         }
         .foregroundStyle(SpindlePalette.ink)
@@ -172,22 +174,5 @@ struct SpindleHomeView: View {
         .padding(.vertical, SpindleSpacing.sm)
         .frame(maxWidth: .infinity)
         .background(SpindlePalette.canvasPrimary)
-    }
-}
-
-extension RoutineItemKind {
-    /// Names what the button does.
-    var actionTitle: String {
-        switch self {
-        case .weighIn: "Weigh in"
-        case .bodyMeasurements: "Take measurements"
-        case .moodEnergyCheckIn: "Check in"
-        case .morningSupplements: "Take morning stack"
-        case .caffeineLog: "Log coffee"
-        case .hydrationTarget: "Log one bottle"
-        case .workoutOrMVS: "Start training"
-        case .eveningSupplements: "Take evening stack"
-        case .eveningCloseout: "Close the day"
-        }
     }
 }

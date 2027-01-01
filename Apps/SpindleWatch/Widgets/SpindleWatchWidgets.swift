@@ -52,6 +52,7 @@ private struct NextStepView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.headline).lineLimit(2).widgetAccentable()
                 Text(entry.next.detail, number: number).font(.footnote).foregroundStyle(.secondary)
+                    .privacySensitive(entry.next.pillar != nil)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)

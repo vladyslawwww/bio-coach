@@ -20,3 +20,20 @@ extension TodayGlance.Water {
         }
     }
 }
+
+extension RoutineItemKind {
+    /// Names what the button does.
+    var actionTitle: String {
+        switch self {
+        case .weighIn: "Weigh in"
+        case .bodyMeasurements: "Take measurements"
+        case .moodEnergyCheckIn: "Check in"
+        case .morningSupplements: "Take morning stack"
+        case .caffeineLog: "Log coffee"
+        case .hydrationTarget: "Log one bottle"
+        case .workoutOrMVS: "Start training"
+        case .eveningSupplements: "Take evening stack"
+        case .eveningCloseout: "Close the day"
+        }
+    }
+}

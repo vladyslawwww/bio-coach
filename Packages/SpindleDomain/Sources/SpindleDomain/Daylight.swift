@@ -12,7 +12,9 @@ public struct Daylight: Equatable, Sendable {
 
     /// From the main city of the time zone, so no location is needed. Within a wide zone it can be off
     /// by more than half an hour. Where the sun stays up or down, the day keeps a bright and a dark part.
-    public init(on date: Date, calendar: Calendar) {
+    public init(on day: Date, calendar: Calendar) {
+        // Noon, because the clock may have changed since midnight.
+        let date = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
         let zone = calendar.timeZone
         let place = TimeZonePlaces.place(for: zone, on: date)
         let dayOfYear = Double(calendar.ordinality(of: .day, in: .year, for: date) ?? 1)

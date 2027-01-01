@@ -24,6 +24,7 @@ struct SpindleSkyTests {
             for index in 0 ..< 5 {
                 #expect(sky.dye(index).contrast(with: sky.base) >= 4.5)
                 #expect(sky.dye(index).contrast(with: sky.raised) >= 4.5)
+                #expect(sky.dye(index).contrast(with: sky.sunken) >= 4.5)
                 #expect(sky.textDye(index).contrast(with: sky.top) >= 4.5)
                 #expect(sky.textDye(index).contrast(with: sky.base) >= 4.5)
             }
@@ -48,6 +49,29 @@ struct SpindleSkyTests {
         #expect(Self.minutes.allSatisfy { !sky($0, keepingDark: false).isDark })
         #expect(sky(1210, keepingDark: true) == sky(1210))
         #expect(sky(600, keepingDark: false) == sky(600))
+    }
+
+    @Test("Ink and dyes are the same as in the colour files", arguments: [false, true])
+    func assets(isDark: Bool) throws {
+        let sky = sky(720, keepingDark: isDark)
+        let names = ["Food", "Movement", "Strength", "Mind", "Sleep"].map { "Pillar\($0)" }
+        #expect(try asset("Ink", isDark: isDark) == sky.ink)
+        #expect(try asset("InkMuted", isDark: isDark) == sky.inkMuted)
+        #expect(try names.map { try asset($0, isDark: isDark) } == (0 ..< 5).map(sky.dye))
+    }
+
+    private func asset(_ name: String, isDark: Bool) throws -> SpindleRGB {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Resources/SpindleTokens.xcassets/\(name).colorset/Contents.json")
+        let colors = try JSONDecoder().decode(ColorFile.self, from: Data(contentsOf: file)).colors
+        let entry = try #require(colors.first {
+            ($0.appearances ?? []).map(\.value) == (isDark ? ["dark"] : [])
+        })
+        let parts = try ["red", "green", "blue"].map { part in
+            let hex = try #require(entry.color.components[part])
+            return try #require(Int(hex.dropFirst(2), radix: 16))
+        }
+        return SpindleRGB(parts[0] << 16 | parts[1] << 8 | parts[2])
     }
 
     @Test("Every next action has a scene of the same name")
@@ -91,4 +115,22 @@ struct SpindleSkyTests {
     func noNumber(words: String) {
         #expect(SpindleAccent.number(in: words) == nil)
     }
+}
+
+/// The parts of a colour file in an asset catalog that a test needs.
+private struct ColorFile: Decodable {
+    let colors: [ColorEntry]
+}
+
+private struct ColorEntry: Decodable {
+    struct Appearance: Decodable {
+        let value: String
+    }
+
+    struct Value: Decodable {
+        let components: [String: String]
+    }
+
+    let appearances: [Appearance]?
+    let color: Value
 }

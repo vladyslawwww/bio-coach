@@ -5,6 +5,8 @@ struct GlanceEntry: TimelineEntry {
     let date: Date
     /// `nil` until the app has been opened, or after two days without it.
     let day: TodayGlance?
+    /// Kept when the days run out, so the colours someone chose stay.
+    var look = SkyLook.day
 
     var steps: [TodayGlance.Step] {
         day?.steps(at: date) ?? []
@@ -31,24 +33,29 @@ struct GlanceTimeline: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (GlanceEntry) -> Void) {
         let day = TodayGlanceFile.shared.day(.now, calendar: .current)
-        completion(day == nil && context.isPreview ? .sample : GlanceEntry(date: .now, day: day))
+        completion(day == nil && context.isPreview ? .sample : GlanceEntry(
+            date: .now,
+            day: day,
+            look: day?.look ?? .day
+        ))
     }
 
     func getTimeline(in _: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
         let now = Date.now
         let calendar = Calendar.current
         let days = TodayGlanceFile.shared.load()
-        let starts = days.flatMap(\.slotStarts).map(\.date)
-        let end = starts.max().flatMap { calendar.dateInterval(of: .day, for: $0)?.end }
-        let light = days.compactMap(\.slotStarts.first?.date)
-            .flatMap { Daylight.changes(on: $0, calendar: calendar) }
-        let later = Set(starts + light + (end.map { [$0] } ?? [])).filter { $0 > now }
-        let dates = [now] + later.sorted()
-        let entries = dates.map { date in
+        let today = calendar.startOfDay(for: now)
+        // One day longer than the data, so the sky goes on when the app has not been opened.
+        let daysAhead = (0 ... days.count).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let light = daysAhead.flatMap { [$0] + Daylight.changes(on: $0, calendar: calendar) }
+        let later = Set(days.flatMap(\.slotStarts).map(\.date) + light).filter { $0 > now }
+        let entries = ([now] + later.sorted()).map { date in
             let id = DailyHealthSnapshot.dayIdentifier(for: date, calendar: calendar)
-            return GlanceEntry(date: date, day: days.first { $0.dayID == id })
+            return GlanceEntry(
+                date: date, day: days.first { $0.dayID == id }, look: days.last?.look ?? .day
+            )
         }
-        completion(Timeline(entries: entries, policy: .never))
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
 }
 

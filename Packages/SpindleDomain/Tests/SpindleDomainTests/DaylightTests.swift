@@ -65,6 +65,15 @@ struct DaylightTests {
         #expect(minutes.contains(sun.sunset.rounded(.up)))
     }
 
+    @Test("On the day the clocks change, midnight and evening agree about the sun")
+    func clockChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Warsaw"))
+        let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 29)))
+        let evening = midnight + 20 * 3600
+        #expect(Daylight(on: midnight, calendar: calendar) == Daylight(on: evening, calendar: calendar))
+    }
+
     @Test("A fixed look ignores the sun, and only one look asks the device")
     func look() {
         #expect(SkyLook.day.keepsDark(isSystemDark: true) == nil)

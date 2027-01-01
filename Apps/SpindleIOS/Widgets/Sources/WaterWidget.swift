@@ -6,7 +6,7 @@ import WidgetKit
 struct WaterWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "SpindleWater", provider: GlanceTimeline()) { entry in
-            WaterWidgetView(water: entry.day?.water).onSky(at: entry.date, look: entry.day?.look ?? .day)
+            WaterWidgetView(water: entry.day?.water).onSky(at: entry.date, look: entry.look)
         }
         .configurationDisplayName("Water")
         .description("How much is left today. Tap to log one bottle.")

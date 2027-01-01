@@ -8,7 +8,7 @@ struct SpindleScenePainter {
     /// How far the change has come, eased, from 0 to 1.
     let share: Double
     let time: Double
-    /// Where the threads are. The sky fills everything above, the ground everything below.
+    /// Where the threads are. The sky fills everything above.
     let stage: CGRect
 
     private static let points = 56
@@ -88,6 +88,14 @@ struct SpindleScenePainter {
         var halo = context
         halo.opacity = light.opacity * (sky.isDark ? 0.53 : 0.47)
         let color = glow.mixed(with: tint, by: 0.35).color
+        // Words stand above the stage, so the glow is gone before it reaches them.
+        halo.clipToLayer { mask in
+            mask.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
+                Gradient(colors: [.clear, .black]),
+                startPoint: CGPoint(x: 0, y: stage.minY),
+                endPoint: CGPoint(x: 0, y: stage.minY + stage.height * 0.35)
+            ))
+        }
         // Falls off like a real glow and leaves no visible edge.
         halo.fill(Path(CGRect(origin: .zero, size: size)), with: .radialGradient(
             Gradient(colors: [1, 0.72, 0.4, 0.17, 0.04, 0].map { color.opacity($0) }),
@@ -164,10 +172,5 @@ struct SpindleScenePainter {
                 endPoint: CGPoint(x: 0, y: stage.maxY)
             )
         )
-        if size.height > stage.maxY {
-            context.fill(Path(CGRect(
-                x: 0, y: stage.maxY - 0.5, width: size.width, height: size.height - stage.maxY + 1
-            )), with: .color(base))
-        }
     }
 }

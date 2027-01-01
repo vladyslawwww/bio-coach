@@ -67,7 +67,9 @@ struct WatchRootView: View {
                         guard let day else { return }
                         perform(.finishStep(id: step.id, dayID: day.dayID))
                     },
-                    startTraining: { startTraining(isShort: false) }
+                    startTraining: { startTraining(isShort: false) },
+                    logBottle: { perform(.logBottle) },
+                    isInFront: page == .next && !showsTraining
                 )
                 .tag(Page.next)
                 GoalsPage(day: day).tag(Page.goals)
@@ -112,6 +114,7 @@ struct WatchPrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .foregroundStyle(SpindleColor.ground)
+            .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(SpindleColor.ink, in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : isEnabled ? 1 : 0.5)

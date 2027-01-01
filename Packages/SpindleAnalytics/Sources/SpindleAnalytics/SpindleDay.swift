@@ -8,6 +8,8 @@ public struct SpindleBand: Equatable, Identifiable, Sendable {
     public let progress: Double?
     public let reading: String
     public let parts: [PillarPart]
+    /// What would move it on now, if anything should.
+    public let next: NextAction?
 
     public var id: PillarKind {
         pillar
@@ -24,18 +26,12 @@ public struct SpindleDay: Equatable, Sendable {
     static let knownWindowDays = 28
 
     public let bands: [SpindleBand]
+    /// The same step the widgets and the Watch show.
     public let next: NextStep
     public let nextItem: EvaluatedRoutineItem?
 
     /// Every goal in use is met, so anything still open is an offer and not a duty.
-    public var isCovered: Bool {
-        Self.isCovered(bands)
-    }
-
-    private static func isCovered(_ bands: [SpindleBand]) -> Bool {
-        let inUse = bands.filter { $0.progress != nil }
-        return !inUse.isEmpty && inUse.allSatisfy(\.isWound)
-    }
+    public let isCovered: Bool
 
     public func listTitle(open: Int) -> String {
         open == 0 ? "Today's list" : "Today's list, \(open) \(isCovered ? "optional" : "left")"
@@ -46,17 +42,19 @@ public struct SpindleDay: Equatable, Sendable {
         routine: DailyRoutineEvaluation,
         thresholds: PillarGoalThresholds = .standard
     ) -> Self {
-        let bands = bands(input: input, thresholds: thresholds)
-        let due = routine.dueItems(for: routine.activeSlot)
+        let bands = bands(input: input, routine: routine, thresholds: thresholds)
+        let glance = TodayGlance(bands: bands, routine: routine, input: input)
         return Self(
             bands: bands,
-            next: next(bands: bands, due: due.first, slot: routine.activeSlot, input: input),
-            nextItem: due.first
+            next: glance.next(in: routine.activeSlot),
+            nextItem: glance.isPaused ? nil : routine.dueItems(for: routine.activeSlot).first,
+            isCovered: glance.isCovered
         )
     }
 
     private static func bands(
         input: HistoricalAnalytics3DEngine.Input,
+        routine: DailyRoutineEvaluation,
         thresholds: PillarGoalThresholds
     ) -> [SpindleBand] {
         let start = input.calendar.date(
@@ -71,64 +69,16 @@ public struct SpindleDay: Equatable, Sendable {
                 day.detail(for: pillar).map { $0.status != .protected && $0.progress > 0 } ?? false
             }
             let today = days.last?.detail(for: pillar)
+            let parts = isKnown ? today?.parts ?? [] : []
             return SpindleBand(
                 pillar: pillar,
                 progress: isKnown ? today
                     .map { $0.status.isMetOrProtected ? 1 : min(0.95, $0.progress) } : nil,
                 reading: isKnown ? today?.actualSummary ?? "Nothing yet today" : pillar.firstStep,
-                parts: isKnown ? today?.parts ?? [] : []
+                parts: parts,
+                next: routine.next(for: pillar, parts: parts)
             )
         }
-    }
-
-    private static func next(
-        bands: [SpindleBand],
-        due: EvaluatedRoutineItem?,
-        slot: RoutineSlot,
-        input: HistoricalAnalytics3DEngine.Input
-    ) -> NextStep {
-        let wellness = input.wellnessSnapshot
-        let next = NextStep(
-            due: due.map { TodayGlance.Step($0, supplements: wellness.supplements) },
-            goals: bands.map(TodayGlance.Goal.init),
-            water: TodayGlance.Water(wellness, on: input.referenceDate, calendar: input.calendar),
-            slot: slot
-        )
-        guard bands.contains(where: { $0.progress != nil }) else {
-            return NextStep(
-                action: next.action,
-                headline: "Start with one thing.",
-                detail: "Whatever you log shows up here.",
-                pillar: nil
-            )
-        }
-        guard !isCovered(bands), let night = shortNight(input: input) else { return next }
-        let trained = bands.first { $0.pillar == .strength }?.isWound ?? false
-        return NextStep(
-            action: next.action,
-            headline: trained ? "Short night." : "Short night. Keep it light.",
-            detail: night,
-            pillar: .sleep
-        )
-    }
-
-    /// Reports last night only when it is well under the reader's own usual, never against a general norm.
-    private static func shortNight(input: HistoricalAnalytics3DEngine.Input) -> String? {
-        let calendar = input.calendar
-        let todayID = DailyHealthSnapshot.dayIdentifier(for: input.referenceDate, calendar: calendar)
-        let earliest = calendar.date(byAdding: .day, value: -14, to: input.referenceDate) ?? input
-            .referenceDate
-        let earlier = input.healthSnapshots
-            .filter { $0.id < todayID && $0.day >= calendar.startOfDay(for: earliest) }
-            .compactMap(\.sleep?.durationHours).filter { $0.isFinite && $0 > 0 }
-        guard
-            earlier.count >= 5,
-            let last = input.healthSnapshots.last(where: { $0.id == todayID })?.sleep?.durationHours,
-            last.isFinite, last > 0 else { return nil }
-        let usual = earlier.reduce(0, +) / Double(earlier.count)
-        guard usual - last >= 0.75 else { return nil }
-        let gap = SpindleDuration.text(hours: usual - last)
-        return "You slept \(SpindleDuration.text(hours: last)), \(gap) under your usual."
     }
 }
 

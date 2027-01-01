@@ -32,7 +32,6 @@ enum Chart3DSceneBuilder {
         reduceMotion: Bool
     ) -> SCNScene {
         let scene = SCNScene()
-        scene.background.contents = UIColor(SpindleColor.sunken)
         addStudioLights(to: scene, isDark: isDark)
         addCamera(to: scene)
         addBasePlatform(to: scene, isDark: isDark)

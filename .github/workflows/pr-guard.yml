@@ -37,6 +37,10 @@ jobs:
             echo "ERROR: PR body must include 'Agent-Harness: <harness>'." >&2
             exit 1
           fi
+          if ! printf "%s\n" "$PR_BODY" | grep -qE '^Repo-Friction:[[:space:]]*(none[.[:space:]]*$|.*(#[0-9]+|[0-9a-f]{7,40}))'; then
+            echo "ERROR: PR body must include 'Repo-Friction: none', or what in the repo pushed you to a worse option and the commit, PR or issue (#N) that fixes it." >&2
+            exit 1
+          fi
           if ! printf "%s\n" "$PR_BODY" | grep -qi "Mandatory acceptance criteria proof"; then
             echo "ERROR: PR body must include the 'Mandatory acceptance criteria proof' table." >&2
             exit 1

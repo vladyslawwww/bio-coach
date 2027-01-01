@@ -48,8 +48,17 @@ run_silent_check "swift-test" "$REPO_ROOT/scripts/test.sh"
 if [[ "$mode" == "all" ]]; then
     run_silent_check "perf-gate" "$REPO_ROOT/scripts/perf-gate.sh"
     run_silent_check "code-metrics" "$REPO_ROOT/scripts/code-metrics.sh"
+    run_silent_check "code-metrics-verify" "$REPO_ROOT/scripts/code-metrics.sh" --verify
     run_silent_check "formal-verify" "$REPO_ROOT/scripts/formal-verify.sh"
-    run_silent_check "mutation-test" "$REPO_ROOT/scripts/mutation-test.sh" --min-score 80 --max-mutants 24
+    # A branch answers for the Swift it changes. A release or a tool upgrade changes none, so every package is
+    # sampled.
+    mutation_scope=()
+    if git rev-parse --quiet --verify origin/develop >/dev/null \
+        && ! git diff --quiet --merge-base origin/develop -- 'Packages/*.swift'; then
+        mutation_scope=(--changed-since origin/develop)
+    fi
+    run_silent_check "mutation-test" "$REPO_ROOT/scripts/mutation-test.sh" --min-score 80 --max-mutants 24 \
+        ${mutation_scope[@]+"${mutation_scope[@]}"}
     run_silent_check "xcodegen" "$REPO_ROOT/scripts/gen-xcode.sh"
 fi
 

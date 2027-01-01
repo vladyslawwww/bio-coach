@@ -53,14 +53,15 @@ struct FitNotesAddExerciseSheet: View {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var hasExactMatch: Bool {
+    private func hasExactMatch(in items: [ExerciseDefinition]) -> Bool {
         let lower = trimmedQuery.lowercased()
-        return catalogItems.contains { $0.name.lowercased() == lower }
+        return items.contains { $0.name.lowercased() == lower }
             || customHistoryNames.contains { $0.lowercased() == lower }
             || gymPreferences.exerciseLibrary.contains { $0.name.lowercased() == lower }
     }
 
     var body: some View {
+        let items = catalogItems
         NavigationStack {
             VStack(spacing: 0) {
                 muscleFilterStrip
@@ -72,24 +73,10 @@ struct FitNotesAddExerciseSheet: View {
                         }
                     }
                     savedEquipmentSections
-                    if !trimmedQuery.isEmpty, !hasExactMatch {
-                        Section {
-                            Button {
-                                onSelect(FitNotesExerciseSelection(
-                                    name: trimmedQuery,
-                                    exerciseID: nil,
-                                    loadKg: nil,
-                                    reps: nil,
-                                    restSeconds: nil,
-                                    category: category
-                                ))
-                                dismiss()
-                            } label: {
-                                Label("Create \"\(trimmedQuery)\"", systemImage: "plus.circle.fill")
-                                    .font(.headline)
-                                    .foregroundStyle(SpindlePalette.ink)
-                            }
-                        }
+                    // A known name, such as RDL, is offered before making a new exercise of it.
+                    let isKnown = ExerciseCatalog.knowsName(trimmedQuery)
+                    if !isKnown {
+                        createSection(listing: items)
                     }
 
                     if !customHistoryNames.isEmpty, selectedMuscle == nil, category == nil {
@@ -111,8 +98,8 @@ struct FitNotesAddExerciseSheet: View {
                         }
                     }
 
-                    Section("Exercises (\(catalogItems.count))") {
-                        ForEach(catalogItems) { item in
+                    Section("Exercises (\(items.count))") {
+                        ForEach(items) { item in
                             Button {
                                 onSelect(FitNotesExerciseSelection(
                                     name: item.name,
@@ -132,6 +119,9 @@ struct FitNotesAddExerciseSheet: View {
                             }
                         }
                     }
+                    if isKnown {
+                        createSection(listing: items)
+                    }
                 }
                 .listStyle(.insetGrouped)
             }
@@ -143,6 +133,29 @@ struct FitNotesAddExerciseSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func createSection(listing items: [ExerciseDefinition]) -> some View {
+        if !trimmedQuery.isEmpty, !hasExactMatch(in: items) {
+            Section {
+                Button {
+                    onSelect(FitNotesExerciseSelection(
+                        name: trimmedQuery,
+                        exerciseID: nil,
+                        loadKg: nil,
+                        reps: nil,
+                        restSeconds: nil,
+                        category: category
+                    ))
+                    dismiss()
+                } label: {
+                    Label("Create \"\(trimmedQuery)\"", systemImage: "plus.circle.fill")
+                        .font(.headline)
+                        .foregroundStyle(SpindlePalette.ink)
                 }
             }
         }

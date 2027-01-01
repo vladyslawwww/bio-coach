@@ -31,6 +31,13 @@ struct ExerciseNameSearchTests {
         ("romainan deadlift", "romanian_deadlift"),
         ("przysiadu ze sztanga", "back_squat"),
         ("wyciskania sztanga lezac", "flat_bb_bench"),
+        ("Рзогинання ніг", "leg_extension"),
+        ("RLD", "romanian_deadlift"),
+        ("OPH", "seated_db_ohp"),
+        ("przysiady wahadłowe", "pendulum_squat"),
+        ("pressure", nil),
+        ("military press", nil),
+        ("glute bridge", nil),
         ("лат пулдаун", nil),
         ("qwerty", nil),
         ("bench helicopter", nil),
@@ -52,6 +59,27 @@ struct ExerciseNameSearchTests {
         let filtered = ExerciseCatalog.search(query: "жим", muscle: .quads)
         #expect(filtered.map(\.id) == ["leg_press"])
         #expect(ExerciseCatalog.search(query: " ").count == ExerciseCatalog.all.count)
+    }
+
+    @Test("A short word is not taken for another one letter away")
+    func shortWords() {
+        #expect(!ExerciseCatalog.search(query: "hack").contains { $0.id == "back_squat" })
+    }
+
+    @Test("An equipment word lists everything for it, best exercises first")
+    func equipmentOrder() {
+        let machines = ExerciseCatalog.search(query: "machine")
+        #expect(machines.prefix(12).contains { $0.id == "pendulum_squat" })
+        #expect(machines.map(\.stimulusToFatigueRatio) == machines.map(\.stimulusToFatigueRatio)
+            .sorted(by: >))
+    }
+
+    @Test("Full names are told apart from parts of names")
+    func knownNames() {
+        #expect(ExerciseCatalog.knowsName("RDL"))
+        #expect(ExerciseCatalog.knowsName("присідання"))
+        #expect(!ExerciseCatalog.knowsName("barbell"))
+        #expect(!ExerciseCatalog.knowsName(""))
     }
 
     @Test("New names do not change what a stored set means")

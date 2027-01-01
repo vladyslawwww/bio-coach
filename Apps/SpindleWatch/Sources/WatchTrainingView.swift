@@ -11,15 +11,11 @@ struct WatchTrainingPage: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Training").font(SpindleType.display(.title2))
             SyncStatusRow(state: model.syncState)
+            WatchErrorText(message: model.errorMessage)
             Spacer(minLength: 0)
             if model.draft == nil {
-                if model.lastFinishedSessionID != nil {
-                    Button("Undo finish") { Task { await model.undoFinish() } }
-                        .accessibilityIdentifier("spindle.watch.undoFinish")
-                } else {
-                    Button("Short session") { start(true) }
-                        .accessibilityIdentifier("spindle.watch.startMinimumViableSession")
-                }
+                Button("Short session") { start(true) }
+                    .accessibilityIdentifier("spindle.watch.startMinimumViableSession")
                 Button("Start training") { start(false) }
                     .buttonStyle(WatchPrimaryButtonStyle())
                     .accessibilityIdentifier("spindle.watch.startSession")
@@ -28,6 +24,16 @@ struct WatchTrainingPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+private struct WatchErrorText: View {
+    let message: String?
+
+    var body: some View {
+        if let message {
+            Text(message).font(.footnote).accessibilityIdentifier("spindle.watch.error")
+        }
     }
 }
 
@@ -42,9 +48,7 @@ struct WatchTrainingView: View {
                 if let timer = model.rest.timer {
                     WatchRestView(rest: model.rest, timer: timer)
                 }
-                if let message = model.errorMessage {
-                    Text(message).font(.footnote).accessibilityIdentifier("spindle.watch.error")
-                }
+                WatchErrorText(message: model.errorMessage)
                 SetFormView(model: model)
                 if let draft = model.draft {
                     SetListView(sets: draft.sets, editingID: model.editingSetID, model: model)

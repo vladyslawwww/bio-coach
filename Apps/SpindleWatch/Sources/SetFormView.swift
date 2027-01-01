@@ -70,5 +70,5 @@ private struct StepperValue: View {
 }
 
 func formatLoad(_ kg: Double) -> String {
-    kg.formatted(.number.precision(.fractionLength(0 ... 1)))
+    kg.formatted(.number.precision(.fractionLength(0 ... 2)))
 }

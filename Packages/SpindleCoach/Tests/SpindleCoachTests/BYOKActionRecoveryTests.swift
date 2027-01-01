@@ -42,6 +42,26 @@ struct BYOKActionRecoveryTests {
         #expect(!BYOKHarnessAgent.checkpointAllowsDraft(checkpoint))
     }
 
+    @Test("Gemini gets its signed thoughts back unchanged, next to joined plain text")
+    func signedThoughts() async throws {
+        let signed = #"{"text":"Plan","thought":true,"thoughtSignature":"sig"}"#
+        let call = #"{"functionCall":{"name":"edit_set","args":{}}}"#
+        let first = """
+        {"candidates":[{"content":{"parts":[\(signed),{"text":"One "},{"text":"moment."},\(call)]},
+        "finishReason":"STOP"}]}
+        """
+        let transport = ScriptedReplies([first, Self.step("ask_user")])
+        _ = try await BYOKHarnessAgent(transport: transport).runTurn(input, executor: RecordedTools())
+        let sent = try #require(await transport.bodies.last)
+        let body = try JSONDecoder().decode(BYOKJSONValue.self, from: sent).objectValue
+        let turns = body?["contents"]?.arrayValue ?? []
+        let parts = turns.first { $0.objectValue?["role"]?.stringValue == "model" }?
+            .objectValue?["parts"]?.arrayValue ?? []
+        #expect(parts.count == 3)
+        #expect(parts.first?.objectValue?["thoughtSignature"]?.stringValue == "sig")
+        #expect(parts.dropFirst().first?.objectValue?["text"]?.stringValue == "One moment.")
+    }
+
     @Test("A change requested beside a question is reported as not run")
     func changeBesideQuestion() async throws {
         let transport = ScriptedReplies([Self.step("log_set", "ask_user"), Self.step("ask_user")])

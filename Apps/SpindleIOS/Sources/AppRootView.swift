@@ -38,6 +38,8 @@ struct AppRootView: View {
     /// False until routine data matches the disk, which widgets and Live Activities also write to.
     @State var routineIsCurrent = false
     @State var hasLoadedRoutine = false
+    /// The Watch taps the loaded records count.
+    @State var savedWatchTaps: [UUID]?
     @AppStorage(RoutineReminderScheduler.enabledKey) var routineReminders = false
     @AppStorage(SpindleAppDelegate.linkKey) var notificationLink = ""
     let styleRepository: any TrainingStyleRepositoryProtocol

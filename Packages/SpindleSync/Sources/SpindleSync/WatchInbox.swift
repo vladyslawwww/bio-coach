@@ -15,20 +15,26 @@ public actor WatchInbox {
     private let file: URL
     private let receiver: any WatchSessionReceiving
     private let perform: @Sendable (WatchAction) async throws -> Void
+    private let onPerformed: @Sendable () async -> Void
     private var content: Content?
     private var isRetrying = false
 
+    /// - Parameters:
+    ///   - perform: Only saves. It can run twice for one tap when the app is ended in between.
+    ///   - onPerformed: Called once the saved taps are confirmed, to show them everywhere.
     public init(
         file: URL,
         receiver: any WatchSessionReceiving,
-        perform: @escaping @Sendable (WatchAction) async throws -> Void
+        perform: @escaping @Sendable (WatchAction) async throws -> Void,
+        onPerformed: @escaping @Sendable () async -> Void
     ) {
         self.file = file
         self.receiver = receiver
         self.perform = perform
+        self.onPerformed = onPerformed
     }
 
-    /// Taps that are saved and therefore part of the day.
+    /// Taps that are saved, oldest first. Read this before the records, so none is missing from them.
     public func confirmed() throws -> [UUID] {
         let content = try load()
         let held = Set(content.actions.map(\.id))
@@ -85,11 +91,16 @@ public actor WatchInbox {
         guard !isRetrying else { return }
         isRetrying = true
         defer { isRetrying = false }
+        var didPerform = false
         while let action = content?.actions.first {
             do {
                 try await perform(action)
-            } catch { return }
+            } catch { break }
             update { $0.actions.removeAll { $0.id == action.id } }
+            didPerform = true
+        }
+        if didPerform {
+            await onPerformed()
         }
     }
 

@@ -17,6 +17,7 @@ extension AppRootView {
         guard hasLoadedRoutine else { return }
         let archive = dailyRoutine.archive
         let input = analyticsInput
-        Task { await SpindleSurfaces.publish(archive: archive, input: input) }
+        let savedTaps = savedWatchTaps
+        Task { await SpindleSurfaces.publish(archive: archive, input: input, savedTaps: savedTaps) }
     }
 }

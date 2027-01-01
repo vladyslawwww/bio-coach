@@ -39,6 +39,13 @@ public struct WatchHandoff: Codable, Equatable, Sendable {
     }
 }
 
+public extension [UUID] {
+    /// Whether these confirmed taps are at least as new as `earlier`.
+    func follows(_ earlier: [UUID]) -> Bool {
+        earlier.last.map(contains) ?? true
+    }
+}
+
 /// The day on the Watch: what the iPhone last said, plus taps it has not counted yet.
 public struct WatchDay: Codable, Equatable, Sendable {
     public private(set) var handoff: WatchHandoff?

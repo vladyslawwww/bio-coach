@@ -16,7 +16,7 @@ final class WatchLoggerModel {
 
     private(set) var draft: WatchSessionDraft?
     private(set) var syncState: WatchSyncState = .idle
-    private(set) var lastFinishedSessionID: UUID?
+    private var hasFinished = false
     private(set) var errorMessage: String?
     private(set) var editingSetID: UUID?
     var form = WatchSetFormState()
@@ -42,7 +42,7 @@ final class WatchLoggerModel {
     func startSession(minimumViable: Bool) async {
         await perform {
             self.draft = try await self.services.recorder.startSession(isMinimumViableSession: minimumViable)
-            self.lastFinishedSessionID = nil
+            self.hasFinished = false
             if let name = self.draft?.sets.last?.exerciseName ?? self.recent.first?.name {
                 self.choose(name)
             }
@@ -96,22 +96,13 @@ final class WatchLoggerModel {
 
     func finishSession() async {
         await perform {
-            let envelope = try await self.services.recorder.finishSession()
+            try await self.services.recorder.finishSession()
             self.draft = nil
             self.editingSetID = nil
             self.rest.skip()
-            self.lastFinishedSessionID = envelope.id
+            self.hasFinished = true
         }
         await retrySync()
-    }
-
-    func undoFinish() async {
-        guard let id = lastFinishedSessionID else { return }
-        await perform {
-            self.draft = try await self.services.recorder.reopenSession(sessionID: id)
-            self.lastFinishedSessionID = nil
-        }
-        await refreshSync()
     }
 
     func retrySync() async {
@@ -127,15 +118,9 @@ final class WatchLoggerModel {
     func refreshSync() async {
         await perform {
             let entries = try await self.services.outbox.entries()
-            self.syncState = entries
-                .isEmpty ? (self.lastFinishedSessionID == nil ? .idle : .synced) :
-                .pending(count: entries.count)
-            if let last = self.lastFinishedSessionID, !entries.contains(where: { $0.id == last }) {
-                self.lastFinishedSessionID = nil
-                if entries.isEmpty {
-                    self.syncState = .synced
-                }
-            }
+            self.syncState = entries.isEmpty
+                ? (self.hasFinished ? .synced : .idle)
+                : .pending(count: entries.count)
         }
     }
 

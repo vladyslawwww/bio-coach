@@ -8,7 +8,11 @@ import WatchKit
 @Observable
 final class WatchRest {
     private static let notificationID = "spindle.watch.rest"
+    /// Later than this after the end, the app was asleep and the notification has done the tapping.
+    private static let onTime: TimeInterval = 2
     private(set) var timer: RestTimer?
+    private var end: Task<Void, Never>?
+    private var notice: Task<Void, Never>?
 
     func start(seconds: Int, at now: Date = .now) {
         set(.started(duration: TimeInterval(seconds), at: now))
@@ -23,19 +27,28 @@ final class WatchRest {
         set(nil)
     }
 
-    /// Waits for the end while the app is open, then taps the wrist.
-    func waitForEnd() async {
-        guard let timer, timer.remaining(at: .now) > 0 else { return }
+    /// The end is awaited here and not in a view, so it also arrives on another page. Notifications are
+    /// set in order, so a quick second tap never loses to the first.
+    private func set(_ timer: RestTimer?) {
+        self.timer = timer
+        end?.cancel()
+        end = timer.map { timer in Task { await finish(timer) } }
+        let previous = notice
+        notice = Task {
+            await previous?.value
+            await Self.notify(at: timer?.deadline)
+        }
+    }
+
+    private func finish(_ timer: RestTimer) async {
         do {
             try await Task.sleep(for: .seconds(timer.remaining(at: .now)))
         } catch { return }
-        WKInterfaceDevice.current().play(.notification)
-        skip()
-    }
-
-    private func set(_ timer: RestTimer?) {
-        self.timer = timer
-        Task { await Self.notify(at: timer?.deadline) }
+        let isOpen = WKApplication.shared().applicationState == .active
+        if isOpen, Date.now.timeIntervalSince(timer.deadline) < Self.onTime {
+            WKInterfaceDevice.current().play(.notification)
+        }
+        self.timer = nil
     }
 
     private static func notify(at deadline: Date?) async {
@@ -68,7 +81,10 @@ struct WatchRestView: View {
             Text(timerInterval: timer.deadline.addingTimeInterval(-timer.duration) ... timer.deadline)
                 .font(SpindleType.display(.largeTitle))
                 .monospacedDigit()
-                .accessibilityLabel("Rest left")
+                .accessibilityLabel { time in
+                    Text("Rest left")
+                    time
+                }
             ProgressView(
                 timerInterval: timer.deadline.addingTimeInterval(-timer.duration) ... timer.deadline,
                 label: { EmptyView() },
@@ -82,6 +98,5 @@ struct WatchRestView: View {
             }
             .font(.footnote.weight(.semibold))
         }
-        .task(id: timer) { await rest.waitForEnd() }
     }
 }

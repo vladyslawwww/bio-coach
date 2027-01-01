@@ -68,10 +68,15 @@ struct WatchCaptureTests {
         }
     }
 
-    @Test("AC-1: form state clamps ranges and snaps crown load to 2.5 kg steps")
+    @Test("AC-1: the form keeps an exact past load and steps by 2.5 kg from there")
     func formState() {
         var form = WatchSetFormState(loadKg: 61)
-        #expect(form.loadKg == 60)
+        #expect(form.loadKg == 61)
+        #expect(WatchSetFormState(loadKg: 501).loadKg == 500)
+        #expect(WatchSetFormState(loadKg: -1).loadKg == 0)
+        #expect(ExerciseCatalog.all.contains { $0.name == form.exerciseName })
+        form.setLoad(form.loadKg + WatchSetFormState.loadStepKg)
+        #expect(form.loadKg == 62.5)
         form.setLoad(68)
         #expect(form.loadKg == 67.5)
         form.setLoad(-190)
@@ -221,30 +226,6 @@ struct WatchTransferTests {
         #expect(try await outbox.entries().first?.state == .pending)
         try await outbox.markDelivered(sessionID: envelope.id)
         #expect(try await outbox.entries().isEmpty)
-    }
-
-    @Test("reverse state: a pending session can be reopened, edited, and re-finished under the same ID")
-    func reopen() async throws {
-        let rig = makeRecorder(transport: ScriptedTransport([]))
-        let recorder = rig.recorder
-        let outbox = rig.outbox
-        try await recorder.startSession()
-        let draft = try await recorder.addSet(sampleInput())
-        let envelope = try await recorder.finishSession()
-
-        let reopened = try await recorder.reopenSession(sessionID: envelope.id)
-        #expect(reopened.id == envelope.id)
-        try await recorder.deleteSet(id: draft.sets[0].id)
-        try await recorder.addSet(sampleInput("Row", load: 60))
-        let second = try await recorder.finishSession()
-        #expect(second.id == envelope.id)
-        #expect(try await outbox.entries().count == 1)
-        #expect(try await outbox.entries().first?.envelope.session.sets.first?.exerciseName == "Row")
-
-        _ = try await outbox.flush(now: t0)
-        await #expect(throws: WatchCaptureError.entryNotReopenable(envelope.id)) {
-            try await recorder.reopenSession(sessionID: envelope.id)
-        }
     }
 
     @Test("file store persists draft and outbox atomically across instances")

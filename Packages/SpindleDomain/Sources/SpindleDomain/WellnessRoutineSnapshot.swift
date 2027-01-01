@@ -36,12 +36,25 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
 }
 
 public extension WellnessRoutineSnapshot {
-    mutating func logBottle(at date: Date) throws -> WaterIntakeLog {
-        try logDrink(millilitres: waterRoutine.bottleAmountMillilitres, kind: .water, at: date)
+    /// - Parameter id: Give the tap's own ID when it may arrive twice. The same one again adds nothing.
+    mutating func logBottle(id: UUID = UUID(), at date: Date) throws -> WaterIntakeLog {
+        if let saved = waterLogs.first(where: { $0.id == id }) {
+            return saved
+        }
+        return try logDrink(
+            id: id,
+            millilitres: waterRoutine.bottleAmountMillilitres,
+            kind: .water,
+            at: date
+        )
     }
 
-    mutating func logDrink(millilitres: Int, kind: BeverageKind, at date: Date) throws -> WaterIntakeLog {
-        let log = try WaterIntakeLog(amountMillilitres: millilitres, beverageKind: kind, loggedAt: date)
+    mutating func logDrink(
+        id: UUID = UUID(), millilitres: Int, kind: BeverageKind, at date: Date
+    ) throws -> WaterIntakeLog {
+        let log = try WaterIntakeLog(
+            id: id, amountMillilitres: millilitres, beverageKind: kind, loggedAt: date
+        )
         waterLogs.append(log)
         return log
     }

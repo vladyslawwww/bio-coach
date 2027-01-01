@@ -9,7 +9,7 @@ import WidgetKit
 @Observable
 final class WatchDayStore {
     private(set) var day = WatchDay()
-    private(set) var couldNotSave = false
+    var couldNotSave = false
     private let file: URL
     private let send: @Sendable (WatchAction) async throws -> Void
 

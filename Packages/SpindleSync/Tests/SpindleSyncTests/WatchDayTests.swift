@@ -63,6 +63,16 @@ struct WatchDayTests {
         #expect(day.days[0].water.loggedMillilitres == 750)
     }
 
+    @Test("Records read before the newest confirmed tap are recognised as old")
+    func follows() {
+        let ids = [UUID(), UUID(), UUID()]
+        #expect(ids.follows([]))
+        #expect(ids.follows(Array(ids.prefix(2))))
+        #expect(ids.suffix(2).map(\.self).follows(ids))
+        #expect(!Array(ids.prefix(2)).follows(ids))
+        #expect(![UUID]().follows(ids))
+    }
+
     @Test("A tap from another day leaves this one alone")
     func otherDay() {
         var day = WatchDay()
@@ -100,15 +110,61 @@ private actor LockedReceiver: WatchSessionReceiving {
     }
 }
 
+private actor Box {
+    private var inbox: WatchInbox?
+
+    func set(_ inbox: WatchInbox) {
+        self.inbox = inbox
+    }
+
+    func confirmed() async -> [UUID] {
+        do {
+            return try await inbox?.confirmed() ?? []
+        } catch {
+            Issue.record(error)
+            return []
+        }
+    }
+}
+
 @Suite("What the iPhone takes in from the Watch")
 struct WatchInboxTests {
     private let file = FileManager.default.temporaryDirectory
         .appending(path: UUID().uuidString).appending(path: "inbox.json")
 
     private func inbox(
-        _ phone: LockedPhone, receiver: any WatchSessionReceiving = LockedReceiver()
+        _ phone: LockedPhone,
+        receiver: any WatchSessionReceiving = LockedReceiver(),
+        onPerformed: @escaping @Sendable () async -> Void = {}
     ) -> WatchInbox {
-        WatchInbox(file: file, receiver: receiver) { try await phone.save($0) }
+        WatchInbox(
+            file: file,
+            receiver: receiver,
+            perform: { try await phone.save($0) },
+            onPerformed: onPerformed
+        )
+    }
+
+    @Test("The day is shown again only once the saved taps count as confirmed")
+    func showsAfterConfirming() async throws {
+        let (shows, shown) = AsyncStream.makeStream(of: [UUID].self)
+        let phone = LockedPhone()
+        let taps = [0.0, 1].map { WatchAction(action: .logBottle, date: t0 + $0) }
+        let box = Box()
+        let inbox = inbox(phone) { await shown.yield(box.confirmed()) }
+        await box.set(inbox)
+        await inbox.performHeld()
+        for tap in taps {
+            try await inbox.receive(tap)
+        }
+        await inbox.performHeld()
+        await inbox.performHeld()
+        shown.finish()
+        var seen: [[UUID]] = []
+        for await confirmed in shows {
+            seen.append(confirmed)
+        }
+        #expect(seen == [taps.map(\.id)])
     }
 
     @Test("The same tap delivered twice counts once, also after a relaunch")

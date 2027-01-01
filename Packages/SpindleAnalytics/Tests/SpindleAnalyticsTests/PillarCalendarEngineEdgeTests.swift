@@ -164,6 +164,35 @@ struct PillarCalendarEngineEdgeTests {
         #expect(days.last?.protectedCount == 5)
     }
 
+    @Test("Reaching the weekly training goal exactly protects the next rest day", arguments: [3, 4])
+    func restAfterWeeklyGoal(goal: Int) throws {
+        let cal = Self.utcCalendar()
+        let monday = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: 12)))
+        let set = try ExerciseSetLog(
+            exerciseName: "Squat", loadKg: 80, reps: 5, rir: 2, mindMuscleConnection: 3, perceivedTension: 3
+        )
+        let thursday = monday + 3 * 86400
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: (0 ..< 3).map {
+                WorkoutSession(
+                    startedAt: monday + Double($0) * 86400,
+                    durationMinutes: 45,
+                    sets: [set, set, set]
+                )
+            },
+            healthSnapshots: [],
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: thursday,
+            calendar: cal
+        )
+        let thresholds = try PillarGoalThresholds(weeklyWorkoutTarget: goal)
+        let day = PillarCalendarEngine.range(
+            from: thursday, to: thursday, input: input, thresholds: thresholds
+        )[0]
+        #expect(day.detail(for: .strength)?.actualSummary.hasPrefix("Rest day") == (goal == 3))
+    }
+
     @Test("Exact half protein target earns partial physique status")
     func halfProteinTargetBoundaryEarnsPartial() throws {
         let cal = Self.utcCalendar()

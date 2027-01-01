@@ -39,7 +39,6 @@ public actor WatchSessionOutbox {
     private let store: any WatchPendingStoreProtocol
     private let transport: any WatchSessionTransportProtocol
     private var isFlushing = false
-    private var isReopening = false
 
     public init(store: any WatchPendingStoreProtocol, transport: any WatchSessionTransportProtocol) {
         self.store = store
@@ -65,7 +64,7 @@ public actor WatchSessionOutbox {
     /// Tries every `.pending` entry once. Failures stay pending for the next reconnect.
     @discardableResult
     public func flush(now: Date) async throws -> WatchFlushReport {
-        guard !isFlushing, !isReopening else { return WatchFlushReport() }
+        guard !isFlushing else { return WatchFlushReport() }
         isFlushing = true
         defer { isFlushing = false }
 
@@ -124,33 +123,6 @@ public actor WatchSessionOutbox {
             }
         }
         try await store.saveOutbox(entries)
-    }
-
-    /// Save the draft before removing its outbox entry so a failed write preserves the session.
-    func reopen(sessionID: UUID) async throws -> WatchSessionDraft {
-        guard !isFlushing, !isReopening else {
-            throw WatchCaptureError.entryNotReopenable(sessionID)
-        }
-        isReopening = true
-        defer { isReopening = false }
-
-        let entries = try await store.loadOutbox()
-        guard
-            let entry = entries.first(where: { $0.id == sessionID && $0.state == .pending }),
-            try await store.loadDraft() == nil
-        else {
-            throw WatchCaptureError.entryNotReopenable(sessionID)
-        }
-        let session = entry.envelope.session
-        let draft = WatchSessionDraft(
-            id: session.id,
-            startedAt: session.startedAt,
-            isMinimumViableSession: session.isMinimumViableSession,
-            sets: session.sets
-        )
-        try await store.saveDraft(draft)
-        try await removeEntry(sessionID: sessionID)
-        return draft
     }
 
     func removeEntry(sessionID: UUID) async throws {

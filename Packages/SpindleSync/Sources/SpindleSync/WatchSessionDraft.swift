@@ -8,7 +8,6 @@ public enum WatchCaptureError: Error, Equatable, Sendable {
     case noActiveDraft
     case unsupportedSchema(Int)
     case invalidPayload
-    case entryNotReopenable(UUID)
 }
 
 /// Raw wrist input for one set before domain validation.
@@ -188,7 +187,7 @@ public struct WatchSetFormState: Equatable, Sendable {
     public var technique: SetTechnique
 
     public init(
-        exerciseName: String = "Bench Press",
+        exerciseName: String = "Flat Barbell Bench Press",
         loadKg: Double = 20,
         reps: Int = 8,
         rir: Int = 2,
@@ -197,7 +196,7 @@ public struct WatchSetFormState: Equatable, Sendable {
         technique: SetTechnique = .straight
     ) {
         self.exerciseName = exerciseName
-        self.loadKg = Self.clampLoad(loadKg)
+        self.loadKg = Self.inRange(loadKg)
         self.reps = min(max(reps, 1), Self.maxReps)
         self.rir = min(max(rir, 0), 10)
         self.mindMuscleConnection = min(max(mindMuscleConnection, 1), 5)
@@ -217,8 +216,9 @@ public struct WatchSetFormState: Equatable, Sendable {
         )
     }
 
+    /// Snaps to the next plate step. A weight logged on the iPhone stays exact until it is changed here.
     public mutating func setLoad(_ value: Double) {
-        loadKg = Self.clampLoad(value)
+        loadKg = Self.inRange((value / Self.loadStepKg).rounded() * Self.loadStepKg)
     }
 
     public mutating func setReps(_ value: Int) {
@@ -249,8 +249,7 @@ public struct WatchSetFormState: Equatable, Sendable {
         )
     }
 
-    private static func clampLoad(_ value: Double) -> Double {
-        let snapped = (value / loadStepKg).rounded() * loadStepKg
-        return min(max(snapped, 0), maxLoadKg)
+    private static func inRange(_ load: Double) -> Double {
+        min(max(load, 0), maxLoadKg)
     }
 }

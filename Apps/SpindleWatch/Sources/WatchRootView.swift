@@ -9,9 +9,10 @@ struct WatchRootView: View {
     }
 
     let model: WatchLoggerModel
-    let store: WatchDayStore
+    @Bindable var store: WatchDayStore
     @State private var page = Page.next
     @State private var showsTraining = false
+    @State private var wasOpenedByLink = false
 
     var body: some View {
         NavigationStack {
@@ -27,12 +28,20 @@ struct WatchRootView: View {
         .tint(SpindleColor.ink)
         .task {
             await model.start()
-            showsTraining = model.draft != nil
+            // A tap on the watch face asked for its own page.
+            if !wasOpenedByLink {
+                showsTraining = model.draft != nil
+            }
         }
         .onChange(of: model.draft == nil) { _, isOver in
             if isOver {
                 showsTraining = false
             }
+        }
+        .alert("Could not save on your Watch", isPresented: $store.couldNotSave) {
+            Button("OK") {}
+        } message: {
+            Text("Keep Spindle open until your iPhone is near.")
         }
         .onOpenURL { url in
             if let link = SpindleLink(url: url) {
@@ -78,6 +87,7 @@ struct WatchRootView: View {
     }
 
     private func open(_ link: SpindleLink) {
+        wasOpenedByLink = true
         showsTraining = link == .training && model.draft != nil
         page = switch link {
         case .training: .training

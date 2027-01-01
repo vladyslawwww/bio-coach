@@ -83,7 +83,7 @@ private struct RestWords: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(state.next).font(.headline)
+            Text(state.next, number: SpindleColor.strength).font(.headline)
             Text(state.exercise).font(.subheadline).foregroundStyle(.secondary)
         }
         .lineLimit(1)

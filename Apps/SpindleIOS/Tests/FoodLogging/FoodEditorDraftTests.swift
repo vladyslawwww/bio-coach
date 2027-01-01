@@ -84,6 +84,11 @@ struct FoodEditorDraftTests {
         #expect(throws: DomainValidationError.invalidFoodFacts) { try draft.food(from: FoodEditorStart()) }
         draft.carbs = "10"
         #expect(try draft.food(from: FoodEditorStart()).facts.proteinGrams == 95)
+        draft.carbs = "50"
+        draft.unit = .milliliters
+        #expect(try draft.food(from: FoodEditorStart()).facts.carbsGrams == 50)
+        draft.carbs = "56"
+        #expect(throws: DomainValidationError.invalidFoodFacts) { try draft.food(from: FoodEditorStart()) }
         draft.carbs = "110"
         draft.unit = .servings
         #expect(try draft.food(from: FoodEditorStart()).facts.carbsGrams == 110)

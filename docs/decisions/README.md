@@ -32,4 +32,5 @@ Skip ADRs for routine vertical slices, UI polish, bug fixes, test additions, or 
 | [ADR-0016](ADR-0016-on-device-voice-input.md) | On-device voice input with Apple Speech and optional TinyASR packs | Accepted |
 | [ADR-0018](ADR-0018-five-pillars-you-can-act-on.md) | Food, Movement, Strength, Mind and Sleep, with one scoring rule | Accepted |
 | [ADR-0019](ADR-0019-goals-that-follow-a-result.md) | One wanted result with fixed limits, and a goal for each pillar | Accepted |
+| [ADR-0020](ADR-0020-the-day-in-the-colours-of-the-sky.md) | One next step, with a scene and the colours of the time of day on every device | Accepted |
 | [ADR-0017](ADR-0017-spindle-brand-and-one-path-navigation.md) | Spindle brand, shared tokens and navigation without a tab bar | Accepted |

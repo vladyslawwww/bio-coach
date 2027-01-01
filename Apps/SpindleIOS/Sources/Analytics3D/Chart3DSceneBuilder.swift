@@ -32,7 +32,6 @@ enum Chart3DSceneBuilder {
         reduceMotion: Bool
     ) -> SCNScene {
         let scene = SCNScene()
-        scene.background.contents = UIColor(SpindlePalette.surfaceSunken)
         addStudioLights(to: scene, isDark: isDark)
         addCamera(to: scene)
         addBasePlatform(to: scene, isDark: isDark)
@@ -114,7 +113,7 @@ enum Chart3DSceneBuilder {
         let platform = SCNBox(width: 6.4, height: 0.12, length: 5.2, chamferRadius: 0.04)
         let mat = SCNMaterial()
         mat.lightingModel = .physicallyBased
-        mat.diffuse.contents = UIColor(SpindlePalette.surfaceCard)
+        mat.diffuse.contents = UIColor(SpindleColor.raised)
         mat.roughness.contents = isDark ? 0.55 : 0.72
         mat.metalness.contents = isDark ? 0.15 : 0.04
         platform.materials = [mat]

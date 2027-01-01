@@ -1,3 +1,4 @@
+import SpindleDomain
 import SpindlePersistence
 import SwiftUI
 
@@ -11,7 +12,7 @@ final class PendingRestore {
 /// Takes the place of the app while a restore waits, because anything logged now would be replaced.
 struct PendingRestoreView: View {
     @Environment(PendingRestore.self) private var pendingRestore
-    @AppStorage(SpindleAppearance.storageKey) private var appearance = SpindleAppearance.indigo
+    @AppStorage(SkyLook.storageKey) private var appearance = SkyLook.day
     @State private var cancelFailed = false
 
     var body: some View {
@@ -28,8 +29,8 @@ struct PendingRestoreView: View {
         }
         .foregroundStyle(SpindleColor.ink, SpindleColor.inkMuted)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SpindleColor.ground)
-        .preferredColorScheme(appearance.colorScheme)
+        .background(SpindlePalette.canvasPrimary)
+        .spindleSky(appearance)
         .alert("Could not cancel the restore. Try again.", isPresented: $cancelFailed) {}
     }
 

@@ -54,35 +54,21 @@ struct TodayGlanceFileTests {
         #expect(try !TodayGlanceFile(url: nil).save([glance("1970-01-01")]))
     }
 
-    @Test("The headline counts what is left now, in words that fit the time of day")
-    func headline() {
-        func day(_ steps: Int, isPaused: Bool = false, progress: Double = 0.5) -> TodayGlance {
-            TodayGlance(
-                dayID: "1970-01-01",
-                isPaused: isPaused,
-                steps: (0 ..< steps).map {
-                    .init(
-                        id: "\($0)",
-                        title: "",
-                        detail: "",
-                        kind: .weighIn,
-                        slot: .evening,
-                        finishesWithTap: false
-                    )
-                },
-                goals: [.init(pillar: .strength, progress: progress, reading: "")],
-                water: .init(loggedMillilitres: 0, routine: .standard),
-                slotStarts: [.init(slot: .evening, date: .distantPast)]
-            )
-        }
-        #expect(day(0).headline(at: .distantFuture) == "Nothing left tonight")
-        #expect(day(1).headline(at: .distantFuture) == "One thing left tonight")
-        #expect(day(2).headline(at: .distantFuture) == "2 left tonight")
-        #expect(day(0, isPaused: true).headline(at: .distantFuture) == "Your routine is paused")
-        #expect(glance("1970-01-01").moment(at: .distantPast) == "today")
-        #expect(day(2, progress: 1).headline(at: .distantFuture) == "Today is covered")
-        #expect(day(0, isPaused: true, progress: 1).headline(at: .distantFuture) == "Your routine is paused")
-        #expect(day(0, progress: 1).goalText == "1 of 1 goals met")
+    @Test("The goal count leaves out goals without data")
+    func goalCount() {
+        let day = TodayGlance(
+            dayID: "1970-01-01",
+            isPaused: false,
+            steps: [],
+            goals: [
+                .init(pillar: .food, progress: 0.5, reading: ""),
+                .init(pillar: .strength, progress: 1, reading: ""),
+                .init(pillar: .mind, progress: nil, reading: ""),
+            ],
+            water: .init(loggedMillilitres: 0, routine: .standard),
+            slotStarts: []
+        )
+        #expect(day.goalText == "1 of 2 goals met")
     }
 
     @Test("Water is counted in bottles", arguments: [

@@ -20,7 +20,6 @@ struct FitNotesAddExerciseSheet: View {
     let onSelect: (FitNotesExerciseSelection) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) var colorScheme
     @State private var query = ""
     @State private var category: TrainingExerciseCategory?
     @State var selectedMuscle: MuscleGroup?

@@ -29,6 +29,7 @@ extension AnalyticsExplorerView {
                 reduceMotion: reduceMotion || sensorySafe
             )
             .frame(height: 300)
+            .background(SpindlePalette.surfaceSunken)
             .clipShape(.rect(cornerRadius: SpindleRadius.chip))
             .accessibilityIdentifier(AccessibilityID.analytics3DViewport)
 

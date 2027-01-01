@@ -23,7 +23,7 @@ struct SpindleSecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(isSelected ? SpindlePalette.canvasPrimary : SpindlePalette.ink)
+            .foregroundStyle(isSelected ? SpindlePalette.canvasPrimary : SpindleTone.ink)
             .frame(minHeight: 44)
             .padding(.horizontal, SpindleSpacing.md)
             .background {

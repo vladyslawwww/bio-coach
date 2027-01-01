@@ -53,4 +53,42 @@ struct TodayGlanceFileTests {
     func noFolder() throws {
         #expect(try !TodayGlanceFile(url: nil).save([glance("1970-01-01")]))
     }
+
+    @Test("The headline counts what is left now, in words that fit the time of day")
+    func headline() {
+        func day(_ steps: Int, isPaused: Bool = false) -> TodayGlance {
+            TodayGlance(
+                dayID: "1970-01-01",
+                isPaused: isPaused,
+                steps: (0 ..< steps).map {
+                    .init(
+                        id: "\($0)",
+                        title: "",
+                        detail: "",
+                        kind: .weighIn,
+                        slot: .evening,
+                        finishesWithTap: false
+                    )
+                },
+                goals: [.init(pillar: .strength, progress: 1, reading: "")],
+                water: .init(loggedMillilitres: 0, routine: .standard),
+                slotStarts: [.init(slot: .evening, date: .distantPast)]
+            )
+        }
+        #expect(day(0).headline(at: .distantFuture) == "Nothing left tonight")
+        #expect(day(1).headline(at: .distantFuture) == "One thing left tonight")
+        #expect(day(2).headline(at: .distantFuture) == "2 left tonight")
+        #expect(day(0, isPaused: true).headline(at: .distantFuture) == "Your routine is paused")
+        #expect(glance("1970-01-01").moment(at: .distantPast) == "today")
+        #expect(day(0).goalText == "1 of 1 goals met")
+    }
+
+    @Test("Water is counted in bottles", arguments: [
+        (0, "2 bottles left"), (750, "One bottle left"), (1500, "Water goal met"),
+    ])
+    func water(logged: Int, text: String) {
+        let water = TodayGlance.Water(loggedMillilitres: logged, routine: .standard)
+        #expect(water.leftText == text)
+        #expect(water.amountText.hasSuffix(" mL"))
+    }
 }

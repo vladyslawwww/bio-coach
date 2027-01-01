@@ -58,6 +58,7 @@ extension AppRootView {
             .task(id: scenePhase) {
                 if scenePhase == .active {
                     RestTimerCenter.shared.clearIfOver()
+                    WatchLink.shared.retry()
                     await refreshRoutine()
                 } else if scenePhase == .background {
                     routineIsCurrent = false

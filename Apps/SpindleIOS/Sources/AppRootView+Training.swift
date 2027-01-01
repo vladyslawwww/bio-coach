@@ -2,6 +2,7 @@ import SpindleAnalytics
 import SpindleCoach
 import SpindleDomain
 import SpindlePersistence
+import SpindleSync
 import SwiftUI
 
 extension AppRootView {
@@ -41,15 +42,22 @@ extension AppRootView {
         await measurements.refresh()
         await dailyRoutine.refresh()
         hasLoadedRoutine = true
-        routineIsCurrent = true
-        publishGlance()
+        // Loading takes a while. Something may have been finished outside the app since.
+        await refreshRoutine()
     }
 
     /// Picks up what was finished outside the app before anything is synced back.
     func refreshRoutine() async {
         guard hasLoadedRoutine else { return }
+        let savedTaps = await WatchLink.shared.savedTaps()
         await dailyRoutine.refresh()
         await wellness.refresh()
+        await trainingStore.loadHistory()
+        // Rereads can overlap. Keep the newest taps.
+        if let savedTaps, savedTaps.follows(savedWatchTaps ?? []) {
+            savedWatchTaps = savedTaps
+        }
         routineIsCurrent = true
+        publishGlance()
     }
 }

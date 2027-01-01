@@ -81,12 +81,6 @@ public actor WatchSessionRecorder {
         return envelope
     }
 
-    /// Undo finish while the session has not been handed to the system queue.
-    @discardableResult
-    public func reopenSession(sessionID: UUID) async throws -> WatchSessionDraft {
-        try await outbox.reopen(sessionID: sessionID)
-    }
-
     private func requireDraft() async throws -> WatchSessionDraft {
         guard let draft = try await store.loadDraft() else {
             throw WatchCaptureError.noActiveDraft

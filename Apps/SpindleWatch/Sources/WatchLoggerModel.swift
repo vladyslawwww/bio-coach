@@ -12,35 +12,24 @@ enum WatchSyncState: Equatable {
 @MainActor
 @Observable
 final class WatchLoggerModel {
-    static let exerciseNames: [String] = {
-        let common = [
-            "Bench Press",
-            "Squat",
-            "Deadlift",
-            "Overhead Press",
-            "Barbell Row",
-            "Pull-up",
-        ]
-        let seen = Set(common.map { $0.lowercased() })
-        let catalogNames = ExerciseCatalog.all.map(\.name).filter { !seen.contains($0.lowercased()) }
-        return common + catalogNames
-    }()
-
     private let services: WatchServices
 
     private(set) var draft: WatchSessionDraft?
     private(set) var syncState: WatchSyncState = .idle
-    private(set) var lastFinishedSessionID: UUID?
+    private var hasFinished = false
     private(set) var errorMessage: String?
     private(set) var editingSetID: UUID?
     var form = WatchSetFormState()
+    let rest = WatchRest()
+    /// What the iPhone last sent: exercises done lately, and how long to rest.
+    let latest: @MainActor () -> WatchHandoff?
 
-    init(services: WatchServices) {
+    init(services: WatchServices, latest: @escaping @MainActor () -> WatchHandoff?) {
         self.services = services
+        self.latest = latest
     }
 
     func start() async {
-        services.transport.activate()
         await services.relay.attach(outbox: services.outbox, onChange: { [weak self] in
             await self?.refreshSync()
         })
@@ -53,7 +42,10 @@ final class WatchLoggerModel {
     func startSession(minimumViable: Bool) async {
         await perform {
             self.draft = try await self.services.recorder.startSession(isMinimumViableSession: minimumViable)
-            self.lastFinishedSessionID = nil
+            self.hasFinished = false
+            if let name = self.draft?.sets.last?.exerciseName ?? self.recent.first?.name {
+                self.choose(name)
+            }
         }
     }
 
@@ -67,6 +59,10 @@ final class WatchLoggerModel {
                 self.editingSetID = nil
             } else {
                 self.draft = try await self.services.recorder.addSet(self.form.input)
+                self.rest.start(
+                    seconds: self.latest()?.restSeconds
+                        ?? TrainingStylePreferences.standard.defaultRestSeconds
+                )
             }
         }
     }
@@ -94,32 +90,28 @@ final class WatchLoggerModel {
             try await self.services.recorder.discardDraft()
             self.draft = nil
             self.editingSetID = nil
+            self.rest.skip()
         }
     }
 
     func finishSession() async {
         await perform {
-            let envelope = try await self.services.recorder.finishSession()
+            try await self.services.recorder.finishSession()
             self.draft = nil
             self.editingSetID = nil
-            self.lastFinishedSessionID = envelope.id
+            self.rest.skip()
+            self.hasFinished = true
         }
+        // Sending would clear the error that says why it is not finished.
+        guard draft == nil else { return }
         await retrySync()
-    }
-
-    func undoFinish() async {
-        guard let id = lastFinishedSessionID else { return }
-        await perform {
-            self.draft = try await self.services.recorder.reopenSession(sessionID: id)
-            self.lastFinishedSessionID = nil
-        }
-        await refreshSync()
     }
 
     func retrySync() async {
         await perform {
             let now = Date()
-            try await self.services.outbox.requeueStale(olderThan: now.addingTimeInterval(-60))
+            // Sending again is safe: the iPhone keeps each workout once.
+            try await self.services.outbox.requeueStale(olderThan: now)
             _ = try await self.services.outbox.flush(now: now)
         }
         await refreshSync()
@@ -128,15 +120,9 @@ final class WatchLoggerModel {
     func refreshSync() async {
         await perform {
             let entries = try await self.services.outbox.entries()
-            self.syncState = entries
-                .isEmpty ? (self.lastFinishedSessionID == nil ? .idle : .synced) :
-                .pending(count: entries.count)
-            if let last = self.lastFinishedSessionID, !entries.contains(where: { $0.id == last }) {
-                self.lastFinishedSessionID = nil
-                if entries.isEmpty {
-                    self.syncState = .synced
-                }
-            }
+            self.syncState = entries.isEmpty
+                ? (self.hasFinished ? .synced : .idle)
+                : .pending(count: entries.count)
         }
     }
 

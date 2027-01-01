@@ -39,6 +39,8 @@ struct TimeBudgetedMVSPlannerTests {
         let plan = TimeBudgetedMVSPlanner.plan(from: routine, availableMinutes: 30)
         #expect(plan.totalWorkingSets == 14)
         #expect(plan.recommendedRestSeconds == 65)
+        // 210 s of warm-up, 1005 s of sets and nine rests of 65 s.
+        #expect(plan.estimatedMinutes == 30)
     }
 
     @Test("Preserves original exercise order among selected high-priority movements")

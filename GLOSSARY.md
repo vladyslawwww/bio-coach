@@ -29,3 +29,4 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Pillar Goal Calendar** | `PillarCalendarEngine` | Deterministic daily calendar of `met`, `partial`, `protected`, and `open` statuses across all five Spindle pillars for any month or date range. |
 | **Glance** | `TodayGlance` | Today or tomorrow in the few facts a widget, notification or watch face needs: steps left, five goals, and water. |
 | **Surface Action** | `SurfaceAction` | What a tap outside the app asks for: finish a step or log a bottle. |
+| **Handoff** | `WatchHandoff` | What the iPhone tells the Watch: the coming days, recent exercises, rest length, and which Watch taps are already counted. |

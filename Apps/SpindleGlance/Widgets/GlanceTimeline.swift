@@ -10,8 +10,8 @@ struct GlanceEntry: TimelineEntry {
         day?.steps(at: date) ?? []
     }
 
-    var moment: String {
-        day?.slotStarts.last { $0.date <= date }?.slot.moment ?? "today"
+    var headline: String {
+        day?.headline(at: date) ?? "Open Spindle to see today"
     }
 }
 

@@ -8,7 +8,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
 
 1. **Native Apple Ecosystem Clients (Faster-Than-a-Prompt UI Rule, ADR-0012)**
    - iPhone app (`Apps/SpindleIOS`): simple, FitNotes-speed training logger (date-navigable log, routines, fast set entry, auto rest timer, PR detection, per-exercise history and charts), calm health/hydration/supplement/biometric tracking with focused drill-down sheets, deep interactive 2D/3D historical data visualizations across all domains (exempt from the action-only Faster-Than-a-Prompt rule), and a full BYOK AI chat harness for actions slower than writing a prompt.
-   - Apple Watch companion (`Apps/SpindleWatch`): wrist set logging and live workout session sync.
+   - Apple Watch companion (`Apps/SpindleWatch`): next step, goals and water finished from the wrist, set logging with a rest timer, and watch face widgets.
 
 2. **Unified Health & Training Data**
    - Strength training planning & tracking with **RIR**, **Mind-Muscle Connection (MMC)**, **mechanical tension**, and **Minimum Viable Sessions** (ADHD momentum).

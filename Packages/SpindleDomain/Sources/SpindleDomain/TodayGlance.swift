@@ -109,4 +109,40 @@ public struct TodayGlance: Codable, Equatable, Sendable {
         let slot = slotStarts.last { $0.date <= date }?.slot
         return steps.filter { $0.slot == slot }
     }
+
+    /// The day as it will look once `action` is saved, for a device that waits for the answer.
+    public func applying(_ action: SurfaceAction) -> Self {
+        switch action {
+        case .logBottle:
+            addingBottle()
+        case let .finishStep(id, dayID):
+            if dayID != self.dayID {
+                self
+            } else if steps.contains(where: { $0.id == id && $0.kind == .hydrationTarget }) {
+                addingBottle()
+            } else {
+                replacing(steps: steps.filter { $0.id != id }, water: water)
+            }
+        }
+    }
+
+    private func addingBottle() -> Self {
+        let water = Water(
+            loggedMillilitres: water.loggedMillilitres + water.routine.bottleAmountMillilitres,
+            routine: water.routine
+        )
+        let left = water.bottlesLeft > 0 ? steps : steps.filter { $0.kind != .hydrationTarget }
+        return replacing(steps: left, water: water)
+    }
+
+    private func replacing(steps: [Step], water: Water) -> Self {
+        Self(
+            dayID: dayID,
+            isPaused: isPaused,
+            steps: steps,
+            goals: goals,
+            water: water,
+            slotStarts: slotStarts
+        )
+    }
 }

@@ -21,31 +21,8 @@ struct WatchDraftRecoveryTests {
         return Rig(recorder: recorder, outbox: outbox, store: store)
     }
 
-    @Test("AC-2: a failed draft write preserves the pending session")
-    func failedReopenPreservesPendingSession() async throws {
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("watch-reopen-\(UUID().uuidString)")
-        defer {
-            do { try FileManager.default.removeItem(at: dir) } catch { Issue.record(error) }
-        }
-        let store = FileWatchPendingStore(directory: dir)
-        let rig = makeRecorder(store: store, transport: ScriptedTransport([]))
-        try await rig.recorder.startSession()
-        try await rig.recorder.addSet(sampleInput())
-        let envelope = try await rig.recorder.finishSession()
-
-        try FileManager.default.createDirectory(
-            at: dir.appendingPathComponent("watch-draft.json"),
-            withIntermediateDirectories: false
-        )
-        await #expect(throws: (any Error).self) {
-            try await rig.recorder.reopenSession(sessionID: envelope.id)
-        }
-        #expect(try await rig.outbox.entries().map(\.id) == [envelope.id])
-    }
-
-    @Test("AC-2: discarding a reopened draft does not send an interrupted outbox entry")
-    func discardInterruptedReopen() async throws {
+    @Test("AC-2: discarding a draft whose finish was interrupted does not send it")
+    func discardInterruptedFinish() async throws {
         let transport = ScriptedTransport([])
         let rig = makeRecorder(transport: transport)
         try await rig.recorder.startSession()

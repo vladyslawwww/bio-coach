@@ -20,6 +20,8 @@ struct CoachResearchTests {
         let studies = try await CoachResearch.studies("strength", transport: StudyFixture())
         #expect(studies.map(\.source) == ["https://pubmed.ncbi.nlm.nih.gov/123/"])
         #expect(studies.first?.abstractText == "Example abstract")
+        let other = try await CoachResearch.studies("strength", transport: StudyFixture(firstID: "../"))
+        #expect(other.isEmpty)
     }
 
     @Test("AC-2 sources use the article ID and omit unrelated image hosts")
@@ -51,13 +53,16 @@ private struct WikiFixture: PublicWebTransport {
     }
 }
 
+/// Four records, although only three are asked for and used.
 private struct StudyFixture: PublicWebTransport {
+    var firstID = "123"
+
     func readPublicContent(from url: URL, maximumBytes: Int) async throws -> PublicWebResponse {
         #expect(url.host == "www.ebi.ac.uk")
         let data = """
         {"resultList":{"result":[
-        {"pmid":"123","title":"Exercise","abstractText":"Example abstract"},
-        {"pmid":"../","title":"Bad ID"},{"title":"No ID"},{"pmid":"0","title":"Zero ID"}]}}
+        {"pmid":"\(firstID)","title":"Exercise","abstractText":"Example abstract"},
+        {"pmid":"0","title":"Zero ID"},{"title":"No ID"},{"pmid":"12","title":"Fourth"}]}}
         """
         return PublicWebResponse(
             statusCode: 200,

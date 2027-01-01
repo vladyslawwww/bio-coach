@@ -22,12 +22,7 @@ private struct WaterWidgetView: View {
     var body: some View {
         if family == .accessoryCircular {
             Button(intent: LogBottleIntent()) {
-                Gauge(value: water?.progress ?? 0) {
-                    Image(systemName: "waterbottle")
-                } currentValueLabel: {
-                    Image(systemName: "waterbottle")
-                }
-                .gaugeStyle(.accessoryCircularCapacity)
+                WaterGauge(water: water)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Log one bottle of water")

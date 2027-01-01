@@ -25,36 +25,18 @@ private struct TodayWidgetView: View {
     }
 
     private var headline: String {
-        guard let day = entry.day else { return "Open Spindle to see today" }
-        if day.isPaused {
-            return "Your routine is paused"
-        }
-        return switch entry.steps.count {
-        case 0: "Nothing left \(entry.moment)"
-        case 1: "One thing left \(entry.moment)"
-        default: "\(entry.steps.count) left \(entry.moment)"
-        }
+        entry.headline
     }
 
     var body: some View {
         switch family {
         case .accessoryInline: Text(next?.title ?? headline)
-        case .accessoryCircular: goalsGauge
+        case .accessoryCircular: GoalsGauge(day: entry.day)
         case .accessoryRectangular: lockScreen
         case .systemSmall: small
         case .systemLarge: large
         default: medium
         }
-    }
-
-    private var goalsGauge: some View {
-        Gauge(value: Double(entry.day?.goalsMet ?? 0), in: 0 ... 5) {
-            Text("Goals")
-        } currentValueLabel: {
-            Text("\(entry.day?.goalsMet ?? 0)/5")
-        }
-        .gaugeStyle(.accessoryCircularCapacity)
-        .accessibilityLabel(entry.day?.goalText ?? "Open Spindle")
     }
 
     private var lockScreen: some View {

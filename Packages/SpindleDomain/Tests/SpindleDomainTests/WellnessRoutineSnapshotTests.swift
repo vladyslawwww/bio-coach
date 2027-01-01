@@ -37,6 +37,19 @@ struct WellnessRoutineSnapshotTests {
         #expect(records.waterLogs.count == 2)
     }
 
+    @Test("The same tap saved twice logs one bottle")
+    func sameTapTwice() throws {
+        var records = WellnessRoutineSnapshot()
+        let tap = UUID()
+        let first = try records.logBottle(id: tap, at: noon)
+        let again = try records.logBottle(id: tap, at: noon + 60)
+        #expect(first.id == tap)
+        #expect(again == first)
+        #expect(records.waterLogs == [first])
+        _ = try records.logBottle(at: noon)
+        #expect(records.waterLogs.count == 2)
+    }
+
     @Test("The goal is the bottle times the number of bottles, inside sensible limits")
     func waterGoal() throws {
         #expect(WaterRoutine.standard.dailyGoalMillilitres == 1500)

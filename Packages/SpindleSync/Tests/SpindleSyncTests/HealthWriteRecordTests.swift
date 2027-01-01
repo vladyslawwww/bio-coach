@@ -42,4 +42,16 @@ struct HealthWriteRecordTests {
         #expect(initial.syncID == revised.syncID)
         #expect(revised.end.timeIntervalSince(revised.start) == 1200)
     }
+
+    @Test("A workout can last a whole day but not longer")
+    func longestWorkout() throws {
+        let workout = WorkoutSession(startedAt: time, durationMinutes: 45, sets: [])
+        let day = try workout.replacingMetadata(start: time, end: time + 86400, rpe: nil, notes: nil)
+        #expect(day.durationMinutes == 1440)
+        for end in [time + 86401, time] {
+            #expect(throws: DomainValidationError.invalidCoachHealthRecord) {
+                try workout.replacingMetadata(start: time, end: end, rpe: nil, notes: nil)
+            }
+        }
+    }
 }

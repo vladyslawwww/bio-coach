@@ -9,15 +9,6 @@ extension AppRootView {
             .onChange(of: health.snapshots) { _, _ in publishGlance() }
             .onChange(of: measurements.snapshot) { _, _ in publishGlance() }
             .onChange(of: dailyRoutine.archive) { _, _ in publishGlance() }
-            .onReceive(
-                NotificationCenter.default.publisher(for: .spindleWatchWorkoutSaved)
-                    .receive(on: DispatchQueue.main)
-            ) { _ in
-                Task {
-                    await trainingStore.loadHistory()
-                    publishGlance()
-                }
-            }
     }
 
     /// Hands the day to widgets, the Lock Screen and the watch face.
@@ -26,6 +17,7 @@ extension AppRootView {
         guard hasLoadedRoutine else { return }
         let archive = dailyRoutine.archive
         let input = analyticsInput
-        Task { await SpindleSurfaces.publish(archive: archive, input: input) }
+        let savedTaps = savedWatchTaps
+        Task { await SpindleSurfaces.publish(archive: archive, input: input, savedTaps: savedTaps) }
     }
 }

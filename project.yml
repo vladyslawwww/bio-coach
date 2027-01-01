@@ -113,6 +113,7 @@ targets:
       - path: Apps/SpindleIOS/SurfacesShared
         excludes: [AGENTS.md]
       - path: Apps/SpindleGlance/Sources
+      - path: Apps/SpindleGlance/Widgets
       - path: Apps/SpindleBrand/Sources
       - path: Apps/SpindleBrand/Resources
     info:
@@ -142,6 +143,7 @@ targets:
     sources:
       - path: Apps/SpindleWatch/Sources
       - path: Apps/SpindleWatch/Resources
+      - path: Apps/SpindleGlance/Sources
       - path: Apps/SpindleBrand/Sources
       - path: Apps/SpindleBrand/Resources
     info:
@@ -150,6 +152,10 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts: [FamiljenGrotesk-Bold.ttf]
+    entitlements:
+      path: Apps/SpindleWatch/SpindleWatch.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.vladyslawwww.spindle]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.vladyslawwww.spindle.watchkitapp
@@ -158,10 +164,40 @@ targets:
         INFOPLIST_KEY_WKApplication: YES
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: io.github.vladyslawwww.spindle
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
-        INFOPLIST_KEY_NSHealthShareUsageDescription: "Spindle on Apple Watch reads heart rate, active energy, and steps during workouts."
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Spindle on Apple Watch records your strength sessions to Apple Health."
     dependencies:
       - package: SpindleWorkspace
         product: SpindleDomain
       - package: SpindleWorkspace
         product: SpindleSync
+      - target: SpindleWatchWidgets
+        embed: true
+
+  SpindleWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: Apps/SpindleWatch/Widgets
+        excludes: [Info.plist, SpindleWatchWidgets.entitlements]
+      - path: Apps/SpindleGlance/Sources
+      - path: Apps/SpindleGlance/Widgets
+      - path: Apps/SpindleBrand/Sources
+      - path: Apps/SpindleBrand/Resources
+    info:
+      path: Apps/SpindleWatch/Widgets/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [FamiljenGrotesk-Bold.ttf]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Apps/SpindleWatch/Widgets/SpindleWatchWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.vladyslawwww.spindle]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.vladyslawwww.spindle.watchkitapp.widgets
+        SKIP_INSTALL: YES
+    dependencies:
+      - package: SpindleWorkspace
+        product: SpindleDomain

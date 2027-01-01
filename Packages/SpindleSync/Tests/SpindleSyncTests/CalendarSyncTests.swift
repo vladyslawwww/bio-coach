@@ -140,6 +140,23 @@ struct CalendarSyncTests {
         #expect(lookup == .located(event, eventId: "current-id", calendarId: "work"))
     }
 
+    @Test("An event that is gone is told apart from a calendar that is gone")
+    func missingEvent() async throws {
+        let source = InMemoryCalendarDataSource(calendars: [CalendarSourceInfo(id: "work", title: "Work")])
+        for (calendarId, expected) in [
+            ("work", CalendarLinkedEventLookup.deleted), ("home", .calendarUnavailable),
+        ] {
+            let lookup = try await source.fetchLinkedEvent(
+                eventId: "gone",
+                calendarId: calendarId,
+                planID: UUID(),
+                planStartDate: day,
+                planEndDate: day + 3600
+            )
+            #expect(lookup == expected)
+        }
+    }
+
     @Test("AC-1: Error propagation throws expected CalendarSyncError")
     func propagatesErrorsProperly() async {
         let source = InMemoryCalendarDataSource(status: .authorized, shouldThrowError: true)

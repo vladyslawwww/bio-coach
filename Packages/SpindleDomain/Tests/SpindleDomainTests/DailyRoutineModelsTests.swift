@@ -55,6 +55,9 @@ struct DailyRoutineModelsTests {
             _ = try DailyRoutineConfig(morningStartHour: 11, daytimeStartHour: 11, eveningStartHour: 18)
         }
         #expect(throws: DomainValidationError.self) {
+            _ = try DailyRoutineConfig(morningStartHour: 6, daytimeStartHour: 16, eveningStartHour: 16)
+        }
+        #expect(throws: DomainValidationError.self) {
             _ = try PillarGoalThresholds(dailyStepGoal: 500)
         }
         #expect(throws: DomainValidationError.self) {

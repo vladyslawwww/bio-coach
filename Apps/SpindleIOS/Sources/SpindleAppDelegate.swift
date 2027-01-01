@@ -44,6 +44,10 @@ final class SpindleAppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    func applicationProtectedDataDidBecomeAvailable(_: UIApplication) {
+        WatchLink.shared.retry()
+    }
+
     static func open(_ link: SpindleLink) {
         UserDefaults.standard.set(link.rawValue, forKey: linkKey)
     }

@@ -1,44 +1,6 @@
 #if canImport(WatchConnectivity)
     public import Foundation
-    import OSLog
     public import WatchConnectivity
-
-    private let wcLogger = Logger(
-        subsystem: "io.github.vladyslawwww.spindle.sync",
-        category: "watch-connectivity"
-    )
-
-    private func decodeReceipt(_ data: Data) -> WatchReceiveReceipt? {
-        do {
-            return try WatchReceiveReceipt.decode(data)
-        } catch {
-            wcLogger.error("Dropped undecodable receipt")
-            return nil
-        }
-    }
-
-    private func decodeEnvelope(_ data: Data) -> WatchSessionEnvelope? {
-        do {
-            return try WatchSessionEnvelope.decode(data)
-        } catch {
-            wcLogger.error("Dropped undecodable envelope")
-            return nil
-        }
-    }
-
-    private func encodeReceipt(_ receipt: WatchReceiveReceipt) -> Data? {
-        do {
-            return try receipt.encoded()
-        } catch {
-            wcLogger.error("Could not encode receipt")
-            return nil
-        }
-    }
-
-    private enum WatchPayloadKey {
-        static let envelope = "spindle.watch.envelope"
-        static let receipt = "spindle.watch.receipt"
-    }
 
     /// Watch-side WatchConnectivity adapter. Live reply when the iPhone is reachable, otherwise a
     /// guaranteed-delivery user-info transfer; the iPhone's receipt closes the loop via `onReceipt`.
@@ -46,13 +8,19 @@
     public final class WatchConnectivityTransport: NSObject, Sendable {
         private let onReceipt: @Sendable (WatchReceiveReceipt) -> Void
         private let onTransferFailed: @Sendable (UUID) -> Void
+        private let onHandoff: @Sendable (WatchHandoff) -> Void
+        private let onReachable: @Sendable () -> Void
 
         public init(
             onReceipt: @escaping @Sendable (WatchReceiveReceipt) -> Void,
-            onTransferFailed: @escaping @Sendable (UUID) -> Void
+            onTransferFailed: @escaping @Sendable (UUID) -> Void,
+            onHandoff: @escaping @Sendable (WatchHandoff) -> Void,
+            onReachable: @escaping @Sendable () -> Void
         ) {
             self.onReceipt = onReceipt
             self.onTransferFailed = onTransferFailed
+            self.onHandoff = onHandoff
+            self.onReachable = onReachable
             super.init()
         }
 
@@ -78,6 +46,30 @@
             return .queued
         }
 
+        /// Straight away when the iPhone answers, otherwise queued by watchOS until it can be delivered.
+        public func send(_ action: WatchAction) async throws {
+            guard WCSession.default.activationState == .activated else {
+                throw WatchTransferError.sessionNotActivated
+            }
+            let data = try PropertyListEncoder().encode(action)
+            if WCSession.default.isReachable, await isTaken(data) {
+                return
+            }
+            _ = WCSession.default.transferUserInfo([WatchPayloadKey.action: data])
+        }
+
+        private func isTaken(_ action: Data) async -> Bool {
+            await withCheckedContinuation { continuation in
+                WCSession.default.sendMessage(
+                    [WatchPayloadKey.action: action],
+                    replyHandler: {
+                        continuation.resume(returning: $0[WatchPayloadKey.action] as? Bool == true)
+                    },
+                    errorHandler: { _ in continuation.resume(returning: false) }
+                )
+            }
+        }
+
         private func liveReceipt(for data: Data) async -> WatchReceiveReceipt? {
             await withCheckedContinuation { continuation in
                 WCSession.default.sendMessageData(
@@ -96,14 +88,34 @@
             _: WCSession,
             activationDidCompleteWith _: WCSessionActivationState,
             error _: (any Error)?
-        ) {}
+        ) {
+            takeHandoff(WCSession.default.receivedApplicationContext)
+            onReachable()
+        }
+
+        public func sessionReachabilityDidChange(_ session: WCSession) {
+            if session.isReachable {
+                onReachable()
+            }
+        }
+
+        public func session(_: WCSession, didReceiveApplicationContext context: [String: Any]) {
+            takeHandoff(context)
+        }
 
         public func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+            takeHandoff(userInfo)
             guard
                 let data = userInfo[WatchPayloadKey.receipt] as? Data,
                 let receipt = decodeReceipt(data)
             else { return }
             onReceipt(receipt)
+        }
+
+        private func takeHandoff(_ message: [String: Any]) {
+            if let handoff = decodeWatchMessage(WatchHandoff.self, WatchPayloadKey.handoff, in: message) {
+                onHandoff(handoff)
+            }
         }
 
         public func session(
@@ -127,66 +139,5 @@
         #endif
     }
 
-    private struct WatchMessageReply: Sendable {
-        /// WatchConnectivity permits asynchronous replies. The receive task calls this handler once.
-        nonisolated(unsafe) let send: (Data) -> Void
-    }
-
-    /// iPhone-side adapter. Forwards payloads to any `WatchSessionReceiving`, so the parent only wires
-    /// `WatchConnectivityReceiver(receiver: WatchSessionIngestor(sink: ...)).activate()`.
-    public final class WatchConnectivityReceiver: NSObject, Sendable {
-        private let receiver: any WatchSessionReceiving
-
-        public init(receiver: any WatchSessionReceiving) {
-            self.receiver = receiver
-            super.init()
-        }
-
-        public func activate() {
-            guard WCSession.isSupported() else { return }
-            WCSession.default.delegate = self
-            WCSession.default.activate()
-        }
-
-        public func session(
-            _: WCSession,
-            activationDidCompleteWith _: WCSessionActivationState,
-            error _: (any Error)?
-        ) {}
-
-        public func session(
-            _: WCSession,
-            didReceiveMessageData messageData: Data,
-            replyHandler: @escaping (Data) -> Void
-        ) {
-            let reply = WatchMessageReply(send: replyHandler)
-            let receiver = receiver
-            Task {
-                let receipt = await receiver.receive(messageData)
-                reply.send(encodeReceipt(receipt) ?? Data())
-            }
-        }
-
-        public func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
-            guard let data = userInfo[WatchPayloadKey.envelope] as? Data else { return }
-            let receiver = receiver
-            Task {
-                let receipt = await receiver.receive(data)
-                if let encoded = encodeReceipt(receipt) {
-                    _ = WCSession.default.transferUserInfo([WatchPayloadKey.receipt: encoded])
-                }
-            }
-        }
-
-        #if os(iOS)
-            public func sessionDidBecomeInactive(_: WCSession) {}
-            public func sessionDidDeactivate(_ session: WCSession) {
-                session.activate()
-            }
-        #endif
-    }
-
     extension WatchConnectivityTransport: WatchSessionTransportProtocol, WCSessionDelegate {}
-
-    extension WatchConnectivityReceiver: WCSessionDelegate {}
 #endif

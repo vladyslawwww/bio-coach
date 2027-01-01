@@ -92,26 +92,8 @@ struct WaterButton: View {
 }
 
 extension TodayGlance {
-    var goalText: String {
-        "\(goalsMet) of \(goals.count) goals met"
-    }
-
     var mark: SpindleMark {
         // Before anything is logged the logo stands in, because five empty threads read as a fault.
         goals.contains { $0.progress != nil } ? SpindleMark(progress: goals.map(\.progress)) : .logo
-    }
-}
-
-extension TodayGlance.Water {
-    var amountText: String {
-        "\(loggedMillilitres.formatted()) of \(routine.dailyGoalMillilitres.formatted()) mL"
-    }
-
-    var leftText: String {
-        switch bottlesLeft {
-        case 0: "Water goal met"
-        case 1: "One bottle left"
-        default: "\(bottlesLeft) bottles left"
-        }
     }
 }

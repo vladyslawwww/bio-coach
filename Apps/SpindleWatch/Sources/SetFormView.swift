@@ -7,18 +7,20 @@ struct SetFormView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Picker("Exercise", selection: $model.form.exerciseName) {
-                ForEach(WatchLoggerModel.exerciseNames, id: \.self) { Text($0).tag($0) }
+            Picker("Exercise", selection: Binding(
+                get: { model.form.exerciseName }, set: { model.choose($0) }
+            )) {
+                ForEach(model.exerciseNames, id: \.self) { Text($0).tag($0) }
             }
             .pickerStyle(.navigationLink)
             .accessibilityIdentifier("spindle.watch.exercise")
 
-            Stepper(
-                value: Binding(get: { model.form.loadKg }, set: { model.form.setLoad($0) }),
-                in: 0 ... WatchSetFormState.maxLoadKg,
-                step: WatchSetFormState.loadStepKg
-            ) {
+            Stepper {
                 StepperValue(value: formatLoad(model.form.loadKg), unit: "kg")
+            } onIncrement: {
+                model.form.stepLoad(up: true)
+            } onDecrement: {
+                model.form.stepLoad(up: false)
             }
             .accessibilityIdentifier("spindle.watch.load")
 
@@ -68,5 +70,5 @@ private struct StepperValue: View {
 }
 
 func formatLoad(_ kg: Double) -> String {
-    kg.formatted(.number.precision(.fractionLength(0 ... 1)))
+    kg.formatted(.number.precision(.fractionLength(0 ... 2)))
 }

@@ -36,22 +36,24 @@
             return camera
         }
 
-        func start(whenDone: @escaping @MainActor @Sendable (_ isRunning: Bool) -> Void) {
+        func start(whenDone: @escaping @MainActor @Sendable (BarcodeCaptureState) -> Void) {
             queue.async { [self] in
                 if !session.isRunning {
                     session.startRunning()
                 }
-                // An interrupted session starts by itself later and reports that separately.
-                let isRunning = session.isRunning || session.isInterrupted
-                Task { @MainActor in whenDone(isRunning) }
+                let state: BarcodeCaptureState = if session.isInterrupted {
+                    .interrupted
+                } else {
+                    session.isRunning ? .running : .unavailable
+                }
+                Task { @MainActor in whenDone(state) }
             }
         }
 
         func stop() {
             queue.async { [self] in
-                if session.isRunning {
-                    session.stopRunning()
-                }
+                // Also when it is not running: an interrupted start would otherwise resume later.
+                session.stopRunning()
             }
         }
 

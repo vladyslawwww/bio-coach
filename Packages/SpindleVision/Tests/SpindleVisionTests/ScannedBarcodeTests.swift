@@ -39,6 +39,7 @@ struct ScannedBarcodeTests {
         ("00100052", .upcE, true),
         ("00099907", .upcE, true),
         ("04252614", .upcE, false),
+        ("0000000009997", .ean13, true),
         ("5901234123457", .ean13, false),
         ("0036000291452", .ean13, false),
         ("96385074", .ean8, false),

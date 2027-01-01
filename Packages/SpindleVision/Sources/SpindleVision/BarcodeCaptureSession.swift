@@ -66,30 +66,37 @@
 
         private func startRunning() {
             let thisStart = currentStart
-            runner.start { [weak self] isRunning in
+            runner.start { [weak self] state in
                 guard let self, thisStart == currentStart else { return }
-                onState?(isRunning ? .running : .unavailable)
+                onState?(state)
             }
         }
 
         private func observe() {
-            on(AVCaptureSession.didStartRunningNotification) { $0.onState?(.running) }
-            on(AVCaptureSession.interruptionEndedNotification) { $0.onState?(.running) }
-            on(AVCaptureSession.wasInterruptedNotification) { $0.onState?(.interrupted) }
-            // A media services reset stops the session for good unless it is started again.
-            on(AVCaptureSession.runtimeErrorNotification) { $0.startRunning() }
+            on(AVCaptureSession.didStartRunningNotification) { session, _ in session.onState?(.running) }
+            on(AVCaptureSession.interruptionEndedNotification) { session, _ in session.startRunning() }
+            on(AVCaptureSession.wasInterruptedNotification) { session, _ in session.onState?(.interrupted) }
+            on(AVCaptureSession.runtimeErrorNotification) { session, error in
+                // Only a reset is worth starting again. Any other error would repeat.
+                if error == .mediaServicesWereReset {
+                    session.startRunning()
+                } else {
+                    session.onState?(.unavailable)
+                }
+            }
         }
 
         private func on(
             _ name: Notification.Name,
-            then act: @escaping @MainActor (BarcodeCaptureSession) -> Void
+            then act: @escaping @MainActor (BarcodeCaptureSession, AVError.Code?) -> Void
         ) {
             observers.append(NotificationCenter.default.addObserver(
                 forName: name, object: runner.session, queue: .main
-            ) { [weak self] _ in
+            ) { [weak self] note in
+                let error = (note.userInfo?[AVCaptureSessionErrorKey] as? AVError)?.code
                 MainActor.assumeIsolated {
                     if let self {
-                        act(self)
+                        act(self, error)
                     }
                 }
             })

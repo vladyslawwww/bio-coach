@@ -22,9 +22,13 @@ final class HealthStore {
     var importedByDayId: [String: DailyHealthSnapshot]
     var fitatuHealthKitByDayId: [String: DailyHealthSnapshot] = [:]
     var manualByDayId: [String: DailyHealthSnapshot]
-    let nutritionRepository: ImportedNutritionRepository?
+    let nutritionGoalRepository: NutritionGoalRepository?
+    let foodRepository: FoodRepository?
     let importedHealthRepository: ImportedHealthSnapshotRepository?
-    var csvSnapshots: [DailyHealthSnapshot] = []
+    /// Kept until the app closes, so the last import can be undone.
+    var lastFoodImport: FoodImportReceipt?
+    /// One snapshot per day with food entries.
+    var foodDays: [DailyHealthSnapshot] = []
     var nutritionDailyGoals: NutritionDailyTarget?
     var nutritionAgreement: NutritionTargetAgreement?
     var hasLoadedInitialData = false
@@ -56,7 +60,8 @@ final class HealthStore {
         initialImportedSnapshots: [DailyHealthSnapshot] = [],
         initialManualSnapshots: [DailyHealthSnapshot] = [],
         initialBannerMessage: String? = nil,
-        nutritionRepository: ImportedNutritionRepository? = nil,
+        nutritionGoalRepository: NutritionGoalRepository? = nil,
+        foodRepository: FoodRepository? = nil,
         importedHealthRepository: ImportedHealthSnapshotRepository? = nil,
         sourceConnectionStore: any HealthSourceConnectionStoreProtocol =
             InMemoryHealthSourceConnectionStore(),
@@ -66,7 +71,8 @@ final class HealthStore {
         self.repository = repository
         self.calendar = calendar
         self.now = now
-        self.nutritionRepository = nutritionRepository
+        self.nutritionGoalRepository = nutritionGoalRepository
+        self.foodRepository = foodRepository
         self.importedHealthRepository = importedHealthRepository
         authStatus = initialAuthStatus
         bannerMessage = initialBannerMessage

@@ -130,6 +130,9 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
     /// both. `nil` when weighed and stated on a pack.
     public let estimateMargin: Double?
     public let source: DataSourceKind
+    /// The day (`yyyy-MM-dd`) in the diary this was imported from, while it is still an exact copy. The
+    /// phone's time zone can change, so `loggedAt` cannot tell. `nil` once corrected or logged here.
+    public let diaryDay: String?
 
     public init(
         id: UUID = UUID(),
@@ -137,7 +140,8 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
         amount: Double,
         loggedAt: Date,
         estimateMargin: Double? = nil,
-        source: DataSourceKind = .manualEntry
+        source: DataSourceKind = .manualEntry,
+        diaryDay: String? = nil
     ) throws {
         guard amount.isFinite, amount > 0 else { throw DomainValidationError.invalidFoodAmount }
         try Food.validate(margin: estimateMargin)
@@ -151,6 +155,7 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
         let margins = [food.estimateMargin, estimateMargin].compactMap(\.self)
         self.estimateMargin = margins.isEmpty ? nil : min(1, margins.reduce(0, +))
         self.source = source
+        self.diaryDay = diaryDay
     }
 
     public init(from decoder: any Decoder) throws {
@@ -164,6 +169,7 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
         loggedAt = try values.decode(Date.self, forKey: .loggedAt)
         estimateMargin = try values.decodeIfPresent(Double.self, forKey: .estimateMargin)
         source = try values.decode(DataSourceKind.self, forKey: .source)
+        diaryDay = try values.decodeIfPresent(String.self, forKey: .diaryDay)
         guard amount.isFinite, amount > 0 else { throw DomainValidationError.invalidFoodAmount }
         try Food.validate(margin: estimateMargin)
         guard !foodName.allSatisfy(\.isWhitespace) else { throw DomainValidationError.emptyFoodName }

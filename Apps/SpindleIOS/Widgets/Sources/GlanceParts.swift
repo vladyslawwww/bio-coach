@@ -63,15 +63,15 @@ struct GoalRow: View {
             Text(goal.pillar.title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(SpindleColor.ink)
-                .frame(width: 82, alignment: .leading)
+                .frame(width: 76, alignment: .leading)
             SpindleThreadShape(progress: goal.progress ?? 0)
                 .fill(color)
-                .frame(width: 48, height: 7)
+                .frame(width: 40, height: 7)
                 .widgetAccentable()
-            Text(goal.reading)
+            Text(goal.reading, number: color)
                 .font(.footnote)
                 .foregroundStyle(SpindleColor.inkMuted)
-                .minimumScaleFactor(0.85)
+                .minimumScaleFactor(0.8)
                 .privacySensitive()
             Spacer(minLength: 0)
         }
@@ -88,12 +88,5 @@ struct WaterButton: View {
         }
         .buttonStyle(.bordered)
         .tint(SpindleColor.ink)
-    }
-}
-
-extension TodayGlance {
-    var mark: SpindleMark {
-        // Before anything is logged the logo stands in, because five empty threads read as a fault.
-        goals.contains { $0.progress != nil } ? SpindleMark(progress: goals.map(\.progress)) : .logo
     }
 }

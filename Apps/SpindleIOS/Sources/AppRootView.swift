@@ -14,7 +14,7 @@ struct AppRootView: View {
     @State private var clewHealthRecords: ClewHealthRecordRepository
     @State var cardio: CardioStore
     @AppStorage(SensorySafePreference.storageKey) var sensorySafeMode = false
-    @AppStorage(SpindleAppearance.storageKey) var appearance = SpindleAppearance.indigo
+    @AppStorage(SkyLook.storageKey) var appearance = SkyLook.day
     @State var path: [SpindleRoute]
     @State var sheet: SpindleSheet?
     @State var showsList = false
@@ -142,6 +142,6 @@ struct AppRootView: View {
             }
             .tint(SpindlePalette.ink)
             .environment(\.spindleSensorySafe, sensorySafeMode)
-            .preferredColorScheme(appearance.colorScheme)
+            .spindleSky(appearance, calendar: health.calendar, now: health.now)
     }
 }

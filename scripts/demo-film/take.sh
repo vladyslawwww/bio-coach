@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Records one take of Spindle in a booted iPhone Simulator with demo data.
-# Usage: AGENT_DEVICE=agent-device scripts/demo-film/take.sh a|clew|every|pillar [indigo|cloth]
+# Usage: AGENT_DEVICE=agent-device scripts/demo-film/take.sh a|clew|every|pillar [day|dark|light]
 AD=${AGENT_DEVICE:-agent-device}
 cd "$(git rev-parse --show-toplevel)" || exit 1
-look=${2:-indigo}
+look=${2:-dark}
 mkdir -p .build/film/raw
 case $1 in a) s=todayEmpty;; clew) s=clewPopulated;; *) s=todayPopulated;; esac
 $AD open io.github.vladyslawwww.spindle --relaunch --no-snapshot --launch-args "--spindle-scenario" --launch-args $s \

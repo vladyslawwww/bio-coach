@@ -18,7 +18,8 @@ extension PillarCalendarEngine {
                 title: "Protein",
                 reading: target > 0
                     ? "\(safeRoundedInt(grams)) of \(safeRoundedInt(target)) g protein" : "No food logged",
-                progress: target > 0 ? grams / target / thresholds.proteinTargetRatio : 0
+                progress: target > 0 ? grams / target / thresholds.proteinTargetRatio : 0,
+                next: .eat
             ))
         }
         if index.isTracked(index.calorieDays, on: day) {
@@ -28,7 +29,8 @@ extension PillarCalendarEngine {
                 title: "Calories",
                 reading: target > 0
                     ? "\(Int(eaten).formatted()) of \(Int(target).formatted()) kcal" : "No food logged",
-                progress: calorieProgress(eaten: eaten, target: target)
+                progress: calorieProgress(eaten: eaten, target: target),
+                next: target > 0 && eaten > target ? nil : .eat
             ))
         }
         if index.isTracked(index.waterDays, on: day) {
@@ -36,7 +38,8 @@ extension PillarCalendarEngine {
             parts.append(PillarPart(
                 title: "Water",
                 reading: "\(logged.formatted()) of \(index.waterGoalMl.formatted()) mL water",
-                progress: index.hydrationRatio(for: dayID) / thresholds.hydrationTargetRatio
+                progress: index.hydrationRatio(for: dayID) / thresholds.hydrationTargetRatio,
+                next: .drink
             ))
         }
         return parts

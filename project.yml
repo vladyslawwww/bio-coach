@@ -42,6 +42,7 @@ targets:
       - path: Apps/SpindleIOS/SurfacesShared
         excludes: [AGENTS.md]
       - path: Apps/SpindleGlance/Sources
+      - path: Apps/SpindleGlance/Scenes
       - path: Apps/SpindleBrand/Sources
       - path: Apps/SpindleBrand/Resources
     settings:
@@ -115,6 +116,7 @@ targets:
       - path: Apps/SpindleIOS/SurfacesShared
         excludes: [AGENTS.md]
       - path: Apps/SpindleGlance/Sources
+      - path: Apps/SpindleGlance/Scenes
       - path: Apps/SpindleGlance/Widgets
       - path: Apps/SpindleBrand/Sources
       - path: Apps/SpindleBrand/Resources
@@ -146,6 +148,7 @@ targets:
       - path: Apps/SpindleWatch/Sources
       - path: Apps/SpindleWatch/Resources
       - path: Apps/SpindleGlance/Sources
+      - path: Apps/SpindleGlance/Scenes
       - path: Apps/SpindleBrand/Sources
       - path: Apps/SpindleBrand/Resources
     info:

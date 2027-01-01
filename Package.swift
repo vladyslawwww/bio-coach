@@ -10,20 +10,20 @@ let strictConcurrencySettings: [SwiftSetting] = [
 #if os(macOS)
     let macOSTargets: [Target] = [
         .target(
-            name: "BioCoachCalendarPlanning",
-            dependencies: ["BioCoachAnalytics", "BioCoachDomain", "BioCoachPersistence", "BioCoachSync"],
-            path: "Apps/BioCoachIOS/Sources/CalendarPlanning",
+            name: "SpindleCalendarPlanning",
+            dependencies: ["SpindleAnalytics", "SpindleDomain", "SpindlePersistence", "SpindleSync"],
+            path: "Apps/SpindleIOS/Sources/CalendarPlanning",
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "BioCoachCalendarPlanningTests",
+            name: "SpindleCalendarPlanningTests",
             dependencies: [
-                "BioCoachCalendarPlanning",
-                "BioCoachDomain",
-                "BioCoachPersistence",
-                "BioCoachSync",
+                "SpindleCalendarPlanning",
+                "SpindleDomain",
+                "SpindlePersistence",
+                "SpindleSync",
             ],
-            path: "Apps/BioCoachIOS/Tests/CalendarPlanning",
+            path: "Apps/SpindleIOS/Tests/CalendarPlanning",
             swiftSettings: strictConcurrencySettings
         ),
 
@@ -32,27 +32,27 @@ let strictConcurrencySettings: [SwiftSetting] = [
         // Built from pinned source by scripts/build-tinyasr.sh.
         .binaryTarget(name: "CTinyASR", path: "Vendor/CTinyASR.xcframework"),
         .target(
-            name: "BioCoachVoice",
+            name: "SpindleVoice",
             dependencies: ["CTinyASR"],
-            path: "Packages/BioCoachVoice/Sources/BioCoachVoice",
+            path: "Packages/SpindleVoice/Sources/SpindleVoice",
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "BioCoachVoiceTests",
-            dependencies: ["BioCoachVoice"],
-            path: "Packages/BioCoachVoice/Tests/BioCoachVoiceTests",
+            name: "SpindleVoiceTests",
+            dependencies: ["SpindleVoice"],
+            path: "Packages/SpindleVoice/Tests/SpindleVoiceTests",
             swiftSettings: strictConcurrencySettings
         ),
         .target(
-            name: "BioCoachVoiceInput",
-            dependencies: ["BioCoachVoice"],
-            path: "Apps/BioCoachIOS/Sources/VoiceInput",
+            name: "SpindleVoiceInput",
+            dependencies: ["SpindleVoice"],
+            path: "Apps/SpindleIOS/Sources/VoiceInput",
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "BioCoachVoiceInputTests",
-            dependencies: ["BioCoachVoice", "BioCoachVoiceInput"],
-            path: "Apps/BioCoachIOS/Tests/VoiceInput",
+            name: "SpindleVoiceInputTests",
+            dependencies: ["SpindleVoice", "SpindleVoiceInput"],
+            path: "Apps/SpindleIOS/Tests/VoiceInput",
             swiftSettings: strictConcurrencySettings
         ),
 
@@ -70,125 +70,125 @@ let strictConcurrencySettings: [SwiftSetting] = [
             swiftSettings: strictConcurrencySettings
         ),
     ]
-    let macOSProducts: [Product] = [.library(name: "BioCoachVoice", targets: ["BioCoachVoice"])]
+    let macOSProducts: [Product] = [.library(name: "SpindleVoice", targets: ["SpindleVoice"])]
 #else
     let macOSTargets: [Target] = []
     let macOSProducts: [Product] = []
 #endif
 
 let package = Package(
-    name: "BioCoachWorkspace",
+    name: "SpindleWorkspace",
     platforms: [
         .iOS(.v18),
         .watchOS(.v11),
         .macOS(.v15),
     ],
     products: [
-        .library(name: "BioCoachDomain", targets: ["BioCoachDomain"]),
-        .library(name: "BioCoachAnalytics", targets: ["BioCoachAnalytics"]),
-        .library(name: "BioCoachSync", targets: ["BioCoachSync"]),
-        .library(name: "BioCoachCoach", targets: ["BioCoachCoach"]),
-        .library(name: "BioCoachPersistence", targets: ["BioCoachPersistence"]),
+        .library(name: "SpindleDomain", targets: ["SpindleDomain"]),
+        .library(name: "SpindleAnalytics", targets: ["SpindleAnalytics"]),
+        .library(name: "SpindleSync", targets: ["SpindleSync"]),
+        .library(name: "SpindleCoach", targets: ["SpindleCoach"]),
+        .library(name: "SpindlePersistence", targets: ["SpindlePersistence"]),
     ] + macOSProducts,
     targets: [
         // MARK: - Pure Deterministic Test Support (Property Testing + Shrinking)
 
         .target(
-            name: "BioCoachTestSupport",
-            path: "Packages/BioCoachTestSupport/Sources/BioCoachTestSupport",
+            name: "SpindleTestSupport",
+            path: "Packages/SpindleTestSupport/Sources/SpindleTestSupport",
             swiftSettings: strictConcurrencySettings
         ),
 
         // MARK: - Pure Domain Layer (ZERO framework/IO/UI dependencies)
 
         .target(
-            name: "BioCoachDomain",
-            path: "Packages/BioCoachDomain/Sources/BioCoachDomain",
+            name: "SpindleDomain",
+            path: "Packages/SpindleDomain/Sources/SpindleDomain",
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "BioCoachDomainTests",
-            dependencies: ["BioCoachDomain", "BioCoachTestSupport"],
-            path: "Packages/BioCoachDomain/Tests/BioCoachDomainTests",
+            name: "SpindleDomainTests",
+            dependencies: ["SpindleDomain", "SpindleTestSupport"],
+            path: "Packages/SpindleDomain/Tests/SpindleDomainTests",
             swiftSettings: strictConcurrencySettings
         ),
 
         // MARK: - Pure Deterministic Analytics & Scoring Engine
 
         .target(
-            name: "BioCoachAnalytics",
-            dependencies: ["BioCoachDomain"],
-            path: "Packages/BioCoachAnalytics/Sources/BioCoachAnalytics",
+            name: "SpindleAnalytics",
+            dependencies: ["SpindleDomain"],
+            path: "Packages/SpindleAnalytics/Sources/SpindleAnalytics",
             resources: [.copy("OpenIPF.json")],
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "BioCoachAnalyticsTests",
-            dependencies: ["BioCoachAnalytics", "BioCoachDomain", "BioCoachTestSupport"],
-            path: "Packages/BioCoachAnalytics/Tests/BioCoachAnalyticsTests",
+            name: "SpindleAnalyticsTests",
+            dependencies: ["SpindleAnalytics", "SpindleDomain", "SpindleTestSupport"],
+            path: "Packages/SpindleAnalytics/Tests/SpindleAnalyticsTests",
             swiftSettings: strictConcurrencySettings
         ),
 
         // MARK: - Health Sync & Source Adapters (HealthKit / Fitatu / Manual)
 
         .target(
-            name: "BioCoachSync",
-            dependencies: ["BioCoachDomain"],
-            path: "Packages/BioCoachSync/Sources/BioCoachSync",
+            name: "SpindleSync",
+            dependencies: ["SpindleDomain"],
+            path: "Packages/SpindleSync/Sources/SpindleSync",
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "BioCoachSyncTests",
-            dependencies: ["BioCoachSync", "BioCoachDomain", "BioCoachTestSupport"],
-            path: "Packages/BioCoachSync/Tests/BioCoachSyncTests",
+            name: "SpindleSyncTests",
+            dependencies: ["SpindleSync", "SpindleDomain", "SpindleTestSupport"],
+            path: "Packages/SpindleSync/Tests/SpindleSyncTests",
             swiftSettings: strictConcurrencySettings
         ),
 
         // MARK: - BYOK AI Coaching & Privacy Redaction Layer
 
         .target(
-            name: "BioCoachCoach",
-            dependencies: ["BioCoachDomain", "BioCoachAnalytics"],
-            path: "Packages/BioCoachCoach/Sources/BioCoachCoach",
+            name: "SpindleCoach",
+            dependencies: ["SpindleDomain", "SpindleAnalytics"],
+            path: "Packages/SpindleCoach/Sources/SpindleCoach",
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "BioCoachCoachTests",
+            name: "SpindleCoachTests",
             dependencies: [
-                "BioCoachCoach",
-                "BioCoachDomain",
-                "BioCoachAnalytics",
-                "BioCoachSync",
-                "BioCoachPersistence",
-                "BioCoachTestSupport",
+                "SpindleCoach",
+                "SpindleDomain",
+                "SpindleAnalytics",
+                "SpindleSync",
+                "SpindlePersistence",
+                "SpindleTestSupport",
             ],
-            path: "Packages/BioCoachCoach/Tests/BioCoachCoachTests",
+            path: "Packages/SpindleCoach/Tests/SpindleCoachTests",
             swiftSettings: strictConcurrencySettings
         ),
 
         // MARK: - Local-First Persistence Protocols & Adapters
 
         .target(
-            name: "BioCoachPersistence",
-            dependencies: ["BioCoachDomain"],
-            path: "Packages/BioCoachPersistence/Sources/BioCoachPersistence",
+            name: "SpindlePersistence",
+            dependencies: ["SpindleDomain"],
+            path: "Packages/SpindlePersistence/Sources/SpindlePersistence",
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "BioCoachPersistenceTests",
-            dependencies: ["BioCoachPersistence", "BioCoachDomain", "BioCoachTestSupport"],
-            path: "Packages/BioCoachPersistence/Tests/BioCoachPersistenceTests",
+            name: "SpindlePersistenceTests",
+            dependencies: ["SpindlePersistence", "SpindleDomain", "SpindleTestSupport"],
+            path: "Packages/SpindlePersistence/Tests/SpindlePersistenceTests",
             swiftSettings: strictConcurrencySettings
         ),
         .target(
-            name: "BioCoachWidgetShared",
-            path: "Apps/BioCoachIOS/WidgetShared",
+            name: "SpindleWidgetShared",
+            path: "Apps/SpindleIOS/WidgetShared",
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "BioCoachWidgetSharedTests",
-            dependencies: ["BioCoachWidgetShared"],
-            path: "Apps/BioCoachIOS/Tests/WidgetShared",
+            name: "SpindleWidgetSharedTests",
+            dependencies: ["SpindleWidgetShared"],
+            path: "Apps/SpindleIOS/Tests/WidgetShared",
             swiftSettings: strictConcurrencySettings
         ),
     ] + macOSTargets

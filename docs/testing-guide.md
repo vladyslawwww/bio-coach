@@ -22,8 +22,8 @@ Spindle combines Matt Pocock's vertical-slice seam TDD, Lauren Tan's selective v
 | Layer | Where it lives | When to write it |
 | --- | --- | --- |
 | **Unit tests** | `Packages/*/Tests/*Tests.swift` | Core domain validation, scoring math, deduplication, and redaction at public seams. |
-| **Property tests (Hypothesis-style)** | `Packages/*/Tests/*PropertyTests.swift` using `BioCoachTestSupport` | Universal invariants: bounds (`0...100`), monotonicity, idempotency (`merge(merge(x)) == merge(x)`), non-leakage. |
-| **Integration tests** | `Packages/BioCoachCoach/Tests/PipelineIntegrationTests.swift` | Multi-module vertical flows (`Sync -> Persistence -> Analytics -> Coach`) without mocking internal packages. |
+| **Property tests (Hypothesis-style)** | `Packages/*/Tests/*PropertyTests.swift` using `SpindleTestSupport` | Universal invariants: bounds (`0...100`), monotonicity, idempotency (`merge(merge(x)) == merge(x)`), non-leakage. |
+| **Integration tests** | `Packages/SpindleCoach/Tests/PipelineIntegrationTests.swift` | Multi-module vertical flows (`Sync -> Persistence -> Analytics -> Coach`) without mocking internal packages. |
 | **Regression tests** | Next to the affected module's test suite | Mandatory failing-first test for every logic, sync, or state bug before fixing production code. |
 | **Mutation tests** | `./scripts/mutation-test.sh` | Runs automatically in `--all` / CI to verify tests kill real logic mutations (>= 80% kill score). |
 

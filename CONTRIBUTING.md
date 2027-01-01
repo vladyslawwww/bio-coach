@@ -1,6 +1,6 @@
 # Contributing to Spindle
 
-People and coding agents are both welcome, and both pass the same checks. New here? Watch the [demo](https://vladyslawwww.github.io/bio-coach/), then follow [getting started](docs/getting-started.md).
+People and coding agents are both welcome, and both pass the same checks. New here? Watch the [demo](https://vladyslawwww.github.io/spindle/), then follow [getting started](docs/getting-started.md).
 
 Changing a screen or any words people read? Start with the [design guide](docs/design/spindle.md). Readability comes before branding.
 

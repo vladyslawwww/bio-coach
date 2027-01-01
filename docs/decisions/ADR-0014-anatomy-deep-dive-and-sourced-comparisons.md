@@ -23,5 +23,5 @@ Initial 3D workout analytics displayed only aggregate data charts and filters. T
 
 ## Consequences
 
-- `Apps/BioCoachIOS/AGENTS.md` enforces these constraints for future UI work.
+- `Apps/SpindleIOS/AGENTS.md` enforces these constraints for future UI work.
 - Deterministic unit tests (`TrainingMuscleProgressTests`, `BodyMetricPercentileReferenceTests`, `CompetitionArchiveTests`) lock muscle filtering, cohort cutoffs, and OpenIPF archive behavior.

@@ -24,7 +24,7 @@ for doc in \
     LICENSE SCOPE.md GLOSSARY.md CONTRIBUTING.md \
     monorepo.json project.yml Package.swift \
     .swiftlint.yml .swiftformat lefthook.yml \
-    opencode.json .codex/config.toml .agent/rules/biocoach.md \
+    opencode.json .codex/config.toml .agent/rules/spindle.md \
     Brewfile mise.toml .agents/context-budget.json .agents/harness/friction-log.tsv \
     specs/license-policy.json; do
     if [[ ! -f "$doc" ]]; then

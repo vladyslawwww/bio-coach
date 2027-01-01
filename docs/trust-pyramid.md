@@ -25,7 +25,7 @@ Agent throughput is bottlenecked by verification, not code generation. Following
 Pick the strongest rung that fits the rule:
 
 1. **Make invalid states unrepresentable.** Use Swift 6 value types, throwing initializers with typed `DomainValidationError`, `Sendable`, `ExistentialAny`, `InternalImportsByDefault`, and `-warnings-as-errors` (`./scripts/typecheck.sh`).
-2. **Enforce architecture mechanically.** `./scripts/arch-check.sh` blocks forbidden cross-layer imports, tracked `.xcodeproj` bundles, non-deterministic `Date()` or `UUID()` in `BioCoachAnalytics`, and packages missing tests.
+2. **Enforce architecture mechanically.** `./scripts/arch-check.sh` blocks forbidden cross-layer imports, tracked `.xcodeproj` bundles, non-deterministic `Date()` or `UUID()` in `SpindleAnalytics`, and packages missing tests.
 3. **Ban unsafe patterns and AI slop mechanically.** `.swiftlint.yml` treats warnings as errors and blocks `!`, `try!`, silent `try?`, `print()`, `fatalError()`, secrets in `UserDefaults`, real-time sleeps in tests, wall-clock `Date()` in tests, and unreasoned `@testable import`. `./scripts/unslop-check.sh` blocks AI slop phrases, em-dashes, curly quotes, and oversized commit subjects.
 4. **Automate outside model memory.** `.claude/settings.json` hooks (`PreToolUse`, `PostToolUse`, `Stop`), `lefthook.yml` (`pre-commit`, `commit-msg`, `pre-push`), and GitHub Actions CI run these checks with zero reliance on an agent remembering.
 
@@ -33,7 +33,7 @@ Pick the strongest rung that fits the rule:
 
 - **Spec-driven acceptance criteria (`AC-*`):** Every vertical slice issue lists explicit numbered criteria (`AC-1`, `AC-2`, ...). Each criterion maps to executable tests that pass before a PR opens.
 - **Unit, integration, and regression tests:** Test observable behavior at public seams (`./scripts/test.sh`).
-- **Property-based (Hypothesis-style) tests:** `BioCoachTestSupport` runs seeded randomized trials with counterexample shrinking to verify universal invariants (score bounds `0...100`, monotonicity, merge idempotency, privacy redaction idempotency).
+- **Property-based (Hypothesis-style) tests:** `SpindleTestSupport` runs seeded randomized trials with counterexample shrinking to verify universal invariants (score bounds `0...100`, monotonicity, merge idempotency, privacy redaction idempotency).
 - **Mutation testing:** `./scripts/mutation-test.sh` mutates operators and boundary checks in pure packages and fails if tests fail to kill surviving mutants. Tautological tests cannot pass mutation testing.
 
 ## Layer 3: Prose and human judgment

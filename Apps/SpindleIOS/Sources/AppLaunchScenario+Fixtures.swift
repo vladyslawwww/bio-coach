@@ -1,0 +1,84 @@
+import Foundation
+import SpindleDomain
+
+extension AppLaunchScenario {
+    static var populatedSnapshots: [DailyHealthSnapshot] {
+        let cal = fixtureCalendar
+        let offsets = [0, -1, -2, -4, -5, -7]
+        return offsets.compactMap { offset -> DailyHealthSnapshot? in
+            guard let day = cal.date(byAdding: .day, value: offset, to: fixtureDayStart) else {
+                return nil
+            }
+            let dayID = DailyHealthSnapshot.dayIdentifier(for: day, calendar: cal)
+            let isFullDay = offset == 0 || offset == -1 || offset == -4
+            return DailyHealthSnapshot(
+                id: dayID,
+                day: day,
+                steps: isFullDay ? 9420 : 6200,
+                activeEnergyKcal: isFullDay ? 540 : 340,
+                sleep: SleepRecord(durationHours: isFullDay ? 7.6 : 6.7, bedtimeHour24: 22.8),
+                nutrition: DailyNutrition(
+                    caloriesKcal: 2350,
+                    proteinGrams: isFullDay ? 175 : 135,
+                    carbsGrams: 240,
+                    fatGrams: 72,
+                    targetCaloriesKcal: 2400,
+                    targetProteinGrams: 170,
+                    source: .fitatuViaHealthKit
+                ),
+                mood: MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 2),
+                workouts: offset == 0 ? Self.fixtureWorkouts : []
+            )
+        }
+    }
+
+    static var fixtureWorkouts: [WorkoutSession] {
+        do {
+            let set1 = try ExerciseSetLog(
+                exerciseName: "Incline Dumbbell Press",
+                exerciseID: "incline_db_press",
+                loadKg: 30,
+                reps: 10,
+                rir: 2,
+                mindMuscleConnection: 4,
+                perceivedTension: 4,
+                muscleGroup: .chest
+            )
+            let set2 = try ExerciseSetLog(
+                exerciseName: "Lat Pulldown",
+                exerciseID: "lat_pulldown",
+                loadKg: 65,
+                reps: 10,
+                rir: 2,
+                mindMuscleConnection: 4,
+                perceivedTension: 4,
+                muscleGroup: ExerciseCatalog.match(name: "Lat Pulldown")?.primaryMuscle
+            )
+            return [WorkoutSession(startedAt: Date(), durationMinutes: 35, sets: [set1, set2])]
+        } catch {
+            return []
+        }
+    }
+
+    static var todayFixtureWorkouts: [WorkoutSession] {
+        do {
+            let set1 = try ExerciseSetLog(
+                exerciseName: "Incline Dumbbell Press",
+                exerciseID: "incline_db_press",
+                loadKg: 30,
+                reps: 10,
+                rir: 2,
+                mindMuscleConnection: 4,
+                perceivedTension: 4,
+                muscleGroup: .chest
+            )
+            let cal = fixtureCalendar
+            return [0, -1, -4].compactMap { offset -> WorkoutSession? in
+                guard let day = cal.date(byAdding: .day, value: offset, to: fixtureDate) else { return nil }
+                return WorkoutSession(startedAt: day, durationMinutes: 35, sets: [set1])
+            }
+        } catch {
+            return []
+        }
+    }
+}

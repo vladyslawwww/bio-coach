@@ -1,8 +1,8 @@
 # Training
 
-Launch with `--biocoach-scenario empty|populated|offline|error` to open Training directly. From the day, use **Start training** or **Everything**.
+Launch with `--spindle-scenario empty|populated|offline|error` to open Training directly. From the day, use **Start training** or **Everything**.
 
-1. On an empty day, start from **Add exercise** (`biocoach.train.addExerciseButton`) and from a routine (`biocoach.train.routinesButton`).
+1. On an empty day, start from **Add exercise** (`spindle.train.addExerciseButton`) and from a routine (`spindle.train.routinesButton`).
 2. Open an exercise. The last weight and reps are filled in. Change one, log the set, and check the count in words ("1 of 3 sets done") beside the threads.
 3. Edit a set, delete it, then undo.
 4. Check that the rest timer starts, stays visible on the training list and shows on the Lock Screen.

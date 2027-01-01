@@ -5,7 +5,7 @@
 - **Decided by:** Project owner
 
 ## Context
-Bio-Coach cut experimental builds from `develop`, but `project.yml` stayed pinned at `0.1.0` and no Release PR promoted soaked `develop` commits to `main`. Manual version edits and manual `develop` to `main` PRs created drift and kept `stable` / `latest` tags missing.
+Spindle cut experimental builds from `develop`, but `project.yml` stayed pinned at `0.1.0` and no Release PR promoted soaked `develop` commits to `main`. Manual version edits and manual `develop` to `main` PRs created drift and kept `stable` / `latest` tags missing.
 
 ## Decision
 1. **Deterministic SemVer engine (`scripts/release-version.sh`):** Enforce strict ASCII SemVer 2.0.0 (rejecting leading zeros and non-ASCII digits), compute the next version from the latest stable `vX.Y.Z` tag on `main` plus non-merge conventional commits (`0.1.0` floor, `feat:` -> minor, `fix:`/other -> patch, pre-1.0 breaking -> minor, >=1.0 breaking -> major), compute monotonic `CURRENT_PROJECT_VERSION` above both working and stable builds, fill pre-existing empty changelog headings in place, check `main` -> `develop` ancestry sync, and verify monotonic stable ordering. Wire `--verify` self-tests into `scripts/check.sh` and CI.

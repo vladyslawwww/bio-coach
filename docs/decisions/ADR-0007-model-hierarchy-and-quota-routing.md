@@ -5,7 +5,7 @@
 - **Decided by:** Project owner
 
 ## Context
-Bio-Coach runs across Antigravity and Codex subscriptions, OpenCode free cloud limits, and local Mac MLX models. Using high-burn models (such as Astra or Carbon) on small slices wastes quota, while using weak models for specs or review lowers quality.
+Spindle runs across Antigravity and Codex subscriptions, OpenCode free cloud limits, and local Mac MLX models. Using high-burn models (such as Astra or Carbon) on small slices wastes quota, while using weak models for specs or review lowers quality.
 
 ## Decision
 1. Encode a 4-tier model hierarchy in `specs/model-hierarchy.json` and route via `./scripts/model-router.sh`:

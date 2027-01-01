@@ -23,4 +23,4 @@ This repository synthesizes practices from four agentic engineering systems, ada
 - **Single-source instructions:** `CLAUDE.md` contains `@AGENTS.md` so every harness reads identical rules.
 - **Ways to hurt yourself and Hit every surface:** Hard bans on `.xcodeproj` edits, `pkill -f`, live HealthKit writes in tests, and secrets in `UserDefaults`, paired with an Apple-surface checklist.
 - **Custom architectural and test-hygiene linters:** `scripts/arch-check.sh` and `.swiftlint.yml` enforce layer imports, ban `Task.sleep` and wall-clock `Date()` in tests, require quarantine issues on disabled tests, and gate `@testable import`.
-- **Fast changed-only checks (`--changed`) vs full CI (`--all`)** including property tests (`BioCoachTestSupport`), integration tests, regression tests, and mutation testing.
+- **Fast changed-only checks (`--changed`) vs full CI (`--all`)** including property tests (`SpindleTestSupport`), integration tests, regression tests, and mutation testing.

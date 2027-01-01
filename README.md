@@ -13,19 +13,19 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
 
 <br />
 
-<a href="https://vladyslawwww.github.io/bio-coach/">
+<a href="https://vladyslawwww.github.io/spindle/">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/spindle-demo-poster.jpg">
     <img alt="Demo: five things to track become five rows in Spindle. Someone weighs in, logs three sets, asks Coach a question and sees the day covered." src="docs/media/spindle-demo.webp" width="100%">
   </picture>
 </a>
 
-**[Watch with sound](https://vladyslawwww.github.io/bio-coach/)** &middot; **[Try it](#try-it)** &middot; **[How it works](#how-it-works)** &middot; **[Contribute](#contribute)**
+**[Watch with sound](https://vladyslawwww.github.io/spindle/)** &middot; **[Try it](#try-it)** &middot; **[How it works](#how-it-works)** &middot; **[Contribute](#contribute)**
 
 <br />
 
-[![Release](https://img.shields.io/github/v/release/vladyslawwww/bio-coach?include_prereleases&style=flat-square&color=2A57BD&label=latest%20build)](https://github.com/vladyslawwww/bio-coach/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/vladyslawwww/bio-coach/ci.yml?branch=develop&style=flat-square&label=checks)](https://github.com/vladyslawwww/bio-coach/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/vladyslawwww/spindle?include_prereleases&style=flat-square&color=2A57BD&label=latest%20build)](https://github.com/vladyslawwww/spindle/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/vladyslawwww/spindle/ci.yml?branch=develop&style=flat-square&label=checks)](https://github.com/vladyslawwww/spindle/actions/workflows/ci.yml)
 [![Platforms](https://img.shields.io/badge/iOS%2018%20%7C%20watchOS%2011-141B3C?style=flat-square)](project.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7D3D9E?style=flat-square)](LICENSE)
 
@@ -111,15 +111,15 @@ Spindle is not on the App Store yet. You need a Mac with Apple silicon and Xcode
 
 **In the Simulator, without building**
 
-1. Download `BioCoachIOS-simulator-arm64.zip` from the newest [release](https://github.com/vladyslawwww/bio-coach/releases).
-2. Unzip it and drag `BioCoachIOS.app` onto a running iPhone Simulator.
+1. Download `SpindleIOS-simulator-arm64.zip` from the newest [release](https://github.com/vladyslawwww/spindle/releases).
+2. Unzip it and drag `SpindleIOS.app` onto a running iPhone Simulator.
 3. Open Spindle.
 
 **From source**
 
 ```bash
-git clone https://github.com/vladyslawwww/bio-coach.git
-cd bio-coach
+git clone https://github.com/vladyslawwww/spindle.git
+cd spindle
 brew bundle --file=Brewfile
 ./scripts/bootstrap.sh
 ./scripts/verify-ios-app.sh
@@ -128,12 +128,12 @@ brew bundle --file=Brewfile
 **On your own iPhone or Watch**, follow the [signing steps](docs/getting-started.md#install-an-experimental-build).
 
 > [!NOTE]
-> This is an early version. The new design is tested in the iPhone and Apple Watch simulators, and testing on real devices is still to come. [Tell us what breaks](https://github.com/vladyslawwww/bio-coach/issues/new/choose).
+> This is an early version. The new design is tested in the iPhone and Apple Watch simulators, and testing on real devices is still to come. [Tell us what breaks](https://github.com/vladyslawwww/spindle/issues/new/choose).
 
 | Build | Best for |
 | --- | --- |
-| [Experimental](https://github.com/vladyslawwww/bio-coach/releases?q=exp&expanded=true) | Trying the newest work. Built most nights |
-| [Stable](https://github.com/vladyslawwww/bio-coach/releases/latest) | An older, longer-tested version. It still carries the old name, Bio-Coach |
+| [Experimental](https://github.com/vladyslawwww/spindle/releases?q=exp&expanded=true) | Trying the newest work. Built most nights |
+| [Stable](https://github.com/vladyslawwww/spindle/releases/latest) | An older, longer-tested version from before the new design |
 
 ## How it works
 
@@ -149,11 +149,11 @@ flowchart LR
     Coach --> Apps
 ```
 
-The code keeps its original name, `bio-coach`, in the repository, modules and bundle IDs, so existing installs keep their data. See the [architecture map](docs/architecture/generated-map.md) and the [decisions](docs/decisions/README.md) behind it.
+See the [architecture map](docs/architecture/generated-map.md) and the [decisions](docs/decisions/README.md) behind it.
 
 ## Contribute
 
-People and coding agents follow the same path: pick an [open task](https://github.com/vladyslawwww/bio-coach/issues), branch from `develop`, and run the checks.
+People and coding agents follow the same path: pick an [open task](https://github.com/vladyslawwww/spindle/issues), branch from `develop`, and run the checks.
 
 ```bash
 ./scripts/check.sh --changed   # while you work
@@ -164,7 +164,7 @@ People and coding agents follow the same path: pick an [open task](https://githu
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Setup for people and for Claude Code, Codex, OpenCode, Antigravity and T3 Code |
 | [Contributing](CONTRIBUTING.md) | How an idea becomes a merged change |
-| [Design guide](docs/design/spindle.md) and [brandbook](https://vladyslawwww.github.io/bio-coach/briefs/spindle-brandbook.html) | Colours, words and screen patterns |
+| [Design guide](docs/design/spindle.md) and [brandbook](https://vladyslawwww.github.io/spindle/briefs/spindle-brandbook.html) | Colours, words and screen patterns |
 | [Scope](SCOPE.md) | What Spindle will and will not do |
 | [Testing](docs/testing-guide.md) | What we test, and why |
 | [Security](SECURITY.md) | How to report a problem in private |

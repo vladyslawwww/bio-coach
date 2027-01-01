@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Watch the demo
-    url: https://vladyslawwww.github.io/bio-coach/
+    url: https://vladyslawwww.github.io/spindle/
     about: See what Spindle does in 35 seconds.
   - name: Report a security problem in private
-    url: https://github.com/vladyslawwww/bio-coach/security/advisories/new
+    url: https://github.com/vladyslawwww/spindle/security/advisories/new
     about: Health data, API keys or anything else that should not be public.
   - name: Read the scope before proposing a feature
-    url: https://github.com/vladyslawwww/bio-coach/blob/develop/SCOPE.md
+    url: https://github.com/vladyslawwww/spindle/blob/develop/SCOPE.md
     about: What Spindle will and will not do.

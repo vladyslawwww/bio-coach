@@ -2242,9 +2242,9 @@ def check_ios_adr0012_tokens(rel_file: str, tokens: list[tuple[str, str, int]]) 
                 if is_valid_decl:
                     issues.append(
                         f"{rel_file}:{nxt_line}: retired pre-ADR-0012 view type '{nxt_text}' "
-                        "cannot be reintroduced in BioCoachIOS (use FitNotes/BYOK surfaces and sync specs/feature-map.json)."
+                        "cannot be reintroduced in SpindleIOS (use FitNotes/BYOK surfaces and sync specs/feature-map.json)."
                     )
-    issues.extend(check_mac_bridge_tokens(rel_file, "BioCoachIOS", tokens))
+    issues.extend(check_mac_bridge_tokens(rel_file, "SpindleIOS", tokens))
     return issues
 
 
@@ -2445,8 +2445,8 @@ def check_repository(
 
     def module_swift_files(mod_name: str, cfg: dict) -> list[str]:
         extra_targets = [mod_name]
-        if mod_name == "BioCoachIOS":
-            extra_targets.append("BioCoachRestWidget")
+        if mod_name == "SpindleIOS":
+            extra_targets.append("SpindleRestWidget")
         primary_src = os.path.normpath(os.path.join(root_dir, cfg["path"], "Sources"))
         return resolve_target_swift_files(extra_targets, primary_src_fallback=primary_src)
 
@@ -2456,8 +2456,8 @@ def check_repository(
     covered_xcode_targets: set[str] = set()
     for name, cfg in modules.items():
         covered_xcode_targets.add(name)
-        if name == "BioCoachIOS":
-            covered_xcode_targets.add("BioCoachRestWidget")
+        if name == "SpindleIOS":
+            covered_xcode_targets.add("SpindleRestWidget")
         primary_src = os.path.join(root_dir, cfg["path"], "Sources")
         allowed = set(cfg.get("allowedInternalDeps", [])) | set(cfg.get("allowedExternalImports", []))
         if not os.path.isdir(primary_src):
@@ -2469,9 +2469,9 @@ def check_repository(
             fname = os.path.basename(fpath)
             rel_file = os.path.relpath(fpath, root_dir)
 
-            if name == "BioCoachIOS" and fname in RETIRED_IOS_VIEW_FILES:
+            if name == "SpindleIOS" and fname in RETIRED_IOS_VIEW_FILES:
                 fail(
-                    f"{rel_file}: retired pre-ADR-0012 view '{fname}' cannot be reintroduced in BioCoachIOS "
+                    f"{rel_file}: retired pre-ADR-0012 view '{fname}' cannot be reintroduced in SpindleIOS "
                     "(use FitNotes/BYOK surfaces and keep specs/feature-map.json in sync)."
                 )
 
@@ -2490,7 +2490,7 @@ def check_repository(
                         f"(allowed: {', '.join(sorted(allowed))})"
                     )
 
-            if name == "BioCoachIOS":
+            if name == "SpindleIOS":
                 errors.extend(check_ios_adr0012_tokens(rel_file, tokens))
             else:
                 errors.extend(check_mac_bridge_tokens(rel_file, name, tokens))
@@ -2743,15 +2743,15 @@ let divisionRatio = 100 / 2 + 50 / 5
 
     # 5. End-to-end temporary repo check covering YAML flow sequences, quoted target keys, inline comments, and explicit files.
     with tempfile.TemporaryDirectory() as td:
-        os.makedirs(os.path.join(td, "Apps", "BioCoachIOS", "Sources"))
-        os.makedirs(os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared"))
+        os.makedirs(os.path.join(td, "Apps", "SpindleIOS", "Sources"))
+        os.makedirs(os.path.join(td, "Apps", "SpindleIOS", "RestTimerShared"))
         with open(os.path.join(td, "monorepo.json"), "w", encoding="utf-8") as fh:
             json.dump(
                 {
                     "layers": [{"rank": 4, "name": "apps"}],
                     "modules": {
-                        "BioCoachIOS": {
-                            "path": "Apps/BioCoachIOS",
+                        "SpindleIOS": {
+                            "path": "Apps/SpindleIOS",
                             "layer": "apps",
                             "allowedInternalDeps": [],
                             "allowedExternalImports": ["Foundation", "SwiftUI"],
@@ -2764,17 +2764,17 @@ let divisionRatio = 100 / 2 + 50 / 5
         # 5a: Block list with quoted target key, inline YAML comments, and explicit Swift file.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "targets:\n"
-                '  "BioCoachIOS":\n'
+                '  "SpindleIOS":\n'
                 "    type: application\n"
                 "    platform: iOS\n"
                 "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
-                "      - path: Apps/BioCoachIOS/RestTimerShared # shared directory\n"
-                "      - path: Apps/BioCoachIOS/Single.swift # explicit Swift file\n"
+                "      - path: Apps/SpindleIOS/Sources\n"
+                "      - path: Apps/SpindleIOS/RestTimerShared # shared directory\n"
+                "      - path: Apps/SpindleIOS/Single.swift # explicit Swift file\n"
             )
-        with open(os.path.join(td, "Apps", "BioCoachIOS", "Sources", "App.swift"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(td, "Apps", "SpindleIOS", "Sources", "App.swift"), "w", encoding="utf-8") as fh:
             fh.write(
                 "import SwiftUI\n"
                 "struct CleanApp {\n"
@@ -2783,7 +2783,7 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "struct TrainingView {}\n"
             )
         with open(
-            os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared", "BadShared.swift"),
+            os.path.join(td, "Apps", "SpindleIOS", "RestTimerShared", "BadShared.swift"),
             "w",
             encoding="utf-8",
         ) as fh:
@@ -2793,7 +2793,7 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "let transport: MacBridgeTransport? = nil\n"
             )
         with open(
-            os.path.join(td, "Apps", "BioCoachIOS", "Single.swift"),
+            os.path.join(td, "Apps", "SpindleIOS", "Single.swift"),
             "w",
             encoding="utf-8",
         ) as fh:
@@ -2824,16 +2824,16 @@ let divisionRatio = 100 / 2 + 50 / 5
         )
 
         # 5b: YAML flow sequence `sources: [ ... ]` with explicit file.
-        with open(os.path.join(td, "Apps", "BioCoachIOS", "Sources", "App.swift"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(td, "Apps", "SpindleIOS", "Sources", "App.swift"), "w", encoding="utf-8") as fh:
             fh.write("import SwiftUI\nstruct CleanApp {}\n")
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
-                "    sources: [Apps/BioCoachIOS/Sources, Apps/BioCoachIOS/Single.swift]\n"
+                "    sources: [Apps/SpindleIOS/Sources, Apps/SpindleIOS/Single.swift]\n"
             )
         errs_flow, _ = check_repository(td, check_git_tracked=False)
         assert any("Single.swift" in e and "DailyCoachView" in e for e in errs_flow), (
@@ -2847,13 +2847,13 @@ let divisionRatio = 100 / 2 + 50 / 5
         # in BOTH xcodegen and YAML-fallback modes.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
                 "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Apps/SpindleIOS/Sources\n"
                 "      - path: MissingOptional.swift\n"
                 "        optional: true\n"
             )
@@ -2868,13 +2868,13 @@ let divisionRatio = 100 / 2 + 50 / 5
         ):
             with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
                 fh.write(
-                    "name: BioCoachTest\n"
+                    "name: SpindleTest\n"
                     "targets:\n"
-                    "  BioCoachIOS:\n"
+                    "  SpindleIOS:\n"
                     "    type: application\n"
                     "    platform: iOS\n"
                     "    sources:\n"
-                    "      - path: Apps/BioCoachIOS/Sources\n"
+                    "      - path: Apps/SpindleIOS/Sources\n"
                     "      - path: MissingRequired.swift\n"
                     f"{opt_yaml}"
                 )
@@ -2890,7 +2890,7 @@ let divisionRatio = 100 / 2 + 50 / 5
         os.makedirs(os.path.join(td, "A", "C"))
         os.makedirs(os.path.join(td, "C"))
         with open(os.path.join(td, "C", "leaf.yml"), "w", encoding="utf-8") as fh:
-            fh.write("targets:\n  BioCoachIOS:\n    sources:\n      - path: Apps/BioCoachIOS/Sources\n")
+            fh.write("targets:\n  SpindleIOS:\n    sources:\n      - path: Apps/SpindleIOS/Sources\n")
         with open(os.path.join(td, "A", "B", "Actual.swift"), "w", encoding="utf-8") as fh:
             fh.write(
                 'let pattern = /["]\\ /\n'
@@ -2899,23 +2899,23 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "struct DailyCoachView {}\n"
             )
         with open(os.path.join(td, "A", "C", "leaf.yml"), "w", encoding="utf-8") as fh:
-            fh.write("targets:\n  BioCoachIOS:\n    sources:\n      - path: Actual.swift\n")
+            fh.write("targets:\n  SpindleIOS:\n    sources:\n      - path: Actual.swift\n")
         with open(os.path.join(td, "A", "B", "mid.yml"), "w", encoding="utf-8") as fh:
             fh.write("include:\n  - path: C/leaf.yml\n    relativePaths: false\n")
         with open(os.path.join(td, "A", "outer.yml"), "w", encoding="utf-8") as fh:
             fh.write("include:\n  - path: B/mid.yml\n    relativePaths: true\n")
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "include:\n"
                 "  - path: A/outer.yml\n"
                 "    relativePaths: true\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
                 "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Apps/SpindleIOS/Sources\n"
             )
         if shutil.which("xcodegen"):
             errs_3lvl, _ = check_repository(td, check_git_tracked=False, use_xcodegen=True)
@@ -2937,19 +2937,19 @@ let divisionRatio = 100 / 2 + 50 / 5
         with open(os.path.join(td, "base-ios.yml"), "w", encoding="utf-8") as fh:
             fh.write(
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
                 "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Apps/SpindleIOS/Sources\n"
             )
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "include:\n"
                 "  - base-ios.yml\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    sources:REPLACE:\n"
                 "      - path: Guarded.swift\n"
             )
@@ -2963,9 +2963,9 @@ let divisionRatio = 100 / 2 + 50 / 5
             )
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
                 "    sources:REPLACE:\n"
@@ -2979,12 +2979,12 @@ let divisionRatio = 100 / 2 + 50 / 5
         # `targetTemplates`: fails closed in YAML fallback.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "targetTemplates:\n"
                 "  BaseIOS:\n"
-                "    sources: [Apps/BioCoachIOS/Single.swift]\n"
+                "    sources: [Apps/SpindleIOS/Single.swift]\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    templates: [BaseIOS]\n"
             )
         errs_tpl_fb, _ = check_repository(td, check_git_tracked=False, use_xcodegen=False)
@@ -2998,13 +2998,13 @@ let divisionRatio = 100 / 2 + 50 / 5
             fh.write("import FoundationModels\nstruct DailyCoachView {}\n")
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
                 "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Apps/SpindleIOS/Sources\n"
                 '      - path: "${ARCH_REVIEW_SRC}"\n'
                 "        optional: true\n"
             )
@@ -3047,13 +3047,13 @@ let divisionRatio = 100 / 2 + 50 / 5
         # Literal exclusion omits Excluded.swift with zero false positives under xcodegen, fails closed in YAML fallback.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
                 "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Apps/SpindleIOS/Sources\n"
                 "      - path: Extras\n"
                 "        includes:\n"
                 "          - '{Included,Excluded}.swift'\n"
@@ -3080,13 +3080,13 @@ let divisionRatio = 100 / 2 + 50 / 5
             ):
                 with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
                     fh.write(
-                        "name: BioCoachTest\n"
+                        "name: SpindleTest\n"
                         "targets:\n"
-                        "  BioCoachIOS:\n"
+                        "  SpindleIOS:\n"
                         "    type: application\n"
                         "    platform: iOS\n"
                         "    sources:\n"
-                        "      - path: Apps/BioCoachIOS/Sources\n"
+                        "      - path: Apps/SpindleIOS/Sources\n"
                         "      - path: Extras\n"
                         "        excludes:\n"
                         f"          - {pat_yaml}\n"
@@ -3101,13 +3101,13 @@ let divisionRatio = 100 / 2 + 50 / 5
         for scalar_line in ("        includes: Included.swift\n", "        excludes: Top.swift\n"):
             with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
                 fh.write(
-                    "name: BioCoachTest\n"
+                    "name: SpindleTest\n"
                     "targets:\n"
-                    "  BioCoachIOS:\n"
+                    "  SpindleIOS:\n"
                     "    type: application\n"
                     "    platform: iOS\n"
                     "    sources:\n"
-                    "      - path: Apps/BioCoachIOS/Sources\n"
+                    "      - path: Apps/SpindleIOS/Sources\n"
                     "      - path: Extras\n"
                     f"{scalar_line}"
                 )
@@ -3124,13 +3124,13 @@ let divisionRatio = 100 / 2 + 50 / 5
         # Env var inside `includes` filter: rejected in raw validation in ALL modes before XcodeGen.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
                 "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Apps/SpindleIOS/Sources\n"
                 "      - path: Extras\n"
                 "        includes:\n"
                 '          - "${ARCH_REVIEW_FILTER}"\n'
@@ -3154,7 +3154,7 @@ let divisionRatio = 100 / 2 + 50 / 5
         # 5g: Filtered sources with Info.plist / nested groups in a separate tree (zero checkout writes,
         # no FileNotFoundError), `type: syncedFolder` dot-prefixed membershipExceptions + explicitFolders,
         # and membership-affecting project `options` (`defaultSourceDirectoryType: folder`).
-        with open(os.path.join(td, "Apps", "BioCoachIOS", "RestTimerShared", "BadShared.swift"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(td, "Apps", "SpindleIOS", "RestTimerShared", "BadShared.swift"), "w", encoding="utf-8") as fh:
             fh.write("import SwiftUI\nstruct CleanRestShared {}\n")
         os.makedirs(os.path.join(td, "Synced", "Bundled"))
         with open(os.path.join(td, "Synced", ".Clean.swift"), "w", encoding="utf-8") as fh:
@@ -3163,24 +3163,24 @@ let divisionRatio = 100 / 2 + 50 / 5
             fh.write("import FoundationModels\nstruct SiblingCleanSynced {}\n")
         with open(os.path.join(td, "Synced", "Bundled", "Bad.swift"), "w", encoding="utf-8") as fh:
             fh.write("import FoundationModels\nstruct BundledResourceOnly {}\n")
-        missing_plist = os.path.join(td, "Apps", "BioCoachIOS", "ShouldNotBeCreatedInfo.plist")
+        missing_plist = os.path.join(td, "Apps", "SpindleIOS", "ShouldNotBeCreatedInfo.plist")
         assert not os.path.exists(missing_plist)
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
                 "    info:\n"
-                "      path: Apps/BioCoachIOS/ShouldNotBeCreatedInfo.plist\n"
+                "      path: Apps/SpindleIOS/ShouldNotBeCreatedInfo.plist\n"
                 "      properties:\n"
                 "        CFBundleDisplayName: Test\n"
                 "    sources:\n"
-                "      - path: Apps/BioCoachIOS/Sources\n"
+                "      - path: Apps/SpindleIOS/Sources\n"
                 "        excludes:\n"
                 "          - Nonexistent.swift\n"
-                "      - path: Apps/BioCoachIOS/RestTimerShared\n"
+                "      - path: Apps/SpindleIOS/RestTimerShared\n"
                 "      - path: Synced\n"
                 "        type: syncedFolder\n"
                 "        explicitFolders:\n"
@@ -3204,9 +3204,9 @@ let divisionRatio = 100 / 2 + 50 / 5
             # Unfiltered `type: syncedFolder` + `explicitFolders: [Bundled]` (no includes/excludes).
             with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
                 fh.write(
-                    "name: BioCoachTest\n"
+                    "name: SpindleTest\n"
                     "targets:\n"
-                    "  BioCoachIOS:\n"
+                    "  SpindleIOS:\n"
                     "    type: application\n"
                     "    platform: iOS\n"
                     "    sources:\n"
@@ -3227,11 +3227,11 @@ let divisionRatio = 100 / 2 + 50 / 5
         # xcodegen places Extras in Resources (0 errors); YAML fallback fails closed.
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "options:\n"
                 "  defaultSourceDirectoryType: folder\n"
                 "targets:\n"
-                "  BioCoachIOS:\n"
+                "  SpindleIOS:\n"
                 "    type: application\n"
                 "    platform: iOS\n"
                 "    sources:\n"
@@ -3250,8 +3250,8 @@ let divisionRatio = 100 / 2 + 50 / 5
     # 6. ADR-0013 repo-wide Mac Bridge retirement guards (monorepo.json, Apps/, project.yml schemes/settings/targets,
     # Package.swift resolved manifest + lexical fallback, and extra targets outside monorepo.json).
     with tempfile.TemporaryDirectory() as td:
-        os.makedirs(os.path.join(td, "Packages", "BioCoachCoach", "Sources", "BioCoachCoach"))
-        os.makedirs(os.path.join(td, "Packages", "BioCoachCoach", "Tests", "BioCoachCoachTests"))
+        os.makedirs(os.path.join(td, "Packages", "SpindleCoach", "Sources", "SpindleCoach"))
+        os.makedirs(os.path.join(td, "Packages", "SpindleCoach", "Tests", "SpindleCoachTests"))
         os.makedirs(os.path.join(td, "Packages", "Example", "Extra"))
         os.makedirs(os.path.join(td, "Apps", "BioCoachMacBridge", "Sources"))
         with open(os.path.join(td, "monorepo.json"), "w", encoding="utf-8") as fh:
@@ -3262,8 +3262,8 @@ let divisionRatio = 100 / 2 + 50 / 5
                         {"rank": 4, "name": "apps"},
                     ],
                     "modules": {
-                        "BioCoachCoach": {
-                            "path": "Packages/BioCoachCoach",
+                        "SpindleCoach": {
+                            "path": "Packages/SpindleCoach",
                             "layer": "engine",
                             "allowedInternalDeps": [],
                             "allowedExternalImports": ["Foundation"],
@@ -3282,7 +3282,7 @@ let divisionRatio = 100 / 2 + 50 / 5
             )
         with open(os.path.join(td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write(
-                "name: BioCoachTest\n"
+                "name: SpindleTest\n"
                 "schemes:\n"
                 "  BioCoachMacBridge:\n"
                 "    build:\n"
@@ -3300,13 +3300,13 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "      - path: Packages/Example/Extra\n"
             )
         with open(
-            os.path.join(td, "Packages", "BioCoachCoach", "Sources", "BioCoachCoach", "Coach.swift"),
+            os.path.join(td, "Packages", "SpindleCoach", "Sources", "SpindleCoach", "Coach.swift"),
             "w",
             encoding="utf-8",
         ) as fh:
             fh.write("import Foundation\nstruct Coach { let bridge: BioCoachMacBridge? = nil }\n")
         with open(
-            os.path.join(td, "Packages", "BioCoachCoach", "Tests", "BioCoachCoachTests", "CoachTests.swift"),
+            os.path.join(td, "Packages", "SpindleCoach", "Tests", "SpindleCoachTests", "CoachTests.swift"),
             "w",
             encoding="utf-8",
         ) as fh:
@@ -4036,7 +4036,7 @@ let divisionRatio = 100 / 2 + 50 / 5
             )
 
         # 9) Prohibited `while true {}` in Package.swift must reject immediately WITHOUT invoking SwiftPM
-        # (proven via an observable `swift` stub), unset `${BIO_COACH_REVIEW_EXTRA_SOURCE}` optional source
+        # (proven via an observable `swift` stub), unset `${SPINDLE_REVIEW_EXTRA_SOURCE}` optional source
         # and paired symlinked includes (`A/first.yml` & `B/first.yml` -> `common/first.yml`) must fail closed
         # in raw validation WITHOUT invoking XcodeGen (proven via an observable `xcodegen` stub), and include
         # cycles must fail closed cleanly.
@@ -4094,15 +4094,15 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "    platform: macOS\n"
                 "    sources:\n"
                 "      - path: Sources\n"
-                '      - path: "${BIO_COACH_REVIEW_EXTRA_SOURCE}"\n'
+                '      - path: "${SPINDLE_REVIEW_EXTRA_SOURCE}"\n'
                 "        optional: true\n"
             )
-        os.environ.pop("BIO_COACH_REVIEW_EXTRA_SOURCE", None)
+        os.environ.pop("SPINDLE_REVIEW_EXTRA_SOURCE", None)
         os.environ["PATH"] = f"{stub_bin}{os.pathsep}{prev_path}"
         try:
             for mode_xg in (False, True):
                 errs_es, _ = check_repository(env_src_td, check_git_tracked=False, use_xcodegen=mode_xg)
-                assert any("BIO_COACH_REVIEW_EXTRA_SOURCE" in e for e in errs_es), (
+                assert any("SPINDLE_REVIEW_EXTRA_SOURCE" in e for e in errs_es), (
                     f"unset env optional source escaped ADR-0013 guard (xcodegen={mode_xg}): {errs_es}"
                 )
                 assert not os.path.exists(xg_marker), (
@@ -4144,19 +4144,19 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "    platform: macOS\n"
                 "    sources:\n"
                 "      - path: Clean.swift\n"
-                '      - path: "${BIO_COACH_REVIEW_EXTRA_SOURCE}"\n'
+                '      - path: "${SPINDLE_REVIEW_EXTRA_SOURCE}"\n'
                 "        optional: true\n"
             )
         os.symlink(os.path.join("..", "common", "first.yml"), os.path.join(sym_inc_td, "A", "first.yml"))
         os.symlink(os.path.join("..", "common", "first.yml"), os.path.join(sym_inc_td, "B", "first.yml"))
         with open(os.path.join(sym_inc_td, "project.yml"), "w", encoding="utf-8") as fh:
             fh.write("name: SymIncApp\ninclude:\n  - A/first.yml\n  - B/first.yml\n")
-        os.environ.pop("BIO_COACH_REVIEW_EXTRA_SOURCE", None)
+        os.environ.pop("SPINDLE_REVIEW_EXTRA_SOURCE", None)
         os.environ["PATH"] = f"{stub_bin}{os.pathsep}{prev_path}"
         try:
             for mode_xg in (False, True):
                 errs_si, _ = check_repository(sym_inc_td, check_git_tracked=False, use_xcodegen=mode_xg)
-                assert any("B/second.yml" in e and "BIO_COACH_REVIEW_EXTRA_SOURCE" in e for e in errs_si), (
+                assert any("B/second.yml" in e and "SPINDLE_REVIEW_EXTRA_SOURCE" in e for e in errs_si), (
                     f"paired symlink include missed B/second.yml env var (xcodegen={mode_xg}): {errs_si}"
                 )
                 assert not os.path.exists(xg_marker), (
@@ -4263,12 +4263,12 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "    platform: macOS\n"
                 "    sources:\n"
                 "      - path: Clean.swift\n"
-                '      - path: "${BIO_COACH_REVIEW_EXTRA_SOURCE}"\n'
+                '      - path: "${SPINDLE_REVIEW_EXTRA_SOURCE}"\n'
                 "        optional: true\n"
             )
         qbool_bad_errs: list[str] = []
         inspect_raw_xcodegen_env_vars(os.path.join(qbool_td, "project.yml"), qbool_bad_errs)
-        assert any("second.yml" in e and "BIO_COACH_REVIEW_EXTRA_SOURCE" in e for e in qbool_bad_errs), (
+        assert any("second.yml" in e and "SPINDLE_REVIEW_EXTRA_SOURCE" in e for e in qbool_bad_errs), (
             f"quoted relativePaths: \"false\" missed env var in root second.yml: {qbool_bad_errs}"
         )
 
@@ -4308,7 +4308,7 @@ let divisionRatio = 100 / 2 + 50 / 5
                 "// swift-tools-version: 6.0\n"
                 "import PackageDescription\n"
                 "typealias ManifestContext = Context\n"
-                'let links: [LinkerSetting] = ManifestContext.environment["BIOCOACH_REVIEW_BRANCH"] == "1"\n'
+                'let links: [LinkerSetting] = ManifestContext.environment["SPINDLE_REVIEW_BRANCH"] == "1"\n'
                 '    ? [.linkedLibrary("Mac" + "BridgeTransport")] : []\n'
                 'let package = Package(name: "EnvPkg", targets: [.target(name: "Neutral", linkerSettings: links)])\n'
             )

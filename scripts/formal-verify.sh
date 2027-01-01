@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deterministic Formal Verification gate (Lauren Tan Trust Pyramid Layer 2).
-# 1. Validates TLA+ specification structure (specs/formal/BioCoachSafety.tla) and runs TLC if installed.
+# 1. Validates TLA+ specification structure (specs/formal/SpindleSafety.tla) and runs TLC if installed.
 # 2. Executes exhaustive BFS state-space model checking over Spindle safety & liveness invariants
 #    (Sync deduplication, Privacy redaction gate, Reversible workout lifecycle, Pillar score bounds)
 #    and emits a structured report at .build/reports/formal-verify.json.
@@ -20,18 +20,18 @@ import subprocess
 import sys
 
 repo_root = sys.argv[1]
-tla_path = os.path.join(repo_root, "specs", "formal", "BioCoachSafety.tla")
-cfg_path = os.path.join(repo_root, "specs", "formal", "BioCoachSafety.cfg")
+tla_path = os.path.join(repo_root, "specs", "formal", "SpindleSafety.tla")
+cfg_path = os.path.join(repo_root, "specs", "formal", "SpindleSafety.cfg")
 
 if not os.path.isfile(tla_path) or not os.path.isfile(cfg_path):
-    sys.stderr.write("FORMAL ERROR: Missing specs/formal/BioCoachSafety.tla or .cfg\n")
+    sys.stderr.write("FORMAL ERROR: Missing specs/formal/SpindleSafety.tla or .cfg\n")
     sys.exit(1)
 
 with open(tla_path, "r", encoding="utf-8") as fh:
     tla_src = fh.read()
 
 required_markers = [
-    "MODULE BioCoachSafety",
+    "MODULE SpindleSafety",
     "NoDuplicateMergedWorkouts",
     "PrivacyRedactionBeforeDispatch",
     "EditOrDeleteSession",
@@ -50,7 +50,7 @@ if shutil.which("tlc"):
         sys.exit(1)
     tlc_status = "passed"
 
-# Exhaustive BFS Bounded Model Checker mirroring BioCoachSafety.tla transitions exactly.
+# Exhaustive BFS Bounded Model Checker mirroring SpindleSafety.tla transitions exactly.
 WORKOUT_IDS = ("w1", "w2")
 SOURCES = ("appleWatch", "fitatuViaHealthKit", "fitatuImport", "manualEntry")
 PRIORITY = {
@@ -128,7 +128,7 @@ if deadlocks > 0:
     invariant_violations.append(f"Deadlock detected in {deadlocks} state(s).")
 
 report = {
-    "spec": "specs/formal/BioCoachSafety.tla",
+    "spec": "specs/formal/SpindleSafety.tla",
     "tlcStatus": tlc_status,
     "statesExplored": len(visited),
     "transitionsEvaluated": transitions,

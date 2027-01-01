@@ -18,5 +18,5 @@ Every document in this repository is checked by `./scripts/unslop-check.sh --rep
 3. [testing-guide.md](testing-guide.md): Behavior-over-implementation TDD, property tests, mutation testing, and anti-tautology rules.
 4. [agent-principles.md](agent-principles.md): Maintainability and anti-shortcut engineering principles.
 5. [harness-compatibility.md](harness-compatibility.md): OpenCode, Codex, Antigravity, Claude Code, and T3 Code setup matrix.
-6. [app-verification.md](app-verification.md): Booting and clicking through `BioCoachIOS` on the iOS Simulator.
+6. [app-verification.md](app-verification.md): Booting and clicking through `SpindleIOS` on the iOS Simulator.
 7. [pipeline-synthesis.md](pipeline-synthesis.md): How Dex Horthy, Lauren Tan, Matt Pocock, and Theo Browne workflows combine here.

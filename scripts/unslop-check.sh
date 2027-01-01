@@ -95,7 +95,7 @@ elif mode == "--repo":
     for root, dirs, files in os.walk("."):
         dirs[:] = [
             d for d in dirs
-            if d not in {".git", ".build", ".swiftpm", "DerivedData", "BioCoach.xcodeproj"}
+            if d not in {".git", ".build", ".swiftpm", "DerivedData", "Spindle.xcodeproj"}
             and os.path.normpath(os.path.join(root, d)) not in VENDORED
         ]
         for fname in files:

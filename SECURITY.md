@@ -2,7 +2,7 @@
 
 Spindle keeps health data on your device and your AI key in the Keychain. If you find a way around that, please report it in private.
 
-**How to report:** open a [private security report](https://github.com/vladyslawwww/bio-coach/security/advisories/new). Describe what you did and what you saw. Use made-up data, and never include a real API key or real health records.
+**How to report:** open a [private security report](https://github.com/vladyslawwww/spindle/security/advisories/new). Describe what you did and what you saw. Use made-up data, and never include a real API key or real health records.
 
 **What to report**
 
@@ -13,4 +13,4 @@ Spindle keeps health data on your device and your AI key in the Keychain. If you
 
 **Which versions:** fixes go to the latest experimental build and the next stable release.
 
-For anything that is safe to discuss in public, [open an issue](https://github.com/vladyslawwww/bio-coach/issues/new/choose).
+For anything that is safe to discuss in public, [open an issue](https://github.com/vladyslawwww/spindle/issues/new/choose).

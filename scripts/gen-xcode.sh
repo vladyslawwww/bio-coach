@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates BioCoach.xcodeproj deterministically from project.yml.
+# Regenerates Spindle.xcodeproj deterministically from project.yml.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 require_cmd xcodegen

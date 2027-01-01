@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "app": "BioCoachIOS",
-  "launchFlag": "--biocoach-scenario",
+  "app": "SpindleIOS",
+  "launchFlag": "--spindle-scenario",
   "description": "One stack (ADR-0017). The day is the root. Training, Coach, Numbers, Past days and Everything are pushed. Quick logs are sheets.",
   "requiredBaselineStates": [
     "empty",
@@ -15,55 +15,55 @@
       "name": "Day",
       "featureDoc": ".agents/skills/verify-app/references/features/day.md",
       "accessibilityIDs": [
-        "biocoach.day.headline",
-        "biocoach.day.listToggle",
-        "biocoach.day.everything",
-        "biocoach.day.primaryAction",
-        "biocoach.day.ask",
-        "biocoach.day.trainInstead",
-        "biocoach.day.statusBanner",
-        "biocoach.day.thread",
-        "biocoach.day.toDoItem",
-        "biocoach.day.editList",
-        "biocoach.day.pastDays",
-        "biocoach.strand.action",
-        "biocoach.strand.sources",
-        "biocoach.strand.history",
-        "biocoach.strand.ask",
-        "biocoach.pastDays.previousMonth",
-        "biocoach.pastDays.nextMonth",
-        "biocoach.everything.list",
-        "biocoach.routine.settingsDone",
-        "biocoach.analytics.viewport3D",
-        "biocoach.analytics.doneButton",
-        "biocoach.settings.appearance",
-        "biocoach.settings.sensorySafeMode",
-        "biocoach.settings.doneButton",
-        "biocoach.banner.retry"
+        "spindle.day.headline",
+        "spindle.day.listToggle",
+        "spindle.day.everything",
+        "spindle.day.primaryAction",
+        "spindle.day.ask",
+        "spindle.day.trainInstead",
+        "spindle.day.statusBanner",
+        "spindle.day.thread",
+        "spindle.day.toDoItem",
+        "spindle.day.editList",
+        "spindle.day.pastDays",
+        "spindle.strand.action",
+        "spindle.strand.sources",
+        "spindle.strand.history",
+        "spindle.strand.ask",
+        "spindle.pastDays.previousMonth",
+        "spindle.pastDays.nextMonth",
+        "spindle.everything.list",
+        "spindle.routine.settingsDone",
+        "spindle.analytics.viewport3D",
+        "spindle.analytics.doneButton",
+        "spindle.settings.appearance",
+        "spindle.settings.sensorySafeMode",
+        "spindle.settings.doneButton",
+        "spindle.banner.retry"
       ],
       "interactiveIDs": [
-        "biocoach.day.listToggle",
-        "biocoach.day.everything",
-        "biocoach.day.primaryAction",
-        "biocoach.day.ask",
-        "biocoach.day.trainInstead",
-        "biocoach.day.thread",
-        "biocoach.day.toDoItem",
-        "biocoach.day.editList",
-        "biocoach.day.pastDays",
-        "biocoach.strand.action",
-        "biocoach.strand.sources",
-        "biocoach.strand.history",
-        "biocoach.strand.ask",
-        "biocoach.pastDays.previousMonth",
-        "biocoach.pastDays.nextMonth",
-        "biocoach.everything.list",
-        "biocoach.routine.settingsDone",
-        "biocoach.analytics.doneButton",
-        "biocoach.settings.appearance",
-        "biocoach.settings.sensorySafeMode",
-        "biocoach.settings.doneButton",
-        "biocoach.banner.retry"
+        "spindle.day.listToggle",
+        "spindle.day.everything",
+        "spindle.day.primaryAction",
+        "spindle.day.ask",
+        "spindle.day.trainInstead",
+        "spindle.day.thread",
+        "spindle.day.toDoItem",
+        "spindle.day.editList",
+        "spindle.day.pastDays",
+        "spindle.strand.action",
+        "spindle.strand.sources",
+        "spindle.strand.history",
+        "spindle.strand.ask",
+        "spindle.pastDays.previousMonth",
+        "spindle.pastDays.nextMonth",
+        "spindle.everything.list",
+        "spindle.routine.settingsDone",
+        "spindle.analytics.doneButton",
+        "spindle.settings.appearance",
+        "spindle.settings.sensorySafeMode",
+        "spindle.settings.doneButton",
+        "spindle.banner.retry"
       ],
       "states": [
         {
@@ -71,13 +71,13 @@
           "scenario": "todayEmpty",
           "expectation": "One sentence and next step, then five named pillars that each say what starts them.",
           "expectedVisible": [
-            "biocoach.day.headline",
-            "biocoach.day.listToggle",
-            "biocoach.day.everything",
-            "biocoach.day.primaryAction",
-            "biocoach.day.ask",
-            "biocoach.day.trainInstead",
-            "biocoach.day.thread"
+            "spindle.day.headline",
+            "spindle.day.listToggle",
+            "spindle.day.everything",
+            "spindle.day.primaryAction",
+            "spindle.day.ask",
+            "spindle.day.trainInstead",
+            "spindle.day.thread"
           ]
         },
         {
@@ -85,12 +85,12 @@
           "scenario": "todayPopulated",
           "expectation": "Today is covered. Each pillar shows its name, its reading and a thread.",
           "expectedVisible": [
-            "biocoach.day.headline",
-            "biocoach.day.listToggle",
-            "biocoach.day.everything",
-            "biocoach.day.primaryAction",
-            "biocoach.day.ask",
-            "biocoach.day.thread"
+            "spindle.day.headline",
+            "spindle.day.listToggle",
+            "spindle.day.everything",
+            "spindle.day.primaryAction",
+            "spindle.day.ask",
+            "spindle.day.thread"
           ]
         },
         {
@@ -98,13 +98,13 @@
           "scenario": "todayOffline",
           "expectation": "Offline notice on top. Everything still works on the device.",
           "expectedVisible": [
-            "biocoach.day.statusBanner",
-            "biocoach.day.headline",
-            "biocoach.day.listToggle",
-            "biocoach.day.everything",
-            "biocoach.day.primaryAction",
-            "biocoach.day.ask",
-            "biocoach.day.thread"
+            "spindle.day.statusBanner",
+            "spindle.day.headline",
+            "spindle.day.listToggle",
+            "spindle.day.everything",
+            "spindle.day.primaryAction",
+            "spindle.day.ask",
+            "spindle.day.thread"
           ]
         },
         {
@@ -112,76 +112,76 @@
           "scenario": "todayError",
           "expectation": "Sync notice on top. Local data stays safe.",
           "expectedVisible": [
-            "biocoach.day.statusBanner",
-            "biocoach.banner.retry",
-            "biocoach.day.headline",
-            "biocoach.day.listToggle",
-            "biocoach.day.everything",
-            "biocoach.day.primaryAction",
-            "biocoach.day.ask",
-            "biocoach.day.thread"
+            "spindle.day.statusBanner",
+            "spindle.banner.retry",
+            "spindle.day.headline",
+            "spindle.day.listToggle",
+            "spindle.day.everything",
+            "spindle.day.primaryAction",
+            "spindle.day.ask",
+            "spindle.day.thread"
           ]
         },
         {
           "id": "list",
           "expectation": "Today's list opens under the pillars, with skip, done and undo.",
           "expectedVisible": [
-            "biocoach.day.listToggle",
-            "biocoach.day.everything",
-            "biocoach.day.thread",
-            "biocoach.day.toDoItem",
-            "biocoach.day.editList",
-            "biocoach.day.pastDays",
-            "biocoach.day.ask"
+            "spindle.day.listToggle",
+            "spindle.day.everything",
+            "spindle.day.thread",
+            "spindle.day.toDoItem",
+            "spindle.day.editList",
+            "spindle.day.pastDays",
+            "spindle.day.ask"
           ]
         },
         {
           "id": "strand",
           "expectation": "One thread: the point in words, a chart, an action, then its sources.",
           "expectedVisible": [
-            "biocoach.strand.action",
-            "biocoach.strand.sources",
-            "biocoach.strand.history",
-            "biocoach.strand.ask"
+            "spindle.strand.action",
+            "spindle.strand.sources",
+            "spindle.strand.history",
+            "spindle.strand.ask"
           ]
         },
         {
           "id": "pastDays",
           "expectation": "Each day of the month as its own small symbol, with details for the chosen day.",
           "expectedVisible": [
-            "biocoach.pastDays.previousMonth",
-            "biocoach.pastDays.nextMonth"
+            "spindle.pastDays.previousMonth",
+            "spindle.pastDays.nextMonth"
           ]
         },
         {
           "id": "everything",
           "expectation": "Every feature by name, with search. No match offers Coach.",
           "expectedVisible": [
-            "biocoach.everything.list"
+            "spindle.everything.list"
           ]
         },
         {
           "id": "schedule",
           "expectation": "Daily list settings: times, measurement rhythm and reminders.",
           "expectedVisible": [
-            "biocoach.routine.settingsDone"
+            "spindle.routine.settingsDone"
           ]
         },
         {
           "id": "analytics",
           "expectation": "Charts and 3D history with lens and time filters.",
           "expectedVisible": [
-            "biocoach.analytics.viewport3D",
-            "biocoach.analytics.doneButton"
+            "spindle.analytics.viewport3D",
+            "spindle.analytics.doneButton"
           ]
         },
         {
           "id": "settings",
           "expectation": "Look, goals, data sources and calm mode.",
           "expectedVisible": [
-            "biocoach.settings.appearance",
-            "biocoach.settings.sensorySafeMode",
-            "biocoach.settings.doneButton"
+            "spindle.settings.appearance",
+            "spindle.settings.sensorySafeMode",
+            "spindle.settings.doneButton"
           ]
         }
       ],
@@ -190,221 +190,221 @@
           "id": "day-empty-listToggle",
           "from": "empty",
           "to": "list",
-          "action": "tap:biocoach.day.listToggle"
+          "action": "tap:spindle.day.listToggle"
         },
         {
           "id": "day-empty-everything",
           "from": "empty",
           "to": "everything",
-          "action": "tap:biocoach.day.everything"
+          "action": "tap:spindle.day.everything"
         },
         {
           "id": "day-empty-primaryAction",
           "from": "empty",
           "to": "empty",
-          "action": "tap:biocoach.day.primaryAction"
+          "action": "tap:spindle.day.primaryAction"
         },
         {
           "id": "day-empty-ask",
           "from": "empty",
           "to": "empty",
-          "action": "tap:biocoach.day.ask"
+          "action": "tap:spindle.day.ask"
         },
         {
           "id": "day-empty-trainInstead",
           "from": "empty",
           "to": "empty",
-          "action": "tap:biocoach.day.trainInstead"
+          "action": "tap:spindle.day.trainInstead"
         },
         {
           "id": "day-populated-listToggle",
           "from": "populated",
           "to": "list",
-          "action": "tap:biocoach.day.listToggle"
+          "action": "tap:spindle.day.listToggle"
         },
         {
           "id": "day-populated-everything",
           "from": "populated",
           "to": "everything",
-          "action": "tap:biocoach.day.everything"
+          "action": "tap:spindle.day.everything"
         },
         {
           "id": "day-populated-primaryAction",
           "from": "populated",
           "to": "populated",
-          "action": "tap:biocoach.day.primaryAction"
+          "action": "tap:spindle.day.primaryAction"
         },
         {
           "id": "day-populated-ask",
           "from": "populated",
           "to": "populated",
-          "action": "tap:biocoach.day.ask"
+          "action": "tap:spindle.day.ask"
         },
         {
           "id": "day-offline-listToggle",
           "from": "offline",
           "to": "list",
-          "action": "tap:biocoach.day.listToggle"
+          "action": "tap:spindle.day.listToggle"
         },
         {
           "id": "day-offline-everything",
           "from": "offline",
           "to": "everything",
-          "action": "tap:biocoach.day.everything"
+          "action": "tap:spindle.day.everything"
         },
         {
           "id": "day-offline-primaryAction",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.day.primaryAction"
+          "action": "tap:spindle.day.primaryAction"
         },
         {
           "id": "day-offline-ask",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.day.ask"
+          "action": "tap:spindle.day.ask"
         },
         {
           "id": "day-error-listToggle",
           "from": "error",
           "to": "list",
-          "action": "tap:biocoach.day.listToggle"
+          "action": "tap:spindle.day.listToggle"
         },
         {
           "id": "day-error-everything",
           "from": "error",
           "to": "everything",
-          "action": "tap:biocoach.day.everything"
+          "action": "tap:spindle.day.everything"
         },
         {
           "id": "day-error-primaryAction",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.day.primaryAction"
+          "action": "tap:spindle.day.primaryAction"
         },
         {
           "id": "day-error-ask",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.day.ask"
+          "action": "tap:spindle.day.ask"
         },
         {
           "id": "day-list-listToggle",
           "from": "list",
           "to": "empty",
-          "action": "tap:biocoach.day.listToggle",
+          "action": "tap:spindle.day.listToggle",
           "isReverseState": true
         },
         {
           "id": "day-list-everything",
           "from": "list",
           "to": "everything",
-          "action": "tap:biocoach.day.everything"
+          "action": "tap:spindle.day.everything"
         },
         {
           "id": "day-list-thread",
           "from": "list",
           "to": "strand",
-          "action": "tap:biocoach.day.thread"
+          "action": "tap:spindle.day.thread"
         },
         {
           "id": "day-list-toDoItem",
           "from": "list",
           "to": "list",
-          "action": "tap:biocoach.day.toDoItem"
+          "action": "tap:spindle.day.toDoItem"
         },
         {
           "id": "day-list-editList",
           "from": "list",
           "to": "schedule",
-          "action": "tap:biocoach.day.editList"
+          "action": "tap:spindle.day.editList"
         },
         {
           "id": "day-list-pastDays",
           "from": "list",
           "to": "pastDays",
-          "action": "tap:biocoach.day.pastDays"
+          "action": "tap:spindle.day.pastDays"
         },
         {
           "id": "day-list-ask",
           "from": "list",
           "to": "list",
-          "action": "tap:biocoach.day.ask"
+          "action": "tap:spindle.day.ask"
         },
         {
           "id": "day-strand-action",
           "from": "strand",
           "to": "strand",
-          "action": "tap:biocoach.strand.action"
+          "action": "tap:spindle.strand.action"
         },
         {
           "id": "day-strand-sources",
           "from": "strand",
           "to": "strand",
-          "action": "tap:biocoach.strand.sources"
+          "action": "tap:spindle.strand.sources"
         },
         {
           "id": "day-strand-history",
           "from": "strand",
           "to": "analytics",
-          "action": "tap:biocoach.strand.history"
+          "action": "tap:spindle.strand.history"
         },
         {
           "id": "day-strand-ask",
           "from": "strand",
           "to": "strand",
-          "action": "tap:biocoach.strand.ask"
+          "action": "tap:spindle.strand.ask"
         },
         {
           "id": "day-pastDays-previousMonth",
           "from": "pastDays",
           "to": "pastDays",
-          "action": "tap:biocoach.pastDays.previousMonth",
+          "action": "tap:spindle.pastDays.previousMonth",
           "isReverseState": true
         },
         {
           "id": "day-pastDays-nextMonth",
           "from": "pastDays",
           "to": "pastDays",
-          "action": "tap:biocoach.pastDays.nextMonth"
+          "action": "tap:spindle.pastDays.nextMonth"
         },
         {
           "id": "day-everything-list",
           "from": "everything",
           "to": "everything",
-          "action": "tap:biocoach.everything.list"
+          "action": "tap:spindle.everything.list"
         },
         {
           "id": "day-schedule-settingsDone",
           "from": "schedule",
           "to": "list",
-          "action": "tap:biocoach.routine.settingsDone",
+          "action": "tap:spindle.routine.settingsDone",
           "isReverseState": true
         },
         {
           "id": "day-analytics-doneButton",
           "from": "analytics",
           "to": "strand",
-          "action": "tap:biocoach.analytics.doneButton",
+          "action": "tap:spindle.analytics.doneButton",
           "isReverseState": true
         },
         {
           "id": "day-settings-appearance",
           "from": "settings",
           "to": "settings",
-          "action": "tap:biocoach.settings.appearance"
+          "action": "tap:spindle.settings.appearance"
         },
         {
           "id": "day-settings-sensorySafeMode",
           "from": "settings",
           "to": "settings",
-          "action": "tap:biocoach.settings.sensorySafeMode"
+          "action": "tap:spindle.settings.sensorySafeMode"
         },
         {
           "id": "day-settings-doneButton",
           "from": "settings",
           "to": "everything",
-          "action": "tap:biocoach.settings.doneButton",
+          "action": "tap:spindle.settings.doneButton",
           "isReverseState": true
         },
         {
@@ -417,31 +417,31 @@
           "id": "day-empty-thread",
           "from": "empty",
           "to": "strand",
-          "action": "tap:biocoach.day.thread"
+          "action": "tap:spindle.day.thread"
         },
         {
           "id": "day-populated-thread",
           "from": "populated",
           "to": "strand",
-          "action": "tap:biocoach.day.thread"
+          "action": "tap:spindle.day.thread"
         },
         {
           "id": "day-offline-thread",
           "from": "offline",
           "to": "strand",
-          "action": "tap:biocoach.day.thread"
+          "action": "tap:spindle.day.thread"
         },
         {
           "id": "day-error-thread",
           "from": "error",
           "to": "strand",
-          "action": "tap:biocoach.day.thread"
+          "action": "tap:spindle.day.thread"
         },
         {
           "id": "day-error-retry",
           "from": "error",
           "to": "empty",
-          "action": "tap:biocoach.banner.retry"
+          "action": "tap:spindle.banner.retry"
         }
       ]
     },
@@ -450,30 +450,30 @@
       "name": "Training",
       "featureDoc": ".agents/skills/verify-app/references/features/training.md",
       "accessibilityIDs": [
-        "biocoach.train.prevDay",
-        "biocoach.train.datePicker",
-        "biocoach.train.nextDay",
-        "biocoach.train.addExerciseButton",
-        "biocoach.train.moreMenu",
-        "biocoach.train.emptyState",
-        "biocoach.train.emptyRoutinesButton",
-        "biocoach.train.emptyAddButton",
-        "biocoach.train.statusBanner",
-        "biocoach.exercise.saveSet",
-        "biocoach.train.routinesButton",
-        "biocoach.train.analyticsButton"
+        "spindle.train.prevDay",
+        "spindle.train.datePicker",
+        "spindle.train.nextDay",
+        "spindle.train.addExerciseButton",
+        "spindle.train.moreMenu",
+        "spindle.train.emptyState",
+        "spindle.train.emptyRoutinesButton",
+        "spindle.train.emptyAddButton",
+        "spindle.train.statusBanner",
+        "spindle.exercise.saveSet",
+        "spindle.train.routinesButton",
+        "spindle.train.analyticsButton"
       ],
       "interactiveIDs": [
-        "biocoach.train.prevDay",
-        "biocoach.train.datePicker",
-        "biocoach.train.nextDay",
-        "biocoach.train.addExerciseButton",
-        "biocoach.train.moreMenu",
-        "biocoach.train.emptyRoutinesButton",
-        "biocoach.train.emptyAddButton",
-        "biocoach.exercise.saveSet",
-        "biocoach.train.routinesButton",
-        "biocoach.train.analyticsButton"
+        "spindle.train.prevDay",
+        "spindle.train.datePicker",
+        "spindle.train.nextDay",
+        "spindle.train.addExerciseButton",
+        "spindle.train.moreMenu",
+        "spindle.train.emptyRoutinesButton",
+        "spindle.train.emptyAddButton",
+        "spindle.exercise.saveSet",
+        "spindle.train.routinesButton",
+        "spindle.train.analyticsButton"
       ],
       "states": [
         {
@@ -481,14 +481,14 @@
           "scenario": "empty",
           "expectation": "Start a routine first, then Pick an exercise.",
           "expectedVisible": [
-            "biocoach.train.prevDay",
-            "biocoach.train.datePicker",
-            "biocoach.train.nextDay",
-            "biocoach.train.addExerciseButton",
-            "biocoach.train.moreMenu",
-            "biocoach.train.emptyState",
-            "biocoach.train.emptyRoutinesButton",
-            "biocoach.train.emptyAddButton"
+            "spindle.train.prevDay",
+            "spindle.train.datePicker",
+            "spindle.train.nextDay",
+            "spindle.train.addExerciseButton",
+            "spindle.train.moreMenu",
+            "spindle.train.emptyState",
+            "spindle.train.emptyRoutinesButton",
+            "spindle.train.emptyAddButton"
           ]
         },
         {
@@ -496,11 +496,11 @@
           "scenario": "populated",
           "expectation": "Sets done out of planned, then each exercise with its sets.",
           "expectedVisible": [
-            "biocoach.train.prevDay",
-            "biocoach.train.datePicker",
-            "biocoach.train.nextDay",
-            "biocoach.train.addExerciseButton",
-            "biocoach.train.moreMenu"
+            "spindle.train.prevDay",
+            "spindle.train.datePicker",
+            "spindle.train.nextDay",
+            "spindle.train.addExerciseButton",
+            "spindle.train.moreMenu"
           ]
         },
         {
@@ -508,15 +508,15 @@
           "scenario": "offline",
           "expectation": "Offline notice while logging works on the device.",
           "expectedVisible": [
-            "biocoach.train.statusBanner",
-            "biocoach.train.prevDay",
-            "biocoach.train.datePicker",
-            "biocoach.train.nextDay",
-            "biocoach.train.addExerciseButton",
-            "biocoach.train.moreMenu",
-            "biocoach.train.emptyState",
-            "biocoach.train.emptyRoutinesButton",
-            "biocoach.train.emptyAddButton"
+            "spindle.train.statusBanner",
+            "spindle.train.prevDay",
+            "spindle.train.datePicker",
+            "spindle.train.nextDay",
+            "spindle.train.addExerciseButton",
+            "spindle.train.moreMenu",
+            "spindle.train.emptyState",
+            "spindle.train.emptyRoutinesButton",
+            "spindle.train.emptyAddButton"
           ]
         },
         {
@@ -524,30 +524,30 @@
           "scenario": "error",
           "expectation": "Sync notice while logging works on the device.",
           "expectedVisible": [
-            "biocoach.train.statusBanner",
-            "biocoach.train.prevDay",
-            "biocoach.train.datePicker",
-            "biocoach.train.nextDay",
-            "biocoach.train.addExerciseButton",
-            "biocoach.train.moreMenu",
-            "biocoach.train.emptyState",
-            "biocoach.train.emptyRoutinesButton",
-            "biocoach.train.emptyAddButton"
+            "spindle.train.statusBanner",
+            "spindle.train.prevDay",
+            "spindle.train.datePicker",
+            "spindle.train.nextDay",
+            "spindle.train.addExerciseButton",
+            "spindle.train.moreMenu",
+            "spindle.train.emptyState",
+            "spindle.train.emptyRoutinesButton",
+            "spindle.train.emptyAddButton"
           ]
         },
         {
           "id": "exercise",
           "expectation": "Sets done, weight and reps, and one button that logs the set.",
           "expectedVisible": [
-            "biocoach.exercise.saveSet"
+            "spindle.exercise.saveSet"
           ]
         },
         {
           "id": "more",
           "expectation": "Menu with routines, save as routine, gyms and history.",
           "expectedVisible": [
-            "biocoach.train.routinesButton",
-            "biocoach.train.analyticsButton"
+            "spindle.train.routinesButton",
+            "spindle.train.analyticsButton"
           ]
         }
       ],
@@ -556,179 +556,179 @@
           "id": "train-empty-prevDay",
           "from": "empty",
           "to": "empty",
-          "action": "tap:biocoach.train.prevDay",
+          "action": "tap:spindle.train.prevDay",
           "isReverseState": true
         },
         {
           "id": "train-empty-datePicker",
           "from": "empty",
           "to": "empty",
-          "action": "tap:biocoach.train.datePicker"
+          "action": "tap:spindle.train.datePicker"
         },
         {
           "id": "train-empty-nextDay",
           "from": "empty",
           "to": "empty",
-          "action": "tap:biocoach.train.nextDay"
+          "action": "tap:spindle.train.nextDay"
         },
         {
           "id": "train-empty-addExerciseButton",
           "from": "empty",
           "to": "exercise",
-          "action": "tap:biocoach.train.addExerciseButton"
+          "action": "tap:spindle.train.addExerciseButton"
         },
         {
           "id": "train-empty-moreMenu",
           "from": "empty",
           "to": "more",
-          "action": "tap:biocoach.train.moreMenu"
+          "action": "tap:spindle.train.moreMenu"
         },
         {
           "id": "train-empty-emptyRoutinesButton",
           "from": "empty",
           "to": "empty",
-          "action": "tap:biocoach.train.emptyRoutinesButton"
+          "action": "tap:spindle.train.emptyRoutinesButton"
         },
         {
           "id": "train-empty-emptyAddButton",
           "from": "empty",
           "to": "exercise",
-          "action": "tap:biocoach.train.emptyAddButton"
+          "action": "tap:spindle.train.emptyAddButton"
         },
         {
           "id": "train-populated-prevDay",
           "from": "populated",
           "to": "populated",
-          "action": "tap:biocoach.train.prevDay",
+          "action": "tap:spindle.train.prevDay",
           "isReverseState": true
         },
         {
           "id": "train-populated-datePicker",
           "from": "populated",
           "to": "populated",
-          "action": "tap:biocoach.train.datePicker"
+          "action": "tap:spindle.train.datePicker"
         },
         {
           "id": "train-populated-nextDay",
           "from": "populated",
           "to": "populated",
-          "action": "tap:biocoach.train.nextDay"
+          "action": "tap:spindle.train.nextDay"
         },
         {
           "id": "train-populated-addExerciseButton",
           "from": "populated",
           "to": "exercise",
-          "action": "tap:biocoach.train.addExerciseButton"
+          "action": "tap:spindle.train.addExerciseButton"
         },
         {
           "id": "train-populated-moreMenu",
           "from": "populated",
           "to": "more",
-          "action": "tap:biocoach.train.moreMenu"
+          "action": "tap:spindle.train.moreMenu"
         },
         {
           "id": "train-offline-prevDay",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.train.prevDay",
+          "action": "tap:spindle.train.prevDay",
           "isReverseState": true
         },
         {
           "id": "train-offline-datePicker",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.train.datePicker"
+          "action": "tap:spindle.train.datePicker"
         },
         {
           "id": "train-offline-nextDay",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.train.nextDay"
+          "action": "tap:spindle.train.nextDay"
         },
         {
           "id": "train-offline-addExerciseButton",
           "from": "offline",
           "to": "exercise",
-          "action": "tap:biocoach.train.addExerciseButton"
+          "action": "tap:spindle.train.addExerciseButton"
         },
         {
           "id": "train-offline-moreMenu",
           "from": "offline",
           "to": "more",
-          "action": "tap:biocoach.train.moreMenu"
+          "action": "tap:spindle.train.moreMenu"
         },
         {
           "id": "train-offline-emptyRoutinesButton",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.train.emptyRoutinesButton"
+          "action": "tap:spindle.train.emptyRoutinesButton"
         },
         {
           "id": "train-offline-emptyAddButton",
           "from": "offline",
           "to": "exercise",
-          "action": "tap:biocoach.train.emptyAddButton"
+          "action": "tap:spindle.train.emptyAddButton"
         },
         {
           "id": "train-error-prevDay",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.train.prevDay",
+          "action": "tap:spindle.train.prevDay",
           "isReverseState": true
         },
         {
           "id": "train-error-datePicker",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.train.datePicker"
+          "action": "tap:spindle.train.datePicker"
         },
         {
           "id": "train-error-nextDay",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.train.nextDay"
+          "action": "tap:spindle.train.nextDay"
         },
         {
           "id": "train-error-addExerciseButton",
           "from": "error",
           "to": "exercise",
-          "action": "tap:biocoach.train.addExerciseButton"
+          "action": "tap:spindle.train.addExerciseButton"
         },
         {
           "id": "train-error-moreMenu",
           "from": "error",
           "to": "more",
-          "action": "tap:biocoach.train.moreMenu"
+          "action": "tap:spindle.train.moreMenu"
         },
         {
           "id": "train-error-emptyRoutinesButton",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.train.emptyRoutinesButton"
+          "action": "tap:spindle.train.emptyRoutinesButton"
         },
         {
           "id": "train-error-emptyAddButton",
           "from": "error",
           "to": "exercise",
-          "action": "tap:biocoach.train.emptyAddButton"
+          "action": "tap:spindle.train.emptyAddButton"
         },
         {
           "id": "train-exercise-saveSet",
           "from": "exercise",
           "to": "exercise",
-          "action": "tap:biocoach.exercise.saveSet"
+          "action": "tap:spindle.exercise.saveSet"
         },
         {
           "id": "train-more-routinesButton",
           "from": "more",
           "to": "populated",
-          "action": "tap:biocoach.train.routinesButton"
+          "action": "tap:spindle.train.routinesButton"
         },
         {
           "id": "train-more-analyticsButton",
           "from": "more",
           "to": "populated",
-          "action": "tap:biocoach.train.analyticsButton"
+          "action": "tap:spindle.train.analyticsButton"
         }
       ]
     },
@@ -737,45 +737,45 @@
       "name": "Coach",
       "featureDoc": ".agents/skills/verify-app/references/features/coach.md",
       "accessibilityIDs": [
-        "biocoach.coach.moreMenu",
-        "biocoach.coach.threadsButton",
-        "biocoach.coach.newChatButton",
-        "biocoach.coach.settingsButton",
-        "biocoach.coach.emptyTitle",
-        "biocoach.coach.addKeyButton",
-        "biocoach.coach.inputField",
-        "biocoach.coach.voiceButton",
-        "biocoach.coach.voiceEnginePicker",
-        "biocoach.coach.voicePacksLink",
-        "biocoach.coach.sendButton",
-        "biocoach.coach.pauseReply",
-        "biocoach.coach.resumeReply",
-        "biocoach.coach.keepPartialReply",
-        "biocoach.coach.branchHere",
-        "biocoach.coach.replayPrompt",
-        "biocoach.coach.apiKeyField",
-        "biocoach.coach.saveKeyButton",
-        "biocoach.coach.settingsDoneButton"
+        "spindle.coach.moreMenu",
+        "spindle.coach.threadsButton",
+        "spindle.coach.newChatButton",
+        "spindle.coach.settingsButton",
+        "spindle.coach.emptyTitle",
+        "spindle.coach.addKeyButton",
+        "spindle.coach.inputField",
+        "spindle.coach.voiceButton",
+        "spindle.coach.voiceEnginePicker",
+        "spindle.coach.voicePacksLink",
+        "spindle.coach.sendButton",
+        "spindle.coach.pauseReply",
+        "spindle.coach.resumeReply",
+        "spindle.coach.keepPartialReply",
+        "spindle.coach.branchHere",
+        "spindle.coach.replayPrompt",
+        "spindle.coach.apiKeyField",
+        "spindle.coach.saveKeyButton",
+        "spindle.coach.settingsDoneButton"
       ],
       "interactiveIDs": [
-        "biocoach.coach.moreMenu",
-        "biocoach.coach.threadsButton",
-        "biocoach.coach.newChatButton",
-        "biocoach.coach.settingsButton",
-        "biocoach.coach.addKeyButton",
-        "biocoach.coach.inputField",
-        "biocoach.coach.voiceButton",
-        "biocoach.coach.voiceEnginePicker",
-        "biocoach.coach.voicePacksLink",
-        "biocoach.coach.sendButton",
-        "biocoach.coach.pauseReply",
-        "biocoach.coach.resumeReply",
-        "biocoach.coach.keepPartialReply",
-        "biocoach.coach.branchHere",
-        "biocoach.coach.replayPrompt",
-        "biocoach.coach.apiKeyField",
-        "biocoach.coach.saveKeyButton",
-        "biocoach.coach.settingsDoneButton"
+        "spindle.coach.moreMenu",
+        "spindle.coach.threadsButton",
+        "spindle.coach.newChatButton",
+        "spindle.coach.settingsButton",
+        "spindle.coach.addKeyButton",
+        "spindle.coach.inputField",
+        "spindle.coach.voiceButton",
+        "spindle.coach.voiceEnginePicker",
+        "spindle.coach.voicePacksLink",
+        "spindle.coach.sendButton",
+        "spindle.coach.pauseReply",
+        "spindle.coach.resumeReply",
+        "spindle.coach.keepPartialReply",
+        "spindle.coach.branchHere",
+        "spindle.coach.replayPrompt",
+        "spindle.coach.apiKeyField",
+        "spindle.coach.saveKeyButton",
+        "spindle.coach.settingsDoneButton"
       ],
       "states": [
         {
@@ -783,13 +783,13 @@
           "scenario": "coachEmpty",
           "expectation": "The symbol, one line on what Coach can do, and Add your API key.",
           "expectedVisible": [
-            "biocoach.coach.moreMenu",
-            "biocoach.coach.newChatButton",
-            "biocoach.coach.emptyTitle",
-            "biocoach.coach.addKeyButton",
-            "biocoach.coach.inputField",
-            "biocoach.coach.voiceButton",
-            "biocoach.coach.sendButton"
+            "spindle.coach.moreMenu",
+            "spindle.coach.newChatButton",
+            "spindle.coach.emptyTitle",
+            "spindle.coach.addKeyButton",
+            "spindle.coach.inputField",
+            "spindle.coach.voiceButton",
+            "spindle.coach.sendButton"
           ]
         },
         {
@@ -797,11 +797,11 @@
           "scenario": "coachPopulated",
           "expectation": "Conversation bubbles with tool-call action chips, native charts and plans in replies, suggested replies on the latest one, and composer.",
           "expectedVisible": [
-            "biocoach.coach.moreMenu",
-            "biocoach.coach.newChatButton",
-            "biocoach.coach.inputField",
-            "biocoach.coach.voiceButton",
-            "biocoach.coach.sendButton"
+            "spindle.coach.moreMenu",
+            "spindle.coach.newChatButton",
+            "spindle.coach.inputField",
+            "spindle.coach.voiceButton",
+            "spindle.coach.sendButton"
           ]
         },
         {
@@ -809,7 +809,7 @@
           "scenario": "coachResponding",
           "expectation": "Show the reply in progress, with a short note while a chart is still arriving, a pause control, and steering composer.",
           "expectedVisible": [
-            "biocoach.coach.pauseReply"
+            "spindle.coach.pauseReply"
           ]
         },
         {
@@ -817,41 +817,41 @@
           "scenario": "coachInterrupted",
           "expectation": "Offer to resume the saved turn or keep its partial reply.",
           "expectedVisible": [
-            "biocoach.coach.resumeReply",
-            "biocoach.coach.keepPartialReply"
+            "spindle.coach.resumeReply",
+            "spindle.coach.keepPartialReply"
           ]
         },
         {
           "id": "promptMenu",
           "expectation": "A text prompt can seed a branch or be edited for replay.",
           "expectedVisible": [
-            "biocoach.coach.branchHere",
-            "biocoach.coach.replayPrompt"
+            "spindle.coach.branchHere",
+            "spindle.coach.replayPrompt"
           ]
         },
         {
           "id": "settings",
           "expectation": "Simple 3-field BYOK provider, model, and Keychain API key sheet.",
           "expectedVisible": [
-            "biocoach.coach.apiKeyField",
-            "biocoach.coach.saveKeyButton",
-            "biocoach.coach.voiceEnginePicker",
-            "biocoach.coach.settingsDoneButton"
+            "spindle.coach.apiKeyField",
+            "spindle.coach.saveKeyButton",
+            "spindle.coach.voiceEnginePicker",
+            "spindle.coach.settingsDoneButton"
           ]
         },
         {
           "id": "settingsTinyASR",
           "expectation": "TinyASR selected, with a link to download and choose voice languages.",
           "expectedVisible": [
-            "biocoach.coach.voiceEnginePicker",
-            "biocoach.coach.voicePacksLink"
+            "spindle.coach.voiceEnginePicker",
+            "spindle.coach.voicePacksLink"
           ]
         },
         {
           "id": "recording",
           "expectation": "Timer and stop control while recording; Send is off. Stopping, or opening a sheet, adds the transcript to the draft.",
           "expectedVisible": [
-            "biocoach.coach.voiceButton"
+            "spindle.coach.voiceButton"
           ]
         },
         {
@@ -865,13 +865,13 @@
           "scenario": "coachOffline",
           "expectation": "Offline notice displayed cleanly above Coach chat.",
           "expectedVisible": [
-            "biocoach.coach.moreMenu",
-            "biocoach.coach.newChatButton",
-            "biocoach.coach.emptyTitle",
-            "biocoach.coach.addKeyButton",
-            "biocoach.coach.inputField",
-            "biocoach.coach.voiceButton",
-            "biocoach.coach.sendButton"
+            "spindle.coach.moreMenu",
+            "spindle.coach.newChatButton",
+            "spindle.coach.emptyTitle",
+            "spindle.coach.addKeyButton",
+            "spindle.coach.inputField",
+            "spindle.coach.voiceButton",
+            "spindle.coach.sendButton"
           ]
         },
         {
@@ -879,21 +879,21 @@
           "scenario": "coachError",
           "expectation": "API error notice displayed cleanly above Coach chat.",
           "expectedVisible": [
-            "biocoach.coach.moreMenu",
-            "biocoach.coach.newChatButton",
-            "biocoach.coach.emptyTitle",
-            "biocoach.coach.addKeyButton",
-            "biocoach.coach.inputField",
-            "biocoach.coach.voiceButton",
-            "biocoach.coach.sendButton"
+            "spindle.coach.moreMenu",
+            "spindle.coach.newChatButton",
+            "spindle.coach.emptyTitle",
+            "spindle.coach.addKeyButton",
+            "spindle.coach.inputField",
+            "spindle.coach.voiceButton",
+            "spindle.coach.sendButton"
           ]
         },
         {
           "id": "more",
           "expectation": "Menu with past chats, Coach settings, what Coach knows, and setup.",
           "expectedVisible": [
-            "biocoach.coach.threadsButton",
-            "biocoach.coach.settingsButton"
+            "spindle.coach.threadsButton",
+            "spindle.coach.settingsButton"
           ]
         }
       ],
@@ -902,136 +902,136 @@
           "id": "coach-empty-more",
           "from": "empty",
           "to": "more",
-          "action": "tap:biocoach.coach.moreMenu"
+          "action": "tap:spindle.coach.moreMenu"
         },
         {
           "id": "coach-populated-more",
           "from": "populated",
           "to": "more",
-          "action": "tap:biocoach.coach.moreMenu"
+          "action": "tap:spindle.coach.moreMenu"
         },
         {
           "id": "coach-offline-more",
           "from": "offline",
           "to": "more",
-          "action": "tap:biocoach.coach.moreMenu"
+          "action": "tap:spindle.coach.moreMenu"
         },
         {
           "id": "coach-error-more",
           "from": "error",
           "to": "more",
-          "action": "tap:biocoach.coach.moreMenu"
+          "action": "tap:spindle.coach.moreMenu"
         },
         {
           "id": "coach-add-key",
           "from": "empty",
           "to": "settings",
-          "action": "tap:biocoach.coach.addKeyButton"
+          "action": "tap:spindle.coach.addKeyButton"
         },
         {
           "id": "coach-new-chat",
           "from": "empty",
           "to": "empty",
-          "action": "tap:biocoach.coach.newChatButton"
+          "action": "tap:spindle.coach.newChatButton"
         },
         {
           "id": "coach-focus-input",
           "from": "empty",
           "to": "empty",
-          "action": "tap:biocoach.coach.inputField"
+          "action": "tap:spindle.coach.inputField"
         },
         {
           "id": "coach-send-empty",
           "from": "empty",
           "to": "populated",
-          "action": "tap:biocoach.coach.sendButton"
+          "action": "tap:spindle.coach.sendButton"
         },
         {
           "id": "coach-voice",
           "from": "populated",
           "to": "recording",
-          "action": "tap:biocoach.coach.voiceButton"
+          "action": "tap:spindle.coach.voiceButton"
         },
         {
           "id": "coach-voice-stop",
           "from": "recording",
           "to": "populated",
-          "action": "tap:biocoach.coach.voiceButton",
+          "action": "tap:spindle.coach.voiceButton",
           "isReverseState": true
         },
         {
           "id": "coach-voice-empty",
           "from": "empty",
           "to": "recording",
-          "action": "tap:biocoach.coach.voiceButton"
+          "action": "tap:spindle.coach.voiceButton"
         },
         {
           "id": "coach-voice-offline",
           "from": "offline",
           "to": "recording",
-          "action": "tap:biocoach.coach.voiceButton"
+          "action": "tap:spindle.coach.voiceButton"
         },
         {
           "id": "coach-voice-error",
           "from": "error",
           "to": "recording",
-          "action": "tap:biocoach.coach.voiceButton"
+          "action": "tap:spindle.coach.voiceButton"
         },
         {
           "id": "coach-voice-engine",
           "from": "settings",
           "to": "settingsTinyASR",
-          "action": "tap:biocoach.coach.voiceEnginePicker"
+          "action": "tap:spindle.coach.voiceEnginePicker"
         },
         {
           "id": "coach-voice-engine-back",
           "from": "settingsTinyASR",
           "to": "settings",
-          "action": "tap:biocoach.coach.voiceEnginePicker",
+          "action": "tap:spindle.coach.voiceEnginePicker",
           "isReverseState": true
         },
         {
           "id": "coach-voice-packs",
           "from": "settingsTinyASR",
           "to": "voicePacks",
-          "action": "tap:biocoach.coach.voicePacksLink"
+          "action": "tap:spindle.coach.voicePacksLink"
         },
         {
           "id": "coach-pop-new",
           "from": "populated",
           "to": "empty",
-          "action": "tap:biocoach.coach.newChatButton",
+          "action": "tap:spindle.coach.newChatButton",
           "isReverseState": true
         },
         {
           "id": "coach-pop-input",
           "from": "populated",
           "to": "populated",
-          "action": "tap:biocoach.coach.inputField"
+          "action": "tap:spindle.coach.inputField"
         },
         {
           "id": "coach-pop-send",
           "from": "populated",
           "to": "responding",
-          "action": "tap:biocoach.coach.sendButton"
+          "action": "tap:spindle.coach.sendButton"
         },
         {
           "id": "coach-pause",
           "from": "responding",
           "to": "interrupted",
-          "action": "tap:biocoach.coach.pauseReply"
+          "action": "tap:spindle.coach.pauseReply"
         },
         {
           "id": "coach-resume",
           "from": "interrupted",
           "to": "responding",
-          "action": "tap:biocoach.coach.resumeReply"
+          "action": "tap:spindle.coach.resumeReply"
         },
         {
           "id": "coach-keep-partial",
           "from": "interrupted",
           "to": "populated",
-          "action": "tap:biocoach.coach.keepPartialReply"
+          "action": "tap:spindle.coach.keepPartialReply"
         },
         {
           "id": "coach-open-prompt-menu",
@@ -1043,92 +1043,92 @@
           "id": "coach-branch",
           "from": "promptMenu",
           "to": "populated",
-          "action": "tap:biocoach.coach.branchHere"
+          "action": "tap:spindle.coach.branchHere"
         },
         {
           "id": "coach-replay",
           "from": "promptMenu",
           "to": "populated",
-          "action": "tap:biocoach.coach.replayPrompt"
+          "action": "tap:spindle.coach.replayPrompt"
         },
         {
           "id": "coach-settings-key",
           "from": "settings",
           "to": "settings",
-          "action": "tap:biocoach.coach.apiKeyField"
+          "action": "tap:spindle.coach.apiKeyField"
         },
         {
           "id": "coach-settings-save",
           "from": "settings",
           "to": "settings",
-          "action": "tap:biocoach.coach.saveKeyButton"
+          "action": "tap:spindle.coach.saveKeyButton"
         },
         {
           "id": "coach-settings-done",
           "from": "settings",
           "to": "empty",
-          "action": "tap:biocoach.coach.settingsDoneButton",
+          "action": "tap:spindle.coach.settingsDoneButton",
           "isReverseState": true
         },
         {
           "id": "coach-offline-add-key",
           "from": "offline",
           "to": "settings",
-          "action": "tap:biocoach.coach.addKeyButton"
+          "action": "tap:spindle.coach.addKeyButton"
         },
         {
           "id": "coach-offline-new",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.coach.newChatButton"
+          "action": "tap:spindle.coach.newChatButton"
         },
         {
           "id": "coach-offline-input",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.coach.inputField"
+          "action": "tap:spindle.coach.inputField"
         },
         {
           "id": "coach-offline-send",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.coach.sendButton"
+          "action": "tap:spindle.coach.sendButton"
         },
         {
           "id": "coach-error-add-key",
           "from": "error",
           "to": "settings",
-          "action": "tap:biocoach.coach.addKeyButton"
+          "action": "tap:spindle.coach.addKeyButton"
         },
         {
           "id": "coach-error-new",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.coach.newChatButton"
+          "action": "tap:spindle.coach.newChatButton"
         },
         {
           "id": "coach-error-input",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.coach.inputField"
+          "action": "tap:spindle.coach.inputField"
         },
         {
           "id": "coach-error-send",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.coach.sendButton"
+          "action": "tap:spindle.coach.sendButton"
         },
         {
           "id": "coach-more-threads",
           "from": "more",
           "to": "populated",
-          "action": "tap:biocoach.coach.threadsButton"
+          "action": "tap:spindle.coach.threadsButton"
         },
         {
           "id": "coach-more-settings",
           "from": "more",
           "to": "settings",
-          "action": "tap:biocoach.coach.settingsButton"
+          "action": "tap:spindle.coach.settingsButton"
         }
       ]
     },
@@ -1137,15 +1137,15 @@
       "name": "Numbers",
       "featureDoc": ".agents/skills/verify-app/references/features/health.md",
       "accessibilityIDs": [
-        "biocoach.numbers.reading",
-        "biocoach.numbers.charts",
-        "biocoach.numbers.statusBanner",
-        "biocoach.banner.retry"
+        "spindle.numbers.reading",
+        "spindle.numbers.charts",
+        "spindle.numbers.statusBanner",
+        "spindle.banner.retry"
       ],
       "interactiveIDs": [
-        "biocoach.numbers.reading",
-        "biocoach.numbers.charts",
-        "biocoach.banner.retry"
+        "spindle.numbers.reading",
+        "spindle.numbers.charts",
+        "spindle.banner.retry"
       ],
       "states": [
         {
@@ -1153,8 +1153,8 @@
           "scenario": "healthEmpty",
           "expectation": "Readings in one list. Missing ones say None yet.",
           "expectedVisible": [
-            "biocoach.numbers.reading",
-            "biocoach.numbers.charts"
+            "spindle.numbers.reading",
+            "spindle.numbers.charts"
           ]
         },
         {
@@ -1162,8 +1162,8 @@
           "scenario": "healthPopulated",
           "expectation": "Readings with the usual value beside each.",
           "expectedVisible": [
-            "biocoach.numbers.reading",
-            "biocoach.numbers.charts"
+            "spindle.numbers.reading",
+            "spindle.numbers.charts"
           ]
         },
         {
@@ -1171,9 +1171,9 @@
           "scenario": "healthOffline",
           "expectation": "Offline notice above the list.",
           "expectedVisible": [
-            "biocoach.numbers.statusBanner",
-            "biocoach.numbers.reading",
-            "biocoach.numbers.charts"
+            "spindle.numbers.statusBanner",
+            "spindle.numbers.reading",
+            "spindle.numbers.charts"
           ]
         },
         {
@@ -1181,10 +1181,10 @@
           "scenario": "healthError",
           "expectation": "Sync notice above the list.",
           "expectedVisible": [
-            "biocoach.numbers.statusBanner",
-            "biocoach.banner.retry",
-            "biocoach.numbers.reading",
-            "biocoach.numbers.charts"
+            "spindle.numbers.statusBanner",
+            "spindle.banner.retry",
+            "spindle.numbers.reading",
+            "spindle.numbers.charts"
           ]
         }
       ],
@@ -1193,56 +1193,56 @@
           "id": "numbers-empty-reading",
           "from": "empty",
           "to": "populated",
-          "action": "tap:biocoach.numbers.reading"
+          "action": "tap:spindle.numbers.reading"
         },
         {
           "id": "numbers-empty-charts",
           "from": "empty",
           "to": "empty",
-          "action": "tap:biocoach.numbers.charts"
+          "action": "tap:spindle.numbers.charts"
         },
         {
           "id": "numbers-populated-reading",
           "from": "populated",
           "to": "populated",
-          "action": "tap:biocoach.numbers.reading",
+          "action": "tap:spindle.numbers.reading",
           "isReverseState": true
         },
         {
           "id": "numbers-populated-charts",
           "from": "populated",
           "to": "populated",
-          "action": "tap:biocoach.numbers.charts"
+          "action": "tap:spindle.numbers.charts"
         },
         {
           "id": "numbers-offline-reading",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.numbers.reading"
+          "action": "tap:spindle.numbers.reading"
         },
         {
           "id": "numbers-offline-charts",
           "from": "offline",
           "to": "offline",
-          "action": "tap:biocoach.numbers.charts"
+          "action": "tap:spindle.numbers.charts"
         },
         {
           "id": "numbers-error-reading",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.numbers.reading"
+          "action": "tap:spindle.numbers.reading"
         },
         {
           "id": "numbers-error-charts",
           "from": "error",
           "to": "error",
-          "action": "tap:biocoach.numbers.charts"
+          "action": "tap:spindle.numbers.charts"
         },
         {
           "id": "numbers-error-retry",
           "from": "error",
           "to": "empty",
-          "action": "tap:biocoach.banner.retry"
+          "action": "tap:spindle.banner.retry"
         }
       ]
     }

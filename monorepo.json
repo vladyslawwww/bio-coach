@@ -1,5 +1,5 @@
 {
-  "ecosystem": "bio-coach",
+  "ecosystem": "spindle",
   "schemaVersion": 1,
   "description": "Strict monorepo dependency DAG for the Spindle Apple ecosystem. No circular dependencies or undeclared imports allowed.",
   "layers": [
@@ -10,74 +10,74 @@
     { "rank": 4, "name": "apps", "description": "Native Apple platform surfaces (iOS, watchOS, macOS, future ecosystem apps)" }
   ],
   "modules": {
-    "BioCoachTestSupport": {
-      "path": "Packages/BioCoachTestSupport",
+    "SpindleTestSupport": {
+      "path": "Packages/SpindleTestSupport",
       "kind": "package",
       "layer": "test-support",
       "allowedInternalDeps": [],
       "allowedExternalImports": ["Foundation"],
       "requiresUnitTests": false
     },
-    "BioCoachDomain": {
-      "path": "Packages/BioCoachDomain",
+    "SpindleDomain": {
+      "path": "Packages/SpindleDomain",
       "kind": "package",
       "layer": "domain",
       "allowedInternalDeps": [],
       "allowedExternalImports": ["Foundation"],
       "requiresUnitTests": true
     },
-    "BioCoachAnalytics": {
-      "path": "Packages/BioCoachAnalytics",
+    "SpindleAnalytics": {
+      "path": "Packages/SpindleAnalytics",
       "kind": "package",
       "layer": "engine",
-      "allowedInternalDeps": ["BioCoachDomain"],
+      "allowedInternalDeps": ["SpindleDomain"],
       "allowedExternalImports": ["Foundation"],
       "requiresUnitTests": true,
       "deterministicSourcesOnly": true
     },
-    "BioCoachSync": {
-      "path": "Packages/BioCoachSync",
+    "SpindleSync": {
+      "path": "Packages/SpindleSync",
       "kind": "package",
       "layer": "engine",
-      "allowedInternalDeps": ["BioCoachDomain"],
+      "allowedInternalDeps": ["SpindleDomain"],
       "allowedExternalImports": ["Foundation", "EventKit", "HealthKit", "OSLog", "WatchConnectivity"],
       "requiresUnitTests": true
     },
-    "BioCoachPersistence": {
-      "path": "Packages/BioCoachPersistence",
+    "SpindlePersistence": {
+      "path": "Packages/SpindlePersistence",
       "kind": "package",
       "layer": "engine",
-      "allowedInternalDeps": ["BioCoachDomain"],
+      "allowedInternalDeps": ["SpindleDomain"],
       "allowedExternalImports": ["Foundation", "SwiftData", "CloudKit", "OSLog"],
       "requiresUnitTests": true
     },
-    "BioCoachCoach": {
-      "path": "Packages/BioCoachCoach",
+    "SpindleCoach": {
+      "path": "Packages/SpindleCoach",
       "kind": "package",
       "layer": "orchestration",
-      "allowedInternalDeps": ["BioCoachDomain", "BioCoachAnalytics"],
+      "allowedInternalDeps": ["SpindleDomain", "SpindleAnalytics"],
       "allowedExternalImports": ["Foundation", "FoundationNetworking", "Darwin", "Glibc", "Security", "OSLog"],
       "requiresUnitTests": true
     },
-    "BioCoachVoice": {
-      "path": "Packages/BioCoachVoice",
+    "SpindleVoice": {
+      "path": "Packages/SpindleVoice",
       "kind": "package",
       "layer": "engine",
       "allowedInternalDeps": [],
       "allowedExternalImports": ["Foundation", "AVFoundation", "CTinyASR", "CryptoKit", "Darwin", "Speech", "Synchronization"],
       "requiresUnitTests": true
     },
-    "BioCoachIOS": {
-      "path": "Apps/BioCoachIOS",
+    "SpindleIOS": {
+      "path": "Apps/SpindleIOS",
       "kind": "app",
       "layer": "apps",
       "allowedInternalDeps": [
-        "BioCoachDomain",
-        "BioCoachAnalytics",
-        "BioCoachSync",
-        "BioCoachCoach",
-        "BioCoachPersistence",
-        "BioCoachVoice"
+        "SpindleDomain",
+        "SpindleAnalytics",
+        "SpindleSync",
+        "SpindleCoach",
+        "SpindlePersistence",
+        "SpindleVoice"
       ],
       "allowedExternalImports": [
         "Foundation",
@@ -111,11 +111,11 @@
       "allowedExternalImports": ["Foundation", "SwiftUI"],
       "requiresUnitTests": true
     },
-    "BioCoachWatch": {
-      "path": "Apps/BioCoachWatch",
+    "SpindleWatch": {
+      "path": "Apps/SpindleWatch",
       "kind": "app",
       "layer": "apps",
-      "allowedInternalDeps": ["BioCoachDomain", "BioCoachSync"],
+      "allowedInternalDeps": ["SpindleDomain", "SpindleSync"],
       "allowedExternalImports": ["Foundation", "SwiftUI", "WatchKit", "HealthKit", "OSLog", "WatchConnectivity"],
       "requiresUnitTests": false
     }

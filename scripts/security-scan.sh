@@ -30,7 +30,7 @@ SECRET_PATTERNS = [
     (r"-----BEGIN (?:RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----", "Private key block"),
 ]
 
-SKIP_DIRS = {".git", ".build", ".swiftpm", "DerivedData", "BioCoach.xcodeproj"}
+SKIP_DIRS = {".git", ".build", ".swiftpm", "DerivedData", "Spindle.xcodeproj"}
 SKIP_SECRET_FILES = {".swiftlint.yml", "scripts/security-scan.sh"}
 
 files_scanned = 0
@@ -94,10 +94,10 @@ for root, dirs, files in os.walk(repo_root):
                             f"{rel}:{idx}: pass github.event.* values via `env:`, never interpolate directly in `run:`."
                         )
 
-# 4. Confirm PrivacyRedactor remains present in BioCoachCoach.
-coach_path = os.path.join(repo_root, "Packages", "BioCoachCoach", "Sources", "BioCoachCoach", "CoachContracts.swift")
+# 4. Confirm PrivacyRedactor remains present in SpindleCoach.
+coach_path = os.path.join(repo_root, "Packages", "SpindleCoach", "Sources", "SpindleCoach", "CoachContracts.swift")
 if not os.path.isfile(coach_path) or "struct PrivacyRedactor" not in open(coach_path, encoding="utf-8").read():
-    errors.append("PrivacyRedactor missing from Packages/BioCoachCoach.")
+    errors.append("PrivacyRedactor missing from Packages/SpindleCoach.")
 
 report = {
     "filesScanned": files_scanned,

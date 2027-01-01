@@ -5,7 +5,7 @@
 - **Decided by:** Project owner
 
 ## Context
-Bio-Coach is built primarily by autonomous coding agents across multiple harnesses while targeting App Store quality and public open-source reliability. Direct commits to `main` or untested batch merges risk breaking release readiness or shipping cross-feature regressions.
+Spindle is built primarily by autonomous coding agents across multiple harnesses while targeting App Store quality and public open-source reliability. Direct commits to `main` or untested batch merges risk breaking release readiness or shipping cross-feature regressions.
 
 ## Decision
 1. Maintain two protected long-lived branches:

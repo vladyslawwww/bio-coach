@@ -21,7 +21,7 @@ import sys
 
 repo_root = sys.argv[1]
 map_path = os.path.join(repo_root, "specs", "feature-map.json")
-ios_src = os.path.join(repo_root, "Apps", "BioCoachIOS", "Sources")
+ios_src = os.path.join(repo_root, "Apps", "SpindleIOS", "Sources")
 errors: list[str] = []
 
 if not os.path.isfile(map_path):
@@ -36,9 +36,9 @@ const_map: dict[str, str] = {}
 bound_ids: set[str] = set()
 code_scenarios: set[str] = set()
 
-CONST_RE = re.compile(r'static\s+let\s+([A-Za-z0-9_]+)\s*=\s*"(biocoach\.[a-zA-Z0-9_.-]+)"')
+CONST_RE = re.compile(r'static\s+let\s+([A-Za-z0-9_]+)\s*=\s*"(spindle\.[a-zA-Z0-9_.-]+)"')
 CALL_CONST_RE = re.compile(r"\.accessibilityIdentifier\(\s*AccessibilityID\.([A-Za-z0-9_]+)\s*\)")
-CALL_LIT_RE = re.compile(r'\.accessibilityIdentifier\(\s*"(biocoach\.[a-zA-Z0-9_.-]+)"\s*\)')
+CALL_LIT_RE = re.compile(r'\.accessibilityIdentifier\(\s*"(spindle\.[a-zA-Z0-9_.-]+)"\s*\)')
 CASE_RE = re.compile(r"^\s*case\s+([a-zA-Z0-9_]+)\b")
 
 def strip_swift_comments(source: str) -> str:
@@ -263,7 +263,7 @@ for screen in fmap.get("screens", []):
             errors.append(f"Screen '{sid}' transition '{tid}' is unreachable from any launchable scenario.")
             continue
         seed_scen, prefix = shortest_to[tr["from"]]
-        steps = [f"launch --biocoach-scenario {seed_scen}"]
+        steps = [f"launch --spindle-scenario {seed_scen}"]
         steps.extend(e["action"] for e in prefix)
         steps.append(tr["action"])
         sequences.append({
@@ -278,7 +278,7 @@ for screen in fmap.get("screens", []):
     checklist_lines.append("")
     checklist_lines.append("### Reachable states (launch scenarios and derived states)")
     for st in screen.get("states", []):
-        scen_tag = f"`--biocoach-scenario {st['scenario']}`" if st.get("scenario") else "derived via action"
+        scen_tag = f"`--spindle-scenario {st['scenario']}`" if st.get("scenario") else "derived via action"
         checklist_lines.append(f"- [ ] State `{st['id']}` ({scen_tag}): {st['expectation']}")
     checklist_lines.append("")
     checklist_lines.append("### Action sequences (globally shortest paths, 100% edge coverage)")

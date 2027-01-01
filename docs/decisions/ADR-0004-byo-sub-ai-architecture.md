@@ -15,5 +15,5 @@ Support three pluggable `CoachProviderProtocol` backends:
 All external payloads pass through `PrivacyRedactor` and contain aggregated metrics and findings only, never raw HealthKit dumps.
 
 ## Consequences
-- True BYO-Subscription experience across iPhone and MacBook with zero Bio-Coach cloud servers.
-- Deterministic analytics (`BioCoachAnalytics`) remain the source of truth; the LLM narrates and coaches, never invents numbers.
+- True BYO-Subscription experience across iPhone and MacBook with zero Spindle cloud servers.
+- Deterministic analytics (`SpindleAnalytics`) remain the source of truth; the LLM narrates and coaches, never invents numbers.

@@ -1,6 +1,6 @@
-name: BioCoach
+name: Spindle
 options:
-  bundleIdPrefix: dev.biocoach
+  bundleIdPrefix: io.github.vladyslawwww
   deploymentTarget:
     iOS: "18.0"
     watchOS: "11.0"
@@ -9,7 +9,7 @@ options:
   xcodeVersion: "16.0"
 
 packages:
-  BioCoachWorkspace:
+  SpindleWorkspace:
     path: .
   OpenUI:
     url: https://github.com/thesysdev/openui
@@ -31,21 +31,21 @@ settings:
     CURRENT_PROJECT_VERSION: "3"
 
 targets:
-  BioCoachIOS:
+  SpindleIOS:
     type: application
     platform: iOS
     scheme: {}
     sources:
-      - path: Apps/BioCoachIOS/Sources
-      - path: Apps/BioCoachIOS/Resources
+      - path: Apps/SpindleIOS/Sources
+      - path: Apps/SpindleIOS/Resources
       - path: Vendor/CTinyASR-LICENSE.txt
-      - path: Apps/BioCoachIOS/RestTimerShared
-      - path: Apps/BioCoachIOS/WidgetShared
+      - path: Apps/SpindleIOS/RestTimerShared
+      - path: Apps/SpindleIOS/WidgetShared
       - path: Apps/SpindleBrand/Sources
       - path: Apps/SpindleBrand/Resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.vladyslawwww.spindle
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Spindle
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
@@ -58,7 +58,7 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
     info:
-      path: Apps/BioCoachIOS/Info.plist
+      path: Apps/SpindleIOS/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -74,47 +74,47 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         CFBundleURLTypes:
-          - CFBundleURLName: dev.biocoach.ios
+          - CFBundleURLName: io.github.vladyslawwww.spindle
             CFBundleTypeRole: Viewer
-            CFBundleURLSchemes: [biocoach]
+            CFBundleURLSchemes: [spindle]
     entitlements:
-      path: Apps/BioCoachIOS/BioCoachIOS.entitlements
+      path: Apps/SpindleIOS/SpindleIOS.entitlements
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.background-delivery: true
         com.apple.developer.healthkit.access: [health-records]
-        com.apple.security.application-groups: [group.dev.biocoach.ios]
+        com.apple.security.application-groups: [group.io.github.vladyslawwww.spindle]
     dependencies:
-      - package: BioCoachWorkspace
-        product: BioCoachDomain
-      - package: BioCoachWorkspace
-        product: BioCoachAnalytics
-      - package: BioCoachWorkspace
-        product: BioCoachSync
-      - package: BioCoachWorkspace
-        product: BioCoachCoach
-      - package: BioCoachWorkspace
-        product: BioCoachPersistence
-      - package: BioCoachWorkspace
-        product: BioCoachVoice
+      - package: SpindleWorkspace
+        product: SpindleDomain
+      - package: SpindleWorkspace
+        product: SpindleAnalytics
+      - package: SpindleWorkspace
+        product: SpindleSync
+      - package: SpindleWorkspace
+        product: SpindleCoach
+      - package: SpindleWorkspace
+        product: SpindlePersistence
+      - package: SpindleWorkspace
+        product: SpindleVoice
       - package: OpenUI
         product: OpenUI
-      - target: BioCoachRestWidget
+      - target: SpindleRestWidget
         embed: true
-      - target: BioCoachWatch
+      - target: SpindleWatch
         embed: true
 
-  BioCoachRestWidget:
+  SpindleRestWidget:
     type: app-extension
     platform: iOS
     sources:
-      - path: Apps/BioCoachIOS/RestWidget/Sources
-      - path: Apps/BioCoachIOS/RestTimerShared
-      - path: Apps/BioCoachIOS/WidgetShared
+      - path: Apps/SpindleIOS/RestWidget/Sources
+      - path: Apps/SpindleIOS/RestTimerShared
+      - path: Apps/SpindleIOS/WidgetShared
       - path: Apps/SpindleBrand/Sources
       - path: Apps/SpindleBrand/Resources
     info:
-      path: Apps/BioCoachIOS/RestWidget/Info.plist
+      path: Apps/SpindleIOS/RestWidget/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -122,48 +122,48 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
-      path: Apps/BioCoachIOS/RestWidget/BioCoachRestWidget.entitlements
+      path: Apps/SpindleIOS/RestWidget/SpindleRestWidget.entitlements
       properties:
-        com.apple.security.application-groups: [group.dev.biocoach.ios]
+        com.apple.security.application-groups: [group.io.github.vladyslawwww.spindle]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios.restwidget
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.vladyslawwww.spindle.restwidget
         SKIP_INSTALL: YES
     dependencies:
-      - package: BioCoachWorkspace
-        product: BioCoachAnalytics
-      - package: BioCoachWorkspace
-        product: BioCoachDomain
-      - package: BioCoachWorkspace
-        product: BioCoachPersistence
+      - package: SpindleWorkspace
+        product: SpindleAnalytics
+      - package: SpindleWorkspace
+        product: SpindleDomain
+      - package: SpindleWorkspace
+        product: SpindlePersistence
 
-  BioCoachWatch:
+  SpindleWatch:
     type: application
     platform: watchOS
     scheme: {}
     sources:
-      - path: Apps/BioCoachWatch/Sources
-      - path: Apps/BioCoachWatch/Resources
+      - path: Apps/SpindleWatch/Sources
+      - path: Apps/SpindleWatch/Resources
       - path: Apps/SpindleBrand/Sources
       - path: Apps/SpindleBrand/Resources
     info:
-      path: Apps/BioCoachWatch/Info.plist
+      path: Apps/SpindleWatch/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts: [FamiljenGrotesk-Bold.ttf]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.biocoach.ios.watchkitapp
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.vladyslawwww.spindle.watchkitapp
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Spindle
         INFOPLIST_KEY_WKApplication: YES
-        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: dev.biocoach.ios
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: io.github.vladyslawwww.spindle
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
         INFOPLIST_KEY_NSHealthShareUsageDescription: "Spindle on Apple Watch reads heart rate, active energy, and steps during workouts."
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Spindle on Apple Watch records your strength sessions to Apple Health."
     dependencies:
-      - package: BioCoachWorkspace
-        product: BioCoachDomain
-      - package: BioCoachWorkspace
-        product: BioCoachSync
+      - package: SpindleWorkspace
+        product: SpindleDomain
+      - package: SpindleWorkspace
+        product: SpindleSync

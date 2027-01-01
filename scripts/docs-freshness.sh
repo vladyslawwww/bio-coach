@@ -15,7 +15,7 @@ import sys
 
 repo_root = sys.argv[1]
 errors: list[str] = []
-SKIP_DIRS = {".git", ".build", ".swiftpm", "DerivedData", "BioCoach.xcodeproj"}
+SKIP_DIRS = {".git", ".build", ".swiftpm", "DerivedData", "Spindle.xcodeproj"}
 # Vendored skills stay byte-identical to upstream; scripts/vendored-skills.sh guards them instead.
 with open(".agents/vendored-skills.json", encoding="utf-8") as fh:
     VENDORED = {os.path.normpath(f".agents/skills/{skill['name']}") for skill in json.load(fh)["skills"]}

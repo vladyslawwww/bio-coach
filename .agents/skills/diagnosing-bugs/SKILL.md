@@ -13,7 +13,7 @@ Get one command that fails because of **this** bug. Use the first that fits:
 
 1. A Swift Testing case at the public seam: `./scripts/test.sh <Filter>`.
 2. A captured provider or HealthKit payload, scrubbed, replayed through the decoder or sync code.
-3. A property test with many seeds (`BioCoachTestSupport`) for "sometimes wrong".
+3. A property test with many seeds (`SpindleTestSupport`) for "sometimes wrong".
 4. A launch scenario plus `agent-device` steps for a UI bug (`verify-app`).
 5. `git bisect run` when it worked before.
 

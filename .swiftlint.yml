@@ -8,7 +8,7 @@ included:
 excluded:
   - .build
   - DerivedData
-  - BioCoach.xcodeproj
+  - Spindle.xcodeproj
 
 strict: true
 
@@ -155,16 +155,16 @@ custom_rules:
 
   no_direct_urlsession_shared:
     name: "No direct URLSession.shared outside adapters"
-    included: "Packages/(BioCoachDomain|BioCoachAnalytics|BioCoachSync|BioCoachPersistence)/Sources/.*\\.swift$"
+    included: "Packages/(SpindleDomain|SpindleAnalytics|SpindleSync|SpindlePersistence)/Sources/.*\\.swift$"
     regex: "URLSession\\.shared"
     message: "Inject an HTTPClient protocol instead of calling URLSession.shared directly."
     severity: error
 
   no_direct_hkhealthstore_in_domain_or_analytics:
-    name: "No HKHealthStore outside BioCoachSync"
-    included: "Packages/(BioCoachDomain|BioCoachAnalytics|BioCoachCoach|BioCoachPersistence)/Sources/.*\\.swift$"
+    name: "No HKHealthStore outside SpindleSync"
+    included: "Packages/(SpindleDomain|SpindleAnalytics|SpindleCoach|SpindlePersistence)/Sources/.*\\.swift$"
     regex: "\\bHKHealthStore\\b"
-    message: "Only BioCoachSync adapters may access HKHealthStore. Depend on HealthDataSourceProtocol."
+    message: "Only SpindleSync adapters may access HKHealthStore. Depend on HealthDataSourceProtocol."
     severity: error
 
   no_real_time_wait_in_tests:
@@ -235,25 +235,25 @@ custom_rules:
     severity: error
 
   no_raw_quaternary_card_chrome:
-    name: "Use BioCoachDesignSystem cards instead of raw .quaternary backgrounds"
+    name: "Use SpindleDesignSystem cards instead of raw .quaternary backgrounds"
     included: "Apps/.*/Sources/.*\\.swift$"
     excluded: "Apps/.*/Sources/DesignSystem/.*"
     regex: "\\.background\\(\\s*\\.quaternary"
-    message: "Use BioSurfaceCard or .bioCardChrome() from DesignSystem instead of raw .quaternary backgrounds."
+    message: "Use SpindleSurfaceCard or .spindleCardChrome() from DesignSystem instead of raw .quaternary backgrounds."
     severity: error
 
   no_system_gray_literals_in_apps:
-    name: "Use BioColor Asset Catalog surface tokens instead of Color(.systemGray*)"
+    name: "Use SpindlePalette Asset Catalog surface tokens instead of Color(.systemGray*)"
     included: "Apps/.*/Sources/.*\\.swift$"
     excluded: "Apps/.*/Sources/DesignSystem/.*"
     regex: "Color\\(\\.systemGray"
-    message: "Use BioColor tokens from SpindleTokens.xcassets instead of raw Color(.systemGray*)."
+    message: "Use SpindlePalette tokens from SpindleTokens.xcassets instead of raw Color(.systemGray*)."
     severity: error
 
   no_adhoc_rounded_rectangle_chrome:
-    name: "Use BioCoachDesignSystem card modifiers instead of ad-hoc RoundedRectangle chrome"
+    name: "Use SpindleDesignSystem card modifiers instead of ad-hoc RoundedRectangle chrome"
     included: "Apps/.*/Sources/.*\\.swift$"
     excluded: "Apps/.*/Sources/DesignSystem/.*"
     regex: "RoundedRectangle\\(cornerRadius:"
-    message: "Use BioSurfaceCard or .bioCardChrome() from DesignSystem instead of ad-hoc RoundedRectangle(cornerRadius:) chrome."
+    message: "Use SpindleSurfaceCard or .spindleCardChrome() from DesignSystem instead of ad-hoc RoundedRectangle(cornerRadius:) chrome."
     severity: error

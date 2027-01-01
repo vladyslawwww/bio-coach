@@ -1,6 +1,6 @@
 # Coach
 
-Launch with `--biocoach-scenario coachEmpty|coachPopulated|coachResponding|coachInterrupted|coachOffline|coachError`.
+Launch with `--spindle-scenario coachEmpty|coachPopulated|coachResponding|coachInterrupted|coachOffline|coachError`.
 
 1. Without a key, check that **Add your API key** opens Coach settings.
 2. In `coachPopulated`, read the reply, its chart and the suggested replies on the latest message.

@@ -13,21 +13,21 @@ cd "$REPO_ROOT"
 # One architecture is enough: the archive is named after it, and optimizing swift-syntax twice
 # takes longer than the workflow allows.
 build_app() {
-    xcodebuild -project BioCoach.xcodeproj -scheme "$1" \
+    xcodebuild -project Spindle.xcodeproj -scheme "$1" \
         -configuration Release -destination "generic/platform=$2" \
         -derivedDataPath "$output/derived" -skipMacroValidation \
         ARCHS="$3" CODE_SIGNING_ALLOWED=NO build
 }
 
-build_app BioCoachIOS 'iOS Simulator' "$(uname -m)"
-build_app BioCoachIOS iOS arm64
+build_app SpindleIOS 'iOS Simulator' "$(uname -m)"
+build_app SpindleIOS iOS arm64
 
 products="$output/derived/Build/Products"
-xcrun lipo "$products/Release-iphoneos/BioCoachIOS.app/BioCoachIOS" -verify_arch arm64
-iphone_archive="BioCoachIOS-simulator-$(uname -m).zip"
+xcrun lipo "$products/Release-iphoneos/SpindleIOS.app/SpindleIOS" -verify_arch arm64
+iphone_archive="SpindleIOS-simulator-$(uname -m).zip"
 stage="$(mktemp -d "$output/stage.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
-ditto -c -k --keepParent "$products/Release-iphonesimulator/BioCoachIOS.app" "$stage/$iphone_archive"
+ditto -c -k --keepParent "$products/Release-iphonesimulator/SpindleIOS.app" "$stage/$iphone_archive"
 
 (
     cd "$stage"

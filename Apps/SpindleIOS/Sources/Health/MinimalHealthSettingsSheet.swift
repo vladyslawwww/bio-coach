@@ -80,12 +80,7 @@ struct MinimalHealthSettingsSheet: View {
     }
 
     private var fitatuLink: some View {
-        NavigationLink("Import Fitatu CSV") {
-            FitatuImportView(
-                onImport: { days in try await health.importFitatuDays(days) },
-                onUndoLastImport: { _ in try await health.undoFitatuImport() }
-            )
-        }
+        NavigationLink("Import from Fitatu") { FitatuImportView(health: health) }
     }
 
     @ViewBuilder

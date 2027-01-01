@@ -52,13 +52,13 @@ if shutil.which("tlc"):
 
 # Exhaustive BFS Bounded Model Checker mirroring SpindleSafety.tla transitions exactly.
 WORKOUT_IDS = ("w1", "w2")
-SOURCES = ("appleWatch", "fitatuViaHealthKit", "fitatuImport", "manualEntry")
+SOURCES = ("appleWatch", "foodLog", "fitatuViaHealthKit", "manualEntry")
 PRIORITY = {
     "none": 0,
     "appleWatch": 0,
     "manualEntry": 1,
-    "fitatuImport": 2,
-    "fitatuViaHealthKit": 3,
+    "fitatuViaHealthKit": 2,
+    "foodLog": 3,
 }
 
 # State tuple:
@@ -94,7 +94,7 @@ while queue:
     for wid in WORKOUT_IDS:
         next_states.append((merged | {wid}, nut_src, sent_pii, sent_count, sess))
 
-    # Action 2: IngestNutrition(s) — monotonic priority merge (fitatuViaHealthKit > fitatuImport > manual).
+    # Action 2: IngestNutrition(s) — monotonic priority merge (foodLog > fitatuViaHealthKit > manual).
     for src in SOURCES:
         next_nut = src if PRIORITY[src] >= PRIORITY[nut_src] else nut_src
         next_states.append((merged, next_nut, sent_pii, sent_count, sess))

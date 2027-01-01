@@ -24,6 +24,16 @@ struct ClewResearchTests {
         #expect(other.isEmpty)
     }
 
+    @Test("A study question of up to 120 characters is sent, a longer one is not") func questionLength()
+        async throws
+    {
+        let longest = String(repeating: "a", count: 120)
+        #expect(try await !ClewResearch.studies(longest, transport: StudyFixture()).isEmpty)
+        await #expect(throws: PublicWebError.unsafeURL) {
+            try await ClewResearch.studies(longest + "a", transport: StudyFixture())
+        }
+    }
+
     @Test("AC-2 sources use the article ID and omit unrelated image hosts")
     func research() async throws {
         let pages = try await ClewResearch.search("row & limit=500", transport: WikiFixture())

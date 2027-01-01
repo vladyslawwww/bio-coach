@@ -3,7 +3,7 @@ import Foundation
 /// Typed validation errors for domain invariants.
 public enum DomainValidationError: Error, Equatable, Sendable {
     case emptyExerciseName
-    case emptyRecoveryReminderAction
+    case emptyRoutineItemTitle
     case negativeLoad(Double)
     case nonPositiveReps(Int)
     case outOfRange(field: String, value: Int, min: Int, max: Int)
@@ -27,6 +27,4 @@ public enum DomainValidationError: Error, Equatable, Sendable {
     case invalidMeasurementSchedule
     case invalidBodyMeasurement
     case invalidMeasurementSelection
-    case invalidMembershipEvidence
-    case invalidVenueBookingIdentity
 }

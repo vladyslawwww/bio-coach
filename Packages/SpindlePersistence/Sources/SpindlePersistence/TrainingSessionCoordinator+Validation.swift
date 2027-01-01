@@ -8,8 +8,8 @@ extension TrainingSessionCoordinator {
         switch validation {
         case .emptyExerciseName:
             return "Add an exercise name first."
-        case .emptyRecoveryReminderAction:
-            return "Add a recovery action description first."
+        case .emptyRoutineItemTitle:
+            return "Add a title first."
         case .invalidRoutinePauseRange, .incompleteRoutinePauseProposal:
             return "Review the routine pause dates and try again."
         case .negativeLoad:
@@ -28,8 +28,6 @@ extension TrainingSessionCoordinator {
              .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection,
              .invalidConditioningSession, .invalidCoachHealthRecord:
             return "Check the routine details and try again."
-        case .invalidMembershipEvidence, .invalidVenueBookingIdentity:
-            return "Check the public source and booking details and try again."
         }
     }
 }

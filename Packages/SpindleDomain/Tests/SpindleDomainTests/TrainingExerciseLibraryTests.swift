@@ -4,45 +4,6 @@ import Testing
 
 @Suite("Training exercise library AC-1")
 struct TrainingExerciseLibraryTests {
-    @Test("AC-1 accepts a complete exercise that matches stimulus and available equipment")
-    func acceptsMatchingExercise() {
-        let exercise = TrainingExerciseDefinition(
-            id: "custom-row-1",
-            name: "Single-arm band row",
-            primaryMuscle: "Back",
-            secondaryMuscles: ["Biceps", "Rear delts"],
-            equipment: ["Resistance band"],
-            cues: ["Brace your trunk", "Pull elbow toward hip"],
-            stimulus: .pull,
-            loadType: .externalLoad,
-            loadEntry: .perSide,
-            loadIncrementKg: 1.25
-        )
-
-        #expect(exercise.isSuitable(for: .pull, availableEquipment: ["Resistance band"]))
-        #expect(exercise.secondaryMuscles == ["Biceps", "Rear delts"])
-        #expect(exercise.loadIncrementKg == 1.25)
-    }
-
-    @Test("AC-1 rejects an exercise that cannot meet the requested stimulus or equipment")
-    func rejectsMismatchedExercise() {
-        let exercise = TrainingExerciseDefinition(
-            id: "custom-row-1",
-            name: "Single-arm band row",
-            primaryMuscle: "Back",
-            secondaryMuscles: [],
-            equipment: ["Resistance band"],
-            cues: ["Pull elbow toward hip"],
-            stimulus: .pull,
-            loadType: .externalLoad,
-            loadEntry: .perSide,
-            loadIncrementKg: 1
-        )
-
-        #expect(!exercise.isSuitable(for: .push, availableEquipment: ["Resistance band"]))
-        #expect(!exercise.isSuitable(for: .pull, availableEquipment: ["Bodyweight"]))
-    }
-
     @Test("AC-1 edits keep the stable exercise identity and duplicate names resolve to one entry")
     func editsAndDuplicatesKeepIdentity() {
         let original = TrainingExerciseDefinition(

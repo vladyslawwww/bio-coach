@@ -64,24 +64,6 @@ public struct TrainingExerciseDefinition: Codable, Equatable, Identifiable, Send
         return .freeWeight
     }
 
-    public func isSuitable(for stimulus: TrainingCoverageGroup, availableEquipment: [String]) -> Bool {
-        guard
-            !id.isEmpty,
-            !name.isEmpty,
-            !primaryMuscle.isEmpty,
-            !equipment.isEmpty,
-            !cues.isEmpty,
-            self.stimulus == stimulus,
-            loadIncrementKg.isFinite,
-            loadIncrementKg >= 0
-        else { return false }
-        if loadType == .externalLoad, loadIncrementKg == 0 {
-            return false
-        }
-        let available = Set(availableEquipment.map(Self.normalized))
-        return equipment.allSatisfy { available.contains(Self.normalized($0)) }
-    }
-
     public func editing(
         name: String? = nil,
         primaryMuscle: String? = nil,

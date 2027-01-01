@@ -1,5 +1,4 @@
 import Foundation
-import SpindleCoach
 import SpindleDomain
 import SpindlePersistence
 import SpindleSync
@@ -15,10 +14,6 @@ extension TrainingSessionStore {
 
     static func currentTime(for _: AppLaunchScenario) -> @Sendable () -> Date {
         { Date() }
-    }
-
-    static func defaultDemoVerifier(for _: AppLaunchScenario) -> any ExerciseDemoVerificationProtocol {
-        FixtureExerciseDemoVerifier(evidence: [])
     }
 
     static func resolveWorkoutRepository(

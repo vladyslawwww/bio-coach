@@ -3,7 +3,7 @@ public import Foundation
     import FoundationNetworking
 #endif
 
-public struct URLSessionPublicDirectoryTransport: PublicDirectoryHTTPTransport {
+public struct URLSessionPublicWebTransport: PublicWebTransport {
     private let protocolClasses: [AnyClass]?
 
     public init() {
@@ -17,26 +17,26 @@ public struct URLSessionPublicDirectoryTransport: PublicDirectoryHTTPTransport {
     public func readPublicContent(
         from url: URL,
         maximumBytes: Int
-    ) async throws -> PublicDirectoryHTTPResponse {
+    ) async throws -> PublicWebResponse {
         try await withCheckedThrowingContinuation { continuation in
-            let request = BoundedDirectoryRequest(maximumBytes: maximumBytes, continuation: continuation)
+            let request = BoundedPublicWebRequest(maximumBytes: maximumBytes, continuation: continuation)
             request.start(url: url, protocolClasses: protocolClasses)
         }
     }
 }
 
-private final class BoundedDirectoryRequest: NSObject, URLSessionDataDelegate, URLSessionTaskDelegate,
+private final class BoundedPublicWebRequest: NSObject, URLSessionDataDelegate, URLSessionTaskDelegate,
     // SAFETY: State is initialized before task resume, then accessed by serial callbacks.
     @unchecked Sendable
 {
     private let maximumBytes: Int
-    private var continuation: CheckedContinuation<PublicDirectoryHTTPResponse, any Error>?
+    private var continuation: CheckedContinuation<PublicWebResponse, any Error>?
     private var response: HTTPURLResponse?
     private var data = Data()
-    private var failure: PublicDirectoryReadError?
+    private var failure: PublicWebError?
     private var session: URLSession?
 
-    init(maximumBytes: Int, continuation: CheckedContinuation<PublicDirectoryHTTPResponse, any Error>) {
+    init(maximumBytes: Int, continuation: CheckedContinuation<PublicWebResponse, any Error>) {
         self.maximumBytes = maximumBytes
         self.continuation = continuation
     }
@@ -119,16 +119,16 @@ private final class BoundedDirectoryRequest: NSObject, URLSessionDataDelegate, U
         if let failure {
             continuation.resume(throwing: failure)
         } else if error != nil {
-            continuation.resume(throwing: PublicDirectoryReadError.invalidResponse)
+            continuation.resume(throwing: PublicWebError.invalidResponse)
         } else if let response {
-            continuation.resume(returning: PublicDirectoryHTTPResponse(
+            continuation.resume(returning: PublicWebResponse(
                 statusCode: response.statusCode,
                 contentType: response.value(forHTTPHeaderField: "Content-Type"),
                 finalURL: response.url,
                 body: data
             ))
         } else {
-            continuation.resume(throwing: PublicDirectoryReadError.invalidResponse)
+            continuation.resume(throwing: PublicWebError.invalidResponse)
         }
     }
 }

@@ -2,23 +2,35 @@ public import Foundation
 
 /// Boundary for bounded requests to YouTube's public oEmbed metadata endpoint.
 public protocol YouTubeMetadataHTTPTransport: Sendable {
-    func fetchMetadata(from url: URL, maximumBytes: Int) async throws -> PublicDirectoryHTTPResponse
+    func fetchMetadata(from url: URL, maximumBytes: Int) async throws -> PublicWebResponse
 }
 
 public struct URLSessionYouTubeMetadataTransport: YouTubeMetadataHTTPTransport {
-    private let transport: any PublicDirectoryHTTPTransport
+    private let transport: any PublicWebTransport
 
-    public init(transport: any PublicDirectoryHTTPTransport = URLSessionPublicDirectoryTransport()) {
+    public init(transport: any PublicWebTransport = URLSessionPublicWebTransport()) {
         self.transport = transport
     }
 
-    public func fetchMetadata(from url: URL, maximumBytes: Int) async throws -> PublicDirectoryHTTPResponse {
+    public func fetchMetadata(from url: URL, maximumBytes: Int) async throws -> PublicWebResponse {
         try await transport.readPublicContent(from: url, maximumBytes: maximumBytes)
     }
 }
 
+public struct ExerciseDemoCandidate: Equatable, Sendable {
+    public let exerciseName: String
+    public let youtubeURL: String
+    public let source: String
+
+    public init(exerciseName: String, youtubeURL: String, source: String) {
+        self.exerciseName = exerciseName
+        self.youtubeURL = youtubeURL
+        self.source = source
+    }
+}
+
 /// Verifies exercise demonstrations using independently fetched public YouTube metadata.
-public struct YouTubeExerciseDemoVerifier: ExerciseDemoVerificationProtocol {
+public struct YouTubeExerciseDemoVerifier: Sendable {
     public static let maximumCandidates = 8
     public static let maximumMetadataBytes = 16384
 

@@ -165,6 +165,8 @@ try:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            # Interleaved test output can split a multi-byte character.
+            errors="replace",
             start_new_session=True,
         ) as proc:
             active_test = proc

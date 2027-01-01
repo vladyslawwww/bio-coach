@@ -154,7 +154,7 @@ final class WatchLoggerModel {
     private static func describe(_ error: DomainValidationError) -> String {
         switch error {
         case .emptyExerciseName: "Pick an exercise."
-        case .emptyRecoveryReminderAction: "Add an action description."
+        case .emptyRoutineItemTitle: "Add a title."
         case .negativeLoad: "Load can't be negative."
         case .nonPositiveReps: "Reps must be 1 or more."
         case let .outOfRange(field, _, min, max): "\(field) must be \(min)-\(max)."
@@ -167,8 +167,6 @@ final class WatchLoggerModel {
              .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection:
             "Check the routine details and try again."
         case .invalidCaffeineServingVolume: "Choose a valid serving size."
-        case .invalidMembershipEvidence, .invalidVenueBookingIdentity:
-            "Check the venue details and try again."
         }
     }
 }

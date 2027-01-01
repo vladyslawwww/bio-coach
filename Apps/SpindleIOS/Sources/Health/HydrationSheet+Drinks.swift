@@ -18,9 +18,9 @@ extension HydrationSheet {
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
-                            .foregroundStyle(selected ? SpindlePalette.canvasPrimary : SpindlePalette.ink)
+                            .foregroundStyle(selected ? SpindlePalette.canvasPrimary : SpindleTone.ink)
                             .background(
-                                selected ? SpindlePalette.ink : SpindlePalette.surfaceSunken,
+                                selected ? SpindleTone.ink : SpindlePalette.surfaceSunken,
                                 in: Capsule()
                             )
                         }

@@ -21,6 +21,17 @@ enum ExerciseNames {
         names(of: exercise).compactMap { fit(query, to: $0, loosely: loosely) }.min()
     }
 
+    /// Fit of a query whose words come from several names of one exercise, as in "wznosy hantli bokiem" from
+    /// "Wznosy bokiem" and "Unoszenie hantli bokiem".
+    static func fitAcrossNames(_ query: [String], to exercise: ExerciseDefinition) -> Fit? {
+        let all = names(of: exercise).joined().reduce(into: [String]()) { words, word in
+            if !words.contains(word) {
+                words.append(word)
+            }
+        }
+        return fit(query, to: all, loosely: true)
+    }
+
     /// Whether the query is one of the exercise's names in full.
     static func isName(_ query: [String], of exercise: ExerciseDefinition) -> Bool {
         names(of: exercise).contains(query)
@@ -88,7 +99,13 @@ enum ExerciseNames {
         if typed.count >= 2, word.hasPrefix(typed) {
             return 1
         }
-        guard loosely, typed.count >= 3, abs(typed.count - word.count) <= 2 else { return nil }
+        // "Ups" and "rows" are too short for the rules below.
+        if loosely, typed.count >= 3, typed == word + "s" {
+            return 2
+        }
+        guard
+            loosely, typed.count >= 3, !lookalikes.contains(typed),
+            abs(typed.count - word.count) <= 2 else { return nil }
         let longest = max(typed.count, word.count)
         let edits = editDistance(Array(typed), Array(word))
         // One letter makes another word of a short one, so "hack" is not "back". A swap is still a typo.
@@ -101,6 +118,9 @@ enum ExerciseNames {
             && [typed, word].allSatisfy { endings.contains(String($0.dropFirst(stem.count))) }
         return isSameStem ? 5 : nil
     }
+
+    /// Opposite movements one letter apart. Typed in full, each means only itself.
+    private static let lookalikes: Set = ["abduction", "adduction", "abductor", "adductor"]
 
     /// Plurals and cases, as in przysiadu, przysiadów and присідань. Accents are already folded.
     private static let endings: Set = [

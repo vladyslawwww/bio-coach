@@ -11,11 +11,15 @@ struct SpindleHomeView: View {
     let retry: (() -> Void)?
     let toDo: SpindleToDoActions
     let navigator: SpindleNavigator
+    /// False while a sheet or another screen covers the day.
+    let isInFront: Bool
     @Binding var showsList: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.spindleSensorySafe) private var sensorySafe
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.spindleSky) private var sky
+
+    /// Room above the first line, so the sky reaches the top of the screen and beyond when pulled.
+    private static let skyAbove: CGFloat = 400
 
     var body: some View {
         ScrollView {
@@ -63,7 +67,8 @@ struct SpindleHomeView: View {
                     if typeSize < .xxLarge {
                         Spacer(minLength: SpindleSpacing.sm)
                     }
-                    Text(band.reading).font(.subheadline).foregroundStyle(SpindlePalette.inkMuted)
+                    Text(band.reading, number: SpindlePillar(kind: band.pillar).color).font(.subheadline)
+                        .foregroundStyle(SpindlePalette.inkMuted)
                 }
                 SpindleThreadShape(progress: band.progress ?? 0)
                     .fill(SpindlePillar(kind: band.pillar).color)
@@ -82,25 +87,9 @@ struct SpindleHomeView: View {
     }
 
     private var listToggle: some View {
-        let left = routine.items.count(where: \.status.isDueNow)
-        return Button {
-            withAnimation(SpindleMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion)) {
-                showsList.toggle()
-            }
-        } label: {
-            HStack {
-                Text(day.listTitle(open: left)).font(.body.weight(.semibold))
-                Spacer()
-                Image(systemName: showsList ? "chevron.up" : "chevron.down")
-                    .foregroundStyle(SpindlePalette.inkMuted)
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(SpindlePalette.ink)
-            .frame(minHeight: 48)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityValue(showsList ? "Open" : "Closed")
+        SpindleDisclosureRow(
+            title: day.listTitle(open: routine.items.count(where: \.status.isDueNow)), isOpen: $showsList
+        )
         .accessibilityIdentifier(AccessibilityID.dayListToggle)
     }
 
@@ -114,42 +103,52 @@ struct SpindleHomeView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: SpindleSpacing.sm) {
-            Text(day.headline)
+            Text(day.next.headline)
                 .font(SpindleType.display(.largeTitle))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(AccessibilityID.dayHeadline)
-            Text(day.detail)
-                .font(.body)
-                .foregroundStyle(SpindlePalette.inkMuted)
+            detail
                 .fixedSize(horizontal: false, vertical: true)
-            nextStep.padding(.top, SpindleSpacing.sm)
+            SpindleStage(action: day.next.action, skyAbove: Self.skyAbove, isInFront: isInFront)
+            nextStep
         }
         .foregroundStyle(SpindlePalette.ink)
     }
 
     @ViewBuilder
+    private var detail: some View {
+        if let pillar = day.next.pillar {
+            Text(day.next.detail, number: sky?.textDye(pillar.order).color ?? SpindleColor.dyes[pillar.order])
+        } else {
+            Text(day.next.detail)
+        }
+    }
+
+    @ViewBuilder
     private var nextStep: some View {
-        let isStrengthOpen = day.bands.first { $0.pillar == .strength }.map { !$0.isWound } ?? true
         if let item = day.nextItem {
-            if day.isCovered {
-                // The day is complete, so what is left is an offer and not the main thing.
-                Button(item.item.kind.actionTitle) { toDo.start(item) }
-                    .buttonStyle(SpindleSecondaryButtonStyle())
-                    .accessibilityIdentifier(AccessibilityID.dayPrimaryAction)
-            } else {
-                Button(item.item.kind.actionTitle) { toDo.start(item) }
-                    .buttonStyle(SpindlePrimaryButtonStyle())
-                    .accessibilityIdentifier(AccessibilityID.dayPrimaryAction)
-            }
-            if item.item.kind != .workoutOrMVS, isStrengthOpen {
-                Button("Start training instead") { navigator.open(.training) }
-                    .buttonStyle(SpindleTextButtonStyle(fillsWidth: true))
-                    .font(.body.weight(.semibold))
-                    .accessibilityIdentifier(AccessibilityID.dayTrainInstead)
-            }
-        } else if isStrengthOpen {
-            Button("Start training") { navigator.open(.training) }
+            mainButton(item.item.kind.actionTitle) { toDo.start(item) }
+        } else if let title = day.next.action.buttonTitle {
+            mainButton(title) { navigator.start(day.next.action) }
+        }
+        if day.next.action != .train, day.bands.contains(where: { $0.pillar == .strength && !$0.isWound }) {
+            Button("Start training instead") { navigator.open(.training) }
+                .buttonStyle(SpindleTextButtonStyle(fillsWidth: true))
+                .font(.body.weight(.semibold))
+                .accessibilityIdentifier(AccessibilityID.dayTrainInstead)
+        }
+    }
+
+    /// Once the day is covered, what is left is an offer and not the main thing.
+    @ViewBuilder
+    private func mainButton(_ title: String, action: @escaping () -> Void) -> some View {
+        if day.isCovered {
+            Button(title, action: action)
+                .buttonStyle(SpindleSecondaryButtonStyle())
+                .accessibilityIdentifier(AccessibilityID.dayPrimaryAction)
+        } else {
+            Button(title, action: action)
                 .buttonStyle(SpindlePrimaryButtonStyle())
                 .accessibilityIdentifier(AccessibilityID.dayPrimaryAction)
         }
@@ -175,22 +174,5 @@ struct SpindleHomeView: View {
         .padding(.vertical, SpindleSpacing.sm)
         .frame(maxWidth: .infinity)
         .background(SpindlePalette.canvasPrimary)
-    }
-}
-
-extension RoutineItemKind {
-    /// Names what the button does.
-    var actionTitle: String {
-        switch self {
-        case .weighIn: "Weigh in"
-        case .bodyMeasurements: "Take measurements"
-        case .moodEnergyCheckIn: "Check in"
-        case .morningSupplements: "Take morning stack"
-        case .caffeineLog: "Log coffee"
-        case .hydrationTarget: "Log one bottle"
-        case .workoutOrMVS: "Start training"
-        case .eveningSupplements: "Take evening stack"
-        case .eveningCloseout: "Close the day"
-        }
     }
 }

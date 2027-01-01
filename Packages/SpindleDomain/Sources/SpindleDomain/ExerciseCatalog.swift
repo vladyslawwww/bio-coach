@@ -71,22 +71,25 @@ public enum ExerciseCatalog {
         return !words.isEmpty && all.contains { ExerciseNames.isName(words, of: $0) }
     }
 
-    /// Typos are considered only when no name contains what was typed.
+    /// Typos are considered only when no name contains what was typed, and words from several names of one
+    /// exercise only when no single name fits.
     private static func named(_ words: [String], in items: [ExerciseDefinition]) -> [ExerciseDefinition] {
-        let literal = ranked(items, by: words, loosely: false)
-        return literal.isEmpty ? ranked(items, by: words, loosely: true) : literal
+        for loosely in [false, true] {
+            let found = ranked(items) { ExerciseNames.fit(words, to: $0, loosely: loosely) }
+            if !found.isEmpty {
+                return found
+            }
+        }
+        return ranked(items) { ExerciseNames.fitAcrossNames(words, to: $0) }
     }
 
     private static func ranked(
         _ items: [ExerciseDefinition],
-        by words: [String],
-        loosely: Bool
+        by fit: (ExerciseDefinition) -> ExerciseNames.Fit?
     ) -> [ExerciseDefinition] {
-        items.compactMap { item in
-            ExerciseNames.fit(words, to: item, loosely: loosely).map { (item: item, fit: $0) }
-        }
-        .sorted { $0.fit == $1.fit ? preferredOrder($0.item, $1.item) : $0.fit < $1.fit }
-        .map(\.item)
+        items.compactMap { item in fit(item).map { (item: item, fit: $0) } }
+            .sorted { $0.fit == $1.fit ? preferredOrder($0.item, $1.item) : $0.fit < $1.fit }
+            .map(\.item)
     }
 
     /// Recommends safer, high-SFR same-muscle replacements when joint pain or equipment limits occur.

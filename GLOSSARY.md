@@ -14,6 +14,8 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Gym ROI** | `GymMembershipROI` | Financial return on gym membership: `monthlyFee / visitsInPeriod` (`costPerVisit`). |
 | **Pillar** | `PillarKind` | One of five things Spindle helps with: Food, Movement, Strength, Mind, Sleep. |
 | **Result** | `BodyGoal` | The change someone wants in weight or waist, with a target and a weekly pace. `GoalPlan` holds its limits. |
+| **Next Step** | `NextStep`, `NextAction` | The one thing the day asks for now, in the same words on iPhone, widgets and Watch. |
+| **Scene** | `SpindleScene` | The picture of a next action, drawn with five threads and one light on the sky of that minute (`SpindleSky`). |
 | **Part** | `PillarPart` | One thing that fills a pillar, such as protein or hours of sleep. Parts of a pillar count the same, and only tracked parts count. |
 | **Streak** | `ProgressMilestones.Streak` | Counts completed periods. One missed period preserves the run without credit. Two consecutive misses end it. Training uses the current weekly target (default one day), body check-ins count weekly, and other tracks count daily. |
 | **Correlation Finding** | `CorrelationFinding` | Deterministic lagged behavioral relationship (e.g., bedtime > 23:00 -> next-day gym skip rate delta) with explicit `sampleSize` and `actionableNudge`. |

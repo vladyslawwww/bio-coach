@@ -28,6 +28,8 @@ public struct PillarPart: Equatable, Identifiable, Sendable {
     public let reading: String
     /// From 0 to 1, where 1 means done.
     public let progress: Double
+    /// What would move it on. `nil` when nothing can, such as calories that are already over.
+    public let next: NextAction?
 
     public var id: String {
         title
@@ -37,10 +39,11 @@ public struct PillarPart: Equatable, Identifiable, Sendable {
         progress >= 1
     }
 
-    public init(title: String, reading: String, progress: Double) {
+    public init(title: String, reading: String, progress: Double, next: NextAction? = nil) {
         self.title = title
         self.reading = reading
         self.progress = progress.isFinite ? min(max(progress, 0), 1) : 0
+        self.next = next
     }
 }
 

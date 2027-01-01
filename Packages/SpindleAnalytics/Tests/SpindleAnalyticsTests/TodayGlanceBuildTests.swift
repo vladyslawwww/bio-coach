@@ -16,15 +16,20 @@ struct TodayGlanceBuildTests {
     private func upcoming(
         _ wellness: WellnessRoutineSnapshot, archive: DailyRoutineArchive = .empty
     ) -> [TodayGlance] {
-        TodayGlance.upcoming(archive: archive, input: .init(
-            workouts: [],
-            healthSnapshots: [],
-            wellnessSnapshot: wellness,
-            measurements: MeasurementCheckInSnapshot(),
-            cardio: [],
-            referenceDate: now,
-            calendar: calendar
-        ))
+        TodayGlance.upcoming(
+            archive: archive,
+            input: .init(
+                workouts: [],
+                healthSnapshots: [],
+                wellnessSnapshot: wellness,
+                measurements: MeasurementCheckInSnapshot(),
+                cardio: [],
+                referenceDate: now,
+                calendar: calendar
+            ),
+            look: .light,
+            isCalm: true
+        )
     }
 
     private func supplement(_ slot: SupplementTimingSlot) throws -> SupplementSchedule {
@@ -48,6 +53,8 @@ struct TodayGlanceBuildTests {
         #expect(days.map(\.water.loggedMillilitres) == [500, 0])
         #expect(days.map { $0.steps.contains { $0.id == "eveningCloseout" } } == [false, true])
         #expect(days[0].goals.map(\.pillar) == PillarKind.allCases)
+        #expect(days.map(\.look) == [.light, .light])
+        #expect(days.map(\.isCalm) == [true, true])
     }
 
     @Test("Each part of the day starts at its own hour, and the night belongs to the evening")

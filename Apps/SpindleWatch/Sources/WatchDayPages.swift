@@ -92,28 +92,23 @@ struct GoalsPage: View {
                 .font(SpindleType.display(.title3))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            ViewThatFits(in: .vertical) {
-                rows(showReadings: true)
-                rows(showReadings: false)
-            }
+            rows
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
-    private func rows(showReadings: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(zip(day?.goals ?? [], SpindleColor.dyes)), id: \.0.id) { goal, color in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(goal.pillar.title).font(.footnote.weight(.semibold))
                         Spacer(minLength: 6)
-                        if showReadings {
-                            Text(goal.reading, number: color)
-                                .font(.footnote)
-                                .foregroundStyle(SpindleColor.inkMuted)
-                                .minimumScaleFactor(0.7)
-                        }
+                        Text(goal.reading, number: color)
+                            .font(.footnote)
+                            .foregroundStyle(SpindleColor.inkMuted)
+                            .minimumScaleFactor(0.7)
                     }
                     .lineLimit(1)
                     SpindleThreadShape(progress: goal.progress ?? 0).fill(color).frame(height: 5)

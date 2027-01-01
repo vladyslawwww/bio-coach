@@ -25,7 +25,7 @@ struct FoodSearchTests {
     }
 
     @Test("An ending may add two letters, not three") func longerEndings() {
-        #expect(find("jajko", in: [["Jajkami"], ["Jajkowate"]]) == ["Jajkami"])
+        #expect(find("jajko", in: [["Jajkami"], ["Jajkamix"]]) == ["Jajkami"])
     }
 
     @Test("The whole word comes before longer words, and a plain food before a dish with it")

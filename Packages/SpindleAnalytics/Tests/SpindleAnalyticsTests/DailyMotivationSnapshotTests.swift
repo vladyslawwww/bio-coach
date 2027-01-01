@@ -83,8 +83,8 @@ struct DailyMotivationSnapshotTests {
         #expect(steadySnap.metric(id: "caffeine")?.band == .steady)
     }
 
-    @Test("Includes boundary 14-day workout and rejects zero-width wind-down window")
-    func boundaryProactiveAndWindDownChecks() throws {
+    @Test("Includes a workout exactly fourteen days old")
+    func boundaryProactiveCheck() throws {
         let now = Date(timeIntervalSince1970: 1_765_411_200)
         let exact14DaysAgo = now.addingTimeInterval(-14 * 86400)
         let set = try ExerciseSetLog(
@@ -104,21 +104,6 @@ struct DailyMotivationSnapshotTests {
         let nowSession = WorkoutSession(startedAt: now, durationMinutes: 30, sets: [set])
         let report = ProactiveCoachEngine.analyzeProgress(sessions: [session, nowSession], now: now)
         #expect(report.sessionsLast14Days == 2)
-
-        let windDown = DateInterval(start: now, duration: 3600)
-        let activity = PlannedActivityBlock(
-            activityKind: .walk,
-            startDate: now.addingTimeInterval(600),
-            endDate: now.addingTimeInterval(2400)
-        )
-        let plan = SleepWindDownPlanner().plan(
-            sleep: SleepRecord(durationHours: 6.0, bedtimeHour24: 23.5),
-            windDown: windDown,
-            activities: [activity],
-            busy: [],
-            earliestStart: windDown.start
-        )
-        #expect(plan == nil)
     }
 
     @Test("Scores workout-only days without diluting measured step averages")

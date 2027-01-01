@@ -18,6 +18,17 @@ extension AppRootView {
         )
     }
 
+    var currentPause: RoutinePause? {
+        wellness.snapshot.pause(on: health.now(), calendar: health.calendar)
+    }
+
+    private var pauseBanner: String? {
+        currentPause.map {
+            "Routine paused until \($0.lastDay.formatted(.dateTime.day().month(.wide))). "
+                + "Tell Coach to resume it."
+        }
+    }
+
     func openTraining() {
         fitNotes.jumpToToday()
         if path.last != .training {
@@ -43,7 +54,7 @@ extension AppRootView {
                 ),
                 routine: routineEvaluation,
                 date: health.now(),
-                banner: notice ?? health.bannerMessage,
+                banner: notice ?? health.bannerMessage ?? pauseBanner,
                 retry: notice == nil && health.isShowingRetryBanner
                     ? { Task { await health.retrySync() } } : nil,
                 toDo: toDoActions,

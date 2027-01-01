@@ -33,7 +33,7 @@ struct AppRootView: View {
     @StateObject var fitNotes: FitNotesWorkoutStore
     @StateObject var coachStore: CoachHarnessStore
     @State var voice = VoiceInputStore()
-    private let planRepository: any ActivityPlanStoring
+    private let planRepository: ActivityPlanRepository
     @State var showsCoachSetup = false
     /// False until routine data matches the disk, which widgets and Live Activities also write to.
     @State var routineIsCurrent = false

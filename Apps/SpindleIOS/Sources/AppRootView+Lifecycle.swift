@@ -10,7 +10,8 @@ extension AppRootView {
             config: dailyRoutine.archive.config,
             measurements: measurements.snapshot,
             dayID: evaluation.dayID,
-            finishedSlots: evaluation.finishedSlots
+            finishedSlots: evaluation.finishedSlots,
+            isPaused: currentPause != nil
         )
     }
 
@@ -21,6 +22,7 @@ extension AppRootView {
         let measurements: MeasurementCheckInSnapshot
         let dayID: String
         let finishedSlots: Set<RoutineSlot>
+        let isPaused: Bool
     }
 
     func withLifecycle(_ content: some View) -> some View {
@@ -86,6 +88,10 @@ extension AppRootView {
             }
             .task(id: routineReminderRefresh(evaluation)) {
                 guard scenario == nil, scenePhase == .active, routineIsCurrent else { return }
+                guard currentPause == nil else {
+                    await RoutineNotificationScheduler.clearAll()
+                    return
+                }
                 await RoutineNotificationScheduler.sync(
                     config: dailyRoutine.archive.config,
                     measurements: measurements.snapshot,

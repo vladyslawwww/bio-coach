@@ -15,12 +15,23 @@ extension SpindleAppToolExecutor {
             snapshots: health.snapshots,
             plans: plans,
             busyWindows: busy,
+            patterns: healthPatterns(),
             now: now
         )
     }
 
     func loadPlansSafe() async -> [PlannedActivityBlock] {
-        do { return try await planRepository.fetchAll() } catch { return [] }
+        await currentPlans() ?? []
+    }
+
+    /// Plans after following what the user moved or deleted in their calendar, or nil when unreadable.
+    func currentPlans() async -> [PlannedActivityBlock]? {
+        do {
+            try await serializedPlanWrite { try await linkedPlans.followCalendarChanges(now: health.now()) }
+        } catch {
+            // The calendar could not be read. Saved plans stay as they are until the next try.
+        }
+        do { return try await planRepository.fetchAll() } catch { return nil }
     }
 
     func loadMemoriesSafe() async -> [CoachMemoryNote] {

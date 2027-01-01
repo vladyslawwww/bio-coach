@@ -8,6 +8,9 @@ Releases track moving tags: `experimental` (`develop`) and `stable` / `latest` (
 ### Value for athletes and AuDHD brains
 - **New name, look and navigation: Spindle (#156):** The app is now Spindle. The day opens on one next step and five plain rows, and Everything finds every screen by name.
 - **Spindle everywhere (#160):** The project moved to `vladyslawwww/spindle`, and the code, app targets and downloads use the new name. iOS treats this as a new app: delete the earlier app after installing. Its data does not move over.
+- **Back up and restore (#163):** Settings can save everything in the app to one file and restore from it. Restoring replaces what is in the app and finishes the next time you open Spindle. API keys are never in the file, and the file is not encrypted.
+- **Ask Coach to plan around your day (#163):** Coach can add movement breaks to your calendar, protect time to wind down before bed, pause routines while you are away, and point out patterns such as late nights before skipped sessions. Each change can be undone.
+- **Cost per gym visit (#163):** Enter your monthly fee in Gyms to see what each visit costs.
 - **Demo video and clearer project pages (#158):** Watch Spindle in 35 seconds on the project site. Everything now finds sleep, steps and heart readings, and Add exercise matches the rest of the app.
 - **Voice input for Coach (#148):** Tap the microphone in the Coach composer, talk, and review the text before sending. Apple recognition is the default. Switch to TinyASR in AI Settings to download language packs and have it detect which of your languages you are speaking. Audio stays on the device.
 - **Charts and steps in Coach chat (#145):** Coach can answer with key numbers, trend and bar charts, step lists, and suggested replies inside the chat. The app draws them from a small fixed set of parts, so a reply cannot run code or change your data.

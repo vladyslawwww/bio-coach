@@ -26,6 +26,7 @@ struct FitNotesGymProfilesSheet: View {
                         perform: { action in perform(action, on: gym) }
                     )
                 }
+                FitNotesGymCostSection(store: store)
                 Button("Add gym", systemImage: "plus") {
                     editedGym = TrainingVenueProfile(id: UUID().uuidString, name: "")
                 }

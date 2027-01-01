@@ -29,7 +29,7 @@ enum RoutineNotificationScheduler {
         return true
     }
 
-    private static func clearAll() async {
+    static func clearAll() async {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
         center.removeDeliveredNotifications(withIdentifiers: identifiers)

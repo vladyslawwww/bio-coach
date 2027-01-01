@@ -22,8 +22,6 @@ public enum DomainValidationError: Error, Equatable, Sendable {
     case supplementProposalNotFound
     case staleSupplementProposal
     case invalidRoutinePauseRange
-    case incompleteRoutinePauseProposal
-    case routinePauseProposalNotFound
     case invalidMeasurementSchedule
     case invalidBodyMeasurement
     case invalidMeasurementSelection

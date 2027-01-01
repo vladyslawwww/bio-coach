@@ -10,7 +10,7 @@ extension TrainingSessionCoordinator {
             return "Add an exercise name first."
         case .emptyRoutineItemTitle:
             return "Add a title first."
-        case .invalidRoutinePauseRange, .incompleteRoutinePauseProposal:
+        case .invalidRoutinePauseRange:
             return "Review the routine pause dates and try again."
         case .negativeLoad:
             return "Load cannot be negative."
@@ -24,7 +24,6 @@ extension TrainingSessionCoordinator {
              .emptySupplementAmount,
              .invalidScheduledMinute, .incompleteSupplementProposal, .waterRoutineNotConfigured,
              .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal,
-             .routinePauseProposalNotFound,
              .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection,
              .invalidConditioningSession, .invalidCoachHealthRecord:
             return "Check the routine details and try again."

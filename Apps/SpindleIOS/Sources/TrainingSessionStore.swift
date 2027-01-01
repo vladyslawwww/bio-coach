@@ -49,7 +49,6 @@ final class TrainingSessionStore: ObservableObject {
             repository: resolvedRepo,
             planRepository: resolvedPlanRepo,
             draftRepository: resolvedDraftRepo,
-            routinePauseIsActive: { _ in false },
             now: Self.currentTime(for: scenario)
         )
         self.healthWorkoutDeleter = resolvedHealthDeleter
@@ -75,11 +74,9 @@ final class TrainingSessionStore: ObservableObject {
         state.gymROI(now: Date(), currencyCode: currencyCode)
     }
 
-    func loadHistory(starterRecommendation: TrainingRecommendation? = nil) async {
+    func loadHistory() async {
         await coordinator.loadHistory()
         await retryPendingWorkoutDeletions()
-        guard let starterRecommendation else { return }
-        coordinator.applyStarterRecommendationIfNeeded(starterRecommendation)
     }
 
     func deleteHistoricalWorkout(id: UUID) async {

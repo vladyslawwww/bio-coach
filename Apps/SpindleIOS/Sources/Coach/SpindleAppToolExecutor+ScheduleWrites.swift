@@ -9,6 +9,9 @@ extension SpindleAppToolExecutor {
         case "schedule_session": await toolScheduleSession(call.arguments)
         case "reschedule_session": await toolRescheduleSession(call.arguments)
         case "delete_planned_session": await toolDeletePlannedSession(call.arguments)
+        case "schedule_movement_breaks": await scheduleMovementBreaks(call)
+        case "protect_wind_down": await protectWindDown(call)
+        case "set_routine_pause": await setRoutinePause(call)
         default: nil
         }
     }
@@ -31,13 +34,7 @@ extension SpindleAppToolExecutor {
         )
         do {
             let saved = try await serializedPlanWrite {
-                try await planRepository.insert(block)
-                do {
-                    return try await linkCalendarEventOrRollback(for: block)
-                } catch {
-                    try await planRepository.delete(id: block.id)
-                    throw error
-                }
+                try await linkedPlans.add(block)
             }
             onDataChanged()
             return BYOKToolExecutionOutcome(
@@ -47,7 +44,7 @@ extension SpindleAppToolExecutor {
                     title: "Scheduled \(kind.rawValue)",
                     detail: start.formatted(.dateTime.weekday(.abbreviated).hour().minute()),
                     isMutation: true,
-                    undoPayload: "delete_plan:\(saved.id.uuidString)"
+                    undoPayload: encodeUndoPayload(prefix: "delete_plans", value: [saved.id])
                 )
             )
         } catch {
@@ -70,9 +67,11 @@ extension SpindleAppToolExecutor {
                     let duration = max(
                         5, min(args["duration_minutes"]?.intValue ?? existing.durationMinutes, 240)
                     )
-                    let moved = makeMovedBlock(from: existing, start: newStart, durationMinutes: duration)
-                    try await planRepository.insert(moved)
-                    try await syncUpdatedCalendarOrRollback(moved: moved, previous: existing)
+                    let moved = existing.scheduled(
+                        from: newStart,
+                        to: newStart.addingTimeInterval(Double(duration) * 60)
+                    )
+                    try await linkedPlans.replace(existing, with: moved)
                     return (existing, moved)
                 }
             guard let pair else {
@@ -86,7 +85,7 @@ extension SpindleAppToolExecutor {
                     title: "Rescheduled \(pair.moved.activityKind.rawValue)",
                     detail: newStart.formatted(.dateTime.weekday(.abbreviated).hour().minute()),
                     isMutation: true,
-                    undoPayload: encodeUndoPayload(prefix: "restore_plan", value: pair.existing)
+                    undoPayload: encodeUndoPayload(prefix: "restore_plans", value: [pair.existing])
                 )
             )
         } catch {
@@ -99,14 +98,7 @@ extension SpindleAppToolExecutor {
             return errorOutcome(tool: "delete_planned_session", message: "Invalid id")
         }
         do {
-            let deleted: PlannedActivityBlock? = try await serializedPlanWrite {
-                guard let existing = try await planRepository.fetchAll().first(where: { $0.id == id }) else {
-                    return nil
-                }
-                try await planRepository.delete(id: id)
-                try await deleteCalendarEventOrRollback(for: existing)
-                return existing
-            }
+            let deleted = try await serializedPlanWrite { try await linkedPlans.remove(id: id) }
             guard let existing = deleted else {
                 return errorOutcome(tool: "delete_planned_session", message: "Planned block not found")
             }
@@ -118,7 +110,7 @@ extension SpindleAppToolExecutor {
                     title: "Removed scheduled block",
                     detail: "Schedule updated",
                     isMutation: true,
-                    undoPayload: encodeUndoPayload(prefix: "restore_deleted_plan", value: existing)
+                    undoPayload: encodeUndoPayload(prefix: "restore_plans", value: [existing])
                 )
             )
         } catch {
@@ -126,7 +118,7 @@ extension SpindleAppToolExecutor {
         }
     }
 
-    private func buildStartDate(args: [String: BYOKJSONValue]) -> Date? {
+    func buildStartDate(args: [String: BYOKJSONValue]) -> Date? {
         guard let day = parseDay(args["date"]?.stringValue), let hour = args["hour"]?.intValue else {
             return nil
         }

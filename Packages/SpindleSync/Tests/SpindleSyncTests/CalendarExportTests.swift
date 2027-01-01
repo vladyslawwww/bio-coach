@@ -40,8 +40,8 @@ struct CalendarExportTests {
         #expect(notes == plan.ownershipTag)
     }
 
-    @Test("AC-2: Reschedules, converts to 15-min MVS, and deletes app-owned calendar events")
-    func reschedulesConvertsToMVSAndDeletesOwnedEvent() async throws {
+    @Test("AC-2: Reschedules and deletes app-owned calendar events")
+    func reschedulesAndDeletesOwnedEvent() async throws {
         let source = InMemoryCalendarDataSource(
             status: .authorized,
             calendars: [CalendarSourceInfo(
@@ -60,16 +60,12 @@ struct CalendarExportTests {
         let eventId = try await source.saveOwnedEvent(for: base, inCalendarId: "personal")
         let linked = base.withCalendarLink(eventId: eventId, calendarId: "personal")
 
-        let mvs = linked.convertedToMVS()
-        try await source.updateOwnedEvent(for: mvs)
-        let mvsWindow = await source.eventWindow(for: eventId)
-        #expect(mvsWindow?.durationMinutes == 15)
-        #expect(mvsWindow?.title == "Spindle: 15-minute session")
-
-        let moved = mvs.rescheduled(by: 1800)
+        let moved = linked.scheduled(from: day.addingTimeInterval(5400), to: day.addingTimeInterval(6300))
         try await source.updateOwnedEvent(for: moved)
         let movedWindow = await source.eventWindow(for: eventId)
-        #expect(movedWindow?.startDate == mvs.startDate.addingTimeInterval(1800))
+        #expect(movedWindow?.startDate == moved.startDate)
+        #expect(movedWindow?.durationMinutes == 15)
+        #expect(movedWindow?.title == "Spindle: Gym Session")
 
         try await source.deleteOwnedEvent(eventId: eventId, planId: planId)
         #expect(await source.ownedEventCount() == 0)

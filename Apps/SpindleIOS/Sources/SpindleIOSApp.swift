@@ -27,6 +27,9 @@ struct SpindleIOSApp: App {
 
     init() {
         SpindleNavigationType.apply()
+        if AppLaunchScenario.current() == nil {
+            AppBackupStore.restorePreparedBackup()
+        }
     }
 
     var body: some Scene {

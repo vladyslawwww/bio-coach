@@ -107,20 +107,15 @@ extension TrainingSessionCoordinator {
         state.history = refreshed.history
         state.refreshNotice = refreshed.notice
         let lastSet = session.sets.first
-        routinePauseSuppressedRecommendation = await routinePauseIsActive(now())
-        state.recommendation = if routinePauseSuppressedRecommendation {
-            nil
-        } else {
-            TrainingProgressionEngine.recommend(
-                history: refreshed.history,
-                exerciseName: lastSet?.exerciseName,
-                exerciseID: lastSet?.exerciseID,
-                venueID: lastSet?.venueID ?? session.venueID,
-                machineID: lastSet?.machineID,
-                feedback: state.feedback,
-                isMinimumViableSession: session.isMinimumViableSession
-            )
-        }
+        state.recommendation = TrainingProgressionEngine.recommend(
+            history: refreshed.history,
+            exerciseName: lastSet?.exerciseName,
+            exerciseID: lastSet?.exerciseID,
+            venueID: lastSet?.venueID ?? session.venueID,
+            machineID: lastSet?.machineID,
+            feedback: state.feedback,
+            isMinimumViableSession: session.isMinimumViableSession
+        )
         state.isSuggestionKept = false
         state.isOverriding = false
         syncOverrideDefaults()

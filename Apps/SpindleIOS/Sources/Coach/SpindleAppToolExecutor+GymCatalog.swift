@@ -10,7 +10,7 @@ extension SpindleToolCatalog {
     static let gymTools = [
         tool(
             "get_gym_profiles",
-            "Read gyms, equipment, machine settings, and saved exercises.",
+            "Read gyms, equipment, machine settings, saved exercises, and this month's cost per visit.",
             props: [:]
         ),
         tool(

@@ -158,16 +158,11 @@ struct ProgressRuleBoundaryTests {
     }
 
     @Test("A paused day with nothing done is protected but is not a full sweep")
-    func pausedDayIsNotFullSweep() {
-        let pause = RoutinePause(
-            id: UUID(),
-            startDate: Self.noon.addingTimeInterval(-86400),
-            endDate: Self.noon,
-            endedAt: nil
-        )
+    func pausedDayIsNotFullSweep() throws {
+        let pause = try RoutinePause(firstDay: Self.noon.addingTimeInterval(-86400), lastDay: Self.noon)
         let month = PillarCalendarEngine.month(
             containing: Self.noon,
-            input: Self.input(wellness: WellnessRoutineSnapshot(routinePause: pause))
+            input: Self.input(wellness: WellnessRoutineSnapshot(routinePauses: [pause]))
         )
         #expect(month.days.contains { $0.pillars.allSatisfy { $0.status == .protected } })
         #expect(month.fullSweepDays == 0)

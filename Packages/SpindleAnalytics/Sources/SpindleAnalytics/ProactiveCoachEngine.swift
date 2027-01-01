@@ -8,6 +8,7 @@ public enum ProactiveCoachEngine {
         snapshots: [DailyHealthSnapshot],
         plans: [PlannedActivityBlock],
         busyWindows: [CalendarBusyWindow],
+        patterns: [CorrelationFinding] = [],
         now: Date
     ) -> [ProactiveCoachSignal] {
         var found: [ProactiveCoachSignal] = []
@@ -37,6 +38,16 @@ public enum ProactiveCoachEngine {
                 detail: "Let Coach plan your week around your calendar.",
                 prompt: "Check my calendar and schedule workouts this week matching my training style.",
                 priority: 50
+            ))
+        }
+        if let pattern = patterns.first {
+            found.append(ProactiveCoachSignal(
+                id: "pattern-\(pattern.id)",
+                kind: .pattern,
+                title: pattern.triggerSummary,
+                detail: "\(pattern.outcomeSummary) over \(pattern.sampleSize) days.",
+                prompt: "Look at my recovery patterns and suggest one small change for this week.",
+                priority: 60
             ))
         }
         return found.sorted { $0.priority > $1.priority }

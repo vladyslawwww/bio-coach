@@ -10,13 +10,8 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
     public let endDate: Date
     public let calendarEventId: String?
     public let targetCalendarId: String?
-    public let reservationKey: String?
     public let createdAt: Date
-    public let customCommitmentID: UUID?
     public let customTitle: String?
-    public let customCriteria: String?
-    public let customAvailabilityStartMinute: Int?
-    public let customAvailabilityEndMinute: Int?
     public let location: String?
     public let notes: String?
 
@@ -27,13 +22,8 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         endDate: Date,
         calendarEventId: String? = nil,
         targetCalendarId: String? = nil,
-        reservationKey: String? = nil,
         createdAt: Date = Date(timeIntervalSince1970: 0),
-        customCommitmentID: UUID? = nil,
         customTitle: String? = nil,
-        customCriteria: String? = nil,
-        customAvailabilityStartMinute: Int? = nil,
-        customAvailabilityEndMinute: Int? = nil,
         location: String? = nil,
         notes: String? = nil
     ) {
@@ -43,13 +33,8 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         self.endDate = max(startDate, endDate)
         self.calendarEventId = calendarEventId
         self.targetCalendarId = targetCalendarId
-        self.reservationKey = reservationKey
         self.createdAt = createdAt
-        self.customCommitmentID = customCommitmentID
         self.customTitle = customTitle
-        self.customCriteria = customCriteria
-        self.customAvailabilityStartMinute = customAvailabilityStartMinute
-        self.customAvailabilityEndMinute = customAvailabilityEndMinute
         self.location = location
         self.notes = notes
     }
@@ -71,46 +56,19 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
         case .conditioning: "Spindle: Conditioning"
         case .walk: "Spindle: NEAT Walk"
         case .standingBreak: "Spindle: Standing Break"
-        case .minimumViableSession: "Spindle: 15-minute session"
-        case .custom: "Spindle: \(customTitle ?? "Custom commitment")"
         }
     }
 
-    public func convertedToMVS() -> Self {
-        Self(
-            id: id,
-            activityKind: .minimumViableSession,
-            startDate: startDate,
-            endDate: startDate.addingTimeInterval(900),
-            calendarEventId: calendarEventId,
-            targetCalendarId: targetCalendarId,
-            reservationKey: reservationKey,
-            createdAt: createdAt,
-            customCommitmentID: customCommitmentID,
-            customTitle: customTitle,
-            customCriteria: customCriteria,
-            customAvailabilityStartMinute: customAvailabilityStartMinute,
-            customAvailabilityEndMinute: customAvailabilityEndMinute,
-            location: location,
-            notes: notes
-        )
-    }
-
-    public func rescheduled(by offset: TimeInterval) -> Self {
+    public func scheduled(from start: Date, to end: Date) -> Self {
         Self(
             id: id,
             activityKind: activityKind,
-            startDate: startDate.addingTimeInterval(offset),
-            endDate: endDate.addingTimeInterval(offset),
+            startDate: start,
+            endDate: end,
             calendarEventId: calendarEventId,
             targetCalendarId: targetCalendarId,
-            reservationKey: reservationKey,
             createdAt: createdAt,
-            customCommitmentID: customCommitmentID,
             customTitle: customTitle,
-            customCriteria: customCriteria,
-            customAvailabilityStartMinute: customAvailabilityStartMinute,
-            customAvailabilityEndMinute: customAvailabilityEndMinute,
             location: location,
             notes: notes
         )
@@ -124,13 +82,8 @@ public struct PlannedActivityBlock: Identifiable, Codable, Equatable, Sendable {
             endDate: endDate,
             calendarEventId: eventId,
             targetCalendarId: calendarId,
-            reservationKey: reservationKey,
             createdAt: createdAt,
-            customCommitmentID: customCommitmentID,
             customTitle: customTitle,
-            customCriteria: customCriteria,
-            customAvailabilityStartMinute: customAvailabilityStartMinute,
-            customAvailabilityEndMinute: customAvailabilityEndMinute,
             location: location,
             notes: notes
         )

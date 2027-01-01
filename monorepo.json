@@ -48,7 +48,7 @@
       "kind": "package",
       "layer": "engine",
       "allowedInternalDeps": ["SpindleDomain"],
-      "allowedExternalImports": ["Foundation", "SwiftData", "CloudKit", "OSLog"],
+      "allowedExternalImports": ["Foundation", "SQLite3", "SwiftData", "CloudKit", "OSLog"],
       "requiresUnitTests": true
     },
     "SpindleCoach": {

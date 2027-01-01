@@ -11,8 +11,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.pendingProposal,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -32,8 +31,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: schedule == current.activeSupplementSchedule ? current.pendingProposal : nil,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -61,8 +59,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: schedule == current.activeSupplementSchedule ? current.pendingProposal : nil,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs + [log],
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
             return log
         }
@@ -80,8 +77,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: nil,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -97,8 +93,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: moved(current.pendingProposal, anchorID: id, to: time),
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }

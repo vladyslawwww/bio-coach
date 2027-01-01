@@ -36,7 +36,6 @@ extension SpindleAppToolExecutor {
         switch kind {
         case "cancel_check_in": return CoachFollowUp.cancel(id)
         case "delete_routine": return await fitNotes.deleteRoutine(id: id)
-        case "delete_plan": return await undoDeletePlan(id: id)
         case "delete_memory": return await undoDeleteMemory(id: id)
         default: return false
         }
@@ -57,9 +56,16 @@ extension SpindleAppToolExecutor {
         case "restore_set": return await undoRestoreEditedSet(base64: value)
         case "restore_deleted_set": return await undoRestoreDeletedSet(base64: value)
         case "restore_style": return await undoRestoreStyle(base64: value)
-        case "restore_plan": return await undoRestorePlan(base64: value)
-        case "restore_deleted_plan": return await undoRestoreDeletedPlan(base64: value)
-        default: return nil
+        default: return await undoPlanningPayload(kind: kind, value: value)
+        }
+    }
+
+    private func undoPlanningPayload(kind: String, value: String) async -> Bool? {
+        switch kind {
+        case "delete_plans", "restore_plans": await undoPlanChange(kind: kind, base64: value)
+        case "restore_routine_pauses": await undoRoutinePause(base64: value)
+        case "restore_gym_fee": await undoGymFee(base64: value)
+        default: nil
         }
     }
 

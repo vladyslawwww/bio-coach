@@ -40,8 +40,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.pendingProposal,
                 waterLogs: current.waterLogs.map { $0.id == log.id ? log : $0 },
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -55,8 +54,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.pendingProposal,
                 waterLogs: current.waterLogs.filter { $0.id != id },
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -76,8 +74,7 @@ public extension WellnessRoutineRepository {
             pendingProposal: current.pendingProposal,
             waterLogs: current.waterLogs + [log],
             supplementLogs: current.supplementLogs,
-            pendingPauseProposal: current.pendingPauseProposal,
-            routinePause: current.routinePause
+            routinePauses: current.routinePauses
         ))
     }
 }

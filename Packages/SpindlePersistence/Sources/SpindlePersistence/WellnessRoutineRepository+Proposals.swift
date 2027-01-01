@@ -18,8 +18,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: proposal,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -41,8 +40,7 @@ public extension WellnessRoutineRepository {
                 supplementStack: updatedStack,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -58,8 +56,7 @@ public extension WellnessRoutineRepository {
                 activeSupplementSchedule: current.activeSupplementSchedule,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause,
+                routinePauses: current.routinePauses,
                 dismissedSupplementProposalKeys: [proposal.evidenceKey]
             ))
         }

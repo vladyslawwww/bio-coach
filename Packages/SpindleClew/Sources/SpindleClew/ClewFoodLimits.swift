@@ -4,7 +4,7 @@ import SpindleDomain
 struct ClewFoodLimits {
     /// Pure fat, the most energy 100 g of food can hold, with room for rounding on packs.
     private static let mostEnergy = 910.0
-    /// Protein, carbohydrates and fat cannot weigh more than the food, except by rounding.
+    /// Protein, carbohydrates, fibre, fat and alcohol cannot weigh more than the food, except by rounding.
     private static let mostMacros = 105.0
     /// A serving has no fixed weight, so these only catch a slip in units or digits.
     private static let mostServingEnergy = 5000.0
@@ -27,7 +27,8 @@ struct ClewFoodLimits {
     }
 
     private var wholeDoubt: String? {
-        let contents = facts.proteinGrams + facts.carbsGrams + facts.fatGrams + alcoholGrams
+        let fiber = facts.nutrients[.fiber] ?? 0
+        let contents = facts.proteinGrams + facts.carbsGrams + facts.fatGrams + fiber + alcoholGrams
         if unit == .servings {
             let isPossible = facts.energyKcal <= Self.mostServingEnergy && contents <= Self.heaviestServing
             return isPossible ? nil : "has more than one serving can hold. Give numbers for one serving."
@@ -35,7 +36,8 @@ struct ClewFoodLimits {
         let most = unit == .milliliters ? Self.mostMacrosIn100ml : Self.mostMacros
         let isPossible = facts.energyKcal <= Self.mostEnergy && contents <= most
         return isPossible ? nil
-            : "has more than 100 \(unit.clewName) of food can hold. Give numbers for 100."
+            : "has more than 100 \(unit.clewName) of food can hold. "
+            + "Give numbers for 100, with carbs without fibre."
     }
 
     /// A part cannot weigh more than the whole, except by rounding.

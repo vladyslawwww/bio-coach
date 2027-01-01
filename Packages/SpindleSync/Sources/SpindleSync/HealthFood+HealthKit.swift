@@ -87,36 +87,90 @@
         }
     }
 
-    extension AppleHealthKitDataSource {
+    private extension HKSampleType {
+        /// "DietaryProtein", short because the ledger repeats it for every food that misses it.
+        var partName: String {
+            identifier.replacing("HKQuantityTypeIdentifier", with: "")
+        }
+    }
+
+    public extension AppleHealthKitDataSource {
+        /// Names one food in Apple Health. The system's own sync identifier would allow only one copy, and an
+        /// old one can have to stay until the user allows its nutrients again.
+        private static let foodKey = "SpindleFood"
+
+        func allowedNutrients() -> Set<String> {
+            guard let store = (backend as? LiveHealthKitBackend)?.healthStore else { return [] }
+            return Set(HealthFood.quantities.map(\.type)
+                .filter { store.authorizationStatus(for: $0) == .sharingAuthorized }
+                .map(\.partName))
+        }
+
         /// Writes one food with the nutrients the user allows. An edited food replaces its older copy.
-        func writeFood(_ food: HealthFood, record: HealthWriteRecord, store: HKHealthStore) async throws {
-            let samples = Set(HealthFood.quantities.compactMap { quantity -> HKSample? in
-                guard
-                    store.authorizationStatus(for: quantity.type) == .sharingAuthorized,
-                    let amount = quantity.amount(food.facts)
-                else { return nil }
-                return HKQuantitySample(
+        /// Returns
+        /// the nutrients that the user has to allow first.
+        internal func writeFood(
+            _ food: HealthFood,
+            record: HealthWriteRecord,
+            store: HKHealthStore
+        ) async throws -> Set<String> {
+            var samples: Set<HKSample> = []
+            var missing: Set<String> = []
+            for quantity in HealthFood.quantities {
+                guard let amount = quantity.amount(food.facts) else { continue }
+                guard store.authorizationStatus(for: quantity.type) == .sharingAuthorized else {
+                    missing.insert(quantity.type.partName)
+                    continue
+                }
+                samples.insert(HKQuantitySample(
                     type: quantity.type,
                     quantity: HKQuantity(unit: quantity.unit, doubleValue: amount),
                     start: record.start,
                     end: record.end
-                )
-            })
+                ))
+            }
             guard !samples.isEmpty else { throw HealthSyncError.authorizationDenied }
             // Removing first means a crash here leaves a gap that the next run fills, never a duplicate.
-            try await deleteSpindleRecord(record)
+            try await missing.formUnion(deleteFood(record, store: store))
             try await store.save(HKCorrelation(
                 type: HKCorrelationType(.food),
                 start: record.start,
                 end: record.end,
                 objects: samples,
                 metadata: [
-                    HKMetadataKeySyncIdentifier: record.syncID,
-                    HKMetadataKeySyncVersion: 1,
+                    Self.foodKey: record.syncID,
                     HKMetadataKeyFoodType: food.name,
                     HKMetadataKeyWasUserEntered: true,
                 ]
             ))
+            return missing
+        }
+
+        /// Returns the nutrients that must stay because the user no longer allows them. Their food stays too:
+        /// without it nothing would lead back to them.
+        internal func deleteFood(
+            _ record: HealthWriteRecord,
+            store: HKHealthStore
+        ) async throws -> Set<String> {
+            var deletable: [HKSample] = []
+            var kept: Set<String> = []
+            let copies = try await ownedSamples(
+                type: HKCorrelationType(.food), key: Self.foodKey, syncID: record.syncID, store: store
+            )
+            for copy in copies.compactMap({ $0 as? HKCorrelation }) {
+                let denied = copy.objects.filter {
+                    store.authorizationStatus(for: $0.sampleType) != .sharingAuthorized
+                }
+                deletable += copy.objects.subtracting(denied)
+                if denied.isEmpty {
+                    deletable.append(copy)
+                }
+                kept.formUnion(denied.map(\.sampleType.partName))
+            }
+            if !deletable.isEmpty {
+                try await store.delete(deletable)
+            }
+            return kept
         }
     }
 #endif

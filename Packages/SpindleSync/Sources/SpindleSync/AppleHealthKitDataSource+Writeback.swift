@@ -18,11 +18,16 @@
             try await store.requestAuthorization(toShare: types, read: [])
         }
 
-        func writeSpindleRecord(_ record: HealthWriteRecord) async throws {
+        func writeSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
             let store = try writeStore()
             if let food = record.food {
                 return try await writeFood(food, record: record, store: store)
             }
+            try await writeSample(record, store: store)
+            return []
+        }
+
+        private func writeSample(_ record: HealthWriteRecord, store: HKHealthStore) async throws {
             let type = record.kind.sampleType
             guard store.authorizationStatus(for: type) == .sharingAuthorized else {
                 throw HealthSyncError.authorizationDenied
@@ -76,29 +81,32 @@
 
         func deleteSpindleRecord(_ record: HealthWriteRecord) async throws {
             let store = try writeStore()
+            guard record.kind != .food else {
+                guard try await deleteFood(record, store: store).isEmpty else {
+                    throw HealthSyncError.authorizationDenied
+                }
+                return
+            }
             let samples = try await ownedSamples(
                 type: record.kind.sampleType,
                 syncID: record.syncID,
                 store: store
             )
             if !samples.isEmpty {
-                // Deleting a correlation leaves the samples inside it. One nutrient the user no longer allows
-                // would fail the whole deletion.
-                let parts = samples.compactMap { $0 as? HKCorrelation }.flatMap(\.objects)
-                    .filter { store.authorizationStatus(for: $0.sampleType) == .sharingAuthorized }
-                try await store.delete(samples + parts)
+                try await store.delete(samples)
             }
         }
 
-        private func ownedSamples(
+        internal func ownedSamples(
             type: HKSampleType,
+            key: String = HKMetadataKeySyncIdentifier,
             syncID: String,
             store: HKHealthStore
         ) async throws -> [HKSample] {
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForObjects(from: HKSource.default()),
                 HKQuery.predicateForObjects(
-                    withMetadataKey: HKMetadataKeySyncIdentifier, operatorType: .equalTo, value: syncID
+                    withMetadataKey: key, operatorType: .equalTo, value: syncID
                 ),
             ])
             let descriptor = HKSampleQueryDescriptor(

@@ -82,6 +82,7 @@ struct ClewFoodTests {
         Mistake("protein_g", .null, "protein_g"), Mistake("fat_g", .number(-1), "negative"),
         Mistake("energy_kcal", .number(911), "100 g"), Mistake("carbs_g", .number(85), "100 g"),
         Mistake("energy_kcal", .number(120), "266 kcal"), Mistake("energy_kcal", .number(600), "alcohol_g"),
+        Mistake("nutrients", nutrient("fiber", 60), "without fibre"),
         Mistake("nutrients", nutrient("sugars", 40), "sugars"),
         Mistake("nutrients", nutrient("saturates", 12), "saturates"),
         Mistake("nutrients", nutrient("salt", 200), "salt"),
@@ -131,7 +132,10 @@ struct ClewFoodTests {
         #expect(try log(pizza(fields)).count == 1)
     }
 
-    @Test("A barcode needs 8 to 14 digits", arguments: ["1234567", "123456789012345", "59012341234AB"])
+    @Test(
+        "A barcode needs 8 to 14 digits",
+        arguments: ["1234567", "123456789012345", "59012341234AB", "٥٩٠١٢٣٤١٢٣٤٥٧"]
+    )
     func barcodes(code: String) {
         #expect(throws: ClewFood.Problem.self) {
             try log(pizza(["source": .string("pack"), "barcode": .string(code)]))
@@ -141,8 +145,7 @@ struct ClewFoodTests {
     @Test("Limits themselves are allowed, and a serving may hold more than 100 g") func limits() throws {
         let fat: [String: BYOKJSONValue] = [
             "energy_kcal": .number(910), "protein_g": .number(0), "carbs_g": .number(4),
-            "fat_g": .number(101),
-            "margin_percent": .number(5),
+            "fat_g": .number(101), "nutrients": .null, "margin_percent": .number(5),
         ]
         #expect(try log(pizza(fat)).first?.food.estimateMargin == 0.05)
         let plate = pizza([
@@ -214,6 +217,7 @@ struct ClewFoodTests {
         #expect(try time("2027-01-15") == 0)
         #expect(try time("2027-01-14") == -86400)
         #expect(try time("2027-01-15T12:30") == -1800)
+        #expect(try time("2027-01-15 12:30:20") == -1780)
         #expect(throws: ClewFood.Problem.self) {
             try ClewFood.time(.number(2027), now: noon, calendar: calendar)
         }
@@ -227,6 +231,8 @@ struct ClewFoodTests {
             "0001-01-01",
             "2027-01-15T12:30Z",
             "2027-01-15T12:30:00+01:00",
+            "2027-01-15T12:30:60",
+            "2026-١٢-01",
         ] {
             #expect(throws: ClewFood.Problem.self) { try time(text) }
         }

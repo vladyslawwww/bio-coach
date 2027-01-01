@@ -105,7 +105,7 @@ public struct ClewFood: Equatable, Sendable {
         guard let text = json.stringValue else { throw unreadable }
         // A zone in the text would shift the meal, perhaps to another day.
         let format = /20\d\d-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d)?)?/
-        guard text.wholeMatch(of: format) != nil else { throw unreadable }
+        guard text.wholeMatch(of: format.asciiOnlyDigits()) != nil else { throw unreadable }
         let numbers = text.split { !$0.isNumber }.compactMap { Int($0) }
         let clock = calendar.dateComponents([.hour, .minute], from: now)
         let parts = DateComponents(
@@ -113,7 +113,8 @@ public struct ClewFood: Equatable, Sendable {
             month: numbers[1],
             day: numbers[2],
             hour: numbers.count == 3 ? clock.hour : numbers[3],
-            minute: numbers.count == 3 ? clock.minute : numbers[4]
+            minute: numbers.count == 3 ? clock.minute : numbers[4],
+            second: numbers.count == 6 ? numbers[5] : 0
         )
         guard parts.isValidDate(in: calendar), let date = calendar.date(from: parts), date <= now else {
             throw unreadable

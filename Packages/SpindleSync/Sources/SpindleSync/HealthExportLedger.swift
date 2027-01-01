@@ -5,6 +5,8 @@ struct HealthExportLedger: Equatable {
     private struct Export: Codable, Equatable {
         let record: HealthWriteRecord
         var confirmed: Bool
+        /// Nutrients Apple Health did not accept, if any.
+        var missing: Set<String>?
     }
 
     private var exports: [String: Export] = [:]
@@ -14,10 +16,14 @@ struct HealthExportLedger: Equatable {
         Self.batches(of: exports.filter { desired[$0.key] == nil }.map(\.value.record))
     }
 
-    /// Records that are new, changed, or never confirmed.
-    func writes(for desired: [String: HealthWriteRecord]) -> [ArraySlice<HealthWriteRecord>] {
+    /// Records that are new, changed, never confirmed, or missing a nutrient that is allowed now.
+    func writes(
+        for desired: [String: HealthWriteRecord],
+        allowed: Set<String>
+    ) -> [ArraySlice<HealthWriteRecord>] {
         Self.batches(of: desired.filter { id, record in
-            exports[id]?.record != record || exports[id]?.confirmed != true
+            guard let export = exports[id], export.record == record, export.confirmed else { return true }
+            return export.missing.map { !$0.isDisjoint(with: allowed) } ?? false
         }.map(\.value))
     }
 
@@ -27,8 +33,9 @@ struct HealthExportLedger: Equatable {
         }
     }
 
-    mutating func confirm(_ record: HealthWriteRecord) {
+    mutating func confirm(_ record: HealthWriteRecord, missing: Set<String>) {
         exports[record.syncID]?.confirmed = true
+        exports[record.syncID]?.missing = missing.isEmpty ? nil : missing
     }
 
     mutating func forget(_ record: HealthWriteRecord) {

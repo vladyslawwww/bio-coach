@@ -83,6 +83,35 @@ struct HealthExportReconcilerTests {
         #expect(await writer.log == ["write 250", "write 250"])
     }
 
+    @Test("A food is written again only when a nutrient it misses is allowed")
+    func missingNutrients() async {
+        let record = water(250)
+        await writer.allow(["DietaryProtein"], missing: ["DietaryIron", "DietaryZinc"])
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        await writer.allow([], missing: [])
+        #expect(await sync([record]), "Taking a nutrient away leaves what was written")
+        #expect(await writer.log == ["write 250"])
+        await writer.allow(["DietaryIron"], missing: ["DietaryZinc"])
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        await writer.allow(["DietaryIron", "DietaryZinc"], missing: [])
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250", "write 250", "write 250"])
+    }
+
+    @Test("A deletion waits until everything in it can be deleted")
+    func deniedDeletion() async {
+        #expect(await sync([water(250)]))
+        await writer.fail(with: .authorizationDenied)
+        #expect(await sync([]))
+        await writer.fail(with: nil)
+        #expect(await sync([]))
+        #expect(await sync([]))
+        #expect(await writer.log == ["write 250", "delete 250", "delete 250"])
+    }
+
     @Test("Turning export off stops writes and deletions")
     func disabled() async {
         #expect(await sync([water(250)]))
@@ -164,6 +193,17 @@ private actor HealthRecordWriterSpy: HealthRecordWriting {
     private var error: HealthSyncError?
     private var failingValue: Int?
     private var hook: (@Sendable () async -> Void)?
+    private var allowed: Set<String> = []
+    private var missing: Set<String> = []
+
+    func allow(_ nutrients: Set<String>, missing: Set<String>) {
+        allowed = nutrients
+        self.missing = missing
+    }
+
+    func allowedNutrients() -> Set<String> {
+        allowed
+    }
 
     /// Fails every call, or only those for one value.
     func fail(with error: HealthSyncError?, for value: Int? = nil) {
@@ -175,12 +215,13 @@ private actor HealthRecordWriterSpy: HealthRecordWriting {
         self.hook = hook
     }
 
-    func writeSpindleRecord(_ record: HealthWriteRecord) async throws {
+    func writeSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
         log.append("write \(Int(record.value ?? 0))")
         let pending = hook
         hook = nil
         await pending?()
         try failIfAsked(record)
+        return missing
     }
 
     func deleteSpindleRecord(_ record: HealthWriteRecord) async throws {

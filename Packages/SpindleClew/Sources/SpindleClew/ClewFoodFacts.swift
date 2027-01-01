@@ -100,7 +100,7 @@ struct ClewFoodFacts {
 
     private func barcodes() throws -> Set<String> {
         guard let code = fields["barcode"]?.stringValue, !code.isEmpty else { return [] }
-        guard (8 ... 14).contains(code.count), code.allSatisfy(\.isNumber) else {
+        guard (8 ... 14).contains(code.count), code.allSatisfy({ $0.isASCII && $0.isNumber }) else {
             throw problem("has a barcode that is not 8 to 14 digits.")
         }
         return [code]

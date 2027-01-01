@@ -55,6 +55,12 @@ struct ExerciseNameSearchTests {
         ("przysiad ze sztangą na plecach", "back_squat"),
         ("підтягування на турніку", "pull_up"),
         ("OPH", "seated_db_ohp"),
+        // Two letters missing from a word of eight.
+        ("dedlif", "romanian_deadlift"),
+        // Another ending on a stem of four letters.
+        ("жим на плечам у тренажері", "machine_shoulder_press"),
+        // "Т" is a word of its own and also the start of "тяга".
+        ("т тяга", "tbar_chest_row"),
         ("przysiady wahadłowe", "pendulum_squat"),
         ("маятникові присідання", "pendulum_squat"),
         // Opposite movements are two letters apart.
@@ -105,6 +111,12 @@ struct ExerciseNameSearchTests {
             TrainingExerciseCategory(equipment: $0.equipment) == .freeWeight
         }
         #expect(dumbbells.first?.id == "db_lateral_raise")
+    }
+
+    @Test("Two letters are enough to start a word, and plurals of short words are found")
+    func shortStarts() {
+        #expect(ExerciseCatalog.search(query: "pu").contains { $0.id == "pull_up" })
+        #expect(ExerciseCatalog.search(query: "flyes").first?.name.contains("Fly") == true)
     }
 
     @Test("A short word is not taken for another one letter away")

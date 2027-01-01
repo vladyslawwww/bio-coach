@@ -9,6 +9,7 @@ struct GymMachineKindTests {
         (["Wyciąg górny"], "Lat Pulldown"),
         (["Uginanie nóg leżąc"], "Lying Leg Curl"),
         (["Жим ногами"], "Leg Press"),
+        (["LEG PRESS", "Жим ногами"], "Leg Press"),
         (["LYING LEG CURL"], "Lying Leg Curl"),
         (["Leg Extensoin"], "Leg Extension"),
         (["Smith Machine"], "Smith Machine"),
@@ -30,6 +31,15 @@ struct GymMachineKindTests {
         (["Hip Abduction", "Hip Adduction"], "Hip Abduction and Adduction"),
         (["SEATED CALF RAISE"], "Seated Calf Raise"),
         (["Rear Delt / Pec Fly"], "Pec Fly and Rear Delt"),
+        (["45° LEG PRESS"], "Leg Press"),
+        (["LEG PRESS", "45 degree"], "Leg Press"),
+        (["LEG PRESS", "PL-204"], "Leg Press"),
+        (["PLX-204", "LEG PRESS"], "Leg Press"),
+        (["ISO-LATERAL LOW ROW"], "Iso-Lateral Low Row"),
+        (["Hammer Strength", "Iso-Lateral", "Low Row"], "Iso-Lateral Low Row"),
+        (["Wyciskanie", "na klatkę"], "Chest Press"),
+        (["T-BAR", "ROW"], "T-Bar Row"),
+        (["CHEST PRESS", "Press the handles forward"], "Chest Press"),
     ])
     func placards(lines: [String], expected: String) {
         #expect(GymMachineKind.titled(in: lines)?.name == expected)
@@ -39,10 +49,13 @@ struct GymMachineKindTests {
         ["Please wipe the bench after use"], ["Max 120 kg"], [], ["Press"],
         ["Warning: Do not press on the leg pad."], ["Return the plates to the leg press"],
         ["Chest Press", "Shoulder Press"],
+        ["Leg Press", "Quadriceps", "Leg Extension"],
         // The title is not a machine we know. What follows it is not the title.
         ["TORSO ROTATION", "Abdominals"], ["POWER RACK", "Overhead Press"], ["Pectorals", "Triceps"],
         // One letter from both opposites.
         ["HIP ADUCTION"], ["HIP AODUCTION"],
+        // "Seated press" is a chest or a shoulder press.
+        ["Wyciskanie siedząc", "na barki"], ["Wyciskanie siedząc"],
     ])
     func unknown(lines: [String]) {
         #expect(GymMachineKind.titled(in: lines) == nil)
@@ -50,7 +63,7 @@ struct GymMachineKindTests {
 
     @Test("A variant below the name is not taken for the plain machine", arguments: [
         ["LEG PRESS", "SEATED"], ["LEG PRESS", "HORIZONTAL"], ["CHEST PRESS", "DECLINE"],
-        ["ЖИМ НОГАМИ", "ГОРИЗОНТАЛЬНИЙ"],
+        ["ЖИМ НОГАМИ", "ГОРИЗОНТАЛЬНИЙ"], ["Rear Delt", "Row"], ["LEG PRESS", "PL-204", "SEATED"],
     ])
     func unknownVariant(lines: [String]) {
         #expect(GymMachineKind.titled(in: lines) == nil)
@@ -65,7 +78,9 @@ struct GymMachineKindTests {
 
     @Test("Every kind is found by its own name and suggests exercises", arguments: [
         "Chest Press", "Incline Press", "Shoulder Press", "Pec Deck", "Lateral Raise", "Smith Machine",
-        "Cable Station", "Assisted Dip and Chin", "Lat Pulldown", "Seated Row", "Low Row", "T-Bar Row",
+        "Cable Station", "Assisted Dip and Chin", "Lat Pulldown", "Seated Row", "Low Row",
+        "Iso-Lateral Low Row",
+        "T-Bar Row",
         "Preacher Curl", "Triceps Extension", "Leg Press", "Hack Squat", "Pendulum Squat", "Belt Squat",
         "Leg Extension", "Leg Curl", "Standing Calf Raise", "Seated Leg Curl", "Lying Leg Curl", "Hip Thrust",
         "Glute Kickback",

@@ -10,7 +10,6 @@ extension GymMachineKind {
                 "Seated Chest Press",
                 "Bench Press Machine",
                 "Bench Press",
-                "Wyciskanie siedząc",
                 "Wyciskanie na klatkę",
                 "Жим від грудей",
             ]
@@ -117,6 +116,7 @@ extension GymMachineKind {
             exercises: ["Chest-Supported Machine Row"],
             alsoCalled: ["Row Machine", "Chest Supported Row", "Wiosłowanie siedząc", "Горизонтальна тяга"]
         ),
+        GymMachineKind("Iso-Lateral Low Row", .pull, exercises: ["Chest-Supported Machine Row"]),
         GymMachineKind(
             "Low Row",
             .pull,

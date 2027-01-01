@@ -114,19 +114,23 @@ struct PatternDays {
 
 /// Counts calendar days, so a clock change never skips or repeats one.
 struct DayClock {
-    private let calendar: Calendar
-    private let origin: Date
+    private let timeZone: TimeZone
+    /// Whether the first, second and later days since the reference date are on a weekend. Repeats weekly.
+    private let weekends: [Bool]
 
     init(calendar: Calendar) {
-        self.calendar = calendar
-        origin = calendar.startOfDay(for: Date(timeIntervalSinceReferenceDate: 0))
+        timeZone = calendar.timeZone
+        let noon = Date(timeIntervalSinceReferenceDate: 12 * 3600)
+        let start = noon.addingTimeInterval(-Double(calendar.timeZone.secondsFromGMT(for: noon)))
+        weekends = (0 ..< 7).map { calendar.isDateInWeekend(start.addingTimeInterval(Double($0) * 86400)) }
     }
 
     func day(of date: Date) -> Int {
-        calendar.dateComponents([.day], from: origin, to: calendar.startOfDay(for: date)).day ?? 0
+        let local = date.timeIntervalSinceReferenceDate + Double(timeZone.secondsFromGMT(for: date))
+        return Int((local / 86400).rounded(.down))
     }
 
     func isWeekend(_ day: Int) -> Bool {
-        calendar.date(byAdding: .day, value: day, to: origin).map(calendar.isDateInWeekend) ?? false
+        weekends[((day % 7) + 7) % 7]
     }
 }

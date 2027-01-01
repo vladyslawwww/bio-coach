@@ -24,6 +24,8 @@ struct PatternComparison {
         guard shared.count >= PatternFinder.minimumDays else { return nil }
         let habitValues = shared.compactMap { causes[$0] }
         let outcomeValues = shared.compactMap { results[$0] }
+        // What never changes cannot follow anything.
+        guard outcomeValues.contains(where: { $0 != outcomeValues[0] }) else { return nil }
         let split = habit.isYesOrNo ? 0.5 : PatternStatistics.evenSplit(habitValues)
         let pairs = zip(habitValues, outcomeValues)
         let more = pairs.filter { $0.0 > split }.map(\.1)

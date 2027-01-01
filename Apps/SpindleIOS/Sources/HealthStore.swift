@@ -40,6 +40,8 @@ final class HealthStore {
     /// Ingredients of a dish being cooked. Kept while the app is open, so leaving the kitchen loses nothing.
     var dishIngredients: [FoodEntry] = []
     var nutritionDailyGoals: NutritionDailyTarget?
+    /// False until the saved food goals were read once.
+    var hasLoadedFoodGoals = false
     var nutritionAgreement: NutritionTargetAgreement?
     var hasLoadedInitialData = false
     @ObservationIgnored var initialLoadTask: Task<Void, Never>?

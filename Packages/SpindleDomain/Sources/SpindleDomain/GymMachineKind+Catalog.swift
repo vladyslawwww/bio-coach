@@ -9,6 +9,7 @@ extension GymMachineKind {
             alsoCalled: [
                 "Seated Chest Press",
                 "Bench Press Machine",
+                "Bench Press",
                 "Wyciskanie siedząc",
                 "Wyciskanie na klatkę",
                 "Жим від грудей",
@@ -105,7 +106,8 @@ extension GymMachineKind {
             .pull,
             exercises: ["Neutral-Grip Lat Pulldown", "Straight-Arm Cable Pulldown"],
             alsoCalled: [
-                "Pulldown", "Lat Machine", "Vertical Traction", "Wyciąg górny", "Ściąganie drążka",
+                "Pulldown", "Lat Pull Down", "Pull Down", "Lat Machine", "Vertical Traction", "Wyciąg górny",
+                "Ściąganie drążka",
                 "Тяга верхнього блоку", "Верхня тяга",
             ]
         ),
@@ -163,16 +165,17 @@ extension GymMachineKind {
             alsoCalled: ["Prostowanie nóg", "Розгинання ніг"]
         ),
         GymMachineKind(
+            "Leg Curl",
+            .hipHinge,
+            exercises: ["Seated Leg Curl", "Lying Leg Curl"],
+            alsoCalled: ["Hamstring Curl", "Uginanie nóg", "Згинання ніг"],
+            isOneOfSeveral: true
+        ),
+        GymMachineKind(
             "Seated Leg Curl",
             .hipHinge,
             exercises: ["Seated Leg Curl"],
-            alsoCalled: [
-                "Leg Curl",
-                "Uginanie nóg siedząc",
-                "Uginanie nóg",
-                "Згинання ніг сидячи",
-                "Згинання ніг",
-            ]
+            alsoCalled: ["Uginanie nóg siedząc", "Згинання ніг сидячи"]
         ),
         GymMachineKind(
             "Lying Leg Curl",
@@ -219,10 +222,15 @@ extension GymMachineKind {
         GymMachineKind(
             "Calf Raise",
             .lowerBody,
+            exercises: ["Standing Calf Raise", "Seated Calf Raise"],
+            alsoCalled: ["Calf", "Wspięcia na palce", "Підйом на носки"],
+            isOneOfSeveral: true
+        ),
+        GymMachineKind(
+            "Standing Calf Raise",
+            .lowerBody,
             exercises: ["Standing Calf Raise"],
-            alsoCalled: [
-                "Standing Calf Raise", "Standing Calf", "Calf", "Wspięcia na palce", "Підйом на носки",
-            ]
+            alsoCalled: ["Standing Calf", "Wspięcia na palce stojąc", "Підйом на носки стоячи"]
         ),
         GymMachineKind(
             "Seated Calf Raise",

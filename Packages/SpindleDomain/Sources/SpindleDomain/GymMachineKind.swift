@@ -3,6 +3,8 @@ public struct GymMachineKind: Equatable, Sendable {
     public let name: String
     /// Main exercise first.
     public let exerciseNames: [String]
+    /// The name fits machines for different exercises, so only the user knows which one this is.
+    public let isOneOfSeveral: Bool
     public let movement: TrainingCoverageGroup
     let labels: [[String]]
 
@@ -10,38 +12,40 @@ public struct GymMachineKind: Equatable, Sendable {
         _ name: String,
         _ movement: TrainingCoverageGroup,
         exercises: [String],
-        alsoCalled: [String] = []
+        alsoCalled: [String] = [],
+        isOneOfSeveral: Bool = false
     ) {
         self.name = name
         self.movement = movement
         exerciseNames = exercises
+        self.isOneOfSeveral = isOneOfSeveral
         labels = ([name] + alsoCalled).map(ExerciseNames.words)
     }
 
     /// The machine a placard is titled with, from its lines in reading order. Nil when the title is unclear.
-    /// Only a line that says nothing else is a title, so an instruction or an exercise list names no machine.
+    /// The title is the first line that says more than the maker, and it must name a machine in full.
+    /// Anything
+    /// below it, such as muscles, exercises or instructions, never does.
     public static func titled(in lines: [String]) -> Self? {
-        let words = lines.map { titleWords(in: $0) }
-        var titles: [Self] = []
-        var index = 0
-        while index < words.count {
-            // A name is often printed over two lines.
-            let nextTwo = index + 1 < words.count ? words[index] + words[index + 1] : []
-            let (one, two) = (match(words[index], alone: true), match(nextTwo, alone: true))
-            let usesTwo = (two?.length ?? 0) > (one?.length ?? 0)
-            if let found = usesTwo ? two : one, !titles.contains(found.kind) {
-                titles.append(found.kind)
-            }
-            index += usesTwo ? 2 : 1
+        let content = lines.map(titleWords).filter { !$0.isEmpty }
+        guard let first = content.first else { return nil }
+        let second = content.count > 1 ? content[1] : []
+        // A name may run over two lines, and its variant may be printed below it, as in "Leg Curl, Lying".
+        let whole = match(first + second, alone: true) ?? match(second + first, alone: true)
+        let usesTwo = !second.isEmpty && whole != nil
+        guard let title = usesTwo ? whole : match(first, alone: true) else { return nil }
+        let rest = content.dropFirst(usesTwo ? 2 : 1)
+        if muscles.contains(first), !rest.isEmpty {
+            return nil
         }
-        guard let first = titles.first else { return nil }
-        // A station lists its exercises below its name. Two names of equal standing leave the choice open.
-        return titles.count == 1 || first.isStation ? first : nil
+        // A station lists its exercises below its name. Otherwise a second machine leaves the choice open.
+        let others = rest.filter { !muscles.contains($0) }.compactMap { match($0, alone: true) }
+        return title.isStation || others.allSatisfy { $0 == title } ? title : nil
     }
 
     /// The machine in a name the user gave, such as "Old leg press by the door".
     public static func named(_ name: String) -> Self? {
-        match(ExerciseNames.words(name), alone: false)?.kind
+        match(ExerciseNames.words(name), alone: false)
     }
 
     /// Whether its own name covers many exercises, which placards list one by one.
@@ -49,25 +53,33 @@ public struct GymMachineKind: Equatable, Sendable {
         exerciseNames.count > 2
     }
 
-    private static func match(_ words: [String], alone: Bool) -> (kind: Self, length: Int)? {
-        var best: (kind: Self, length: Int)?
-        var bestMisread = 0
-        for kind in all {
-            for label in kind.labels where !alone || label.count == words.count {
-                guard let misread = ExerciseNames.misreadLetters(of: label, in: words) else { continue }
-                if best.map({ ($0.length, -bestMisread) < (label.count, -misread) }) ?? true {
-                    best = (kind, label.count)
-                    bestMisread = misread
-                }
+    private struct Fit {
+        let kind: GymMachineKind
+        let length: Int
+        let misread: Int
+
+        var rank: (Int, Int) {
+            (length, -misread)
+        }
+    }
+
+    /// The kind whose label covers the most words with the fewest misread letters. Nil when two kinds fit
+    /// equally well: "Hip aduction" is one letter from both opposites.
+    private static func match(_ words: [String], alone: Bool) -> Self? {
+        let fits = all.flatMap { kind in
+            kind.labels.filter { !alone || $0.count == words.count }.compactMap { label in
+                ExerciseNames.misreadLetters(of: label, in: words)
+                    .map { Fit(kind: kind, length: label.count, misread: $0) }
             }
         }
-        return best
+        guard let best = fits.max(by: { $0.rank < $1.rank }) else { return nil }
+        return fits.allSatisfy { $0.rank != best.rank || $0.kind == best.kind } ? best.kind : nil
     }
 
     /// The line without its maker, model numbers and words every machine can carry.
     private static func titleWords(in line: String) -> [String] {
         var words = ExerciseNames.words(line)
-        for maker in makers.map(ExerciseNames.words) {
+        for maker in (makers + ["Iso Lateral"]).map(ExerciseNames.words) {
             if let start = words.indices.first(where: { words[$0...].starts(with: maker) }) {
                 words.removeSubrange(start ..< start + maker.count)
             }
@@ -77,9 +89,14 @@ public struct GymMachineKind: Equatable, Sendable {
         return match(words, alone: true) == nil ? bare : words
     }
 
+    /// Lines that usually list what a machine trains. Alone on a placard they still name it.
+    private static let muscles: Set<[String]> = Set([
+        "Pectoral", "Pectorals", "Abdominal", "Abdominals", "Lower Back", "Calf", "Calves", "Brzuch", "Прес",
+    ].map(ExerciseNames.words))
+
     private static let commonWords: Set = [
         "machine", "maszyna", "maszyny", "тренажер", "selectorized", "plate", "loaded", "iso", "pro", "elite",
-        "series", "max", "kg", "lb", "lbs", "converging", "diverging", "and", "i",
+        "series", "selection", "signature", "max", "kg", "lb", "lbs", "converging", "diverging", "and", "i",
     ]
 
     /// A machine maker printed on the placard.

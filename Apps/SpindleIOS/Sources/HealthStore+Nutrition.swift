@@ -4,10 +4,14 @@ import SpindlePersistence
 
 extension HealthStore {
     func loadNutritionPlan() async {
-        guard let nutritionGoalRepository else { return }
+        guard let nutritionGoalRepository else {
+            hasLoadedFoodGoals = true
+            return
+        }
         do {
             nutritionDailyGoals = try await nutritionGoalRepository.loadDailyGoals()
             nutritionAgreement = try await nutritionGoalRepository.loadTargetAgreement()
+            hasLoadedFoodGoals = true
         } catch {
             bannerMessage = "Could not load your food goals."
         }

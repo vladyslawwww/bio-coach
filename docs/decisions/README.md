@@ -33,4 +33,5 @@ Skip ADRs for routine vertical slices, UI polish, bug fixes, test additions, or 
 | [ADR-0018](ADR-0018-five-pillars-you-can-act-on.md) | Food, Movement, Strength, Mind and Sleep, with one scoring rule | Accepted |
 | [ADR-0019](ADR-0019-goals-that-follow-a-result.md) | One wanted result with fixed limits, and a goal for each pillar | Accepted |
 | [ADR-0020](ADR-0020-the-day-in-the-colours-of-the-sky.md) | One next step, with a scene and the colours of the time of day on every device | Accepted |
+| [ADR-0021](ADR-0021-suggestions-from-goals-and-habits.md) | Offers from goals and four weeks of use, which change nothing without a yes | Accepted |
 | [ADR-0017](ADR-0017-spindle-brand-and-one-path-navigation.md) | Spindle brand, shared tokens and navigation without a tab bar | Accepted |

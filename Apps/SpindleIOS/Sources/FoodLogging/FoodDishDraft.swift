@@ -34,7 +34,7 @@ struct FoodDishDraft {
 
     /// A lost or extra digit changes every later plate tenfold.
     static func doubt(cookedWeight: Double, from ingredients: [FoodEntry]) -> String? {
-        let weight = rawWeight(of: ingredients)
+        guard let weight = rawWeight(of: ingredients) else { return nil }
         if cookedWeight > mostGain * weight {
             return "Only about \(weight.foodAmount) g went in. Add what is missing, such as water, or check "
                 + "the cooked weight."
@@ -43,9 +43,9 @@ struct FoodDishDraft {
             ? "About \(weight.foodAmount) g went in. Check the cooked weight." : nil
     }
 
-    /// A millilitre weighs close enough to a gram to notice a wrong digit.
-    private static func rawWeight(of ingredients: [FoodEntry]) -> Double {
-        ingredients.map(\.amount).reduce(0, +)
+    /// A millilitre weighs close enough to a gram to notice a wrong digit, while a serving has no weight.
+    private static func rawWeight(of ingredients: [FoodEntry]) -> Double? {
+        ingredients.allSatisfy { $0.unit != .servings } ? ingredients.map(\.amount).reduce(0, +) : nil
     }
 
     var doubt: String? {
@@ -61,7 +61,10 @@ struct FoodDishDraft {
 
     /// Nil until there is a weight that can be true.
     var dish: Food? {
-        guard let weight, weight <= Self.mostGain * Self.rawWeight(of: ingredients) else { return nil }
+        guard let weight else { return nil }
+        if let raw = Self.rawWeight(of: ingredients), weight > Self.mostGain * raw {
+            return nil
+        }
         do {
             return try Food(
                 cooking: finalName,

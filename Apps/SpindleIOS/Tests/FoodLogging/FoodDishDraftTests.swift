@@ -58,4 +58,20 @@ struct FoodDishDraftTests {
         #expect(draft(soup, weight: "500").doubt == nil)
         #expect(draft(soup, weight: "3000").doubt?.hasPrefix("Only about 300 g went in.") == true)
     }
+
+    @Test("Serving ingredients need a cooked weight and are not mistaken for grams")
+    func servingsIngredients() throws {
+        let sauce = try [ingredient("Sauce", 2, unit: .servings)]
+        #expect(draft(sauce, weight: "").dish == nil)
+        #expect(draft(sauce, weight: "").doubt == nil)
+        #expect(draft(sauce, weight: "200").dish != nil)
+        #expect(draft(sauce, weight: "200").doubt == nil)
+        let tooLight = draft(sauce, weight: "50")
+        #expect(tooLight.dish == nil)
+        #expect(tooLight.doubt?.contains("weigh more") == true)
+
+        let mixed = try [ingredient("Sauce", 1, unit: .servings), ingredient("Oil", 50)]
+        #expect(draft(mixed, weight: "400").dish != nil)
+        #expect(draft(mixed, weight: "400").doubt == nil)
+    }
 }

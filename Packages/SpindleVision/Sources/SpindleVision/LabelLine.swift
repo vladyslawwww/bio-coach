@@ -1,60 +1,61 @@
 import Foundation
 
-/// A row prepared for matching.
+/// A row prepared for matching. It can state a dose only when every word and number in it is accounted for.
 struct LabelLine {
     let text: String
     let height: Double
     let mentions: [SupplementSubstance.Mention]
+    /// The row without "(as magnesium citrate)", which names the source and not another ingredient.
+    let statement: String
+    private let holdsWholeDose: Bool
 
     init(_ row: LabelScan.Row) {
         text = LabelText.folded(row.text)
         height = row.height
-        mentions = SupplementSubstance.mentions(in: text)
+        statement = Self.statement(in: text)
+        mentions = SupplementSubstance.mentions(in: statement)
+        holdsWholeDose = Self.isUnderstood(statement, mentions: mentions)
     }
 
-    /// Net weight is not a dose.
-    var describesPack: Bool {
-        contains(#"(?<!\p{L})(net|netto|masa|нетто|маса)(?!\p{L})"#)
+    /// "Magnesium citrate 1200 mg, including magnesium 200 mg" states the 200 mg.
+    private static func statement(in text: String) -> String {
+        var statement = text.replacingOccurrences(
+            of: #"\([^()]*(?:"# + LabelVocabulary.sources + #")[^()]*(?:\)|$)"#,
+            with: " ",
+            options: .regularExpression
+        )
+        if let part = statement.range(of: LabelVocabulary.including, options: .regularExpression) {
+            statement = String(statement[part.upperBound...])
+        }
+        return statement
     }
 
-    var describesPer100: Bool {
-        contains(#"(?<!\d)100 ?(g|г|ml|мл)(?!\p{L})"#)
-    }
-
-    var describesServing: Bool {
-        contains("serving|porcj|порці|dawk|dose|доз|" + LabelVocabulary.units)
-    }
-
-    /// "Serving size: 2 capsules", "2 kapsułki dziennie".
-    var describesSeveralUnits: Bool {
-        contains(#"(?<![\p{L}\d.,])(?:[2-9]|1\d|\#(Self.severalInWords)) (?:\p{L}+ )?(?:"# + LabelVocabulary
-            .units + ")")
-            && contains("serving|porcj|порці|dawk|dose|доз|dzien|daily|день|добу|take|stosow|приим")
-    }
-
-    /// "100 mg per capsule", "w 1 tabletce".
-    var describesOneUnit: Bool {
-        contains(LabelVocabulary.units) && !describesSeveralUnits
-    }
-
-    private static let severalInWords = "two|three|four|dwie|dwa|trzy|cztery|дві|два|три|чотири"
-
-    /// Whether nothing in the row could give its amount another meaning, such as "shell" or "total weight".
-    var isUnderstood: Bool {
+    /// Whether nothing in the row could give its amount another meaning, such as "shell", "total weight", or
+    /// the 1 of "1, 4 mg".
+    private static func isUnderstood(_ text: String, mentions: [SupplementSubstance.Mention]) -> Bool {
+        // "Vitamin D 3 500 IU" is 500 of D3 or 3500 of D.
+        guard !LabelText.contains(#"(?<!\p{L})[dkдк] [123] [1-9]\d\d(?!\d)"#, in: text) else { return false }
         var rest = text
         for mention in mentions.reversed() {
             rest.replaceSubrange(mention.range, with: " ")
         }
-        for brand in SupplementSubstance.brands {
-            rest = rest.replacingOccurrences(of: brand.pattern, with: " ", options: .regularExpression)
+        for pattern in SupplementSubstance.brands.map(\.pattern) + [LabelVocabulary.dailyShare] {
+            rest = rest.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
         }
-        return LabelVocabulary.knowsAllWords(in: LabelAmount.removingAll(from: rest))
+        rest = LabelAmount.removingAll(from: rest)
+        rest = rest.replacingOccurrences(
+            of: #"(?<![\p{L}\d.,])\d{1,3} (?=(?:"# + LabelVocabulary.units + "))",
+            with: " ",
+            options: .regularExpression
+        )
+        return LabelVocabulary.knowsAllWords(in: rest) && !LabelText.contains("[\\d×~≈<>≤≥=±]", in: rest)
     }
 
-    /// The weight of the capsules themselves, such as "2 capsules (1200 mg)" or "serving size 0.6 g".
-    var describesUnitWeight: Bool {
-        contains("weight|waga|вага|serving size|wielkosc porcji|розмір порції")
-            || contains("(?:" + LabelVocabulary.units + #")\p{L}* ?\("#)
+    // MARK: - What the row is about
+
+    /// Net weight is not a dose.
+    var describesPack: Bool {
+        contains(#"(?<!\p{L})(net|netto|masa|нетто|маса)(?!\p{L})"#)
     }
 
     /// "Magnesium citrate", "cytrynian magnezu", "магній цитрат".
@@ -62,36 +63,47 @@ struct LabelLine {
         contains(LabelVocabulary.salts)
     }
 
-    private func contains(_ pattern: String) -> Bool {
+    func contains(_ pattern: String) -> Bool {
         LabelText.contains(pattern, in: text)
     }
 
-    /// Amounts printed after the substance, and before it when the row names nothing else.
-    func amounts(of substance: SupplementSubstance) -> [LabelAmount] {
-        mentions.indices.filter { mentions[$0].substance == substance }.flatMap { index -> [LabelAmount] in
-            let start = index == 0 ? text.startIndex : mentions[index - 1].range.upperBound
-            let end = index + 1 < mentions.count ? mentions[index + 1].range.lowerBound : text.endIndex
-            if substance.isMineral, weighsSalt(String(text[start ..< end])) {
-                return []
-            }
-            let following = String(text[mentions[index].range.upperBound ..< end])
-            // "Zinc (from 140 mg zinc gluconate)" weighs the salt that follows.
-            if substance.isMineral, LabelAmount.isLast(in: following), index + 1 < mentions.count {
-                let next = index + 2 < mentions.count ? mentions[index + 2].range.lowerBound : text.endIndex
-                if weighsSalt(String(text[end ..< next])) {
-                    return []
-                }
-            }
-            let after = LabelAmount.all(in: following)
-            guard mentions.count == 1 else { return after }
-            return LabelAmount.all(in: String(text[..<mentions[index].range.lowerBound])) + after
-        }
+    // MARK: - Amounts
+
+    /// Every amount in a row that holds nothing else of unknown meaning.
+    var amounts: [LabelAmount] {
+        guard holdsWholeDose else { return [] }
+        return LabelAmount.all(in: withoutNames)
     }
 
-    /// "Magnesium citrate 1200 mg" weighs the salt. "Magnesium (as citrate) 200 mg" states the mineral.
-    private func weighsSalt(_ part: String) -> Bool {
-        let source = #"(?<!\p{L})(as|from|jako|z|ze|postaci|formie|з|із|вигляді|формі) (?:\p{L}+ )?"#
-        return LabelText.contains(LabelVocabulary.salts, in: part)
-            && !LabelText.contains(source + LabelVocabulary.salts, in: part)
+    /// The row with a mark in place of each substance, because "Omega 3 500 mg" is 500 mg.
+    var withoutNames: String {
+        var rest = statement
+        for mention in mentions.reversed() {
+            rest.replaceSubrange(mention.range, with: " ; ")
+        }
+        return rest
+    }
+
+    /// Amounts of one substance. With several in the row, each needs its own amount right after it, because
+    /// "D3 K2 2000 IU 100 µg" does not say which is whose.
+    func amounts(of substance: SupplementSubstance) -> [LabelAmount] {
+        guard
+            holdsWholeDose, !describesCapsuleWeight, let first = mentions.first,
+            mentions.contains(where: { $0.substance == substance }),
+            // "Magnesium citrate 1200 mg" weighs the salt.
+            !(substance.isMineral && LabelText.contains(LabelVocabulary.salts, in: statement))
+        else { return [] }
+        if mentions.count == 1 {
+            return amounts
+        }
+        let ends = mentions.dropFirst().map(\.range.lowerBound) + [statement.endIndex]
+        let own = zip(mentions, ends).map { mention, end in
+            LabelAmount.all(in: String(statement[mention.range.upperBound ..< end]))
+        }
+        guard
+            LabelAmount.all(in: String(statement[..<first.range.lowerBound])).isEmpty,
+            !own.contains(where: \.isEmpty)
+        else { return [] }
+        return zip(mentions, own).filter { $0.0.substance == substance }.flatMap(\.1)
     }
 }

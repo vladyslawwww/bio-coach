@@ -20,6 +20,7 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let wellness: WellnessRoutineStore
     let measurements: MeasurementCheckInStore
     let goals: GoalStore
+    let suggestions: SuggestionStore
     let dailyRoutine: DailyRoutineStore
     let planRepository: ActivityPlanRepository
     let mesocycleRepository: any MesocycleRepositoryProtocol
@@ -59,6 +60,7 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         wellness: WellnessRoutineStore,
         measurements: MeasurementCheckInStore,
         goals: GoalStore,
+        suggestions: SuggestionStore,
         dailyRoutine: DailyRoutineStore,
         planRepository: ActivityPlanRepository,
         memoryRepository: any ClewMemoryRepositoryProtocol,
@@ -84,6 +86,7 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         self.wellness = wellness
         self.measurements = measurements
         self.goals = goals
+        self.suggestions = suggestions
         self.dailyRoutine = dailyRoutine
         self.planRepository = planRepository
         self.memoryRepository = memoryRepository

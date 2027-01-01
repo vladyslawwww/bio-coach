@@ -7,6 +7,10 @@ public struct FoodLogChange: Codable, Equatable, Sendable {
     /// Every food that changed, including one that lost a barcode to another.
     public internal(set) var foods: [UUID: GuardedUndo<Food>] = [:]
     public internal(set) var entries: [UUID: GuardedUndo<FoodEntry>] = [:]
+
+    public var isEmpty: Bool {
+        foods.isEmpty && entries.isEmpty
+    }
 }
 
 public extension FoodRepository {
@@ -37,13 +41,19 @@ public extension FoodRepository {
         try change(entries: [id], affectsFoods: false) { try entryEntity(id).map(modelContext.delete) }
     }
 
-    /// Takes a change back. Returns false, and changes nothing, when one of its entries changed again since.
+    /// Takes a change back. Returns false, and changes nothing, when one of its entries changed again since,
+    /// or when a food-only change's food changed again since.
     /// A food stays when it changed since or when something else in the log uses it.
     func undo(_ change: FoodLogChange) throws -> Bool {
-        for (id, undo) in change.entries where try !undo.applies(to: entry(id)) {
-            return false
-        }
         try commit {
+            for (id, undo) in change.entries where try !undo.applies(to: entry(id)) {
+                return false
+            }
+            if change.entries.isEmpty {
+                for (id, undo) in change.foods where try !undo.applies(to: food(id)) {
+                    return false
+                }
+            }
             for (id, undo) in change.entries {
                 if let previous = undo.previous {
                     try store(previous)
@@ -52,8 +62,8 @@ public extension FoodRepository {
                 }
             }
             try revertFoods(change.foods)
+            return true
         }
-        return true
     }
 }
 
@@ -102,7 +112,9 @@ private extension FoodRepository {
             try store(previous.removing(barcodes: taken))
         }
     }
+}
 
+extension FoodRepository {
     func saveMovingBarcodes(_ food: Food) throws {
         for other in try foods()
             where other.id != food.id && !other.barcodes.isDisjoint(with: food.barcodes)
@@ -111,7 +123,9 @@ private extension FoodRepository {
         }
         try store(food)
     }
+}
 
+private extension FoodRepository {
     func foodsByID() throws -> [UUID: Food] {
         try Dictionary(foods().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }

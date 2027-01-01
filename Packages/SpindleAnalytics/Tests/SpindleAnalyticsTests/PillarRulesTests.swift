@@ -175,6 +175,12 @@ struct PillarRulesTests {
         let noon = (1 ... 5).map { snapshot(-$0, sleep: SleepRecord(durationHours: 7, bedtimeHour24: 11.75)) }
         let afterNoon = snapshot(0, sleep: SleepRecord(durationHours: 7, bedtimeHour24: 12.25))
         #expect(try today(.sleep, noon + [afterNoon]).parts.last?.progress == 1)
+        // Half the nights before midnight and half after it: the usual is midnight, not noon.
+        let mixed = [23.5, 0.5, 23.5, 0.5, 23.5, 0.5].enumerated().map { night, hour in
+            snapshot(-night - 1, sleep: SleepRecord(durationHours: 7, bedtimeHour24: hour))
+        }
+        let midnight = snapshot(0, sleep: SleepRecord(durationHours: 7, bedtimeHour24: 0))
+        #expect(try today(.sleep, mixed + [midnight]).parts.last?.progress == 1)
         #expect(try today(.sleep, nights(4) + [tonight]).parts.map(\.title) == ["Hours"])
     }
 

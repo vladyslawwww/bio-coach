@@ -54,27 +54,6 @@ extension BYOKHarnessWireCodec {
         return object
     }
 
-    private static func decodeAnthropic(_ root: BYOKJSONValue) throws -> BYOKTurnResponse {
-        guard let blocks = root.objectValue?["content"]?.arrayValue else {
-            throw BYOKClewError.invalidResponse
-        }
-        var textParts: [String] = []
-        var calls: [BYOKToolCall] = []
-        for block in blocks {
-            guard let obj = block.objectValue, let kind = obj["type"]?.stringValue else { continue }
-            if kind == "text", let value = obj["text"]?.stringValue {
-                textParts.append(value)
-            } else if
-                kind == "tool_use",
-                let id = obj["id"]?.stringValue,
-                let name = obj["name"]?.stringValue
-            {
-                calls.append(BYOKToolCall(id: id, name: name, arguments: obj["input"]?.objectValue ?? [:]))
-            }
-        }
-        return BYOKTurnResponse(text: textParts.joined(separator: "\n"), toolCalls: calls)
-    }
-
     private static func decodeGemini(_ root: BYOKJSONValue) throws -> BYOKTurnResponse {
         guard
             let parts = root.objectValue?["candidates"]?.arrayValue?.first?.objectValue?["content"]?

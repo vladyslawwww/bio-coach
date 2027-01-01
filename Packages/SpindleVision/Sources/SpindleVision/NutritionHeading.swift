@@ -1,8 +1,10 @@
 /// What a printed line says the numbers near it are for.
 struct NutritionHeading {
     private static let hundred = #"100 ?(?:g|ml|г|мл)(?!\p{L})"#
+    private static let otherAmount = #"(?!100 ?(?:g|ml|г|мл)(?!\p{L}))"# + NutritionColumns.amount
 
     private static let contains = "(?:zawier|enthalt|contain|міст|мист)"
+    private static let preposition = #"(?<!\p{L})(?:per|pro|je|w|na|in|pour|po|на|в|у|за)(?: ca\.?)? ?:? ?"#
     static let nutrition = "nutri|typical|wartosc|odzywcz|nahrwert|харчов|пожив|енергет"
 
     private let row: NutritionRow
@@ -19,9 +21,16 @@ struct NutritionHeading {
         )
     }
 
+    /// A pack-weight footer ends the table, while "Zawartość białka 12 g" is still a row of it.
+    var endsAtPackWeight: Bool {
+        isPackWeight && (
+            row.beforeFirstMention == row.text || LabelText.contains(NutritionColumns.amount, in: row.heading)
+        )
+    }
+
     /// "Per 100 g", "nutrition 100 g", "100 g contains", or a line with more than one column.
     var namesTable: Bool {
-        let introduced = #"(?<!\p{L})(?:per|pro|je|w|na|in|pour|на|в|у|за)(?: ca\.?)? ?:? ?"# + Self.hundred
+        let introduced = Self.preposition + Self.hundred
         let contains = "^[^\\p{L}\\d]*" + Self.hundred
             + #" (?:\p{L}+ ){0,2}"# + Self.contains
         let amounts = "\(NutritionColumns.servingWord)|\(NutritionColumns.amount)"
@@ -37,9 +46,8 @@ struct NutritionHeading {
     /// "Per bar", "half a pizza contains", "1 baton zawiera" or "(40 g)": the numbers under it are not for
     /// 100 g.
     var isForAnItem: Bool {
-        let otherAmount = #"(?!100 ?\p{L})"# + NutritionColumns.amount
-        return namesAnItem
-            || !isPackWeight && LabelText.contains(otherAmount, in: row.beforeFirstMention)
+        namesAnItem
+            || !isPackWeight && LabelText.contains(Self.otherAmount, in: row.beforeFirstMention)
     }
 
     /// Like `isForAnItem`, but a lone "40 g" can also be a number of the table, printed on its own line.
@@ -49,9 +57,12 @@ struct NutritionHeading {
         // means "of which".
         let within = #"(?:na|w|на|в|у|за) (?!(?:tym|тому)(?!\p{L}))\p{L}{3}"#
         return Self.mentionsAnItem(row.heading)
-            || LabelText.contains("^\(within)|(?:\(Self.nutrition)).* \(within)", in: row.heading)
             || LabelText.contains(
-                #"\((?!100 ?\p{L})\#(NutritionColumns.amount)\)"#,
+                "^\(within)|(?:\(Self.nutrition)).*(?: \(within)|\(Self.otherAmount))",
+                in: row.heading
+            )
+            || LabelText.contains(
+                #"\(\#(Self.otherAmount)\)"#,
                 in: row.beforeFirstMention
             )
     }
@@ -65,6 +76,9 @@ struct NutritionHeading {
             #"(?<![\p{L}\d.,])\#(one) (?!(?:kcal|ккал|кдж)(?!\p{L}))\p{L}{3}"#,
             #"(?<![\p{L}\d.,/])\#(share)(?![\p{L}\d])"#,
             #"(?<![\p{L}\d.,])\d+ \p{L}{3,} \#(contains)"#,
+            preposition + otherAmount,
+            otherAmount + #" (?:\p{L}+ ){0,2}"# + contains,
+            #"(?<!\p{L})(?:net|netto\p{L}*|net weight|fullmenge|inhalt|нетто)(?!\p{L})|℮"#,
         ]
         return LabelText.contains(items.joined(separator: "|"), in: text)
     }
@@ -85,7 +99,7 @@ struct NutritionTable {
             if heading.namesTable, let other = NutritionColumns(rows[index]) {
                 return other != columns
             }
-            return heading.namesAnItem
+            return heading.namesAnItem || heading.endsAtPackWeight
         }
         self.columns = columns
         self.rows = rows[start ..< (end ?? rows.endIndex)]

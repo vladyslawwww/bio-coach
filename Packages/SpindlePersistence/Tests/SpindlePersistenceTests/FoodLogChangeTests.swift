@@ -131,9 +131,23 @@ struct FoodLogChangeTests {
         try await repository.log([entry(skyr)], of: [skyr])
         let before = try await state()
         let change = try await repository.deleteFood(id: skyr.id)
+        #expect(!change.isEmpty)
+        #expect(try await repository.deleteFood(id: skyr.id).isEmpty)
         #expect(try await state() == State(foods: [], entries: before.entries))
         #expect(try await repository.undo(change))
         #expect(try await state() == before)
+    }
+
+    @Test("Undoing a food-only change refuses when the food changed again since")
+    func laterFoodOnlyEdit() async throws {
+        let skyr = try food("Skyr")
+        try await repository.save(skyr)
+        let deletion = try await repository.deleteFood(id: skyr.id)
+        let recreated = try food("Skyr new", id: skyr.id)
+        try await repository.save(recreated)
+        let after = try await state()
+        #expect(try await !repository.undo(deletion))
+        #expect(try await state() == after)
     }
 
     @Test("A change survives being saved with a chat message") func codable() async throws {

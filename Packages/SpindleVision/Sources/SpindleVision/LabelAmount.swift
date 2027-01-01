@@ -54,11 +54,6 @@ struct LabelAmount: Equatable, Sendable {
         text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
     }
 
-    /// Whether the text ends with an amount.
-    static func isLast(in text: String) -> Bool {
-        LabelText.contains(pattern + #"(?: of)? ?$"#, in: text)
-    }
-
     /// "4,000 IU" is four thousand and "0,125 mg" is an eighth. "1,400 mg" is either, depending on the
     /// country.
     private static func value(_ printed: String, unit: Unit) -> Double? {

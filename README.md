@@ -93,6 +93,7 @@ Nothing counts twice, and nothing missing is guessed.
 ## What it does
 
 - **Training:** routines, exercise history, rest timer, plate maths, multi-week plans, and short sessions for days with little time
+- **Suggestions:** changes that fit your goals and habits, with their numbers, and a way back
 - **Health:** Apple Health sync, food by barcode, label, search or recipe with micronutrients, Fitatu import, water, caffeine, supplements and body measurements
 - **Looking back:** charts for everything you track, in 2D and 3D, with patterns such as late nights and skipped sessions
 - **Around the app:** widgets, Live Activities, reminders you choose, and your day and training on Apple Watch

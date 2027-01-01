@@ -92,6 +92,20 @@ struct NutritionLabelTests {
         ["w 100 ml", "Błonnik 2 g"],
         ["Each 1 / 2 pack", "Fibre 2 g"],
         ["Sól 1 g. Na porcję: błonnik 2 g"],
+        ["Per 30 g", "Fibre 2 g"],
+        ["w 30 g", "Błonnik 2 g"],
+        ["je 30 g", "Ballaststoffe 2 g"],
+        ["pro 30 g", "Ballaststoffe 2 g"],
+        ["na 30 g", "Błonnik 2 g"],
+        ["Wartość odżywcza w 30 g:", "Błonnik 2 g"],
+        ["Typical values 30 g", "Fibre 2 g"],
+        ["30 g contains", "Fibre 2 g"],
+        ["Salt 1 g. Per 30 g: Fibre 2 g"],
+        ["Fibre", "Per 30 g"],
+        ["Sól", "Masa netto 80 g"],
+        ["Salt", "Net weight 50 g"],
+        ["Sól", "Masa netto:", "80 g"],
+        ["Sól. Masa netto 80 g"],
     ])
     func stopsAtTheNextTable(rows: [String]) throws {
         let label = try #require(read(["w 100 g", "Energia 358 kcal", "Białko", "12 g"] + rows))

@@ -39,7 +39,9 @@ struct FoodSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.immediately)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { moreMenu }
+                if !health.isFoodLogUnreadable {
+                    ToolbarItem(placement: .topBarLeading) { moreMenu }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                         .accessibilityIdentifier(AccessibilityID.foodDone)
@@ -154,7 +156,7 @@ struct FoodSheet: View {
                 start: start,
                 save: { try await save($0, from: route, purpose: purpose) },
                 remove: health.foods.first { $0.id == start.food?.id }.map { food in
-                    { deleteFood(food, purpose: purpose) }
+                    { deleteFood(food, from: route, purpose: purpose) }
                 }
             )
         case .dish:

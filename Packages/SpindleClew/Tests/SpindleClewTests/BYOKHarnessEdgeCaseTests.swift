@@ -172,7 +172,8 @@ struct BYOKHarnessEdgeCaseTests {
 
         let bodies = await transport.sentBodies
         let firstJSON = try JSONDecoder().decode(BYOKJSONValue.self, from: bodies[0])
-        let systemText = firstJSON.objectValue?["system"]?.stringValue ?? ""
+        let systemText = firstJSON.objectValue?["system"]?.arrayValue?.first?
+            .objectValue?["text"]?.stringValue ?? ""
         #expect(systemText.contains("RIR 0"))
         #expect(systemText.contains("4-8 reps"))
         #expect(systemText.contains("180s rest"))

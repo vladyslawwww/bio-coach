@@ -14,9 +14,6 @@ extension DailyRoutineEvaluator {
                 .filter { cal.isDate($0.loggedAt, inSameDayAs: input.referenceDate) }
                 .map(\.scheduleID)
         )
-        guard !scheduled.isEmpty else {
-            return EvaluatedRoutineItem(item: item, status: .due, detailText: "Add or log stack")
-        }
         let takenCount = scheduled.count { takenIDs.contains($0.id) }
         let status: RoutineItemStatus = takenCount >= scheduled.count ? .completedAuto : .due
         return EvaluatedRoutineItem(

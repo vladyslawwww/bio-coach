@@ -5,10 +5,11 @@ import SpindlePersistence
 /// Adding, correcting, deleting and undoing.
 extension FoodSheet {
     func add(_ food: Food, amount: Double, margin: Double?, purpose: FoodPurpose) async throws {
+        let now = health.now()
         let entry = try FoodEntry(
             food: food,
             amount: amount,
-            loggedAt: health.calendar.foodTime(on: pastDay ?? health.now(), now: health.now()),
+            loggedAt: health.calendar.foodTime(on: pastDay ?? now, now: now),
             estimateMargin: margin
         )
         switch purpose {
@@ -37,16 +38,22 @@ extension FoodSheet {
     }
 
     func remove(_ entry: FoodEntry, purpose: FoodPurpose) {
-        close(.correct(entry, purpose))
-        if purpose == .ingredient {
-            health.dishIngredients.removeAll { $0.id == entry.id }
-        } else {
-            delete(entry)
+        close(.correct(entry, purpose)) {
+            if purpose == .ingredient {
+                health.dishIngredients.removeAll { $0.id == entry.id }
+            } else {
+                delete(entry)
+            }
         }
     }
 
     func delete(_ entry: FoodEntry) {
-        run { notice = try await .deleted(entry, health.deleteFoodEntry(id: entry.id)) }
+        run {
+            let change = try await health.deleteFoodEntry(id: entry.id)
+            if !change.isEmpty {
+                notice = .deleted(entry, change)
+            }
+        }
     }
 
     /// Saves a food from the editor and goes on to its amount.
@@ -63,13 +70,26 @@ extension FoodSheet {
         }
     }
 
-    func deleteFood(_ food: Food, purpose: FoodPurpose) {
-        path = purpose == .ingredient ? [.dish] : []
-        run { notice = try await .deleted(food, health.deleteFood(id: food.id)) }
+    func deleteFood(_ food: Food, from editor: FoodRoute, purpose: FoodPurpose) {
+        close(editor) {
+            path = purpose == .ingredient ? [.dish] : []
+            run {
+                let change = try await health.deleteFood(id: food.id)
+                if !change.isEmpty {
+                    notice = .deleted(food, change)
+                }
+            }
+        }
     }
 
     func undo(_ change: FoodLogChange) {
-        run { notice = try await health.undo(change) ? nil : .changedSince }
+        guard notice?.undo == change else { return }
+        notice = nil
+        run {
+            if try await !health.undo(change) {
+                notice = .changedSince
+            }
+        }
     }
 
     /// Leaves a screen, unless a second tap or the back button already did.

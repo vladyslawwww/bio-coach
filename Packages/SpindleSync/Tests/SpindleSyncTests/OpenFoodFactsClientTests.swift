@@ -60,6 +60,20 @@ func kilojoules() async throws {
     #expect(food.portions.isEmpty)
 }
 
+@Test("Pure fat is believable, and an empty pack size is ignored")
+func extremeProduct() async throws {
+    let body = product(
+        #""product_name":"Olej","product_quantity":0,"serving_quantity":"0""#,
+        nutriments: #""energy-kcal_100g":910,"proteins_100g":5,"carbohydrates_100g":0,"fat_100g":100"#
+    )
+    let full = body + String(repeating: " ", count: 1_048_576 - body.utf8.count)
+    guard case let .found(food) = try await client(full).product(barcode: "96385074") else {
+        Issue.record("Expected a product")
+        return
+    }
+    #expect(food.portions.isEmpty)
+}
+
 @Test("Missing or impossible numbers ask for the label instead of guessing", arguments: [
     #""energy-kcal_100g":64,"proteins_100g":6"#,
     #""energy-kcal_100g":2000,"proteins_100g":6,"carbohydrates_100g":9,"fat_100g":0"#,

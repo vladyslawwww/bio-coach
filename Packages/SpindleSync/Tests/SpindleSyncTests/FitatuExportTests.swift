@@ -26,8 +26,8 @@ private func date(_ month: Int, _ day: Int, _ hour: Int, second: Int = 0) -> Dat
 @Test("Each item keeps its own numbers, amount and meal")
 func readsItems() throws {
     let export = try FitatuExport(workbook: sample(), known: [], calendar: warsaw)
-    #expect(export.entries.count == 155)
-    #expect(export.skippedItems == 2, "One item without numbers and one with an impossible date")
+    #expect(export.entries.count == 156)
+    #expect(export.skippedItems == 3, "No numbers, no amount, and an impossible date")
 
     let bread = export.entries[0]
     #expect(bread.foodName == "Chleb próbny")
@@ -48,14 +48,15 @@ func readsItems() throws {
     #expect(export.entries[2].loggedAt == date(2, 2, 19))
     #expect(export.entries[3].unit == .servings)
     #expect(export.entries[3].amount == 1)
-    #expect(export.entries[4].amount == 100.5)
-    #expect(export.entries[4].loggedAt == date(10, 3, 15))
+    #expect(export.entries[4].unit == .servings, "A weight of 0 is no weight")
+    #expect(export.entries[5].amount == 100.5)
+    #expect(export.entries[5].loggedAt == date(10, 3, 15))
 }
 
 @Test("Foods are listed once, per 100 g, with their piece weight")
 func collectsFoods() throws {
     let export = try FitatuExport(workbook: sample(), known: [], calendar: warsaw)
-    #expect(export.foods.count == 154)
+    #expect(export.foods.count == 155)
     #expect(Set(export.entries.map(\.foodID)) == Set(export.foods.map(\.id)))
     let bread = try #require(export.foods.first)
     #expect(bread.facts.energyKcal == 250)

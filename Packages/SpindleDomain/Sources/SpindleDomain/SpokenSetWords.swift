@@ -12,6 +12,13 @@ extension SpokenSetReading {
         "reserve", "tank", "rir", "zapasie", "zapasu", "zapas", "rezerwie", "запасі", "запас", "запасу",
         "резерві",
     ]
+    static let negations: Set = [
+        "not", "no", "never", "without", "dont", "didnt", "wasnt", "isnt", "aint",
+        "nie", "bez", "brak", "не", "без", "нема", "немає",
+    ]
+    static let negationBridges: Set = [
+        "a", "an", "the", "just", "really", "quite", "even", "jest", "to", "na", "це", "any",
+    ]
     static let fillers = beforeReps.union(beforeLoad).union([
         "i", "did", "just", "log", "and", "then", "next", "set", "zrobilem", "zrobilam", "zapisz", "dodaj",
         "seria", "serie", "w", "зробив", "зробила", "запиши", "додаи", "сет", "підхід", "в", "у", "і", "plus",

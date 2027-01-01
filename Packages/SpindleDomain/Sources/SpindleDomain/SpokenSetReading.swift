@@ -53,14 +53,20 @@ struct SpokenSetReading {
 
     private mutating func takeWarmup() -> Bool {
         for index in tokens.indices {
+            let end: Int
             if word(index) == "warm", word(index + 1) == "up" {
-                clear(index ..< index + 2)
-                return true
+                end = index + 2
+            } else if ["warmup", "rozgrzew", "розмин"].contains(where: word(index).hasPrefix) {
+                end = index + 1
+            } else {
+                continue
             }
-            if ["warmup", "rozgrzew", "розмин"].contains(where: word(index).hasPrefix) {
-                clear(index ..< index + 1)
-                return true
+            if let negated = negationStart(before: index) {
+                clear(negated ..< end)
+                return false
             }
+            clear(index ..< end)
+            return true
         }
         return false
     }
@@ -91,19 +97,25 @@ struct SpokenSetReading {
     /// RPE 8 is two reps in reserve.
     private mutating func takeEffort() -> Int? {
         guard let index = tokens.indices.first(where: { word($0) == "rpe" }) else { return nil }
-        dropJoiningWord(after: index)
+        dropJoiningWord(after: index, allowPause: true)
         guard let effort = number(index + 1) else {
             tokens[index] = .unknown
+            return nil
+        }
+        if let negated = negationStart(before: index) {
+            clear(negated ..< index + 2)
             return nil
         }
         clear(index ..< index + 2)
         return (5 ... 10).contains(effort) ? Int(exactly: 10 - effort) : nil
     }
 
-    /// "RIR of 2" is "RIR 2".
-    private mutating func dropJoiningWord(after index: Int) {
+    /// "RIR of 2" and "RIR: 2" are "RIR 2".
+    private mutating func dropJoiningWord(after index: Int, allowPause: Bool) {
+        let joining = ["of", "is", "was", "at", "to", "about", "around", "okolo", "близько"]
         if
-            ["of", "is", "was", "at", "to", "about", "around", "okolo", "близько"].contains(word(index + 1)),
+            index + 1 < tokens.count,
+            joining.contains(word(index + 1)) || (allowPause && word(index + 1).isEmpty),
             number(index + 2) != nil
         {
             tokens.remove(at: index + 1)
@@ -112,9 +124,7 @@ struct SpokenSetReading {
 
     private mutating func takeReserve() -> Int? {
         guard let index = tokens.indices.first(where: { Self.reserve.contains(word($0)) }) else { return nil }
-        dropJoiningWord(after: index)
         let start = phraseStart(before: index)
-        let after = smallNumber(at: index + 1)
         // "1 or 2 in reserve" is neither.
         if
             ["or", "to", "lub", "albo", "do", "або", "чи", "до"].contains(word(start - 2)),
@@ -123,28 +133,30 @@ struct SpokenSetReading {
             clear(start - 3 ..< index + 1)
             return nil
         }
-        // The number before may be the reps of the set: "for 8 RIR 2" or "8 reps RIR 2".
-        let isReps = Self.beforeReps.contains(word(start - 2))
-            || (after != nil && start < index && word(index - 1) != "in")
-        let before = isReps ? nil : smallNumber(at: start - 1)
+        // The number before may be the reps of the set: "for 8 RIR 2".
+        let isBeforeReps = Self.beforeReps.contains(word(start - 2))
+        let before = isBeforeReps ? nil : smallNumber(at: start - 1)
+        dropJoiningWord(after: index, allowPause: before == nil)
+        let after = smallNumber(at: index + 1)
+        let afterEnd = index + (Self.isRepetitions(word(index + 2)) ? 3 : 2)
         switch (before, after) {
         case let (before?, nil):
-            clear(start - 1 ..< index + 1)
-            return before
+            let head = negationStart(before: start - 1)
+            clear((head ?? start - 1) ..< index + 1)
+            return head == nil ? before : nil
         case let (nil, after?):
-            clear((isReps ? index : start) ..< index + 2)
-            if Self.isRepetitions(word(index + 2)) {
-                clear(index + 2 ..< index + 3)
-            }
-            return after
+            let head = negationStart(before: start)
+            clear((head ?? start) ..< afterEnd)
+            return head == nil ? after : nil
         case let (before?, .some) where hasUnit(index + 1):
-            clear(start - 1 ..< index + 1)
-            return before
+            let head = negationStart(before: start - 1)
+            clear((head ?? start - 1) ..< index + 1)
+            return head == nil ? before : nil
         case (.some, .some):
             clear(start - 1 ..< index + 2)
             return nil
         case (nil, nil):
-            clear((isReps ? index : start) ..< index + 1)
+            clear((negationStart(before: start) ?? start) ..< index + 1)
             return nil
         }
     }
@@ -197,15 +209,29 @@ struct SpokenSetReading {
     }
 
     private func smallNumber(at index: Int) -> Int? {
-        number(index).flatMap { $0 <= 10 ? Int(exactly: $0) : nil }
+        number(index).flatMap { (0 ... 10).contains($0) ? Int(exactly: $0) : nil }
     }
 
-    /// Steps over "reps in" before "reserve".
+    /// Where a negation before `index` begins: "not a warm-up", "nie rozgrzewka", "not 2 in reserve".
+    private func negationStart(before index: Int) -> Int? {
+        var cursor = index - 1
+        while cursor >= 0 {
+            let current = word(cursor)
+            if Self.negations.contains(current) {
+                return cursor
+            }
+            guard !current.isEmpty, Self.negationBridges.contains(current) else { return nil }
+            cursor -= 1
+        }
+        return nil
+    }
+
+    /// Steps over "reps in" before "reserve", but leaves explicitly counted "8 reps" before "RIR" alone.
     private func phraseStart(before index: Int) -> Int {
         var start = index
         while
             ["in", "and", "the", "left", "w", "в", "у"].contains(word(start - 1))
-            || Self.isRepetitions(word(start - 1))
+            || (start < index && Self.isRepetitions(word(start - 1)))
         {
             start -= 1
         }

@@ -91,6 +91,24 @@ struct SpokenSetTests {
         Example("Bench £225 for 5 reps.", "Bench", 102.06, 5),
         Example("Bench £80 for 8.", "Bench", 36.29, 8),
         Example("bench 80 kg 8 reps RIR of 2", "bench", 80, 8, 2),
+        Example("bench 80 kg 8 reps RIR: 2", "bench", 80, 8, 2),
+        Example("bench 80 kg 8 reps RIR, 2", "bench", 80, 8, 2),
+        Example("bench 80 kg 8 reps RPE: 8", "bench", 80, 8, 2),
+        Example("bench 80 for 8, not a warm-up", "bench", 80, 8),
+        Example("wyciskanie 80 na 8, nie rozgrzewka", "wyciskanie", 80, 8),
+        Example("жим 80 по 8, не розминка", "жим", 80, 8),
+        Example("bench 80 for 8, not 2 in reserve", "bench", 80, 8),
+        Example("bench 80 for 8, not RIR 2", "bench", 80, 8),
+        Example("bench 80 for 8, not RPE 8", "bench", 80, 8),
+        Example("bench 80 kg not 2 RIR 8 reps", "bench", 80, 8),
+        Example("bench 80 kg 2 RIR, 8 reps", "bench", 80, 8, 2),
+        Example("wyciskanie 80 na 8, nie zapas 2", "wyciskanie", 80, 8),
+        Example("жим 80 по 8, не запас 2", "жим", 80, 8),
+        Example("bench 80 kg 8 reps RIR", "bench", 80, 8),
+        Example("bench 80 for 8, no reserve", "bench", 80, 8),
+        Example("wyciskanie 80 na 8, bez zapasu", "wyciskanie", 80, 8),
+        Example("жим 80 по 8, без запасу", "жим", 80, 8),
+        Example("bench 80 for 8 RIR 8", "bench", 80, 8, 8),
         Example("80 kg 8 reps reserve of 2", "", 80, 8, 2),
         Example("bench 80 kg for 8 RPE of 8", "bench", 80, 8, 2),
         Example("przysiad 80 razy 8", "przysiad", 80, 8),
@@ -221,7 +239,9 @@ struct SpokenSetTests {
     func notToFailure(text: String) {
         #expect(SpokenSet(text).rir == nil)
     }
+}
 
+extension SpokenSetTests {
     @Test("A name said for the opposite movement opens nothing", arguments: [
         ("Internal Rotation", "external rotation"), ("External Rotation", "internal rotation"),
         ("Cable Internal Rotation", "cable external rotation"), ("Hip Adductors", "hip abductors"),

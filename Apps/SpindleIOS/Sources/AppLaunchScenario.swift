@@ -48,6 +48,16 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         #endif
     }
 
+    /// Another time of day for the sky of a scenario, in minutes after midnight.
+    static let minute: Double? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard
+            current(arguments: arguments) != nil,
+            let flag = arguments.firstIndex(of: "--spindle-minute"), arguments.indices.contains(flag + 1)
+        else { return nil }
+        return Double(arguments[flag + 1])
+    }()
+
     var initialPath: [SpindleRoute] {
         switch self {
         case .todayEmpty, .todayPopulated, .todayOffline, .todayError: []

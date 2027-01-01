@@ -25,7 +25,7 @@ struct Chart3DSceneView: UIViewRepresentable {
         view.defaultCameraController.minimumVerticalAngle = 12
         view.antialiasingMode = .multisampling4X
         view.autoenablesDefaultLighting = false
-        view.backgroundColor = UIColor(SpindlePalette.surfaceSunken)
+        view.backgroundColor = .clear
 
         let tap = UITapGestureRecognizer(
             target: context.coordinator,

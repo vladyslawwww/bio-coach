@@ -35,6 +35,8 @@ public struct TodayGlance: Codable, Equatable, Sendable {
         /// `nil` until the pillar has any data.
         public let progress: Double?
         public let reading: String
+        /// What would move it on now. `nil` when nothing should, because it was skipped or already overshot.
+        public let next: NextAction?
 
         public var id: PillarKind {
             pillar
@@ -44,10 +46,16 @@ public struct TodayGlance: Codable, Equatable, Sendable {
             (progress ?? 0) >= 1
         }
 
-        public init(pillar: PillarKind, progress: Double?, reading: String) {
+        public init(pillar: PillarKind, progress: Double?, reading: String, next: NextAction? = nil) {
             self.pillar = pillar
             self.progress = progress
             self.reading = reading
+            self.next = next
+        }
+
+        /// Asks for nothing more today.
+        var settled: Self {
+            Self(pillar: pillar, progress: progress, reading: reading)
         }
     }
 
@@ -88,9 +96,23 @@ public struct TodayGlance: Codable, Equatable, Sendable {
     public let water: Water
     /// In order, the first at the start of the day.
     public let slotStarts: [SlotStart]
+    /// Last night in words, when it was well under the usual.
+    public let shortNight: String?
+    /// So widgets keep the same colours as the app.
+    public let look: SkyLook
+    /// So the Watch stands still when the app does.
+    public let isCalm: Bool
 
     public init(
-        dayID: String, isPaused: Bool, steps: [Step], goals: [Goal], water: Water, slotStarts: [SlotStart]
+        dayID: String,
+        isPaused: Bool,
+        steps: [Step],
+        goals: [Goal],
+        water: Water,
+        slotStarts: [SlotStart],
+        shortNight: String? = nil,
+        look: SkyLook = .day,
+        isCalm: Bool = false
     ) {
         self.dayID = dayID
         self.isPaused = isPaused
@@ -98,6 +120,9 @@ public struct TodayGlance: Codable, Equatable, Sendable {
         self.goals = goals
         self.water = water
         self.slotStarts = slotStarts
+        self.shortNight = shortNight
+        self.look = look
+        self.isCalm = isCalm
     }
 
     public var goalsMet: Int {
@@ -131,7 +156,7 @@ public struct TodayGlance: Codable, Equatable, Sendable {
             } else if steps.contains(where: { $0.id == id && $0.kind == .hydrationTarget }) {
                 addingBottle()
             } else {
-                replacing(steps: steps.filter { $0.id != id }, water: water)
+                finishing(id)
             }
         }
     }
@@ -141,18 +166,43 @@ public struct TodayGlance: Codable, Equatable, Sendable {
             loggedMillilitres: water.loggedMillilitres + water.routine.bottleAmountMillilitres,
             routine: water.routine
         )
-        let left = water.bottlesLeft > 0 ? steps : steps.filter { $0.kind != .hydrationTarget }
-        return replacing(steps: left, water: water)
+        guard water.bottlesLeft == 0 else { return replacing(steps: steps, goals: goals, water: water) }
+        return replacing(
+            steps: steps.filter { $0.kind != .hydrationTarget },
+            goals: goals.map { $0.next == .drink ? $0.settled : $0 },
+            water: water
+        )
     }
 
-    private func replacing(steps: [Step], water: Water) -> Self {
+    /// The goals wait for the iPhone, but the day must not ask again for what was just done.
+    private func finishing(_ id: String) -> Self {
+        let kind = steps.first { $0.id == id }?.kind
+        return replacing(
+            steps: steps.filter { $0.id != id },
+            goals: goals.map { goal in
+                let isSettled = switch kind {
+                case .eveningCloseout: true
+                case .workoutOrMVS: goal.next == .train
+                case .moodEnergyCheckIn: goal.next == .checkIn
+                default: false
+                }
+                return isSettled ? goal.settled : goal
+            },
+            water: water
+        )
+    }
+
+    private func replacing(steps: [Step], goals: [Goal], water: Water) -> Self {
         Self(
             dayID: dayID,
             isPaused: isPaused,
             steps: steps,
             goals: goals,
             water: water,
-            slotStarts: slotStarts
+            slotStarts: slotStarts,
+            shortNight: shortNight,
+            look: look,
+            isCalm: isCalm
         )
     }
 }

@@ -79,7 +79,7 @@ let strictConcurrencySettings: [SwiftSetting] = [
         ),
         .testTarget(
             name: "SpindleBrandTests",
-            dependencies: ["SpindleBrand"],
+            dependencies: ["SpindleBrand", "SpindleDomain"],
             path: "Apps/SpindleBrand/Tests",
             swiftSettings: strictConcurrencySettings
         ),

@@ -35,6 +35,7 @@ struct AnatomyCard: View {
             )
             .id(reset)
             .frame(height: 340)
+            .background(SpindlePalette.surfaceSunken)
             .accessibilityHidden(true)
             Text("Drag to rotate. Pinch to zoom. Tap a muscle to see its working sets.")
                 .font(.footnote).foregroundStyle(SpindlePalette.inkMuted)

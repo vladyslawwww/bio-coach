@@ -17,7 +17,6 @@ extension FitNotesAddExerciseSheet {
 
     private func musclePill(title: String, muscle: MuscleGroup?) -> some View {
         let active = selectedMuscle == muscle
-        let activeText: Color = colorScheme == .dark ? SpindlePalette.canvasPrimary : .white
         return Button {
             selectedMuscle = muscle
         } label: {
@@ -25,8 +24,8 @@ extension FitNotesAddExerciseSheet {
                 .font(.footnote.weight(.semibold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(active ? SpindlePalette.ink : SpindlePalette.surfaceCard, in: Capsule())
-                .foregroundStyle(active ? activeText : Color.primary)
+                .background(active ? SpindleTone.ink : SpindlePalette.surfaceCard, in: Capsule())
+                .foregroundStyle(active ? SpindlePalette.canvasPrimary : SpindleTone.ink)
         }
         .buttonStyle(.plain)
     }

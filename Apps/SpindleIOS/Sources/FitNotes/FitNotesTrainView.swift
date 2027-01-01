@@ -5,6 +5,7 @@ import SwiftUI
 struct FitNotesTrainView: View {
     @ObservedObject var trainingStore: TrainingSessionStore
     @ObservedObject var fitNotes: FitNotesWorkoutStore
+    let voice: VoiceInputStore
     let preferredMVSMinutes: Int
     let navigator: SpindleNavigator
     let onWorkoutSaved: () -> Void
@@ -15,6 +16,8 @@ struct FitNotesTrainView: View {
     @State var showSaveRoutineAlert = false
     @State var routineNameDraft = ""
     @State var activeExercise: FitNotesExerciseSelection?
+    @State var saidSet: SpokenSet?
+    @State var voiceNotice: String?
 
     var groups: [FitNotesExerciseGroup] {
         fitNotes.dayGroups(for: fitNotes.selectedDate, history: trainingStore.state.history)
@@ -34,6 +37,9 @@ struct FitNotesTrainView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Say a set", systemImage: "mic", action: sayASet)
+                        .disabled(voice.phase != .idle)
+                        .accessibilityIdentifier(AccessibilityID.trainVoiceButton)
                     Button("Add exercise", systemImage: "plus") { showAddExercise = true }
                         .accessibilityIdentifier(AccessibilityID.trainAddExerciseButton)
                     Menu("More", systemImage: "ellipsis") {
@@ -49,6 +55,14 @@ struct FitNotesTrainView: View {
                     .accessibilityIdentifier(AccessibilityID.trainMoreMenu)
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VoiceSetBar(
+                    voice: voice,
+                    prompt: "Say a set, such as “bench 80 for 8”.",
+                    notice: $voiceNotice
+                )
+            }
+            .modifier(VoiceLifecycle(voice: voice, isCovered: isCovered))
             .sheet(isPresented: $showDatePicker) { datePickerSheet }
             .onChange(of: activeExercise != nil) { _, isOpen in fitNotes.isLoggingExercise = isOpen }
             .onDisappear { fitNotes.isLoggingExercise = false }
@@ -61,6 +75,8 @@ struct FitNotesTrainView: View {
                 showSaveRoutineAlert: $showSaveRoutineAlert,
                 routineNameDraft: $routineNameDraft,
                 activeExercise: $activeExercise,
+                saidSet: $saidSet,
+                voice: voice,
                 onWorkoutSaved: onWorkoutSaved
             ))
     }

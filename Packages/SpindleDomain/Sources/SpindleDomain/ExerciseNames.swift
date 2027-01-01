@@ -26,11 +26,16 @@ enum ExerciseNames {
         names(of: exercise).contains(query)
     }
 
+    /// Whether the query covers every word of one of the exercise's names.
+    static func fullyNames(_ exercise: ExerciseDefinition, _ query: [String], loosely: Bool) -> Bool {
+        names(of: exercise).contains { fit(query, to: $0, loosely: loosely)?.unmatchedNameWords == 0 }
+    }
+
     private static func names(of exercise: ExerciseDefinition) -> [[String]] {
         wordsByID[exercise.id, default: [words(exercise.name)]]
     }
 
-    private static func fit(_ query: [String], to name: [String], loosely: Bool) -> Fit? {
+    static func fit(_ query: [String], to name: [String], loosely: Bool) -> Fit? {
         var remaining = name
         var total = 0
         for word in query {

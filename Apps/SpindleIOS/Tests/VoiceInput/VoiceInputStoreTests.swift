@@ -11,10 +11,20 @@ private final class FakeRecorder: VoiceRecording {
     private(set) var starts = 0
     private(set) var stops = 0
     private(set) var interrupt: @MainActor () -> Void = {}
+    /// Early readings that find no speech yet.
+    var silentSnapshots = 0
 
     func start(onInterruption: @escaping @MainActor () -> Void) async throws {
         starts += 1
         interrupt = onInterruption
+    }
+
+    func snapshot() throws -> VoiceClip {
+        if silentSnapshots > 0 {
+            silentSnapshots -= 1
+            throw VoiceInputError.noSpeech
+        }
+        return VoiceClip(samples: [0.25])
     }
 
     func stop() throws -> VoiceClip {
@@ -72,7 +82,8 @@ final class VoiceInputStoreTests {
             recognition: VoiceRecognition(
                 prepare: prepare,
                 transcribe: { _, request in "\(request.engine.rawValue) \(request.vocabulary.joined())" }
-            )
+            ),
+            liveInterval: .zero
         )
     }
 
@@ -97,6 +108,22 @@ final class VoiceInputStoreTests {
         await store.work?.value
         #expect(heard == ["apple RIR"])
         #expect(store.phase == .idle)
+    }
+
+    @Test("Text appears after a pause and is gone once it was delivered")
+    func liveText() async throws {
+        recorder.silentSnapshots = 2
+        let store = try store()
+        store.toggle(vocabulary: ["squat"]) { _ in }
+        await store.work?.value
+        while store.liveText.isEmpty {
+            await Task.yield()
+        }
+        #expect(store.liveText == "apple squat")
+        #expect(isRecording(store))
+        store.finish()
+        await store.work?.value
+        #expect(store.liveText.isEmpty)
     }
 
     @Test("Leaving while the microphone starts never opens it")

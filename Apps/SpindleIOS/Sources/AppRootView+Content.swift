@@ -84,6 +84,7 @@ extension AppRootView {
             FitNotesTrainView(
                 trainingStore: trainingStore,
                 fitNotes: fitNotes,
+                voice: voice,
                 preferredMVSMinutes: dailyRoutine.archive.config.preferredMVSMinutes,
                 navigator: navigator,
                 onWorkoutSaved: workoutSaved

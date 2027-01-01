@@ -35,10 +35,9 @@ extension ExerciseNames {
             "Close Grip Bench", "CGBP", "Wyciskanie wąskim chwytem", "Жим вузьким хватом",
         ],
         "seated_db_ohp": [
-            "OHP", "Overhead Press", "Shoulder Press", "DB Shoulder Press", "Military Press",
-            "Wyciskanie hantli nad głowę", "Wyciskanie żołnierskie", "Жим гантелей сидячи",
+            "OHP", "Overhead Press", "Shoulder Press", "DB Shoulder Press",
+            "Wyciskanie hantli nad głowę", "Жим гантелей сидячи",
             "Жим гантелей над головою",
-            "Армійський жим",
         ],
         "machine_shoulder_press": [
             "Shoulder Press Machine", "Wyciskanie na barki na maszynie", "Maszyna na barki",
@@ -144,7 +143,13 @@ extension ExerciseNames {
             "Присідання", "Присід",
         ],
         "hack_squat": ["Hack Squat", "Hack przysiad", "Hack maszyna", "Гак-присідання", "Гакк"],
-        "pendulum_squat": ["Pendulum", "Przysiad pendulum", "Маятник присідання"],
+        "pendulum_squat": [
+            "Pendulum",
+            "Przysiad pendulum",
+            "Przysiady wahadłowe",
+            "Маятник присідання",
+            "Маятникові присідання",
+        ],
         "leg_press": ["Leg Press", "Suwnica", "Wyciskanie na suwnicy", "Wypychanie nogami", "Жим ногами"],
         "leg_extension": [
             "Leg Extension", "Quad Extension", "Prostowanie nóg", "Wyprost nóg siedząc", "Розгинання ніг",
@@ -171,15 +176,14 @@ extension ExerciseNames {
         ],
         "lying_leg_curl": ["Lying Hamstring Curl", "Uginanie nóg leżąc", "Згинання ніг лежачи"],
         "hip_thrust": [
-            "Hip Thrust", "Glute Bridge", "Wypychanie bioder", "Unoszenie bioder ze sztangą",
-            "Сідничний міст",
-            "Ягодичний місток", "Хіп траст",
+            "Hip Thrust", "Wypychanie bioder", "Wypychanie bioder ze sztangą", "Хіп траст",
+            "Підйом таза зі штангою з опорою на лаву",
         ],
         "cable_glute_kickback": [
             "Glute Kickback", "Kickback", "Odwodzenie nogi w tył na wyciągu", "Відведення ноги назад",
         ],
         "standing_calf_raise": [
-            "Calf Raise", "Calves", "Wspięcia na palce", "Łydki stojąc", "Підйом на носки", "Литки стоячи",
+            "Calf Raise", "Wspięcia na palce", "Łydki stojąc", "Підйом на носки", "Литки стоячи",
         ],
         "leg_press_calf_raise": ["Calf Press", "Łydki na suwnicy", "Литки у жимі ногами"],
         "cable_crunch": [

@@ -6,33 +6,42 @@ import Foundation
 enum ExerciseNames {
     /// How well a query fits a name. Lower is better.
     struct Fit: Comparable {
-        let looseWords: Int
+        /// How far the typed words are from the name's own words.
+        let cost: Int
         let unmatchedNameWords: Int
 
         static func < (lhs: Self, rhs: Self) -> Bool {
-            (lhs.looseWords, lhs.unmatchedNameWords) < (rhs.looseWords, rhs.unmatchedNameWords)
+            (lhs.cost, lhs.unmatchedNameWords) < (rhs.cost, rhs.unmatchedNameWords)
         }
     }
 
     /// Best fit of a query to any name of an exercise, or nil when a word of the query fits none of them.
-    static func fit(_ query: [String], to exercise: ExerciseDefinition) -> Fit? {
-        wordsByID[exercise.id, default: [words(exercise.name)]].compactMap { fit(query, to: $0) }.min()
+    /// Typos and other word endings count only when `loosely` is set.
+    static func fit(_ query: [String], to exercise: ExerciseDefinition, loosely: Bool) -> Fit? {
+        names(of: exercise).compactMap { fit(query, to: $0, loosely: loosely) }.min()
     }
 
-    static func fit(_ query: [String], to name: [String]) -> Fit? {
+    /// Whether the query is one of the exercise's names in full.
+    static func isName(_ query: [String], of exercise: ExerciseDefinition) -> Bool {
+        names(of: exercise).contains(query)
+    }
+
+    private static func names(of exercise: ExerciseDefinition) -> [[String]] {
+        wordsByID[exercise.id, default: [words(exercise.name)]]
+    }
+
+    private static func fit(_ query: [String], to name: [String], loosely: Bool) -> Fit? {
         var remaining = name
-        var loose = 0
+        var total = 0
         for word in query {
-            if let exact = remaining.firstIndex(of: word) {
-                remaining.remove(at: exact)
-            } else if let near = remaining.firstIndex(where: { isSameWord(word, $0) }) {
-                remaining.remove(at: near)
-                loose += 1
-            } else {
-                return nil
+            let costs = remaining.indices.compactMap { index in
+                cost(of: word, for: remaining[index], loosely: loosely).map { (index: index, cost: $0) }
             }
+            guard let best = costs.min(by: { $0.cost < $1.cost }) else { return nil }
+            remaining.remove(at: best.index)
+            total += best.cost
         }
-        return query.isEmpty ? nil : Fit(looseWords: loose, unmatchedNameWords: remaining.count)
+        return query.isEmpty ? nil : Fit(cost: total, unmatchedNameWords: remaining.count)
     }
 
     /// Whether printed text contains every word of a label. Each word must match whole, apart from one
@@ -62,19 +71,34 @@ enum ExerciseNames {
         "і",
     ]
 
-    /// The start of a word while typing, another ending of it, or a small typo.
-    private static func isSameWord(_ typed: String, _ word: String) -> Bool {
+    /// 0 for the same word, 1 for its start while typing, more for a typo or another ending. Nil for another
+    /// word.
+    private static func cost(of typed: String, for word: String, loosely: Bool) -> Int? {
+        if typed == word {
+            return 0
+        }
         if typed.count >= 2, word.hasPrefix(typed) {
-            return true
+            return 1
         }
-        let shared = typed.commonPrefix(with: word).count
+        guard loosely, typed.count >= 3, abs(typed.count - word.count) <= 2 else { return nil }
         let longest = max(typed.count, word.count)
-        if shared >= 4, longest - shared <= 3 {
-            return true
+        let edits = editDistance(Array(typed), Array(word))
+        // One letter makes another word of a short one, so "hack" is not "back". A swap is still a typo.
+        let allowed = longest >= 8 ? 2 : longest >= 5 || typed.sorted() == word.sorted() ? 1 : 0
+        if edits <= allowed {
+            return edits * 2
         }
-        guard typed.count >= 4, abs(typed.count - word.count) <= 2 else { return false }
-        return editDistance(Array(typed), Array(word)) <= (longest >= 8 ? 2 : 1)
+        let stem = typed.commonPrefix(with: word)
+        let isSameStem = stem.count >= 4
+            && [typed, word].allSatisfy { endings.contains(String($0.dropFirst(stem.count))) }
+        return isSameStem ? 5 : nil
     }
+
+    /// Plurals and cases, as in przysiadu, przysiadów and присідань. Accents are already folded.
+    private static let endings: Set = [
+        "", "s", "es", "a", "e", "i", "o", "u", "y", "ow", "om", "em", "ie", "ia", "iu",
+        "а", "е", "и", "і", "о", "у", "ю", "я", "ь", "ів", "ам", "ом", "ою", "ею", "ах",
+    ]
 
     /// Insertions, deletions, replacements and swaps of neighbouring letters.
     private static func editDistance(_ left: [Character], _ right: [Character]) -> Int {

@@ -43,7 +43,7 @@ extension SpindleAppToolExecutor {
         guard !health.isFoodLogUnreadable else { throw FoodLogError.unavailable }
         let calendar = health.calendar
         let last = try ClewFood.time(
-            call.arguments["date"]?.stringValue, now: health.now(), calendar: calendar
+            call.arguments["date"], now: health.now(), calendar: calendar
         )
         let count = min(max(call.arguments["days"]?.intValue ?? 1, 1), 31)
         let days = (0 ..< count).compactMap { calendar.date(byAdding: .day, value: -$0, to: last) }

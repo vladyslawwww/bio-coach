@@ -188,6 +188,22 @@ struct HealthExportReconcilerTests {
         #expect(await writer.log.count == 4)
     }
 
+    @Test("An edit that drops the only allowed nutrient clears it and waits for the rest")
+    func editDropsOnlyAllowedNutrient() async {
+        let old = water(250)
+        let new = water(500, id: old.id)
+        writer.access.allow(["Energy", "Iron"], stated: ["Energy", "Iron"])
+        #expect(await sync([old]))
+        writer.access.allow(["Iron"], stated: ["Energy"])
+        #expect(await sync([new]))
+        #expect(await sync([new]))
+        #expect(await writer.log == ["write 250", "write 500"])
+        writer.access.allow(["Energy", "Iron"], stated: ["Energy"])
+        #expect(await sync([new]))
+        #expect(await sync([new]))
+        #expect(await writer.log == ["write 250", "write 500", "write 500"])
+    }
+
     @Test("Turning export off stops writes and deletions")
     func disabled() async {
         #expect(await sync([water(250)]))

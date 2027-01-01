@@ -115,9 +115,11 @@
             record: HealthWriteRecord,
             store: HKHealthStore
         ) async throws -> Set<String> {
-            let allowed = store.allowedNutrientTypes
+            // Removing first means a crash here leaves a gap that the next run fills, never a duplicate.
+            let settled = try await deleteFood(record, store: store)
+            let writable = store.allowedNutrientTypes
             let samples = Set(HealthFood.quantities.compactMap { quantity -> HKSample? in
-                guard allowed.contains(quantity.type), let amount = quantity.amount(food.facts) else {
+                guard writable.contains(quantity.type), let amount = quantity.amount(food.facts) else {
                     return nil
                 }
                 return HKQuantitySample(
@@ -128,9 +130,7 @@
                     metadata: [Self.foodKey: record.syncID]
                 )
             })
-            guard !samples.isEmpty else { throw HealthSyncError.authorizationDenied }
-            // Removing first means a crash here leaves a gap that the next run fills, never a duplicate.
-            let settled = try await deleteFood(record, store: store)
+            guard !samples.isEmpty else { return settled }
             try await store.save(HKCorrelation(
                 type: HKCorrelationType(.food),
                 start: record.start,
@@ -142,7 +142,8 @@
                     HKMetadataKeyWasUserEntered: true,
                 ]
             ))
-            return settled.intersection(allowed.map(\.nutrientName))
+            let written = Set(writable.intersection(store.allowedNutrientTypes).map(\.nutrientName))
+            return settled.intersection(written)
         }
 
         internal func deleteFood(
@@ -156,12 +157,11 @@
                 syncID: record.syncID,
                 store: store
             )
-            // A nutrient the user stopped allowing just now was left out of the search without an error.
-            let settled = allowed.intersection(store.allowedNutrientTypes)
             if !copies.isEmpty {
                 try await store.delete(copies)
             }
-            return Set(settled.map(\.nutrientName))
+            // A nutrient the user stopped allowing just now was left out of the search without an error.
+            return Set(allowed.intersection(store.allowedNutrientTypes).map(\.nutrientName))
         }
     }
 

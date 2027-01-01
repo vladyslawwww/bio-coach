@@ -91,6 +91,14 @@ public actor WatchInbox {
         guard !isRetrying else { return }
         isRetrying = true
         defer { isRetrying = false }
+        // Another tap can arrive while the last ones are being shown.
+        while await performEach() {
+            await onPerformed()
+        }
+    }
+
+    /// - Returns: Whether anything was saved.
+    private func performEach() async -> Bool {
         var didPerform = false
         while let action = content?.actions.first {
             do {
@@ -99,9 +107,7 @@ public actor WatchInbox {
             update { $0.actions.removeAll { $0.id == action.id } }
             didPerform = true
         }
-        if didPerform {
-            await onPerformed()
-        }
+        return didPerform
     }
 
     private func update(_ change: (inout Content) -> Void) {

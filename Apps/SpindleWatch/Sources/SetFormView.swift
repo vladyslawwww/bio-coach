@@ -15,12 +15,12 @@ struct SetFormView: View {
             .pickerStyle(.navigationLink)
             .accessibilityIdentifier("spindle.watch.exercise")
 
-            Stepper(
-                value: Binding(get: { model.form.loadKg }, set: { model.form.setLoad($0) }),
-                in: 0 ... WatchSetFormState.maxLoadKg,
-                step: WatchSetFormState.loadStepKg
-            ) {
+            Stepper {
                 StepperValue(value: formatLoad(model.form.loadKg), unit: "kg")
+            } onIncrement: {
+                model.form.stepLoad(up: true)
+            } onDecrement: {
+                model.form.stepLoad(up: false)
             }
             .accessibilityIdentifier("spindle.watch.load")
 

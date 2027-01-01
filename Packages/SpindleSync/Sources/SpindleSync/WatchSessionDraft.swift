@@ -216,9 +216,10 @@ public struct WatchSetFormState: Equatable, Sendable {
         )
     }
 
-    /// Snaps to the next plate step. A weight logged on the iPhone stays exact until it is changed here.
-    public mutating func setLoad(_ value: Double) {
-        loadKg = Self.inRange((value / Self.loadStepKg).rounded() * Self.loadStepKg)
+    /// Goes to the next plate step. A weight logged on the iPhone stays exact until it is changed here.
+    public mutating func stepLoad(up: Bool) {
+        let steps = loadKg / Self.loadStepKg
+        loadKg = Self.inRange((up ? steps.rounded(.down) + 1 : steps.rounded(.up) - 1) * Self.loadStepKg)
     }
 
     public mutating func setReps(_ value: Int) {

@@ -44,6 +44,8 @@ final class WatchRest {
         do {
             try await Task.sleep(for: .seconds(timer.remaining(at: .now)))
         } catch { return }
+        // It may end just before a newer rest replaces it.
+        guard !Task.isCancelled else { return }
         let isOpen = WKApplication.shared().applicationState == .active
         if isOpen, Date.now.timeIntervalSince(timer.deadline) < Self.onTime {
             WKInterfaceDevice.current().play(.notification)

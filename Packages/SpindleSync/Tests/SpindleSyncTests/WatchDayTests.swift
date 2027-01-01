@@ -117,6 +117,15 @@ private actor Box {
         self.inbox = inbox
     }
 
+    func deliver(_ tap: WatchAction) async {
+        do {
+            try await inbox?.receive(tap)
+            await inbox?.performHeld()
+        } catch {
+            Issue.record(error)
+        }
+    }
+
     func confirmed() async -> [UUID] {
         do {
             return try await inbox?.confirmed() ?? []
@@ -165,6 +174,21 @@ struct WatchInboxTests {
             seen.append(confirmed)
         }
         #expect(seen == [taps.map(\.id)])
+    }
+
+    @Test("A tap that arrives while the last one is being shown is saved and shown too")
+    func arrivesWhileShowing() async throws {
+        let phone = LockedPhone()
+        let box = Box()
+        let taps = [0.0, 1].map { WatchAction(action: .logBottle, date: t0 + $0) }
+        let inbox = inbox(phone) {
+            guard await phone.saved == [taps[0]] else { return }
+            await box.deliver(taps[1])
+        }
+        await box.set(inbox)
+        try await inbox.receive(taps[0])
+        await inbox.performHeld()
+        #expect(await phone.saved == taps)
     }
 
     @Test("The same tap delivered twice counts once, also after a relaunch")

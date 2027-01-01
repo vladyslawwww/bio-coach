@@ -12,7 +12,7 @@ struct WatchRootView: View {
     @Bindable var store: WatchDayStore
     @State private var page = Page.next
     @State private var showsTraining = false
-    @State private var wasOpenedByLink = false
+    @State private var openedLink: SpindleLink?
 
     var body: some View {
         NavigationStack {
@@ -29,7 +29,7 @@ struct WatchRootView: View {
         .task {
             await model.start()
             // A tap on the watch face asked for its own page.
-            if !wasOpenedByLink {
+            if openedLink == nil || openedLink == .training {
                 showsTraining = model.draft != nil
             }
         }
@@ -87,7 +87,7 @@ struct WatchRootView: View {
     }
 
     private func open(_ link: SpindleLink) {
-        wasOpenedByLink = true
+        openedLink = link
         showsTraining = link == .training && model.draft != nil
         page = switch link {
         case .training: .training

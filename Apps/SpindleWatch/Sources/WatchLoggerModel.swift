@@ -102,6 +102,8 @@ final class WatchLoggerModel {
             self.rest.skip()
             self.hasFinished = true
         }
+        // Sending would clear the error that says why it is not finished.
+        guard draft == nil else { return }
         await retrySync()
     }
 

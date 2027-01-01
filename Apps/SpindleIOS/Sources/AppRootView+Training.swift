@@ -29,7 +29,6 @@ extension AppRootView {
         coachStore.onTrainingStyleChanged = { [fitNotes] updated in
             fitNotes.applyTrainingStyle(updated)
         }
-        let savedTaps = await WatchLink.shared.savedTaps()
         await goals.refresh()
         await fitNotes.loadRoutines()
         do {
@@ -43,9 +42,8 @@ extension AppRootView {
         await measurements.refresh()
         await dailyRoutine.refresh()
         hasLoadedRoutine = true
-        savedWatchTaps = savedTaps
-        routineIsCurrent = true
-        publishGlance()
+        // Loading takes a while. Something may have been finished outside the app since.
+        await refreshRoutine()
     }
 
     /// Picks up what was finished outside the app before anything is synced back.

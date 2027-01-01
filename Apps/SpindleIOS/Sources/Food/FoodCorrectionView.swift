@@ -38,7 +38,8 @@ struct FoodCorrectionView: View {
             }
             Section {
                 DatePicker("Eaten", selection: $time, in: ...max(latest, entry.loggedAt))
-                Button("Delete", role: .destructive, action: remove)
+                Button("Delete", role: .destructive, action: delete)
+                    .disabled(isSaving)
                     .accessibilityIdentifier(AccessibilityID.foodDelete)
             }
         }
@@ -70,6 +71,12 @@ struct FoodCorrectionView: View {
         } catch {
             return nil
         }
+    }
+
+    private func delete() {
+        guard !isSaving else { return }
+        isSaving = true
+        remove()
     }
 
     private func submit() {

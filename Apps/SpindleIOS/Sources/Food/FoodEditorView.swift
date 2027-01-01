@@ -72,9 +72,10 @@ struct FoodEditorView: View {
                     )
                 }
             }
-            if let remove {
+            if remove != nil {
                 Section {
-                    Button("Delete food", role: .destructive, action: remove)
+                    Button("Delete food", role: .destructive, action: delete)
+                        .disabled(isSaving)
                         .accessibilityIdentifier(AccessibilityID.foodDeleteFood)
                 }
             }
@@ -113,6 +114,12 @@ struct FoodEditorView: View {
         } else {
             submit()
         }
+    }
+
+    private func delete() {
+        guard !isSaving, let remove else { return }
+        isSaving = true
+        remove()
     }
 
     private func submit() {

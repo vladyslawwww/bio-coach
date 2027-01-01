@@ -55,7 +55,7 @@ public extension FoodRepository {
             }
             let used = Set(days.flatMap(\.added).map(\.foodID))
             addedFoods = try foods.filter { try used.contains($0.id) && entity($0.id) == nil }
-            try addedFoods.forEach(store)
+            try addedFoods.forEach(saveMovingBarcodes)
         }
         return FoodImportReceipt(days: days, addedFoods: addedFoods, skippedDays: skippedDays)
     }

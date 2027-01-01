@@ -75,7 +75,7 @@ struct CoachChatView: View {
             }
         }
         .fullScreenCover(isPresented: $showCamera) {
-            CoachCameraCapture { data in
+            CameraCapture { data in
                 showCamera = false
                 if
                     let data, stagedAttachments.count < Self.maxAttachments,

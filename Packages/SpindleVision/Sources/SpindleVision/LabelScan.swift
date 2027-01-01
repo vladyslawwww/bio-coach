@@ -1,0 +1,122 @@
+public import CoreGraphics
+
+/// Text read from a photo, in reading order.
+public struct LabelScan: Equatable, Sendable {
+    /// One printed line, joined from the pieces the recogniser found side by side.
+    public struct Row: Equatable, Sendable {
+        public let text: String
+        /// Lowest confidence of its pieces, from 0 to 1.
+        public let confidence: Double
+        /// Text height in pixels. Product names are usually the tallest text.
+        public let height: Double
+
+        public init(text: String, confidence: Double = 1, height: Double = 1) {
+            self.text = text
+            self.confidence = confidence
+            self.height = height
+        }
+    }
+
+    public let rows: [Row]
+
+    public init(rows: [Row]) {
+        self.rows = rows
+    }
+
+    /// Joins recognised pieces into printed lines. Each piece's own slope is followed to its neighbour,
+    /// because text
+    /// on a tub or bottle curves and no single rotation straightens it.
+    public init(pieces: [RecognizedPiece]) {
+        let ordered = pieces.filter { $0.width > 0 && $0.height > 0 }
+        let tilt = Self.median(ordered.map(\.angle))
+        let placed = ordered.map { Placed(piece: $0, tilt: tilt) }.sorted { $0.start.x < $1.start.x }
+        var lines: [[Placed]] = []
+        for piece in placed {
+            let candidates = lines.indices.compactMap { index -> (index: Int, gap: Double)? in
+                guard let last = lines[index].last, let gap = last.verticalGap(to: piece) else { return nil }
+                return (index, gap)
+            }
+            if let best = candidates.min(by: { $0.gap < $1.gap }) {
+                lines[best.index].append(piece)
+            } else {
+                lines.append([piece])
+            }
+        }
+        rows = lines.sorted { Self.top(of: $0) < Self.top(of: $1) }.map { line in
+            Row(
+                text: line.map(\.piece.text).joined(separator: " "),
+                confidence: line.map(\.piece.confidence).min() ?? 0,
+                height: line.map(\.piece.height).max() ?? 0
+            )
+        }
+    }
+
+    private static func top(of line: [Placed]) -> Double {
+        median(line.map { ($0.start.y + $0.end.y) / 2 })
+    }
+
+    private static func median(_ values: [Double]) -> Double {
+        values.isEmpty ? 0 : values.sorted()[values.count / 2]
+    }
+}
+
+/// A run of text the recogniser found, with the ends of its middle line in pixels from the top left.
+public struct RecognizedPiece: Equatable, Sendable {
+    public let text: String
+    public let confidence: Double
+    public let start: CGPoint
+    public let end: CGPoint
+    public let height: Double
+
+    public init(text: String, confidence: Double, start: CGPoint, end: CGPoint, height: Double) {
+        self.text = text
+        self.confidence = confidence
+        self.start = start
+        self.end = end
+        self.height = height
+    }
+
+    var width: Double {
+        hypot(end.x - start.x, end.y - start.y)
+    }
+
+    var angle: Double {
+        atan2(end.y - start.y, end.x - start.x)
+    }
+}
+
+/// A piece after the photo's overall tilt is removed.
+private struct Placed {
+    let piece: RecognizedPiece
+    let start: CGPoint
+    let end: CGPoint
+
+    init(piece: RecognizedPiece, tilt: Double) {
+        self.piece = piece
+        start = Self.rotate(piece.start, by: -tilt)
+        end = Self.rotate(piece.end, by: -tilt)
+    }
+
+    private var slope: Double {
+        end.x == start.x ? 0 : (end.y - start.y) / (end.x - start.x)
+    }
+
+    /// How far apart two lines are where they would meet, or nil when they are not on one printed line.
+    func verticalGap(to next: Self) -> Double? {
+        let smaller = min(piece.height, next.piece.height)
+        // Overlapping pieces are stacked lines, not neighbours.
+        guard next.start.x > end.x - smaller else { return nil }
+        let middle = (end.x + next.start.x) / 2
+        let mine = end.y + slope * (middle - end.x)
+        let other = next.start.y + next.slope * (middle - next.start.x)
+        let gap = abs(mine - other)
+        return gap < smaller * 0.5 ? gap : nil
+    }
+
+    private static func rotate(_ point: CGPoint, by angle: Double) -> CGPoint {
+        CGPoint(
+            x: point.x * cos(angle) - point.y * sin(angle),
+            y: point.x * sin(angle) + point.y * cos(angle)
+        )
+    }
+}

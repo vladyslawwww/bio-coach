@@ -8,11 +8,14 @@ extension StrandSource {
         switch pillar {
         case .food:
             "Protein, calories and water are near your targets. Only what you log counts"
-        case .movement: "\(thresholds.dailyStepGoal.formatted()) steps"
+        case .movement:
+            "\(thresholds.dailyStepGoal.formatted()) steps, "
+                + "or \(PillarGoalThresholds.dailyCardioMinutes) minutes of cardio"
         case .strength:
             "A session of \(PillarGoalThresholds.minimumStrengthWorkingSets) sets or more, a day after one, "
                 + "or \(thresholds.weeklyWorkoutTarget) sessions this week"
-        case .mind: "You check in. How you feel never lowers it"
+        case .mind: "You check in, or already did \(thresholds.weeklyCheckInTarget) times this week. "
+            + "How you feel never lowers it"
         case .sleep:
             "\(thresholds.sleepHoursGoal.formatted()) h, and bed within an hour of your usual"
         }

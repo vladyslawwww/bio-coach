@@ -1,5 +1,5 @@
 import Foundation
-import SpindleDomain
+public import SpindleDomain
 
 /// One tracked number in words: today's value, what is usual, and the change.
 public struct DailyNumber: Identifiable, Equatable, Sendable {
@@ -22,7 +22,7 @@ public struct DailyNumber: Identifiable, Equatable, Sendable {
 public struct DailyNumbers: Equatable, Sendable {
     public let all: [DailyNumber]
 
-    public init(input: HistoricalAnalytics3DEngine.Input) {
+    public init(input: HistoricalAnalytics3DEngine.Input, goals: PillarGoalThresholds) {
         let todayID = DailyHealthSnapshot.dayIdentifier(for: input.referenceDate, calendar: input.calendar)
         let today = input.healthSnapshots.first { $0.id == todayID }
         let end = input.calendar.startOfDay(for: input.referenceDate)
@@ -30,7 +30,10 @@ public struct DailyNumbers: Equatable, Sendable {
         let week = input.healthSnapshots.filter {
             (start ... end).contains(input.calendar.startOfDay(for: $0.day))
         }
-        all = Self.recovery(today: today, week: week) + Self.lifestyle(today: today, input: input)
+        all = Self.recovery(today: today, week: week, goals: goals) + Self.lifestyle(
+            today: today,
+            input: input
+        )
     }
 
     public subscript(id: String) -> DailyNumber? {

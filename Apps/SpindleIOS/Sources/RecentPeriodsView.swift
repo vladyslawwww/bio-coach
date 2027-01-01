@@ -4,7 +4,7 @@ import SwiftUI
 /// The last seven days or weeks as a plain count. It never shows a run that can break.
 struct RecentPeriodsView: View {
     let track: ProgressMilestones.Track
-    let workoutDaysPerWeek: Int?
+    let workoutDaysPerWeek: Int
 
     private var unit: String {
         track.weekly ? "week" : "day"

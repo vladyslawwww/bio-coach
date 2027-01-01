@@ -11,7 +11,7 @@ public struct AnatomySnapshot: Equatable, Sendable {
         return 1 + value / 250
     }
 
-    public init(measurements: MeasurementCheckInSnapshot, goals: ProgressGoals, through date: Date) {
+    public init(measurements: MeasurementCheckInSnapshot, goal: BodyGoal?, through date: Date) {
         readings = BodyMeasurementKind.allCases.compactMap { kind in
             measurements.selectedTrend(for: kind)
                 .filter { $0.recordedAt <= date && kind.accepts($0.value) }
@@ -19,9 +19,9 @@ public struct AnatomySnapshot: Equatable, Sendable {
         }
         if
             let weight = readings.first(where: { $0.kind == .weight })?.value,
-            let change = goals.weightChangeKgPerWeek, goals.isValid, weight + change > 0
+            let goal, goal.measure == .weight, weight + goal.changePerWeek > 0
         {
-            weeklyGoalKg = weight + change
+            weeklyGoalKg = weight + goal.changePerWeek
         } else {
             weeklyGoalKg = nil
         }

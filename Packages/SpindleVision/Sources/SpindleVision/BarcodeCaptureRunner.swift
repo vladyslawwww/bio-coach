@@ -3,15 +3,21 @@
 
     /// Owns the capture session and its queue, because starting the camera blocks for up to a second.
     final class BarcodeCaptureRunner:
-        // SAFETY: Configured on the main actor before start, then used only on `queue`.
+        // SAFETY: The session and the device are used only on `queue`. The preview layer may hold the session.
         @unchecked Sendable
     {
         let session = AVCaptureSession()
         private let queue = DispatchQueue(label: "io.github.vladyslawwww.spindle.barcode")
         private var device: AVCaptureDevice?
 
-        @MainActor
-        func configure(reader: BarcodeMetadataReader) -> AVCaptureDevice? {
+        /// Adds the camera the first time. Nil when there is none.
+        func configure(reader: BarcodeMetadataReader) async -> AVCaptureDevice? {
+            await withCheckedContinuation { done in
+                queue.async { [self] in done.resume(returning: configured(reader: reader)) }
+            }
+        }
+
+        private func configured(reader: BarcodeMetadataReader) -> AVCaptureDevice? {
             if let device {
                 return device
             }
@@ -36,22 +42,24 @@
             return camera
         }
 
-        func start(whenDone: @escaping @MainActor @Sendable (_ isRunning: Bool) -> Void) {
+        func start(whenDone: @escaping @MainActor @Sendable (BarcodeCaptureState) -> Void) {
             queue.async { [self] in
                 if !session.isRunning {
                     session.startRunning()
                 }
-                // An interrupted session starts by itself later and reports that separately.
-                let isRunning = session.isRunning || session.isInterrupted
-                Task { @MainActor in whenDone(isRunning) }
+                let state: BarcodeCaptureState = if session.isInterrupted {
+                    .interrupted
+                } else {
+                    session.isRunning ? .running : .unavailable
+                }
+                Task { @MainActor in whenDone(state) }
             }
         }
 
         func stop() {
             queue.async { [self] in
-                if session.isRunning {
-                    session.stopRunning()
-                }
+                // Also when it is not running: an interrupted start would otherwise resume later.
+                session.stopRunning()
             }
         }
 

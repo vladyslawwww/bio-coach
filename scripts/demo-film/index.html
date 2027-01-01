@@ -15,7 +15,7 @@
       #g-weld { background: #f2b632; } #g-indigo { background: #141b3c; }
       .cam { position: absolute; inset: 0; transform-origin: 0 0; }
       .phone { position: absolute; top: -60px; width: 600px; height: 1304px; border-radius: 86px; overflow: hidden; box-shadow: 0 0 0 9px #0a0f26, 0 26px 60px rgba(20, 27, 60, 0.28); }
-      #day-phone { left: 1110px; } #coach-phone, #pillar-phone { left: 200px; }
+      #day-phone { left: 1110px; } #clew-phone, #pillar-phone { left: 200px; }
       .phone video { position: absolute; left: 0; top: 0; width: 600px; height: 1304px; object-fit: cover; }
       .tap { position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; background: rgba(140, 150, 190, 0.6); border: 3px solid #ffffff; opacity: 0; }
       #threads { position: absolute; inset: 0; width: 1920px; height: 1080px; }
@@ -55,9 +55,9 @@
           <i class="tap" id="t-s3" style="left: 300px; top: 810px"></i>
         </div>
       </div>
-      <div id="coach-cam" class="cam" data-layout-allow-overflow>
-        <div id="coach-phone" class="phone">
-          <video id="v-coach" class="clip" src="assets/coach.mp4" data-start="18.2" data-duration="4.0" data-track-index="1" muted playsinline></video>
+      <div id="clew-cam" class="cam" data-layout-allow-overflow>
+        <div id="clew-phone" class="phone">
+          <video id="v-clew" class="clip" src="assets/clew.mp4" data-start="18.2" data-duration="4.0" data-track-index="1" muted playsinline></video>
         </div>
       </div>
       <div id="pillar-cam" class="cam" data-layout-allow-overflow>
@@ -83,7 +83,7 @@
       <div id="h-set" class="title" style="left: 130px; top: 400px"><span>Log a set</span></div>
       <div id="h-counts" class="title" style="left: 130px; top: 400px"><span>Strength,</span><span>done</span></div>
       <div id="h-ask" class="title" style="left: 1110px; top: 370px"><span>Ask how</span><span>it is going</span></div>
-      <div id="n-ask" class="note" style="left: 1116px; top: 660px">Coach uses your own AI key.<br />Logging works without it.</div>
+      <div id="n-ask" class="note" style="left: 1116px; top: 660px">Clew uses your own AI key.<br />Logging works without it.</div>
       <div id="h-know" class="title" style="left: 1110px; top: 400px"><span>See how</span><span>it knows</span></div>
       <div id="h-watch" class="title" style="left: 130px; top: 400px"><span>Or use</span><span>your Watch</span></div>
 
@@ -171,16 +171,16 @@
       cam("#day-cam", 16.2, 0.5, 1.45, 1410, 686, 1400, 540);
       show("#h-counts", 16.5, 18.2);
 
-      // 4. The quiet part: Coach, the evidence, the Watch
+      // 4. The quiet part: Clew, the evidence, the Watch
       tl.fromTo("#g-cloth2", { clipPath: "inset(0px 1920px 0px 0px)" }, { clipPath: "inset(0px 0px 0px 0px)", duration: 0.4, ease: "power3.inOut" }, 18.24);
       tl.to("#day-cam", { x: "+=1300", duration: 0.4, ease: "power3.in" }, 18.14);
       tl.set("#day-phone", { opacity: 0 }, 18.56);
-      tl.set("#coach-cam", { scale: 1.35, x: 620 - 1.35 * 500 - 1200, y: 540 - 1.35 * 330 }, 0);
-      tl.to("#coach-cam", { x: 620 - 1.35 * 500, duration: 0.5, ease: "power4.out" }, 18.36);
-      cam("#coach-cam", 20.1, 0.7, 1.35, 500, 690, 620, 560);
+      tl.set("#clew-cam", { scale: 1.35, x: 620 - 1.35 * 500 - 1200, y: 540 - 1.35 * 330 }, 0);
+      tl.to("#clew-cam", { x: 620 - 1.35 * 500, duration: 0.5, ease: "power4.out" }, 18.36);
+      cam("#clew-cam", 20.1, 0.7, 1.35, 500, 690, 620, 560);
       show("#h-ask", 18.75, 21.95);
       show("#n-ask", 19.4, 21.95);
-      tl.set("#coach-phone", { opacity: 0 }, 22.154);
+      tl.set("#clew-phone", { opacity: 0 }, 22.154);
       tl.set("#pillar-phone", { opacity: 0 }, 0);
       tl.set("#pillar-phone", { opacity: 1 }, 22.154);
       tl.set("#pillar-cam", { scale: 1.35, x: 620 - 1.35 * 500, y: 540 - 1.35 * 420 }, 0);

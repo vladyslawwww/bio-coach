@@ -2,7 +2,7 @@ import SpindleDomain
 import SwiftUI
 
 enum FitNotesGymAction {
-    case askCoach, edit, makeCurrent, remove
+    case askClew, edit, makeCurrent, remove
     case removeMachine(GymMachineProfile)
 }
 
@@ -39,7 +39,7 @@ struct FitNotesGymSection: View {
                 editMachine(FitNotesMachineEdit(newMachineAt: gym))
             }
             .accessibilityIdentifier("gym.machine.add")
-            Button("Add machines with Coach", systemImage: "camera") { perform(.askCoach) }
+            Button("Add machines with Clew", systemImage: "camera") { perform(.askClew) }
             Button("Edit gym") { perform(.edit) }
             Button("Remove gym", role: .destructive) { perform(.remove) }
         }

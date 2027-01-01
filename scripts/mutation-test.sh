@@ -26,7 +26,7 @@ if [[ ${#target_files[@]} -eq 0 ]]; then
     # Byte order, because the sample depends on file order and locales differ between a Mac and CI.
     while IFS= read -r f; do
         target_files+=("$f")
-    done < <(find Packages/SpindleDomain/Sources Packages/SpindleAnalytics/Sources Packages/SpindleSync/Sources Packages/SpindleCoach/Sources -name '*.swift' -type f | LC_ALL=C sort)
+    done < <(find Packages/SpindleDomain/Sources Packages/SpindleAnalytics/Sources Packages/SpindleSync/Sources Packages/SpindleClew/Sources -name '*.swift' -type f | LC_ALL=C sort)
 fi
 
 python3 - "$REPO_ROOT" "$min_score" "$max_mutants" "${target_files[@]}" <<'PY'

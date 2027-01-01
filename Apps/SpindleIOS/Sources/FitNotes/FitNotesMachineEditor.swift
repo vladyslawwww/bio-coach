@@ -24,7 +24,7 @@ extension FitNotesMachineEdit {
     }
 }
 
-/// Adds or edits one machine by hand, without a Coach key or connection.
+/// Adds or edits one machine by hand, without a Clew key or connection.
 struct FitNotesMachineEditor: View {
     private struct OtherExercise: Identifiable {
         let id = UUID()

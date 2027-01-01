@@ -26,7 +26,7 @@ enum RoutineLockScreen {
         } catch { return }
     }
 
-    /// Follows the day, whichever screen, widget or Coach tool changed it.
+    /// Follows the day, whichever screen, widget or Clew tool changed it.
     static func update(from glance: TodayGlance) async {
         for activity in Activity<RoutineActivity>.activities {
             let steps = glance.steps.filter { $0.slot == activity.attributes.slot }

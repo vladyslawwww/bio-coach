@@ -27,7 +27,7 @@ public struct AppBackupStore: Sendable {
     private static let dataFolder = "Spindle"
     private static let database = "default.store"
     private static let pendingFile = "pending-restore.spindlebackup"
-    private static let settingPrefixes = ["spindle.", "coach.", "analytics.", "health.", "voice."]
+    private static let settingPrefixes = ["spindle.", "clew.", "analytics.", "health.", "voice."]
 
     private let root: URL
     private let settingsDomain: String

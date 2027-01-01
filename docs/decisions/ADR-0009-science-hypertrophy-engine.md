@@ -19,11 +19,11 @@ Per `SCOPE.md`, Spindle must remain 100% local-first, offline-capable, open-sour
    - Implement `PlateCalculator` for per-side barbell plate breakdown and warm-up ramp generation.
    - Extend `ExerciseSetLog` with defaults (`technique: SetTechnique = .straight`, `muscleGroup: MuscleGroup? = nil`).
 2. **Fractional volume analytics (`SpindleAnalytics`):**
-   - Add `HypertrophyVolumeEngine` computing weekly direct (`1.0`) + indirect (`0.5`) hard sets per muscle group and classifying landmark zones (`belowMaintenance`, `maintenance`, `productive`, `nearLimit`, `overLimit`). Coach reports them in `analyze_training_progress`.
+   - Add `HypertrophyVolumeEngine` computing weekly direct (`1.0`) + indirect (`0.5`) hard sets per muscle group and classifying landmark zones (`belowMaintenance`, `maintenance`, `productive`, `nearLimit`, `overLimit`). Clew reports them in `analyze_training_progress`.
 3. **Local-first persistence (`SpindlePersistence`):**
    - Persist active mesocycles via `MesocycleRepositoryProtocol` (`InMemoryMesocycleRepository` and `FileMesocycleRepository` under `Application Support/Spindle/mesocycle.json`).
-4. **Coach runs the block (`SpindleIOS`, see [ADR-0012](ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)):**
-   - Coach starts, advances, swaps and clears training blocks through `update_mesocycle`, and suggests the next load, reps and sets in `get_exercise_progress`.
+4. **Clew runs the block (`SpindleIOS`, see [ADR-0012](ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)):**
+   - Clew starts, advances, swaps and clears training blocks through `update_mesocycle`, and suggests the next load, reps and sets in `get_exercise_progress`.
    - The app keeps the searchable exercise picker and the plate calculator, which are faster than a prompt.
 
 ## Consequences

@@ -6,6 +6,15 @@ struct SupplementSubstance: Equatable, Sendable {
     /// Serving weight is the dose, as with creatine powder. For a capsule it is mostly filler.
     let isDosedByWeight: Bool
 
+    /// Minerals are sold as salts, and a salt weighs several times more than the mineral in it.
+    var isMineral: Bool {
+        Self.minerals.contains(name)
+    }
+
+    private static let minerals: Set = [
+        "Magnesium", "Zinc", "Iron", "Calcium", "Potassium", "Iodine", "Selenium", "Copper",
+    ]
+
     struct Mention {
         let substance: SupplementSubstance
         let range: Range<String.Index>
@@ -29,16 +38,19 @@ struct SupplementSubstance: Equatable, Sendable {
 
     /// Any lettered vitamin, or its short code alone, such as "witamina D3", "вітамін С" or "B12".
     private static func vitamins(in text: String) -> [Mention] {
-        let word = #"(?<!\p{L})(?:(?:vitamin|witamin|вітамін|вітамин|витамин)\p{L}*\.?\s?"#
+        let word = #"(?:(?<!\p{L})(?:vitamin|witamin|вітамін|вітамин|витамин)\p{L}*\.?\s?"#
         // B always has a number. Alone, "в" is the Ukrainian word for "in".
-        let letter = #"(?:([bв])[- ]?(\d{1,2})|([acdekадекс])[- ]?(\d{0,2}))"#
-        let code = #"|([bdkвдк])-?(1|2|3|5|6|7|9|12))(?![\p{L}\d])"#
-        return LabelText.ranges(word + letter + code, in: text).compactMap { groups in
-            guard
-                let whole = groups[0],
-                let letter = (groups[1] ?? groups[3] ?? groups[5]).map({ String(text[$0]) })
-            else { return nil }
-            let number = (groups[2] ?? groups[4] ?? groups[6]).map { String(text[$0]) } ?? ""
+        let numbered = #"([bв])[- ]?(12|1|2|3|5|6|7|9)(?!\d)"#
+        // Only D and K have forms. Any other number is the dose, as in "vitamin C 90 mg" or "vitamin D 2 000
+        // IU".
+        let form = #"([dдkк])(?:-?([123])(?!\d)| ([123])(?! ?[\d.,\p{L}μ]))"#
+        let plain = #"([acdekадекс])(?!\p{L})"#
+        let code = #"([bdkвдк])-?(12|1|2|3|5|6|7|9)(?![\p{L}\d])"#
+        let pattern = "\(word)(?:\(numbered)|\(form)|\(plain))|(?<![\\p{L}\\d])\(code))"
+        return LabelText.ranges(pattern, in: text).compactMap { groups in
+            let captured = groups.dropFirst().compactMap { $0.map { String(text[$0]) } }
+            guard let whole = groups[0], let letter = captured.first else { return nil }
+            let number = captured.dropFirst().first ?? ""
             let latin = ["в": "B", "с": "C", "д": "D", "е": "E", "к": "K", "а": "A"][letter] ?? letter
                 .uppercased()
             return Mention(

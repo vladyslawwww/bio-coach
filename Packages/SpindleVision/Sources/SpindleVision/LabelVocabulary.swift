@@ -2,11 +2,31 @@
 /// `LabelText.folded`.
 enum LabelVocabulary {
     /// One thing to swallow or measure.
-    static let units = [
+    static let units = swallowed
+        + "|drop|kropl|крапл|scoop|miark|мірн|sachet|saszet|саше|стік|stick|ampul|ампул|spray|спре"
+
+    /// Units that weigh more than what they hold.
+    static let swallowed = [
         "tablet|таблет|kaps|caps|капсул|softgel|pill|pigul|пігул|lozenge|pastyl|пастил",
-        "drop|kropl|крапл|gumm|zelk|zuj|chew|жуи|желе|scoop|miark|мірн|sachet|saszet|саше|стік|stick",
-        "ampul|ампул|spray|спре|sztuk|штук|piece",
+        "gumm|zelk|zuj|chew|жуи|желе|sztuk|штук|piece",
     ].joined(separator: "|")
+
+    static let severalInWords = [
+        "two|three|four|five|six|dwie|dwa|dwoch|trzy|cztery|piec|szesc",
+        "дві|два|двох|три|чотири|пять|шість",
+    ].joined(separator: "|")
+
+    /// What a substance is made from, as written in brackets after it.
+    static let sources = salts + #"|ascorb|askorbin|аскорбін|pantoth|pantoten|пантотен"#
+
+    /// Words before the part of a salt that counts.
+    static let including = #"(?<!\p{L})(?:including|of which|w tym|[ув] тому числі|в т\.? ?ч\.?)(?!\p{L})"#
+
+    /// "100% NRV", "RWS: 250 %".
+    static let dailyShare = #"(?:(?:\#(references))\*{0,3}:? ?)?"#
+        + #"\d+(?:[.,]\d+)? ?%\*{0,3}(?: ?(?:\#(references))(?!\p{L}))?"#
+
+    private static let references = "dv|nrv|rws|rda|ri|днс"
 
     static let salts = #"(?<!\p{L})\p{L}*(?:"# + saltNames + ")"
 
@@ -22,7 +42,8 @@ enum LabelVocabulary {
         "threonat|treonian|треонат|lactat|mleczan|лактат|fumarat|fumaran|фумарат|iodide|jodek|иодид",
     ].joined(separator: "|")
 
-    /// "Weight", "shell", "equivalent" and other words that give a number another meaning are left out on
+    /// "Weight", "shell", "equivalent", "max" and other words that give a number another meaning are left out
+    /// on
     /// purpose.
     private static let words = [
         #"(?:\#(units))\p{L}*|\p{L}*(?:\#(saltNames))\p{L}*"#,
@@ -30,11 +51,11 @@ enum LabelVocabulary {
         "per|in|of|a|the|and|with|as|from|each|every|one|contains|provides|amount|including|daily|day",
         "w|we|na|i|z|ze|o|oraz|jako|tym|jedn(?:a|ej|ym)|kazd(?:a|ej|ym)|zawiera|ilosc|dzien(?:na|nie|nej)?",
         "postaci|formie|form|в|у|на|та|і|з|із|зі|як|одн(?:а|іи|ому)|кожн(?:а|іи)|містить|кількість|день|добу",
-        "вигляді|формі|dv|nrv|rws|rda|ri|active|elemental|aktywn(?:y|a|ego)",
+        "вигляді|формі|active|elemental|aktywn(?:y|a|ego)",
         #"su(?:p)?plement\p{L}*|diet\p{L}*|дієт\p{L}*|добавк\p{L}*|food"#,
         #"extract|ekstrakt\p{L}*|екстракт\p{L}*"#,
         #"monohydrat\p{L}*|моногідрат\p{L}*|hcl|root|korze\p{L}*|корен\p{L}*|powder|prosz\p{L}*|порош\p{L}*"#,
-        "high|extra|super|ultra|mega|max|forte|strong|strength|premium|pure|micronized|natural|vegan|complex",
+        "high|extra|super|ultra|mega|forte|strong|strength|premium|pure|micronized|natural|vegan|complex",
         #"(?:chole|холе)\p{L}*|(?:methyl|cyano|metylo|cyjano)\p{L}*|ascorbic|acid|kwas\p{L}*|askorbin\p{L}*"#,
     ].joined(separator: "|")
 }

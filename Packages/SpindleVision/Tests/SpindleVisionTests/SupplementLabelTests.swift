@@ -60,6 +60,12 @@ struct SupplementLabelTests {
         Example(["Vitamin D3", "Serving size: 2 gummies", "Vitamin D3 800 IU"], "Vitamin D3", "800 IU"),
         Example(["Вітамін D3", "Добавка дієтична", "Вітамін D3 400 МО/крапля"], "Vitamin D3", "400 IU"),
         Example(["OstroVit Vitamin C 1000 mg high strength"], "Vitamin C", "1000 mg"),
+        Example(["Witamina C 80 mg 100% RWS"], "Vitamin C", "80 mg"),
+        Example(["Vitamin C 80 mg (NRV: 100 %*)"], "Vitamin C", "80 mg"),
+        Example(["Vitamin C 500 mg 60 capsules"], "Vitamin C", "500 mg"),
+        Example(["Creatine", "1 scoop (5 g)"], "Creatine", "5 g"),
+        Example(["Jod (jako jodek potasu) 150 µg"], "Iodine", "150 µg"),
+        Example(["Witamina C (askorbinian wapnia) 500 mg"], "Vitamin C", "500 mg"),
     ]
 
     @Test("Reads the name and dose", arguments: examples)
@@ -107,6 +113,35 @@ struct SupplementLabelTests {
         ["Vitamin B12 4 - 8 mcg"],
         ["Melatonin 1/2 mg"],
         ["Vitamin C 2 x 500 mg"],
+        // The end of a longer number, or half of a product.
+        ["Vitamin B6 1, 4 mg"],
+        ["Vitamin B6 1·4 mg"],
+        ["Vitamin D3 2, 500 IU"],
+        ["Vitamin B12 4 and 8 mcg"],
+        ["Vitamin C 500 mg × 2"],
+        // 500 of D3 or 3500 of D.
+        ["Vitamin D 3 500 IU"],
+        ["Vitamin K 2 100 µg"],
+        ["Zinc (as zinc gluconate 140 mg)"],
+        ["Zinc as zinc gluconate 140 mg"],
+        // One of several.
+        ["Vitamin D3", "Serving size: 20 drops", "400 IU per drop"],
+        ["Ashwagandha", "Serving size: two (2) capsules", "300 mg per capsule"],
+        ["Ashwagandha", "Przyjmować 2 tabletki na dobę", "300 mg w 1 tabletce"],
+        ["Ашваганда", "Вживати по 2 таблетки", "300 мг в 1 таблетці"],
+        ["Ashwagandha", "Serving size", "2 capsules", "300 mg per capsule"],
+        ["Ashwagandha", "Serving size: 2 capsules", "Ashwagandha 500 mg each"],
+        // The weight of the capsules.
+        ["Creatine", "Serving size: 4 capsules (4.8 g)"],
+        ["BCAA", "Serving size: 4 capsules (4.8 g)"],
+        ["BCAA 4 capsules (4.8 g)"],
+        ["Ashwagandha", "Per 100 grams", "Ashwagandha 400 mg"],
+        ["Ashwagandha", "w 100 gramach", "Ashwagandha 400 mg"],
+        ["Ашваганда", "на 100 грамів", "Ашваганда 400 мг"],
+        // Nobody sells half a gram of it.
+        ["Vitamin B12", "500 mg per capsule"],
+        // A limit.
+        ["Vitamin D3", "Max dose 4000 IU"],
     ])
     func leavesAnUnclearDoseEmpty(rows: [String]) throws {
         let label = try #require(read(rows))
@@ -115,8 +150,11 @@ struct SupplementLabelTests {
         #expect(label.unit == nil)
     }
 
-    @Test("Pieces of another panel do not lend their number to the substance")
-    func splitPanel() throws {
+    @Test(
+        "Pieces of another panel do not lend their number to the substance",
+        arguments: ["Capsule shell", "Root extract", "Per capsule", "Serving"]
+    )
+    func splitPanel(title: String) throws {
         func piece(_ text: String, x: Double, width: Double) -> RecognizedPiece {
             RecognizedPiece(
                 text: text,
@@ -128,7 +166,7 @@ struct SupplementLabelTests {
         }
         let label = try #require(SupplementLabel(LabelScan(pieces: [
             piece("Vitamin B12", x: 0, width: 120),
-            piece("Capsule shell", x: 680, width: 125),
+            piece(title, x: 680, width: 125),
             piece("500 mg", x: 930, width: 60),
         ])))
         #expect(label.name == "Vitamin B12")
@@ -148,6 +186,22 @@ struct SupplementLabelTests {
     @Test("Uncertain text is ignored") func uncertainTextIsIgnored() {
         let scan = LabelScan(rows: [.init(text: "Creatine 5 g", confidence: 0.1)])
         #expect(SupplementLabel(scan) == nil)
+    }
+
+    @Test("An ingredient never gets the amount of another", arguments: [
+        ["Multivitamin", "Vitamin D3 K2 2000 IU 100 µg"],
+        ["Multivitamin", "Iodine (as potassium iodide) 150 µg"],
+        ["Multivitamin", "2000 IU Vitamin D3 100 µg Vitamin K2"],
+    ])
+    func ingredientsKeepTheirOwnAmounts(rows: [String]) throws {
+        let ingredients = try #require(read(rows)).ingredients
+        #expect(ingredients == (rows[1].hasPrefix("Iodine") ? ["Iodine 150 µg"] : []))
+    }
+
+    @Test("Ingredients in one row each keep the amount after them")
+    func ingredientsInOneRow() throws {
+        let label = try #require(read(["Multivitamin", "Vitamin D3 2000 IU Vitamin K2 100 µg"]))
+        #expect(label.ingredients == ["Vitamin D3 2000 IU", "Vitamin K2 100 µg"])
     }
 
     @Test("Lists ingredients and the brand") func listsIngredientsAndTheBrand() throws {

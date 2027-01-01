@@ -54,7 +54,7 @@ public struct SupplementLabel: Equatable, Sendable {
         let hasPer100Column = rows.contains(where: \.describesPer100)
         let takesSeveral = rows.contains(where: \.describesSeveralUnits)
         let usable = rows.filter { row in
-            row.isUnderstood && !row.describesPack && !row.describesPer100
+            !row.describesPack && !row.describesPer100
                 && !(takesSeveral && row.describesOneUnit)
                 // Without column positions, a bare number beside a per 100 g column could belong to it.
                 && (!hasPer100Column || row.describesServing)
@@ -71,8 +71,9 @@ public struct SupplementLabel: Equatable, Sendable {
             !(substance.isMineral && rows.contains(where: \.namesSalt))
         else { return nil }
         let perServing = usable
-            .filter { $0.describesServing && (substance.isDosedByWeight || !$0.describesUnitWeight) }
-            .flatMap { LabelAmount.all(in: $0.text) }
+            .filter { $0.describesServing && !$0.describesCapsuleWeight }
+            .filter { substance.isDosedByWeight || !$0.describesServingWeight }
+            .flatMap(\.amounts)
             .filter { isServing($0) && ($0.unit != .grams || substance.isDosedByWeight) }
         return agreed(perServing, for: substance)
     }
@@ -85,7 +86,7 @@ public struct SupplementLabel: Equatable, Sendable {
     /// The one dose every mention states, or nil when they differ. International units win over the same dose
     /// by weight.
     private static func agreed(_ amounts: [LabelAmount], for substance: SupplementSubstance) -> LabelAmount? {
-        guard amounts.allSatisfy({ $0.value != nil }) else { return nil }
+        guard amounts.allSatisfy({ $0.value != nil && isPlausible($0, for: substance) }) else { return nil }
         let units = amounts.filter { $0.unit == .internationalUnits }
         let weights = amounts.filter { $0.unit != .internationalUnits }
         guard
@@ -98,6 +99,13 @@ public struct SupplementLabel: Equatable, Sendable {
             guard let value = unit.value, abs(weight * 40 - value) <= value * 0.05 else { return nil }
         }
         return unit
+    }
+
+    /// 500 mg of a vitamin sold in micrograms is another number on the label.
+    private static func isPlausible(_ amount: LabelAmount, for substance: SupplementSubstance) -> Bool {
+        let isTiny = ["Vitamin B12", "Vitamin D", "Vitamin K", "Iodine", "Selenium"]
+            .contains(where: substance.name.hasPrefix)
+        return !isTiny || (amount.micrograms ?? 0) <= 10000
     }
 
     private static func formatted(_ amount: LabelAmount) -> String {

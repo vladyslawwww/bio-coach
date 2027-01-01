@@ -6,6 +6,7 @@ import SpindleSync
 enum AppLaunchScenario: String, CaseIterable, Sendable {
     case todayEmpty
     case todayPopulated
+    case todaySuggestions
     case todayOffline
     case todayError
     case empty
@@ -61,7 +62,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
 
     var initialPath: [SpindleRoute] {
         switch self {
-        case .todayEmpty, .todayPopulated, .todayOffline, .todayError: []
+        case .todayEmpty, .todayPopulated, .todaySuggestions, .todayOffline, .todayError: []
         case .empty, .populated, .offline, .error: [.training]
         case .clewEmpty, .clewPattern, .clewPopulated, .clewResponding, .clewInterrupted, .clewOffline,
              .clewError: [.clew]
@@ -98,6 +99,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
             Self.populatedSnapshots
         case .clewPattern:
             Self.patternSnapshots
+        case .todaySuggestions:
+            Self.habitSnapshots
         default:
             []
         }

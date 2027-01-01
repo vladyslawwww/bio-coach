@@ -9,6 +9,12 @@ extension AppRootView {
             .onChange(of: health.snapshots) { _, _ in publishGlance() }
             .onChange(of: measurements.snapshot) { _, _ in publishGlance() }
             .onChange(of: dailyRoutine.archive) { _, _ in publishGlance() }
+            .onChange(of: goals.settings) { _, _ in publishGlance() }
+            .onChange(of: suggestions.status) { _, status in
+                if let status {
+                    notice = status
+                }
+            }
             .onChange(of: appearance) { _, _ in publishGlance() }
             .onChange(of: sensorySafeMode) { _, _ in publishGlance() }
     }
@@ -20,6 +26,7 @@ extension AppRootView {
         let archive = dailyRoutine.archive
         let input = analyticsInput
         let savedTaps = savedWatchTaps
+        Task { await suggestions.refresh(input) }
         Task { await SpindleSurfaces.publish(archive: archive, input: input, savedTaps: savedTaps) }
     }
 }

@@ -110,7 +110,8 @@ extension SpindleAppToolExecutor {
     private func applyDefaultPreferences(_ values: [String: BYOKJSONValue]) {
         let defaults = UserDefaults.standard
         if let hidden = values["hidden_patterns"]?.stringValue {
-            HiddenPatterns.ids = hidden.split(separator: ",").map(String.init)
+            HiddenPatterns.ids = hidden.split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
         if let sensory = values["sensory_safe_mode"]?.boolValue {
             defaults.set(sensory, forKey: SensorySafePreference.storageKey)

@@ -6,15 +6,16 @@ typealias DailySeries = [Int: Double]
 
 /// Everything tracked, lined up by calendar day.
 struct PatternDays {
-    let habits: [PatternHabit: DailySeries]
-    let outcomes: [PatternOutcome: DailySeries]
-    private let weekends: Set<Int>
+    private(set) var habits: [PatternHabit: DailySeries]
+    private(set) var outcomes: [PatternOutcome: DailySeries]
+    private let clock: DayClock
 
     init(_ input: PatternFinder.Input) {
         let clock = DayClock(calendar: input.calendar)
+        self.clock = clock
         let today = clock.day(of: input.today)
         let snapshots = input.snapshots.sorted { ($0.day, $0.id) < ($1.day, $1.id) }
-        let dated = Dictionary(snapshots.map { (clock.day(of: $0.day), $0) }) { $1 }
+        let dated = Dictionary(snapshots.map { (clock.day(of: $0), $0) }) { $1 }
         let nights = Self.nights(dated)
         let training = Self.training(dated, sessions: input.sessions, today: today, clock: clock)
         let caffeine = Self.caffeine(input.caffeine, clock: clock)
@@ -46,11 +47,18 @@ struct PatternDays {
             .restingHeartRate: series(\.restingHeartRateBpm),
             .strength: Self.strength(input.sessions, clock: clock),
         ]
-        weekends = Set(dated.keys.filter { clock.isWeekend($0) })
     }
 
     func isWeekend(_ day: Int) -> Bool {
-        weekends.contains(day)
+        clock.isWeekend(day)
+    }
+
+    /// What was known this many days earlier.
+    func earlier(by count: Int, than today: Int) -> Self {
+        var past = self
+        past.habits = habits.mapValues { $0.filter { $0.key < today - count } }
+        past.outcomes = outcomes.mapValues { $0.filter { $0.key < today - count } }
+        return past
     }
 
     // MARK: - Series
@@ -97,9 +105,16 @@ struct PatternDays {
         clock: DayClock
     ) -> DailySeries {
         let trained = Set(sessions.map { clock.day(of: $0.startedAt) })
-            .union(dated.filter(\.value.didTrain).keys)
+            .union(dated
+                .filter { $0.value.didTrain || $0.value.importedActivities.contains(where: isTraining) }
+                .keys)
         guard let first = trained.min(), first < today else { return [:] }
         return Dictionary(uniqueKeysWithValues: (first ..< today).map { ($0, trained.contains($0) ? 1 : 0) })
+    }
+
+    /// A run or a swim makes a day no rest day. A walk does not.
+    private static func isTraining(_ activity: ImportedActivity) -> Bool {
+        activity.activityKind == .gym || activity.activityKind == .conditioning
     }
 
     /// Milligrams per day. Days without a log stay unknown, because the user may not have been tracking.
@@ -124,6 +139,25 @@ struct DayClock {
         let start = noon.addingTimeInterval(-Double(calendar.timeZone.secondsFromGMT(for: noon)))
         weekends = (0 ..< 7).map { calendar.isDateInWeekend(start.addingTimeInterval(Double($0) * 86400)) }
     }
+
+    /// The date a snapshot was saved under. Its `day` is a midnight, which in a time zone further west is the
+    /// evening before.
+    func day(of snapshot: DailyHealthSnapshot) -> Int {
+        let parts = snapshot.id.split(separator: "-").compactMap { Int($0) }
+        guard
+            snapshot.id.count == 10, parts.count == 3,
+            let midnight = Self.universal.date(from: DateComponents(
+                year: parts[0], month: parts[1], day: parts[2]
+            ))
+        else { return day(of: snapshot.day) }
+        return Int((midnight.timeIntervalSinceReferenceDate / 86400).rounded(.down))
+    }
+
+    private static let universal: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
 
     func day(of date: Date) -> Int {
         let local = date.timeIntervalSinceReferenceDate + Double(timeZone.secondsFromGMT(for: date))

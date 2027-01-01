@@ -16,6 +16,8 @@ final class ClewHarnessStore: ObservableObject {
     @Published var trainingStyle: TrainingStylePreferences = .standard
     /// Training defaults stay read-only until the saved ones are known, so an edit cannot overwrite them.
     @Published var hasLoadedTrainingStyle = false
+    /// Workouts and health data are read after launch, which can be later than the chat opens.
+    @Published var hasLoadedRecords = false
     @Published var proactiveSignals: [ProactiveClewSignal] = []
     @Published var platform: BYOKPlatform
     @Published var model: String

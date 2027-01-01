@@ -93,44 +93,41 @@ struct PatternFinderTests {
         #expect(found.detail.hasSuffix(" of 5 after shorter nights."))
     }
 
-    @Test("Needs four weeks of finished days")
+    @Test("Needs a link that held for two weeks after the first four")
     func needsEnoughDays() {
-        #expect(patterns(sleepDrivenDays(27), today: 27).isEmpty)
-        // The 28th day is today, and today is not over.
-        #expect(patterns(sleepDrivenDays(28), today: 27).isEmpty)
-        #expect(!patterns(sleepDrivenDays(28), today: 28).isEmpty)
+        #expect(patterns(sleepDrivenDays(41), today: 41).isEmpty)
+        // The 42nd day is today, and today is not over.
+        #expect(patterns(sleepDrivenDays(42), today: 41).isEmpty)
+        #expect(!patterns(sleepDrivenDays(42), today: 42).isEmpty)
     }
 
-    @Test("Random data rarely gives a finding, even when days resemble their neighbours")
-    func chanceStaysRare() throws {
-        let people = 200
-        var fooled = 0
-        for person in 0 ..< people {
-            var dice = SeededGenerator(seed: UInt64(1000 + person))
-            let count = 90
-            let (sleep, bedtime) = (dice.series(count, memory: 0.5), dice.series(count, memory: 0.5))
-            let (energy, mood) = (dice.series(count, memory: 0.6), dice.series(count, memory: 0.6))
-            let (steps, coffee) = (dice.series(count, memory: 0.3), dice.series(count, memory: 0.3))
-            let days = (0 ..< count).map { index in
-                snapshot(
-                    index,
-                    sleep: 7 + sleep[index],
-                    bedtime: 23 + bedtime[index],
-                    energy: 3 + energy[index],
-                    mood: 3 + mood[index],
-                    steps: Int(8000 + 2000 * steps[index])
-                )
+    /// Scans four unrelated series as the year goes by.
+    private func isFooledWithinAYear(person: Int, every step: Int) -> Bool {
+        var dice = SeededGenerator(seed: UInt64(20000 + person))
+        let (sleep, energy) = (dice.series(365, memory: 0.5), dice.series(365, memory: 0.6))
+        let (mood, steps) = (dice.series(365, memory: 0.6), dice.series(365, memory: 0.3))
+        let days = (0 ..< 365).map { index in
+            snapshot(
+                index,
+                sleep: 7 + sleep[index],
+                energy: 3 + energy[index],
+                mood: 3 + mood[index],
+                steps: Int(8000 + 2000 * steps[index])
+            )
+        }
+        return stride(from: 45, through: 365, by: step).contains {
+            !patterns(Array(days[..<$0]), today: $0).isEmpty
+        }
+    }
+
+    @Test("A year of repeated scans rarely gives a chance finding")
+    func chanceStaysRareOverAYear() async {
+        let people = 60
+        let fooled = await withTaskGroup(of: Bool.self) { group in
+            for person in 0 ..< people {
+                group.addTask { isFooledWithinAYear(person: person, every: 10) }
             }
-            let caffeine = try (0 ..< count).map {
-                try CaffeineIntakeLog(
-                    milligrams: max(1, Int(200 + 60 * coffee[$0])), source: .espresso, loggedAt: day($0)
-                )
-            }
-            let sessions = (0 ..< count).filter { _ in dice.uniform() < 0.4 }
-                .map { WorkoutSession(startedAt: day($0), durationMinutes: 45, sets: []) }
-            if !patterns(days, sessions: sessions, caffeine: caffeine, today: count).isEmpty {
-                fooled += 1
-            }
+            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
         }
         #expect(fooled <= people / 20, "\(fooled) of \(people)")
     }
@@ -257,5 +254,101 @@ struct PatternFinderTests {
         let days = sleepDrivenDays(60)
         #expect(patterns(days.reversed(), today: 60) == patterns(days, today: 60))
         #expect(patterns([], today: 60).isEmpty)
+    }
+}
+
+extension PatternFinderTests {
+    @Test(
+        "Days keep their date after a trip",
+        arguments: ["Europe/London", "America/Los_Angeles", "Asia/Tokyo"]
+    )
+    func travel(zone: String) throws {
+        var dice = SeededGenerator(seed: 21)
+        let trained = (0 ..< 120).map { _ in dice.uniform() < 0.5 }
+        let days = trained.indices.map { index in
+            DailyHealthSnapshot(
+                id: DailyHealthSnapshot.dayIdentifier(for: day(index), calendar: calendar),
+                day: day(index),
+                steps: 0,
+                activeEnergyKcal: 0,
+                sleep: SleepRecord(
+                    durationHours: (index > 0 && trained[index - 1] ? 8 : 6.5) + 0.4 * dice.normal(),
+                    bedtimeHour24: 23,
+                    attributedToWakeDay: true
+                ),
+                workouts: trained[index]
+                    ? [WorkoutSession(startedAt: day(index), durationMinutes: 45, sets: [])] : []
+            )
+        }
+        var away = calendar
+        away.timeZone = try #require(TimeZone(identifier: zone))
+        let found = PatternFinder().patterns(in: .init(
+            snapshots: days, sessions: [], caffeine: [], now: day(121), calendar: away
+        ))
+        #expect(found.map(\.id) == ["training-sleep"])
+    }
+
+    @Test("A weekend day without a snapshot is still a weekend day")
+    func missingWeekendDays() {
+        let people = 100
+        let fooled = (0 ..< people).count { person in
+            var dice = SeededGenerator(seed: UInt64(7000 + person))
+            var days: [DailyHealthSnapshot] = []
+            var sessions: [WorkoutSession] = []
+            for index in 0 ..< 120 {
+                let weekday = calendar.component(.weekday, from: day(index))
+                if dice.uniform() < ([1, 7].contains(weekday) ? 0.85 : 0.2) {
+                    sessions.append(WorkoutSession(startedAt: day(index), durationMinutes: 45, sets: []))
+                }
+                let kcal = 2200 + ([6, 7].contains(weekday) ? 700 : 0) + 200 * dice.normal()
+                guard weekday != 7 else { continue }
+                days.append(DailyHealthSnapshot(
+                    id: "day-\(index)",
+                    day: day(index),
+                    steps: 0,
+                    activeEnergyKcal: 0,
+                    nutrition: DailyNutrition(
+                        caloriesKcal: Int(kcal),
+                        proteinGrams: 120,
+                        carbsGrams: 250,
+                        fatGrams: 70,
+                        targetCaloriesKcal: 2400,
+                        targetProteinGrams: 120
+                    )
+                ))
+            }
+            return !patterns(days, sessions: sessions, today: 120).isEmpty
+        }
+        #expect(fooled <= people / 20, "\(fooled) of \(people)")
+    }
+
+    @Test("A day with only a run is not a rest day, and a day with only a walk is")
+    func cardioCounts() {
+        func found(_ kind: PlannedActivityKind) -> [CorrelationFinding] {
+            var dice = SeededGenerator(seed: 23)
+            let active = (0 ..< 80).map { _ in dice.uniform() < 0.5 }
+            return patterns(active.indices.map { index in
+                DailyHealthSnapshot(
+                    id: "day-\(index)",
+                    day: day(index),
+                    steps: 0,
+                    activeEnergyKcal: 0,
+                    sleep: SleepRecord(
+                        durationHours: (index > 0 && active[index - 1] ? 8 : 6.5) + 0.4 * dice.normal(),
+                        bedtimeHour24: 23,
+                        attributedToWakeDay: true
+                    ),
+                    importedActivities: active[index] ? [ImportedActivity(
+                        id: UUID(),
+                        activityKind: kind,
+                        startedAt: day(index),
+                        durationMinutes: 30,
+                        source: .appleHealth
+                    )] : []
+                )
+            }, today: 80)
+        }
+        #expect(found(.conditioning).map(\.id) == ["training-sleep"])
+        #expect(found(.walk).isEmpty)
     }
 }

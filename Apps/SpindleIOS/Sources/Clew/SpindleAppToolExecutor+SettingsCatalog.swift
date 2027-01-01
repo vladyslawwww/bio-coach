@@ -105,7 +105,8 @@ extension SpindleAppToolExecutor {
         case "comparison_age_band": text.isEmpty || ReferenceAgeBand(rawValue: text) != nil
         case "comparison_sex_cohort": text.isEmpty || ReferenceSexCohort(rawValue: text) != nil
         case "waist_protocol_reading_id": isValidWaistReadingID(text)
-        case "model", "hidden_patterns": text.count <= 200
+        // Hidden patterns need room for every pair that is compared.
+        case "model", "hidden_patterns": text.count <= (key == "model" ? 200 : 2000)
         default: false
         }
     }

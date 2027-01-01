@@ -49,7 +49,8 @@ public enum ProactiveClewEngine {
                     + "It is a link, not proof of a cause.",
                 prompt: "Look at the link you found between \(pattern.title.lowercased()). "
                     + "What else could explain it, and what small change could I try this week?",
-                priority: 60,
+                // Above a stalled lift, which stays for weeks and cannot be dismissed.
+                priority: 75,
                 patternID: pattern.id
             ))
         }

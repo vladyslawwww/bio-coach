@@ -8,6 +8,8 @@ import UserNotifications
 @MainActor
 enum ClewProactiveNotifications {
     static let enabledKey = "clew.proactive.localNotifications"
+    /// Stalled lifts the user was already told about, so they do not hold back other news.
+    private static let announcedStallsKey = "clew.proactive.announcedStalls"
     private static let deliveredDayKey = "clew.proactive.lastLocalNotification"
 
     static func evaluate(health: HealthStore) async {
@@ -24,11 +26,15 @@ enum ClewProactiveNotifications {
                 defaults.bool(forKey: enabledKey),
                 defaults.string(forKey: deliveredDayKey) != day,
                 await SpindleNotification.isAllowed else { return }
+            let stalled = ProactiveClewEngine.analyzeProgress(sessions: sessions, now: now).stalledExercises
+            // A lift that moved again may be announced the next time it stalls.
+            let announced = Set(defaults.stringArray(forKey: announcedStallsKey) ?? []).intersection(stalled)
+            defaults.set(announced.sorted(), forKey: announcedStallsKey)
             let plans = try await ActivityPlanRepository.local.fetchAll()
             guard
                 let news = news(
                     health: health,
-                    sessions: sessions,
+                    hasNewStall: !announced.isSuperset(of: stalled),
                     plans: plans,
                     pattern: found,
                     now: now
@@ -45,6 +51,9 @@ enum ClewProactiveNotifications {
                 trigger: nil
             ))
             defaults.set(day, forKey: deliveredDayKey)
+            if news == .plateau {
+                defaults.set(stalled, forKey: announcedStallsKey)
+            }
             if news == .pattern, let found {
                 HiddenPatterns.markAnnounced(found)
             }
@@ -77,12 +86,12 @@ enum ClewProactiveNotifications {
 
     private static func news(
         health: HealthStore,
-        sessions: [WorkoutSession],
+        hasNewStall: Bool,
         plans: [PlannedActivityBlock],
         pattern: CorrelationFinding?,
         now: Date
     ) -> News? {
-        if !ProactiveClewEngine.analyzeProgress(sessions: sessions, now: now).stalledExercises.isEmpty {
+        if hasNewStall {
             return .plateau
         }
         let lowSleep = health.todaySnapshot?.sleep.map { $0.durationHours < 6 } == true

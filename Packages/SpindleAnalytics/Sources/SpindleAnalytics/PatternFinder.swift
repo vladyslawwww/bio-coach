@@ -23,7 +23,8 @@ public struct PatternFinder: Sendable {
             calendar: Calendar
         ) {
             let today = calendar.startOfDay(for: now)
-            self.snapshots = snapshots.filter { $0.day < today }
+            let clock = DayClock(calendar: calendar)
+            self.snapshots = snapshots.filter { clock.day(of: $0) < clock.day(of: today) }
             self.sessions = sessions.filter { $0.startedAt < today }
             self.caffeine = caffeine.filter { $0.loggedAt < today }
             self.today = today
@@ -37,18 +38,33 @@ public struct PatternFinder: Sendable {
     /// Accepted share of chance findings among everything reported.
     static let falseDiscoveryRate = 0.05
 
+    /// The data changes daily, and a chance link comes and goes. A real one was there on each of these
+    /// earlier
+    /// days too.
+    private static let earlierScans = [2, 4, 6, 8, 10, 12, 14]
+
     public init() {}
 
     /// The strongest link first.
     public func patterns(in input: Input) -> [CorrelationFinding] {
         let days = PatternDays(input)
+        let today = DayClock(calendar: input.calendar).day(of: input.today)
+        var found = Self.links(in: days)
+        for count in Self.earlierScans where !found.isEmpty {
+            let before = Self.links(in: days.earlier(by: count, than: today))
+            found.removeAll { link in
+                !before.contains { $0.id == link.id && ($0.correlation > 0) == (link.correlation > 0) }
+            }
+        }
+        return found.sorted { (abs($1.correlation), $0.id) < (abs($0.correlation), $1.id) }.map(\.finding)
+    }
+
+    /// Links that stand on these days alone.
+    private static func links(in days: PatternDays) -> [PatternComparison] {
         let tested = PatternHabit.allCases.flatMap { habit in
             habit.outcomes.compactMap { PatternComparison(habit: habit, outcome: $0, days: days) }
         }
-        return Self.unlikelyByChance(tested)
-            .filter(\.isNoticeable)
-            .sorted { (abs($1.correlation), $0.id) < (abs($0.correlation), $1.id) }
-            .map(\.finding)
+        return unlikelyByChance(tested).filter(\.isNoticeable)
     }
 
     /// Benjamini-Hochberg: the more pairs are tried, the stronger each one has to be.

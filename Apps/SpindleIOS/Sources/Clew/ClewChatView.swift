@@ -114,6 +114,9 @@ struct ClewChatView: View {
         .onChange(of: pickerItems) { _, items in
             Task { await loadPickedPhotos(items) }
         }
+        .onChange(of: store.hasLoadedRecords) {
+            Task { await store.refreshProactiveSignals(executor: executor) }
+        }
         .onChange(of: store.pendingPromptDraft) { _, _ in consumePendingPrompt() }
         .task(id: store.openedPatternID) {
             if store.openedPatternID != nil {

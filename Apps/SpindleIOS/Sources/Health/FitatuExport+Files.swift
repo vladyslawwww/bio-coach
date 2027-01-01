@@ -19,7 +19,7 @@ extension FitatuExport {
             guard size <= Self.maxBytes else { throw FitatuExportError.unreadable }
             try merged.append(Self(
                 workbook: Data(contentsOf: file), known: known + merged.foods, calendar: calendar
-            ), calendar: calendar)
+            ))
         }
         self = merged
     }

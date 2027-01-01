@@ -45,6 +45,30 @@ func foundProduct() async throws {
     #expect(food.origin == .openFoodFacts)
 }
 
+@Test(
+    "A serving's unit stands in for a missing pack unit, and ounces never become grams",
+    arguments: [
+        (#""serving_quantity":250,"serving_quantity_unit":"ml""#, FoodUnit.milliliters, [250.0]),
+        (#""product_quantity_unit":"","serving_quantity":30,"serving_quantity_unit":"G""#, .grams, [30]),
+        (
+            #""product_quantity":500,"product_quantity_unit":"g","# +
+                #""serving_quantity":250,"serving_quantity_unit":"ml""#,
+            .grams,
+            [500]
+        ),
+        (#""product_quantity":12,"product_quantity_unit":"oz""#, .grams, []),
+    ]
+)
+func units(fields: String, unit: FoodUnit, portions: [Double]) async throws {
+    let body = product(#""product_name":"Sok","# + fields, nutriments: macros)
+    guard case let .found(food) = try await client(body).product(barcode: "96385074") else {
+        Issue.record("Expected a product")
+        return
+    }
+    #expect(food.unit == unit)
+    #expect(food.portions.map(\.amount) == portions)
+}
+
 @Test("Energy stated only in kilojoules is converted")
 func kilojoules() async throws {
     let body = product(

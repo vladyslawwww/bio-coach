@@ -74,7 +74,7 @@ struct OpenFoodFactsProduct: Decodable {
                 name: label,
                 brand: brand,
                 barcodes: [barcode],
-                unit: packUnit == "ml" ? .milliliters : .grams,
+                unit: unit == "ml" ? .milliliters : .grams,
                 facts: facts,
                 portions: portions(),
                 origin: .openFoodFacts
@@ -82,6 +82,11 @@ struct OpenFoodFactsProduct: Decodable {
         } catch {
             return .incomplete(name: title)
         }
+    }
+
+    /// What the amounts are in: `g`, `ml`, or something Spindle does not convert.
+    private var unit: String {
+        [packUnit, servingUnit].compactMap { $0?.lowercased() }.first { !$0.isEmpty } ?? "g"
     }
 
     private func per100(_ key: String) -> Double? {
@@ -110,12 +115,12 @@ struct OpenFoodFactsProduct: Decodable {
     }
 
     private func portions() throws -> [FoodPortion] {
-        let unit = packUnit ?? "g"
+        guard ["g", "ml"].contains(unit) else { return [] }
         let pack = packAmount?.number.flatMap { $0 > 0 ? $0 : nil }
         let serving = servingAmount?.number.flatMap { $0 > 0 ? $0 : nil }
         return try [
             pack.map { try FoodPortion(name: "Pack", amount: $0) },
-            serving != pack && (servingUnit ?? unit) == unit
+            serving != pack && (servingUnit?.lowercased() ?? unit) == unit
                 ? serving.map { try FoodPortion(name: "Serving", amount: $0) }
                 : nil,
         ].compactMap(\.self)

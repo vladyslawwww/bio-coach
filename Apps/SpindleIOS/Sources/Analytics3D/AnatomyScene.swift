@@ -33,7 +33,7 @@ struct AnatomyScene: UIViewRepresentable {
         let rebuildScene = view.scene == nil || previous.dark != dark
         if rebuildScene {
             let scene = SCNScene()
-            Bio3DSceneBuilder.addStudioLights(to: scene, isDark: dark)
+            Chart3DSceneBuilder.addStudioLights(to: scene, isDark: dark)
             let camera = SCNNode()
             camera.camera = SCNCamera()
             camera.camera?.usesOrthographicProjection = true

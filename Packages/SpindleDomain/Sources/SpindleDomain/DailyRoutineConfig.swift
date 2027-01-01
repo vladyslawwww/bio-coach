@@ -98,7 +98,7 @@ public struct DailyRoutineConfig: Codable, Equatable, Sendable {
             eveningStartHour: container.decode(Int.self, forKey: .eveningStartHour),
             items: container.decode([RoutineItem].self, forKey: .items),
             pillarThresholds: container.decode(PillarGoalThresholds.self, forKey: .pillarThresholds),
-            preferredMVSMinutes: container.decodeIfPresent(Int.self, forKey: .preferredMVSMinutes) ?? 30
+            preferredMVSMinutes: container.decode(Int.self, forKey: .preferredMVSMinutes)
         )
     }
 

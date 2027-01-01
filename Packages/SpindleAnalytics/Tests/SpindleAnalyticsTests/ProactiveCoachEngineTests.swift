@@ -227,6 +227,29 @@ struct ProactiveCoachEngineTests {
         #expect(report.progressingExercises.isEmpty)
     }
 
+    @Test("A lift that gained exactly 0.5 kg over three sessions is neither progressing nor stalled")
+    func halfKiloGainIsNeither() throws {
+        // Epley estimates: 50 kg x 12 is 70.0 kg and 58.75 kg x 6 is 70.5 kg.
+        let sessions = try [(-9.0, 50.0, 12), (-5.0, 50.0, 12), (-2.0, 58.75, 6)].map { offset, load, reps in
+            try WorkoutSession(
+                startedAt: now.addingTimeInterval(offset * 86400),
+                durationMinutes: 45,
+                sets: [ExerciseSetLog(
+                    exerciseName: "Bench Press",
+                    loadKg: load,
+                    reps: reps,
+                    rir: 1,
+                    mindMuscleConnection: 4,
+                    perceivedTension: 4,
+                    muscleGroup: .chest
+                )]
+            )
+        }
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: sessions, now: now)
+        #expect(report.stalledExercises.isEmpty)
+        #expect(report.progressingExercises.isEmpty)
+    }
+
     private func makeFlatBenchSessions() throws -> [WorkoutSession] {
         let flat = try ExerciseSetLog(
             exerciseName: "Bench Press",

@@ -30,7 +30,7 @@ struct WellnessStackAndHydrationTests {
         #expect(electrolytes.effectiveHydrationMillilitres == 550)
     }
 
-    @Test("Multi-supplement stack CRUD, batch Take All Due idempotency, and legacy write preservation")
+    @Test("Multi-supplement stack CRUD, batch Take All Due idempotency, and water logs keep the stack")
     func multiSupplementStackAndTakeAllDue() async throws {
         let repo = WellnessRoutineRepository(file: nil)
         var calendar = Calendar(identifier: .gregorian)
@@ -55,7 +55,7 @@ struct WellnessStackAndHydrationTests {
         try await repo.saveSupplementStackItem(creatine)
         try await repo.saveSupplementStackItem(magnesium)
 
-        // Legacy water log must preserve the multi-supplement stack.
+        // A water log must keep the supplement stack.
         _ = try await repo.logCustomWater(amountMillilitres: 300, at: day)
         let afterWater = try await repo.snapshot()
         #expect(afterWater.allSupplements.count == 2)

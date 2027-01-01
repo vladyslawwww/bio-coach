@@ -20,9 +20,9 @@ struct AnalyticsExplorerView: View {
     @State var selectedLens: AnalyticsLens
     @State var selectedMuscle: MuscleGroup?
     @State var selectedRange: AnalyticsTimeRange = .month
-    @State var visualMode: Bio3DVisualMode = .chart2D
+    @State var visualMode: Chart3DVisualMode = .chart2D
     @State var isolatedRow: Int?
-    @State var inspected: Bio3DInspectedPoint?
+    @State var inspected: Chart3DInspectedPoint?
     @State var resetToken = 0
 
     init(
@@ -72,7 +72,7 @@ struct AnalyticsExplorerView: View {
         }
     }
 
-    var availableModes: [Bio3DVisualMode] {
+    var availableModes: [Chart3DVisualMode] {
         report.scatterPoints.isEmpty ? [.terrain, .chart2D] : [.terrain, .cloud, .chart2D]
     }
 

@@ -2,7 +2,7 @@ import SceneKit
 import SpindleAnalytics
 import SwiftUI
 
-enum Bio3DVisualMode: String, CaseIterable, Identifiable {
+enum Chart3DVisualMode: String, CaseIterable, Identifiable {
     case terrain = "3D Terrain"
     case cloud = "3D Cloud"
     case chart2D = "2D Chart"
@@ -12,7 +12,7 @@ enum Bio3DVisualMode: String, CaseIterable, Identifiable {
     }
 }
 
-struct Bio3DInspectedPoint: Equatable {
+struct Chart3DInspectedPoint: Equatable {
     let id: String
     let headline: String
     let detail: String
@@ -20,13 +20,13 @@ struct Bio3DInspectedPoint: Equatable {
 }
 
 /// Builds a studio-lit, PBR SceneKit 3D visualization from deterministic analytics data.
-enum Bio3DSceneBuilder {
+enum Chart3DSceneBuilder {
     static let defaultCameraPosition = SCNVector3(5.6, 5.4, 6.8)
     static let defaultLookTarget = SCNVector3(0, 0.9, 0)
 
     static func makeScene(
         report: HistoricalAnalyticsLensReport,
-        mode: Bio3DVisualMode,
+        mode: Chart3DVisualMode,
         selection: (row: Int?, id: String?),
         isDark: Bool,
         reduceMotion: Bool

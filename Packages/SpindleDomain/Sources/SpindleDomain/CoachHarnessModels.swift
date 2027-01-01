@@ -80,10 +80,6 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
     public let question: CoachQuestion?
     public let reasoningSummary: String?
 
-    private enum CodingKeys: String, CodingKey {
-        case id, role, text, toolActions, attachments, createdAt, modelTranscript, question, reasoningSummary
-    }
-
     public init(
         id: UUID = UUID(),
         role: CoachChatRole,
@@ -104,19 +100,6 @@ public struct CoachChatMessage: Identifiable, Codable, Equatable, Sendable {
         self.modelTranscript = modelTranscript
         self.question = question
         self.reasoningSummary = reasoningSummary
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        role = try container.decode(CoachChatRole.self, forKey: .role)
-        text = try container.decode(String.self, forKey: .text)
-        toolActions = try container.decodeIfPresent([CoachToolActionRecord].self, forKey: .toolActions) ?? []
-        attachments = try container.decodeIfPresent([CoachChatAttachment].self, forKey: .attachments) ?? []
-        createdAt = try container.decode(Date.self, forKey: .createdAt)
-        modelTranscript = try container.decodeIfPresent(Data.self, forKey: .modelTranscript)
-        question = try container.decodeIfPresent(CoachQuestion.self, forKey: .question)
-        reasoningSummary = try container.decodeIfPresent(String.self, forKey: .reasoningSummary)
     }
 
     public func markingToolActionUndone(id actionID: UUID) -> Self {

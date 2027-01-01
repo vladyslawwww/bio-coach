@@ -63,9 +63,8 @@ public struct WaterRoutine: Codable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let bottle = try container.decode(Int.self, forKey: .bottleAmountMillilitres)
-        let goal = try container.decodeIfPresent(Int.self, forKey: .dailyGoalMillilitres)
-            ?? Self.defaultDailyGoalMillilitres
-        let bottles = try container.decodeIfPresent(Int.self, forKey: .dailyBottleGoal)
+        let goal = try container.decode(Int.self, forKey: .dailyGoalMillilitres)
+        let bottles = try container.decode(Int.self, forKey: .dailyBottleGoal)
         let cue = try container.decodeIfPresent(RoutineCue.self, forKey: .cue)
         try self.init(
             bottleAmountMillilitres: bottle,
@@ -144,7 +143,7 @@ public struct WaterIntakeLog: Identifiable, Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let id = try container.decode(UUID.self, forKey: .id)
         let amount = try container.decode(Int.self, forKey: .amountMillilitres)
-        let beverage = try container.decodeIfPresent(BeverageKind.self, forKey: .beverageKind) ?? .water
+        let beverage = try container.decode(BeverageKind.self, forKey: .beverageKind)
         let loggedAt = try container.decode(Date.self, forKey: .loggedAt)
         let source = try container.decode(DataSourceKind.self, forKey: .source)
         let entryKind = try container.decode(WaterLogEntryKind.self, forKey: .entryKind)

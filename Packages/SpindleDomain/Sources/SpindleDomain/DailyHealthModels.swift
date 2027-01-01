@@ -53,18 +53,16 @@ public struct DailyHealthSnapshot: Identifiable, Codable, Equatable, Sendable {
         day = try container.decode(Date.self, forKey: .day)
         steps = decodedSteps
         activeEnergyKcal = decodedEnergy
-        hasMeasuredSteps = try container.decodeIfPresent(Bool.self, forKey: .hasMeasuredSteps)
-            ?? (decodedSteps > 0)
-        hasMeasuredActiveEnergy = try container.decodeIfPresent(Bool.self, forKey: .hasMeasuredActiveEnergy)
-            ?? (decodedEnergy > 0)
+        hasMeasuredSteps = try container.decode(Bool.self, forKey: .hasMeasuredSteps)
+        hasMeasuredActiveEnergy = try container.decode(Bool.self, forKey: .hasMeasuredActiveEnergy)
         sleep = try container.decodeIfPresent(SleepRecord.self, forKey: .sleep)
         nutrition = try container.decodeIfPresent(DailyNutrition.self, forKey: .nutrition)
         mood = try container.decodeIfPresent(MoodCheckIn.self, forKey: .mood)
-        workouts = try container.decodeIfPresent([WorkoutSession].self, forKey: .workouts) ?? []
-        importedActivities = try container.decodeIfPresent(
+        workouts = try container.decode([WorkoutSession].self, forKey: .workouts)
+        importedActivities = try container.decode(
             [ImportedActivity].self,
             forKey: .importedActivities
-        ) ?? []
+        )
         heart = try container.decodeIfPresent(HeartMetrics.self, forKey: .heart)
     }
 

@@ -199,15 +199,6 @@ struct SpindleDomainTests {
         let decoded = try JSONDecoder().decode(DailyHealthSnapshot.self, from: encoded)
         #expect(decoded.measuredSteps == 0)
         #expect(decoded.measuredActiveEnergyKcal == 0)
-
-        let legacyJSON = Data(
-            """
-            {"id":"2025-10-09","day":1760068800,"steps":0,"activeEnergyKcal":0,"workouts":[]}
-            """.utf8
-        )
-        let legacyDecoded = try JSONDecoder().decode(DailyHealthSnapshot.self, from: legacyJSON)
-        #expect(legacyDecoded.measuredSteps == nil)
-        #expect(legacyDecoded.measuredActiveEnergyKcal == nil)
     }
 
     @Test("AC-DOM-6: ExerciseSetLog stimulusQuality treats RIR 0...3 as maximal 1.0 factor")

@@ -15,19 +15,10 @@ public actor ActivityPlanRepository {
         let changes: [ActivityPlanChange]
         let matches: [ActivityMatch]
 
-        private enum CodingKeys: String, CodingKey { case plans, changes, matches }
-
         init(plans: [PlannedActivityBlock], changes: [ActivityPlanChange], matches: [ActivityMatch] = []) {
             self.plans = plans
             self.changes = changes
             self.matches = matches
-        }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            plans = try container.decode([PlannedActivityBlock].self, forKey: .plans)
-            changes = try container.decode([ActivityPlanChange].self, forKey: .changes)
-            matches = try container.decodeIfPresent([ActivityMatch].self, forKey: .matches) ?? []
         }
     }
 
@@ -126,15 +117,7 @@ public actor ActivityPlanRepository {
             return Archive(plans: memory, changes: memoryChanges, matches: memoryMatches)
         }
         do {
-            let data = try Data(contentsOf: file)
-            do {
-                return try JSONDecoder().decode(Archive.self, from: data)
-            } catch DecodingError.typeMismatch {
-                return try Archive(
-                    plans: JSONDecoder().decode([PlannedActivityBlock].self, from: data),
-                    changes: []
-                )
-            }
+            return try JSONDecoder().decode(Archive.self, from: Data(contentsOf: file))
         } catch CocoaError.fileReadNoSuchFile {
             return Archive(plans: [], changes: [])
         }

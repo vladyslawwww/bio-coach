@@ -2,7 +2,7 @@ import SceneKit
 import SpindleAnalytics
 import SwiftUI
 
-extension Bio3DSceneBuilder {
+extension Chart3DSceneBuilder {
     static func updateSelection(
         in scene: SCNScene,
         previousID: String?,

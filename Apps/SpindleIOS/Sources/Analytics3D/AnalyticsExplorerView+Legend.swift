@@ -10,7 +10,7 @@ extension AnalyticsExplorerView {
                 ForEach(rows, id: \.self) { row in
                     if let bar = bars.first(where: { $0.rowIndex == row }) {
                         let active = isolatedRow == row
-                        let color = Bio3DSceneBuilder.color(for: bar.pillarTag)
+                        let color = Chart3DSceneBuilder.color(for: bar.pillarTag)
                         Button {
                             inspected = nil
                             isolatedRow = active ? nil : row

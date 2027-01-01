@@ -3,11 +3,11 @@ import SpindleAnalytics
 import SwiftUI
 
 /// Interactive GPU-accelerated SceneKit viewport with orbit/zoom and tap-to-inspect hit testing.
-struct Bio3DSceneView: UIViewRepresentable {
+struct Chart3DSceneView: UIViewRepresentable {
     let report: HistoricalAnalyticsLensReport
-    let mode: Bio3DVisualMode
+    let mode: Chart3DVisualMode
     let isolatedRow: Int?
-    @Binding var inspected: Bio3DInspectedPoint?
+    @Binding var inspected: Chart3DInspectedPoint?
     let resetToken: Int
     let isDark: Bool
     let reduceMotion: Bool
@@ -60,7 +60,7 @@ struct Bio3DSceneView: UIViewRepresentable {
             context.coordinator.lastSelectedID = inspected?.id
         } else if context.coordinator.lastSelectedID != inspected?.id {
             if let scene = view.scene {
-                Bio3DSceneBuilder.updateSelection(
+                Chart3DSceneBuilder.updateSelection(
                     in: scene,
                     previousID: context.coordinator.lastSelectedID,
                     selectedID: inspected?.id,
@@ -77,7 +77,7 @@ struct Bio3DSceneView: UIViewRepresentable {
     }
 
     private func rebuildScene(in view: SCNView, coordinator: Coordinator) {
-        let scene = Bio3DSceneBuilder.makeScene(
+        let scene = Chart3DSceneBuilder.makeScene(
             report: report,
             mode: mode,
             selection: (isolatedRow, inspected?.id),
@@ -96,15 +96,15 @@ struct Bio3DSceneView: UIViewRepresentable {
         guard let pov = view.pointOfView else { return }
         SCNTransaction.begin()
         SCNTransaction.animationDuration = reduceMotion ? 0 : 0.35
-        pov.position = Bio3DSceneBuilder.defaultCameraPosition
-        pov.look(at: Bio3DSceneBuilder.defaultLookTarget)
+        pov.position = Chart3DSceneBuilder.defaultCameraPosition
+        pov.look(at: Chart3DSceneBuilder.defaultLookTarget)
         SCNTransaction.commit()
     }
 
     struct SceneSignature: Equatable {
         let lens: AnalyticsLens
         let range: AnalyticsTimeRange
-        let mode: Bio3DVisualMode
+        let mode: Chart3DVisualMode
         let isolatedRow: Int?
         let bars: [SurfaceBarPoint]
         let scatterPoints: [ScatterPoint3D]

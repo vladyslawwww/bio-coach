@@ -57,7 +57,7 @@ public struct PortableBackup: Codable, Sendable, Equatable {
                 revision: container.decode(Int.self, forKey: .revision),
                 updatedAt: container.decode(Date.self, forKey: .updatedAt),
                 fields: container.decode([String: String].self, forKey: .fields),
-                photos: container.decodeIfPresent([PhotoClass: Data].self, forKey: .photos) ?? [:]
+                photos: container.decode([PhotoClass: Data].self, forKey: .photos)
             )
         }
 

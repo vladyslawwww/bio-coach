@@ -5,7 +5,7 @@ description: Record durable architectural or owner product decisions as concise 
 
 # Record ADR
 
-ADRs explain past choices and bind nobody. Override one without approval when a better option or need appears, and update it in the same PR. Write one when the reason for a choice would otherwise be lost. Follow the threshold in `docs/decisions/README.md`.
+ADRs explain past choices and bind nobody. Override one without approval when a better option or need appears, and update it in the same PR. If a new ADR replaces an old one, delete the old file and its index row. Write one when the reason for a choice would otherwise be lost. Follow the threshold in `docs/decisions/README.md`.
 
 ## Decision filter (avoid ADR spam)
 

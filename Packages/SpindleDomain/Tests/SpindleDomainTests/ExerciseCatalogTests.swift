@@ -3,7 +3,7 @@ import SpindleDomain
 import SpindleTestSupport
 import Testing
 
-@Suite("Exercise catalog, legacy decoding, and volume landmark properties")
+@Suite("Exercise catalog and volume landmark properties")
 struct ExerciseCatalogTests {
     @Test("FAC-4: Curated catalog covers 50+ movements across all 14 muscle groups")
     func catalogCoverageAndSubstitutions() {
@@ -66,46 +66,6 @@ struct ExerciseCatalogTests {
         draft.selectCatalogExercise(legPress)
         #expect(draft.exerciseName == "45-Degree Leg Press")
         #expect(draft.plannedDay?.slots[1].exerciseName == plan.days[0].slots[1].exerciseName)
-    }
-
-    @Test("FAC-5: Legacy TrainingDraftState JSON decodes without technique or plannedDay")
-    func legacyDraftDecodingCompatibility() throws {
-        let legacyDraftJSON = """
-        {
-          "isActive": true,
-          "isMinimumViableSession": false,
-          "sets": [],
-          "exerciseName": "Back Squat",
-          "loadKg": 80.0,
-          "reps": 8,
-          "rir": 2,
-          "mindMuscleConnection": 4,
-          "perceivedTension": 4
-        }
-        """
-        let decoded = try JSONDecoder().decode(TrainingDraftState.self, from: Data(legacyDraftJSON.utf8))
-        #expect(decoded.technique == .straight)
-        #expect(decoded.isGymVisit)
-        #expect(decoded.plannedDay == nil)
-    }
-
-    @Test("FAC-5: ExerciseSetLog decodes legacy JSON without technique or muscleGroup")
-    func legacySetLogDecodingCompatibility() throws {
-        let legacyJSON = """
-        {
-          "id": "11111111-1111-1111-1111-111111111111",
-          "exerciseName": "Back Squat",
-          "loadKg": 100.0,
-          "reps": 8,
-          "rir": 2,
-          "mindMuscleConnection": 4,
-          "perceivedTension": 5
-        }
-        """
-        let decoded = try JSONDecoder().decode(ExerciseSetLog.self, from: Data(legacyJSON.utf8))
-        #expect(decoded.technique == .straight)
-        #expect(decoded.muscleGroup == nil)
-        #expect(decoded.loadKg == 100.0)
     }
 
     @Test("Property: VolumeLandmarks always enforce monotonic MV <= MEV <= MAV <= MRV")

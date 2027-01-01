@@ -19,7 +19,7 @@ extension AnalyticsExplorerView {
 
     private var sceneViewport: some View {
         ZStack(alignment: .topLeading) {
-            Bio3DSceneView(
+            Chart3DSceneView(
                 report: report,
                 mode: visualMode,
                 isolatedRow: isolatedRow,
@@ -50,10 +50,10 @@ extension AnalyticsExplorerView {
             .allowsHitTesting(false)
     }
 
-    private func inspectedPill(_ point: Bio3DInspectedPoint) -> some View {
+    private func inspectedPill(_ point: Chart3DInspectedPoint) -> some View {
         HStack(spacing: 8) {
             Circle()
-                .fill(Bio3DSceneBuilder.color(for: point.pillarTag))
+                .fill(Chart3DSceneBuilder.color(for: point.pillarTag))
                 .frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 1) {
                 Text(point.headline).font(.footnote.weight(.bold))

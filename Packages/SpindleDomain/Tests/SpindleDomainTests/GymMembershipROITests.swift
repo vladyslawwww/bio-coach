@@ -106,24 +106,6 @@ struct GymMembershipROITests {
         #expect(mixedROI.costPerVisit == 60)
     }
 
-    @Test("AC-2: legacy WorkoutSession JSON without isGymVisit decodes as a gym visit")
-    func legacyWorkoutSessionJSONDefaultsGymVisitToTrue() throws {
-        let json = """
-        {
-          "id": "00000000-0000-0000-0000-000000000042",
-          "startedAt": 1760000000,
-          "durationMinutes": 30,
-          "sets": [],
-          "isMinimumViableSession": true,
-          "source": "manualEntry"
-        }
-        """
-        let decoded = try JSONDecoder().decode(WorkoutSession.self, from: Data(json.utf8))
-        #expect(decoded.isGymVisit)
-        #expect(decoded.isMinimumViableSession)
-        #expect(!decoded.isShortened)
-    }
-
     @Test("AC-1: only confirmed eligible visits count toward the matching membership")
     func configurableMembershipROIUsesConfirmedEligibility() throws {
         let start = Date(timeIntervalSince1970: 1_759_276_800)

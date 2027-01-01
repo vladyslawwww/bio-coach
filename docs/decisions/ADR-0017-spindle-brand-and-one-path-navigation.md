@@ -1,6 +1,6 @@
 # ADR-0017: Spindle Brand and One-Path Navigation
 
-- **Status:** Accepted (supersedes [ADR-0010](ADR-0010-calm-kinetic-editorial-design-system.md))
+- **Status:** Accepted
 - **Date:** 2026-12-31
 - **Decided by:** Owner
 

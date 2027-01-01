@@ -165,9 +165,9 @@ public struct MesocyclePlan: Identifiable, Codable, Equatable, Sendable {
             days: container.decode([MesocycleDay].self, forKey: .days),
             createdAt: container.decode(Date.self, forKey: .createdAt),
             earlyDeloadTriggered: container
-                .decodeIfPresent(Bool.self, forKey: .earlyDeloadTriggered) ?? false,
+                .decode(Bool.self, forKey: .earlyDeloadTriggered),
             preDeloadDays: container.decodeIfPresent([MesocycleDay].self, forKey: .preDeloadDays),
-            isCompleted: container.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
+            isCompleted: container.decode(Bool.self, forKey: .isCompleted)
         )
     }
 

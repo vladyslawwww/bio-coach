@@ -13,7 +13,8 @@ public enum ExerciseCatalog {
         all.first { $0.id == id }
     }
 
-    private static let legacyAliases: [String: String] = [
+    /// Short names people type or say.
+    private static let aliases: [String: String] = [
         "bench press": "flat_bb_bench",
         "squat": "back_squat",
         "deadlift": "romanian_deadlift",
@@ -32,7 +33,7 @@ public enum ExerciseCatalog {
         if let exact = all.first(where: { $0.name.lowercased() == query }) {
             return exact
         }
-        if let aliasID = legacyAliases[query], let aliased = find(id: aliasID) {
+        if let aliasID = aliases[query], let aliased = find(id: aliasID) {
             return aliased
         }
         return all.first {

@@ -3,7 +3,7 @@ public import SpindleDomain
 
 public actor ClewHealthRecordRepository {
     public static let local = ClewHealthRecordRepository(file: URL.applicationSupportDirectory
-        .appending(path: "Spindle/clew-health.json"))
+        .appending(path: "Spindle/health-records.json"))
     private let store: AtomicJSONFileStore<[ClewHealthRecord]>?
     private var memory: [ClewHealthRecord] = []
 

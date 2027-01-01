@@ -41,7 +41,7 @@ public actor DailyRoutineRepository: DailyRoutineRepositoryProtocol {
 
     public static var local: DailyRoutineRepository {
         DailyRoutineRepository(
-            file: URL.applicationSupportDirectory.appending(path: "Spindle/daily-routine.json")
+            file: URL.applicationSupportDirectory.appending(path: "Spindle/routine.json")
         )
     }
 

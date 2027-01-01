@@ -96,6 +96,8 @@ struct SpindleStrandView: View {
 
     @ViewBuilder
     private var furtherButtons: some View {
+        Button("Change goal") { navigator.open(.goals) }
+            .accessibilityIdentifier(AccessibilityID.strandGoal)
         Button("Longer history") { navigator.present(.analytics(pillar.lens)) }
             .accessibilityIdentifier(AccessibilityID.strandHistory)
         Button("Ask about this") {

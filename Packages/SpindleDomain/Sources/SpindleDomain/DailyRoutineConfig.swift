@@ -102,6 +102,17 @@ public struct DailyRoutineConfig: Codable, Equatable, Sendable {
         )
     }
 
+    public func replacing(pillarThresholds: PillarGoalThresholds) throws -> Self {
+        try Self(
+            morningStartHour: morningStartHour,
+            daytimeStartHour: daytimeStartHour,
+            eveningStartHour: eveningStartHour,
+            items: items,
+            pillarThresholds: pillarThresholds,
+            preferredMVSMinutes: preferredMVSMinutes
+        )
+    }
+
     public func activeSlot(at date: Date, calendar: Calendar) -> RoutineSlot {
         let hour = calendar.component(.hour, from: date)
         if hour >= eveningStartHour || hour < morningStartHour {

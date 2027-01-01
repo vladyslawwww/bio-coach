@@ -18,6 +18,7 @@ public extension TodayGlance {
             healthSnapshots: input.healthSnapshots,
             wellnessSnapshot: input.wellnessSnapshot,
             measurements: input.measurements,
+            cardio: input.cardio,
             referenceDate: tomorrow,
             calendar: calendar
         )

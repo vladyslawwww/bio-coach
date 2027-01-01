@@ -71,9 +71,6 @@ public struct DailyRoutineConfigPatch: Codable, Equatable, Sendable {
     public let daytimeStartHour: RoutineFieldChange<Int>?
     public let eveningStartHour: RoutineFieldChange<Int>?
     public let preferredMVSMinutes: RoutineFieldChange<Int>?
-    public let dailyStepGoal: RoutineFieldChange<Int>?
-    public let sleepHoursGoal: RoutineFieldChange<Double>?
-    public let weeklyWorkoutTarget: RoutineFieldChange<Int>?
     public let itemPatches: [RoutineItemPatch]
 
     public init(
@@ -81,18 +78,12 @@ public struct DailyRoutineConfigPatch: Codable, Equatable, Sendable {
         daytimeStartHour: RoutineFieldChange<Int>? = nil,
         eveningStartHour: RoutineFieldChange<Int>? = nil,
         preferredMVSMinutes: RoutineFieldChange<Int>? = nil,
-        dailyStepGoal: RoutineFieldChange<Int>? = nil,
-        sleepHoursGoal: RoutineFieldChange<Double>? = nil,
-        weeklyWorkoutTarget: RoutineFieldChange<Int>? = nil,
         itemPatches: [RoutineItemPatch] = []
     ) {
         self.morningStartHour = morningStartHour
         self.daytimeStartHour = daytimeStartHour
         self.eveningStartHour = eveningStartHour
         self.preferredMVSMinutes = preferredMVSMinutes
-        self.dailyStepGoal = dailyStepGoal
-        self.sleepHoursGoal = sleepHoursGoal
-        self.weeklyWorkoutTarget = weeklyWorkoutTarget
         self.itemPatches = itemPatches
     }
 }

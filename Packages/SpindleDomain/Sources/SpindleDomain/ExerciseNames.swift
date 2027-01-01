@@ -15,15 +15,27 @@ enum ExerciseNames {
         }
     }
 
+    /// A word of a query.
+    struct Typed {
+        let text: String
+        /// Spelled like a word of some name or like its opposite, so it is not a typo of another word.
+        let isKnown: Bool
+
+        init(_ text: String) {
+            self.text = text
+            isKnown = knownWords.contains(text) || knownWords.contains { isSameWord(text, $0) }
+        }
+    }
+
     /// Best fit of a query to any name of an exercise, or nil when a word of the query fits none of them.
     /// Typos and other word endings count only when `loosely` is set.
-    static func fit(_ query: [String], to exercise: ExerciseDefinition, loosely: Bool) -> Fit? {
+    static func fit(_ query: [Typed], to exercise: ExerciseDefinition, loosely: Bool) -> Fit? {
         names(of: exercise).compactMap { fit(query, to: $0, loosely: loosely) }.min()
     }
 
     /// Fit of a query whose words come from several names of one exercise, as in "wznosy hantli bokiem" from
     /// "Wznosy bokiem" and "Unoszenie hantli bokiem".
-    static func fitAcrossNames(_ query: [String], to exercise: ExerciseDefinition) -> Fit? {
+    static func fitAcrossNames(_ query: [Typed], to exercise: ExerciseDefinition) -> Fit? {
         let all = names(of: exercise).joined().reduce(into: [String]()) { words, word in
             if !words.contains(word) {
                 words.append(word)
@@ -41,7 +53,7 @@ enum ExerciseNames {
         wordsByID[exercise.id, default: [words(exercise.name)]]
     }
 
-    private static func fit(_ query: [String], to name: [String], loosely: Bool) -> Fit? {
+    private static func fit(_ query: [Typed], to name: [String], loosely: Bool) -> Fit? {
         var remaining = name
         var total = 0
         for word in query {
@@ -76,7 +88,8 @@ enum ExerciseNames {
 
     /// 0 for the same word, 1 for its start while typing, more for a typo or another ending. Nil for another
     /// word.
-    private static func cost(of typed: String, for word: String, loosely: Bool) -> Int? {
+    private static func cost(of query: Typed, for word: String, loosely: Bool) -> Int? {
+        let typed = query.text
         if typed == word {
             return 0
         }
@@ -87,29 +100,41 @@ enum ExerciseNames {
         if loosely, typed.count >= 3, typed == word + "s" {
             return 2
         }
-        guard
-            loosely, typed.count >= 3, !lookalikes.contains(typed),
-            abs(typed.count - word.count) <= 2 else { return nil }
+        if loosely, !query.isKnown, let edits = typos(in: typed, of: word) {
+            return edits * 2
+        }
+        return loosely && isSameWord(typed, word) ? 5 : nil
+    }
+
+    /// How many letters are wrong, or nil when that makes it another word.
+    private static func typos(in typed: String, of word: String) -> Int? {
+        guard typed.count >= 3, abs(typed.count - word.count) <= 2 else { return nil }
         let longest = max(typed.count, word.count)
         let edits = editDistance(Array(typed), Array(word))
         // One letter makes another word of a short one, so "hack" is not "back". A swap is still a typo.
         let allowed = longest >= 8 ? 2 : longest >= 5 || typed.sorted() == word.sorted() ? 1 : 0
-        if edits <= allowed {
-            return edits * 2
-        }
-        let stem = typed.commonPrefix(with: word)
-        let isSameStem = stem.count >= 4
-            && [typed, word].allSatisfy { endings.contains(String($0.dropFirst(stem.count))) }
-        return isSameStem ? 5 : nil
+        return edits <= allowed ? edits : nil
     }
 
-    /// Opposite movements one letter apart. Typed in full, each means only itself.
-    private static let lookalikes: Set = ["abduction", "adduction", "abductor", "adductor"]
+    /// Whether two words differ only in their ending.
+    private static func isSameWord(_ one: String, _ other: String) -> Bool {
+        let stem = one.commonPrefix(with: other)
+        return stem.count >= 4
+            && [one, other].allSatisfy { endings.contains(String($0.dropFirst(stem.count))) }
+    }
+
+    /// Every word of a name. Opposite movements differ by a letter or two, as in "згинання" and "розгинання",
+    /// so a word spelled right never counts as a typo. The last ones have no exercise yet.
+    private static let knownWords = Set(wordsByID.values.joined().joined()).union([
+        "abduction", "adduction", "abductor", "adductor", "odwodzenie", "przywodzenie", "zginanie",
+        "відведення", "приведення", "зведення", "розведення", "згинання", "розгинання",
+    ])
 
     /// Plurals and cases, as in przysiadu, przysiadów and присідань. Accents are already folded.
     private static let endings: Set = [
         "", "s", "es", "a", "e", "i", "o", "u", "y", "ow", "om", "em", "ie", "ia", "iu",
         "а", "е", "и", "і", "о", "у", "ю", "я", "ь", "ів", "ам", "ом", "ою", "ею", "ах",
+        "ям", "ями", "ами", "ях", "ach", "ami",
     ]
 
     /// Insertions, deletions, replacements and swaps of neighbouring letters.

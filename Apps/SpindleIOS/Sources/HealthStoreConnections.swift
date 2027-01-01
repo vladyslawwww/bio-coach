@@ -44,7 +44,7 @@ extension HealthStore {
         if source == .appleHealth, requestPermissions {
             try await requestAuthorization()
         } else {
-            await loadFitatuHistory()
+            await loadFoodLog()
             await reload()
         }
     }

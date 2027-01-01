@@ -1,18 +1,19 @@
-# ADR-0003: HealthKit + Fitatu Synchronization & Deduplication
+# ADR-0003: Food is logged in Spindle; HealthKit brings everything else
 
-- **Status:** Accepted
+- **Status:** Accepted, rewritten 2027-01-01
 - **Date:** 2026-11-28
 
 ## Context
-Fitatu is the primary nutrition/macro tracker used by the author, and Fitatu does not offer an official public REST API. However, Fitatu natively supports two-way synchronization with Apple Health (HealthKit), writing dietary energy, protein, carbohydrates, and fats directly to HealthKit.
+Spindle used to read daily food totals that Fitatu wrote to Apple Health, which needs a paid Fitatu plan and carries only energy and three macros. The owner wants food, including micronutrients, logged in Spindle without another health subscription.
 
 ## Decision
-1. Use **Apple HealthKit** as the primary ingestion bus for Fitatu nutrition data, Apple Watch workouts, steps/NEAT, sleep, resting HR, and HRV.
-2. Support CSV/manual fallback imports via `DataSourceKind.fitatuImport` and `.manualEntry`.
-3. Enforce deterministic per-day deduplication in `HealthSnapshotMerger` so workouts and active calories are never double-counted when Fitatu, Apple Watch, and iPhone all write to HealthKit.
-4. Request all HealthKit read types that can improve the app's deterministic health, fitness, nutrition, sleep, readiness, and coaching analysis. Add types behind explicit user consent and surface denied/partial data states without inventing values.
-5. Write Spindle-produced records back to HealthKit when HealthKit exposes a supported type. Workout completion and user-loggable body measurements are required write surfaces; additions require source provenance and duplicate-safe writes.
+1. **Food log:** `FoodRepository` keeps foods and entries. Each entry keeps its own numbers, and a nutrient nobody stated is unknown, never zero.
+2. **Sources:** Open Food Facts by barcode (only the barcode is sent), and Fitatu's Excel export for past days. Fitatu's private API is never used.
+3. **No double counting:** on a day with food logged in Spindle, `HealthSnapshotMerger` uses only the food log. Other days keep what Apple Health has.
+4. **HealthKit** stays the source for workouts, steps, sleep, resting heart rate and HRV. Workouts and active energy are merged per day so nothing counts twice.
+5. **Reading and writing:** request read types behind explicit consent, show denied or partial data as it is, and write Spindle's own records back where HealthKit has a type, with provenance and duplicate-safe writes.
 
 ## Consequences
-- Reliable, ToS-compliant Fitatu integration on iOS with zero fragile web scraping.
-- Onboarding UI must include a 3-step guide to enable Fitatu -> Apple Health permissions.
+- No Fitatu plan is needed once past days are imported.
+- Logging one item here on a day also tracked elsewhere shows only that item for the day.
+- Open Food Facts is filled in by volunteers, so missing or impossible numbers ask for the label.

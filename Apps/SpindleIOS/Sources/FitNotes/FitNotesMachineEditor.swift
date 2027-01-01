@@ -64,8 +64,10 @@ struct FitNotesMachineEditor: View {
                 Section(gymName) {
                     LabelScanButton(title: "Scan the placard", onScan: fill)
                     TextField("Machine name", text: $draft.name)
+                        .accessibilityLabel("Machine name")
                         .accessibilityIdentifier("gym.machine.name")
                     TextField("Main exercise", text: $draft.exerciseName)
+                        .accessibilityLabel("Main exercise")
                         .accessibilityIdentifier("gym.machine.exercise")
                     Picker("Movement", selection: $draft.movementGroup) {
                         ForEach(TrainingCoverageGroup.allCases, id: \.self) { Text($0.title).tag($0) }

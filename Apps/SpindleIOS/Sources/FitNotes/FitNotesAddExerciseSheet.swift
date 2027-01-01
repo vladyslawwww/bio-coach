@@ -72,7 +72,7 @@ struct FitNotesAddExerciseSheet: View {
                             Text(kind.title).tag(Optional(kind))
                         }
                     }
-                    savedEquipmentSections
+                    savedEquipmentSections(listing: items)
                     // A known name, such as RDL, is offered before making a new exercise of it.
                     let isKnown = ExerciseCatalog.knowsName(trimmedQuery)
                     if !isKnown {
@@ -150,13 +150,13 @@ struct FitNotesAddExerciseSheet: View {
     }
 
     @ViewBuilder
-    private var savedEquipmentSections: some View {
+    private func savedEquipmentSections(listing items: [ExerciseDefinition]) -> some View {
         if
             let gym = gymPreferences.venues.first(where: { $0.id == gymPreferences.defaultVenueID }),
             category == nil || category == .machine
         {
             FitNotesGymMachineRows(
-                gym: gym, query: trimmedQuery, foundExercises: Set(catalogItems.map(\.name))
+                gym: gym, query: trimmedQuery, foundExercises: Set(items.map(\.name))
             ) { selection in
                 onSelect(selection)
                 dismiss()

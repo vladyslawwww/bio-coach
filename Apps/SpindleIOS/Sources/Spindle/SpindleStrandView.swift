@@ -6,6 +6,7 @@ import SwiftUI
 struct SpindleStrandView: View {
     let strand: PillarStrand
     let band: SpindleBand?
+    let goal: PillarGoalThresholds
     let calendar: Calendar
     let navigator: SpindleNavigator
 
@@ -17,6 +18,7 @@ struct SpindleStrandView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SpindleSpacing.lg) {
                 today
+                SpindlePillarExplanation(pillar: pillar, goal: goal, askClew: navigator.ask)
                 Text(strand.takeaway ?? pillar.emptySentence)
                     .font(SpindleType.display(.title))
                     .fixedSize(horizontal: false, vertical: true)

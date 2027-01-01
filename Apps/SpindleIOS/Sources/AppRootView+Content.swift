@@ -77,6 +77,7 @@ extension AppRootView {
                 band: SpindleDay.build(
                     input: analyticsInput, routine: routineEvaluation, thresholds: thresholds
                 ).bands.first { $0.pillar == pillar },
+                goal: thresholds,
                 calendar: health.calendar,
                 navigator: navigator
             )

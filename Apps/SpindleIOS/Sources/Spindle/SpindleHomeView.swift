@@ -13,8 +13,6 @@ struct SpindleHomeView: View {
     let navigator: SpindleNavigator
     @Binding var showsList: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.spindleSensorySafe) private var sensorySafe
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -82,25 +80,9 @@ struct SpindleHomeView: View {
     }
 
     private var listToggle: some View {
-        let left = routine.items.count(where: \.status.isDueNow)
-        return Button {
-            withAnimation(SpindleMotion.snappy(sensorySafe: sensorySafe, reduceMotion: reduceMotion)) {
-                showsList.toggle()
-            }
-        } label: {
-            HStack {
-                Text(day.listTitle(open: left)).font(.body.weight(.semibold))
-                Spacer()
-                Image(systemName: showsList ? "chevron.up" : "chevron.down")
-                    .foregroundStyle(SpindlePalette.inkMuted)
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(SpindlePalette.ink)
-            .frame(minHeight: 48)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityValue(showsList ? "Open" : "Closed")
+        SpindleDisclosureRow(
+            title: day.listTitle(open: routine.items.count(where: \.status.isDueNow)), isOpen: $showsList
+        )
         .accessibilityIdentifier(AccessibilityID.dayListToggle)
     }
 

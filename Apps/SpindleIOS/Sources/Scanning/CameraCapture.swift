@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-< struct CameraCapture: UIViewControllerRepresentable {
-    = let onCapture: (Data?) -> Void
+struct CameraCapture: UIViewControllerRepresentable {
+    let onCapture: (Data?) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onCapture: onCapture)

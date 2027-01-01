@@ -10,7 +10,7 @@ extension BYOKHarnessAgent {
     }
 
     static func initialWireMessages(_ input: BYOKHarnessTurnInput) -> [BYOKHarnessMessage] {
-        var wire: [BYOKHarnessMessage] = input.history.suffix(24).flatMap { message -> [BYOKHarnessMessage] in
+        var wire = recentHistory(input.history).flatMap { message -> [BYOKHarnessMessage] in
             switch message.role {
             case .user:
                 [.user(datedPrompt(message.text, at: message.createdAt), attachments: message.attachments)]
@@ -19,7 +19,33 @@ extension BYOKHarnessAgent {
             }
         }
         wire.append(.user(datedPrompt(input.userPrompt, at: input.now), attachments: input.attachments))
-        return wire
+        return withRecentPhotos(wire)
+    }
+
+    /// Photos are sent again with every request, so only the two latest messages keep theirs.
+    static func withRecentPhotos(_ messages: [BYOKHarnessMessage]) -> [BYOKHarnessMessage] {
+        var kept = 0
+        return Array(messages.reversed().map { message -> BYOKHarnessMessage in
+            guard case let .user(text, attachments) = message, !attachments.isEmpty else { return message }
+            kept += 1
+            guard kept > 2 else { return message }
+            return .user(text +
+                "\n\n[Photos shared here are no longer attached. Ask for them again if needed.]")
+        }.reversed())
+    }
+
+    /// Keeps the last 24 to 35 messages. The start moves 12 at a time, because moving it on every message
+    /// would change the start of the request and lose the provider's cache.
+    private static func recentHistory(_ history: [ClewChatMessage]) -> ArraySlice<ClewChatMessage> {
+        history.dropFirst(max(0, history.count - 24) / 12 * 12)
+    }
+
+    /// Claude ties signed thinking to the exact request it came from. By the next message the system prompt
+    /// and
+    /// history have moved on, and it would reject the whole request.
+    private static func withoutSignedThinking(_ frame: BYOKHarnessMessage) -> BYOKHarnessMessage {
+        guard case let .assistant(text, calls, _) = frame else { return frame }
+        return .assistant(text: text, toolCalls: calls)
     }
 
     private static func historicalFrames(
@@ -46,7 +72,9 @@ extension BYOKHarnessAgent {
                     }
                 })
             else { return plain }
-            return transcript.frames
+            return config.platform == .anthropic
+                ? transcript.frames.map(withoutSignedThinking)
+                : transcript.frames
         } catch {
             return plain
         }

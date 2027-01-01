@@ -156,6 +156,10 @@ struct SpindleDayTests {
         let normal = build(input(usual + [snapshot(0, sleep: 7)]))
         #expect(!normal.headline.contains("night"))
 
+        let unworn = build(input([snapshot(-7, sleep: 0)] + usual + [snapshot(0, sleep: 6.5)]))
+        #expect(unworn.detail == short.detail, "A night without a reading is not a night without sleep")
+        #expect(!build(input(usual + [snapshot(0, sleep: 0)])).headline.contains("night"))
+
         let tooFew = build(input(usual.suffix(4) + [snapshot(0, sleep: 5)]))
         #expect(!tooFew.headline.contains("night"))
     }

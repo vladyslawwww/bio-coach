@@ -54,7 +54,7 @@ public struct SupplementLabel: Equatable, Sendable {
         let hasPer100Column = rows.contains(where: \.describesPer100)
         let takesSeveral = rows.contains(where: \.describesSeveralUnits)
         let usable = rows.filter { row in
-            !row.describesPack && !row.describesPer100
+            row.isUnderstood && !row.describesPack && !row.describesPer100
                 && !(takesSeveral && row.describesOneUnit)
                 // Without column positions, a bare number beside a per 100 g column could belong to it.
                 && (!hasPer100Column || row.describesServing)
@@ -65,6 +65,8 @@ public struct SupplementLabel: Equatable, Sendable {
         }
         // One named substance: an amount per serving or capsule is its dose, unless the product is a salt.
         guard
+            // The serving of a table with two columns weighs more than the substance in it.
+            !hasPer100Column,
             Set(rows.flatMap(\.mentions).map(\.substance.name)).count == 1,
             !(substance.isMineral && rows.contains(where: \.namesSalt))
         else { return nil }

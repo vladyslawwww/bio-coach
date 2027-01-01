@@ -8,7 +8,16 @@ cd "$REPO_ROOT"
 mkdir -p "$REPO_ROOT/.build/reports"
 
 start_ms="$(python3 -c 'import time; print(int(time.time()*1000))')"
-"$REPO_ROOT/scripts/test.sh" "PerformanceBudgetTests"
+# The suite skips itself without this. A skipped run must not count as a pass.
+test_log="$(SPINDLE_PERF_GATE=1 "$REPO_ROOT/scripts/test.sh" "PerformanceBudgetTests" 2>&1)" || {
+    echo "$test_log" >&2
+    exit 1
+}
+echo "$test_log"
+if ! grep -q 'Test "PERF-1.*passed after' <<<"$test_log"; then
+    echo "ERROR: PERF-1 did not run." >&2
+    exit 1
+fi
 end_ms="$(python3 -c 'import time; print(int(time.time()*1000))')"
 elapsed_ms=$((end_ms - start_ms))
 

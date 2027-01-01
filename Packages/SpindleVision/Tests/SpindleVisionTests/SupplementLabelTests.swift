@@ -1,3 +1,4 @@
+import CoreGraphics
 import SpindleVision
 import Testing
 
@@ -53,6 +54,12 @@ struct SupplementLabelTests {
         Example(["Zinc", "Serving size: 2 capsules", "Zinc 30 mg"], "Zinc", "30 mg"),
         Example(["Jod 0,150 mg"], "Iodine", "0.15 mg"),
         Example(["Ashwagandha", "600 mg per serving"], "Ashwagandha", "600 mg"),
+        Example(["Vitamin D3 2’500 IU"], "Vitamin D3", "2500 IU"),
+        Example(["Zinc 20 mg (zinc gluconate)"], "Zinc", "20 mg"),
+        Example(["Zinc 20 mg (zinc gluconate 140 mg)"], "Zinc", "20 mg"),
+        Example(["Vitamin D3", "Serving size: 2 gummies", "Vitamin D3 800 IU"], "Vitamin D3", "800 IU"),
+        Example(["Вітамін D3", "Добавка дієтична", "Вітамін D3 400 МО/крапля"], "Vitamin D3", "400 IU"),
+        Example(["OstroVit Vitamin C 1000 mg high strength"], "Vitamin C", "1000 mg"),
     ]
 
     @Test("Reads the name and dose", arguments: examples)
@@ -83,12 +90,49 @@ struct SupplementLabelTests {
         ["Ashwagandha", "Serving size 1 capsule (0.6 g)"],
         ["Ashwagandha", "per 100 g 400 mg"],
         ["Creatine", "Serving size 1,000 g"],
+        ["Ashwagandha serving size: 2 capsules (1200 mg total weight)"],
+        ["Creatine 5 g gross weight"],
+        ["Vitamin C 500 mg equivalent"],
+        // The salt the mineral comes from.
+        ["Zinc (from 140 mg zinc gluconate)"],
+        ["Zinc, 140 mg zinc gluconate"],
+        // A serving of a flavoured powder holds less creatine than it weighs.
+        ["Creatine", "Serving size: 6 g", "Per 100 g Per serving", "Creatine monohydrate 83 g 5 g"],
+        // One of two drops, gummies or tablets.
+        ["Вітамін D3", "Розмір порції: 2 краплі", "Вітамін D3 400 МО/крапля"],
+        ["Vitamin D3", "Serving Size: 2 Gummies", "Vitamin D3 400 IU per gummy"],
+        ["Witamina C", "Stosować dwie tabletki dziennie", "Witamina C 500 mg w 1 tabletce"],
+        // A range, a fraction and a product.
+        ["Vitamin B12 4–8 mcg"],
+        ["Vitamin B12 4 - 8 mcg"],
+        ["Melatonin 1/2 mg"],
+        ["Vitamin C 2 x 500 mg"],
     ])
     func leavesAnUnclearDoseEmpty(rows: [String]) throws {
         let label = try #require(read(rows))
         #expect(label.name != nil)
         #expect(label.amount == nil)
         #expect(label.unit == nil)
+    }
+
+    @Test("Pieces of another panel do not lend their number to the substance")
+    func splitPanel() throws {
+        func piece(_ text: String, x: Double, width: Double) -> RecognizedPiece {
+            RecognizedPiece(
+                text: text,
+                confidence: 1,
+                start: CGPoint(x: x, y: 100),
+                end: CGPoint(x: x + width, y: 100),
+                height: 20
+            )
+        }
+        let label = try #require(SupplementLabel(LabelScan(pieces: [
+            piece("Vitamin B12", x: 0, width: 120),
+            piece("Capsule shell", x: 680, width: 125),
+            piece("500 mg", x: 930, width: 60),
+        ])))
+        #expect(label.name == "Vitamin B12")
+        #expect(label.amount == nil)
     }
 
     @Test("A table of many substances has no single name") func aTableOfManySubstancesHasNoSingleName() {

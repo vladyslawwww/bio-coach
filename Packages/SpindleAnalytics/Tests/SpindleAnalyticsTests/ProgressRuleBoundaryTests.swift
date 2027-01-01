@@ -115,6 +115,9 @@ struct ProgressRuleBoundaryTests {
             input: Self.input(workouts: [workout])
         )
         #expect(report.kpis.first { $0.id == "train-volume" }?.value == "800 kg")
+        // 50 kg for 10 reps is the better lift, whichever set came first.
+        let best = report.kpis.first { $0.id == "train-peak" }?.numericValue
+        #expect(try best == Self.benchSet(reps: 10).estimatedOneRepMaxKg)
     }
 
     @Test("Two weigh-ins one day apart are enough for a weekly rate")

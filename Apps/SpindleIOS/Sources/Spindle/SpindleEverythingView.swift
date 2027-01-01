@@ -94,6 +94,9 @@ struct SpindleEverythingView: View {
             Entry(title: "Goals", detail: "The result you want, and a goal for each pillar") {
                 $0.open(.goals)
             },
+            Entry(title: "Suggestions", detail: "What fits your goals and habits, and what you tried") {
+                $0.open(.suggestions)
+            },
             Entry(title: "Daily list", detail: "What each day asks for, and when") { $0.present(.routine) },
             Entry(title: "Workout routines", detail: "Saved sessions to start from") {
                 $0.present(.routines)

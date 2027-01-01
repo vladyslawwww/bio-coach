@@ -87,8 +87,8 @@ struct TodayGlanceBuildTests {
             let steps = upcoming(WellnessRoutineSnapshot(supplements: supplements))[0].steps
             return Dictionary(uniqueKeysWithValues: steps.map { ($0.id, $0.finishesWithTap) })
         }
-        #expect(taps([])["eveningSupplements"] == false)
-        #expect(try taps([supplement(.morning)])["eveningSupplements"] == false)
+        #expect(taps([])["eveningSupplements"] == nil)
+        #expect(try taps([supplement(.morning)])["eveningSupplements"] == nil)
         #expect(try taps([supplement(.withMeal)])["morningSupplements"] == true)
         #expect(try taps([supplement(.evening)])["eveningSupplements"] == true)
         #expect(taps([])["weighIn"] == false)

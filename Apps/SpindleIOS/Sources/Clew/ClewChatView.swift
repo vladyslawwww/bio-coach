@@ -75,7 +75,7 @@ struct ClewChatView: View {
             }
         }
         .fullScreenCover(isPresented: $showCamera) {
-            ClewCameraCapture { data in
+            CameraCapture { data in
                 showCamera = false
                 if
                     let data, stagedAttachments.count < Self.maxAttachments,

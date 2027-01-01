@@ -1,4 +1,5 @@
 import SpindleDomain
+import SpindleVision
 import SwiftUI
 
 extension SupplementStackSheet {
@@ -42,6 +43,7 @@ extension SupplementStackSheet {
 
     var customAddSection: some View {
         Section("Add custom supplement") {
+            LabelScanButton(title: "Scan the label", onScan: fill)
             TextField("Name (e.g. Multivitamin)", text: $newName)
             TextField("Brand (optional)", text: $newBrand)
             TextField(
@@ -61,8 +63,26 @@ extension SupplementStackSheet {
             Button("Save to stack") { saveCustom() }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(SpindlePalette.ink)
-                .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled([newName, newAmount, newUnit].contains {
+                    $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                })
         }
+    }
+
+    /// Replaces the form with what the label says. A dose it does not state stays empty, never the previous
+    /// one.
+    private func fill(from scan: LabelScan) -> String {
+        guard let label = SupplementLabel(scan) else {
+            return "No supplement name found. Photograph the front of the pack, or type it in."
+        }
+        newName = label.name ?? ""
+        newBrand = label.brand ?? newBrand
+        newIngredients = label.ingredients.joined(separator: "\n")
+        newAmount = label.amount ?? ""
+        newUnit = label.unit ?? ""
+        return label.amount == nil
+            ? "The dose is not clear on this side. Type it in, or scan the back."
+            : "Check the dose against the label before you save."
     }
 
     func toggleSupplement(item: SupplementSchedule, currentlyTaken: Bool) async {

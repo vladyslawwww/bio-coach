@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-struct ClewCameraCapture: UIViewControllerRepresentable {
+struct CameraCapture: UIViewControllerRepresentable {
     let onCapture: (Data?) -> Void
 
     func makeCoordinator() -> Coordinator {

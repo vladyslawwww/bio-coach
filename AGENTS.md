@@ -8,15 +8,16 @@ Read [scope](SCOPE.md), [glossary](GLOSSARY.md), [trust pyramid](docs/trust-pyra
 
 ```text
 SpindleDomain (pure Swift 6 value types, Foundation ONLY)
- ├── SpindleAnalytics   (pure deterministic 5-pillar scoring + causality engine)
+ ├── SpindleAnalytics   (pure 5-pillar scoring + causality engine)
  ├── SpindleSync        (HealthKit/Fitatu/Manual protocols + deduplication)
- ├── SpindlePersistence (on-device SwiftData + test doubles)
+ ├── SpindlePersistence (SwiftData + test doubles)
+ ├── SpindleVision      (barcodes, labels)
  ├── SpindleVoice       (dictation)
- └── SpindleClew       (BYOK-only AI chat harness, tool calling, memory + redaction)
-      └── Apps/SpindleIOS, Apps/SpindleWatch (+ future apps)
+ └── SpindleClew       (BYOK-only AI chat harness, tools, memory + redaction)
+      └── Apps/SpindleIOS, Apps/SpindleWatch
 ```
 
-Read local `AGENTS.md` before editing a module. Zero circular imports (`./scripts/arch-check.sh`) and zero duplicate helpers/types (`./scripts/symbol-check.sh --list` before writing new code).
+Read local `AGENTS.md` before editing a module. Zero circular imports (`./scripts/arch-check.sh`) or duplicate helpers/types (`./scripts/symbol-check.sh --list` before writing new code).
 
 ## Five ways to hurt yourself (hard bans)
 

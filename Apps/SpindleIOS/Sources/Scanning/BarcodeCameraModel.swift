@@ -10,6 +10,7 @@ final class BarcodeCameraModel {
     enum State: Equatable {
         case starting
         case live
+        case interrupted
         case denied
         case unavailable
         #if DEBUG
@@ -45,15 +46,16 @@ final class BarcodeCameraModel {
                 return
             }
         #endif
-        do {
-            try await session.start { [weak self] codes in self?.receive(codes) }
-            state = .live
-        } catch BarcodeCaptureError.cameraDenied {
-            state = .denied
-        } catch is CancellationError {
-            state = .starting
-        } catch {
-            state = .unavailable
+        state = .starting
+        await session.start { [weak self] change in
+            self?.state = switch change {
+            case .running: .live
+            case .interrupted: .interrupted
+            case .denied: .denied
+            case .unavailable: .unavailable
+            }
+        } onBarcodes: { [weak self] codes in
+            self?.receive(codes)
         }
     }
 

@@ -3,7 +3,7 @@ import Testing
 
 @Suite("Scanned barcodes")
 struct ScannedBarcodeTests {
-    @Test(arguments: [
+    @Test("Product codes become the digits a database stores", arguments: [
         ("5901234123457", ScannedBarcode.Symbology.ean13, "5901234123457"),
         ("036000291452", .ean13, "0036000291452"),
         ("0036000291452", .ean13, "0036000291452"),
@@ -11,7 +11,7 @@ struct ScannedBarcodeTests {
         ("04252614", .upcE, "0042100005264"),
         ("01234558", .upcE, "0012345000058"),
     ])
-    func `product codes become the digits a database stores`(
+    func productCodesBecomeTheDigitsADatabaseStores(
         payload: String,
         symbology: ScannedBarcode.Symbology,
         digits: String
@@ -19,7 +19,7 @@ struct ScannedBarcodeTests {
         #expect(ScannedBarcode(payload: payload, symbology: symbology)?.digits == digits)
     }
 
-    @Test(arguments: [
+    @Test("A misread code is refused", arguments: [
         ("5901234123450", ScannedBarcode.Symbology.ean13),
         ("59012341234", .ean13),
         ("590123412345X", .ean13),
@@ -28,19 +28,22 @@ struct ScannedBarcodeTests {
         ("96385075", .ean8),
         ("24252614", .upcE),
     ])
-    func `a misread code is refused`(payload: String, symbology: ScannedBarcode.Symbology) {
+    func aMisreadCodeIsRefused(payload: String, symbology: ScannedBarcode.Symbology) {
         #expect(ScannedBarcode(payload: payload, symbology: symbology) == nil)
     }
 
-    @Test(arguments: [
+    @Test("Codes printed by a shop are marked", arguments: [
         ("2001234567893", ScannedBarcode.Symbology.ean13, true),
         ("0212345678909", .ean13, true),
         ("20123451", .ean8, true),
+        ("00100052", .upcE, true),
+        ("00099907", .upcE, true),
+        ("04252614", .upcE, false),
         ("5901234123457", .ean13, false),
         ("0036000291452", .ean13, false),
         ("96385074", .ean8, false),
     ])
-    func `codes printed by a shop are marked`(
+    func codesPrintedByAShopAreMarked(
         payload: String,
         symbology: ScannedBarcode.Symbology,
         isStoreCode: Bool
@@ -54,7 +57,7 @@ struct ScannedBarcodeTests {
 struct BarcodeGateTests {
     private let start = ContinuousClock.now
 
-    @Test func `a code held in view is reported once`() throws {
+    @Test("A code held in view is reported once") func aCodeHeldInViewIsReportedOnce() throws {
         let code = try #require(ScannedBarcode(payload: "5901234123457", symbology: .ean13))
         var gate = BarcodeGate()
         #expect(gate.admit([code], at: start) == [code])
@@ -63,7 +66,8 @@ struct BarcodeGateTests {
         }
     }
 
-    @Test func `a code is reported again after it left the view`() throws {
+    @Test("A code is reported again after it left the view") func aCodeIsReportedAgainAfterItLeftTheView(
+    ) throws {
         let code = try #require(ScannedBarcode(payload: "5901234123457", symbology: .ean13))
         var gate = BarcodeGate()
         #expect(gate.admit([code], at: start) == [code])
@@ -71,7 +75,9 @@ struct BarcodeGateTests {
         #expect(gate.admit([code], at: start + .milliseconds(1999)) == [code])
     }
 
-    @Test func `a second product does not wait for the first to leave`() throws {
+    @Test(
+        "A second product does not wait for the first to leave"
+    ) func aSecondProductDoesNotWaitForTheFirstToLeave() throws {
         let first = try #require(ScannedBarcode(payload: "5901234123457", symbology: .ean13))
         let second = try #require(ScannedBarcode(payload: "96385074", symbology: .ean8))
         var gate = BarcodeGate()
@@ -79,7 +85,15 @@ struct BarcodeGateTests {
         #expect(gate.admit([first, second], at: start) == [second])
     }
 
-    @Test func `resuming reports the code still in view`() throws {
+    @Test("One product shown in two symbologies is reported once")
+    func oneProductInTwoSymbologies() throws {
+        let short = try #require(ScannedBarcode(payload: "04252614", symbology: .upcE))
+        let long = try #require(ScannedBarcode(payload: "0042100005264", symbology: .ean13))
+        var gate = BarcodeGate()
+        #expect(gate.admit([short, long], at: start) == [short])
+    }
+
+    @Test("Resuming reports the code still in view") func resumingReportsTheCodeStillInView() throws {
         let code = try #require(ScannedBarcode(payload: "5901234123457", symbology: .ean13))
         var gate = BarcodeGate()
         #expect(gate.admit([code], at: start) == [code])

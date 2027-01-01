@@ -10,15 +10,17 @@ struct BarcodeCamera: View {
     let onBarcode: (ScannedBarcode) -> Void
 
     @State private var model = BarcodeCameraModel()
+    @State private var attempt = 0
     @Environment(\.openURL) private var openURL
+    @Environment(\.spindleSensorySafe) private var sensorySafe
 
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(SpindlePalette.surfaceSunken)
             .clipShape(.rect(cornerRadius: SpindleRadius.card))
-            .sensoryFeedback(.success, trigger: model.reportCount)
-            .task {
+            .sensoryFeedback(trigger: model.reportCount) { _, _ in sensorySafe ? nil : .success }
+            .task(id: attempt) {
                 model.isPaused = isPaused
                 await model.run(onBarcode: onBarcode)
             }
@@ -32,7 +34,9 @@ struct BarcodeCamera: View {
             BarcodePreview(layer: model.previewLayer)
                 .accessibilityElement()
                 .accessibilityLabel("Camera")
-                .accessibilityValue(isPaused ? "Paused" : "Looking for a barcode")
+                .accessibilityValue(viewfinderStatus)
+        case .interrupted:
+            notice("Another app or a call is using the camera.") { EmptyView() }
         case .denied:
             notice("Spindle can't use the camera. Allow it in iOS settings to scan barcodes.") {
                 if let settings = URL(string: UIApplication.openSettingsURLString) {
@@ -42,7 +46,7 @@ struct BarcodeCamera: View {
             }
         case .unavailable:
             notice("No camera is available right now.") {
-                Button("Try again") { Task { await model.run(onBarcode: onBarcode) } }
+                Button("Try again") { attempt += 1 }
                     .buttonStyle(SpindleSecondaryButtonStyle())
             }
         #if DEBUG
@@ -52,6 +56,13 @@ struct BarcodeCamera: View {
                     .disabled(next == nil)
         #endif
         }
+    }
+
+    private var viewfinderStatus: LocalizedStringKey {
+        if model.state == .starting {
+            return "Starting"
+        }
+        return isPaused ? "Paused" : "Looking for a barcode"
     }
 
     private func notice(_ message: LocalizedStringKey, @ViewBuilder action: () -> some View) -> some View {

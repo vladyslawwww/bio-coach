@@ -15,7 +15,9 @@ final class TrainingSessionStore: ObservableObject {
         coordinator = TrainingSessionCoordinator(
             mode: Self.mode(for: scenario),
             repository: Self.repository(for: scenario),
-            gymRepository: scenario == nil ? .local : GymSettingsRepository(file: nil)
+            gymRepository: scenario == nil ? .local : GymSettingsRepository(
+                file: nil, initial: AppLaunchScenario.fixtureGyms
+            )
         )
         coordinator.onStateWillChange = { [weak self] in
             self?.objectWillChange.send()

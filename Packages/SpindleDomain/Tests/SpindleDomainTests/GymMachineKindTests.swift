@@ -12,16 +12,27 @@ struct GymMachineKindTests {
         (["LYING LEG CURL"], "Lying Leg Curl"),
         (["Leg Extensoin"], "Leg Extension"),
         (["Smith Machine"], "Smith Machine"),
+        (["CABLE STATION", "Cable Lateral Raise"], "Cable Station"),
+        (["SMITH MACHINE", "Squat", "Shoulder Press", "Calf Raise"], "Smith Machine"),
+        (["Technogym Selection Pro", "Leg Curl Machine 2", "Adjust the seat before use"], "Seated Leg Curl"),
+        (["Lying", "Leg Curl"], "Lying Leg Curl"),
+        (["HIP ADDUCTION"], "Hip Adduction"),
+        (["HIP ABDUCTION"], "Hip Abduction"),
+        (["Hip Abduction", "Hip Adduction"], "Hip Abduction and Adduction"),
+        (["SEATED CALF RAISE"], "Seated Calf Raise"),
+        (["Rear Delt / Pec Fly"], "Pec Fly and Rear Delt"),
     ])
     func placards(lines: [String], expected: String) {
-        #expect(GymMachineKind.named(in: lines)?.name == expected)
+        #expect(GymMachineKind.titled(in: lines)?.name == expected)
     }
 
     @Test("Text without a machine name gives nothing", arguments: [
         ["Please wipe the bench after use"], ["Max 120 kg"], [], ["Press"],
+        ["Warning: Do not press on the leg pad."], ["Return the plates to the leg press"],
+        ["Chest Press", "Shoulder Press"],
     ])
     func unknown(lines: [String]) {
-        #expect(GymMachineKind.named(in: lines) == nil)
+        #expect(GymMachineKind.titled(in: lines) == nil)
     }
 
     @Test("The maker is read separately from the kind")
@@ -35,14 +46,51 @@ struct GymMachineKindTests {
         "Cable Station", "Assisted Dip and Chin", "Lat Pulldown", "Seated Row", "Low Row", "T-Bar Row",
         "Preacher Curl", "Triceps Extension", "Leg Press", "Hack Squat", "Pendulum Squat", "Belt Squat",
         "Leg Extension", "Seated Leg Curl", "Lying Leg Curl", "Hip Thrust", "Glute Kickback",
-        "Hip Abduction and Adduction", "Calf Raise", "Abdominal Crunch", "Back Extension",
+        "Hip Abduction and Adduction", "Hip Abduction", "Hip Adduction", "Calf Raise", "Seated Calf Raise",
+        "Rear Delt Fly", "Pec Fly and Rear Delt", "Abdominal Crunch", "Back Extension",
     ])
     func suggestions(name: String) throws {
-        let kind = try #require(GymMachineKind.named(in: [name]))
+        let kind = try #require(GymMachineKind.named(name))
         #expect(kind.name == name)
+        #expect(GymMachineKind.titled(in: [name]) == kind)
         let known = Set(ExerciseCatalog.all.map(\.name)).union(outsideCatalog)
         #expect(!kind.exerciseNames.isEmpty)
         #expect(kind.exerciseNames.allSatisfy(known.contains), "\(kind.exerciseNames)")
+    }
+
+    @Test("A machine for one movement suggests only that movement", arguments: [
+        ("HIP ADDUCTION", ["Hip Adduction"]),
+        ("HIP ABDUCTION", ["Hip Abduction"]),
+        ("SEATED CALF RAISE", ["Seated Calf Raise"]),
+        ("REAR DELT", ["Reverse Pec Deck"]),
+    ])
+    func onlyItsExercises(placard: String, exercises: [String]) {
+        #expect(GymMachineKind.titled(in: [placard])?.exerciseNames == exercises)
+    }
+
+    @Test("A name the user typed may say more than the kind")
+    func typedName() {
+        #expect(GymMachineKind.named("Old leg press by the door")?.name == "Leg Press")
+        #expect(GymMachineKind.named("Press for legs") == nil)
+    }
+
+    @Test("An exercise of unknown movement still finds the same exercise on another machine")
+    func swapsWithoutMovement() {
+        let smiths = ["a", "b"].map {
+            GymMachineProfile(
+                id: $0,
+                name: "Smith \($0)",
+                exerciseName: "Smith Machine Incline Press",
+                otherExerciseNames: ["Smith Machine Squat"],
+                movementGroup: .push
+            )
+        }
+        let gym = TrainingVenueProfile(id: "gym", name: "Gym", machines: smiths + [station])
+        let options = gym.substitutions(
+            movement: nil, exercise: "Smith Machine Squat", excludingMachineID: "a", library: []
+        )
+        #expect(options.machines.map(\.machine.id) == ["b"])
+        #expect(options.machines.map(\.exercise.name) == ["Smith Machine Squat"])
     }
 
     /// Machine exercises the catalog does not describe yet. Listed here so a misspelled catalog name still
@@ -52,6 +100,7 @@ struct GymMachineKindTests {
         "Smith Machine Shoulder Press", "Smith Machine Row", "Smith Machine Calf Raise", "Assisted Pull-Up",
         "Assisted Dip", "Belt Squat", "Machine Hip Thrust", "Machine Tricep Extension",
         "Machine Glute Kickback", "Back Extension", "Hip Abduction", "Hip Adduction", "Machine Crunch",
+        "Seated Calf Raise",
     ]
 
     private let station = GymMachineProfile(

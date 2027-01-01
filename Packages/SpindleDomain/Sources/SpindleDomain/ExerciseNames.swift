@@ -49,18 +49,23 @@ enum ExerciseNames {
         return query.isEmpty ? nil : Fit(cost: total, unmatchedNameWords: remaining.count)
     }
 
-    /// Whether printed text contains every word of a label. Each word must match whole, apart from one
-    /// misread letter.
-    static func names(_ label: [String], in text: [String]) -> Bool {
-        !label.isEmpty && label.allSatisfy { word in
-            text.contains { found in
-                found == word
-                    || min(found.count, word.count) >= 5 && editDistance(Array(found), Array(word)) <= 1
+    /// How many letters were misread where the text contains the label's words in order, side by side. Nil
+    /// when it does not. Words of five letters or more may have one misread letter each.
+    static func misreadLetters(of label: [String], in text: [String]) -> Int? {
+        guard !label.isEmpty, label.count <= text.count else { return nil }
+        return (0 ... text.count - label.count).compactMap { start in
+            var total = 0
+            for (word, found) in zip(label, text[start...]) where word != found {
+                guard min(found.count, word.count) >= 5, editDistance(Array(found), Array(word)) <= 1 else {
+                    return nil
+                }
+                total += 1
             }
-        }
+            return total
+        }.min()
     }
 
-    /// Lower case words without accents or joining words.
+    /// Lower case words without accents or joining words, with DB and BB in full.
     static func words(_ text: String) -> [String] {
         text.lowercased()
             .folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
@@ -68,7 +73,10 @@ enum ExerciseNames {
             .split { !$0.isLetter && !$0.isNumber }
             .map(String.init)
             .filter { !joiningWords.contains($0) }
+            .map { abbreviations[$0] ?? $0 }
     }
+
+    private static let abbreviations = ["db": "dumbbell", "bb": "barbell"]
 
     private static let joiningWords: Set = [
         "the", "a", "on", "with", "of", "na", "w", "z", "ze", "do", "za", "у", "в", "з", "із", "на", "до",

@@ -49,6 +49,7 @@ struct FitNotesTrainView: View {
                             Button("Save as routine") { showSaveRoutineAlert = true }
                         }
                         Button("Gyms") { navigator.present(.gyms) }
+                            .accessibilityIdentifier(AccessibilityID.trainGymsButton)
                         Button("Training history") { navigator.present(.analytics(.training)) }
                             .accessibilityIdentifier(AccessibilityID.trainAnalyticsButton)
                     }

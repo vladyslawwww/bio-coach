@@ -7,6 +7,7 @@ extension GymMachineKind {
             .push,
             exercises: ["Machine Chest Press"],
             alsoCalled: [
+                "Seated Chest Press",
                 "Bench Press Machine",
                 "Wyciskanie siedząc",
                 "Wyciskanie na klatkę",
@@ -28,10 +29,31 @@ extension GymMachineKind {
         GymMachineKind(
             "Pec Deck",
             .push,
+            exercises: ["Pec Deck Fly"],
+            alsoCalled: [
+                "Pec Fly", "Pectoral Fly", "Pectoral", "Chest Fly", "Butterfly", "Rozpiętki", "Метелик",
+                "Зведення рук",
+            ]
+        ),
+        GymMachineKind(
+            "Rear Delt Fly",
+            .pull,
+            exercises: ["Reverse Pec Deck"],
+            alsoCalled: [
+                "Rear Delt",
+                "Rear Deltoid",
+                "Reverse Fly",
+                "Odwrotny butterfly",
+                "Зворотний метелик",
+            ]
+        ),
+        GymMachineKind(
+            "Pec Fly and Rear Delt",
+            .push,
             exercises: ["Pec Deck Fly", "Reverse Pec Deck"],
             alsoCalled: [
-                "Pec Fly", "Pectoral", "Butterfly", "Rear Delt", "Reverse Fly", "Rozpiętki", "Метелик",
-                "Зведення рук",
+                "Pec Fly Rear Delt", "Rear Delt Pec Fly", "Pectoral Fly Rear Deltoid",
+                "Rear Deltoid Pectoral Fly", "Rear Delt Fly Pec Fly", "Pec Deck Rear Delt",
             ]
         ),
         GymMachineKind(
@@ -175,15 +197,38 @@ extension GymMachineKind {
             .lowerBody,
             exercises: ["Hip Abduction", "Hip Adduction"],
             alsoCalled: [
-                "Hip Abduction", "Hip Adduction", "Abductor", "Adductor", "Odwodziciele", "Przywodziciele",
-                "Розведення ніг", "Зведення ніг",
+                "Hip Abduction Adduction", "Hip Adduction Abduction", "Hip Abduction Hip Adduction",
+                "Hip Adduction Hip Abduction", "Abductor Adductor", "Adductor Abductor",
+                "Hip Abductor Adductor", "Hip Adductor Abductor", "Inner Outer Thigh", "Outer Inner Thigh",
+                "Odwodziciele przywodziciele", "Przywodziciele odwodziciele", "Зведення розведення ніг",
+                "Розведення зведення ніг",
             ]
+        ),
+        GymMachineKind(
+            "Hip Abduction",
+            .lowerBody,
+            exercises: ["Hip Abduction"],
+            alsoCalled: ["Abductor", "Hip Abductor", "Outer Thigh", "Odwodziciele", "Розведення ніг"]
+        ),
+        GymMachineKind(
+            "Hip Adduction",
+            .lowerBody,
+            exercises: ["Hip Adduction"],
+            alsoCalled: ["Adductor", "Hip Adductor", "Inner Thigh", "Przywodziciele", "Зведення ніг"]
         ),
         GymMachineKind(
             "Calf Raise",
             .lowerBody,
             exercises: ["Standing Calf Raise"],
-            alsoCalled: ["Standing Calf", "Seated Calf", "Wspięcia na palce", "Підйом на носки"]
+            alsoCalled: [
+                "Standing Calf Raise", "Standing Calf", "Calf", "Wspięcia na palce", "Підйом на носки",
+            ]
+        ),
+        GymMachineKind(
+            "Seated Calf Raise",
+            .lowerBody,
+            exercises: ["Seated Calf Raise"],
+            alsoCalled: ["Seated Calf", "Wspięcia na palce siedząc", "Підйом на носки сидячи"]
         ),
         GymMachineKind(
             "Abdominal Crunch",

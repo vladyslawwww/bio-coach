@@ -43,15 +43,13 @@ public enum ExerciseCatalog {
 
     /// Searches by name, muscle and equipment. Names include Polish, Ukrainian, gym shorthand and small
     /// typos.
-    /// The closest name comes first.
+    /// The closest name comes first. Pass every filter here: a typo is looked for only among `isAllowed`.
     public static func search(
         query: String,
         muscle: MuscleGroup? = nil,
-        equipment: EquipmentKind? = nil
+        where isAllowed: (ExerciseDefinition) -> Bool = { _ in true }
     ) -> [ExerciseDefinition] {
-        let allowed = all.filter {
-            (muscle == nil || $0.primaryMuscle == muscle) && (equipment == nil || $0.equipment == equipment)
-        }
+        let allowed = all.filter { (muscle == nil || $0.primaryMuscle == muscle) && isAllowed($0) }
         let typed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !typed.isEmpty else { return allowed.sorted(by: preferredOrder) }
         let labelled = allowed.filter { item in

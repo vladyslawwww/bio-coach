@@ -29,11 +29,14 @@ extension FitNotesExerciseSheet {
 
     /// Changes only what was said. The rest keeps its value, so the notice repeats what was heard.
     func fill(with said: SpokenSet) {
+        guard let heard = said.heard else {
+            voiceNotice = "No weight or reps were heard, so nothing was filled in."
+            return
+        }
         loadKg = said.loadKg ?? loadKg
         reps = said.reps ?? reps
         rir = said.rir ?? rir
         isWarmup = said.isWarmup || isWarmup
-        voiceNotice = said.heard.map { "Heard \($0). Check it, then log the set." }
-            ?? "No weight or reps were heard, so nothing was filled in."
+        voiceNotice = "Heard \(heard). Check it, then log the set."
     }
 }

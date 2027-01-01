@@ -206,6 +206,17 @@ struct SpokenSetTests {
         Example("bench 80 kg 8 reps one to two in reserve", "bench", 80, 8),
         // Two left, not none.
         Example("bench 80 kg 8 reps 2 to failure", "bench", 80, 8),
+        // Out-of-range reserve is dropped, never read as reps.
+        Example("80 kg RIR 12", "", 80, nil),
+        Example("bench 80 kg 12 reps in reserve", "bench", 80, nil),
+        Example("80 kg zapas 12", "", 80, nil),
+        Example("80 кг запас 12", "", 80, nil),
+        Example("80 for 8 RIR 1.5", "", 80, 8),
+        // Unlabeled numbers on both sides of RIR stay ambiguous, never swapped.
+        Example("80 kg 8 RIR: 2", "", 80, nil),
+        Example("80 kg 8 RIR, 2", "", 80, nil),
+        Example("80 kg 8 zapas: 2", "", 80, nil),
+        Example("80 кг 8 запас: 2", "", 80, nil),
         Example("", "", nil, nil),
     ]
 

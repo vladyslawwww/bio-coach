@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Microphone: tap to record, tap again to turn speech into text.
 struct VoiceButton: View {
+    @Environment(\.spindleSensorySafe) private var sensorySafe
     let voice: VoiceInputStore
     /// What a tap starts, for VoiceOver.
     let purpose: String
@@ -14,7 +15,7 @@ struct VoiceButton: View {
         }
         .disabled(voice.phase == .transcribing)
         .accessibilityLabel(accessibilityLabel)
-        .sensoryFeedback(.impact, trigger: isRecording)
+        .sensoryFeedback(.impact, trigger: isRecording) { _, _ in !sensorySafe }
     }
 
     @ViewBuilder

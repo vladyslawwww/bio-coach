@@ -97,7 +97,7 @@ struct SpokenSetReading {
     /// RPE 8 is two reps in reserve.
     private mutating func takeEffort() -> Int? {
         guard let index = tokens.indices.first(where: { word($0) == "rpe" }) else { return nil }
-        dropJoiningWord(after: index, allowPause: true)
+        dropJoiningWord(after: index)
         guard let effort = number(index + 1) else {
             tokens[index] = .unknown
             return nil
@@ -111,11 +111,11 @@ struct SpokenSetReading {
     }
 
     /// "RIR of 2" and "RIR: 2" are "RIR 2".
-    private mutating func dropJoiningWord(after index: Int, allowPause: Bool) {
+    private mutating func dropJoiningWord(after index: Int) {
         let joining = ["of", "is", "was", "at", "to", "about", "around", "okolo", "близько"]
         if
             index + 1 < tokens.count,
-            joining.contains(word(index + 1)) || (allowPause && word(index + 1).isEmpty),
+            joining.contains(word(index + 1)) || word(index + 1).isEmpty,
             number(index + 2) != nil
         {
             tokens.remove(at: index + 1)
@@ -135,23 +135,23 @@ struct SpokenSetReading {
         }
         // The number before may be the reps of the set: "for 8 RIR 2".
         let isBeforeReps = Self.beforeReps.contains(word(start - 2))
-        let before = isBeforeReps ? nil : smallNumber(at: start - 1)
-        dropJoiningWord(after: index, allowPause: before == nil)
-        let after = smallNumber(at: index + 1)
+        let before = isBeforeReps ? nil : number(start - 1)
+        dropJoiningWord(after: index)
+        let after = number(index + 1)
         let afterEnd = index + (Self.isRepetitions(word(index + 2)) ? 3 : 2)
         switch (before, after) {
         case let (before?, nil):
             let head = negationStart(before: start - 1)
             clear((head ?? start - 1) ..< index + 1)
-            return head == nil ? before : nil
+            return head == nil ? validRIR(before) : nil
         case let (nil, after?):
             let head = negationStart(before: start)
             clear((head ?? start) ..< afterEnd)
-            return head == nil ? after : nil
+            return head == nil ? validRIR(after) : nil
         case let (before?, .some) where hasUnit(index + 1):
             let head = negationStart(before: start - 1)
             clear((head ?? start - 1) ..< index + 1)
-            return head == nil ? before : nil
+            return head == nil ? validRIR(before) : nil
         case (.some, .some):
             clear(start - 1 ..< index + 2)
             return nil
@@ -208,8 +208,8 @@ struct SpokenSetReading {
         Self.bodyweight.contains([word(index), word(index + 1)])
     }
 
-    private func smallNumber(at index: Int) -> Int? {
-        number(index).flatMap { (0 ... 10).contains($0) ? Int(exactly: $0) : nil }
+    private func validRIR(_ value: Double) -> Int? {
+        (0 ... 10).contains(value) ? Int(exactly: value) : nil
     }
 
     /// Where a negation before `index` begins: "not a warm-up", "nie rozgrzewka", "not 2 in reserve".

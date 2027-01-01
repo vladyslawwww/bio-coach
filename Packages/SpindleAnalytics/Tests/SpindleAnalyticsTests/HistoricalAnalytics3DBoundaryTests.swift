@@ -32,12 +32,9 @@ struct HistoricalAnalytics3DBoundaryTests {
                 targetProteinGrams: 160
             )
         )
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [snapshot],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: Self.fixedNow,
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            days: [snapshot],
+            now: Self.fixedNow,
             calendar: calendar
         )
         let report = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
@@ -48,12 +45,9 @@ struct HistoricalAnalytics3DBoundaryTests {
     @Test("A past day with only water does not count as a day with calories")
     func waterOnlyDay() throws {
         let water = try WaterIntakeLog(amountMillilitres: 750, loggedAt: Self.fixedNow - 86400)
-        let input = try HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(waterLogs: [water]),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: Self.fixedNow,
+        let input = try HistoricalAnalytics3DEngine.Input.fixture(
+            wellness: WellnessRoutineSnapshot(waterLogs: [water]),
+            now: Self.fixedNow,
             calendar: Self.utcCalendar()
         )
         let report = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
@@ -90,12 +84,10 @@ struct HistoricalAnalytics3DBoundaryTests {
         ]
         let todaySession = try Self.makeSession(date: today, name: "Bench Press", loadKg: 100, reps: 10)
         let futureSession = try Self.makeSession(date: tomorrow, name: "Deadlift", loadKg: 200, reps: 20)
-        let input = HistoricalAnalytics3DEngine.Input(
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             workouts: [todaySession, futureSession],
-            healthSnapshots: snaps,
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: today,
+            days: snaps,
+            now: today,
             calendar: cal
         )
         let report = HistoricalAnalytics3DEngine.buildReport(lens: .recovery, range: .week, input: input)
@@ -176,12 +168,10 @@ struct HistoricalAnalytics3DBoundaryTests {
                 ),
             ]
         )
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [noHRV],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            days: [noHRV],
             measurements: MeasurementCheckInSnapshot(checkIns: [checkIn]),
-            referenceDate: Self.fixedNow,
+            now: Self.fixedNow,
             calendar: cal
         )
         let recovery = HistoricalAnalytics3DEngine.buildReport(lens: .recovery, range: .week, input: input)
@@ -203,12 +193,9 @@ struct HistoricalAnalytics3DBoundaryTests {
             Self.makeCheckIn(date: day2, pairs: [(.hip, 99.0)]),
             Self.makeCheckIn(date: day3, pairs: [(.weight, 79.5), (.hip, 98.5)]),
         ]
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             measurements: MeasurementCheckInSnapshot(checkIns: checkIns),
-            referenceDate: day3,
+            now: day3,
             calendar: cal
         )
         let body = HistoricalAnalytics3DEngine.buildReport(lens: .body, range: .week, input: input)
@@ -239,6 +226,7 @@ struct HistoricalAnalytics3DBoundaryTests {
             healthSnapshots: [],
             wellnessSnapshot: .init(),
             measurements: snapshot,
+            cardio: [],
             referenceDate: Self.fixedNow,
             calendar: cal
         ))
@@ -298,12 +286,9 @@ func nutritionCutoffAndZeroProteinKPI() throws {
             targetProteinGrams: 160
         )
     )
-    let input = HistoricalAnalytics3DEngine.Input(
-        workouts: [],
-        healthSnapshots: [cutoffDay, today],
-        wellnessSnapshot: WellnessRoutineSnapshot(),
-        measurements: MeasurementCheckInSnapshot(),
-        referenceDate: now,
+    let input = HistoricalAnalytics3DEngine.Input.fixture(
+        days: [cutoffDay, today],
+        now: now,
         calendar: calendar
     )
     let report = HistoricalAnalytics3DEngine.buildReport(lens: .nutrition, range: .week, input: input)
@@ -319,12 +304,8 @@ func excludesExactStartOfTomorrow() throws {
     let now = Date(timeIntervalSince1970: 1_735_600_000)
     let startOfToday = calendar.startOfDay(for: now)
     let startOfTomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: startOfToday))
-    let input = HistoricalAnalytics3DEngine.Input(
-        workouts: [],
-        healthSnapshots: [],
-        wellnessSnapshot: WellnessRoutineSnapshot(),
-        measurements: MeasurementCheckInSnapshot(),
-        referenceDate: now,
+    let input = HistoricalAnalytics3DEngine.Input.fixture(
+        now: now,
         calendar: calendar
     )
     #expect(!HistoricalAnalytics3DEngine.isInWindow(startOfTomorrow, cutoff: nil, input: input))
@@ -346,12 +327,9 @@ func excludesExactStartOfTomorrow() throws {
             ),
         ]
     )
-    let bodyInput = HistoricalAnalytics3DEngine.Input(
-        workouts: [],
-        healthSnapshots: [],
-        wellnessSnapshot: WellnessRoutineSnapshot(),
+    let bodyInput = HistoricalAnalytics3DEngine.Input.fixture(
         measurements: MeasurementCheckInSnapshot(checkIns: [checkIn]),
-        referenceDate: now,
+        now: now,
         calendar: calendar
     )
     let bodyReport = HistoricalAnalytics3DEngine.buildReport(lens: .body, range: .week, input: bodyInput)

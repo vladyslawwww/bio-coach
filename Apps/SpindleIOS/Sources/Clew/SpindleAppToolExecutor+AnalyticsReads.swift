@@ -22,6 +22,7 @@ extension SpindleAppToolExecutor {
                 healthSnapshots: health.snapshots,
                 wellnessSnapshot: wellness.snapshot,
                 measurements: measurements.snapshot,
+                cardio: cardio.sessions,
                 referenceDate: lens == .training ? Date() : health.now(),
                 calendar: health.calendar,
                 trainingMuscle: muscle

@@ -47,8 +47,8 @@ struct PerformanceBudgetTests {
         (0 ..< 5).map { _ in clock.measure(work) }.min() ?? .zero
     }
 
-    @Test("PERF-1: 365-day pillar scoring and causality scan stay under 150ms")
-    func annualWindowScoringAndCausalityLatencyBudget() throws {
+    @Test("PERF-1: 365-day pillar scoring and the pattern scan stay under 150ms")
+    func annualWindowScoringAndPatternLatencyBudget() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
@@ -67,12 +67,18 @@ struct PerformanceBudgetTests {
             let days = PillarCalendarEngine.range(from: baseDate, to: input.referenceDate, input: input)
             #expect(PillarCalendarEngine.averages(of: days).count == 5)
         }
-        let causalityDuration = fastest(on: clock) {
-            let finding = CausalityCorrelationEngine().analyzeLateBedtimeGymSkip(snapshots: yearSnapshots)
-            #expect(finding != nil)
+        let patternDuration = fastest(on: clock) {
+            let input = PatternFinder.Input(
+                snapshots: yearSnapshots,
+                sessions: yearSnapshots.flatMap(\.workouts),
+                caffeine: [],
+                now: yearSnapshots[364].day,
+                calendar: calendar
+            )
+            #expect(!PatternFinder().patterns(in: input).isEmpty)
         }
 
         #expect(scoresDuration < .milliseconds(150))
-        #expect(causalityDuration < .milliseconds(150))
+        #expect(patternDuration < .milliseconds(150))
     }
 }

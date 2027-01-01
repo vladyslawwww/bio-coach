@@ -13,6 +13,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case offline
     case error
     case clewEmpty
+    case clewPattern
     case clewPopulated
     case clewResponding
     case clewInterrupted
@@ -52,7 +53,7 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         switch self {
         case .todayEmpty, .todayPopulated, .todayOffline, .todayError: []
         case .empty, .populated, .offline, .error: [.training]
-        case .clewEmpty, .clewPopulated, .clewResponding, .clewInterrupted, .clewOffline,
+        case .clewEmpty, .clewPattern, .clewPopulated, .clewResponding, .clewInterrupted, .clewOffline,
              .clewError: [.clew]
         case .healthEmpty, .healthPopulated, .healthOffline, .healthError: [.numbers]
         }
@@ -85,6 +86,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         case .todayPopulated, .populated, .healthPopulated, .clewPopulated, .clewResponding,
              .clewInterrupted:
             Self.populatedSnapshots
+        case .clewPattern:
+            Self.patternSnapshots
         default:
             []
         }

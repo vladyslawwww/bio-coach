@@ -15,7 +15,7 @@ extension SpindleAppToolExecutor {
             snapshots: health.snapshots,
             plans: plans,
             busyWindows: busy,
-            patterns: healthPatterns(),
+            patterns: healthPatterns().filter { !HiddenPatterns.ids.contains($0.id) },
             now: now
         )
     }

@@ -94,7 +94,7 @@ Nothing counts twice, and nothing missing is guessed.
 
 - **Training:** routines, exercise history, rest timer, plate maths, multi-week plans, and short sessions for days with little time
 - **Health:** Apple Health sync, food targets, Fitatu import, water, caffeine, supplements and body measurements
-- **Looking back:** charts for everything you track, in 2D and 3D, with patterns such as late nights and skipped sessions
+- **Looking back:** charts for everything you track, in 2D and 3D, with links such as sleep and next-day energy, found on the phone
 - **Around the app:** widgets, Live Activities, reminders you choose, and your day and training on Apple Watch
 - **Clew:** optional chat with your own OpenAI, Anthropic or Gemini key, typed or spoken
 

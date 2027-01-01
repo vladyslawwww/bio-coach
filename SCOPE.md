@@ -20,7 +20,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
 
 3. **Deterministic Scoring & Causality Engine**
    - Five pillars, each with its own goal: **Food**, **Movement**, **Strength**, **Mind** and **Sleep**. Nothing counts in more than one pillar, parts of a pillar count the same, results such as weight are shown but never scored, and missing data is never guessed ([ADR-0018](docs/decisions/ADR-0018-five-pillars-you-can-act-on.md)).
-   - Transparent, deterministic lagged correlation and causal-hypothesis detection (e.g., bedtime after 23:00 -> next-day gym skip rate & RIR degradation).
+   - On-device search for links between habits and the next day (e.g., sleep and energy). Each needs four weeks of days, a noticeable size, and a correction for how many pairs were tried. It is always told as a link, never a cause.
 
 4. **Local-First Storage & BYOK-Only AI Harness (ADR-0012)**
    - Local-first persistence on device with full offline support: every training, routine, PR, chart, and health screen works **100% offline without an API key**.

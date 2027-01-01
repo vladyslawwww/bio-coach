@@ -22,38 +22,87 @@ enum ClewProactiveNotifications {
             async let plans = ActivityPlanRepository.local.fetchAll()
             let evidence = try await (sessions, plans)
             let now = health.now()
-            let lowSleep = health.todaySnapshot?.sleep.map { $0.durationHours < 6 } == true
-            let highStress = (health.todaySnapshot?.mood?.stressScore ?? 0) >= 4
-            let gymPlannedToday = evidence.1.contains { item in
-                item.activityKind == .gym && item.endDate > now && health.calendar
-                    .isDateInToday(item.startDate)
-            }
-            let plateau = ProactiveClewEngine.analyzeProgress(sessions: evidence.0, now: now)
-                .stalledExercises.isEmpty == false
+            let found = try await HiddenPatterns.unannounced(in: patterns(
+                health: health, sessions: evidence.0, now: now
+            ))
             guard
-                lowSleep && highStress && gymPlannedToday || plateau, defaults.bool(forKey: enabledKey),
+                let news = news(
+                    health: health,
+                    sessions: evidence.0,
+                    plans: evidence.1,
+                    pattern: found,
+                    now: now
+                ),
+                defaults.bool(forKey: enabledKey),
                 defaults.string(forKey: deliveredDayKey) != day else { return }
-            // The Lock Screen is public, so this names training but never sleep or stress.
-            let content = plateau
-                ? SpindleNotification.content(
-                    title: "One lift has stalled",
-                    body: "Clew can suggest what to change next time.",
-                    link: .clew
-                )
-                : SpindleNotification.content(
-                    title: "Training is planned today",
-                    body: "Clew can suggest a lighter session.",
-                    link: .clew
-                )
+            let content = SpindleNotification.content(title: news.title, body: news.body, link: .clew)
             try await UNUserNotificationCenter.current().add(UNNotificationRequest(
                 identifier: "spindle.proactive." + day,
                 content: content,
                 trigger: nil
             ))
             defaults.set(day, forKey: deliveredDayKey)
+            if news == .pattern, let found {
+                HiddenPatterns.markAnnounced(found)
+            }
         } catch {
             // A transient fetch or notification error leaves the next health event eligible for delivery.
             return
         }
+    }
+
+    /// The Lock Screen is public, so these name training but never sleep, stress or what a pattern is about.
+    private enum News {
+        case plateau, hardDay, pattern
+
+        var title: String {
+            switch self {
+            case .plateau: "One lift has stalled"
+            case .hardDay: "Training is planned today"
+            case .pattern: "Clew found a pattern"
+            }
+        }
+
+        var body: String {
+            switch self {
+            case .plateau: "Clew can suggest what to change next time."
+            case .hardDay: "Clew can suggest a lighter session."
+            case .pattern: "Two things you track seem to go together. Open Clew to see which."
+            }
+        }
+    }
+
+    private static func news(
+        health: HealthStore,
+        sessions: [WorkoutSession],
+        plans: [PlannedActivityBlock],
+        pattern: CorrelationFinding?,
+        now: Date
+    ) -> News? {
+        if !ProactiveClewEngine.analyzeProgress(sessions: sessions, now: now).stalledExercises.isEmpty {
+            return .plateau
+        }
+        let lowSleep = health.todaySnapshot?.sleep.map { $0.durationHours < 6 } == true
+        let highStress = (health.todaySnapshot?.mood?.stressScore ?? 0) >= 4
+        let gymPlannedToday = plans.contains {
+            $0.activityKind == .gym && $0.endDate > now && health.calendar.isDateInToday($0.startDate)
+        }
+        if lowSleep, highStress, gymPlannedToday {
+            return .hardDay
+        }
+        return pattern == nil ? nil : .pattern
+    }
+
+    private static func patterns(
+        health: HealthStore, sessions: [WorkoutSession], now: Date
+    ) async throws -> [CorrelationFinding] {
+        let wellness = try await WellnessRoutineRepository.local.snapshot()
+        return PatternFinder().patterns(in: PatternFinder.Input(
+            snapshots: health.snapshots,
+            sessions: sessions,
+            caffeine: wellness.caffeineLogs,
+            now: now,
+            calendar: health.calendar
+        ))
     }
 }

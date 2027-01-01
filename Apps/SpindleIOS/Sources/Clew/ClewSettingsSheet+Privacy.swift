@@ -15,7 +15,7 @@ extension ClewSettingsSheet {
                     }
                 }
             }
-            Toggle("Notify me about training check-ins", isOn: $proactiveNotifications)
+            Toggle("Notify me about check-ins and patterns", isOn: $proactiveNotifications)
             Toggle("Proactive check-in on open", isOn: Binding(
                 get: { store.proactiveAutoCheckIn },
                 set: { store.setProactiveAutoCheckIn($0) }

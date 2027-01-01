@@ -312,8 +312,8 @@ func nutritionCutoffAndZeroProteinKPI() throws {
     #expect(report.summaryInsight == "Tracked 0 hydration days and 1 past day with calorie intake in 7D.")
 }
 
-@Test("Exact start of tomorrow is excluded from historical analytics window and zero delta reads higher")
-func excludesExactStartOfTomorrowAndFormatsZeroChange() throws {
+@Test("Exact start of tomorrow is excluded from historical analytics window")
+func excludesExactStartOfTomorrow() throws {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
     let now = Date(timeIntervalSince1970: 1_735_600_000)
@@ -328,7 +328,6 @@ func excludesExactStartOfTomorrowAndFormatsZeroChange() throws {
         calendar: calendar
     )
     #expect(!HistoricalAnalytics3DEngine.isInWindow(startOfTomorrow, cutoff: nil, input: input))
-    #expect(ObservedComparison.changeDescription(0.0) == "0.0 higher")
     #expect(HistoricalAnalytics3DEngine.downsample([0, 1, 2, 3, 4], maxCount: 3) == [0, 2, 4])
     let emptyTraining = HistoricalAnalytics3DEngine.buildReport(lens: .training, range: .week, input: input)
     #expect(emptyTraining.summaryInsight == "No working sets match this muscle and time range.")

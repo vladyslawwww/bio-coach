@@ -62,8 +62,8 @@ enum SpindleToolCatalog {
         ),
         tool(
             "get_deep_analytics",
-            "Run deep historical analysis of training, recovery, nutrition, or body. Recovery includes "
-                + "patterns across days, such as late nights and skipped sessions.",
+            "Run deep historical analysis of training, recovery, nutrition, or body. Also returns "
+                + "links found between habits and the next day. A link is not proof of a cause.",
             props: [
                 "lens": prop("string", "training, recovery, nutrition, or body"),
                 "range": prop("string", "week, month, quarter, year, or all"),

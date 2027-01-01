@@ -69,6 +69,11 @@ extension ClewHarnessStore {
         await send(topSignal.prompt, attachments: [], executor: executor)
     }
 
+    func hidePattern(_ id: String) {
+        HiddenPatterns.ids.append(id)
+        proactiveSignals.removeAll { $0.patternID == id }
+    }
+
     func syncPostTurnState(executor: SpindleAppToolExecutor) async {
         do {
             memories = try await memoryRepo.loadMemories()

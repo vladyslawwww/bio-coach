@@ -9,6 +9,10 @@ extension SpindleToolCatalog {
         "model": prop("string", "Provider model ID. Empty resets the provider default."),
         "reasoning_effort": prop("string", "auto, low, medium, or high."),
         "proactive_check_in": prop("boolean", "Run a proactive Clew check-in on open."),
+        "hidden_patterns": prop(
+            "string",
+            "Comma-separated pattern IDs from get_deep_analytics not to bring up again, or empty for none."
+        ),
         "sensory_safe_mode": prop("boolean", "Enable the app's sensory safe mode."),
         "voice_engine": prop("string", "Clew microphone recognizer: apple (default) or tinyASR."),
         "voice_apple_language": prop(
@@ -101,7 +105,7 @@ extension SpindleAppToolExecutor {
         case "comparison_age_band": text.isEmpty || ReferenceAgeBand(rawValue: text) != nil
         case "comparison_sex_cohort": text.isEmpty || ReferenceSexCohort(rawValue: text) != nil
         case "waist_protocol_reading_id": isValidWaistReadingID(text)
-        case "model": text.count <= 200
+        case "model", "hidden_patterns": text.count <= 200
         default: false
         }
     }

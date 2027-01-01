@@ -30,6 +30,13 @@
         "spindle.strand.sources",
         "spindle.strand.history",
         "spindle.strand.ask",
+        "spindle.strand.goal",
+        "spindle.goals.measure",
+        "spindle.goals.target",
+        "spindle.goals.pace",
+        "spindle.goals.stepper",
+        "spindle.goals.save",
+        "spindle.goals.undo",
         "spindle.pastDays.previousMonth",
         "spindle.pastDays.nextMonth",
         "spindle.everything.list",
@@ -55,6 +62,13 @@
         "spindle.strand.sources",
         "spindle.strand.history",
         "spindle.strand.ask",
+        "spindle.strand.goal",
+        "spindle.goals.measure",
+        "spindle.goals.target",
+        "spindle.goals.pace",
+        "spindle.goals.stepper",
+        "spindle.goals.save",
+        "spindle.goals.undo",
         "spindle.pastDays.previousMonth",
         "spindle.pastDays.nextMonth",
         "spindle.everything.list",
@@ -142,7 +156,28 @@
             "spindle.strand.action",
             "spindle.strand.sources",
             "spindle.strand.history",
-            "spindle.strand.ask"
+            "spindle.strand.ask",
+            "spindle.strand.goal"
+          ]
+        },
+        {
+          "id": "goals",
+          "expectation": "The wanted result with its pace and likely dates, then one goal per pillar next to what the last four weeks were.",
+          "expectedVisible": [
+            "spindle.goals.measure",
+            "spindle.goals.target",
+            "spindle.goals.pace",
+            "spindle.goals.stepper",
+            "spindle.goals.save"
+          ]
+        },
+        {
+          "id": "goalsSaved",
+          "expectation": "Goals with a confirmation and a way back.",
+          "expectedVisible": [
+            "spindle.goals.measure",
+            "spindle.goals.stepper",
+            "spindle.goals.undo"
           ]
         },
         {
@@ -442,6 +477,61 @@
           "from": "error",
           "to": "empty",
           "action": "tap:spindle.banner.retry"
+        },
+        {
+          "id": "day-strand-goal",
+          "from": "strand",
+          "to": "goals",
+          "action": "tap:spindle.strand.goal"
+        },
+        {
+          "id": "day-goals-measure",
+          "from": "goals",
+          "to": "goals",
+          "action": "tap:spindle.goals.measure"
+        },
+        {
+          "id": "day-goals-target",
+          "from": "goals",
+          "to": "goals",
+          "action": "tap:spindle.goals.target"
+        },
+        {
+          "id": "day-goals-pace",
+          "from": "goals",
+          "to": "goals",
+          "action": "tap:spindle.goals.pace"
+        },
+        {
+          "id": "day-goals-stepper",
+          "from": "goals",
+          "to": "goals",
+          "action": "tap:spindle.goals.stepper"
+        },
+        {
+          "id": "day-goals-save",
+          "from": "goals",
+          "to": "goalsSaved",
+          "action": "tap:spindle.goals.save"
+        },
+        {
+          "id": "day-goals-undo",
+          "from": "goalsSaved",
+          "to": "goals",
+          "action": "tap:spindle.goals.undo",
+          "isReverseState": true
+        },
+        {
+          "id": "day-goalsSaved-measure",
+          "from": "goalsSaved",
+          "to": "goals",
+          "action": "tap:spindle.goals.measure"
+        },
+        {
+          "id": "day-goalsSaved-stepper",
+          "from": "goalsSaved",
+          "to": "goals",
+          "action": "tap:spindle.goals.stepper"
         }
       ]
     },

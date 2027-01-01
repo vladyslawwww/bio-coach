@@ -72,6 +72,7 @@ struct SpindleDayTests {
             healthSnapshots: snapshots,
             wellnessSnapshot: WellnessRoutineSnapshot(),
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: now,
             calendar: calendar
         )

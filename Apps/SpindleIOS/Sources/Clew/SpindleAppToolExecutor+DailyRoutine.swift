@@ -14,7 +14,7 @@ extension SpindleToolCatalog {
         ),
         tool(
             "update_daily_routine",
-            "Update daily routine slot hours, item cadence/slot/enabled state, or pillar thresholds.",
+            "Update daily routine slot hours, or item cadence, slot and enabled state. Goals: set_goals.",
             props: [
                 "morning_start_hour": prop("integer", "Morning start hour 0-11"),
                 "daytime_start_hour": prop("integer", "Daytime start hour 10-16"),
@@ -28,9 +28,6 @@ extension SpindleToolCatalog {
                 "cadence_days": prop("integer", "Repeat cadence in days (1-90) for item_id"),
                 "enabled": prop("boolean", "Enable or disable item_id"),
                 "slot": prop("string", "morning, daytime, or evening for item_id"),
-                "daily_step_goal": prop("integer", "Daily step goal (1000-50000)"),
-                "sleep_hours_goal": prop("number", "Sleep goal in hours (4.0-12.0)"),
-                "weekly_workout_target": prop("integer", "Weekly workout target (1-7)"),
                 "preferred_mvs_minutes": prop("integer", "Default gym MVS time budget in minutes (10-120)"),
             ]
         ),
@@ -60,6 +57,7 @@ extension SpindleAppToolExecutor {
             healthSnapshots: health.snapshots,
             wellnessSnapshot: wellness.snapshot,
             measurements: measurements.snapshot,
+            cardio: cardio.sessions,
             referenceDate: now,
             calendar: health.calendar
         )

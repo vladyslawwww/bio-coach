@@ -125,8 +125,8 @@ public struct SpindleDay: Equatable, Sendable {
     }
 }
 
-enum SpindleDuration {
-    static func text(hours: Double) -> String {
+public enum SpindleDuration {
+    public static func text(hours: Double) -> String {
         let minutes = Int((max(0, hours) * 60).rounded())
         guard minutes >= 60 else { return "\(minutes) min" }
         return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"

@@ -18,7 +18,7 @@
             try await store.requestAuthorization(toShare: types, read: [])
         }
 
-        func writeSpindleRecord(_ record: HealthWriteRecord) async throws {
+        func writeSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
             let store = try writeStore()
             if let food = record.food {
                 return try await writeFood(food, record: record, store: store)
@@ -30,7 +30,7 @@
             let samples = try await ownedSamples(types: [type], syncID: record.syncID, store: store)
             let signature = writeSignature(record)
             if samples.contains(where: { $0.metadata?["SpindleValue"] as? String == signature }) {
-                return
+                return []
             }
             let lastVersion = samples.compactMap { $0.metadata?[HKMetadataKeySyncVersion] as? Int }.max() ?? 0
             let metadata: [String: Any] = [
@@ -63,6 +63,7 @@
             } else {
                 throw HealthSyncError.queryFailed("Invalid Apple Health quantity.")
             }
+            return []
         }
 
         private func writeSignature(_ record: HealthWriteRecord) -> String {
@@ -74,7 +75,7 @@
             ].joined(separator: ":")
         }
 
-        func deleteSpindleRecord(_ record: HealthWriteRecord) async throws {
+        func deleteSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
             let store = try writeStore()
             guard record.kind != .food else {
                 return try await deleteFood(record, store: store)
@@ -87,6 +88,7 @@
             if !samples.isEmpty {
                 try await store.delete(samples)
             }
+            return []
         }
 
         internal func ownedSamples(

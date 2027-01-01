@@ -2,23 +2,19 @@ import Foundation
 
 /// What Spindle has written to Apple Health, or was about to.
 struct HealthExportLedger: Equatable {
-    /// What the user allows during one run, and what each food states.
-    struct Access {
-        let allowed: Set<String>
-        let nutrients: (HealthWriteRecord) -> Set<String>
-    }
-
     private struct Export: Codable, Equatable {
         let record: HealthWriteRecord
+        /// False while a write or deletion may have stopped halfway.
         var confirmed = false
-        /// Nutrients that could not be written or deleted without access, if any.
-        var blocked: Set<String>?
-        /// Deleted here and, except for what is blocked, in Apple Health.
+        /// Nutrients that Apple Health may still lack or hold an old number for, if any. A nutrient stays
+        /// here until it was allowed during a write or deletion. Apple Health hides a nutrient the user
+        /// stopped allowing, even from the app that wrote it.
+        var unsettled: Set<String>?
+        /// Deleted here and, except for what is unsettled, in Apple Health.
         var deleted: Bool?
 
-        /// Still wrong in Apple Health, and can be put right now.
-        func isUnblocked(by access: Access) -> Bool {
-            blocked.map { !$0.isDisjoint(with: access.allowed) } ?? false
+        func needsAnotherRun(allowed: Set<String>) -> Bool {
+            !confirmed || !(unsettled ?? []).isDisjoint(with: allowed)
         }
     }
 
@@ -26,53 +22,58 @@ struct HealthExportLedger: Equatable {
 
     /// Records in the ledger that no longer exist here.
     func removals(
-        keeping desired: [String: HealthWriteRecord],
-        access: Access
+        keeping desired: [String: HealthWriteRecord], allowed: Set<String>
     ) -> [ArraySlice<HealthWriteRecord>] {
         Self.batches(of: exports.filter { id, export in
-            desired[id] == nil && (export.deleted != true || export.isUnblocked(by: access))
+            desired[id] == nil && (export.deleted != true || export.needsAnotherRun(allowed: allowed))
         }.map(\.value.record))
     }
 
     /// Records that are new, changed, never confirmed, or missing a nutrient that is allowed now.
     func writes(
-        for desired: [String: HealthWriteRecord],
-        access: Access
+        for desired: [String: HealthWriteRecord], allowed: Set<String>
     ) -> [ArraySlice<HealthWriteRecord>] {
         Self.batches(of: desired.filter { id, record in
-            guard let export = exports[id], export.record == record, export.confirmed else { return true }
-            return export.deleted == true || export.isUnblocked(by: access)
+            guard
+                let export = exports[id], export.record == record,
+                export.deleted != true else { return true }
+            return export.needsAnotherRun(allowed: allowed)
         }.map(\.value))
     }
 
-    mutating func intend(_ records: ArraySlice<HealthWriteRecord>, access: Access) {
+    /// Call before the change, so that one that stops halfway is finished later.
+    mutating func intend(
+        to change: Change,
+        _ records: ArraySlice<HealthWriteRecord>,
+        nutrients: (HealthWriteRecord) -> Set<String>
+    ) {
         for record in records {
-            let blocked = blockedNutrients(of: record, access: access)
-                .union(access.nutrients(record).subtracting(access.allowed))
-            exports[record.syncID] = Export(record: record, blocked: blocked.isEmpty ? nil : blocked)
+            var unsettled = change == .write ? nutrients(record) : []
+            if let old = exports[record.syncID] {
+                unsettled.formUnion(old.unsettled ?? [])
+                if old.deleted != true {
+                    unsettled.formUnion(nutrients(old.record))
+                }
+            }
+            exports[record.syncID] = Export(
+                record: record,
+                unsettled: unsettled.isEmpty ? nil : unsettled,
+                deleted: change == .delete ? true : nil
+            )
         }
     }
 
-    mutating func confirm(_ record: HealthWriteRecord) {
-        exports[record.syncID]?.confirmed = true
+    enum Change {
+        case write, delete
     }
 
-    /// Forgets a deleted record, or remembers what of it is still in Apple Health.
-    mutating func settleDeletion(of record: HealthWriteRecord, access: Access) {
-        let blocked = blockedNutrients(of: record, access: access)
-        guard !blocked.isEmpty else {
-            exports.removeValue(forKey: record.syncID)
-            return
-        }
-        exports[record.syncID]?.blocked = blocked
-        exports[record.syncID]?.deleted = true
-    }
-
-    /// Apple Health hides a nutrient the user stopped allowing, even from the app that wrote it. So all that
-    /// could be there from before counts.
-    private func blockedNutrients(of record: HealthWriteRecord, access: Access) -> Set<String> {
-        guard let old = exports[record.syncID] else { return [] }
-        return access.nutrients(old.record).union(old.blocked ?? []).subtracting(access.allowed)
+    /// Takes the nutrients that were allowed during the change. Forgets a record once all of it is deleted.
+    mutating func settle(_ record: HealthWriteRecord, allowed: Set<String>) {
+        guard var export = exports[record.syncID] else { return }
+        let left = (export.unsettled ?? []).subtracting(allowed)
+        export.confirmed = true
+        export.unsettled = left.isEmpty ? nil : left
+        exports[record.syncID] = export.deleted == true && left.isEmpty ? nil : export
     }
 
     /// Every save writes the whole ledger, so one save per record would take minutes for years of food.

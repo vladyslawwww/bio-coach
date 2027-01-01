@@ -101,7 +101,7 @@
 
         func allowedNutrients() -> Set<String> {
             guard let store = (backend as? LiveHealthKitBackend)?.healthStore else { return [] }
-            return Set(HealthFood.quantities.map(\.type).filter(store.allowsWriting).map(\.nutrientName))
+            return Set(store.allowedNutrientTypes.map(\.nutrientName))
         }
 
         nonisolated func nutrients(in record: HealthWriteRecord) -> Set<String> {
@@ -114,9 +114,10 @@
             _ food: HealthFood,
             record: HealthWriteRecord,
             store: HKHealthStore
-        ) async throws {
+        ) async throws -> Set<String> {
+            let allowed = store.allowedNutrientTypes
             let samples = Set(HealthFood.quantities.compactMap { quantity -> HKSample? in
-                guard store.allowsWriting(quantity.type), let amount = quantity.amount(food.facts) else {
+                guard allowed.contains(quantity.type), let amount = quantity.amount(food.facts) else {
                     return nil
                 }
                 return HKQuantitySample(
@@ -129,7 +130,7 @@
             })
             guard !samples.isEmpty else { throw HealthSyncError.authorizationDenied }
             // Removing first means a crash here leaves a gap that the next run fills, never a duplicate.
-            try await deleteFood(record, store: store)
+            let settled = try await deleteFood(record, store: store)
             try await store.save(HKCorrelation(
                 type: HKCorrelationType(.food),
                 start: record.start,
@@ -141,10 +142,13 @@
                     HKMetadataKeyWasUserEntered: true,
                 ]
             ))
+            return settled.intersection(allowed.map(\.nutrientName))
         }
 
-        internal func deleteFood(_ record: HealthWriteRecord, store: HKHealthStore) async throws {
-            let allowed = HealthFood.quantities.map(\.type).filter(store.allowsWriting)
+        internal func deleteFood(
+            _ record: HealthWriteRecord, store: HKHealthStore
+        ) async throws -> Set<String> {
+            let allowed = store.allowedNutrientTypes
             guard !allowed.isEmpty else { throw HealthSyncError.authorizationDenied }
             let copies = try await ownedSamples(
                 types: [HKCorrelationType(.food)] + allowed,
@@ -152,15 +156,19 @@
                 syncID: record.syncID,
                 store: store
             )
+            // A nutrient the user stopped allowing just now was left out of the search without an error.
+            let settled = allowed.intersection(store.allowedNutrientTypes)
             if !copies.isEmpty {
                 try await store.delete(copies)
             }
+            return Set(settled.map(\.nutrientName))
         }
     }
 
     private extension HKHealthStore {
-        func allowsWriting(_ type: HKQuantityType) -> Bool {
-            authorizationStatus(for: type) == .sharingAuthorized
+        var allowedNutrientTypes: Set<HKQuantityType> {
+            Set(HealthFood.quantities.map(\.type)
+                .filter { authorizationStatus(for: $0) == .sharingAuthorized })
         }
     }
 #endif

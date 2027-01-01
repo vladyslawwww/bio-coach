@@ -131,6 +131,63 @@ struct HealthExportReconcilerTests {
         #expect(await writer.log == ["write 250", "delete 250", "write 250"])
     }
 
+    @Test("A food restored after its deletion stopped halfway is written again")
+    func restoredAfterInterruption() async {
+        let record = water(250)
+        writer.access.allow(["Energy"], stated: ["Energy", "Iron"])
+        #expect(await sync([record]))
+        await writer.fail(with: .queryFailed("offline"))
+        #expect(await sync([]) == false)
+        await writer.fail(with: nil)
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250", "delete 250", "write 250"])
+    }
+
+    @Test("An edit that stopped halfway does not forget a nutrient only the old food stated")
+    func interruptedEdit() async {
+        let old = water(250)
+        let new = water(500, id: old.id)
+        writer.access.allow(["Energy", "Iron"], stated: ["Energy", "Iron"])
+        #expect(await sync([old]))
+        writer.access.allow(["Energy", "Iron"], stated: ["Energy", "Iron"])
+        await writer.fail(with: .queryFailed("offline"))
+        #expect(await sync([new]) == false)
+        await writer.fail(with: nil)
+        writer.access.allow(["Energy"], stated: ["Energy"])
+        #expect(await sync([new]))
+        #expect(await sync([new]))
+        #expect(await writer.log == ["write 250", "write 500", "write 500"])
+        writer.access.allow(["Energy", "Iron"], stated: ["Energy"])
+        #expect(await sync([new]))
+        #expect(await sync([new]))
+        #expect(await writer.log.count == 4)
+    }
+
+    @Test("Only nutrients that were still allowed during a write or deletion count as done")
+    func accessTakenDuringRun() async {
+        let record = water(250)
+        let access = writer.access
+        let both: Set = ["Energy", "Iron"]
+        access.allow(both, stated: both)
+        await writer.onNextCall { access.allow(["Energy"], stated: both) }
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log.count == 1)
+        access.allow(both, stated: both)
+        #expect(await sync([record]))
+        #expect(await writer.log.count == 2)
+        await writer.onNextCall { access.allow(["Energy"], stated: both) }
+        #expect(await sync([]))
+        #expect(await sync([]))
+        #expect(await writer.log.count == 3)
+        access.allow(["Iron"], stated: both)
+        #expect(await sync([]))
+        access.allow(both, stated: both)
+        #expect(await sync([]), "Each half of the deletion counts, whenever it was allowed")
+        #expect(await writer.log.count == 4)
+    }
+
     @Test("Turning export off stops writes and deletions")
     func disabled() async {
         #expect(await sync([water(250)]))
@@ -168,7 +225,7 @@ struct HealthExportReconcilerTests {
     @Test("Turning export off in the middle of a batch keeps what was written") func disabledMidway() async {
         let records = (1 ... 3).map { water(Double($0)) }
         let setting = ExportSetting()
-        await writer.onNextWrite { await MainActor.run { setting.isOn = false } }
+        await writer.onNextCall { await MainActor.run { setting.isOn = false } }
         _ = await HealthExportReconciler(file: file)
             .reconcile(records: { records }, writer: writer, isEnabled: { setting.isOn })
         #expect(await writer.log.count == 1)
@@ -180,7 +237,7 @@ struct HealthExportReconcilerTests {
     func changeDuringRun() async {
         let reconciler = HealthExportReconciler(file: file)
         let source = LocalRecords([water(250)])
-        await writer.onNextWrite {
+        await writer.onNextCall {
             await MainActor.run { source.records.append(water(500)) }
             _ = await reconciler.reconcile(
                 records: { source.records }, writer: writer, isEnabled: { true }
@@ -237,21 +294,25 @@ private actor HealthRecordWriterSpy: HealthRecordWriting {
         failingValue = value
     }
 
-    func onNextWrite(_ hook: @escaping @Sendable () async -> Void) {
+    func onNextCall(_ hook: @escaping @Sendable () async -> Void) {
         self.hook = hook
     }
 
-    func writeSpindleRecord(_ record: HealthWriteRecord) async throws {
-        log.append("write \(Int(record.value ?? 0))")
+    func writeSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
+        try await run("write", record)
+    }
+
+    func deleteSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
+        try await run("delete", record)
+    }
+
+    private func run(_ change: String, _ record: HealthWriteRecord) async throws -> Set<String> {
+        log.append("\(change) \(Int(record.value ?? 0))")
         let pending = hook
         hook = nil
         await pending?()
         try failIfAsked(record)
-    }
-
-    func deleteSpindleRecord(_ record: HealthWriteRecord) async throws {
-        log.append("delete \(Int(record.value ?? 0))")
-        try failIfAsked(record)
+        return allowedNutrients()
     }
 
     private func failIfAsked(_ record: HealthWriteRecord) throws {

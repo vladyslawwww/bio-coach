@@ -152,6 +152,8 @@ struct FitNotesExerciseSheet: View {
                 todaySetsCard
             }
             .padding(SpindleSpacing.lg)
+            // What is being said fills this form, so nothing is logged or edited until it has arrived.
+            .disabled(voice.phase != .idle)
         }
     }
 

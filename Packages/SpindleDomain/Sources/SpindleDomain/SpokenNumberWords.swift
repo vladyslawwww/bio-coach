@@ -1,11 +1,16 @@
 /// Number words in English, Polish and Ukrainian.
 extension SpokenText {
     static let points: Set = ["point", "przecinek", "кома", "крапка"]
-    static let halves = [
-        ["and", "a", "half"], ["and", "half"], ["i", "pol"], ["z", "polowa"], ["і", "пів"], [
-            "з",
-            "половиною",
-        ],
+    /// Zero as it is said after the point.
+    static let zeros: Set = ["zero", "oh", "o", "нуль", "ноль"]
+    /// Parts of a kilogram said after the whole number.
+    static let parts: [(words: [String], value: Double)] = [
+        (["and", "a", "half"], 0.5), (["and", "half"], 0.5), (["i", "pol"], 0.5), (["z", "polowa"], 0.5),
+        (["і", "пів"], 0.5), (["з", "половиною"], 0.5),
+        (["and", "a", "quarter"], 0.25), (["i", "cwierc"], 0.25), (["і", "чверть"], 0.25),
+        (["з", "чвертю"], 0.25),
+        (["and", "three", "quarters"], 0.75), (["i", "trzy", "czwarte"], 0.75),
+        (["і", "три", "чверті"], 0.75),
     ]
 
     static let values: [String: Int] = {

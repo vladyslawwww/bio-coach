@@ -25,7 +25,9 @@ struct SpokenText {
             let raw = String(rest[range])
             let word = Self.folded(raw)
             if raw.first?.isNumber == true {
-                let number = Double(raw.replacingOccurrences(of: ",", with: "."))
+                // "1,000" is a thousand, and "82,5" has a decimal comma.
+                let isThousands = raw.wholeMatch(of: /\d+,\d{3}/) != nil
+                let number = Double(raw.replacingOccurrences(of: ",", with: isThousands ? "" : "."))
                 found.append(Token(raw: raw, word: raw, number: number))
             } else {
                 found.append(raw.first?.isLetter == true ? Token(raw: raw, word: word, number: nil) : .pause)

@@ -62,7 +62,7 @@ extension SpindleAppToolExecutor {
         case "measurements":
             try await query.page(coachMeasurementRecords(), by: \.scheduledAt)
         case "water": try query.page(wellness.snapshot.waterLogs, by: \.loggedAt)
-        case "caffeine": try query.page(wellness.snapshot.allCaffeineLogs, by: \.loggedAt)
+        case "caffeine": try query.page(wellness.snapshot.caffeineLogs, by: \.loggedAt)
         case "supplements": try query.page(wellness.snapshot.supplementLogs, by: \.loggedAt)
         case "nutrition_targets":
             try query.page(health.nutritionAgreement.map { [$0] } ?? [], by: \.weekStart)

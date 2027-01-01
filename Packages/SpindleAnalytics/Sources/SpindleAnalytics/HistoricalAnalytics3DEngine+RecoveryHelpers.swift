@@ -50,7 +50,6 @@ extension HistoricalAnalytics3DEngine {
                 id: "rec-sleep",
                 title: "Avg Sleep",
                 value: sleep.map { String(format: "%.1f h", $0) } ?? "No data",
-                pillarTag: "readiness",
                 numericValue: sleep,
                 unit: "hours"
             ),
@@ -58,7 +57,6 @@ extension HistoricalAnalytics3DEngine {
                 id: "rec-hrv",
                 title: "Avg HRV",
                 value: hrv.map { String(format: "%.0f ms", $0) } ?? "No data",
-                pillarTag: "longevity",
                 numericValue: hrv,
                 unit: "ms"
             ),
@@ -66,7 +64,6 @@ extension HistoricalAnalytics3DEngine {
                 id: "rec-steps",
                 title: "Avg Steps",
                 value: meanSteps?.formatted() ?? "No data",
-                pillarTag: "consistency",
                 numericValue: meanSteps.map(Double.init),
                 unit: "steps"
             ),

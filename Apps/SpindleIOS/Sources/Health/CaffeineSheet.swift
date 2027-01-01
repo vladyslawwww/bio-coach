@@ -17,8 +17,8 @@ struct CaffeineSheet: View {
     @State private var cutoffHour = 14
 
     var body: some View {
-        let policy = wellness.snapshot.effectiveCaffeinePolicy
-        let totalMg = wellness.todayCaffeineMg()
+        let policy = wellness.snapshot.caffeinePolicy
+        let totalMg = wellness.caffeineMg()
         let bedtimeMg = wellness.estimatedBedtimeCaffeineMg()
         let ratio = min(Double(totalMg) / Double(max(policy.dailyLimitMg, 1)), 1.0)
 

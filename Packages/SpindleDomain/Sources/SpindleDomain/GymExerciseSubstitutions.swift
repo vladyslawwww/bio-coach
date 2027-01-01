@@ -10,7 +10,7 @@ public extension TrainingVenueProfile {
         excludingMachineID: String?,
         library: [TrainingExerciseDefinition]
     ) -> GymExerciseSubstitutions {
-        let candidates = (machines ?? []).map { machine in
+        let candidates = machines.map { machine in
             var details = machine
             details.photoData = nil
             return details

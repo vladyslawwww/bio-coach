@@ -5,7 +5,7 @@ import SpindleDomain
 extension SpindleAppToolExecutor {
     func saveGymMachine(
         _ args: [String: BYOKJSONValue],
-        in prefs: inout TrainingVenuePreferences
+        in prefs: inout GymSettings
     ) -> String? {
         guard
             let venue = prefs.venues.first(where: { $0.id == args["gym_id"]?.stringValue }),
@@ -15,7 +15,7 @@ extension SpindleAppToolExecutor {
         else { return nil }
         let id = args["id"]?.stringValue ?? TrainingExerciseIdentity.id(for: name)
         guard !id.isEmpty, id.count <= 120 else { return nil }
-        let existing = venue.machines?.first { $0.id == id }
+        let existing = venue.machines.first { $0.id == id }
         let machine = GymMachineProfile(
             id: id,
             name: name,

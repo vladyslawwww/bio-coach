@@ -79,24 +79,28 @@ struct SpindleDayTests {
         )
     }
 
+    private func known(_ day: SpindleDay) -> [SpindleBand] {
+        day.bands.filter { $0.progress != nil }
+    }
+
     @Test func startsWithNoBandsAndOneInvitation() {
         let day = build(input([]))
         #expect(day.bands.count == 5)
-        #expect(day.knownBands.isEmpty)
+        #expect(known(day).isEmpty)
         #expect(day.headline == "Start with one thing.")
         #expect(day.nextItem != nil)
     }
 
     @Test func aBandAppearsOnceItsPillarHasDataAndOpensAgainNextDay() throws {
         let day = try build(input([snapshot(-3, protein: 140)], workouts: [workout(-9)]))
-        #expect(day.knownBands.map(\.pillar) == [.physique, .strength, .consistency])
-        #expect(day.knownBands.allSatisfy { $0.progress == 0 })
+        #expect(known(day).map(\.pillar) == [.physique, .strength, .consistency])
+        #expect(known(day).allSatisfy { $0.progress == 0 })
         #expect(day.headline.hasSuffix("left this morning."))
     }
 
     @Test func oldDataNoLongerCountsAsKnown() {
         let day = build(input([snapshot(-40, steps: 9000)]))
-        #expect(day.knownBands.isEmpty)
+        #expect(known(day).isEmpty)
     }
 
     @Test func partialBandsNeverLookFinished() throws {

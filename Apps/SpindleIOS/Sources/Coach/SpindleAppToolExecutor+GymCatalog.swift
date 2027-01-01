@@ -53,7 +53,11 @@ extension SpindleToolCatalog {
                 "id": prop("string", "Existing exercise ID for updates"),
                 "name": prop("string", "Exercise name"),
                 "category": prop("string", "bodyweight, freeWeight, machine, or resistanceBand"),
-                "primary_muscle": prop("string", "Primary muscle"),
+                "primary_muscle": prop(
+                    "string",
+                    "Primary muscle, one of: "
+                        + MuscleGroup.allCases.map(\.displayName).joined(separator: ", ")
+                ),
                 "secondary_muscles": stringList,
                 "equipment": stringList,
                 "cues": stringList,

@@ -41,7 +41,7 @@ extension SpindleAppToolExecutor {
             && settings != nil,
             side == nil || ["left", "right", "both"].contains(side ?? "")
         else { throw DomainValidationError.emptyExerciseName }
-        let stored = trainingStore.state.venuePreferences.exerciseLibrary?.first {
+        let stored = trainingStore.state.gyms.exerciseLibrary.first {
             $0.id == args["exercise_id"]?.stringValue || $0.name.caseInsensitiveCompare(name) == .orderedSame
         }
         let match = ExerciseCatalog.match(name: name)

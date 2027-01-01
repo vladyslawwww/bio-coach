@@ -17,9 +17,9 @@ struct DailyRoutineModelsTests {
         #expect(config.daytimeStartHour == 12)
         #expect(config.eveningStartHour == 18)
         #expect(config.measurementCadenceDays == 14)
-        #expect(!config.items(for: .morning).isEmpty)
-        #expect(!config.items(for: .daytime).isEmpty)
-        #expect(!config.items(for: .evening).isEmpty)
+        #expect(config.items.contains { $0.slot == .morning })
+        #expect(config.items.contains { $0.slot == .daytime })
+        #expect(config.items.contains { $0.slot == .evening })
         #expect(config.item(kind: .weighIn)?.cadenceDays == 1)
     }
 
@@ -126,23 +126,9 @@ struct DailyRoutineModelsTests {
         #expect(blankNotes.notes == nil)
     }
 
-    @Test("Proposal evidenceKey sorts log IDs and mesocycle enters deload on final week")
-    func proposalEvidenceKeyAndScheduledDeloadBoundary() throws {
+    @Test("A mesocycle enters deload on final week")
+    func scheduledDeloadBoundary() {
         let now = Date(timeIntervalSince1970: 1_760_000_000)
-        let sched = try SupplementSchedule(name: "Mg", amount: "200", unit: "mg", scheduledMinuteOfDay: 1200)
-        let idA = UUID(uuidString: "00000000-0000-0000-0000-000000000002") ?? UUID()
-        let idB = UUID(uuidString: "00000000-0000-0000-0000-000000000001") ?? UUID()
-        let proposal = try SupplementChangeProposal(
-            currentScheduleID: nil,
-            proposedSchedule: sched,
-            reason: "Late intake",
-            evidence: "2 logs",
-            evidenceLogIDs: [idA, idB],
-            uncertainty: "Low",
-            createdAt: now
-        )
-        #expect(proposal.evidenceKey == "\(idB.uuidString):\(idA.uuidString)")
-
         let base = MesocycleEngine.buildPlan(template: .upperLower4x, totalWeeks: 4, createdAt: now)
         let week3 = MesocyclePlan(
             id: base.id,

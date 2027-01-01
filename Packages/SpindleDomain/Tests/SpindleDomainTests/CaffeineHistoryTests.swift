@@ -20,6 +20,6 @@ struct CaffeineHistoryTests {
         )
         let snapshot = WellnessRoutineSnapshot(caffeineLogs: [later, earlier])
 
-        #expect(snapshot.allCaffeineLogs.map(\.loggedAt) == [earlierTime, laterTime])
+        #expect(snapshot.caffeineLogs.map(\.loggedAt) == [earlierTime, laterTime])
     }
 }

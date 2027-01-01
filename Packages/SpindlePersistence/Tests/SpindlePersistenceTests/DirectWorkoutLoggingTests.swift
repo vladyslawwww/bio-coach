@@ -17,7 +17,7 @@ struct DirectWorkoutLoggingTests {
     @Test("Appends sets to the same day session, updates sets, and removes empty sessions on delete")
     func directLogUpdateAndDeleteRoundTrip() async throws {
         let repo = InMemoryWorkoutSessionRepository()
-        let coordinator = TrainingSessionCoordinator(repository: repo, now: { dayOne })
+        let coordinator = TrainingSessionCoordinator(repository: repo)
         await coordinator.loadHistory()
 
         let first = try await coordinator.logDirectSet(
@@ -59,7 +59,7 @@ struct DirectWorkoutLoggingTests {
     @Test("Restores deleted set with original session metadata and replaces edited set verbatim")
     func undoRestoresExactSetAndSessionMetadata() async throws {
         let repo = InMemoryWorkoutSessionRepository()
-        let coordinator = TrainingSessionCoordinator(repository: repo, now: { dayOne })
+        let coordinator = TrainingSessionCoordinator(repository: repo)
         await coordinator.loadHistory()
 
         let logged = try await coordinator.logDirectSet(
@@ -110,7 +110,7 @@ struct DirectWorkoutLoggingTests {
         )
         let seedSession = WorkoutSession(startedAt: dayOne, durationMinutes: 20, sets: [seedSet])
         let repo = SuspendedUpsertWorkoutRepository(initial: [seedSession])
-        let coordinator = TrainingSessionCoordinator(repository: repo, now: { dayOne })
+        let coordinator = TrainingSessionCoordinator(repository: repo)
         await coordinator.loadHistory()
 
         let taskA = Task {
@@ -141,7 +141,7 @@ struct DirectWorkoutLoggingTests {
     @Test("Marks new direct-logged session as MVS when DirectSetInput specifies isMinimumViableSession")
     func directLogPreservesMinimumViableSessionFlag() async throws {
         let repo = InMemoryWorkoutSessionRepository()
-        let coordinator = TrainingSessionCoordinator(repository: repo, now: { dayOne })
+        let coordinator = TrainingSessionCoordinator(repository: repo)
         await coordinator.loadHistory()
 
         let logged = try await coordinator.logDirectSet(

@@ -20,7 +20,7 @@ extension SupplementStackSheet {
 
     @ViewBuilder
     var quickPresetsSection: some View {
-        let existingNames = Set(wellness.snapshot.allSupplements.map { $0.name.lowercased() })
+        let existingNames = Set(wellness.snapshot.supplements.map { $0.name.lowercased() })
         let available = Self.defaultPresets.filter { !existingNames.contains($0.name.lowercased()) }
         if !available.isEmpty {
             Section("Quick add to stack") {
@@ -71,10 +71,10 @@ extension SupplementStackSheet {
                 $0.scheduleID == item.id && Calendar.current.isDateInToday($0.loggedAt)
             }
             if let todayLog {
-                await wellness.deleteSupplementLog(todayLog)
+                await wellness.deleteSupplementLog(id: todayLog.id)
             }
         } else {
-            _ = await wellness.logSupplementItem(id: item.id)
+            _ = await wellness.logSupplement(id: item.id)
         }
     }
 
@@ -87,7 +87,7 @@ extension SupplementStackSheet {
                 scheduledMinuteOfDay: preset.slot.defaultMinuteOfDay,
                 timingSlot: preset.slot
             )
-            Task { _ = await wellness.saveSupplementStackItem(schedule) }
+            Task { _ = await wellness.saveSupplement(schedule) }
         } catch {}
     }
 
@@ -106,7 +106,7 @@ extension SupplementStackSheet {
                 )
             )
             Task {
-                if await wellness.saveSupplementStackItem(schedule) {
+                if await wellness.saveSupplement(schedule) {
                     newName = ""
                     newBrand = ""
                     newIngredients = ""

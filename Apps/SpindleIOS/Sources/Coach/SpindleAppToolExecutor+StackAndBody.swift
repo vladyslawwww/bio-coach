@@ -6,7 +6,7 @@ extension SpindleAppToolExecutor {
     func toolManageSupplementStack(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
         let action = args["action"]?.stringValue?.lowercased() ?? "upsert"
         if action == "take_all_due" {
-            guard let logged = await wellness.logAllDueSupplements() else {
+            guard let logged = await wellness.logDueSupplements() else {
                 return errorOutcome(
                     tool: "manage_supplement_stack",
                     message: "Could not log due supplements"
@@ -36,12 +36,12 @@ extension SpindleAppToolExecutor {
     }
 
     private func deleteStackItem(named name: String) async -> BYOKToolExecutionOutcome {
-        guard let target = wellness.snapshot.allSupplements.first(where: {
+        guard let target = wellness.snapshot.supplements.first(where: {
             $0.name.caseInsensitiveCompare(name) == .orderedSame
         }) else {
             return errorOutcome(tool: "manage_supplement_stack", message: "Supplement not found")
         }
-        guard await wellness.deleteSupplementStackItem(id: target.id) else {
+        guard await wellness.deleteSupplement(id: target.id) else {
             return errorOutcome(tool: "manage_supplement_stack", message: "Delete failed")
         }
         return BYOKToolExecutionOutcome(
@@ -60,7 +60,7 @@ extension SpindleAppToolExecutor {
         named name: String,
         args: [String: BYOKJSONValue]
     ) async -> BYOKToolExecutionOutcome {
-        let existing = wellness.snapshot.allSupplements.first {
+        let existing = wellness.snapshot.supplements.first {
             $0.name.caseInsensitiveCompare(name) == .orderedSame
                 && (args["brand"]?.stringValue == nil || $0.productLabel?.brand == args["brand"]?.stringValue)
         }
@@ -82,7 +82,7 @@ extension SpindleAppToolExecutor {
                 notes: args["notes"]?.stringValue ?? existing?.notes,
                 productLabel: label
             )
-            guard await wellness.saveSupplementStackItem(schedule) else {
+            guard await wellness.saveSupplement(schedule) else {
                 return errorOutcome(tool: "manage_supplement_stack", message: "Save failed")
             }
             let undo = existing.map { encodeUndoPayload(prefix: "restore_stack_item", value: $0) }

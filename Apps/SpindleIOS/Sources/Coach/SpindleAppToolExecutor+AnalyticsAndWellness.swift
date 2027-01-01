@@ -3,10 +3,6 @@ import SpindleAnalytics
 import SpindleCoach
 import SpindleDomain
 
-struct WaterRoutineUndoSnapshot: Codable, Sendable {
-    let routine: WaterRoutine?
-}
-
 extension SpindleAppToolExecutor {
     func executeExtendedWellnessTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
         switch call.name {
@@ -21,9 +17,15 @@ extension SpindleAppToolExecutor {
     }
 
     private func toolConfigureWaterGoal(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
-        let bottleMl = max(100, min(args["bottle_ml"]?.intValue ?? wellness.todayBottleSizeMl, 4000))
-        let bottles = max(1, min(args["daily_bottles"]?.intValue ?? wellness.todayBottleGoal, 15))
-        let previous = WaterRoutineUndoSnapshot(routine: wellness.snapshot.waterRoutine)
+        let bottleMl = max(
+            100,
+            min(args["bottle_ml"]?.intValue ?? wellness.snapshot.waterRoutine.bottleAmountMillilitres, 4000)
+        )
+        let bottles = max(
+            1,
+            min(args["daily_bottles"]?.intValue ?? wellness.snapshot.waterRoutine.dailyBottleGoal, 15)
+        )
+        let previous = wellness.snapshot.waterRoutine
         guard let updated = await wellness.configureWaterGoal(bottleMl: bottleMl, dailyBottles: bottles)
         else {
             return errorOutcome(tool: "configure_water_goal", message: "Invalid bottle goal")
@@ -93,7 +95,7 @@ extension SpindleAppToolExecutor {
     private func toolConfigureCaffeineLimits(_ args: [String: BYOKJSONValue]) async
         -> BYOKToolExecutionOutcome
     {
-        let current = wellness.snapshot.effectiveCaffeinePolicy
+        let current = wellness.snapshot.caffeinePolicy
         let limitMg = max(50, min(args["daily_limit_mg"]?.intValue ?? current.dailyLimitMg, 1200))
         let cutoffMinute: Int = if let hour = args["cutoff_hour"]?.intValue {
             max(6, min(hour, 23)) * 60

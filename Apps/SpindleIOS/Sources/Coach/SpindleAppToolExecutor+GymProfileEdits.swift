@@ -5,7 +5,7 @@ import SpindleDomain
 extension SpindleAppToolExecutor {
     func saveGym(
         _ args: [String: BYOKJSONValue],
-        in prefs: inout TrainingVenuePreferences
+        in prefs: inout GymSettings
     ) -> String? {
         guard let name = gymText(args["name"]), let equipment = gymList(args["equipment"]) else { return nil }
         let id = args["id"]?.stringValue ?? TrainingExerciseIdentity.id(for: name)
@@ -32,7 +32,7 @@ extension SpindleAppToolExecutor {
     }
 
     func deleteGymRecord(
-        _ args: [String: BYOKJSONValue], in prefs: inout TrainingVenuePreferences
+        _ args: [String: BYOKJSONValue], in prefs: inout GymSettings
     ) -> String? {
         guard let id = gymText(args["id"]) else { return nil }
         switch args["kind"]?.stringValue {
@@ -43,8 +43,8 @@ extension SpindleAppToolExecutor {
                 let gymID = args["gym_id"]?.stringValue,
                 prefs.removeMachine(id: id, venueID: gymID) else { return nil }
         case "exercise":
-            guard prefs.exerciseLibrary?.contains(where: { $0.id == id }) == true else { return nil }
-            prefs.exerciseLibrary?.removeAll { $0.id == id }
+            guard prefs.exerciseLibrary.contains(where: { $0.id == id }) else { return nil }
+            prefs.exerciseLibrary.removeAll { $0.id == id }
         default: return nil
         }
         return id

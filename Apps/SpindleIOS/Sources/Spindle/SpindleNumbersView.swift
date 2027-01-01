@@ -5,7 +5,7 @@ import SwiftUI
 struct SpindleNumbersView: View {
     let health: HealthStore
     let wellness: WellnessRoutineStore
-    let motivation: DailyMotivationSnapshot
+    let numbers: DailyNumbers
     let navigator: SpindleNavigator
 
     private struct Reading: Identifiable {
@@ -92,16 +92,16 @@ struct SpindleNumbersView: View {
     }
 
     private var intake: [Reading] {
-        let stack = wellness.snapshot.allSupplements
-        let taken = wellness.todayTakenSupplementIDs().intersection(Set(stack.map(\.id))).count
-        let bottles = wellness.todayBottlesCompleted().formatted(.number.precision(.fractionLength(0 ... 1)))
+        let stack = wellness.snapshot.supplements
+        let taken = wellness.takenSupplementIDs().intersection(Set(stack.map(\.id))).count
+        let bottles = wellness.bottlesCompleted().formatted(.number.precision(.fractionLength(0 ... 1)))
         return [
             insight("nutrition", action: { navigator.present(.food) }),
             Reading(
                 id: "water",
                 title: "Water",
-                value: "\(wellness.todayEffectiveWaterMl().formatted()) mL",
-                detail: "\(bottles) of \(wellness.todayBottleGoal) bottles",
+                value: "\(wellness.effectiveWaterMl().formatted()) mL",
+                detail: "\(bottles) of \(wellness.snapshot.waterRoutine.dailyBottleGoal) bottles",
                 action: { navigator.present(.water) }
             ),
             insight("caffeine", action: { navigator.present(.caffeine) }),
@@ -119,12 +119,12 @@ struct SpindleNumbersView: View {
         _ id: String,
         action: @escaping @MainActor () -> Void
     ) -> Reading? {
-        motivation.metric(id: id).map {
+        numbers[id].map {
             Reading(
                 id: id,
                 title: $0.title,
-                value: $0.valueText,
-                detail: [$0.subtitle, $0.deltaText].compactMap(\.self).joined(separator: ", "),
+                value: $0.value,
+                detail: [$0.context, $0.change].compactMap(\.self).joined(separator: ", "),
                 action: action
             )
         }

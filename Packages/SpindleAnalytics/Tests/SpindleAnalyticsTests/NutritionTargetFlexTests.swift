@@ -14,14 +14,12 @@ struct NutritionTargetFlexTests {
         let result = NutritionTargetFlexPlanner.allocate(
             agreement: agreement,
             snapshots: [completed],
-            reviewedDayIDs: [],
             today: monday.addingTimeInterval(86400),
             calendar: utc
         )
 
         #expect(result.targets[completed.id]?.caloriesKcal == 2000)
         #expect(result.targets[dayID(1)]?.caloriesKcal == 1917)
-        #expect(result.explanations[dayID(1)]?.contains("weekly target") == true)
         #expect(result.unallocatedCaloriesKcal == 0)
     }
 
@@ -32,7 +30,6 @@ struct NutritionTargetFlexTests {
         let result = NutritionTargetFlexPlanner.allocate(
             agreement: agreement,
             snapshots: [completed],
-            reviewedDayIDs: [],
             today: monday.addingTimeInterval(86400),
             calendar: utc
         )
@@ -41,33 +38,28 @@ struct NutritionTargetFlexTests {
         #expect(result.unallocatedCaloriesKcal == -400)
     }
 
-    @Test("AC-1 late evidence revisions update future flex without rewriting history")
-    func lateEvidenceRevisionReallocatesFutureOnly() throws {
+    @Test("AC-1 a corrected day changes the days still to come")
+    func correctedDayMovesTheRest() throws {
         let agreement = try agreement(minimumCalories: 1800, maximumCalories: 3000)
         let original = snapshot(day: monday, calories: 2500, targetCalories: 2000)
         let revised = snapshot(day: monday, calories: 2000, targetCalories: 2500)
-        let lockedTarget = NutritionDailyTarget(caloriesKcal: 2000, proteinGrams: 150)
         let today = monday.addingTimeInterval(2 * 86400)
 
         let before = NutritionTargetFlexPlanner.allocate(
             agreement: agreement,
             snapshots: [original],
-            reviewedDayIDs: [original.id],
-            lockedTargets: [original.id: lockedTarget],
             today: today,
             calendar: utc
         )
         let after = NutritionTargetFlexPlanner.allocate(
             agreement: agreement,
             snapshots: [revised],
-            reviewedDayIDs: [revised.id],
-            lockedTargets: [revised.id: lockedTarget],
             today: today,
             calendar: utc
         )
 
         #expect(before.targets[original.id]?.caloriesKcal == 2000)
-        #expect(after.targets[revised.id]?.caloriesKcal == 2000)
+        #expect(after.targets[revised.id]?.caloriesKcal == 2500)
         #expect((after.targets[dayID(2)]?.caloriesKcal ?? 0) > (before.targets[dayID(2)]?.caloriesKcal ?? 0))
     }
 

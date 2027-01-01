@@ -14,11 +14,11 @@ extension SpindleAppToolExecutor {
             guard let target = wellness.snapshot.waterLogs.first(where: { $0.id == id }) else {
                 return false
             }
-            return await wellness.deleteWaterLog(target)
+            return await wellness.deleteWaterLog(id: target.id)
         case "delete_caffeine":
             return await wellness.deleteCaffeineLog(id: id)
         case "delete_stack_item":
-            return await wellness.deleteSupplementStackItem(id: id)
+            return await wellness.deleteSupplement(id: id)
         case "delete_measurement":
             let removed = await measurements.deleteCheckIn(id: id)
             if removed {
@@ -43,12 +43,8 @@ extension SpindleAppToolExecutor {
     }
 
     private func undoRestoreWaterRoutine(base64: String) async -> Bool {
-        guard let snap: WaterRoutineUndoSnapshot = decodeUndoPayload(base64: base64) else { return false }
-        do {
-            try await wellness.repository.saveWaterRoutine(snap.routine)
-            await wellness.refresh()
-            return true
-        } catch { return false }
+        guard let routine: WaterRoutine = decodeUndoPayload(base64: base64) else { return false }
+        return await wellness.saveWaterRoutine(routine)
     }
 
     private func undoRestoreCaffeinePolicy(base64: String) async -> Bool {
@@ -58,7 +54,7 @@ extension SpindleAppToolExecutor {
 
     private func undoRestoreStackItem(base64: String) async -> Bool {
         guard let item: SupplementSchedule = decodeUndoPayload(base64: base64) else { return false }
-        return await wellness.saveSupplementStackItem(item)
+        return await wellness.saveSupplement(item)
     }
 
     private func undoDeleteSupplementLogs(base64: String) async -> Bool {
@@ -66,7 +62,7 @@ extension SpindleAppToolExecutor {
         var allRemoved = true
         for id in ids {
             guard let log = wellness.snapshot.supplementLogs.first(where: { $0.id == id }) else { continue }
-            let removed = await wellness.deleteSupplementLog(log)
+            let removed = await wellness.deleteSupplementLog(id: log.id)
             allRemoved = allRemoved && removed
         }
         return allRemoved
@@ -76,24 +72,17 @@ extension SpindleAppToolExecutor {
         guard let snap: QuickSupplementUndoSnapshot = decodeUndoPayload(base64: base64) else { return false }
         var ok = true
         if let log = wellness.snapshot.supplementLogs.first(where: { $0.id == snap.logID }) {
-            ok = await wellness.deleteSupplementLog(log) && ok
+            ok = await wellness.deleteSupplementLog(id: log.id) && ok
         }
-        let removedSchedule = await wellness.deleteSupplementStackItem(id: snap.createdScheduleID)
+        let removedSchedule = await wellness.deleteSupplement(id: snap.createdScheduleID)
         return ok && removedSchedule
     }
 
     private func undoRestoreDeletedExercise(base64: String) async -> Bool {
-        if let snap: RemovedExerciseUndoSnapshot = decodeUndoPayload(base64: base64) {
-            do {
-                try await trainingStore.coordinator.restoreDirectSets(snap.records)
-                fitNotes.restoreQueuedExercises(snap.queuedItems, on: snap.date)
-                onDataChanged()
-                return true
-            } catch { return false }
-        }
-        guard let records: [DeletedDirectSetRecord] = decodeUndoPayload(base64: base64) else { return false }
+        guard let snap: RemovedExerciseUndoSnapshot = decodeUndoPayload(base64: base64) else { return false }
         do {
-            try await trainingStore.coordinator.restoreDirectSets(records)
+            try await trainingStore.coordinator.restoreDirectSets(snap.records)
+            fitNotes.restoreQueuedExercises(snap.queuedItems, on: snap.date)
             onDataChanged()
             return true
         } catch { return false }

@@ -15,7 +15,6 @@
         func querySleepSamples(wakeDayStart: Date, calendar: Calendar) async throws -> [SleepSampleInterval]
         func strengthSessions(start: Date, end: Date) async throws -> [WorkoutSession]
         func importedActivities(start: Date, end: Date) async throws -> [ImportedActivity]
-        func deleteSpindleWorkout(id: UUID, sourceBundleIdentifier: String) async throws -> Bool
         func queryHeartMetrics(start: Date, end: Date) async -> HeartMetrics?
         func queryNutritionSamples(start: Date, end: Date) async -> [NutritionSampleRecord]
         func queryBodyMass(start: Date, end: Date) async throws -> [BodyMassSample]
@@ -112,29 +111,6 @@
                 store: healthStore,
                 spindleBundleIdentifier: Bundle.main.bundleIdentifier
             )
-        }
-
-        func deleteSpindleWorkout(id: UUID, sourceBundleIdentifier: String) async throws -> Bool {
-            guard let healthStore else {
-                throw HealthSyncError.healthDataUnavailable
-            }
-            let identity = NSCompoundPredicate(orPredicateWithSubpredicates: [
-                HKQuery.predicateForObject(with: id),
-                HKQuery.predicateForObjects(
-                    withMetadataKey: HKMetadataKeySyncIdentifier,
-                    operatorType: .equalTo,
-                    value: "workout:\(id.uuidString)"
-                ),
-            ])
-            let descriptor = HKSampleQueryDescriptor(predicates: [.workout(identity)], sortDescriptors: [])
-            let matches = try await descriptor.result(for: healthStore)
-            if matches.isEmpty {
-                return true
-            }
-            let owned = matches.filter { $0.sourceRevision.source.bundleIdentifier == sourceBundleIdentifier }
-            guard !owned.isEmpty else { return false }
-            try await healthStore.delete(owned)
-            return true
         }
 
         func queryHeartMetrics(start: Date, end: Date) async -> HeartMetrics? {

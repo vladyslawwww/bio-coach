@@ -107,8 +107,7 @@ public enum PillarCalendarEngine {
             date: day,
             isToday: isToday,
             isFuture: false,
-            pillars: finalDetails,
-            habitHits: habits
+            pillars: finalDetails
         )
     }
 }

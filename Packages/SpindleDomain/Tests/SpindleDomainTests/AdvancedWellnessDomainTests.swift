@@ -10,20 +10,17 @@ struct AdvancedWellnessDomainTests {
         let water = try WaterIntakeLog(
             amountMillilitres: 500,
             beverageKind: .water,
-            loggedAt: timestamp,
-            entryKind: .customAmount
+            loggedAt: timestamp
         )
         let coffee = try WaterIntakeLog(
             amountMillilitres: 250,
             beverageKind: .coffee,
-            loggedAt: timestamp,
-            entryKind: .customAmount
+            loggedAt: timestamp
         )
         let electrolytes = try WaterIntakeLog(
             amountMillilitres: 500,
             beverageKind: .electrolytes,
-            loggedAt: timestamp,
-            entryKind: .customAmount
+            loggedAt: timestamp
         )
         #expect(water.effectiveHydrationMillilitres == 500)
         #expect(coffee.effectiveHydrationMillilitres == 200)
@@ -60,34 +57,9 @@ struct AdvancedWellnessDomainTests {
             timingSlot: .morning
         )
         let snapshot = WellnessRoutineSnapshot(
-            activeSupplementSchedule: first,
-            supplementStack: [first, second]
+            supplements: [first, second]
         )
-        #expect(snapshot.allSupplements.map(\.name) == ["Creatine", "Zinc"])
-    }
-
-    @Test("WellnessRoutineSnapshot merges the active schedule and multi-supplement stack sorted by slot")
-    func mergedSupplementStackSorting() throws {
-        let evening = try SupplementSchedule(
-            name: "Creatine",
-            amount: "400",
-            unit: "mg",
-            scheduledMinuteOfDay: 540,
-            timingSlot: .evening
-        )
-        let morning = try SupplementSchedule(
-            name: "Zinc",
-            amount: "5",
-            unit: "g",
-            scheduledMinuteOfDay: 540,
-            timingSlot: .morning
-        )
-        let snapshot = WellnessRoutineSnapshot(
-            activeSupplementSchedule: evening,
-            supplementStack: [morning]
-        )
-        #expect(snapshot.allSupplements.map(\.name) == ["Zinc", "Creatine"])
-        #expect(BodyMeasurementKind.bodyFatPercent.unit == "%")
+        #expect(snapshot.supplements.map(\.name) == ["Creatine", "Zinc"])
     }
 
     @Test("AC-2: V60 retains serving volume alongside an adjusted caffeine amount")
@@ -107,13 +79,6 @@ struct AdvancedWellnessDomainTests {
         let reopened = try JSONDecoder().decode(CaffeineIntakeLog.self, from: data)
         #expect(reopened.servingMillilitres == 300)
         #expect(reopened.milligrams == 120)
-    }
-
-    @Test("AC-2 An explicit zero hydration target is invalid even with a valid bottle count")
-    func zeroHydrationTarget() {
-        #expect(throws: DomainValidationError.nonPositiveAmount(0)) {
-            _ = try WaterRoutine(bottleAmountMillilitres: 500, dailyGoalMillilitres: 0, dailyBottleGoal: 4)
-        }
     }
 
     @Test("Bottle-based water goal and caffeine exponential half-life decay work deterministically")
@@ -136,14 +101,6 @@ struct AdvancedWellnessDomainTests {
         #expect(log.remainingMilligrams(at: tenAM.addingTimeInterval(-60), halfLifeHours: 5.0) == 0)
         let past36Hours = tenAM.addingTimeInterval(36 * 3600 + 1)
         #expect(log.remainingMilligrams(at: past36Hours, halfLifeHours: 10.0) > 15.0)
-        #expect(throws: DomainValidationError.self) {
-            _ = try WaterRoutine(bottleAmountMillilitres: 750, dailyBottleGoal: Int.max / 10)
-        }
-        let maxGoalRoutine = try WaterRoutine(
-            bottleAmountMillilitres: 1,
-            dailyGoalMillilitres: Int.max
-        )
-        #expect(maxGoalRoutine.dailyBottleGoal == Int.max)
 
         let blankCustom = try CaffeineIntakeLog(
             milligrams: 80,
@@ -168,7 +125,7 @@ struct AdvancedWellnessDomainTests {
         #expect(namedCustom.displaySourceName == "Yerba Mate")
     }
 
-    @Test("Warmup ramp, micro plates, caffeine policy, routine load, and trial venue boundaries")
+    @Test("Warmup ramp, micro plates, caffeine policy, and routine load boundaries")
     func boundaryValidationChecks() {
         #expect(PlateCalculator.warmupRamp(workingLoadKg: 20, barWeightKg: 20).isEmpty)
         let microLoad = PlateCalculator.calculate(
@@ -181,66 +138,5 @@ struct AdvancedWellnessDomainTests {
             _ = try CaffeinePolicy(dailyLimitMg: 0)
         }
         #expect(WorkoutRoutineExercise(exerciseName: "Pull-Up", defaultLoadKg: 0).defaultLoadKg == 0)
-        let venueA = TrainingVenueProfile(id: "home", name: "Home Gym")
-        let venueB = TrainingVenueProfile(id: "club", name: "Club Gym")
-        let venuePrefs = TrainingVenuePreferences(
-            venues: [venueA, venueB],
-            defaultVenueID: venueA.id,
-            explorationFrequencySessions: 3,
-            suggestsTrials: true
-        )
-        #expect(venuePrefs.optionalTrialVenue(afterCompletedSessions: 0) == nil)
-        let zeroFreqPrefs = TrainingVenuePreferences(
-            venues: [venueA, venueB],
-            defaultVenueID: venueA.id,
-            explorationFrequencySessions: 0,
-            suggestsTrials: true
-        )
-        #expect(zeroFreqPrefs.optionalTrialVenue(afterCompletedSessions: 3) == nil)
-    }
-
-    @Test("Supplement proposal includes a log at the exact 30-minute consistency boundary")
-    func supplementProposalTriggersAtExact60MinuteShift() throws {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = try #require(TimeZone(secondsFromGMT: 0))
-        let schedule = try SupplementSchedule(
-            name: "Creatine",
-            amount: "5",
-            unit: "g",
-            scheduledMinuteOfDay: 480
-        )
-        let base = try #require(cal.date(
-            bySettingHour: 23,
-            minute: 0,
-            second: 0,
-            of: Date(timeIntervalSince1970: 1_735_603_200)
-        ))
-        var logs = try [0, 1, 2].map { offset -> SupplementIntakeLog in
-            let day = try #require(cal.date(byAdding: .day, value: -offset, to: base))
-            let nineAM = try #require(cal.date(bySettingHour: 9, minute: 0, second: 0, of: day))
-            return try SupplementIntakeLog(
-                scheduleID: schedule.id,
-                scheduleName: schedule.name,
-                amount: schedule.amount,
-                unit: schedule.unit,
-                loggedAt: nineAM.addingTimeInterval(offset == 2 ? -1800 : 0)
-            )
-        }
-        let outlierDay = try #require(cal.date(byAdding: .day, value: -3, to: base))
-        let outlierTime = try #require(cal.date(bySettingHour: 14, minute: 0, second: 0, of: outlierDay))
-        try logs.append(SupplementIntakeLog(
-            scheduleID: schedule.id,
-            scheduleName: schedule.name,
-            amount: schedule.amount,
-            unit: schedule.unit,
-            loggedAt: outlierTime
-        ))
-        let proposal = try SupplementRoutineProposalDetector.proposal(
-            schedule: schedule,
-            logs: logs,
-            createdAt: base,
-            calendar: cal
-        )
-        #expect(proposal?.proposedSchedule.scheduledMinuteOfDay == 540)
     }
 }

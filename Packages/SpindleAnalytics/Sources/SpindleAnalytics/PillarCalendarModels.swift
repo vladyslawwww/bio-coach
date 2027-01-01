@@ -54,52 +54,27 @@ public struct PillarCalendarDay: Equatable, Identifiable, Sendable {
     public let isToday: Bool
     public let isFuture: Bool
     public let pillars: [PillarDayDetail]
-    public let habitHits: [String: Bool]
 
     public init(
         id: String,
         date: Date,
         isToday: Bool,
         isFuture: Bool,
-        pillars: [PillarDayDetail],
-        habitHits: [String: Bool]
+        pillars: [PillarDayDetail]
     ) {
         self.id = id
         self.date = date
         self.isToday = isToday
         self.isFuture = isFuture
         self.pillars = pillars
-        self.habitHits = habitHits
     }
 
     public var metCount: Int {
         pillars.count { $0.status == .met }
     }
 
-    public var partialCount: Int {
-        pillars.count { $0.status == .partial }
-    }
-
     public var protectedCount: Int {
         pillars.count { $0.status == .protected }
-    }
-
-    public var openCount: Int {
-        pillars.count { $0.status == .open }
-    }
-
-    public var overallStatus: PillarGoalStatus {
-        guard !isFuture else { return .open }
-        if metCount + protectedCount == pillars.count, metCount > 0 {
-            return .met
-        }
-        if protectedCount == pillars.count {
-            return .protected
-        }
-        if metCount > 0 || partialCount > 0 {
-            return .partial
-        }
-        return protectedCount > 0 ? .protected : .open
     }
 
     public func detail(for pillar: PillarKind) -> PillarDayDetail? {

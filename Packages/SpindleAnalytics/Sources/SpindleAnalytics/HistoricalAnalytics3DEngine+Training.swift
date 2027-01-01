@@ -38,17 +38,11 @@ extension HistoricalAnalytics3DEngine {
             range: range,
             sceneTitle: muscle.map { "\($0.displayName) Training Terrain" } ?? "Training Volume Terrain",
             sceneSubtitle: "\(rowAxis) × \(daily ? "Days" : "Weeks") × Working Sets",
-            xAxisLabel: daily ? "Day" : "Week",
-            yAxisLabel: "Working Sets",
-            zAxisLabel: muscle == nil ? "Muscle" : "Exercise",
-            rowLabels: visibleRows,
             columnLabels: visibleBuckets.map(\.label),
             bars: buildTrainingBars(buckets: visibleBuckets, rows: visibleRows),
             scatterPoints: buildTrainingScatter(sessions: scoped),
             kpis: buildTrainingKPIs(sessions: scoped),
             trendSeries: series,
-            primarySeriesName: "Volume (kg)",
-            secondarySeriesName: "Working Sets",
             summaryInsight: trainingInsight(sessions: scoped, leadingRow: rows.first, range: range)
         )
     }
@@ -127,7 +121,6 @@ extension HistoricalAnalytics3DEngine {
                     rowIndex: rowIdx,
                     columnIndex: colIdx,
                     rowLabel: row,
-                    columnLabel: bucket.label,
                     normalizedHeight: Double(sets.count) / Double(maxSets),
                     intensity: min(max(1.0 - (avgRIR / 5.0), 0.2), 1.0),
                     headline: "\(row) · \(bucket.label)",

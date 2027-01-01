@@ -42,7 +42,7 @@ struct DailyRoutineExternalCompletionTests {
             unit: "mg",
             loggedAt: morning
         )
-        let wellness = WellnessRoutineSnapshot(supplementStack: [magnesium], supplementLogs: [log])
+        let wellness = WellnessRoutineSnapshot(supplements: [magnesium], supplementLogs: [log])
         #expect(evaluate(wellness).finishedSlots.isEmpty)
         let dayID = DailyHealthSnapshot.dayIdentifier(for: morning, calendar: calendar)
         let closeout = RoutineDayOverride(dayID: dayID, skippedItemIDs: ["eveningCloseout"])
@@ -61,8 +61,8 @@ struct DailyRoutineExternalCompletionTests {
             scheduleID: creatine.id, scheduleName: creatine.name, amount: "5", unit: "g", loggedAt: morning
         )
         let stack = [creatine, magnesium]
-        #expect(completedKinds(WellnessRoutineSnapshot(supplementStack: stack)).isEmpty)
-        #expect(completedKinds(WellnessRoutineSnapshot(supplementStack: stack, supplementLogs: [log]))
+        #expect(completedKinds(WellnessRoutineSnapshot(supplements: stack)).isEmpty)
+        #expect(completedKinds(WellnessRoutineSnapshot(supplements: stack, supplementLogs: [log]))
             == [.morningSupplements])
     }
 
@@ -70,7 +70,7 @@ struct DailyRoutineExternalCompletionTests {
     func hydration() throws {
         func bottle(_ amount: Int) throws -> WellnessRoutineSnapshot {
             try WellnessRoutineSnapshot(waterLogs: [
-                WaterIntakeLog(amountMillilitres: amount, loggedAt: morning, entryKind: .customAmount),
+                WaterIntakeLog(amountMillilitres: amount, loggedAt: morning),
             ])
         }
         #expect(try completedKinds(bottle(500)).isEmpty)

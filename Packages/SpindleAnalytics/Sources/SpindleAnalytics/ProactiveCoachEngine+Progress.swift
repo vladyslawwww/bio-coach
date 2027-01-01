@@ -13,13 +13,6 @@ public extension ProactiveCoachEngine {
         let recent7 = eligible.filter { $0.startedAt >= sevenDaysAgo }
         let working7 = recent7.flatMap(\.sets).filter { !$0.isWarmup }
 
-        var byMuscle: [String: Int] = [:]
-        for set in working7 {
-            let muscle = set.muscleGroup ?? ExerciseCatalog.match(name: set.exerciseName)?.primaryMuscle
-            let label = muscle?.displayName ?? "Other"
-            byMuscle[label, default: 0] += 1
-        }
-
         let uniqueNames = Array(Set(eligible.flatMap(\.sets).map(\.exerciseName))).sorted()
         var progressing: [String] = []
         var stalled: [String] = []
@@ -37,7 +30,6 @@ public extension ProactiveCoachEngine {
         return TrainingProgressReport(
             sessionsLast14Days: recent14.count,
             workingSetsLast7Days: working7.count,
-            setsByMuscleLast7Days: byMuscle,
             progressingExercises: progressing,
             stalledExercises: stalled
         )

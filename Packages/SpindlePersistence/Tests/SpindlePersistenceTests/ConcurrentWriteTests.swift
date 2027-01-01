@@ -20,19 +20,17 @@ struct ConcurrentWriteTests {
         let now = Date(timeIntervalSince1970: 1_735_300_000)
 
         for idx in 1 ... 20 {
-            async let caf = actorA.logCaffeine(
-                milligrams: 50,
-                source: .espresso,
-                customSourceLabel: nil,
-                loggedAt: now.addingTimeInterval(Double(idx)),
-                notes: nil
+            let coffee = try CaffeineIntakeLog(
+                milligrams: 50, source: .espresso, loggedAt: now.addingTimeInterval(Double(idx))
             )
-            async let goal = actorB.configureWaterGoal(bottleAmountMillilitres: 500 + idx, dailyBottleGoal: 2)
-            _ = try await (caf, goal)
+            let water = try WaterRoutine(bottleAmountMillilitres: 500 + idx, dailyBottleGoal: 2)
+            async let logged: Void = actorA.update { $0.saveCaffeine(coffee) }
+            async let goal: Void = actorB.update { $0.waterRoutine = water }
+            _ = try await (logged, goal)
         }
         let finalSnap = try await actorA.snapshot()
-        #expect(finalSnap.allCaffeineLogs.count == 20)
-        #expect(finalSnap.waterRoutine != nil)
+        #expect(finalSnap.caffeineLogs.count == 20)
+        #expect(finalSnap.waterRoutine.bottleAmountMillilitres == 520)
     }
 
     @Test("Batch exercise deletion and restore roll back cleanly when a multi-session write fails")

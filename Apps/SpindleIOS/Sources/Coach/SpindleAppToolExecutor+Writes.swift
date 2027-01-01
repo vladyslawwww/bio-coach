@@ -44,11 +44,11 @@ extension SpindleAppToolExecutor {
             let reps = args["reps"]?.intValue
         else { return errorOutcome(tool: "log_set", message: "Missing exercise, load_kg, or reps") }
         let style = await loadTrainingStyleSafe()
-        let preferences = trainingStore.state.venuePreferences
+        let preferences = trainingStore.state.gyms
         let venueID = args["gym_id"]?.stringValue ?? preferences.defaultVenueID
         let venue = preferences.venues.first { $0.id == venueID }
         let machineID = args["machine_id"]?.stringValue
-        let machine = venue?.machines?.first { $0.id == machineID }
+        let machine = venue?.machines.first { $0.id == machineID }
         guard args["gym_id"] == nil || venue != nil, machineID == nil || machine != nil else {
             return errorOutcome(
                 tool: "log_set",

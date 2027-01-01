@@ -9,7 +9,7 @@ struct ExerciseCatalogTests {
     func catalogCoverageAndSubstitutions() {
         #expect(ExerciseCatalog.all.count >= 50)
         for muscle in MuscleGroup.allCases {
-            #expect(!ExerciseCatalog.exercises(for: muscle).isEmpty)
+            #expect(ExerciseCatalog.all.contains { $0.primaryMuscle == muscle })
         }
         let swaps = ExerciseCatalog.substitutions(for: "Back Squat", maxJointStress: .low)
         #expect(!swaps.isEmpty)
@@ -36,36 +36,6 @@ struct ExerciseCatalogTests {
         #expect(ExerciseCatalog.search(query: "hack", muscle: .quads, equipment: .machine).count == 1)
         #expect(ExerciseCatalog.search(query: "hack", muscle: .quads, equipment: .dumbbell).isEmpty)
         #expect(ExerciseCatalog.search(query: "hack", muscle: .chest, equipment: .machine).isEmpty)
-    }
-
-    @Test("FAC-1 & FAC-4: Renaming a planned lift resolves the new muscle and updates the active slot")
-    func draftRenameAndSlotSubstitution() throws {
-        let plan = MesocycleEngine.buildPlan(
-            template: .upperLower4x,
-            createdAt: Date(timeIntervalSince1970: 1_760_000_000)
-        )
-        var draft = TrainingDraftState()
-        draft.start(plannedDay: plan.days[0], isMinimumViableSession: false)
-        #expect(draft.muscleGroup == .chest)
-
-        // Renaming to Back Squat must never keep stale .chest muscleGroup.
-        draft.exerciseName = "Back Squat"
-        try draft.logSet(newID: UUID())
-        #expect(draft.sets.first?.muscleGroup == .quads)
-
-        // Substituting via catalog updates the planned day slot in place.
-        let swap = try #require(ExerciseCatalog.find(id: "machine_chest_press"))
-        draft.selectCatalogExercise(swap)
-        #expect(draft.plannedDay?.slots.first?.exerciseName == "Machine Chest Press")
-
-        // Editing a previously logged set must not overwrite a different active planned slot.
-        let loggedSet = try #require(draft.sets.first)
-        draft.applyPlannedSlot(plan.days[0].slots[1])
-        draft.beginEditing(loggedSet)
-        let legPress = try #require(ExerciseCatalog.find(id: "leg_press"))
-        draft.selectCatalogExercise(legPress)
-        #expect(draft.exerciseName == "45-Degree Leg Press")
-        #expect(draft.plannedDay?.slots[1].exerciseName == plan.days[0].slots[1].exerciseName)
     }
 
     @Test("Property: VolumeLandmarks always enforce monotonic MV <= MEV <= MAV <= MRV")

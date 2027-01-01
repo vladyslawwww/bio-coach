@@ -15,7 +15,6 @@ struct FitNotesExerciseGroup: Identifiable, Equatable {
     let id: String
     let exerciseName: String
     let exerciseID: String?
-    let muscleGroup: MuscleGroup?
     let entries: [FitNotesLoggedEntry]
     let target: WorkoutRoutineExercise?
 
@@ -36,16 +35,11 @@ struct FitNotesExerciseGroup: Identifiable, Equatable {
     var workingSetCount: Int {
         entries.filter { !$0.loggedSet.isWarmup }.count
     }
-
-    var totalVolumeKg: Double {
-        entries.filter { !$0.loggedSet.isWarmup }.reduce(0) { $0 + $1.loggedSet.setVolumeKg }
-    }
 }
 
 private struct FitNotesExerciseMeta {
     let name: String
     let id: String?
-    let muscle: MuscleGroup?
 }
 
 private struct FitNotesDayAccumulator {
@@ -83,7 +77,6 @@ enum FitNotesDayGrouper {
                 id: key,
                 exerciseName: meta.name,
                 exerciseID: meta.id,
-                muscleGroup: meta.muscle,
                 entries: acc.entriesByKey[key] ?? [],
                 target: queuedItem,
                 restSeconds: queuedItem?.restSeconds ?? defaultRestSeconds
@@ -105,9 +98,7 @@ enum FitNotesDayGrouper {
                     acc.order.append(key)
                     acc.metaByKey[key] = FitNotesExerciseMeta(
                         name: set.exerciseName,
-                        id: set.exerciseID,
-                        muscle: set.muscleGroup ?? ExerciseCatalog.match(name: set.exerciseName)?
-                            .primaryMuscle
+                        id: set.exerciseID
                     )
                 }
                 let badges = ExerciseProgressAnalytics.prBadges(
@@ -136,8 +127,7 @@ enum FitNotesDayGrouper {
                 acc.order.append(key)
                 acc.metaByKey[key] = FitNotesExerciseMeta(
                     name: item.exerciseName,
-                    id: item.exerciseID,
-                    muscle: item.muscleGroup
+                    id: item.exerciseID
                 )
             }
         }

@@ -88,7 +88,7 @@ struct ProgressStreakTests {
                     mood: mood
                 )
             },
-            wellnessSnapshot: WellnessRoutineSnapshot(routinePauses: pauses),
+            wellnessSnapshot: WellnessRoutineSnapshot(routinePauses: pauses ?? []),
             measurements: MeasurementCheckInSnapshot(),
             referenceDate: now,
             calendar: calendar

@@ -5,8 +5,7 @@ extension HealthStore {
     func retainImportedSnapshots(_ fetched: [DailyHealthSnapshot]) async {
         let accepted = HealthSourceSyncPolicy.filterIncomingFitatu(fetched, state: sourceConnections)
         let appleHealth = accepted.map(HealthSourceSyncPolicy.stripFitatu)
-        let canSaveFitatu = sourceConnections.shouldSyncFitatu && !removingHealthSources.contains(.fitatu)
-        let fitatu = canSaveFitatu ? accepted.compactMap(fitatuSnapshot(from:)) : nil
+        let fitatu = sourceConnections.shouldSyncFitatu ? accepted.compactMap(fitatuSnapshot(from:)) : nil
         for snapshot in appleHealth {
             importedByDayId[snapshot.id] = snapshot
         }

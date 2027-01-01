@@ -57,21 +57,18 @@ public struct BYOKConnectionCheckResult: Equatable, Sendable {
     public let discoveredModels: [BYOKModelDescriptor]
     public let summary: String
     public let detail: String?
-    public let recommendedModel: String?
 
     public init(
         isConnected: Bool,
         latencyMs: Int,
         discoveredModels: [BYOKModelDescriptor],
         summary: String,
-        detail: String? = nil,
-        recommendedModel: String? = nil
+        detail: String? = nil
     ) {
         self.isConnected = isConnected
         self.latencyMs = max(0, latencyMs)
         self.discoveredModels = discoveredModels
         self.summary = summary
         self.detail = detail
-        self.recommendedModel = recommendedModel
     }
 }

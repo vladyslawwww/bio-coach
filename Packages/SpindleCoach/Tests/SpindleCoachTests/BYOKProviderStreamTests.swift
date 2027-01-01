@@ -15,8 +15,9 @@ struct BYOKProviderStreamTests {
         let reply = try await BYOKHarnessAgent(transport: FixtureStream(rounds: [wire.tool, wire.answer]))
             .runTurn(
                 input(for: platform),
-                executor: executor
-            ) { _ = sink.yield($0) }
+                executor: executor,
+                onEvent: { _ = sink.yield($0) }
+            )
         sink.finish()
         var visible = ""
         for await event in events {

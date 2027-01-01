@@ -54,15 +54,6 @@ public struct DailyRoutineEvaluation: Equatable, Sendable {
         items.filter { $0.item.slot == slot }
     }
 
-    public func actionableItems(for slot: RoutineSlot) -> [EvaluatedRoutineItem] {
-        items(for: slot).filter {
-            if case .notDueYet = $0.status {
-                return false
-            }
-            return true
-        }
-    }
-
     public func dueItems(for slot: RoutineSlot) -> [EvaluatedRoutineItem] {
         items(for: slot).filter(\.status.isDueNow)
     }
@@ -74,18 +65,5 @@ public struct DailyRoutineEvaluation: Equatable, Sendable {
 
     public var activeSlotDueCount: Int {
         dueItems(for: activeSlot).count
-    }
-
-    public var completedCount: Int {
-        items.count { $0.status.isCompleted }
-    }
-
-    public var totalDueOrDoneToday: Int {
-        items.count {
-            if case .notDueYet = $0.status {
-                return false
-            }
-            return true
-        }
     }
 }

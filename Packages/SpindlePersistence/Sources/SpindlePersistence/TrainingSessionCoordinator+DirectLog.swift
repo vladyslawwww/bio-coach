@@ -13,7 +13,7 @@ public extension TrainingSessionCoordinator {
             try validateDirectInput(input)
             let trimmed = input.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines)
             let matched = ExerciseCatalog.match(name: trimmed)
-            let venueID = input.venueID ?? state.venuePreferences.defaultVenueID
+            let venueID = input.venueID ?? state.gyms.defaultVenueID
             let newSet = try ExerciseSetLog(
                 exerciseName: trimmed,
                 exerciseID: input.exerciseID ?? matched?.id,
@@ -24,7 +24,7 @@ public extension TrainingSessionCoordinator {
                 rir: input.rir,
                 mindMuscleConnection: input.mindMuscleConnection,
                 perceivedTension: input.perceivedTension,
-                muscleGroup: matched?.primaryMuscle,
+                muscleGroup: savedMuscle(of: trimmed, id: input.exerciseID) ?? matched?.primaryMuscle,
                 isWarmup: input.isWarmup,
                 note: input.note,
                 trainingDetails: input.trainingDetails
@@ -105,6 +105,14 @@ public extension TrainingSessionCoordinator {
         }
     }
 
+    /// The muscle the user gave an exercise they added themselves.
+    private func savedMuscle(of name: String, id: String?) -> MuscleGroup? {
+        let wanted = id ?? TrainingExerciseIdentity.id(for: name)
+        return state.gyms.exerciseLibrary
+            .first { $0.id == wanted || $0.name.caseInsensitiveCompare(name) == .orderedSame }
+            .flatMap { MuscleGroup(named: $0.primaryMuscle) }
+    }
+
     func serializedDirectWrite<T>(
         _ operation: @MainActor () async throws -> T
     ) async throws -> T {
@@ -141,8 +149,6 @@ public extension TrainingSessionCoordinator {
             isMinimumViableSession: session.isMinimumViableSession,
             isGymVisit: session.isGymVisit,
             venueID: session.venueID,
-            confirmedEligibleMembershipIDs: session.confirmedEligibleMembershipIDs,
-            isShortened: session.isShortened,
             source: session.source,
             recordedEndAt: session.recordedEndAt,
             sessionRPE: session.sessionRPE,

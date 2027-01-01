@@ -27,10 +27,10 @@ struct DailyRoutineEvaluatorTests {
             loggedAt: morning
         )
         let caffeine = try CaffeineIntakeLog(milligrams: 120, source: .espresso, loggedAt: morning)
-        let water = try WaterIntakeLog(amountMillilitres: 2500, loggedAt: morning, entryKind: .customAmount)
+        let water = try WaterIntakeLog(amountMillilitres: 2500, loggedAt: morning)
         return WellnessRoutineSnapshot(
-            supplementStack: [supp],
             waterLogs: [water],
+            supplements: [supp],
             supplementLogs: [suppLog],
             caffeineLogs: [caffeine]
         )

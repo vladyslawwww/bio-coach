@@ -5,7 +5,7 @@ import Testing
 
 @Suite("DailyRoutineRepository")
 struct DailyRoutineRepositoryTests {
-    @Test("Config updates, completions, zero-shame skips, clear, delete, and restore round-trip on disk")
+    @Test("Config updates, completions, skips and clearing round-trip on disk")
     func filePersistenceAndReverseStates() async throws {
         let dir = FileManager.default.temporaryDirectory
             .appending(path: "spindle-daily-routine-\(UUID().uuidString)")
@@ -36,14 +36,6 @@ struct DailyRoutineRepositoryTests {
 
         let afterClear = try await repo.clearOverride(itemID: "weighIn", dayID: "2026-04-12")
         #expect(afterClear.dayOverrides["2026-04-12"] == nil)
-
-        _ = try await repo.markCompleted(itemID: "eveningCloseout", dayID: "2026-04-12")
-        let afterDelete = try await repo.deleteDayOverride(dayID: "2026-04-12")
-        #expect(afterDelete.dayOverrides.isEmpty)
-
-        // Restore previous archive (undo reverse state).
-        let restored = try await repo.restoreArchive(afterSkip)
-        #expect(restored == afterSkip)
     }
 
     @Test("Scoped undo preserves unrelated later edits and concurrent writers never lose updates")

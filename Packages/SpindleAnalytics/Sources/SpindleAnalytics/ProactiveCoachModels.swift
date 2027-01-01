@@ -33,24 +33,21 @@ public struct ProactiveCoachSignal: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Deterministic summary of recent lifting progression, plateaus, and weekly muscle volume.
+/// Deterministic summary of recent lifting progression, and plateaus.
 public struct TrainingProgressReport: Equatable, Sendable {
     public let sessionsLast14Days: Int
     public let workingSetsLast7Days: Int
-    public let setsByMuscleLast7Days: [String: Int]
     public let progressingExercises: [String]
     public let stalledExercises: [String]
 
     public init(
         sessionsLast14Days: Int,
         workingSetsLast7Days: Int,
-        setsByMuscleLast7Days: [String: Int],
         progressingExercises: [String],
         stalledExercises: [String]
     ) {
         self.sessionsLast14Days = sessionsLast14Days
         self.workingSetsLast7Days = workingSetsLast7Days
-        self.setsByMuscleLast7Days = setsByMuscleLast7Days
         self.progressingExercises = progressingExercises
         self.stalledExercises = stalledExercises
     }

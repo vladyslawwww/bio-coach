@@ -105,15 +105,14 @@ struct AnalyticsMetric: Identifiable {
                 .map { Sample(id: $0.id.uuidString, date: $0.recordedAt, value: $0.value) }
             return [Self("Weight and trend", "kg", weights), Self("Body fat", "%", fat)]
         case .nutrition, .recovery:
-            return dailySeries(report, input: input, primary: primary, secondary: secondary)
+            return dailySeries(report, input: input, primary: primary)
         }
     }
 
     private static func dailySeries(
         _ report: HistoricalAnalyticsLensReport,
         input: HistoricalAnalytics3DEngine.Input,
-        primary: [Sample],
-        secondary: [Sample]
+        primary: [Sample]
     ) -> [Self] {
         let days = Dictionary(
             input.healthSnapshots.map { ($0.id, $0) },

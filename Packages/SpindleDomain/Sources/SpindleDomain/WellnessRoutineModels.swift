@@ -1,106 +1,46 @@
 public import Foundation
 
-/// A water bottle amount and daily hydration target the user chooses for quick logging.
+/// The bottle the user drinks from, and how many of them make a day.
 public struct WaterRoutine: Codable, Equatable, Sendable {
-    public static let defaultDailyGoalMillilitres = 2500
-    public static let defaultBottleMillilitres = 750
+    public static let standard = Self(checkedBottle: 750, bottles: 2)
 
     public let bottleAmountMillilitres: Int
-    public let dailyGoalMillilitres: Int
     public let dailyBottleGoal: Int
-    public let cue: RoutineCue?
 
     private enum CodingKeys: String, CodingKey {
-        case bottleAmountMillilitres, dailyGoalMillilitres, dailyBottleGoal, cue
+        case bottleAmountMillilitres, dailyBottleGoal
     }
 
-    public init(
-        bottleAmountMillilitres: Int,
-        dailyGoalMillilitres: Int? = nil,
-        dailyBottleGoal: Int? = nil,
-        cue: RoutineCue? = nil
-    ) throws {
-        guard bottleAmountMillilitres > 0 else {
-            throw DomainValidationError.nonPositiveAmount(bottleAmountMillilitres)
+    public var dailyGoalMillilitres: Int {
+        bottleAmountMillilitres * dailyBottleGoal
+    }
+
+    public init(bottleAmountMillilitres: Int, dailyBottleGoal: Int) throws {
+        guard (1 ... 10000).contains(bottleAmountMillilitres) else {
+            throw DomainValidationError.outOfRange(
+                field: "bottleAmountMillilitres", value: bottleAmountMillilitres, min: 1, max: 10000
+            )
         }
-        let resolvedBottles: Int
-        let resolvedGoalMl: Int
-        if let dailyBottleGoal {
-            guard dailyBottleGoal > 0 else {
-                throw DomainValidationError.nonPositiveAmount(dailyBottleGoal)
-            }
-            let product = bottleAmountMillilitres.multipliedReportingOverflow(by: dailyBottleGoal)
-            guard !product.overflow, product.partialValue > 0 else {
-                throw DomainValidationError.outOfRange(
-                    field: "dailyBottleGoal",
-                    value: dailyBottleGoal,
-                    min: 1,
-                    max: 20
-                )
-            }
-            resolvedBottles = dailyBottleGoal
-            resolvedGoalMl = dailyGoalMillilitres ?? product.partialValue
-        } else {
-            resolvedGoalMl = dailyGoalMillilitres ?? Self.defaultDailyGoalMillilitres
-            guard resolvedGoalMl > 0 else {
-                throw DomainValidationError.nonPositiveAmount(resolvedGoalMl)
-            }
-            let quotient = resolvedGoalMl / bottleAmountMillilitres
-            let remainder = resolvedGoalMl % bottleAmountMillilitres
-            let roundUp = remainder > (bottleAmountMillilitres - 1) / 2
-            let computed = (roundUp && quotient < Int.max) ? quotient + 1 : quotient
-            resolvedBottles = max(1, computed)
+        guard (1 ... 100).contains(dailyBottleGoal) else {
+            throw DomainValidationError.outOfRange(
+                field: "dailyBottleGoal", value: dailyBottleGoal, min: 1, max: 100
+            )
         }
-        guard resolvedGoalMl > 0 else {
-            throw DomainValidationError.nonPositiveAmount(resolvedGoalMl)
-        }
-        self.bottleAmountMillilitres = bottleAmountMillilitres
-        self.dailyGoalMillilitres = resolvedGoalMl
-        self.dailyBottleGoal = resolvedBottles
-        self.cue = cue
+        self.init(checkedBottle: bottleAmountMillilitres, bottles: dailyBottleGoal)
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let bottle = try container.decode(Int.self, forKey: .bottleAmountMillilitres)
-        let goal = try container.decode(Int.self, forKey: .dailyGoalMillilitres)
-        let bottles = try container.decode(Int.self, forKey: .dailyBottleGoal)
-        let cue = try container.decodeIfPresent(RoutineCue.self, forKey: .cue)
         try self.init(
-            bottleAmountMillilitres: bottle,
-            dailyGoalMillilitres: goal,
-            dailyBottleGoal: bottles,
-            cue: cue
+            bottleAmountMillilitres: container.decode(Int.self, forKey: .bottleAmountMillilitres),
+            dailyBottleGoal: container.decode(Int.self, forKey: .dailyBottleGoal)
         )
     }
-}
 
-/// A cue scheduled relative to a routine anchor, such as a user-defined morning routine.
-public struct RoutineCue: Codable, Equatable, Sendable {
-    public let anchorID: String
-    public let anchorTime: Date
-    public let offsetMinutes: Int
-
-    public init(anchorID: String, anchorTime: Date, offsetMinutes: Int) throws {
-        let normalizedID = anchorID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalizedID.isEmpty else { throw DomainValidationError.emptyRoutineAnchorID }
-        self.anchorID = normalizedID
-        self.anchorTime = anchorTime
-        self.offsetMinutes = offsetMinutes
+    private init(checkedBottle: Int, bottles: Int) {
+        bottleAmountMillilitres = checkedBottle
+        dailyBottleGoal = bottles
     }
-
-    public var scheduledTime: Date {
-        anchorTime.addingTimeInterval(TimeInterval(offsetMinutes * 60))
-    }
-
-    public func movingAnchor(to time: Date) throws -> Self {
-        try Self(anchorID: anchorID, anchorTime: time, offsetMinutes: offsetMinutes)
-    }
-}
-
-public enum WaterLogEntryKind: String, Codable, Equatable, Sendable {
-    case configuredBottle
-    case customAmount
 }
 
 /// An immutable hydration log with amount, beverage type, time, and source provenance.
@@ -110,10 +50,9 @@ public struct WaterIntakeLog: Identifiable, Codable, Equatable, Sendable {
     public let beverageKind: BeverageKind
     public let loggedAt: Date
     public let source: DataSourceKind
-    public let entryKind: WaterLogEntryKind
 
     private enum CodingKeys: String, CodingKey {
-        case id, amountMillilitres, beverageKind, loggedAt, source, entryKind
+        case id, amountMillilitres, beverageKind, loggedAt, source
     }
 
     public var effectiveHydrationMillilitres: Int {
@@ -125,8 +64,7 @@ public struct WaterIntakeLog: Identifiable, Codable, Equatable, Sendable {
         amountMillilitres: Int,
         beverageKind: BeverageKind = .water,
         loggedAt: Date,
-        source: DataSourceKind = .manualEntry,
-        entryKind: WaterLogEntryKind
+        source: DataSourceKind = .manualEntry
     ) throws {
         guard amountMillilitres > 0 else {
             throw DomainValidationError.nonPositiveAmount(amountMillilitres)
@@ -136,7 +74,6 @@ public struct WaterIntakeLog: Identifiable, Codable, Equatable, Sendable {
         self.beverageKind = beverageKind
         self.loggedAt = loggedAt
         self.source = source
-        self.entryKind = entryKind
     }
 
     public init(from decoder: any Decoder) throws {
@@ -146,14 +83,12 @@ public struct WaterIntakeLog: Identifiable, Codable, Equatable, Sendable {
         let beverage = try container.decode(BeverageKind.self, forKey: .beverageKind)
         let loggedAt = try container.decode(Date.self, forKey: .loggedAt)
         let source = try container.decode(DataSourceKind.self, forKey: .source)
-        let entryKind = try container.decode(WaterLogEntryKind.self, forKey: .entryKind)
         try self.init(
             id: id,
             amountMillilitres: amount,
             beverageKind: beverage,
             loggedAt: loggedAt,
-            source: source,
-            entryKind: entryKind
+            source: source
         )
     }
 }

@@ -37,7 +37,7 @@ public struct ProgressMilestones: Equatable, Sendable {
                 return calendar.dateComponents([.day], from: start, to: anchor).day.map { $0 / daysPerPeriod }
             }
             periods = days.compactMap(period).reduce(into: [:]) { $0[$1, default: 0] += 1 }
-            let pauses = input.wellnessSnapshot.routinePauses ?? []
+            let pauses = input.wellnessSnapshot.routinePauses
             paused = pauses.reduce(into: []) { offsets, pause in
                 guard
                     let newest = period(of: min(pause.lastDay, today)),
@@ -57,12 +57,6 @@ public struct ProgressMilestones: Equatable, Sendable {
 
         public var remainingDays: Int? {
             next.map { $0 - count }
-        }
-
-        public var tierFraction: Double {
-            guard let next else { return 1 }
-            let start = earned.last ?? 0
-            return Double(count - start) / Double(next - start)
         }
 
         public static let thresholds = [1, 5, 10, 25, 50, 100, 250, 500, 1000]

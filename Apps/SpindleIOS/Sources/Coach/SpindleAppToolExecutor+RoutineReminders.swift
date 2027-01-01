@@ -31,7 +31,7 @@ extension SpindleAppToolExecutor {
                     config: dailyRoutine.archive.config,
                     measurements: measurements.snapshot,
                     finishedSlots: evaluatedRoutine().finishedSlots,
-                    pauses: wellness.snapshot.routinePauses ?? []
+                    pauses: wellness.snapshot.routinePauses
                 ),
                 now: health.now(),
                 calendar: health.calendar

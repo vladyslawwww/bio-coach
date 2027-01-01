@@ -16,8 +16,8 @@ struct HypertrophyEngineTests {
         #expect(MesocycleEngine.targetRIR(week: 2, totalWeeks: 5, isEarlyDeload: true) == 4)
     }
 
-    @Test("FAC-2 & FAC-6: Mesocycle builder applies focus bonus and ADHD MVS compresses cleanly")
-    func buildPlanAndMVSCompression() {
+    @Test("FAC-2 & FAC-6: Mesocycle builder applies the focus bonus")
+    func buildPlanWithFocus() {
         let plan = MesocycleEngine.buildPlan(
             template: .upperLower4x,
             totalWeeks: 5,
@@ -32,86 +32,6 @@ struct HypertrophyEngineTests {
         let upperA = plan.days[0]
         let chestSlot = upperA.slots.first { $0.primaryMuscle == .chest }
         #expect(chestSlot?.targetSets == 4)
-
-        let mvs = MesocycleEngine.compressForMVS(day: upperA, maxExercises: 3)
-        #expect(mvs.slots.count == 3)
-        #expect(mvs.slots.allSatisfy { $0.targetSets == 2 })
-        #expect(mvs.slots[0].priority == 1)
-        #expect(mvs.slots[1].priority == 1)
-        #expect(mvs.slots[2].priority == 2)
-        #expect(mvs.title.contains("15 min"))
-    }
-
-    @Test("FAC-6: Full-week MVS compression protects single-frequency muscles below MV")
-    func fullWeekMVSMaintenanceCoverage() {
-        let plan = MesocycleEngine.buildPlan(template: .fullBody3x, createdAt: fixedDate)
-        var completed: [MuscleGroup: Double] = [:]
-        for idx in plan.days.indices {
-            let remaining = Array(plan.days.dropFirst(idx))
-            let mvs = MesocycleEngine.compressForMVS(
-                day: plan.days[idx],
-                weeklyCompletedSets: completed,
-                remainingDays: remaining,
-                maxExercises: 3
-            )
-            #expect(mvs.slots.allSatisfy { $0.targetSets == 2 })
-            for slot in mvs.slots {
-                completed[slot.primaryMuscle, default: 0] += Double(slot.targetSets)
-            }
-        }
-        // Calves only appear on Day 2 in Full Body 3x; MVS must preserve them instead of dropping to 0.
-        #expect((completed[.calves] ?? 0) >= 2)
-
-        // Even with 1 calf set logged against MV 6, Day 2 (last calf day) must keep calves at 2 sets.
-        let partialDay2 = MesocycleEngine.compressForMVS(
-            day: plan.days[1],
-            weeklyCompletedSets: [.calves: 1, .chest: 2],
-            remainingDays: [plan.days[1], plan.days[2]],
-            maxExercises: 3
-        )
-        let calfSlot = partialDay2.slots.first { $0.primaryMuscle == .calves }
-        #expect(calfSlot?.targetSets == 2)
-    }
-
-    @Test("FAC-6: MVS compression breaks priority ties by higher SFR then ID")
-    func mvsTieBreakBySFRAndID() {
-        let tieDay = MesocycleDay(id: "tie", dayIndex: 0, title: "Tie", slots: [
-            PlannedExerciseSlot(
-                id: "b-low-sfr",
-                exerciseID: "barbell_bent_row",
-                exerciseName: "Barbell Bent-Over Row",
-                primaryMuscle: .upperBack,
-                targetSets: 3,
-                minReps: 6,
-                maxReps: 10,
-                targetRIR: 2,
-                priority: 1
-            ),
-            PlannedExerciseSlot(
-                id: "c-high-sfr",
-                exerciseID: "chest_supported_row",
-                exerciseName: "Chest-Supported Machine Row",
-                primaryMuscle: .upperBack,
-                targetSets: 3,
-                minReps: 8,
-                maxReps: 14,
-                targetRIR: 2,
-                priority: 1
-            ),
-            PlannedExerciseSlot(
-                id: "a-high-sfr",
-                exerciseID: "seated_cable_row",
-                exerciseName: "Wide-Grip Seated Cable Row",
-                primaryMuscle: .upperBack,
-                targetSets: 3,
-                minReps: 10,
-                maxReps: 15,
-                targetRIR: 2,
-                priority: 1
-            ),
-        ])
-        let tieMVS = MesocycleEngine.compressForMVS(day: tieDay, maxExercises: 2)
-        #expect(tieMVS.slots.map(\.id) == ["a-high-sfr", "c-high-sfr"])
     }
 
     @Test("FAC-3: RP biofeedback computes set deltas, joint-pain swaps, and early deloads")

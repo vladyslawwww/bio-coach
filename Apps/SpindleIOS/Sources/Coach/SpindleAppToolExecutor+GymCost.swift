@@ -24,10 +24,10 @@ extension SpindleAppToolExecutor {
     }
 
     func setGymFee(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
-        let previous = trainingStore.state.monthlyFee
+        let previous = trainingStore.state.gyms.monthlyFee
         guard
             let fee = call.arguments["monthly_fee"]?.doubleValue, (0 ... 100_000).contains(fee),
-            await trainingStore.coordinator.updateMonthlyFee(fee)
+            await trainingStore.saveGymFee(fee)
         else { return errorOutcome(tool: call.name, message: "The gym fee could not be saved.") }
         return BYOKToolExecutionOutcome(
             output: .object(["ok": .bool(true), "gym_cost": gymCost]),
@@ -47,8 +47,8 @@ extension SpindleAppToolExecutor {
     func undoGymFee(base64: String) async -> Bool {
         guard
             let undo: GuardedUndo<Double> = decodeUndoPayload(base64: base64),
-            undo.applies(to: trainingStore.state.monthlyFee)
+            undo.applies(to: trainingStore.state.gyms.monthlyFee)
         else { return false }
-        return await trainingStore.coordinator.updateMonthlyFee(undo.previous ?? 0)
+        return await trainingStore.saveGymFee(undo.previous ?? 0)
     }
 }

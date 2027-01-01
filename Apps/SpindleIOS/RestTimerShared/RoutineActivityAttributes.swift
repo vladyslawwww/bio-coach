@@ -26,7 +26,7 @@ struct EndRoutineActivityIntent: LiveActivityIntent {
     static let openAppWhenRun = false
 
     func perform() async throws -> some IntentResult {
-        let pauses = try await WellnessRoutineRepository.local.snapshot().routinePauses ?? []
+        let pauses = try await WellnessRoutineRepository.local.snapshot().routinePauses
         for activity in Activity<RoutineActivityAttributes>.activities {
             // A leftover activity from an earlier day must not silence today's reminder.
             if

@@ -50,20 +50,12 @@ public struct BYOKHarnessAgent: Sendable {
         self.maxToolRounds = max(1, min(maxToolRounds, 12))
     }
 
-    public func runTurn(
-        _ input: BYOKHarnessTurnInput,
-        executor: any BYOKHarnessToolExecutorProtocol,
-        onEvent: (@Sendable (BYOKTurnEvent) async -> Void)? = nil
-    ) async throws -> CoachChatMessage {
-        try await runTurn(input, executor: executor, resumeFrom: nil, saveCheckpoint: nil, onEvent: onEvent)
-    }
-
     /// Runs a full assistant turn including multi-round tool calls and returns the persisted message.
     public func runTurn(
         _ input: BYOKHarnessTurnInput,
         executor: any BYOKHarnessToolExecutorProtocol,
-        resumeFrom: Data?,
-        saveCheckpoint: (@Sendable (Data) async throws -> Void)?,
+        resumeFrom: Data? = nil,
+        saveCheckpoint: (@Sendable (Data) async throws -> Void)? = nil,
         queuedSteering: (@Sendable () async -> [CoachChatMessage])? = nil,
         onEvent: (@Sendable (BYOKTurnEvent) async -> Void)? = nil
     ) async throws -> CoachChatMessage {

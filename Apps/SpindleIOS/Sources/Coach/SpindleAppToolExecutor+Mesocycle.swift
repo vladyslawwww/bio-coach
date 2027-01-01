@@ -24,21 +24,24 @@ extension SpindleToolCatalog {
         ),
         tool(
             "update_mesocycle",
-            "Start a training block, advance after a completed day or week, or clear the current block.",
+            "Start a training block, advance after a completed day or week, swap one exercise, "
+                + "or clear the current block.",
             props: [
-                "action": prop("string", "start, complete_day, complete_week, or clear"),
+                "action": prop("string", "start, complete_day, complete_week, swap_exercise, or clear"),
                 "template": prop(
                     "string",
                     "fullBody3x, upperLower4x, upperLowerArms5x, pushPullLegs6x, adhdMVS3x"
                 ),
                 "weeks": prop("integer", "Total weeks (4 to 8, including deload)"),
                 "name": prop("string", "Optional block name"),
+                "day": prop("integer", "For swap_exercise: day number in the block, which is dayIndex + 1"),
+                "exercise": prop("string", "For swap_exercise: the planned exercise to replace"),
+                "replacement": prop("string", "For swap_exercise: the catalog exercise to do instead"),
                 "feedback": .object([
                     "type": .string("array"),
                     "description": .string("Optional user-reported muscle ratings at week completion."),
                     "items": mesocycleFeedbackItem,
                 ]),
-
             ],
             required: ["action"]
         ),
@@ -80,64 +83,11 @@ extension SpindleAppToolExecutor {
                 )
             )
         } catch {
-            return errorOutcome(tool: call.name, message: "Check the training block, action, and template.")
-        }
-    }
-
-    private func changedMesocycle(_ plan: MesocyclePlan?, call: BYOKToolCall) throws -> MesocyclePlan? {
-        switch call.arguments["action"]?.stringValue {
-        case "start":
-            guard
-                let raw = call.arguments["template"]?.stringValue,
-                let template = MesocycleSplitTemplate(rawValue: raw)
-            else { throw MesocycleToolError.invalidAction }
-            return MesocycleEngine.buildPlan(
-                template: template,
-                totalWeeks: call.arguments["weeks"]?.intValue ?? 5,
-                name: call.arguments["name"]?.stringValue,
-                createdAt: health.now()
+            return errorOutcome(
+                tool: call.name,
+                message: "Check the training block, action, template, day, and exercise names."
             )
-        case "clear":
-            return nil
-        case "complete_day":
-            guard let plan, !plan.isCompleted else { throw MesocycleToolError.invalidAction }
-            return MesocycleEngine.advanceDay(in: plan)
-        case "complete_week":
-            guard let plan, !plan.isCompleted else { throw MesocycleToolError.invalidAction }
-            return try completeMesocycleWeek(plan, feedback: call.arguments["feedback"])
-        default:
-            throw MesocycleToolError.invalidAction
         }
-    }
-
-    private func completeMesocycleWeek(
-        _ plan: MesocyclePlan,
-        feedback: BYOKJSONValue?
-    ) throws -> MesocyclePlan {
-        let ratings: [MuscleBiofeedback]
-        if let feedback {
-            let encoded = try JSONEncoder().encode(feedback)
-            ratings = try JSONDecoder().decode([MuscleBiofeedback].self, from: encoded)
-            guard
-                Set(ratings.map(\.muscleGroup)).count == ratings.count,
-                ratings.allSatisfy({ entry in
-                    [entry.soreness, entry.pump, entry.jointPain, entry.workload]
-                        .allSatisfy { (1 ... 4).contains($0) }
-                })
-            else { throw MesocycleToolError.invalidAction }
-        } else {
-            ratings = []
-        }
-        let sets = plan.days.flatMap(\.slots).reduce(into: [MuscleGroup: Double]()) { totals, slot in
-            totals[slot.primaryMuscle, default: 0] += Double(slot.targetSets)
-        }
-        let adjustments = MesocycleAutoregulationEngine.evaluate(feedback: ratings, weeklySetsByMuscle: sets)
-        return MesocycleEngine.advanceWeek(
-            plan: plan,
-            adjustments: adjustments,
-            triggerEarlyDeload: MesocycleAutoregulationEngine
-                .shouldTriggerEarlyDeload(adjustments: adjustments)
-        )
     }
 
     private func encodeMesocycle(_ plan: MesocyclePlan?) throws -> BYOKJSONValue {
@@ -159,6 +109,4 @@ extension SpindleAppToolExecutor {
             return true
         } catch { return false }
     }
-
-    private enum MesocycleToolError: Error { case invalidAction }
 }

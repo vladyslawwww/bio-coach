@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 public import SpindleDomain
 
 /// Deterministic deduplicator preventing double-counted workouts/calories across HealthKit and Fitatu.
@@ -7,9 +7,7 @@ public struct HealthSnapshotMerger: Sendable {
 
     /// Merges multiple source snapshots for the same calendar day (`id`), preferring higher-fidelity sources.
     public func merge(
-        _ snapshots: [DailyHealthSnapshot],
-        excludingWorkoutIDs: Set<UUID> = [],
-        excludingAppleHealthWorkouts: Bool = false
+        _ snapshots: [DailyHealthSnapshot]
     ) -> [DailyHealthSnapshot] {
         let grouped = Dictionary(grouping: snapshots, by: \.id)
         return grouped.keys.sorted().compactMap { dayId in
@@ -22,10 +20,6 @@ public struct HealthSnapshotMerger: Sendable {
             let nutrition = preferredNutrition(from: candidates.compactMap(\.nutrition))
             let mood = candidates.compactMap(\.mood).last
             let workouts = deduplicateWorkouts(candidates.flatMap(\.workouts))
-                .filter {
-                    !excludingWorkoutIDs.contains($0.id)
-                        && !(excludingAppleHealthWorkouts && $0.source == .appleHealth)
-                }
             let importedActivities = Dictionary(
                 candidates.flatMap(\.importedActivities).map { ($0.id, $0) },
                 uniquingKeysWith: { first, _ in first }

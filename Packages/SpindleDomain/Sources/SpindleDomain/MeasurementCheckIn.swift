@@ -100,59 +100,35 @@ public struct MeasurementCheckIn: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
-public struct MeasurementReadingSelection: Codable, Equatable, Sendable {
-    public let checkInID: UUID
-    public let kind: BodyMeasurementKind
-    public let readingID: UUID
-
-    public init(checkInID: UUID, kind: BodyMeasurementKind, readingID: UUID) {
-        self.checkInID = checkInID
-        self.kind = kind
-        self.readingID = readingID
-    }
-}
-
 /// Readings remain intact while each check-in contributes at most one value per measurement kind.
 public struct MeasurementCheckInSnapshot: Codable, Equatable, Sendable {
     public let schedule: MeasurementCheckInSchedule?
     public let checkIns: [MeasurementCheckIn]
-    public let selections: [MeasurementReadingSelection]
 
     public init(
         schedule: MeasurementCheckInSchedule? = nil,
-        checkIns: [MeasurementCheckIn] = [],
-        selections: [MeasurementReadingSelection] = []
+        checkIns: [MeasurementCheckIn] = []
     ) {
         self.schedule = schedule
         self.checkIns = checkIns
-        self.selections = selections
     }
 
     public func selectedTrend(for kind: BodyMeasurementKind) -> [BodyMeasurementReading] {
         checkIns.sorted { $0.scheduledAt < $1.scheduledAt }.compactMap { checkIn in
             let readings = checkIn.readings.filter { $0.kind == kind }
             guard !readings.isEmpty else { return nil }
-            if
-                let chosenID = selections.first(where: { $0.checkInID == checkIn.id && $0.kind == kind })?
-                    .readingID,
-                let chosen = readings.first(where: { $0.id == chosenID })
-            {
-                return chosen
-            }
             return readings.first(where: { $0.source == .manualEntry })
                 ?? readings.max { ($0.recordedAt, $0.id.uuidString) < ($1.recordedAt, $1.id.uuidString) }
         }
     }
 
-    /// One representative weigh-in per day for statistics. Prefer an explicit selection, then a manual entry.
+    /// One representative weigh-in per day for statistics. Prefers a manual entry, then the latest.
     public func dailyWeighIns(through referenceDate: Date, calendar: Calendar) -> [BodyMeasurementReading] {
-        let chosen = Set(selections.filter { $0.kind == .weight }.map(\.readingID))
         let sorted = selectedTrend(for: .weight).filter { $0.recordedAt <= referenceDate }
         let days = Dictionary(grouping: sorted) { calendar.startOfDay(for: $0.recordedAt) }
 
         func priority(_ reading: BodyMeasurementReading) -> (Int, Date) {
-            let rank = chosen.contains(reading.id) ? 2 : (reading.source == .manualEntry ? 1 : 0)
-            return (rank, reading.recordedAt)
+            (reading.source == .manualEntry ? 1 : 0, reading.recordedAt)
         }
         return days.keys.sorted().compactMap { day in
             days[day]?.max { lhs, rhs in
@@ -161,22 +137,6 @@ public struct MeasurementCheckInSnapshot: Codable, Equatable, Sendable {
                 return left == right ? lhs.id.uuidString < rhs.id.uuidString : left < right
             }
         }
-    }
-
-    public func select(_ readingID: UUID, for checkInID: UUID, kind: BodyMeasurementKind) throws -> Self {
-        guard checkIns.first(where: { $0.id == checkInID })?.readings.contains(where: {
-            $0.id == readingID && $0.kind == kind
-        }) == true else { throw DomainValidationError.invalidMeasurementSelection }
-        let retained = selections.filter { $0.checkInID != checkInID || $0.kind != kind }
-        return Self(
-            schedule: schedule,
-            checkIns: checkIns,
-            selections: retained + [MeasurementReadingSelection(
-                checkInID: checkInID,
-                kind: kind,
-                readingID: readingID
-            )]
-        )
     }
 }
 

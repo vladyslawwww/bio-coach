@@ -27,9 +27,11 @@ struct RoutineWidgetActionIntent: LiveActivityIntent {
         let now = Date.now
         switch action {
         case "water":
-            _ = try await WellnessRoutineRepository.local.logConfiguredWater(at: now)
+            _ = try await WellnessRoutineRepository.local.update { try $0.logBottle(at: now) }
         case "supplements":
-            _ = try await WellnessRoutineRepository.local.logAllDueSupplements(on: now, calendar: .current)
+            _ = try await WellnessRoutineRepository.local.update {
+                try $0.logDueSupplements(in: Set(SupplementTimingSlot.allCases), on: now, calendar: .current)
+            }
         case let value where value.hasPrefix("complete:"):
             try await completeStep(String(value.dropFirst("complete:".count)), at: now)
         default:
@@ -103,7 +105,7 @@ struct RoutineWidgetActionIntent: LiveActivityIntent {
         }
         for slot in finishedSlots {
             await RoutineReminders.restoreOtherDays(
-                slot, pauses: wellness.routinePauses ?? [], on: date, calendar: .current
+                slot, pauses: wellness.routinePauses, on: date, calendar: .current
             )
             RoutineReminders.clear(slot, on: date, calendar: .current)
         }

@@ -86,8 +86,7 @@ struct HealthMetricBoundaryTests {
         #expect(throws: DomainValidationError.nonPositiveAmount(0)) {
             try WaterIntakeLog(
                 amountMillilitres: 0,
-                loggedAt: Date(timeIntervalSince1970: 1_800_000_000),
-                entryKind: .customAmount
+                loggedAt: Date(timeIntervalSince1970: 1_800_000_000)
             )
         }
     }

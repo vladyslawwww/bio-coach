@@ -57,37 +57,3 @@ import Testing
 
     #expect(HealthSnapshotMerger().merge([snapshot]).first?.importedActivities == [first, second])
 }
-
-@Test func excludingAppleHealthWorkoutsRemovesOnlyAppleHealthWorkouts() throws {
-    let start = Date(timeIntervalSince1970: 1_760_000_000)
-    let workingSet = try ExerciseSetLog(
-        exerciseName: "Row",
-        loadKg: 30,
-        reps: 10,
-        rir: 2,
-        mindMuscleConnection: 4,
-        perceivedTension: 4
-    )
-    let manual = WorkoutSession(
-        startedAt: start,
-        durationMinutes: 40,
-        sets: [workingSet],
-        source: .manualEntry
-    )
-    let appleHealth = WorkoutSession(
-        startedAt: start + 7200,
-        durationMinutes: 35,
-        sets: [],
-        source: .appleHealth
-    )
-    let snapshot = DailyHealthSnapshot(
-        id: "synthetic",
-        day: start,
-        steps: 100,
-        activeEnergyKcal: 20,
-        workouts: [appleHealth, manual]
-    )
-
-    let merged = HealthSnapshotMerger().merge([snapshot], excludingAppleHealthWorkouts: true)
-    #expect(merged.first?.workouts == [manual])
-}

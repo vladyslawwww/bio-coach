@@ -41,17 +41,17 @@ struct HydrationSheet: View {
                 }
             }
             .onAppear {
-                bottleSizeMl = wellness.todayBottleSizeMl
-                dailyBottles = wellness.todayBottleGoal
+                bottleSizeMl = wellness.snapshot.waterRoutine.bottleAmountMillilitres
+                dailyBottles = wellness.snapshot.waterRoutine.dailyBottleGoal
             }
         }
     }
 
     private var progressSection: some View {
-        let effective = wellness.todayEffectiveWaterMl()
-        let goal = wellness.todayWaterGoalMl
+        let effective = wellness.effectiveWaterMl()
+        let goal = wellness.snapshot.waterRoutine.dailyGoalMillilitres
         let ratio = min(Double(effective) / Double(max(goal, 1)), 1.0)
-        let bottles = wellness.todayBottlesCompleted()
+        let bottles = wellness.bottlesCompleted()
             .formatted(.number.precision(.fractionLength(0 ... 1)))
 
         return Section {
@@ -59,7 +59,7 @@ struct HydrationSheet: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(
-                            "\(bottles) of \(wellness.todayBottleGoal) bottles"
+                            "\(bottles) of \(wellness.snapshot.waterRoutine.dailyBottleGoal) bottles"
                         )
                         .font(SpindleType.display(.title2))
                         .monospacedDigit()
@@ -77,7 +77,7 @@ struct HydrationSheet: View {
                 Button {
                     Task { _ = await wellness.logOneBottle() }
                 } label: {
-                    Text("Log one bottle, \(wellness.todayBottleSizeMl) mL")
+                    Text("Log one bottle, \(wellness.snapshot.waterRoutine.bottleAmountMillilitres) mL")
                 }
                 .buttonStyle(SpindlePrimaryButtonStyle())
             }

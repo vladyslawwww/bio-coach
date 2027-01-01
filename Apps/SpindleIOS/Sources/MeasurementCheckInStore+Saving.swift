@@ -3,15 +3,6 @@ import SpindleDomain
 import SpindlePersistence
 
 extension MeasurementCheckInStore {
-    func select(_ reading: BodyMeasurementReading) async {
-        do {
-            try await repository.select(reading.id, for: reading.checkInID, kind: reading.kind)
-            await refresh()
-        } catch {
-            status = "Could not update the reading used for this trend."
-        }
-    }
-
     @discardableResult
     func saveCheckIn(_ draft: MeasurementEntryDraft) async -> Bool {
         do {

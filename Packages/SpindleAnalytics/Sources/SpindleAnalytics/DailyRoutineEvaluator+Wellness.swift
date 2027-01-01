@@ -8,7 +8,7 @@ extension DailyRoutineEvaluator {
         input: HistoricalAnalytics3DEngine.Input
     ) -> EvaluatedRoutineItem {
         let cal = input.calendar
-        let scheduled = input.wellnessSnapshot.allSupplements.filter { slots.contains($0.timingSlot) }
+        let scheduled = input.wellnessSnapshot.supplements.filter { slots.contains($0.timingSlot) }
         let takenIDs = Set(
             input.wellnessSnapshot.supplementLogs
                 .filter { cal.isDate($0.loggedAt, inSameDayAs: input.referenceDate) }
@@ -31,14 +31,14 @@ extension DailyRoutineEvaluator {
         input: HistoricalAnalytics3DEngine.Input
     ) -> EvaluatedRoutineItem {
         let cal = input.calendar
-        let todayLogs = input.wellnessSnapshot.allCaffeineLogs.filter {
+        let todayLogs = input.wellnessSnapshot.caffeineLogs.filter {
             cal.isDate($0.loggedAt, inSameDayAs: input.referenceDate)
         }
         let totalMg = todayLogs.reduce(0) { $0 + $1.milligrams }
         guard totalMg > 0 else {
             return EvaluatedRoutineItem(item: item, status: .due, detailText: "Log coffee or skip")
         }
-        let cap = input.wellnessSnapshot.effectiveCaffeinePolicy.dailyLimitMg
+        let cap = input.wellnessSnapshot.caffeinePolicy.dailyLimitMg
         return EvaluatedRoutineItem(
             item: item,
             status: .completedAuto,
@@ -57,8 +57,7 @@ extension DailyRoutineEvaluator {
             .reduce(0) { $0 + $1.effectiveHydrationMillilitres }
         let goalMl = max(
             1,
-            input.wellnessSnapshot.waterRoutine?.dailyGoalMillilitres
-                ?? WaterRoutine.defaultDailyGoalMillilitres
+            input.wellnessSnapshot.waterRoutine.dailyGoalMillilitres
         )
         let ratio = Double(totalMl) / Double(goalMl)
         let status: RoutineItemStatus = ratio >= thresholds.hydrationTargetRatio ? .completedAuto : .due

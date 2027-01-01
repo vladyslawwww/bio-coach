@@ -18,7 +18,7 @@ extension SpindleToolCatalog {
 
 extension SpindleAppToolExecutor {
     func setRoutinePause(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
-        let previous = wellness.snapshot.routinePauses ?? []
+        let previous = wellness.snapshot.routinePauses
         var next = previous
         var title = "Resumed your routine"
         var detail = ""
@@ -70,7 +70,7 @@ extension SpindleAppToolExecutor {
     func undoRoutinePause(base64: String) async -> Bool {
         guard
             let undo: GuardedUndo<[RoutinePause]> = decodeUndoPayload(base64: base64),
-            undo.applies(to: wellness.snapshot.routinePauses ?? [])
+            undo.applies(to: wellness.snapshot.routinePauses)
         else { return false }
         return await wellness.saveRoutinePauses(undo.previous ?? [])
     }

@@ -25,17 +25,11 @@ extension HistoricalAnalytics3DEngine {
             range: range,
             sceneTitle: "Recovery & Readiness Landscape",
             sceneSubtitle: "5 Biometric Channels x Timeline",
-            xAxisLabel: "Date",
-            yAxisLabel: "Score",
-            zAxisLabel: "Channel",
-            rowLabels: ["Sleep", "HRV", "Steps", "Mood", "Energy"],
             columnLabels: sampled.map { shortDateLabel($0.day, calendar: input.calendar) },
             bars: sampled.enumerated().flatMap { recoveryBars(for: $1, colIdx: $0) },
             scatterPoints: buildRecoveryScatter(days: sampled, input: input),
             kpis: buildRecoveryKPIs(days: days),
             trendSeries: series,
-            primarySeriesName: "Sleep (h)",
-            secondarySeriesName: "HRV (ms)",
             summaryInsight: recoveryInsight(days: days, range: range)
         )
     }
@@ -86,7 +80,6 @@ extension HistoricalAnalytics3DEngine {
                 rowIndex: 3,
                 columnIndex: colIdx,
                 rowLabel: "Mood",
-                columnLabel: snap.id,
                 normalizedHeight: moodNorm,
                 intensity: moodNorm,
                 headline: "Mood · \(snap.id)",
@@ -98,7 +91,6 @@ extension HistoricalAnalytics3DEngine {
                 rowIndex: 4,
                 columnIndex: colIdx,
                 rowLabel: "Energy",
-                columnLabel: snap.id,
                 normalizedHeight: energyNorm,
                 intensity: energyNorm,
                 headline: "Energy · \(snap.id)",

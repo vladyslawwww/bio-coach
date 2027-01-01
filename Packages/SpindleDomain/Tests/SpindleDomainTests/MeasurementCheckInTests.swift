@@ -21,8 +21,8 @@ struct MeasurementCheckInTests {
         #expect(checkIn.completedAt != nil)
     }
 
-    @Test("AC-1: manual weigh-in wins by default and selecting Health updates one trend point")
-    func selectingOverlappingWeightRecomputesTrendWithoutDoubleCounting() throws {
+    @Test("AC-1: manual weigh-in wins, so a check-in gives one trend point")
+    func overlappingWeightsGiveOnePoint() throws {
         let checkInID = UUID()
         let manual = try BodyMeasurementReading(
             checkInID: checkInID,
@@ -45,31 +45,6 @@ struct MeasurementCheckInTests {
         )
         let initial = MeasurementCheckInSnapshot(checkIns: [checkIn])
         #expect(initial.selectedTrend(for: .weight).map(\.id) == [manual.id])
-
-        let selected = try initial.select(health.id, for: checkInID, kind: .weight)
-        #expect(selected.selectedTrend(for: .weight).map(\.id) == [health.id])
-        #expect(selected.selectedTrend(for: .weight).map(\.value) == [71.0])
-        #expect(selected.checkIns.first?.readings.count == 2)
-    }
-
-    @Test("AC-1: a reading outside the check-in cannot be selected")
-    func selectionRejectsUnknownReading() throws {
-        let checkInID = UUID()
-        let reading = try BodyMeasurementReading(
-            id: UUID(),
-            checkInID: checkInID,
-            kind: .weight,
-            value: 70,
-            recordedAt: Date(timeIntervalSince1970: 1_760_000_000),
-            source: .appleHealth
-        )
-        let snapshot = MeasurementCheckInSnapshot(checkIns: [
-            MeasurementCheckIn(id: checkInID, scheduledAt: reading.recordedAt, readings: [reading]),
-        ])
-
-        #expect(throws: DomainValidationError.invalidMeasurementSelection) {
-            try snapshot.select(UUID(), for: checkInID, kind: .weight)
-        }
     }
 
     @Test("Preserves a tape method only on body fat readings")

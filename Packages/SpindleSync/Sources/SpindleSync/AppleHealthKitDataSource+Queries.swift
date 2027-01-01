@@ -39,16 +39,6 @@
             return try await backend.queryBodyMass(start: startDate, end: endDate)
         }
 
-        func deleteSpindleWorkout(id: UUID) async throws -> Bool {
-            guard let sourceBundleIdentifier = Bundle.main.bundleIdentifier else {
-                throw HealthSyncError.queryFailed("Could not identify the Spindle HealthKit source.")
-            }
-            return try await backend.deleteSpindleWorkout(
-                id: id,
-                sourceBundleIdentifier: sourceBundleIdentifier
-            )
-        }
-
         private func queryDay(
             dayId: String,
             dayStart: Date,

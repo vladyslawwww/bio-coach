@@ -211,9 +211,9 @@ struct BYOKHarnessAgentTests {
         )
 
         let (events, continuation) = AsyncStream<BYOKTurnEvent>.makeStream()
-        let result = try await agent.runTurn(input, executor: StubHarnessExecutor()) { event in
-            continuation.yield(event)
-        }
+        let result = try await agent.runTurn(
+            input, executor: StubHarnessExecutor(), onEvent: { _ = continuation.yield($0) }
+        )
         continuation.finish()
         var received: [BYOKTurnEvent] = []
         for await event in events {

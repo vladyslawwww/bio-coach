@@ -253,8 +253,10 @@ struct FitatuCSVImportMergeTests {
         )
 
         let merger = HealthSnapshotMerger()
-        let mergedOnce = merger.merge([manualDay27, healthKitDay28] + imported.snapshots)
-        let mergedTwice = merger.merge(mergedOnce + imported.snapshots + [healthKitDay28])
+        let mergedOnce = merger
+            .merge([manualDay27, healthKitDay28] + imported.days.map { $0.asDailyHealthSnapshot() })
+        let mergedTwice = merger
+            .merge(mergedOnce + imported.days.map { $0.asDailyHealthSnapshot() } + [healthKitDay28])
 
         #expect(mergedOnce == mergedTwice)
         let reconciled27 = try #require(mergedTwice.first { $0.id == "2026-11-27" })
@@ -325,8 +327,9 @@ struct FitatuCSVImportMergeTests {
                     let first = try parser.parse(csv)
                     let second = try parser.parse(csv)
                     let allTagged = first.days.allSatisfy { $0.nutrition.source == .fitatuImport }
-                    let mergedOnce = merger.merge(first.snapshots)
-                    let mergedTwice = merger.merge(mergedOnce + second.snapshots)
+                    let mergedOnce = merger.merge(first.days.map { $0.asDailyHealthSnapshot() })
+                    let mergedTwice = merger
+                        .merge(mergedOnce + second.days.map { $0.asDailyHealthSnapshot() })
                     return first == second && allTagged && mergedOnce == mergedTwice
                 } catch {
                     return false

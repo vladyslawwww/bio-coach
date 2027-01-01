@@ -23,8 +23,8 @@ func correctedHealthKitDayPersists() async throws {
     #expect(try await reopened.fetchAll(for: .appleHealth) == [corrected])
 }
 
-@Test("Removing one imported provenance keeps the other provenance")
-func removalIsScopedToImportedProvenance() async throws {
+@Test("Apple Health and Fitatu records for one day stay apart")
+func sourcesStayApart() async throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer {
         if FileManager.default.fileExists(atPath: directory.path) {
@@ -37,30 +37,9 @@ func removalIsScopedToImportedProvenance() async throws {
 
     try await repo.replace(with: [apple], for: .appleHealth)
     try await repo.replace(with: [fitatu], for: .fitatuViaHealthKit)
-    try await repo.removeAll(for: .appleHealth)
-
-    #expect(try await repo.fetchAll(for: .appleHealth).isEmpty)
-    #expect(try await repo.fetchAll(for: .fitatuViaHealthKit) == [fitatu])
-}
-
-@Test("Removing Fitatu HealthKit records keeps Apple Health history")
-func fitatuRemovalKeepsAppleHealth() async throws {
-    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    defer {
-        if FileManager.default.fileExists(atPath: directory.path) {
-            do { try FileManager.default.removeItem(at: directory) } catch { Issue.record(error) }
-        }
-    }
-    let repo = ImportedHealthSnapshotRepository(file: directory.appending(path: "health.json"))
-    let apple = healthDay(steps: 123)
-    let fitatu = nutritionDay(source: .fitatuViaHealthKit)
-
-    try await repo.replace(with: [apple], for: .appleHealth)
-    try await repo.replace(with: [fitatu], for: .fitatuViaHealthKit)
-    try await repo.removeAll(for: .fitatuViaHealthKit)
 
     #expect(try await repo.fetchAll(for: .appleHealth) == [apple])
-    #expect(try await repo.fetchAll(for: .fitatuViaHealthKit).isEmpty)
+    #expect(try await repo.fetchAll(for: .fitatuViaHealthKit) == [fitatu])
 }
 
 private func healthDay(steps: Int) -> DailyHealthSnapshot {

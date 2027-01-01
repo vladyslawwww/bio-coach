@@ -4,12 +4,12 @@ import SpindleDomain
 
 extension SpindleAppToolExecutor {
     private struct GymUndo: Codable {
-        let expected: TrainingVenuePreferences
-        let previous: TrainingVenuePreferences
+        let expected: GymSettings
+        let previous: GymSettings
     }
 
     func executeGymTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
-        let previous = trainingStore.state.venuePreferences
+        let previous = trainingStore.state.gyms
         var next = previous
         let args = call.arguments
         let id: String?
@@ -17,7 +17,7 @@ extension SpindleAppToolExecutor {
         case "get_gym_profiles":
             var visible = previous
             for index in visible.venues.indices {
-                visible.venues[index].machines = visible.venues[index].machines?.map {
+                visible.venues[index].machines = visible.venues[index].machines.map {
                     var machine = $0
                     machine.photoData = nil
                     return machine
@@ -33,7 +33,7 @@ extension SpindleAppToolExecutor {
         default: return nil
         }
         guard let id else { return errorOutcome(tool: call.name, message: "Invalid gym record fields.") }
-        guard await trainingStore.coordinator.updateVenuePreferences(next) else {
+        guard await trainingStore.coordinator.updateGyms(next) else {
             return errorOutcome(tool: call.name, message: "Gym changes could not be saved.")
         }
         return BYOKToolExecutionOutcome(
@@ -54,9 +54,9 @@ extension SpindleAppToolExecutor {
     func undoGymEdit(_ payload: String) async -> Bool {
         guard
             let undo: GymUndo = decodeUndoPayload(base64: payload),
-            trainingStore.state.venuePreferences == undo.expected
+            trainingStore.state.gyms == undo.expected
         else { return false }
-        return await trainingStore.coordinator.updateVenuePreferences(undo.previous)
+        return await trainingStore.coordinator.updateGyms(undo.previous)
     }
 
     func gymText(_ value: BYOKJSONValue?) -> String? {

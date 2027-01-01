@@ -3,20 +3,6 @@ public import SpindleDomain
 
 /// Deterministic FitNotes-style exercise history, PR detection, and daily workout lookup.
 public enum ExerciseProgressAnalytics {
-    /// Returns whether a logged set matches the target exercise by catalog ID or normalized name.
-    public static func matches(
-        set: ExerciseSetLog,
-        exerciseName: String,
-        exerciseID: String? = nil
-    ) -> Bool {
-        let targetID = normalizedID(exerciseID ?? ExerciseCatalog.match(name: exerciseName)?.id)
-        let setID = normalizedID(set.exerciseID ?? ExerciseCatalog.match(name: set.exerciseName)?.id)
-        if let targetID, let setID, targetID == setID {
-            return true
-        }
-        return normalizeName(set.exerciseName) == normalizeName(exerciseName)
-    }
-
     /// Returns chronological history records for one exercise (oldest to newest for charting).
     public static func history(
         forExerciseName name: String,
@@ -27,7 +13,7 @@ public enum ExerciseProgressAnalytics {
             .sorted(by: WorkoutSession.chronologicalOrder)
             .compactMap { session in
                 let matched = session.sets.filter {
-                    matches(set: $0, exerciseName: name, exerciseID: exerciseID)
+                    $0.isExercise(named: name, id: exerciseID)
                 }
                 guard !matched.isEmpty else { return nil }
                 return ExerciseSessionRecord(sessionID: session.id, date: session.startedAt, sets: matched)
@@ -85,10 +71,9 @@ public enum ExerciseProgressAnalytics {
             priorTo: cutoffDate
         )
         let priorFromSession = priorSameSessionSets.filter { set in
-            set.id != candidate.id && !set.isWarmup && matches(
-                set: set,
-                exerciseName: candidate.exerciseName,
-                exerciseID: candidate.exerciseID
+            set.id != candidate.id && !set.isWarmup && set.isExercise(
+                named: candidate.exerciseName,
+                id: candidate.exerciseID
             )
         }
         let priorSets = priorFromHistory + priorFromSession
@@ -107,18 +92,6 @@ public enum ExerciseProgressAnalytics {
             .sorted(by: WorkoutSession.chronologicalOrder)
     }
 
-    /// Returns `YYYY-MM-DD` day identifiers that have at least one logged set.
-    public static func loggedDayIDs(
-        in sessions: [WorkoutSession],
-        calendar: Calendar
-    ) -> Set<String> {
-        Set(
-            sessions
-                .filter { !$0.sets.isEmpty }
-                .map { DailyHealthSnapshot.dayIdentifier(for: $0.startedAt, calendar: calendar) }
-        )
-    }
-
     private static func priorWorkingSets(
         for candidate: ExerciseSetLog,
         in sessions: [WorkoutSession],
@@ -133,11 +106,7 @@ public enum ExerciseProgressAnalytics {
             }
             .flatMap(\.sets)
             .filter { set in
-                !set.isWarmup && matches(
-                    set: set,
-                    exerciseName: candidate.exerciseName,
-                    exerciseID: candidate.exerciseID
-                )
+                !set.isWarmup && set.isExercise(named: candidate.exerciseName, id: candidate.exerciseID)
             }
     }
 
@@ -159,16 +128,5 @@ public enum ExerciseProgressAnalytics {
             badges.append(.maxSetVolume)
         }
         return badges
-    }
-
-    private static func normalizeName(_ name: String) -> String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    }
-
-    private static func normalizedID(_ id: String?) -> String? {
-        guard let trimmed = id?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
-            return nil
-        }
-        return trimmed.lowercased()
     }
 }

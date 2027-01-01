@@ -3,9 +3,9 @@ public import Foundation
 /// A rest interval measured against a deadline, so background time is included.
 public struct RestTimer: Codable, Equatable, Sendable {
     public let duration: TimeInterval
-    public let deadline: Date?
+    public let deadline: Date
 
-    private init(duration: TimeInterval, deadline: Date?) {
+    private init(duration: TimeInterval, deadline: Date) {
         self.duration = duration
         self.deadline = deadline
     }
@@ -16,15 +16,6 @@ public struct RestTimer: Codable, Equatable, Sendable {
     }
 
     public func remaining(at now: Date) -> TimeInterval {
-        guard let deadline else { return 0 }
-        return max(0, deadline.timeIntervalSince(now))
-    }
-
-    public func skipped() -> Self {
-        Self(duration: duration, deadline: nil)
-    }
-
-    public func restarted(at now: Date) -> Self {
-        .started(duration: duration, at: now)
+        max(0, deadline.timeIntervalSince(now))
     }
 }

@@ -5,8 +5,8 @@ import SpindleDomain
 extension SpindleAppToolExecutor {
     func logWellnessSupplement(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
         let name = args["supplement_name"]?.stringValue
-        let existingIDs = Set(wellness.snapshot.allSupplements.map(\.id))
-        guard let log = await wellness.logQuickSupplement(name: name, at: Date()) else {
+        let existingIDs = Set(wellness.snapshot.supplements.map(\.id))
+        guard let log = await wellness.logSupplement(named: name, at: Date()) else {
             return errorOutcome(tool: "log_wellness", message: wellness.status ?? "Could not log supplement")
         }
         let createdScheduleID = existingIDs.contains(log.scheduleID) ? nil : log.scheduleID
@@ -58,7 +58,8 @@ extension SpindleAppToolExecutor {
     private func resolveBeverageMillilitres(_ args: [String: BYOKJSONValue]) -> Int? {
         if let bottleVal = args["bottles"] {
             guard let bottles = bottleVal.intValue, (1 ... 20).contains(bottles) else { return nil }
-            let product = bottles.multipliedReportingOverflow(by: wellness.todayBottleSizeMl)
+            let product = bottles
+                .multipliedReportingOverflow(by: wellness.snapshot.waterRoutine.bottleAmountMillilitres)
             guard !product.overflow, (50 ... 10000).contains(product.partialValue) else { return nil }
             return product.partialValue
         }
@@ -66,6 +67,6 @@ extension SpindleAppToolExecutor {
             guard let amount = amountVal.intValue, (50 ... 10000).contains(amount) else { return nil }
             return amount
         }
-        return wellness.todayBottleSizeMl
+        return wellness.snapshot.waterRoutine.bottleAmountMillilitres
     }
 }

@@ -39,6 +39,15 @@ public enum MuscleGroup: String, Codable, Equatable, Hashable, Sendable, CaseIte
     case abs
     case forearms
 
+    /// Reads the code name ("sideDelts") or the shown name ("Side Delts"), in any case.
+    public init?(named name: String) {
+        let match = Self.allCases.first {
+            [$0.rawValue, $0.displayName].contains { $0.caseInsensitiveCompare(name) == .orderedSame }
+        }
+        guard let match else { return nil }
+        self = match
+    }
+
     public var id: String {
         rawValue
     }

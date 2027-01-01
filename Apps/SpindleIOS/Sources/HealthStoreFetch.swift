@@ -5,10 +5,7 @@ extension HealthStore {
     nonisolated static let appleHealthFailed = "Apple Health did not answer. What you logged is safe."
 
     func fetchImportedSnapshots() async {
-        guard
-            sourceConnections.shouldFetchAppleHealth,
-            !removingHealthSources.contains(.appleHealth)
-        else { return }
+        guard sourceConnections.shouldFetchAppleHealth else { return }
         let generation = healthFetchGeneration.beginRequest()
         let todayStart = currentDayStart
         let start = calendar.date(byAdding: .day, value: -29, to: todayStart) ?? todayStart
@@ -38,6 +35,5 @@ extension HealthStore {
 
     private func canApplyHealthFetch(_ generation: UInt64) -> Bool {
         healthFetchGeneration.accepts(generation) && sourceConnections.shouldFetchAppleHealth
-            && !removingHealthSources.contains(.appleHealth)
     }
 }

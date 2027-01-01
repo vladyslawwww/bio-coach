@@ -1,12 +1,11 @@
 #if canImport(HealthKit)
     public import Foundation
     public import HealthKit
-    public import SpindleDomain
+    import SpindleDomain
 
     /// Production Apple HealthKit data source querying steps, energy, sleep, heart metrics, and Fitatu
     /// nutrition.
-    public actor AppleHealthKitDataSource: HealthDataSourceProtocol, HealthWorkoutDeletionSourceProtocol {
-        public let sourceKind: DataSourceKind = .appleHealth
+    public actor AppleHealthKitDataSource: HealthDataSourceProtocol {
         nonisolated let backend: any HealthKitBackendProtocol
         let calendar: Calendar
 

@@ -24,10 +24,6 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
     public let isGymVisit: Bool
     /// Configured venue used for this visit, when captured.
     public let venueID: String?
-    /// Memberships the user confirmed were eligible for this completed visit.
-    public let confirmedEligibleMembershipIDs: [String]
-    /// True when the user deliberately shortened the active session to fit available time.
-    public let isShortened: Bool
     public let source: DataSourceKind
 
     private enum CodingKeys: String, CodingKey {
@@ -38,8 +34,6 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         case isMinimumViableSession
         case isGymVisit
         case venueID
-        case confirmedEligibleMembershipIDs
-        case isShortened
         case source
     }
 
@@ -51,8 +45,6 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         isMinimumViableSession: Bool = false,
         isGymVisit: Bool = true,
         venueID: String? = nil,
-        confirmedEligibleMembershipIDs: [String] = [],
-        isShortened: Bool = false,
         source: DataSourceKind = .manualEntry,
         recordedEndAt: Date? = nil,
         sessionRPE: Int? = nil,
@@ -68,8 +60,6 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         self.isMinimumViableSession = isMinimumViableSession
         self.isGymVisit = isGymVisit
         self.venueID = venueID
-        self.confirmedEligibleMembershipIDs = confirmedEligibleMembershipIDs
-        self.isShortened = isShortened
         self.source = source
     }
 
@@ -85,11 +75,6 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         isMinimumViableSession = try container.decode(Bool.self, forKey: .isMinimumViableSession)
         isGymVisit = try container.decode(Bool.self, forKey: .isGymVisit)
         venueID = try container.decodeIfPresent(String.self, forKey: .venueID)
-        confirmedEligibleMembershipIDs = try container.decode(
-            [String].self,
-            forKey: .confirmedEligibleMembershipIDs
-        )
-        isShortened = try container.decode(Bool.self, forKey: .isShortened)
         source = try container.decode(DataSourceKind.self, forKey: .source)
     }
 
@@ -112,8 +97,6 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
             isMinimumViableSession: isMinimumViableSession,
             isGymVisit: isGymVisit,
             venueID: venueID,
-            confirmedEligibleMembershipIDs: confirmedEligibleMembershipIDs,
-            isShortened: isShortened,
             source: source,
             recordedEndAt: end,
             sessionRPE: rpe,

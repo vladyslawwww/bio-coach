@@ -66,7 +66,7 @@ struct HistoricalAnalytics3DEngineTests {
         #expect(report.bars.count >= 3)
         #expect(report.scatterPoints.count == 5)
         #expect(report.kpis.first?.value == "5")
-        #expect(report.rowLabels.contains("Chest"))
+        #expect(report.bars.contains { $0.rowLabel == "Chest" })
     }
 
     @Test("Training bar detail reports average RIR for its working sets")
@@ -157,15 +157,14 @@ struct HistoricalAnalytics3DEngineTests {
         )
         return try WellnessRoutineSnapshot(
             waterRoutine: WaterRoutine(bottleAmountMillilitres: 750, dailyBottleGoal: 2),
-            supplementStack: [creatine],
             waterLogs: [
                 WaterIntakeLog(
                     amountMillilitres: 500,
                     beverageKind: .electrolytes,
-                    loggedAt: day,
-                    entryKind: .customAmount
+                    loggedAt: day
                 ),
             ],
+            supplements: [creatine],
             supplementLogs: [day, day.addingTimeInterval(86400)].map { loggedAt in
                 try SupplementIntakeLog(
                     scheduleID: creatine.id,

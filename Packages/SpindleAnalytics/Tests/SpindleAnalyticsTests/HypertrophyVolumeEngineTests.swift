@@ -3,108 +3,84 @@ import SpindleAnalytics
 import SpindleDomain
 import Testing
 
-@Suite("Hypertrophy weekly volume landmark analytics")
+@Suite("Weekly volume for each muscle")
 struct HypertrophyVolumeEngineTests {
-    private let referenceDate = Date(timeIntervalSince1970: 1_760_604_800)
+    private let now = Date(timeIntervalSince1970: 1_760_604_800)
 
-    @Test("FAC-1: Counts direct (1.0) and fractional indirect (0.5) hard sets with technique multipliers")
-    func fractionalAndTechniqueVolumeAccounting() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
-
-        let recentSession = try WorkoutSession(
-            startedAt: referenceDate,
-            durationMinutes: 45,
-            sets: [
-                makePressSet(rir: 2, technique: .straight),
-                makePressSet(rir: 4, technique: .myoRep),
-                // Warm-up set at 5 RIR must not count toward hard weekly volume.
-                makePressSet(rir: 5, technique: .straight),
-                ExerciseSetLog(
-                    exerciseName: "Cable Tricep Pushdown",
-                    loadKg: 25,
-                    reps: 12,
-                    rir: 2,
-                    mindMuscleConnection: 5,
-                    perceivedTension: 5
-                ),
-            ]
-        )
-
-        let report = HypertrophyVolumeEngine.summarize(
-            sessions: [recentSession],
-            referenceDate: referenceDate,
-            calendar: calendar,
-            customLandmarks: [.triceps: VolumeLandmarks(mv: 1, mev: 2, mavLow: 4, mavHigh: 8, mrv: 10)]
-        )
-        let byMuscle = Dictionary(uniqueKeysWithValues: report.muscles.map { ($0.muscleGroup, $0) })
-
-        #expect(report.totalHardSets == 3)
-        #expect(report.averageStimulusQuality > 0.85)
-        #expect(report.musclesOverMRV.isEmpty)
-        // Exact direct chest: 1.0 + 1.0 = 2.0 (technique-weighted reported separately as 2.25).
-        #expect(byMuscle[.chest]?.directSets == 2.0)
-        #expect(byMuscle[.chest]?.techniqueWeightedSets == 2.25)
-        #expect(byMuscle[.chest]?.averageRIR == 3.0)
-        #expect((byMuscle[.chest]?.averageStimulusQuality ?? 0) > 0.8)
-        // Triceps gets exact 1.0 direct + 1.0 indirect (2 x 0.5) = 2.0 effective sets.
-        #expect(byMuscle[.triceps]?.directSets == 1.0)
-        #expect(byMuscle[.triceps]?.indirectSets == 1.0)
-        #expect(byMuscle[.triceps]?.effectiveSets == 2.0)
-        #expect(byMuscle[.triceps]?.zone == .productive)
-        #expect(byMuscle[.triceps]?.techniqueWeightedSets == 2.13)
-        #expect(byMuscle[.calves]?.averageStimulusQuality == 0)
-        #expect(byMuscle[.calves]?.averageRIR == 0)
-        #expect(byMuscle[.chest]?.zone == .belowMV)
-        #expect(!report.musclesUnderMEV.contains(.calves))
-    }
-
-    @Test("FAC-1: Flags muscles exceeding custom MRV threshold")
-    func overMRVDetection() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
-        let session = try WorkoutSession(
-            startedAt: referenceDate.addingTimeInterval(-3600),
-            durationMinutes: 30,
-            sets: [
-                makePressSet(rir: 2, technique: .straight),
-                makePressSet(rir: 1, technique: .myoRep),
-                makePressSet(rir: 1, technique: .straight),
-            ]
-        )
-        let overReport = HypertrophyVolumeEngine.summarize(
-            sessions: [session],
-            referenceDate: referenceDate,
-            calendar: calendar,
-            customLandmarks: [.chest: VolumeLandmarks(mv: 0, mev: 1, mavLow: 1, mavHigh: 2, mrv: 2)]
-        )
-        #expect(overReport.musclesOverMRV == [.chest])
-    }
-
-    private func makePressSet(rir: Int, technique: SetTechnique) throws -> ExerciseSetLog {
+    private func set(
+        _ exercise: String = "Incline Dumbbell Press",
+        rir: Int = 2,
+        isWarmup: Bool = false,
+        muscle: MuscleGroup? = nil
+    ) throws -> ExerciseSetLog {
         try ExerciseSetLog(
-            exerciseName: "Incline Dumbbell Press",
+            exerciseName: exercise,
             loadKg: 32,
             reps: 10,
             rir: rir,
             mindMuscleConnection: 4,
             perceivedTension: 5,
-            technique: technique
+            muscleGroup: muscle,
+            isWarmup: isWarmup
         )
     }
 
-    @Test("FAC-1: Classifies exact MV, MEV, MAV, and MRV landmark boundaries")
-    func landmarkZoneBoundaries() {
+    private func volume(
+        _ sets: [ExerciseSetLog], secondsAgo: Double = 0
+    ) -> [MuscleGroup: MuscleVolumeSummary] {
+        let session = WorkoutSession(
+            startedAt: now.addingTimeInterval(-secondsAgo), durationMinutes: 45, sets: sets
+        )
+        let summary = HypertrophyVolumeEngine.summarize(sessions: [session], referenceDate: now)
+        return Dictionary(uniqueKeysWithValues: summary.map { ($0.muscleGroup, $0) })
+    }
+
+    @Test("Main muscles count whole sets and assisting muscles count half")
+    func directAndIndirectSets() throws {
+        let muscles = try volume([set(), set(rir: 4), set("Cable Tricep Pushdown")])
+        #expect(muscles[.chest]?.directSets == 2)
+        #expect(muscles[.triceps]?.directSets == 1)
+        #expect(muscles[.triceps]?.indirectSets == 1)
+        #expect(muscles[.triceps]?.effectiveSets == 2)
+        #expect(muscles[.chest]?.zone == .belowMaintenance)
+        #expect(muscles[.calves] == nil)
+    }
+
+    @Test("Warm-ups and sets far from failure are not hard sets")
+    func easySets() throws {
+        #expect(try volume([set(rir: 5), set(isWarmup: true)]).isEmpty)
+    }
+
+    @Test("A custom exercise counts toward the muscle it was saved with")
+    func customExercise() throws {
+        let muscles = try volume([set("Garage contraption", muscle: .quads), set("Unknown thing")])
+        #expect(muscles[.quads]?.directSets == 1)
+        #expect(muscles.count == 1)
+    }
+
+    @Test("The week covers exactly the last 7 days")
+    func week() throws {
+        #expect(try volume([set()], secondsAgo: 7 * 86400)[.chest]?.directSets == 1)
+        #expect(try volume([set()], secondsAgo: 7 * 86400 + 1).isEmpty)
+        #expect(try volume([set()], secondsAgo: -1).isEmpty)
+    }
+
+    @Test("Each zone starts exactly at its landmark", arguments: [
+        (3.9, VolumeZone.belowMaintenance), (4, .maintenance), (7.9, .maintenance),
+        (8, .productive), (17.9, .productive), (18, .nearLimit), (22, .nearLimit), (22.1, .overLimit),
+    ])
+    func zones(sets: Double, zone: VolumeZone) {
         let landmarks = VolumeLandmarks(mv: 4, mev: 8, mavLow: 12, mavHigh: 18, mrv: 22)
-        #expect(HypertrophyVolumeEngine.classify(effectiveSets: 3.9, landmarks: landmarks) == .belowMV)
-        #expect(HypertrophyVolumeEngine.classify(effectiveSets: 4.0, landmarks: landmarks) == .maintenance)
-        #expect(HypertrophyVolumeEngine.classify(effectiveSets: 7.9, landmarks: landmarks) == .maintenance)
-        #expect(HypertrophyVolumeEngine.classify(effectiveSets: 8.0, landmarks: landmarks) == .productive)
-        #expect(HypertrophyVolumeEngine.classify(effectiveSets: 17.9, landmarks: landmarks) == .productive)
-        #expect(HypertrophyVolumeEngine
-            .classify(effectiveSets: 18.0, landmarks: landmarks) == .approachingMRV)
-        #expect(HypertrophyVolumeEngine
-            .classify(effectiveSets: 22.0, landmarks: landmarks) == .approachingMRV)
-        #expect(HypertrophyVolumeEngine.classify(effectiveSets: 22.1, landmarks: landmarks) == .exceedsMRV)
+        #expect(HypertrophyVolumeEngine.classify(effectiveSets: sets, landmarks: landmarks) == zone)
+    }
+
+    @Test("Hard sets without a known muscle are counted, and the saved muscle wins over a similar name")
+    func unassigned() throws {
+        let sets = try [set("Unknown thing"), set("Unknown thing", isWarmup: true), set(muscle: .frontDelts)]
+        let session = WorkoutSession(startedAt: now, durationMinutes: 45, sets: sets)
+        #expect(HypertrophyVolumeEngine.unassignedSets(sessions: [session], referenceDate: now) == 1)
+        let muscles = try volume([set(muscle: .frontDelts)])
+        #expect(muscles[.frontDelts]?.directSets == 1)
+        #expect(muscles[.chest]?.directSets != 1)
     }
 }

@@ -54,3 +54,20 @@ func rejectsInconsistentConditioningZones() {
         )
     }
 }
+
+@Test("A steady ride can have the same average and highest heart rate, but not a higher average")
+func heartRateOrder() throws {
+    func ride(average: Int, highest: Int) throws -> ConditioningSession {
+        try ConditioningSession(
+            activity: "Ride",
+            startedAt: Date(timeIntervalSince1970: 1_798_600_000),
+            durationSeconds: 900,
+            averageHeartRateBPM: average,
+            maxHeartRateBPM: highest
+        )
+    }
+    #expect(try ride(average: 140, highest: 140).averageHeartRateBPM == 140)
+    #expect(throws: DomainValidationError.invalidConditioningSession) {
+        try ride(average: 141, highest: 140)
+    }
+}

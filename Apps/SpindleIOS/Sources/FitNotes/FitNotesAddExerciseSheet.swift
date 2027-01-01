@@ -16,7 +16,7 @@ struct FitNotesExerciseSelection: Identifiable, Equatable {
 /// Fast FitNotes-style exercise picker: muscle pills, search, recent/custom exercises, and 1-tap create.
 struct FitNotesAddExerciseSheet: View {
     let history: [WorkoutSession]
-    let gymPreferences: TrainingVenuePreferences
+    let gymPreferences: GymSettings
     let onSelect: (FitNotesExerciseSelection) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -57,7 +57,7 @@ struct FitNotesAddExerciseSheet: View {
         let lower = trimmedQuery.lowercased()
         return catalogItems.contains { $0.name.lowercased() == lower }
             || customHistoryNames.contains { $0.lowercased() == lower }
-            || (gymPreferences.exerciseLibrary ?? []).contains { $0.name.lowercased() == lower }
+            || gymPreferences.exerciseLibrary.contains { $0.name.lowercased() == lower }
     }
 
     var body: some View {
@@ -154,7 +154,7 @@ struct FitNotesAddExerciseSheet: View {
             let gym = gymPreferences.venues.first(where: { $0.id == gymPreferences.defaultVenueID }),
             category == nil || category == .machine
         {
-            let machines = (gym.machines ?? []).filter { matches($0.name) || matches($0.exerciseName) }
+            let machines = gym.machines.filter { matches($0.name) || matches($0.exerciseName) }
             if !machines.isEmpty {
                 Section(gym.name) {
                     ForEach(machines) { machine in
@@ -180,7 +180,7 @@ struct FitNotesAddExerciseSheet: View {
                 }
             }
         }
-        let custom = (gymPreferences.exerciseLibrary ?? []).filter {
+        let custom = gymPreferences.exerciseLibrary.filter {
             matches($0.name) && (category == nil || category == $0.exerciseCategory)
         }
         if !custom.isEmpty {

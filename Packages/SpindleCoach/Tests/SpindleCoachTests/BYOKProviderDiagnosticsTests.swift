@@ -33,7 +33,7 @@ struct BYOKProviderDiagnosticsTests {
         #expect(result.discoveredModels[0].isFreeTierFriendly)
         #expect(result.discoveredModels[1].isFreeTierFriendly)
         #expect(!result.discoveredModels[2].isFreeTierFriendly)
-        #expect(result.recommendedModel == "gemini-3.5-flash-lite")
+        #expect(result.detail?.contains("Try gemini-3.5-flash-lite.") == true)
         let req = await transport.lastRequest
         #expect(req?.method == "GET")
         #expect(req?.headers["x-goog-api-key"] == "AIza-live")
@@ -57,7 +57,6 @@ struct BYOKProviderDiagnosticsTests {
 
         #expect(result.isConnected)
         #expect(result.discoveredModels.map(\.id) == ["gemini-3.5-flash-lite", "gemini-3.6-flash"])
-        #expect(result.recommendedModel == nil)
     }
 
     @Test("Stops Gemini model discovery after the page cap")
@@ -100,7 +99,6 @@ struct BYOKProviderDiagnosticsTests {
 
         #expect(result.isConnected)
         #expect(result.discoveredModels.count == 26)
-        #expect(result.recommendedModel == nil)
     }
 
     @Test("Surfaces rejected API key in connection test and redacts secret")
@@ -132,10 +130,9 @@ struct BYOKProviderDiagnosticsTests {
                 userPrompt: "Hello",
                 now: fixedDate
             ),
-            executor: EmptyDiagnosticsExecutor()
-        ) { event in
-            await collector.append(event)
-        }
+            executor: EmptyDiagnosticsExecutor(),
+            onEvent: { await collector.append($0) }
+        )
         let events = await collector.events
         #expect(events == [.thinking, .replying])
     }

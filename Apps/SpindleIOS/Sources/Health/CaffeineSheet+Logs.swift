@@ -3,7 +3,7 @@ import SwiftUI
 
 extension CaffeineSheet {
     var todayLogsSection: some View {
-        let logs = wellness.todayCaffeineLogs()
+        let logs = wellness.caffeineLogs()
         return Section("Today's Caffeine (\(logs.count))") {
             if logs.isEmpty {
                 Text("No caffeine logged today.")

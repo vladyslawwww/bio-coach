@@ -4,7 +4,7 @@ import SwiftUI
 extension FitNotesTrainView {
     @ViewBuilder
     func substitutionMenu(for group: FitNotesExerciseGroup) -> some View {
-        let preferences = trainingStore.state.venuePreferences
+        let preferences = trainingStore.state.gyms
         if
             let gym = preferences.venues.first(where: { $0.id == preferences.defaultVenueID }),
             let movement = movementGroup(for: group, preferences: preferences, gym: gym)
@@ -13,7 +13,7 @@ extension FitNotesTrainView {
                 movement: movement,
                 exercise: group.exerciseName,
                 excludingMachineID: group.entries.last?.loggedSet.machineID,
-                library: preferences.exerciseLibrary ?? []
+                library: preferences.exerciseLibrary
             )
             if !options.exercises.isEmpty || !options.machines.isEmpty {
                 Menu("Swap Exercise", systemImage: "arrow.left.arrow.right") {
@@ -50,15 +50,15 @@ extension FitNotesTrainView {
     }
 
     private func movementGroup(
-        for group: FitNotesExerciseGroup, preferences: TrainingVenuePreferences, gym: TrainingVenueProfile
+        for group: FitNotesExerciseGroup, preferences: GymSettings, gym: TrainingVenueProfile
     ) -> TrainingCoverageGroup? {
         let name = group.exerciseName
-        if let saved = preferences.exerciseLibrary?.first(where: {
+        if let saved = preferences.exerciseLibrary.first(where: {
             $0.id == group.exerciseID || $0.name.caseInsensitiveCompare(name) == .orderedSame
         }) {
             return saved.stimulus
         }
-        if let machine = gym.machines?.first(where: {
+        if let machine = gym.machines.first(where: {
             $0.exerciseID == group.exerciseID || $0.exerciseName.caseInsensitiveCompare(name) == .orderedSame
         }) {
             return machine.movementGroup

@@ -7,11 +7,11 @@ struct FitNotesGymProfilesSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editedGym: TrainingVenueProfile?
     @State private var editedMachine: FitNotesMachineEdit?
-    @State private var removal: GuardedUndo<TrainingVenuePreferences>?
+    @State private var removal: GuardedUndo<GymSettings>?
     @State private var notice: String?
 
-    private var preferences: TrainingVenuePreferences {
-        store.state.venuePreferences
+    private var preferences: GymSettings {
+        store.state.gyms
     }
 
     var body: some View {
@@ -95,7 +95,7 @@ struct FitNotesGymProfilesSheet: View {
         }
     }
 
-    private func persistRemoval(_ next: TrainingVenuePreferences, of name: String) async {
+    private func persistRemoval(_ next: GymSettings, of name: String) async {
         let previous = preferences
         if await persist(next) {
             removal = GuardedUndo(expected: next, previous: previous)
@@ -104,7 +104,7 @@ struct FitNotesGymProfilesSheet: View {
     }
 
     /// Coach can change gyms while this sheet is open, so undo first checks that nothing else changed.
-    private func undo(_ removal: GuardedUndo<TrainingVenuePreferences>) async {
+    private func undo(_ removal: GuardedUndo<GymSettings>) async {
         guard removal.applies(to: preferences), let previous = removal.previous else {
             self.removal = nil
             notice = "Your gyms changed after this removal, so it can’t be undone."
@@ -115,8 +115,8 @@ struct FitNotesGymProfilesSheet: View {
 
     /// A successful save ends the undo window. A failed one keeps it, so the user can try again.
     @discardableResult
-    private func persist(_ next: TrainingVenuePreferences) async -> Bool {
-        let saved = await store.coordinator.updateVenuePreferences(next)
+    private func persist(_ next: GymSettings) async -> Bool {
+        let saved = await store.coordinator.updateGyms(next)
         if saved {
             removal = nil
         }

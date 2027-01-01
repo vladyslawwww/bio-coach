@@ -25,9 +25,6 @@ extension HealthStore {
             ),
             sourceConnectionStore: FileHealthSourceConnectionStore(
                 file: URL.applicationSupportDirectory.appending(path: "Spindle/source-connections.json")
-            ),
-            workoutDeletionTombstones: FileWorkoutDeletionTombstoneRepository(
-                file: URL.applicationSupportDirectory.appending(path: "Spindle/deleted-workouts.json")
             )
         )
     }

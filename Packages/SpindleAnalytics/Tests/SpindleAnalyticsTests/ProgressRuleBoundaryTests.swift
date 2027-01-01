@@ -57,23 +57,6 @@ struct ProgressRuleBoundaryTests {
         return MeasurementCheckIn(id: id, scheduledAt: date, readings: [reading])
     }
 
-    @Test("Exactly 7.5 hours of sleep is optimal, and steps level with the average are not a decline")
-    func sleepAndStepLimits() {
-        let days = (0 ..< 3).map { index in
-            let day = Self.noon.addingTimeInterval(Double(-index) * 86400)
-            return DailyHealthSnapshot(
-                id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: Self.calendar),
-                day: day,
-                steps: 6000,
-                activeEnergyKcal: 300,
-                sleep: SleepRecord(durationHours: 7.5, bedtimeHour24: 23)
-            )
-        }
-        let snapshot = DailyMotivationSnapshot.build(input: Self.input(health: days), goals: ProgressGoals())
-        #expect(snapshot.metric(id: "sleep")?.band == .optimal)
-        #expect(snapshot.metric(id: "steps")?.isPositiveTrend == true)
-    }
-
     @Test("A workout planned for later today does not restart a weekly routine")
     func laterTodayKeepsWeeklyWorkoutDue() throws {
         let later = Self.noon.addingTimeInterval(3600)

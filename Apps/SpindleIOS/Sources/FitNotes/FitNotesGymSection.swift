@@ -18,7 +18,7 @@ struct FitNotesGymSection: View {
             if !gym.equipment.isEmpty {
                 Text(gym.equipment.joined(separator: ", ")).foregroundStyle(SpindlePalette.inkMuted)
             }
-            ForEach(gym.machines ?? []) { machine in
+            ForEach(gym.machines) { machine in
                 Button {
                     editMachine(FitNotesMachineEdit(gym: gym, machine: machine, isNew: false))
                 } label: {

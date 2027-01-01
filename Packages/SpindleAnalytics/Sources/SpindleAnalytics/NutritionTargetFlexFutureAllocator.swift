@@ -21,14 +21,11 @@ enum NutritionTargetFlexFutureAllocator {
             )
         )
         var targets = inputs.targets
-        var explanations: [String: String] = [:]
         for (index, id) in inputs.futureIDs.enumerated() {
             targets[id] = NutritionDailyTarget(caloriesKcal: calorieTargets[index], proteinGrams: protein)
-            explanations[id] = "Adjusted to fit the approved weekly target within your daily bounds."
         }
         return NutritionDailyTargetFlexAllocation(
             targets: targets,
-            explanations: explanations,
             unallocatedCaloriesKcal: remainingCalories - calorieTargets.reduce(0, +),
             unallocatedProteinGrams: agreement.weeklyProteinGrams - inputs.spentProtein - protein * days
         )

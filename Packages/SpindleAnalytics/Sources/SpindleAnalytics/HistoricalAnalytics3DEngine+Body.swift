@@ -25,17 +25,11 @@ extension HistoricalAnalytics3DEngine {
             range: range,
             sceneTitle: "Body Composition & Trend Trajectory",
             sceneSubtitle: "Body Composition and Measurements",
-            xAxisLabel: "Check-In",
-            yAxisLabel: "Relative Level",
-            zAxisLabel: "Biometric",
-            rowLabels: ["Scale Weight", "Trend Weight"] + measures.map(\.label),
             columnLabels: sampledDays.map { shortDateLabel($0, calendar: input.calendar) },
             bars: bars,
             scatterPoints: [],
             kpis: buildBodyKPIs(weights: filteredTrend, measures: measures),
             trendSeries: buildBodySeries(filteredTrend, calendar: input.calendar),
-            primarySeriesName: "Scale (kg)",
-            secondarySeriesName: "Trend (kg)",
             summaryInsight: bodyInsight(weights: filteredTrend, range: range)
         )
     }
@@ -66,8 +60,7 @@ extension HistoricalAnalytics3DEngine {
             AnalyticsKPI(
                 id: "body-\(series.label)",
                 title: series.label == "Body Fat %" ? "Body Fat" : series.label,
-                value: series.points.last.map { series.formatted($0.primaryValue) } ?? "No data",
-                pillarTag: "physique"
+                value: series.points.last.map { series.formatted($0.primaryValue) } ?? "No data"
             )
         }
         return [
@@ -75,7 +68,6 @@ extension HistoricalAnalytics3DEngine {
                 id: "body-scale",
                 title: "Scale",
                 value: latest.map { String(format: "%.1f kg", $0.scaleWeightKg) } ?? "No data",
-                pillarTag: "strength",
                 numericValue: latest?.scaleWeightKg,
                 unit: "kg"
             ),
@@ -84,7 +76,6 @@ extension HistoricalAnalytics3DEngine {
                 title: "Trend",
                 value: latest.map { String(format: "%.1f kg", $0.trendWeightKg) } ?? "No data",
                 subtitle: rateLabel,
-                pillarTag: "longevity",
                 numericValue: latest?.trendWeightKg,
                 unit: "kg"
             ),

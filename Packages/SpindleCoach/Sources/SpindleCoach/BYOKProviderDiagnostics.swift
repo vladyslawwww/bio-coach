@@ -42,8 +42,7 @@ public enum BYOKProviderDiagnostics {
                 latencyMs: latency,
                 discoveredModels: usesCuratedCatalog ? curatedCatalog(for: config.platform) : models,
                 summary: summary,
-                detail: detail,
-                recommendedModel: recommended
+                detail: detail
             )
         } catch let error as BYOKCoachError {
             return failedResult(

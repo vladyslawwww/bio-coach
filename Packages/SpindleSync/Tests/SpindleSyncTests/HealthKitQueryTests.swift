@@ -67,10 +67,6 @@ import Testing
             []
         }
 
-        func deleteSpindleWorkout(id _: UUID, sourceBundleIdentifier _: String) async throws -> Bool {
-            false
-        }
-
         func queryHeartMetrics(start: Date, end _: Date) async -> HeartMetrics? {
             heartResults[start].flatMap(\.self)
         }

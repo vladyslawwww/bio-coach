@@ -53,4 +53,16 @@ public struct SupplementIntakeLog: Identifiable, Codable, Equatable, Sendable {
         self.loggedAt = loggedAt
         self.source = source
     }
+
+    /// One planned dose, recorded as taken.
+    init(taking schedule: SupplementSchedule, at date: Date) throws {
+        try self.init(
+            scheduleID: schedule.id,
+            scheduleName: schedule.name,
+            amount: schedule.amount,
+            unit: schedule.unit,
+            productLabel: schedule.productLabel,
+            loggedAt: date
+        )
+    }
 }

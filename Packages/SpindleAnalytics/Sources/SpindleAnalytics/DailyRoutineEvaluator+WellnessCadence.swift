@@ -8,7 +8,7 @@ extension DailyRoutineEvaluator {
         input: HistoricalAnalytics3DEngine.Input
     ) -> Date? {
         let scheduledIDs = Set(
-            input.wellnessSnapshot.allSupplements
+            input.wellnessSnapshot.supplements
                 .filter { slots.contains($0.timingSlot) }
                 .map(\.id)
         )
@@ -30,7 +30,7 @@ extension DailyRoutineEvaluator {
         input: HistoricalAnalytics3DEngine.Input
     ) -> Date? {
         let cal = input.calendar
-        return input.wellnessSnapshot.allCaffeineLogs.compactMap { log -> Date? in
+        return input.wellnessSnapshot.caffeineLogs.compactMap { log -> Date? in
             guard log.milligrams > 0 else { return nil }
             let dayID = DailyHealthSnapshot.dayIdentifier(for: log.loggedAt, calendar: cal)
             return dayID < todayID ? log.loggedAt : nil
@@ -45,8 +45,7 @@ extension DailyRoutineEvaluator {
         let cal = input.calendar
         let goalMl = max(
             1,
-            input.wellnessSnapshot.waterRoutine?.dailyGoalMillilitres
-                ?? WaterRoutine.defaultDailyGoalMillilitres
+            input.wellnessSnapshot.waterRoutine.dailyGoalMillilitres
         )
         let totalsByDay = input.wellnessSnapshot.waterLogs.reduce(into: [String: Int]()) { acc, log in
             let dayID = DailyHealthSnapshot.dayIdentifier(for: log.loggedAt, calendar: cal)

@@ -114,9 +114,4 @@ public struct FitatuCSVImportResult: Equatable, Sendable {
         self.granularity = granularity
         self.deduplicatedDateCount = max(0, deduplicatedDateCount)
     }
-
-    /// Snapshot representations ready for `HealthSnapshotMerger`.
-    public var snapshots: [DailyHealthSnapshot] {
-        days.map { $0.asDailyHealthSnapshot() }
-    }
 }

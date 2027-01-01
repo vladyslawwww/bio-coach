@@ -53,8 +53,7 @@ extension PillarCalendarEngine {
             date: day,
             isToday: false,
             isFuture: true,
-            pillars: openDetails,
-            habitHits: [:]
+            pillars: openDetails
         )
     }
 

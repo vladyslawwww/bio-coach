@@ -10,7 +10,6 @@ public protocol MeasurementCheckInStoring: Sendable {
         checkInID: UUID, id: UUID, expected: BodyMeasurementReading?, replacement: BodyMeasurementReading?
     ) async throws -> Bool
     func delete(id: UUID) async throws
-    func select(_ readingID: UUID, for checkInID: UUID, kind: BodyMeasurementKind) async throws
     func removePhoto(_ photoID: UUID, from checkInID: UUID) async throws
 }
 
@@ -61,8 +60,7 @@ public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
         guard !additions.isEmpty else { return false }
         try write(MeasurementCheckInSnapshot(
             schedule: current.schedule,
-            checkIns: current.checkIns + additions,
-            selections: current.selections
+            checkIns: current.checkIns + additions
         ))
         return true
     }
@@ -71,8 +69,7 @@ public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
         let current = try read()
         try write(MeasurementCheckInSnapshot(
             schedule: schedule,
-            checkIns: current.checkIns,
-            selections: current.selections
+            checkIns: current.checkIns
         ))
     }
 
@@ -81,8 +78,7 @@ public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
         let retained = current.checkIns.filter { $0.id != checkIn.id }
         try write(MeasurementCheckInSnapshot(
             schedule: current.schedule,
-            checkIns: retained + [checkIn],
-            selections: current.selections
+            checkIns: retained + [checkIn]
         ))
     }
 
@@ -113,16 +109,10 @@ public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
     public func delete(id: UUID) throws {
         let current = try read()
         let retained = current.checkIns.filter { $0.id != id }
-        let retainedSelections = current.selections.filter { $0.checkInID != id }
         try write(MeasurementCheckInSnapshot(
             schedule: current.schedule,
-            checkIns: retained,
-            selections: retainedSelections
+            checkIns: retained
         ))
-    }
-
-    public func select(_ readingID: UUID, for checkInID: UUID, kind: BodyMeasurementKind) throws {
-        try write(read().select(readingID, for: checkInID, kind: kind))
     }
 
     public func removePhoto(_ photoID: UUID, from checkInID: UUID) throws {
@@ -140,8 +130,7 @@ public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
         }
         try write(MeasurementCheckInSnapshot(
             schedule: current.schedule,
-            checkIns: updated,
-            selections: current.selections
+            checkIns: updated
         ))
     }
 

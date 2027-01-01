@@ -105,7 +105,7 @@ struct PillarCalendarEngineTests {
             sleepHours: 7.5,
             protein: (165, 180)
         )
-        let water = try WaterIntakeLog(amountMillilitres: 2000, loggedAt: day1, entryKind: .customAmount)
+        let water = try WaterIntakeLog(amountMillilitres: 2000, loggedAt: day1)
         let input = HistoricalAnalytics3DEngine.Input(
             workouts: [WorkoutSession(startedAt: day1, durationMinutes: 40, sets: [set])],
             healthSnapshots: [snap1],
@@ -117,13 +117,10 @@ struct PillarCalendarEngineTests {
         let days = PillarCalendarEngine.range(from: day1, to: day4, input: input)
         #expect(days.count == 4)
         #expect(days[0].metCount == 5)
-        #expect(days[0].overallStatus == .met)
         #expect(days[1].protectedCount == 5)
-        #expect(days[1].overallStatus == .protected)
-        #expect(days[2].openCount == 5)
-        #expect(days[2].overallStatus == .open)
+        #expect(days[2].pillars.allSatisfy { $0.status == .open })
         #expect(days[3].isToday)
-        #expect(days[3].openCount == 5)
+        #expect(days[3].pillars.allSatisfy { $0.status == .open })
     }
 
     @Test("DST spring-forward and fall-back months keep exact unique day counts")

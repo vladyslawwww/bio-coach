@@ -1,16 +1,13 @@
 import Foundation
 
-/// Walks the workbook's records and collects the first sheet's cells.
+/// Walks the workbook's records and collects the first sheet's text cells. Fitatu writes numbers as text.
 struct ExcelSheetParser {
     private enum Record {
         static let endOfPart = 0x000A
         static let continuation = 0x003C
-        static let numberList = 0x00BD
         static let sharedStrings = 0x00FC
         static let sharedText = 0x00FD
-        static let number = 0x0203
         static let text = 0x0204
-        static let compactNumber = 0x027E
     }
 
     private static let maxColumns = 256
@@ -76,35 +73,14 @@ struct ExcelSheetParser {
         case Record.text:
             var reader = try ExcelStringReader(segments: [record.slice(6, record.count - 6)])
             try set(record, reader.string())
-        case Record.number:
-            try set(record, Self.text(record.double(6)))
-        case Record.compactNumber:
-            try set(record, Self.text(Self.compactNumber(record.uint32(6))))
-        case Record.numberList:
-            for index in 0 ..< max(0, (record.count - 6) / 6) {
-                let value = try Self.compactNumber(record.uint32(6 + index * 6))
-                try set(record, Self.text(value), columnOffset: index)
-            }
         default:
             break
         }
     }
 
-    private mutating func set(_ record: ExcelBytes, _ text: String, columnOffset: Int = 0) throws {
-        let column = try record.uint16(2) + columnOffset
+    private mutating func set(_ record: ExcelBytes, _ text: String) throws {
+        let column = try record.uint16(2)
         guard column < Self.maxColumns else { throw ExcelWorkbookError.damaged }
         try cells[record.uint16(0), default: [:]][column] = text
-    }
-
-    /// Two flag bits say whether the value is a whole number and whether it was multiplied by 100.
-    private static func compactNumber(_ raw: Int) -> Double {
-        let value = raw & 2 == 0
-            ? Double(bitPattern: UInt64(raw & 0xFFFF_FFFC) << 32)
-            : Double(Int32(truncatingIfNeeded: raw) >> 2)
-        return raw & 1 == 0 ? value : value / 100
-    }
-
-    private static func text(_ number: Double) -> String {
-        number == number.rounded() && abs(number) < 1e15 ? String(Int(number)) : String(number)
     }
 }

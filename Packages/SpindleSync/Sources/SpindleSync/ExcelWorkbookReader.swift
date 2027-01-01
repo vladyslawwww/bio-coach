@@ -5,10 +5,10 @@ enum ExcelWorkbookError: Error, Equatable {
     case damaged
 }
 
-/// Reads the text and numbers on the first sheet of an Excel 97 to 2003 (`.xls`) file.
+/// Reads the text on the first sheet of an Excel 97 to 2003 (`.xls`) file.
 enum ExcelWorkbookReader {
     static func rows(in data: Data) throws -> [[String]] {
-        let workbook = try CompoundFile(ExcelBytes(Array(data))).stream(named: ["Workbook", "Book"])
+        let workbook = try CompoundFile(ExcelBytes(Array(data))).stream(named: "Workbook")
         return try ExcelSheetParser(workbook).rows()
     }
 }
@@ -39,10 +39,6 @@ struct ExcelBytes {
     func uint32(_ offset: Int) throws -> Int {
         try slice(offset, 4).reversed().reduce(0) { $0 << 8 | Int($1) }
     }
-
-    func double(_ offset: Int) throws -> Double {
-        try Double(bitPattern: slice(offset, 8).reversed().reduce(0) { $0 << 8 | UInt64($1) })
-    }
 }
 
 /// The container around the workbook: a small file system of linked sectors.
@@ -59,59 +55,39 @@ private struct CompoundFile {
             throw ExcelWorkbookError.notAWorkbook
         }
         let shift = try file.uint16(30)
-        guard shift == 9 || shift == 12 else { throw ExcelWorkbookError.damaged }
+        guard shift == 9 else { throw ExcelWorkbookError.damaged }
         self.file = file
         sectorSize = 1 << shift
         table = try Self.sectorTable(file, sectorSize: sectorSize)
     }
 
-    func stream(named names: [String]) throws -> ExcelBytes {
+    func stream(named name: String) throws -> ExcelBytes {
         let directory = try ExcelBytes(chain(from: file.uint32(48)))
-        let entries = stride(from: 0, to: directory.count - 127, by: 128)
-        guard let root = entries.first(where: { $0 == 0 }) else { throw ExcelWorkbookError.damaged }
-        for entry in entries {
+        for entry in stride(from: 0, to: directory.count, by: 128) {
             let nameLength = try directory.uint16(entry + 64)
-            guard nameLength >= 2, nameLength <= 64 else { continue }
-            let name = try String(bytes: directory.slice(entry, nameLength - 2), encoding: .utf16LittleEndian)
-            guard let name, names.contains(name) else { continue }
-            let start = try directory.uint32(entry + 116)
-            let size = try directory.uint32(entry + 120)
-            let isSmall = try size < file.uint32(56)
-            let content = try isSmall
-                ? smallChain(from: start, in: chain(from: directory.uint32(root + 116)))
-                : chain(from: start)
-            return try ExcelBytes(ExcelBytes(content).slice(0, size))
+            guard nameLength == (name.utf16.count + 1) * 2 else { continue }
+            let found = try String(
+                bytes: directory.slice(entry, nameLength - 2),
+                encoding: .utf16LittleEndian
+            )
+            guard found == name else { continue }
+            let content = try ExcelBytes(chain(from: directory.uint32(entry + 116)))
+            return try ExcelBytes(content.slice(0, directory.uint32(entry + 120)))
         }
         throw ExcelWorkbookError.notAWorkbook
     }
 
+    /// The header lists 109 table sectors, enough for 6 MB.
     private static func sectorTable(_ file: ExcelBytes, sectorSize: Int) throws -> [Int] {
-        var tableSectors = try (0 ..< 109).map { try file.uint32(76 + $0 * 4) }
-        var next = try file.uint32(68)
-        let extra = try file.uint32(72)
-        guard extra <= file.count / sectorSize else { throw ExcelWorkbookError.damaged }
-        for _ in 0 ..< extra {
-            let offset = (next + 1) * sectorSize
-            tableSectors += try stride(from: 0, to: sectorSize - 4, by: 4)
-                .map { try file.uint32(offset + $0) }
-            next = try file.uint32(offset + sectorSize - 4)
-        }
-        return try tableSectors.filter { $0 < firstSpecialSector }.flatMap { sector in
-            let bytes = try ExcelBytes(file.slice((sector + 1) * sectorSize, sectorSize))
-            return try stride(from: 0, to: sectorSize, by: 4).map(bytes.uint32)
-        }
+        try (0 ..< 109).map { try file.uint32(76 + $0 * 4) }.filter { $0 < firstSpecialSector }
+            .flatMap { sector in
+                let bytes = try ExcelBytes(file.slice((sector + 1) * sectorSize, sectorSize))
+                return try stride(from: 0, to: sectorSize, by: 4).map(bytes.uint32)
+            }
     }
 
     private func chain(from start: Int) throws -> [UInt8] {
         try Self.follow(start, in: table).flatMap { try file.slice(($0 + 1) * sectorSize, sectorSize) }
-    }
-
-    /// Streams under the cutoff live in 64-byte pieces of one shared stream.
-    private func smallChain(from start: Int, in container: [UInt8]) throws -> [UInt8] {
-        let bytes = try ExcelBytes(chain(from: file.uint32(60)))
-        let smallTable = try stride(from: 0, to: bytes.count, by: 4).map(bytes.uint32)
-        let content = ExcelBytes(container)
-        return try Self.follow(start, in: smallTable).flatMap { try content.slice($0 * 64, 64) }
     }
 
     private static func follow(_ start: Int, in table: [Int]) throws -> [Int] {

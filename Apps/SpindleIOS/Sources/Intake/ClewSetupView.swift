@@ -1,3 +1,4 @@
+import SpindleAnalytics
 import SpindleDomain
 import SpindlePersistence
 import SwiftUI
@@ -20,8 +21,9 @@ struct ClewSetupView: View {
     @AppStorage("spindle.onboarding.finished") private var finished = false
     let health: HealthStore
     let wellness: WellnessRoutineStore
-    let goals: ProgressGoalStore
+    let goals: GoalStore
     let routine: DailyRoutineStore
+    let input: () -> HistoricalAnalytics3DEngine.Input
     @ObservedObject var clew: ClewHarnessStore
     let voice: VoiceInputStore
     let onDeepDive: () -> Void
@@ -31,7 +33,6 @@ struct ClewSetupView: View {
     @State private var showsRoutine = false
     @State private var showsSupplements = false
     @State private var showsHydration = false
-    @State private var showsReassessment = false
     @State private var showsClewSettings = false
 
     var body: some View {
@@ -51,11 +52,6 @@ struct ClewSetupView: View {
             .sheet(isPresented: $showsRoutine) { RoutineScheduleSheet(dailyRoutine: routine) }
             .sheet(isPresented: $showsSupplements) { SupplementStackSheet(wellness: wellness) }
             .sheet(isPresented: $showsHydration) { HydrationSheet(wellness: wellness) }
-            .sheet(isPresented: $showsReassessment) {
-                ClewReassessmentView(
-                    goals: goals, routine: routine, onDeepDive: clew.hasAPIKey ? onDeepDive : nil
-                )
-            }
             .sheet(isPresented: $showsClewSettings) { ClewSettingsSheet(store: clew, voice: voice) }
         }
     }
@@ -69,11 +65,11 @@ struct ClewSetupView: View {
             switch step {
             case .goals:
                 Button("Clew survey") { showsSurvey = true }
-                Button("Training and weight goals") { showsReassessment = true }
-                NavigationLink("Daily nutrition goals") { NutritionGoalsView(health: health) }
+                NavigationLink("The result you want and a goal for each pillar") {
+                    GoalsView(goals: goals, health: health, input: input(), weighIn: nil)
+                }
             case .schedule:
                 Button("Routine windows and measurement cadence") { showsRoutine = true }
-                Button("Reassess goals and approach") { showsReassessment = true }
             case .health:
                 Button("Connect Apple Health") { Task { await connectHealth() } }
                 if let status {

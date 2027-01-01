@@ -14,16 +14,23 @@ struct DailyNumbersTests {
     }
 
     private func numbers(
-        days: [DailyHealthSnapshot] = [], records: WellnessRoutineSnapshot = WellnessRoutineSnapshot()
+        days: [DailyHealthSnapshot] = [],
+        records: WellnessRoutineSnapshot = WellnessRoutineSnapshot(),
+        goals: PillarGoalThresholds = .standard
     ) -> DailyNumbers {
-        DailyNumbers(input: HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: days,
-            wellnessSnapshot: records,
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: now,
+        DailyNumbers(input: HistoricalAnalytics3DEngine.Input.fixture(
+            days: days,
+            wellness: records,
+            now: now,
             calendar: calendar
-        ))
+        ), goals: goals)
+    }
+
+    @Test("Without a usual value, the reader's own goal is shown")
+    func ownGoals() throws {
+        let goals = try PillarGoalThresholds(dailyStepGoal: 4500, sleepHoursGoal: 8)
+        #expect(numbers(goals: goals)["steps"]?.context == "Goal \(4500.formatted()) or more")
+        #expect(numbers(goals: goals)["sleep"]?.context == "Goal 8 h or more")
     }
 
     private func day(

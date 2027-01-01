@@ -21,6 +21,7 @@ struct TodayGlanceBuildTests {
             healthSnapshots: [],
             wellnessSnapshot: wellness,
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: now,
             calendar: calendar
         ))

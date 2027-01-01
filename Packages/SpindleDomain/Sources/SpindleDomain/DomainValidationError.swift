@@ -8,6 +8,7 @@ public enum DomainValidationError: Error, Equatable, Sendable {
     case negativeLoad(Double)
     case nonPositiveReps(Int)
     case outOfRange(field: String, value: Int, min: Int, max: Int)
+    case invalidBodyGoal
     case invalidConditioningSession
     case invalidClewHealthRecord
     case invalidNutritionTargetAgreement

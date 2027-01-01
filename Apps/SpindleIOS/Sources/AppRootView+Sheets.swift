@@ -10,7 +10,10 @@ extension AppRootView {
         case .routines: routinesSheet
         case .gyms: FitNotesGymProfilesSheet(store: trainingStore, askClew: { askClew($0) })
         case .awards:
-            ProgressMilestonesSheet(milestones: executor.progressMilestones(), goals: goals)
+            ProgressMilestonesSheet(
+                milestones: executor.progressMilestones(),
+                weeklyGoal: dailyRoutine.archive.config.pillarThresholds.weeklyWorkoutTarget
+            )
         case .settings:
             MinimalHealthSettingsSheet(
                 health: health,
@@ -31,7 +34,7 @@ extension AppRootView {
     private func logSheet(_ item: SpindleSheet) -> some View {
         switch item {
         case .body:
-            BodyMetricsSheet(measurements: measurements, health: health, goals: goals) { notice = $0 }
+            BodyMetricsSheet(measurements: measurements, health: health, goal: goals.result) { notice = $0 }
         case .food: QuickNutritionSheet(health: health) { notice = $0 }
         case .water: HydrationSheet(wellness: wellness)
         case .caffeine: CaffeineSheet(wellness: wellness)
@@ -68,7 +71,8 @@ extension AppRootView {
             health: health,
             wellness: wellness,
             measurements: measurements,
-            goals: goals,
+            cardio: cardio,
+            goal: goals.result,
             onAskClew: { askClew($0) }
         )
     }

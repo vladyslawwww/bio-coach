@@ -5,9 +5,8 @@ import SwiftUI
 
 struct WeightReviewSection: View {
     let report: BodyWeightReview
-    let goals: ProgressGoalStore
+    let goal: BodyGoal?
     @State var monthly = false
-    @State var weightTarget = ""
 
     var body: some View {
         Section("Weight review") {
@@ -18,28 +17,24 @@ struct WeightReviewSection: View {
             .pickerStyle(.segmented)
             periodChart
             periodRows
-            weightGoalEditor
+            if let goal {
+                LabeledContent("Goal", value: goal.summary)
+            }
             expenditureSummary
         }
     }
 
-    var parsedTarget: Double? {
-        Double(weightTarget.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(
-            of: ",",
-            with: "."
-        ))
-    }
-
-    func saveGoal(remove: Bool) {
-        let previous = goals.current
-        let next = ProgressGoals(
-            workoutDaysPerWeek: previous.workoutDaysPerWeek,
-            weightChangeKgPerWeek: remove ? nil : parsedTarget
-        )
-        Task {
-            if await goals.replace(next, ifCurrent: previous) {
-                weightTarget = ""
-            }
+    @ViewBuilder
+    private var expenditureSummary: some View {
+        if let expenditure = report.estimatedExpenditureKcal {
+            LabeledContent("Estimated expenditure", value: String(format: "%.0f kcal/day", expenditure))
+            Text("Uses 28 days of logs. Water changes and missing meals can affect the estimate.")
+                .font(.footnote)
+                .foregroundStyle(SpindlePalette.inkMuted)
+        } else {
+            Text("Expenditure appears once there are enough weigh-ins and calorie logs across 28 days.")
+                .font(.footnote)
+                .foregroundStyle(SpindlePalette.inkMuted)
         }
     }
 }

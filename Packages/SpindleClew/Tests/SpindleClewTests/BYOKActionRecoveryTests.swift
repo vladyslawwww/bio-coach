@@ -74,6 +74,20 @@ struct BYOKActionRecoveryTests {
         let retry = try #require(bodies.last.flatMap { String(bytes: $0, encoding: .utf8) })
         #expect(retry.contains("No calls ran."))
     }
+
+    @Test("A question may be 400 characters and an option 120, and longer options are left out")
+    func questionLength() async throws {
+        let prompt = String(repeating: "q", count: 400)
+        let option = String(repeating: "o", count: 120)
+        let args = #"{"question":"\#(prompt)","options":["\#(option)","\#(option)o",""]}"#
+        let ask = """
+        {"candidates":[{"content":{"parts":[{"functionCall":{"name":"ask_user","args":\(args)}}]},
+        "finishReason":"STOP"}]}
+        """
+        let reply = try await BYOKHarnessAgent(transport: ScriptedReplies([ask]))
+            .runTurn(input, executor: RecordedTools())
+        #expect(reply.question == ClewQuestion(prompt: prompt, options: [option]))
+    }
 }
 
 private actor LastCheckpoint {

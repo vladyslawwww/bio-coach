@@ -33,7 +33,7 @@ extension LabelLine {
         ) {
             return true
         }
-        let isDrops = contains("drop|kropl|крапл")
+        let isDrops = contains("drop|krop(?:l|el)|крап(?:л|ел)")
         return LabelText.matches(Self.count, in: rest).compactMap { Int($0[0]) }.contains { number in
             // "120 capsules" alone is the pack.
             number != 1 && (isIntake || number <= (isDrops ? 99 : 12))
@@ -95,9 +95,17 @@ extension LabelLine {
             )
     }
 
+    /// Whether the row is the name of one product and nothing unknown. "Quercetin" above "with Vitamin C" and
+    /// "Glucosamine & Chondroitin" are not named by the substance this app knows.
+    var isTitle: Bool {
+        mentions.count == 1 && holdsWholeDose
+            && !contains(#"^(?:[+&]|(?:with|and|plus|z|ze|i|oraz|з|із|зі|та|і)(?!\p{L}))"#)
+    }
+
     /// "2000 IU" under the name on the front of a pack. Grams there are the pack.
     var isOnlyADose: Bool {
-        LabelAmount.removingAll(from: text).allSatisfy(\.isWhitespace) && !text.isEmpty
+        LabelAmount.removingAll(from: text).allSatisfy { $0.isWhitespace || "()/".contains($0) }
+            && !text.isEmpty
             && amounts.allSatisfy { $0.unit != .grams }
     }
 }

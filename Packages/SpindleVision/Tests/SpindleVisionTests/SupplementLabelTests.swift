@@ -84,6 +84,27 @@ struct SupplementLabelTests {
         Example(["Melatonin", "1 mg", "Take 1 tablet 30 minutes before bed"], "Melatonin", "1 mg"),
         Example(["Ashwagandha", "1 tabl. zawiera 300 mg"], "Ashwagandha", "300 mg"),
         Example(["Magnez 200 mg w 2 tabletkach"], "Magnesium", "200 mg"),
+        Example(["Taurine 1.000,5 mg"], "Taurine", "1000.5 mg"),
+        Example(["Taurine 1,000,000 µg"], "Taurine", "1000000 µg"),
+        Example(["Creatine", "Serving size: 60 g"], "Creatine", "60 g"),
+        // Rounded by less than a twentieth.
+        Example(["Vitamin D3 2000 IU (52.5 µg)"], "Vitamin D3", "2000 IU"),
+        // Fillers of the tablet are not what it is taken for.
+        Example(
+            ["Biotin", "5000 mcg per tablet", "Ingredients: biotin, cellulose, magnesium stearate"],
+            "Biotin",
+            "5000 µg"
+        ),
+        Example(
+            ["Kwas foliowy", "400 µg w 1 tabletce", "Substancja: sole magnezowe kwasów tłuszczowych"],
+            "Folic acid",
+            "400 µg"
+        ),
+        Example(["Біотин", "1000 мкг в 1 таблетці", "стеарат магнію"], "Biotin", "1000 µg"),
+        Example(["Ashwagandha KSM-66 600 mg"], "Ashwagandha", "600 mg"),
+        Example(["Ashwagandha KSM-66", "300 mg per capsule"], "Ashwagandha", "300 mg"),
+        Example(["Vitamin K2 MK-7 100 mcg"], "Vitamin K2", "100 µg"),
+        Example(["Vitamin D3", "125 mcg (5,000 IU)"], "Vitamin D3", "5000 IU"),
     ]
 
     @Test("Reads the name and dose", arguments: examples)
@@ -173,6 +194,19 @@ struct SupplementLabelTests {
         ["Ashwagandha", "300 mg", "Take 2 capsules daily"],
         // Nobody sells half a gram of it.
         ["Vitamin B12", "500 mg per capsule"],
+        // Another product, which only contains or resembles the named substance.
+        ["Quercetin", "with Vitamin C", "500 mg"],
+        ["Moringa", "with Vitamin C", "500 mg"],
+        ["Glucosamine & Chondroitin", "1500 mg"],
+        ["Glucosamine & Boswellia", "1500 mg"],
+        ["Magnesium Orotate", "500 mg"],
+        ["Calcium Phosphate", "600 mg"],
+        ["Вітамін D3", "20 крапель", "Вітамін D3 400 МО/крапля"],
+        ["Witamina D3", "20 kropel", "Witamina D3 400 j.m./kropla"],
+        // Too much for one serving, and two strengths.
+        ["Creatine", "Serving size: 61 g"],
+        ["Vitamin D3 2000 IU (53 µg)"],
+        ["Taurine 1.000.50 mg"],
         // A limit.
         ["Vitamin D3", "Max dose 4000 IU"],
     ])
@@ -182,7 +216,9 @@ struct SupplementLabelTests {
         #expect(label.amount == nil)
         #expect(label.unit == nil)
     }
+}
 
+extension SupplementLabelTests {
     @Test("The dose of one unit is not the dose of several", arguments: [
         "Porcja dzienna: 2 tabl.", "По 2 табл. на день", "Take 2 tabs daily", "Take 2 (two) capsules daily",
         "Serving Size 2 Rapid Release Capsules", "Serving size: 2", "Serving size: 15 gummies", "Take 2",
@@ -230,6 +266,16 @@ struct SupplementLabelTests {
         #expect(read(["Multiwitamina", "Cynk 10 mg", "Żelazo 14 mg"])?.name == "Multivitamin")
     }
 
+    @Test("A product known only by its filler has no name", arguments: [
+        ["Elderberry", "300 mg per tablet", "Cellulose, magnesium stearate, silica"],
+        ["Spirulina", "500 mg w 1 tabletce", "sole magnezowe kwasów tłuszczowych"],
+        ["Spirulina", "500 mg per tablet", "magnesium salts of fatty acids"],
+        ["Спіруліна", "500 мг в 1 таблетці", "магнієві солі жирних кислот"],
+    ])
+    func fillerIsNoProduct(rows: [String]) {
+        #expect(read(rows) == nil)
+    }
+
     @Test("Text that names no supplement gives nothing") func textThatNamesNoSupplementGivesNothing() {
         #expect(read(["Shampoo", "250 ml", "Best before 2028"]) == nil)
         #expect(read([]) == nil)
@@ -238,6 +284,8 @@ struct SupplementLabelTests {
     @Test("Uncertain text is ignored") func uncertainTextIsIgnored() {
         let scan = LabelScan(rows: [.init(text: "Creatine 5 g", confidence: 0.1)])
         #expect(SupplementLabel(scan) == nil)
+        let certain = LabelScan(rows: [.init(text: "Creatine 5 g", confidence: 0.3)])
+        #expect(SupplementLabel(certain)?.amount == "5")
     }
 
     @Test("An ingredient never gets the amount of another", arguments: [

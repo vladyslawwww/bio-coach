@@ -3,7 +3,8 @@
 enum LabelVocabulary {
     /// One thing to swallow or measure.
     static let units = swallowed
-        + "|drop|kropl|крапл|scoop|miark|мірн|sachet|saszet|саше|стік|stick|ampul|ампул|spray|спре"
+        + "|drop|krop(?:l|el)|крап(?:л|ел)|scoop|miark|мірн"
+        + "|sachet|saszet|саше|стік|stick|ampul|ампул|spray|спре"
 
     /// Units that weigh more than what they hold.
     static let swallowed = [
@@ -33,6 +34,21 @@ enum LabelVocabulary {
 
     static let salts = #"(?<!\p{L})\p{L}*(?:"# + saltNames + ")"
 
+    /// Tablet fillers that name a mineral nobody takes them for: "magnesium stearate", "sole magnezowe kwasów
+    /// tłuszczowych".
+    static let fillers = [
+        #"(?:(?:magnes|magnez|calci|wapn|магні|кальці)\p{L}* )?(?:\#(fillerNames))\p{L}*"#
+            + #"(?: (?:magnes|magnez|calci|wapn|магні|кальці)\p{L}*)?"#,
+        #"(?:magnesium |calcium )?salts of (?:\p{L}+ )?fatty acids"#,
+        #"(?:sole|soli) (?:magnez|wapn)\p{L}* kwasow tluszczowych"#,
+        #"(?:магніє|кальціє)?в?\p{L}* ?солі (?:(?:магні|кальці)\p{L}* )?жирних кислот"#,
+    ].joined(separator: "|")
+
+    private static let fillerNames = "stearat|stearyn|стеарат|silicat|krzemian|силікат|стеаринов"
+
+    /// Names of a form of one substance that carry a number: "KSM-66", "MK-7".
+    static let forms = #"(?<!\p{L})(?:ksm ?-? ?66|mk ?-? ?[47]|sensoril|creapure)(?![\p{L}\d])"#
+
     /// Whether every word is a known one. `text` no longer holds the substances and amounts.
     static func knowsAllWords(in text: String) -> Bool {
         !LabelText.contains(#"(?<!\p{L})(?!(?:\#(words))(?!\p{L}))\p{L}+"#, in: text)
@@ -42,6 +58,7 @@ enum LabelVocabulary {
         "citrat|cytrynian|цитрат|oxide|tlen|оксид|glycinat|glicynian|гліцинат|chlor|хлорид",
         "malat|jablczan|малат|taurat|taurynian|таурат|sul[fp]h?at|siarczan|сульфат",
         "carbonat|weglan|карбонат|gluconat|glukonian|глюконат|picolinat|pikolinian|піколінат",
+        "orotat|оротат|phosphat|fosforan|фосфат|aspart|asparag|аспарт|ascorbat|askorbinian|аскорбат",
         "threonat|treonian|треонат|lactat|mleczan|лактат|fumarat|fumaran|фумарат|iodide|jodek|иодид",
     ].joined(separator: "|")
 

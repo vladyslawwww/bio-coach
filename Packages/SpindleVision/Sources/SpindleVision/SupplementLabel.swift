@@ -63,11 +63,12 @@ public struct SupplementLabel: Equatable, Sendable {
         if !beside.isEmpty {
             return agreed(beside, for: substance)
         }
-        // One named substance: an amount per serving or capsule is its dose, unless the product is a salt.
+        // One named product: an amount per serving or capsule is its dose, unless the product is a salt.
         guard
             // The serving of a table with two columns weighs more than the substance in it.
             !hasPer100Column,
             Set(rows.flatMap(\.mentions).map(\.substance.name)).count == 1,
+            rows.first(where: { !$0.mentions.isEmpty })?.isTitle == true,
             !(substance.isMineral && rows.contains(where: \.namesSalt))
         else { return nil }
         // Of a product in capsules, "Porcja 4,8 g" is what the capsules weigh.
@@ -109,7 +110,7 @@ public struct SupplementLabel: Equatable, Sendable {
 
     /// 500 mg of a vitamin sold in micrograms is another number on the label.
     private static func isPlausible(_ amount: LabelAmount, for substance: SupplementSubstance) -> Bool {
-        let isTiny = ["Vitamin B12", "Vitamin D", "Vitamin K", "Iodine", "Selenium"]
+        let isTiny = ["Vitamin B12", "Vitamin D", "Vitamin K", "Iodine", "Selenium", "Chromium"]
             .contains(where: substance.name.hasPrefix)
         return !isTiny || (amount.micrograms ?? 0) <= 10000
     }

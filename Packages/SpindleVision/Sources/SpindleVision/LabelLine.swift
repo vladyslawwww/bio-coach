@@ -7,7 +7,7 @@ struct LabelLine {
     let mentions: [SupplementSubstance.Mention]
     /// The row without "(as magnesium citrate)", which names the source and not another ingredient.
     let statement: String
-    private let holdsWholeDose: Bool
+    let holdsWholeDose: Bool
 
     init(_ row: LabelScan.Row) {
         text = LabelText.folded(row.text)
@@ -19,7 +19,10 @@ struct LabelLine {
 
     /// "Magnesium citrate 1200 mg, including magnesium 200 mg" states the 200 mg.
     private static func statement(in text: String) -> String {
-        var statement = text.replacingOccurrences(
+        var statement = [LabelVocabulary.fillers, LabelVocabulary.forms].reduce(text) { text, pattern in
+            text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        }
+        statement = statement.replacingOccurrences(
             of: #"\([^()]*(?:"# + LabelVocabulary.sources + #")[^()]*(?:\)|$)"#,
             with: " ",
             options: .regularExpression

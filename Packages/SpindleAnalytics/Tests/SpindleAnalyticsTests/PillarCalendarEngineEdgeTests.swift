@@ -49,60 +49,8 @@ struct PillarCalendarEngineEdgeTests {
             calendar: cal
         )
         let day = PillarCalendarEngine.range(from: morning, to: morning, input: input)[0]
-        #expect(day.detail(for: .physique)?.status == .met)
-        #expect(day.detail(for: .physique)?.progress.isFinite == true)
+        #expect(day.detail(for: .food)?.progress.isFinite == true)
         #expect(day.detail(for: .strength)?.status == .open)
-    }
-
-    @Test("Half of daily step goal satisfies the steps consistency habit at the exact boundary")
-    func halfDailyStepGoalBoundary() throws {
-        let cal = Self.utcCalendar()
-        let dayDate = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 12, hour: 12)))
-        let halfStepSnap = DailyHealthSnapshot(
-            id: DailyHealthSnapshot.dayIdentifier(for: dayDate, calendar: cal),
-            day: dayDate,
-            steps: 4000,
-            activeEnergyKcal: 200
-        )
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [halfStepSnap],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: dayDate,
-            calendar: cal
-        )
-        let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
-        #expect(day.detail(for: .longevity)?.status == .partial)
-        #expect(day.detail(for: .longevity)?.progress == 0.5)
-        #expect(day.detail(for: .consistency)?.status == .partial)
-        #expect(day.detail(for: .consistency)?.actualSummary == "1 habit logged")
-    }
-
-    @Test(
-        "Full sleep meets longevity from exactly three quarters of the step goal",
-        arguments: [(6000, PillarGoalStatus.met), (5999, .partial)]
-    )
-    func sleepWithThreeQuarterSteps(steps: Int, expected: PillarGoalStatus) throws {
-        let cal = Self.utcCalendar()
-        let dayDate = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 12, hour: 12)))
-        let snap = DailyHealthSnapshot(
-            id: DailyHealthSnapshot.dayIdentifier(for: dayDate, calendar: cal),
-            day: dayDate,
-            steps: steps,
-            activeEnergyKcal: 200,
-            sleep: SleepRecord(durationHours: 9, bedtimeHour24: 22.5)
-        )
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [snap],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: dayDate,
-            calendar: cal
-        )
-        let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
-        #expect(day.detail(for: .longevity)?.status == expected)
     }
 
     @Test("Training 3D bars normalize heights by dividing by the maximum working set count")
@@ -193,7 +141,7 @@ struct PillarCalendarEngineEdgeTests {
         #expect(day.detail(for: .strength)?.actualSummary.hasPrefix("Rest day") == (goal == 3))
     }
 
-    @Test("Exact half protein target earns partial physique status")
+    @Test("Exact half protein target earns partial food status")
     func halfProteinTargetBoundaryEarnsPartial() throws {
         let cal = Self.utcCalendar()
         let dayDate = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 14, hour: 12)))
@@ -220,7 +168,7 @@ struct PillarCalendarEngineEdgeTests {
             calendar: cal
         )
         let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
-        #expect(day.detail(for: .physique)?.status == .partial)
+        #expect(day.detail(for: .food)?.status == .partial)
     }
 
     @Test("An unfinished strength day reports the share of required sets logged")
@@ -248,5 +196,6 @@ struct PillarCalendarEngineEdgeTests {
         let detail = days[0].detail(for: .strength)
         #expect(detail?.status == .open)
         #expect(detail?.progress == 0.25)
+        #expect(detail?.actualSummary == "1 of 4 sets")
     }
 }

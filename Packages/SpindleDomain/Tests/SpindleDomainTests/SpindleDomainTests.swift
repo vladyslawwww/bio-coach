@@ -111,20 +111,6 @@ struct SpindleDomainTests {
         #expect(activeMonth.costPerVisit == 12.5)
     }
 
-    @Test("AC-DOM-4: CoachPillarScores clamps out-of-range values to 0...100")
-    func pillarScoreClamping() {
-        let scores = CoachPillarScores(
-            physique: 120,
-            longevity: -5,
-            strength: 80,
-            consistency: 75,
-            readiness: 60
-        )
-        #expect(scores.physique == 100)
-        #expect(scores.longevity == 0)
-        #expect((0 ... 100).contains(scores.overall))
-    }
-
     @Test("AC-DOM-5: HeartMetrics validates non-negative values and falls back to sleep heart metrics")
     func heartMetricsValidationAndCompatibility() {
         let heart = HeartMetrics(restingHeartRateBpm: 54.0, hrvMilliseconds: 68.0)

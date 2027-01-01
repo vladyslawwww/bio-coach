@@ -96,7 +96,7 @@ extension AppRootView {
         ```openui
         root = Stack([numbers, trend, next])
         numbers = Stats([Stat("Weight", "82.4 kg", "1.7 kg less"), Stat("Bench 1RM", "104 kg", "No change")])
-        trend = TrendChart("Weight", "kg", [\(dates.joined(separator: ", "))], \(weights), "physique")
+        trend = TrendChart("Weight", "kg", [\(dates.joined(separator: ", "))], \(weights), "food")
         next = Replies(["Plan next week", "Show my weekly sets"])
         ```
         """

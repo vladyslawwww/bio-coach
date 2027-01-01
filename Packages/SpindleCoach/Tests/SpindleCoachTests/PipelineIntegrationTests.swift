@@ -20,7 +20,7 @@ private func makeOverlappingDaySnapshots(baseDate: Date) throws -> [DailyHealthS
     let workout = WorkoutSession(id: sharedWorkoutId, startedAt: baseDate, durationMinutes: 40, sets: [set])
 
     let watch = DailyHealthSnapshot(
-        id: "2026-11-10",
+        id: "2025-10-09",
         day: baseDate,
         steps: 9400,
         activeEnergyKcal: 610,
@@ -29,7 +29,7 @@ private func makeOverlappingDaySnapshots(baseDate: Date) throws -> [DailyHealthS
         workouts: [workout]
     )
     let fitatu = DailyHealthSnapshot(
-        id: "2026-11-10",
+        id: "2025-10-09",
         day: baseDate,
         steps: 3000,
         activeEnergyKcal: 200,
@@ -65,9 +65,17 @@ struct PipelineIntegrationTests {
         #expect(stored.first?.workouts.count == 1)
         #expect(stored.first?.nutrition?.proteinGrams == 170)
 
-        let scores = PillarScoringEngine(dailyStepGoal: 8000, targetWorkoutsPerWeek: 1)
-            .score(window: stored)
-        #expect(scores.overall >= 90)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let days = PillarCalendarEngine.range(from: baseDate, to: baseDate, input: .init(
+            workouts: [],
+            healthSnapshots: stored,
+            wellnessSnapshot: WellnessRoutineSnapshot(),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: baseDate,
+            calendar: calendar
+        ))
+        #expect(PillarCalendarEngine.averages(of: days) == [.food: 1, .movement: 1, .mind: 1, .sleep: 1])
     }
 
     #if canImport(SwiftData)

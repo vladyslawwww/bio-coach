@@ -1,10 +1,10 @@
-/// Canonical identifier for the five Spindle motivating health pillars.
+/// The five things Spindle helps with. Everything that is tracked counts in exactly one of them.
 public enum PillarKind: String, CaseIterable, Codable, Identifiable, Sendable {
-    case physique
-    case longevity
+    case food
+    case movement
     case strength
-    case consistency
-    case readiness
+    case mind
+    case sleep
 
     public var id: String {
         rawValue
@@ -12,16 +12,12 @@ public enum PillarKind: String, CaseIterable, Codable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .physique: "Physique"
-        case .longevity: "Longevity"
+        case .food: "Food"
+        case .movement: "Movement"
         case .strength: "Strength"
-        case .consistency: "Consistency"
-        case .readiness: "Readiness"
+        case .mind: "Mind"
+        case .sleep: "Sleep"
         }
-    }
-
-    public var fullTitle: String {
-        self == .readiness ? "Readiness & Mind" : title
     }
 }
 
@@ -35,12 +31,12 @@ public struct PillarGoalThresholds: Codable, Equatable, Sendable {
     public let minimumStrengthWorkingSets: Int
 
     public static let standard = Self(
-        uncheckedDailyStepGoal: 8000,
+        uncheckedDailyStepGoal: 7000,
         sleepHoursGoal: 7.0,
         proteinTargetRatio: 0.85,
         hydrationTargetRatio: 0.85,
         weeklyWorkoutTarget: 4,
-        minimumStrengthWorkingSets: 1
+        minimumStrengthWorkingSets: 3
     )
 
     private enum CodingKeys: String, CodingKey {
@@ -65,12 +61,12 @@ public struct PillarGoalThresholds: Codable, Equatable, Sendable {
     }
 
     public init(
-        dailyStepGoal: Int = 8000,
+        dailyStepGoal: Int = 7000,
         sleepHoursGoal: Double = 7.0,
         proteinTargetRatio: Double = 0.85,
         hydrationTargetRatio: Double = 0.85,
         weeklyWorkoutTarget: Int = 4,
-        minimumStrengthWorkingSets: Int = 1
+        minimumStrengthWorkingSets: Int = 3
     ) throws {
         try Self.validateRange("dailyStepGoal", dailyStepGoal, min: 1000, max: 50000)
         try Self.validateDouble("sleepHoursGoal", sleepHoursGoal, min: 4.0, max: 12.0, scale: 10)

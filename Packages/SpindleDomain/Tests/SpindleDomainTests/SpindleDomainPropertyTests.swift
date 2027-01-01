@@ -3,14 +3,6 @@ import SpindleDomain
 import SpindleTestSupport
 import Testing
 
-private struct RawScoresSample: Sendable {
-    let physique: Int
-    let longevity: Int
-    let strength: Int
-    let consistency: Int
-    let readiness: Int
-}
-
 private struct StimulusPairSample: Sendable {
     let loadKg: Double
     let reps: Int
@@ -39,40 +31,6 @@ private struct StimulusPairSample: Sendable {
 
 @Suite("SpindleDomain Property Invariants")
 struct SpindleDomainPropertyTests {
-    @Test("AC-DOMAIN-1: CoachPillarScores always clamps every pillar and overall to 0...100")
-    func pillarScoresBoundsInvariant() throws {
-        try checkProperty(
-            "CoachPillarScores bounds",
-            trials: 150,
-            seed: 42,
-            generate: { rng in
-                RawScoresSample(
-                    physique: rng.nextInt(in: -500 ... 500),
-                    longevity: rng.nextInt(in: -500 ... 500),
-                    strength: rng.nextInt(in: -500 ... 500),
-                    consistency: rng.nextInt(in: -500 ... 500),
-                    readiness: rng.nextInt(in: -500 ... 500)
-                )
-            },
-            predicate: { raw in
-                let scores = CoachPillarScores(
-                    physique: raw.physique,
-                    longevity: raw.longevity,
-                    strength: raw.strength,
-                    consistency: raw.consistency,
-                    readiness: raw.readiness
-                )
-                let range = 0 ... 100
-                return range.contains(scores.physique)
-                    && range.contains(scores.longevity)
-                    && range.contains(scores.strength)
-                    && range.contains(scores.consistency)
-                    && range.contains(scores.readiness)
-                    && range.contains(scores.overall)
-            }
-        )
-    }
-
     @Test("AC-DOMAIN-2: ExerciseSetLog stimulusQuality is bounded in 0...1 and monotonic in MMC and tension")
     func stimulusQualityMonotonicityInvariant() throws {
         try checkProperty(

@@ -12,7 +12,7 @@ struct RoutineScheduleSheet: View {
     @State private var eveningHour: Int = 18
     @State private var measurementCadenceDays: Int = 14
     @State private var preferredMVSMinutes: Int = 30
-    @State private var dailyStepGoal: Int = 8000
+    @State private var dailyStepGoal: Int = 7000
     @State private var sleepHoursTenths: Int = 70
     @State private var weeklyWorkoutTarget: Int = 4
     @State private var itemEnabled: [String: Bool] = [:]
@@ -112,7 +112,7 @@ struct RoutineScheduleSheet: View {
     }
 
     private var pillarGoalsSection: some View {
-        Section("Pillar calendar targets") {
+        Section("Goals") {
             Stepper("Daily steps: \(dailyStepGoal)", value: $dailyStepGoal, in: 2000 ... 25000, step: 500)
             Stepper(
                 String(format: "Sleep goal: %.1f h", Double(sleepHoursTenths) / 10.0),

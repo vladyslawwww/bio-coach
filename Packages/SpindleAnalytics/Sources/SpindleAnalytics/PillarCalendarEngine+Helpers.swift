@@ -65,13 +65,8 @@ extension PillarCalendarEngine {
     ) -> [PillarKind: PillarGoalStatus] {
         let dayID = DailyHealthSnapshot.dayIdentifier(for: day, calendar: index.calendar)
         guard dayID <= todayID else { return [:] }
-        let habits = habitMap(for: dayID, index: index, thresholds: thresholds)
-        return [
-            .physique: evaluatePhysique(dayID: dayID, index: index, thresholds: thresholds).status,
-            .longevity: evaluateLongevity(dayID: dayID, index: index, thresholds: thresholds).status,
-            .strength: evaluateStrength(day: day, dayID: dayID, index: index, thresholds: thresholds).status,
-            .consistency: evaluateConsistency(habits: habits).status,
-            .readiness: evaluateReadiness(dayID: dayID, index: index).status,
-        ]
+        return Dictionary(uniqueKeysWithValues: PillarKind.allCases.map {
+            ($0, evaluate($0, day: day, dayID: dayID, index: index, thresholds: thresholds).status)
+        })
     }
 }

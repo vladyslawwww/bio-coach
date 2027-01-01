@@ -6,7 +6,7 @@ import SpindleDomain
 extension SpindleAppToolExecutor {
     func readOverview() async -> BYOKToolExecutionOutcome {
         let now = health.now()
-        let scores = PillarScoringEngine().score(window: health.snapshots)
+        let pillars = pillarAverages(at: now)
         async let plans = loadPlansSafe()
         async let memories = loadMemoriesSafe()
         let todaySnap = health.todaySnapshot
@@ -14,14 +14,8 @@ extension SpindleAppToolExecutor {
             "today": .string(DailyHealthSnapshot.dayIdentifier(for: now, calendar: health.calendar)),
             "timezone": .string(health.calendar.timeZone.identifier),
             "locale": .string(Locale.current.identifier),
-            "overall_score": .number(Double(scores.overall)),
-            "pillar_scores": .object([
-                "physique": .number(Double(scores.physique)),
-                "longevity": .number(Double(scores.longevity)),
-                "strength": .number(Double(scores.strength)),
-                "consistency": .number(Double(scores.consistency)),
-                "readiness": .number(Double(scores.readiness)),
-            ]),
+            // Percent of each goal over the last seven days. A pillar with no data is left out.
+            "pillar_percent_last_7_days": .object(pillars),
             "workout_sessions_total": .number(Double(trainingStore.state.history.count)),
             "routines": .array(fitNotes.routines.map { .string($0.name) }),
             "today_steps": todaySnap?.measuredSteps.map { .number(Double($0)) } ?? .null,
@@ -100,5 +94,18 @@ extension SpindleAppToolExecutor {
             "is_warmup": .bool(set.isWarmup),
             "note": set.note.map { .string($0) } ?? .null,
         ])
+    }
+
+    private func pillarAverages(at now: Date) -> [String: BYOKJSONValue] {
+        let start = health.calendar.date(byAdding: .day, value: -6, to: now) ?? now
+        let days = PillarCalendarEngine.range(
+            from: start,
+            to: now,
+            input: routineInput(at: now),
+            thresholds: dailyRoutine.archive.config.pillarThresholds
+        )
+        return Dictionary(uniqueKeysWithValues: PillarCalendarEngine.averages(of: days).map {
+            ($0.key.rawValue, .number(($0.value * 100).rounded()))
+        })
     }
 }

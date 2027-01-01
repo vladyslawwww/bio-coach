@@ -88,7 +88,7 @@ struct ClewFoodTests {
         Mistake("nutrients", nutrient("vitaminC", 200_000), "vitaminC"),
         Mistake("nutrients", .array([.object(["name": .string("iron")])]), "iron"),
         Mistake("nutrients", nutrient("vitaminC", 60000), "vitaminC"),
-        Mistake("nutrients", nutrient("iron", 5000), "iron"),
+        Mistake("nutrients", nutrient("iron", 8000), "iron"),
         Mistake("alcohol_g", .number(95), "100 g"), Mistake("alcohol_g", .string("inf"), "alcohol_g"),
         Mistake("alcohol_g", .number(-1), "alcohol_g"), Mistake("unit", .number(1), "unit"),
         Mistake("name", .string(String(repeating: "a", count: 121)), "120"),
@@ -116,6 +116,19 @@ struct ClewFoodTests {
         try pack(85, protein: 0, carbs: 3, fat: 0, alcohol: 10.4)
         #expect(throws: ClewFood.Problem.self) { try pack(251, protein: 11, carbs: 4, fat: 0) }
         #expect(throws: ClewFood.Problem.self) { try pack(0, protein: 0, carbs: 0, fat: 50) }
+    }
+
+    @Test("Real packs and foods with extreme numbers are accepted", arguments: [
+        ["source": .string("pack"), "nutrients": nutrient("iodine", 250_000)],
+        ["nutrients": nutrient("iodine", 250_000)],
+        ["source": .string("pack"), "unit": .string("ml"), "nutrients": nutrient("vitaminB12", 877)],
+        [
+            "unit": .string("ml"), "energy_kcal": .number(433), "protein_g": .number(0),
+            "carbs_g": .number(117), "fat_g": .number(0), "nutrients": .null,
+        ],
+    ] as [[String: BYOKJSONValue]])
+    func extremes(fields: [String: BYOKJSONValue]) throws {
+        #expect(try log(pizza(fields)).count == 1)
     }
 
     @Test("A barcode needs 8 to 14 digits", arguments: ["1234567", "123456789012345", "59012341234AB"])

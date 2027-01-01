@@ -10,15 +10,20 @@ struct ClewFoodLimits {
     private static let mostServingEnergy = 5000.0
     private static let heaviestServing = 2000.0
 
-    /// The strongest foods, such as cod liver oil and acerola, stay far below this many days' worth in 100 g.
-    private static let mostDaysOfNutrient = 300.0
+    /// 100 ml of honey weighs 142 g.
+    private static let mostMacrosIn100ml = 150.0
+    /// Days' worth of a vitamin or mineral in 100 g that an estimate may claim. Cod liver oil and acerola
+    /// stay below it.
+    private static let mostDaysOfNutrient = 500.0
+    /// Kelp holds this much iodine, and packs of concentrates print real numbers above any estimate.
+    private static let mostDaysOnPack = 2000.0
 
     let facts: FoodFacts
     let unit: FoodUnit
     let alcoholGrams: Double
 
     func doubt(isEstimate: Bool) -> String? {
-        wholeDoubt ?? nutrientDoubt ?? (isEstimate ? estimateDoubt : packDoubt)
+        wholeDoubt ?? nutrientDoubt(isEstimate: isEstimate) ?? (isEstimate ? estimateDoubt : packDoubt)
     }
 
     private var wholeDoubt: String? {
@@ -27,16 +32,18 @@ struct ClewFoodLimits {
             let isPossible = facts.energyKcal <= Self.mostServingEnergy && contents <= Self.heaviestServing
             return isPossible ? nil : "has more than one serving can hold. Give numbers for one serving."
         }
-        let isPossible = facts.energyKcal <= Self.mostEnergy && contents <= Self.mostMacros
+        let most = unit == .milliliters ? Self.mostMacrosIn100ml : Self.mostMacros
+        let isPossible = facts.energyKcal <= Self.mostEnergy && contents <= most
         return isPossible ? nil
             : "has more than 100 \(unit.clewName) of food can hold. Give numbers for 100."
     }
 
     /// A part cannot weigh more than the whole, except by rounding.
-    private var nutrientDoubt: String? {
+    private func nutrientDoubt(isEstimate: Bool) -> String? {
         facts.nutrients.first { nutrient, amount in
-            amount / nutrient.unit.perGram > most(of: nutrient) * 1.05 + 0.5
-                || amount > (nutrient.dailyReference ?? .infinity) * Self.mostDaysOfNutrient
+            let days = isEstimate && nutrient != .iodine ? Self.mostDaysOfNutrient : Self.mostDaysOnPack
+            return amount / nutrient.unit.perGram > most(of: nutrient) * 1.05 + 0.5
+                || amount > (nutrient.dailyReference ?? .infinity) * days
         }.map { nutrient, _ in
             "has more \(nutrient.rawValue) than it can hold. It is in \(nutrient.unit.rawValue)."
         }

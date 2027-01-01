@@ -19,12 +19,12 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let health: HealthStore
     let wellness: WellnessRoutineStore
     let measurements: MeasurementCheckInStore
-    let goals: ProgressGoalStore
+    let goals: GoalStore
     let dailyRoutine: DailyRoutineStore
     let planRepository: ActivityPlanRepository
     let mesocycleRepository: any MesocycleRepositoryProtocol
     let clewHealthRecords: ClewHealthRecordRepository
-    let conditioningRepository: ConditioningSessionRepository
+    let cardio: CardioStore
     let memoryRepository: any ClewMemoryRepositoryProtocol
     let styleRepository: any TrainingStyleRepositoryProtocol
     let calendarSource: any CalendarDataSourceProtocol & CalendarEventWriterProtocol
@@ -58,12 +58,12 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         health: HealthStore,
         wellness: WellnessRoutineStore,
         measurements: MeasurementCheckInStore,
-        goals: ProgressGoalStore = ProgressGoalStore(),
-        dailyRoutine: DailyRoutineStore = DailyRoutineStore(repository: DailyRoutineRepository()),
+        goals: GoalStore,
+        dailyRoutine: DailyRoutineStore,
         planRepository: ActivityPlanRepository,
         memoryRepository: any ClewMemoryRepositoryProtocol,
         clewHealthRecords: ClewHealthRecordRepository = .local,
-        conditioningRepository: ConditioningSessionRepository = .local,
+        cardio: CardioStore,
         mesocycleRepository: any MesocycleRepositoryProtocol = FileMesocycleRepository(
             file: URL.applicationSupportDirectory.appending(path: "Spindle/active-mesocycle.json")
         ),
@@ -88,7 +88,7 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         self.planRepository = planRepository
         self.memoryRepository = memoryRepository
         self.clewHealthRecords = clewHealthRecords
-        self.conditioningRepository = conditioningRepository
+        self.cardio = cardio
         self.mesocycleRepository = mesocycleRepository
         self.styleRepository = styleRepository
         self.calendarSource = calendarSource

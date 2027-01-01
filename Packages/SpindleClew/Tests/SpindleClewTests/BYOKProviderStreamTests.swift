@@ -46,6 +46,23 @@ struct BYOKProviderStreamTests {
         #expect(await executor.executed.isEmpty)
     }
 
+    @Test("Calls run in the order the provider numbered them")
+    func keepsCallOrder() async throws {
+        let calls = (0 ..< 6).map { index in
+            #"{"id":"tool-\#(index)","index":\#(index),"function":{"name":"save","#
+                + #""arguments":"{\"value\":\"\#(index)\"}"}}"#
+        }
+        let round = [
+            #"{"choices":[{"delta":{"tool_calls":[\#(calls.reversed().joined(separator: ","))]}}]}"#,
+            #"{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#,
+            "[DONE]",
+        ]
+        let executor = FixtureTool()
+        _ = try await BYOKHarnessAgent(transport: FixtureStream(rounds: [round, Self.openAI.answer]))
+            .runTurn(input(for: .openAI), executor: executor)
+        #expect(await executor.executed == ["0", "1", "2", "3", "4", "5"])
+    }
+
     private func input(for platform: BYOKPlatform) -> BYOKHarnessTurnInput {
         BYOKHarnessTurnInput(
             config: BYOKHarnessConfig(platform: platform, apiKey: "test"),
@@ -102,9 +119,9 @@ struct BYOKProviderStreamTests {
             #"{"type":"message_delta","delta":{"stop_reason":"tool_use"}}"#,
             #"{"type":"message_stop"}"#,
         ], [
-            #"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
-            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"All "}}"#,
-            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"set."}}"#,
+            #"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":"All "}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"se"}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"t."}}"#,
             #"{"type":"content_block_stop","index":0}"#,
             #"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#,
             #"{"type":"message_stop"}"#,

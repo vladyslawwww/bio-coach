@@ -3,7 +3,7 @@ import Testing
 
 @Suite("Supplement labels")
 struct SupplementLabelTests {
-    private func label(_ rows: [String], tall: Int? = 0) -> SupplementLabel? {
+    private func read(_ rows: [String], tall: Int? = 0) -> SupplementLabel? {
         SupplementLabel(LabelScan(rows: rows.enumerated().map {
             LabelScan.Row(text: $0.element, height: $0.offset == tall ? 3 : 1)
         }))
@@ -57,7 +57,7 @@ struct SupplementLabelTests {
 
     @Test("Reads the name and dose", arguments: examples)
     func readsTheNameAndDose(example: Example) throws {
-        let label = try #require(label(example.rows))
+        let label = try #require(read(example.rows))
         #expect(label.name == example.name)
         #expect(label.amount.map { "\($0) \(label.unit ?? "")" } == example.dose)
     }
@@ -85,20 +85,20 @@ struct SupplementLabelTests {
         ["Creatine", "Serving size 1,000 g"],
     ])
     func leavesAnUnclearDoseEmpty(rows: [String]) throws {
-        let label = try #require(label(rows))
+        let label = try #require(read(rows))
         #expect(label.name != nil)
         #expect(label.amount == nil)
         #expect(label.unit == nil)
     }
 
     @Test("A table of many substances has no single name") func aTableOfManySubstancesHasNoSingleName() {
-        #expect(label(["Zinc 10 mg", "Iron 14 mg", "Copper 1 mg", "Selenium 55 µg"], tall: nil) == nil)
-        #expect(label(["Multiwitamina", "Cynk 10 mg", "Żelazo 14 mg"])?.name == "Multivitamin")
+        #expect(read(["Zinc 10 mg", "Iron 14 mg", "Copper 1 mg", "Selenium 55 µg"], tall: nil) == nil)
+        #expect(read(["Multiwitamina", "Cynk 10 mg", "Żelazo 14 mg"])?.name == "Multivitamin")
     }
 
     @Test("Text that names no supplement gives nothing") func textThatNamesNoSupplementGivesNothing() {
-        #expect(label(["Shampoo", "250 ml", "Best before 2028"]) == nil)
-        #expect(label([]) == nil)
+        #expect(read(["Shampoo", "250 ml", "Best before 2028"]) == nil)
+        #expect(read([]) == nil)
     }
 
     @Test("Uncertain text is ignored") func uncertainTextIsIgnored() {
@@ -107,7 +107,7 @@ struct SupplementLabelTests {
     }
 
     @Test("Lists ingredients and the brand") func listsIngredientsAndTheBrand() throws {
-        let label = try #require(label(
+        let label = try #require(read(
             ["OSTROVIT", "Magnez + B6", "Magnez 100 mg", "Witamina B6 1,4 mg"],
             tall: 1
         ))

@@ -4,7 +4,7 @@ import SwiftUI
 
 struct AnatomyCard: View {
     let input: HistoricalAnalytics3DEngine.Input
-    let goals: ProgressGoals
+    let goal: BodyGoal?
     let range: AnalyticsTimeRange
     @Binding var selection: MuscleGroup?
     @Environment(\.colorScheme) private var colorScheme
@@ -19,7 +19,7 @@ struct AnatomyCard: View {
     var body: some View {
         let snapshot = AnatomySnapshot(
             measurements: input.measurements,
-            goals: goals,
+            goal: goal,
             through: input.referenceDate
         )
         SpindleSurfaceCard {

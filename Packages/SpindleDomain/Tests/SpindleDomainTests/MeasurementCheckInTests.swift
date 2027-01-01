@@ -47,6 +47,25 @@ struct MeasurementCheckInTests {
         #expect(initial.selectedTrend(for: .weight).map(\.id) == [manual.id])
     }
 
+    @Test("Without a manual weigh-in, a check-in uses the latest imported one")
+    func latestImportedWeight() throws {
+        let checkInID = UUID()
+        let readings = try [(70.0, 10.0), (71, 30), (72, 20)].map { value, second in
+            try BodyMeasurementReading(
+                checkInID: checkInID,
+                kind: .weight,
+                value: value,
+                recordedAt: Date(timeIntervalSince1970: second),
+                source: .appleHealth
+            )
+        }
+        let checkIn = MeasurementCheckIn(
+            id: checkInID, scheduledAt: Date(timeIntervalSince1970: 0), readings: readings
+        )
+        let snapshot = MeasurementCheckInSnapshot(checkIns: [checkIn])
+        #expect(snapshot.selectedTrend(for: .weight).map(\.value) == [71])
+    }
+
     @Test("Preserves a tape method only on body fat readings")
     func tapeMethodAppliesOnlyToBodyFat() throws {
         let date = Date(timeIntervalSince1970: 1_760_000_000)

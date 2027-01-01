@@ -12,7 +12,7 @@ struct AppRootView: View {
     @State var writeback = AppleHealthWriteback()
     @State var conditioningRevision = 0
     @State private var clewHealthRecords: ClewHealthRecordRepository
-    @State private var conditioningRepository: ConditioningSessionRepository
+    @State var cardio: CardioStore
     @AppStorage(SensorySafePreference.storageKey) var sensorySafeMode = false
     @AppStorage(SpindleAppearance.storageKey) var appearance = SpindleAppearance.indigo
     @State var path: [SpindleRoute]
@@ -22,7 +22,7 @@ struct AppRootView: View {
     /// Where a widget or reminder asked to go while something was still being entered.
     @State var waitingLink: SpindleLink?
     @State var chatDrafts = ClewChatDrafts()
-    @State var goals: ProgressGoalStore
+    @State var goals: GoalStore
     @State var health: HealthStore
     @State var wellness: WellnessRoutineStore
     @State var dailyRoutine: DailyRoutineStore
@@ -60,21 +60,25 @@ struct AppRootView: View {
         self.scenario = scenario
         _clewHealthRecords =
             State(initialValue: scenario == nil ? .local : ClewHealthRecordRepository(file: nil))
-        _conditioningRepository =
-            State(initialValue: scenario == nil ? .local : ConditioningSessionRepository(file: nil))
+        _cardio = State(initialValue: CardioStore(
+            repository: scenario == nil ? .local : ConditioningSessionRepository(file: nil)
+        ))
         _path = State(initialValue: scenario?.initialPath ?? [])
         _sheet = State(initialValue: scenario?.initialSheet)
         _health = State(initialValue: health)
-        _goals =
-            State(initialValue: ProgressGoalStore(repository: scenario == nil ? .local :
-                    ProgressGoalRepository()))
         _measurements = State(initialValue: measurements)
         _wellness = State(initialValue: scenario == nil
             ? WellnessRoutineStore()
             : WellnessRoutineStore(repository: WellnessRoutineRepository(file: nil)))
-        _dailyRoutine = State(initialValue: scenario == nil
+        let routine = scenario == nil
             ? DailyRoutineStore()
-            : DailyRoutineStore(repository: DailyRoutineRepository(file: nil)))
+            : DailyRoutineStore(repository: DailyRoutineRepository(file: nil))
+        _dailyRoutine = State(initialValue: routine)
+        _goals = State(initialValue: GoalStore(
+            repository: scenario == nil ? .local : BodyGoalRepository(),
+            routine: routine,
+            health: health
+        ))
         let resolvedTraining = TrainingSessionStore(scenario: scenario)
         _trainingStore = StateObject(wrappedValue: resolvedTraining)
         _fitNotes = StateObject(wrappedValue: FitNotesWorkoutStore(now: health.now))
@@ -106,7 +110,7 @@ struct AppRootView: View {
                 ? FileClewMemoryRepository.local
                 : InMemoryClewMemoryRepository(),
             clewHealthRecords: clewHealthRecords,
-            conditioningRepository: conditioningRepository,
+            cardio: cardio,
             styleRepository: styleRepository,
             calendarSource: calendarSource,
             planWriteQueue: planWriteQueue,
@@ -125,6 +129,7 @@ struct AppRootView: View {
                 wellness: wellness,
                 goals: goals,
                 routine: dailyRoutine,
+                input: { analyticsInput },
                 clew: clewStore,
                 voice: voice,
                 shouldStartAutomatically: scenario == nil,

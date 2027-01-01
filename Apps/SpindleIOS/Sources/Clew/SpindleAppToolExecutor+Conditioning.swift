@@ -76,7 +76,7 @@ extension SpindleAppToolExecutor {
                 perceivedExertion: args["rpe"]?.intValue,
                 notes: args["notes"]?.stringValue
             )
-            try await conditioningRepository.save(session)
+            try await cardio.save(session)
             onDataChanged()
             return settingChange(
                 call,
@@ -89,7 +89,8 @@ extension SpindleAppToolExecutor {
     private func readCardio(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         do {
             let limit = min(max(call.arguments["limit"]?.intValue ?? 20, 1), 50)
-            let manual = try await conditioningRepository.sessions().prefix(limit)
+            try await cardio.refresh()
+            let manual = cardio.sessions.prefix(limit)
             let imported = health.snapshots.flatMap(\.importedActivities)
                 .filter { $0.activityKind == .conditioning || $0.activityKind == .walk }
                 .sorted { $0.startedAt > $1.startedAt }.prefix(limit)
@@ -116,7 +117,7 @@ extension SpindleAppToolExecutor {
         do {
             guard
                 let id = call.arguments["id"]?.stringValue.flatMap(UUID.init(uuidString:)),
-                let session = try await conditioningRepository.remove(id)
+                let session = try await cardio.remove(id)
             else { return errorOutcome(tool: call.name, message: "Provide a manual conditioning UUID.") }
             onDataChanged()
             return settingChange(call, title: "Removed conditioning session", undo: encodeUndoPayload(
@@ -131,13 +132,13 @@ extension SpindleAppToolExecutor {
             case "delete_cardio":
                 guard
                     let id = UUID(uuidString: payload),
-                    try await conditioningRepository.remove(id) != nil else { return false }
+                    try await cardio.remove(id) != nil else { return false }
                 onDataChanged()
                 return true
             case "restore_cardio":
                 guard let session: ConditioningSession = decodeUndoPayload(base64: payload)
                 else { return false }
-                try await conditioningRepository.save(session)
+                try await cardio.save(session)
                 onDataChanged()
                 return true
             default:

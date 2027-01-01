@@ -1,3 +1,4 @@
+import SpindleAnalytics
 import SpindlePersistence
 import SwiftUI
 
@@ -5,8 +6,9 @@ struct ClewOnboarding: ViewModifier {
     let store: IntakeDraftStore
     let health: HealthStore
     let wellness: WellnessRoutineStore
-    let goals: ProgressGoalStore
+    let goals: GoalStore
     let routine: DailyRoutineStore
+    let input: () -> HistoricalAnalytics3DEngine.Input
     let clew: ClewHarnessStore
     let voice: VoiceInputStore
     let shouldStartAutomatically: Bool
@@ -38,6 +40,7 @@ struct ClewOnboarding: ViewModifier {
                         wellness: wellness,
                         goals: goals,
                         routine: routine,
+                        input: input,
                         clew: clew,
                         voice: voice,
                         onDeepDive: {

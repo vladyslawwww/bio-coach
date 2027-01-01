@@ -12,13 +12,14 @@ extension AppRootView {
             healthSnapshots: health.snapshots,
             wellnessSnapshot: wellness.snapshot,
             measurements: measurements.snapshot,
+            cardio: cardio.sessions,
             referenceDate: health.now(),
             calendar: health.calendar
         )
     }
 
     var dailyNumbers: DailyNumbers {
-        DailyNumbers(input: analyticsInput)
+        DailyNumbers(input: analyticsInput, goals: dailyRoutine.archive.config.pillarThresholds)
     }
 
     var routineEvaluation: DailyRoutineEvaluation {
@@ -41,9 +42,18 @@ extension AppRootView {
         await wellness.refresh()
         await measurements.refresh()
         await dailyRoutine.refresh()
+        await refreshCardio()
         hasLoadedRoutine = true
         // Loading takes a while. Something may have been finished outside the app since.
         await refreshRoutine()
+    }
+
+    private func refreshCardio() async {
+        do {
+            try await cardio.refresh()
+        } catch {
+            notice = "Could not load your cardio sessions."
+        }
     }
 
     /// Picks up what was finished outside the app before anything is synced back.

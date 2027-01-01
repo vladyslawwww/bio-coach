@@ -19,7 +19,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
    - **Gym Membership ROI** (monthly cost vs actual gym visits -> cost per visit & motivation nudges).
 
 3. **Deterministic Scoring & Causality Engine**
-   - Five pillars, each with its own goal: **Food**, **Movement**, **Strength**, **Mind** and **Sleep**. Nothing counts in more than one pillar, parts of a pillar count the same, results such as weight are shown but never scored, and missing data is never guessed ([ADR-0018](docs/decisions/ADR-0018-five-pillars-you-can-act-on.md)).
+   - Five pillars, each with its own goal that follows the result you want: **Food**, **Movement**, **Strength**, **Mind** and **Sleep**. Nothing counts in more than one pillar, parts of a pillar count the same, results such as weight are shown but never scored, and missing data is never guessed ([ADR-0018](docs/decisions/ADR-0018-five-pillars-you-can-act-on.md)).
    - Transparent, deterministic lagged correlation and causal-hypothesis detection (e.g., bedtime after 23:00 -> next-day gym skip rate & RIR degradation).
 
 4. **Local-First Storage & BYOK-Only AI Harness (ADR-0012)**

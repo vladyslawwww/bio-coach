@@ -1,4 +1,5 @@
 import Foundation
+import SpindleDomain
 import SpindleSync
 import Testing
 
@@ -19,6 +20,23 @@ struct HealthExportReconcilerTests {
     private func sync(_ records: [HealthWriteRecord], enabled: Bool = true) async -> Bool {
         await HealthExportReconciler(file: file)
             .reconcile(records: { records }, writer: writer, isEnabled: { enabled })
+    }
+
+    @Test("Only workouts logged in Spindle, with sets, are written to Apple Health", arguments: [
+        (DataSourceKind.manualEntry, true), (.appleWatch, true), (.appleHealth, false),
+    ])
+    func exportsOwnWorkouts(source: DataSourceKind, isWritten: Bool) throws {
+        let set = try ExerciseSetLog(
+            exerciseName: "Row", loadKg: 20, reps: 6, rir: 2, mindMuscleConnection: 4, perceivedTension: 4
+        )
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func workout(_ sets: [ExerciseSetLog]) -> WorkoutSession {
+            WorkoutSession(startedAt: start, durationMinutes: 30, sets: sets, source: source)
+        }
+        let record = HealthWriteRecord(workout([set]))
+        #expect((record != nil) == isWritten)
+        #expect(record.map(\.end) == (isWritten ? start + 1800 : nil))
+        #expect(HealthWriteRecord(workout([])) == nil)
     }
 
     @Test("Creates, skips unchanged, rewrites edits, and deletes removed records")

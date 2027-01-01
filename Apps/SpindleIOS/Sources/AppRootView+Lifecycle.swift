@@ -7,20 +7,21 @@ extension AppRootView {
         RoutineReminderRefresh(
             enabled: routineReminders,
             isReady: scenePhase == .active && routineIsCurrent,
-            config: dailyRoutine.archive.config,
-            measurements: measurements.snapshot,
             dayID: evaluation.dayID,
-            finishedSlots: evaluation.finishedSlots
+            plan: RoutineReminderPlan(
+                config: dailyRoutine.archive.config,
+                measurements: measurements.snapshot,
+                finishedSlots: evaluation.finishedSlots,
+                pauses: wellness.snapshot.routinePauses ?? []
+            )
         )
     }
 
     private struct RoutineReminderRefresh: Equatable {
         let enabled: Bool
         let isReady: Bool
-        let config: DailyRoutineConfig
-        let measurements: MeasurementCheckInSnapshot
         let dayID: String
-        let finishedSlots: Set<RoutineSlot>
+        let plan: RoutineReminderPlan
     }
 
     func withLifecycle(_ content: some View) -> some View {
@@ -68,6 +69,7 @@ extension AppRootView {
     /// Keeps reminders and the Live Activity in step with the routine, after rereading what widgets wrote.
     private func withRoutineSync(_ content: some View) -> some View {
         let evaluation = routineEvaluation
+        let reminders = routineReminderRefresh(evaluation)
         return content
             .task(id: scenePhase) {
                 if scenePhase == .active {
@@ -84,12 +86,10 @@ extension AppRootView {
                 guard routineIsCurrent else { return }
                 await RoutineActivitySync.update(from: evaluation, now: health.now())
             }
-            .task(id: routineReminderRefresh(evaluation)) {
+            .task(id: reminders) {
                 guard scenario == nil, scenePhase == .active, routineIsCurrent else { return }
                 await RoutineNotificationScheduler.sync(
-                    config: dailyRoutine.archive.config,
-                    measurements: measurements.snapshot,
-                    finishedSlots: evaluation.finishedSlots,
+                    reminders.plan,
                     now: health.now(),
                     calendar: health.calendar
                 )

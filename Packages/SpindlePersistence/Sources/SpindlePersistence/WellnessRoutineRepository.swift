@@ -59,10 +59,7 @@ public protocol WellnessRoutineRepositoryProtocol: Sendable {
     func propose(_ proposal: SupplementChangeProposal) async throws
     func approveProposal(id: UUID) async throws
     func rejectProposal(id: UUID) async throws
-    func proposePause(_ proposal: RoutinePauseProposal) async throws
-    func confirmPauseProposal(id: UUID) async throws
-    func dismissPauseProposal(id: UUID) async throws
-    func endPause(at date: Date) async throws
+    func saveRoutinePauses(_ pauses: [RoutinePause]) async throws
 }
 
 /// An actor-backed routine archive. Passing `nil` as the file keeps state in memory for tests/previews.
@@ -119,8 +116,7 @@ public actor WellnessRoutineRepository: WellnessRoutineRepositoryProtocol {
             supplementLogs: snapshot.supplementLogs,
             caffeineLogs: snapshot.caffeineLogs ?? current.caffeineLogs,
             caffeinePolicy: snapshot.caffeinePolicy ?? current.caffeinePolicy,
-            pendingPauseProposal: snapshot.pendingPauseProposal,
-            routinePause: snapshot.routinePause,
+            routinePauses: snapshot.routinePauses ?? current.routinePauses,
             coachMessageReceipts: mergedReceipts.isEmpty ? nil : mergedReceipts,
             dismissedSupplementProposalKeys: Array(Set(existingDismissals + incomingDismissals)).sorted()
         )

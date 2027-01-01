@@ -31,6 +31,7 @@ extension SpindleAppToolExecutor {
             .sorted { $0.normalizedHeight > $1.normalizedHeight }
             .prefix(8)
             .map { .object(["label": .string($0.headline), "detail": .string($0.detail)]) }
+        let patterns = lens == .recovery ? healthPatterns() : []
         return BYOKToolExecutionOutcome(
             output: .object([
                 "lens": .string(lens.rawValue),
@@ -40,6 +41,7 @@ extension SpindleAppToolExecutor {
                 "insight": .string(report.summaryInsight),
                 "kpis": .array(report.kpis.map(encodeAnalyticsKPI)),
                 "top_data_points": .array(peaks),
+                "patterns": .array(patterns.map(encodePattern)),
             ]),
             actionRecord: CoachToolActionRecord(
                 toolName: "get_deep_analytics",
@@ -47,6 +49,20 @@ extension SpindleAppToolExecutor {
                 detail: report.summaryInsight
             )
         )
+    }
+
+    func healthPatterns() -> [CorrelationFinding] {
+        CausalityCorrelationEngine(calendar: health.calendar)
+            .analyzeHealthPatterns(snapshots: health.snapshots)
+    }
+
+    private func encodePattern(_ finding: CorrelationFinding) -> BYOKJSONValue {
+        .object([
+            "when": .string(finding.triggerSummary),
+            "then": .string(finding.outcomeSummary),
+            "days_compared": .number(Double(finding.sampleSize)),
+            "suggestion": .string(finding.actionableNudge),
+        ])
     }
 
     private func encodeAnalyticsKPI(_ metric: AnalyticsKPI) -> BYOKJSONValue {

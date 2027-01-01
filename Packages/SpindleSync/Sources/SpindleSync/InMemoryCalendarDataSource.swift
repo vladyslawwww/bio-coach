@@ -16,7 +16,6 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
     var calendars: [CalendarSourceInfo]
     var busyWindows: [CalendarBusyWindow]
     var ownedEvents: [String: StoredEvent] = [:]
-    var explicitlyDeletedEvents: [String: (calendarId: String, planID: UUID)] = [:]
     var nextEventNumber = 0
     var shouldThrowError: Bool
     var shouldThrowEventFetchError = false
@@ -83,7 +82,7 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
         return newEventId
     }
 
-    public func makeOwnedEventUnresolvable(eventId: String) {
+    public func deleteOwnedEventExternally(eventId: String) {
         ownedEvents.removeValue(forKey: eventId)
     }
 
@@ -93,14 +92,6 @@ public actor InMemoryCalendarDataSource: CalendarDataSourceProtocol, CalendarEve
 
     public func setEventFetchShouldThrowError(_ flag: Bool) {
         shouldThrowEventFetchError = flag
-    }
-
-    public func externallyDeleteOwnedEvent(eventId: String, planID: UUID) {
-        guard
-            let event = ownedEvents.removeValue(forKey: eventId),
-            event.notes == "\(PlannedActivityBlock.spindleOwnershipPrefix)\(planID.uuidString)"
-        else { return }
-        explicitlyDeletedEvents[eventId] = (event.calendarId, planID)
     }
 
     public func ownedEventCount() -> Int {

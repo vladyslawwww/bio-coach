@@ -4,6 +4,7 @@ public enum ProactiveSignalKind: String, Equatable, Sendable {
     case recoveryAdjustment
     case progressPlateau
     case weekPlanning
+    case pattern
 }
 
 /// A single actionable proactive nudge surfaced without spending API tokens until accepted.

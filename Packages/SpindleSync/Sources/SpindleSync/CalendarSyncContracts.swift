@@ -12,8 +12,7 @@ public enum CalendarPermissionStatus: String, Codable, Equatable, Sendable {
 /// Result of checking the event linked to a saved plan using its identifier and ownership marker.
 public enum CalendarLinkedEventLookup: Equatable, Sendable {
     case located(CalendarBusyWindow, eventId: String, calendarId: String)
-    case explicitlyDeleted
-    case notFoundOnAccessibleCalendar
+    case deleted
     case calendarUnavailable
     case indeterminate
 }

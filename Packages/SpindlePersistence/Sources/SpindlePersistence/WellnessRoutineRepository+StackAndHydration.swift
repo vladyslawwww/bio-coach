@@ -22,8 +22,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.pendingProposal,
                 waterLogs: current.waterLogs + [log],
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
             return log
         }
@@ -46,8 +45,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.pendingProposal,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
             return updated
         }
@@ -71,8 +69,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.pendingProposal,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
             return updated
         }
@@ -98,8 +95,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.pendingProposal,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -120,8 +116,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.activeSupplementSchedule?.id == id ? nil : current.pendingProposal,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -165,8 +160,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.pendingProposal,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs + created,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
             return created
         }

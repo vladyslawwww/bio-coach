@@ -55,14 +55,7 @@ extension SpindleAppToolExecutor {
 
     func readSchedule() async -> BYOKToolExecutionOutcome {
         let plans = await loadPlansSafe()
-        let items: [BYOKJSONValue] = plans.map { plan in
-            .object([
-                "id": .string(plan.id.uuidString),
-                "kind": .string(plan.activityKind.rawValue),
-                "start": .string(ISO8601DateFormatter().string(from: plan.startDate)),
-                "duration_minutes": .number(Double(plan.durationMinutes)),
-            ])
-        }
+        let items = plans.map(encodePlan)
         return BYOKToolExecutionOutcome(
             output: .object(["schedule": .array(items)]),
             actionRecord: CoachToolActionRecord(

@@ -24,8 +24,7 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
     public let supplementLogs: [SupplementIntakeLog]
     public let caffeineLogs: [CaffeineIntakeLog]?
     public let caffeinePolicy: CaffeinePolicy?
-    public let pendingPauseProposal: RoutinePauseProposal?
-    public let routinePause: RoutinePause?
+    public let routinePauses: [RoutinePause]?
     /// Durable chat receipts prevent replaying local intake commands and retain their undo links.
     public let coachMessageReceipts: [WellnessCoachMessageReceipt]?
     /// Evidence signatures for routine proposals the user has declined.
@@ -37,6 +36,10 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
 
     public var effectiveCaffeinePolicy: CaffeinePolicy {
         caffeinePolicy ?? .defaultPolicy
+    }
+
+    public func pause(on date: Date, calendar: Calendar) -> RoutinePause? {
+        routinePauses?.last { $0.covers(date, calendar: calendar) }
     }
 
     /// Unified sorted view of all configured supplements with one authoritative schedule per ID.
@@ -68,8 +71,7 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
         supplementLogs: [SupplementIntakeLog] = [],
         caffeineLogs: [CaffeineIntakeLog]? = nil,
         caffeinePolicy: CaffeinePolicy? = nil,
-        pendingPauseProposal: RoutinePauseProposal? = nil,
-        routinePause: RoutinePause? = nil,
+        routinePauses: [RoutinePause]? = nil,
         coachMessageReceipts: [WellnessCoachMessageReceipt]? = nil,
         dismissedSupplementProposalKeys: [String]? = nil
     ) {
@@ -81,8 +83,7 @@ public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
         self.supplementLogs = supplementLogs
         self.caffeineLogs = caffeineLogs
         self.caffeinePolicy = caffeinePolicy
-        self.pendingPauseProposal = pendingPauseProposal
-        self.routinePause = routinePause
+        self.routinePauses = routinePauses
         self.coachMessageReceipts = coachMessageReceipts
         self.dismissedSupplementProposalKeys = dismissedSupplementProposalKeys
     }

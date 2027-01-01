@@ -132,12 +132,12 @@
             guard calendars.contains(where: { $0.calendarIdentifier == calendarId }) else {
                 return .calendarUnavailable
             }
-            return .notFoundOnAccessibleCalendar
+            return .deleted
         }
 
         private func linkedLookup(_ event: EKEvent) -> CalendarLinkedEventLookup {
             if event.status == .canceled {
-                return .explicitlyDeleted
+                return .deleted
             }
             guard
                 event.endDate > event.startDate,

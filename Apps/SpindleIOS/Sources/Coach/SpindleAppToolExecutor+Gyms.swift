@@ -23,7 +23,7 @@ extension SpindleAppToolExecutor {
                     return machine
                 }
             }
-            return gymResult(call, value: visible, title: "Read gym profiles")
+            return gymResult(call, value: visible, title: "Read gym profiles", adding: ["cost": gymCost])
         case "get_gym_substitutions":
             return gymSubstitutions(call, preferences: previous)
         case "save_gym_profile": id = saveGym(args, in: &next)
@@ -71,10 +71,17 @@ extension SpindleAppToolExecutor {
         return strings.count == elements.count ? strings : nil
     }
 
-    func gymResult(_ call: BYOKToolCall, value: some Encodable, title: String) -> BYOKToolExecutionOutcome {
+    func gymResult(
+        _ call: BYOKToolCall,
+        value: some Encodable,
+        title: String,
+        adding extra: [String: BYOKJSONValue] = [:]
+    ) -> BYOKToolExecutionOutcome {
         do {
-            return try BYOKToolExecutionOutcome(
-                output: JSONDecoder().decode(BYOKJSONValue.self, from: JSONEncoder().encode(value)),
+            let encoded = try JSONEncoder().encode(value)
+            let fields = try JSONDecoder().decode([String: BYOKJSONValue].self, from: encoded)
+            return BYOKToolExecutionOutcome(
+                output: .object(fields.merging(extra) { field, _ in field }),
                 actionRecord: CoachToolActionRecord(toolName: call.name, title: title, detail: "")
             )
         } catch { return errorOutcome(tool: call.name, message: "Could not read gym inventory.") }

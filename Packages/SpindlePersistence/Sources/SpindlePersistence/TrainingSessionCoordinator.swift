@@ -13,14 +13,12 @@ public final class TrainingSessionCoordinator {
     public var onStateWillChange: (() -> Void)?
 
     public internal(set) var hasLoadedHistory = false
-    var routinePauseSuppressedRecommendation = false
 
     let repository: any WorkoutSessionRepositoryProtocol
     let planRepository: any TrainingPlanRepositoryProtocol
     let draftRepository: any TrainingDraftRepositoryProtocol
     let logger = Logger(subsystem: "io.github.vladyslawwww.spindle.persistence", category: "training")
     let now: @Sendable () -> Date
-    let routinePauseIsActive: @Sendable (Date) async -> Bool
     let makeID: @Sendable () -> UUID
     var startedAt: Date
     var sessionID: UUID
@@ -34,7 +32,6 @@ public final class TrainingSessionCoordinator {
         repository: any WorkoutSessionRepositoryProtocol = InMemoryWorkoutSessionRepository(),
         planRepository: any TrainingPlanRepositoryProtocol = InMemoryTrainingPlanRepository(),
         draftRepository: any TrainingDraftRepositoryProtocol = InMemoryTrainingDraftRepository(),
-        routinePauseIsActive: @escaping @Sendable (Date) async -> Bool = { _ in false },
         now: @escaping @Sendable () -> Date = Date.init,
         makeID: @escaping @Sendable () -> UUID = UUID.init
     ) {
@@ -42,7 +39,6 @@ public final class TrainingSessionCoordinator {
         self.repository = repository
         self.planRepository = planRepository
         self.draftRepository = draftRepository
-        self.routinePauseIsActive = routinePauseIsActive
         self.now = now
         self.makeID = makeID
         startedAt = now()

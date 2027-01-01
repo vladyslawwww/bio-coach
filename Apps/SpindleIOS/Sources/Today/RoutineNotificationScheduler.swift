@@ -3,6 +3,13 @@ import Foundation
 import SpindleDomain
 import UserNotifications
 
+struct RoutineReminderPlan: Equatable {
+    let config: DailyRoutineConfig
+    let measurements: MeasurementCheckInSnapshot
+    let finishedSlots: Set<RoutineSlot>
+    let pauses: [RoutinePause]
+}
+
 @MainActor
 enum RoutineNotificationScheduler {
     static let enabledKey = "spindle.routine.notifications"
@@ -29,7 +36,7 @@ enum RoutineNotificationScheduler {
         return true
     }
 
-    private static func clearAll() async {
+    static func clearAll() async {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
         center.removeDeliveredNotifications(withIdentifiers: identifiers)
@@ -47,35 +54,25 @@ enum RoutineNotificationScheduler {
         return [.authorized, .provisional, .ephemeral].contains(status)
     }
 
-    static func sync(
-        config: DailyRoutineConfig,
-        measurements: MeasurementCheckInSnapshot,
-        finishedSlots: Set<RoutineSlot>,
-        now: Date,
-        calendar: Calendar
-    ) async {
+    static func sync(_ plan: RoutineReminderPlan, now: Date, calendar: Calendar) async {
         let center = UNUserNotificationCenter.current()
         guard UserDefaults.standard.bool(forKey: enabledKey) else { return }
         await registerCategories()
+        let doneToday = plan.finishedSlots.union(RoutineReminders.dismissedSlots(on: now, calendar: calendar))
         do {
             for request in routineRequests(
-                config: config,
-                finishedSlots: finishedSlots.union(RoutineReminders.dismissedSlots(
-                    on: now,
-                    calendar: calendar
-                )),
+                plan,
+                finishedSlots: doneToday,
                 now: now,
                 calendar: calendar
             ) {
                 guard !Task.isCancelled, UserDefaults.standard.bool(forKey: enabledKey) else { return }
                 try await center.add(request)
             }
-            for slot in finishedSlots.union(RoutineReminders.dismissedSlots(on: now, calendar: calendar)) {
+            for slot in doneToday {
                 RoutineReminders.clear(slot, on: now, calendar: calendar)
             }
-            if let request = measurementRequest(
-                config: config, measurements: measurements, now: now, calendar: calendar
-            ) {
+            if let request = measurementRequest(plan, now: now, calendar: calendar) {
                 try await center.add(request)
             } else {
                 center.removePendingNotificationRequests(withIdentifiers: [measurementID])

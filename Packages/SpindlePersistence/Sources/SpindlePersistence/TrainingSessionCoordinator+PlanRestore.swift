@@ -8,13 +8,6 @@ extension TrainingSessionCoordinator {
             state.monthlyFee = saved.monthlyFee
             state.venuePreferences = saved.venuePreferences ?? TrainingVenuePreferences()
         }
-        if await routinePauseIsActive(now()) {
-            routinePauseSuppressedRecommendation = true
-            state.recommendation = nil
-            state.isSuggestionKept = false
-            syncOverrideDefaults()
-            return
-        }
         if restoreReportedConcernIfCurrent(saved) {
             return
         }
@@ -52,14 +45,6 @@ extension TrainingSessionCoordinator {
     func restoreSuspendedPlanIfPresent() async {
         guard let suspendedPlan else {
             state.isSuggestionKept = false
-            return
-        }
-        if await routinePauseIsActive(now()) {
-            routinePauseSuppressedRecommendation = true
-            state.recommendation = nil
-            state.isSuggestionKept = false
-            self.suspendedPlan = nil
-            syncOverrideDefaults()
             return
         }
         if

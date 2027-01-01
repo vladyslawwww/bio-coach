@@ -27,8 +27,7 @@ public extension WellnessRoutineRepository {
                 supplementLogs: current.supplementLogs,
                 caffeineLogs: current.allCaffeineLogs + [log],
                 caffeinePolicy: current.caffeinePolicy,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
             return log
         }
@@ -47,8 +46,7 @@ public extension WellnessRoutineRepository {
                 supplementLogs: current.supplementLogs,
                 caffeineLogs: remaining,
                 caffeinePolicy: current.caffeinePolicy,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -66,8 +64,7 @@ public extension WellnessRoutineRepository {
                 supplementLogs: current.supplementLogs,
                 caffeineLogs: current.allCaffeineLogs + [log],
                 caffeinePolicy: current.caffeinePolicy,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }
@@ -84,8 +81,7 @@ public extension WellnessRoutineRepository {
                 supplementLogs: current.supplementLogs,
                 caffeineLogs: current.caffeineLogs,
                 caffeinePolicy: policy,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
         }
     }

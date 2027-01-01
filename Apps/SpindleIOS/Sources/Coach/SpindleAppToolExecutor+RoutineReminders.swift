@@ -27,9 +27,12 @@ extension SpindleAppToolExecutor {
             await dailyRoutine.refresh()
             await measurements.refresh()
             await RoutineNotificationScheduler.sync(
-                config: dailyRoutine.archive.config,
-                measurements: measurements.snapshot,
-                finishedSlots: evaluatedRoutine().finishedSlots,
+                RoutineReminderPlan(
+                    config: dailyRoutine.archive.config,
+                    measurements: measurements.snapshot,
+                    finishedSlots: evaluatedRoutine().finishedSlots,
+                    pauses: wellness.snapshot.routinePauses ?? []
+                ),
                 now: health.now(),
                 calendar: health.calendar
             )

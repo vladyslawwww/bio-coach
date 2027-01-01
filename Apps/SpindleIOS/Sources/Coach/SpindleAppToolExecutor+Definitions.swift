@@ -17,7 +17,7 @@ enum SpindleToolCatalog {
         trainingWriteTools +
         healthAndMemoryWriteTools +
         progressTools + dailyRoutineTools + coachingTools + recordCorrectionTools + conditioningTools +
-        mesocycleTools + gymTools + healthRecordTools
+        mesocycleTools + gymTools + [gymFeeTool, routinePauseTool] + healthRecordTools + dayPlanningTools
 
     private static let readTools: [BYOKToolDefinition] = [
         tool("get_coach_profile", "Read the user's saved Coach Survey answers.", props: [:]),
@@ -57,7 +57,8 @@ enum SpindleToolCatalog {
         ),
         tool(
             "get_deep_analytics",
-            "Run deep multi-range historical analysis across training, recovery, nutrition, or body.",
+            "Run deep historical analysis of training, recovery, nutrition, or body. Recovery includes "
+                + "patterns across days, such as late nights and skipped sessions.",
             props: [
                 "lens": prop("string", "training, recovery, nutrition, or body"),
                 "range": prop("string", "week, month, quarter, year, or all"),

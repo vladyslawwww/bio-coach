@@ -105,12 +105,16 @@ public extension TrainingSessionCoordinator {
 }
 
 public extension TrainingSessionCoordinator {
-    func updateMonthlyFee(_ fee: Double) async {
-        guard !state.isSaving, !state.isLoading else {
-            return
+    @discardableResult
+    func updateMonthlyFee(_ fee: Double) async -> Bool {
+        guard !state.isSaving, !state.isLoading, fee.isFinite else { return false }
+        let previous = state.monthlyFee
+        state.monthlyFee = max(0, fee)
+        guard await persistCurrentPlan(lastSessionID: state.history.last?.id) else {
+            state.monthlyFee = previous
+            return false
         }
-        state.monthlyFee = fee.isFinite ? max(0, fee) : 0
-        await persistCurrentPlan(lastSessionID: state.history.last?.id)
+        return true
     }
 
     @discardableResult

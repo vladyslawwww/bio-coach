@@ -38,8 +38,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.pendingProposal,
                 waterLogs: current.waterLogs,
                 supplementLogs: current.supplementLogs + [log],
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause
+                routinePauses: current.routinePauses
             ))
             return log
         }
@@ -83,8 +82,7 @@ public extension WellnessRoutineRepository {
                 pendingProposal: current.pendingProposal,
                 waterLogs: current.waterLogs + waterLogs,
                 supplementLogs: current.supplementLogs + supplementLogs,
-                pendingPauseProposal: current.pendingPauseProposal,
-                routinePause: current.routinePause,
+                routinePauses: current.routinePauses,
                 coachMessageReceipts: receipts + [WellnessCoachMessageReceipt(
                     messageID: messageID,
                     waterLogIDs: waterLogs.map(\.id),

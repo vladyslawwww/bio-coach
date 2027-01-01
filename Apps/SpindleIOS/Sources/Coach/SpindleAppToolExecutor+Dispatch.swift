@@ -65,6 +65,7 @@ extension SpindleAppToolExecutor {
         case "get_apple_health_series": await readAppleHealthSeries(call)
         case "get_apple_health_types": listAppleHealthTypes(call)
         case "get_apple_health_samples": await readAppleHealthSampleBatch(call)
+        case "set_gym_fee": await setGymFee(call)
         case "set_voice_pack": await writeVoicePack(call)
         default: await executeWriteTool(call)
         }

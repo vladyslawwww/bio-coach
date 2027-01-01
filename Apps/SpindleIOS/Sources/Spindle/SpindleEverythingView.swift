@@ -103,7 +103,7 @@ struct SpindleEverythingView: View {
             Entry(title: "Coach settings", detail: "Provider key, voice and memory") {
                 $0.present(.coachSettings)
             },
-            Entry(title: "Settings", detail: "Appearance, Apple Health, calendar, imports") {
+            Entry(title: "Settings", detail: "Appearance, Apple Health, calendar, backup") {
                 $0.present(.settings)
             },
         ]),

@@ -42,6 +42,7 @@ struct MinimalHealthSettingsSheet: View {
                     calendarStatus
                     fitatuLink
                 }
+                BackupSection()
             }
             .sheet(isPresented: $showsSurvey) {
                 CoachIntakeView(store: .local) { showsSurvey = false }

@@ -18,7 +18,7 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     let measurements: MeasurementCheckInStore
     let goals: ProgressGoalStore
     let dailyRoutine: DailyRoutineStore
-    let planRepository: any ActivityPlanStoring
+    let planRepository: ActivityPlanRepository
     let mesocycleRepository: any MesocycleRepositoryProtocol
     let coachHealthRecords: CoachHealthRecordRepository
     let conditioningRepository: ConditioningSessionRepository
@@ -56,7 +56,7 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         measurements: MeasurementCheckInStore,
         goals: ProgressGoalStore = ProgressGoalStore(),
         dailyRoutine: DailyRoutineStore = DailyRoutineStore(repository: DailyRoutineRepository()),
-        planRepository: any ActivityPlanStoring,
+        planRepository: ActivityPlanRepository,
         memoryRepository: any CoachMemoryRepositoryProtocol,
         coachHealthRecords: CoachHealthRecordRepository = .local,
         conditioningRepository: ConditioningSessionRepository = .local,
@@ -149,6 +149,10 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         comps.day = parts[2]
         comps.hour = 12
         return health.calendar.date(from: comps)
+    }
+
+    var linkedPlans: LinkedPlans {
+        LinkedPlans(plans: planRepository, calendar: calendarSource)
     }
 
     func serializedPlanWrite<T>(

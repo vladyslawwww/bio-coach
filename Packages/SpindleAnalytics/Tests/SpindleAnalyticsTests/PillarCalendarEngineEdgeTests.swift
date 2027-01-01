@@ -152,11 +152,11 @@ struct PillarCalendarEngineEdgeTests {
         let cal = Self.utcCalendar()
         let start = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 10, hour: 0)))
         let end = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 12, hour: 0)))
-        let pause = RoutinePause(id: UUID(), startDate: start, endDate: end, endedAt: nil)
+        let pause = try RoutinePause(firstDay: start, lastDay: end)
         let input = HistoricalAnalytics3DEngine.Input(
             workouts: [],
             healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(routinePause: pause),
+            wellnessSnapshot: WellnessRoutineSnapshot(routinePauses: [pause]),
             measurements: MeasurementCheckInSnapshot(),
             referenceDate: end,
             calendar: cal

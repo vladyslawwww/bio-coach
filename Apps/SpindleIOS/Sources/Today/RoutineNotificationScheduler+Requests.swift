@@ -22,52 +22,49 @@ extension RoutineNotificationScheduler {
         return slots.first { RoutineReminders.identifiers(for: $0.slot).contains(identifier) }?.slot.rawValue
     }
 
-    /// Weekly requests for every weekday, leaving out today for slots that are already finished.
+    /// One request per weekday, leaving out paused days, and today for slots that are already finished.
     static func routineRequests(
-        config: DailyRoutineConfig,
+        _ plan: RoutineReminderPlan,
         finishedSlots: Set<RoutineSlot>,
         now: Date,
         calendar: Calendar
     ) -> [UNNotificationRequest] {
         let today = calendar.component(.weekday, from: now)
         return slots.flatMap { slot, title in
-            let hour = slot == .morning ? config.morningStartHour : config.eveningStartHour
+            let hour = slot == .morning ? plan.config.morningStartHour : plan.config.eveningStartHour
             return (1 ... 7)
                 .filter { $0 != today || !finishedSlots.contains(slot) }
-                .map { pulse(slot, title: title, weekday: $0, hour: hour) }
+                .compactMap { weekday in
+                    WeeklyReminder(
+                        weekday: weekday, hour: hour, pauses: plan.pauses, after: now, calendar: calendar
+                    ).map { reminder in
+                        makeRequest(
+                            RoutineReminders.identifier(for: slot, weekday: weekday),
+                            category: RoutineReminders.prefix(for: slot),
+                            title: title,
+                            trigger: RoutineReminders.trigger(
+                                reminder, weekday: weekday, hour: hour, calendar: calendar
+                            )
+                        )
+                    }
+                }
         }
     }
 
     static func measurementRequest(
-        config: DailyRoutineConfig,
-        measurements: MeasurementCheckInSnapshot,
+        _ plan: RoutineReminderPlan,
         now: Date,
         calendar: Calendar
     ) -> UNNotificationRequest? {
-        guard let date = nextMeasurement(
-            config: config, measurements: measurements, now: now, calendar: calendar
-        ) else { return nil }
-        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        guard let date = nextMeasurement(plan, now: now, calendar: calendar) else { return nil }
         return makeRequest(
             measurementID,
             category: measurementID,
             title: "Body measurement check-in",
-            trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
-        )
-    }
-
-    private static func pulse(
-        _ slot: RoutineSlot, title: String, weekday: Int, hour: Int
-    ) -> UNNotificationRequest {
-        let trigger = UNCalendarNotificationTrigger(
-            dateMatching: DateComponents(hour: hour, minute: 0, weekday: weekday),
-            repeats: true
-        )
-        return makeRequest(
-            RoutineReminders.identifier(for: slot, weekday: weekday),
-            category: RoutineReminders.prefix(for: slot),
-            title: title,
-            trigger: trigger
+            trigger: UNCalendarNotificationTrigger(
+                dateMatching: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date),
+                repeats: false
+            )
         )
     }
 

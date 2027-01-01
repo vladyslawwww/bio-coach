@@ -163,7 +163,7 @@ final class WatchLoggerModel {
         case .nonPositiveAmount, .emptyRoutineAnchorID, .emptySupplementName, .emptySupplementAmount,
              .invalidScheduledMinute, .incompleteSupplementProposal, .waterRoutineNotConfigured,
              .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal,
-             .invalidRoutinePauseRange, .incompleteRoutinePauseProposal, .routinePauseProposalNotFound,
+             .invalidRoutinePauseRange,
              .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection:
             "Check the routine details and try again."
         case .invalidCaffeineServingVolume: "Choose a valid serving size."

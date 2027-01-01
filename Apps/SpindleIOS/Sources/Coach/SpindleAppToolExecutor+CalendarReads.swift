@@ -9,7 +9,7 @@ extension SpindleAppToolExecutor {
         let now = health.now()
         let calendar = health.calendar
         async let permission = calendarSource.permissionStatus()
-        async let savedPlans = coachCalendarPlans()
+        async let savedPlans = currentPlans()
         async let calendarWindows = coachCalendarWindows(from: now)
         let (status, planResult, windowResult) = await (permission, savedPlans, calendarWindows)
         let plans = planResult ?? []
@@ -34,6 +34,12 @@ extension SpindleAppToolExecutor {
                 "preferred_start_minute": .number(Double(CoachCalendarPreferences.trainingWindow.lowerBound)),
                 "preferred_end_minute": .number(Double(CoachCalendarPreferences.trainingWindow.upperBound)),
                 "conflicts": .array(conflicts),
+                "possible_trip": TripDetector.trip(in: rawBusy, after: now).map {
+                    .object([
+                        "start": .string(iso.string(from: $0.start)),
+                        "end": .string(iso.string(from: $0.end)),
+                    ])
+                } ?? .null,
                 "busy_windows": .array(busySummary),
                 "busy_windows_truncated": .bool(busy.count > busySummary.count),
                 "suggested_free_slots": .array(available ?
@@ -59,10 +65,6 @@ extension SpindleAppToolExecutor {
                 "is_all_day": .bool(win.isAllDay),
             ])
         }
-    }
-
-    private func coachCalendarPlans() async -> [PlannedActivityBlock]? {
-        do { return try await planRepository.fetchAll() } catch { return nil }
     }
 
     private func coachCalendarWindows(from start: Date) async -> [CalendarBusyWindow]? {

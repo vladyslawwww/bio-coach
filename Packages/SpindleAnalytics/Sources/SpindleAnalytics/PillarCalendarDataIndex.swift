@@ -18,7 +18,7 @@ struct PillarCalendarDataIndex {
     let supplementDays: Set<String>
     let bodyDays: Set<String>
     let weeklyTrainingCounts: [Date: Int]
-    let routinePause: RoutinePause?
+    let routinePauses: [RoutinePause]
 
     init(input: HistoricalAnalytics3DEngine.Input) {
         let cal = input.calendar
@@ -54,7 +54,7 @@ struct PillarCalendarDataIndex {
         bodyDays = Set(input.measurements.checkIns.filter {
             !$0.readings.isEmpty || !$0.progressPhotoIDs.isEmpty
         }.map { DailyHealthSnapshot.dayIdentifier(for: $0.scheduledAt, calendar: cal) })
-        routinePause = input.wellnessSnapshot.routinePause
+        routinePauses = input.wellnessSnapshot.routinePauses ?? []
     }
 
     func hydrationRatio(for dayID: String) -> Double {
@@ -67,10 +67,7 @@ struct PillarCalendarDataIndex {
     }
 
     func isPaused(on day: Date) -> Bool {
-        guard let pause = routinePause else { return false }
-        let start = calendar.startOfDay(for: pause.startDate)
-        let end = calendar.startOfDay(for: pause.endDate)
-        return day >= start && day <= end
+        routinePauses.contains { $0.covers(day, calendar: calendar) }
     }
 
     private struct ActiveWorkoutDay {

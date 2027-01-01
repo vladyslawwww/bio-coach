@@ -44,3 +44,38 @@ struct SuggestionAnswers: View {
             .accessibilityIdentifier(AccessibilityID.suggestionRefuse)
     }
 }
+
+/// The one offer on the day. Once tried it says so in the same place, with the way back.
+struct SuggestionCard: View {
+    let store: SuggestionStore
+
+    var body: some View {
+        if let offer = store.offer {
+            SpindleSurfaceCard {
+                SuggestionRow(suggestion: offer) { SuggestionAnswers(suggestion: offer, store: store) }
+            }
+        } else if let tried = store.justTried, store.inUse.contains(tried) {
+            SpindleSurfaceCard {
+                Text("Done: \(tried.title)").font(.body.weight(.semibold))
+                Text("Undo it here, or any time under Suggestions in Everything.")
+                    .font(.subheadline)
+                    .foregroundStyle(SpindlePalette.inkMuted)
+                SuggestionUndo(suggestion: tried, store: store)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(SpindlePalette.ink)
+        }
+    }
+}
+
+struct SuggestionUndo: View {
+    let suggestion: Suggestion
+    let store: SuggestionStore
+
+    var body: some View {
+        Button("Undo") { Task { await store.undo([suggestion]) } }
+            .buttonStyle(SpindleSecondaryButtonStyle())
+            .accessibilityLabel("Undo: \(suggestion.title)")
+            .accessibilityIdentifier(AccessibilityID.suggestionUndo)
+    }
+}

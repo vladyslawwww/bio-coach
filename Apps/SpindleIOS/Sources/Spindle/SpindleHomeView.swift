@@ -36,13 +36,7 @@ struct SpindleHomeView: View {
                         SpindleBandRow(band: band) { navigator.open(.strand(band.pillar)) }
                     }
                 }
-                if let offer = suggestions.offer {
-                    SpindleSurfaceCard {
-                        SuggestionRow(suggestion: offer) {
-                            SuggestionAnswers(suggestion: offer, store: suggestions)
-                        }
-                    }
-                }
+                SuggestionCard(store: suggestions)
                 listToggle
                 if showsList {
                     SpindleToDoList(routine: routine, actions: toDo, navigator: navigator)

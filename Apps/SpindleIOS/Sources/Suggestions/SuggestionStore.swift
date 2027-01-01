@@ -2,6 +2,7 @@ import Foundation
 import SpindleAnalytics
 import SpindleDomain
 import SpindlePersistence
+import SwiftUI
 
 /// Offers changes that fit the goals and real use, and takes them back. Nothing changes without a yes.
 @MainActor
@@ -21,6 +22,9 @@ final class SuggestionStore {
     private(set) var open: [Suggestion] = []
     /// The one the day brings up, if any.
     private(set) var offer: Suggestion?
+    /// The last one tried from the day, so it can be taken back right where it was.
+    private(set) var justTried: Suggestion?
+    /// What went wrong, if anything did.
     private(set) var status: String?
 
     init(
@@ -74,11 +78,13 @@ final class SuggestionStore {
 
     @discardableResult
     func start(_ suggestion: Suggestion) async -> Bool {
-        await change(
+        let started = await change(
             to: { try suggestion.to.applied(to: $0) },
             remember: { $0.tried(suggestion, leaving: $1, now: $2) },
             done: "Done. You can undo it under Suggestions."
         )
+        justTried = started ? inUse.last : nil
+        return started
     }
 
     @discardableResult
@@ -109,9 +115,14 @@ final class SuggestionStore {
         guard !isSaving else { return false }
         isSaving = true
         status = nil
+        justTried = nil
         let changed = await save(to: next, remember: remember)
         isSaving = false
-        status = changed ? done : "Could not save that. Nothing changed."
+        if changed {
+            AccessibilityNotification.Announcement(done).post()
+        } else {
+            status = "Could not save that. Nothing changed."
+        }
         if let lastInput {
             await refresh(lastInput)
         }

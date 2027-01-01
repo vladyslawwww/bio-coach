@@ -217,8 +217,18 @@
           ]
         },
         {
+          "id": "suggestionsTried",
+          "expectation": "The same card says what changed, with a way back.",
+          "expectedVisible": [
+            "spindle.day.headline",
+            "spindle.day.listToggle",
+            "spindle.day.everything",
+            "spindle.suggestions.undo"
+          ]
+        },
+        {
           "id": "suggestionsAnswered",
-          "expectation": "The same day without an offer, and a line that says what happened.",
+          "expectation": "The same day without an offer.",
           "expectedVisible": [
             "spindle.day.headline",
             "spindle.day.listToggle",
@@ -621,7 +631,7 @@
         {
           "id": "day-suggestionsDay-try",
           "from": "suggestionsDay",
-          "to": "suggestionsAnswered",
+          "to": "suggestionsTried",
           "action": "tap:spindle.suggestions.try"
         },
         {
@@ -639,6 +649,25 @@
         {
           "id": "day-suggestionsDay-everything",
           "from": "suggestionsDay",
+          "to": "everything",
+          "action": "tap:spindle.day.everything"
+        },
+        {
+          "id": "day-suggestionsTried-undo",
+          "from": "suggestionsTried",
+          "to": "suggestionsAnswered",
+          "action": "tap:spindle.suggestions.undo",
+          "isReverseState": true
+        },
+        {
+          "id": "day-suggestionsTried-listToggle",
+          "from": "suggestionsTried",
+          "to": "list",
+          "action": "tap:spindle.day.listToggle"
+        },
+        {
+          "id": "day-suggestionsTried-everything",
+          "from": "suggestionsTried",
           "to": "everything",
           "action": "tap:spindle.day.everything"
         },

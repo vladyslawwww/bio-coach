@@ -17,6 +17,9 @@ struct SuggestionsView: View {
                         .foregroundStyle(SpindlePalette.inkMuted)
                 }
                 .fixedSize(horizontal: false, vertical: true)
+                if let status = store.status {
+                    SpindleStatusBanner(message: status)
+                }
                 if store.open.isEmpty {
                     Text(
                         store.inUse.isEmpty
@@ -28,7 +31,7 @@ struct SuggestionsView: View {
                     section("Suggested", store.open) { SuggestionAnswers(suggestion: $0, store: store) }
                 }
                 if !store.inUse.isEmpty {
-                    section("In use", store.inUse, actions: undo)
+                    section("In use", store.inUse) { SuggestionUndo(suggestion: $0, store: store) }
                     Button("Undo everything") { Task { await store.undo(store.inUse) } }
                         .buttonStyle(SpindleSecondaryButtonStyle())
                         .accessibilityIdentifier(AccessibilityID.suggestionUndoAll)
@@ -60,12 +63,5 @@ struct SuggestionsView: View {
                 }
             }
         }
-    }
-
-    private func undo(_ suggestion: Suggestion) -> some View {
-        Button("Undo") { Task { await store.undo([suggestion]) } }
-            .buttonStyle(SpindleSecondaryButtonStyle())
-            .accessibilityLabel("Undo: \(suggestion.title)")
-            .accessibilityIdentifier(AccessibilityID.suggestionUndo)
     }
 }

@@ -65,7 +65,7 @@ private extension RoutineItemKind {
         case .hydrationTarget: "water"
         case .workoutOrMVS: "training"
         case .eveningSupplements: "the evening stack"
-        case .eveningCloseout: "the look back"
+        case .eveningCloseout: "the evening closeout"
         }
     }
 

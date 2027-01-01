@@ -11,7 +11,7 @@ struct PatternDays {
     private let clock: DayClock
 
     init(_ input: PatternFinder.Input) {
-        let clock = DayClock(calendar: input.calendar)
+        let clock = DayClock(calendar: input.calendar, snapshots: input.snapshots)
         self.clock = clock
         let today = clock.day(of: input.today)
         let snapshots = input.snapshots.sorted { ($0.day, $0.id) < ($1.day, $1.id) }
@@ -104,10 +104,11 @@ struct PatternDays {
         today: Int,
         clock: DayClock
     ) -> DailySeries {
-        let trained = Set(sessions.map { clock.day(of: $0.startedAt) })
+        let trained = Set(sessions.map { clock.loggedDay($0.startedAt) })
             .union(dated
                 .filter { $0.value.didTrain || $0.value.importedActivities.contains(where: isTraining) }
                 .keys)
+        // mutant-equivalent: Starting today would produce the same empty half-open range.
         guard let first = trained.min(), first < today else { return [:] }
         return Dictionary(uniqueKeysWithValues: (first ..< today).map { ($0, trained.contains($0) ? 1 : 0) })
     }
@@ -119,11 +120,11 @@ struct PatternDays {
 
     /// Milligrams per day. Days without a log stay unknown, because the user may not have been tracking.
     private static func caffeine(_ logs: [CaffeineIntakeLog], clock: DayClock) -> DailySeries {
-        Dictionary(logs.map { (clock.day(of: $0.loggedAt), Double($0.milligrams)) }, uniquingKeysWith: +)
+        Dictionary(logs.map { (clock.loggedDay($0.loggedAt), Double($0.milligrams)) }, uniquingKeysWith: +)
     }
 
     private static func strength(_ sessions: [WorkoutSession], clock: DayClock) -> DailySeries {
-        StrengthTrend.changes(in: Dictionary(grouping: sessions) { clock.day(of: $0.startedAt) })
+        StrengthTrend.changes(in: Dictionary(grouping: sessions) { clock.loggedDay($0.startedAt) })
     }
 }
 
@@ -133,7 +134,14 @@ struct DayClock {
     /// Whether the first, second and later days since the reference date are on a weekend. Repeats weekly.
     private let weekends: [Bool]
 
-    init(calendar: Calendar) {
+    private let universal: Calendar
+    private let midnights: [DailyHealthSnapshot]
+
+    init(calendar: Calendar, snapshots: [DailyHealthSnapshot] = []) {
+        var universal = calendar
+        universal.timeZone = .gmt
+        self.universal = universal
+        midnights = snapshots.sorted { $0.day < $1.day }
         timeZone = calendar.timeZone
         let noon = Date(timeIntervalSinceReferenceDate: 12 * 3600)
         let start = noon.addingTimeInterval(-Double(calendar.timeZone.secondsFromGMT(for: noon)))
@@ -143,21 +151,41 @@ struct DayClock {
     /// The date a snapshot was saved under. Its `day` is a midnight, which in a time zone further west is the
     /// evening before.
     func day(of snapshot: DailyHealthSnapshot) -> Int {
-        let parts = snapshot.id.split(separator: "-").compactMap { Int($0) }
-        guard
-            snapshot.id.count == 10, parts.count == 3,
-            let midnight = Self.universal.date(from: DateComponents(
-                year: parts[0], month: parts[1], day: parts[2]
-            ))
-        else { return day(of: snapshot.day) }
-        return Int((midnight.timeIntervalSinceReferenceDate / 86400).rounded(.down))
+        // A saved local midnight is either on the same UTC date or the following civil date.
+        // Match against the original calendar without guessing an era from a year number.
+        let utc = Int((snapshot.day.timeIntervalSinceReferenceDate / 86400).rounded(.down))
+        for candidate in [utc, utc + 1] {
+            let date = Date(timeIntervalSinceReferenceDate: Double(candidate) * 86400)
+            if DailyHealthSnapshot.dayIdentifier(for: date, calendar: universal) == snapshot.id {
+                return candidate
+            }
+        }
+        return day(of: snapshot.day)
     }
 
-    private static let universal: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        return calendar
-    }()
+    /// Use the saved local day containing the event. The next midnight can be 23 or 25 hours away.
+    /// A gap in tracking gives no evidence about the user's time zone on later days.
+    func loggedDay(_ date: Date) -> Int {
+        var low = 0
+        var high = midnights.count
+        while low < high {
+            let middle = low + (high - low) / 2
+            if midnights[middle].day <= date {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        guard low > 0 else { return day(of: date) }
+        let saved = midnights[low - 1]
+        let elapsed = date.timeIntervalSince(saved.day)
+        if elapsed < 86400 || (elapsed < 90000 && low < midnights.count
+            && day(of: midnights[low]) == day(of: saved) + 1)
+        {
+            return day(of: saved)
+        }
+        return day(of: date)
+    }
 
     func day(of date: Date) -> Int {
         let local = date.timeIntervalSinceReferenceDate + Double(timeZone.secondsFromGMT(for: date))

@@ -25,6 +25,7 @@ struct PatternComparison {
         let habitValues = shared.compactMap { causes[$0] }
         let outcomeValues = shared.compactMap { results[$0] }
         // What never changes cannot follow anything.
+        // mutant-equivalent: Constant outcomes also fail standardization. This avoids ranking them.
         guard outcomeValues.contains(where: { $0 != outcomeValues[0] }) else { return nil }
         let split = habit.isYesOrNo ? 0.5 : PatternStatistics.evenSplit(habitValues)
         let pairs = zip(habitValues, outcomeValues)
@@ -49,6 +50,7 @@ struct PatternComparison {
     var isNoticeable: Bool {
         abs(correlation) >= PatternFinder.minimumCorrelation
             && abs(difference) >= outcome.noticeableDifference
+            // mutant-equivalent: Both magnitude checks already exclude zero.
             && (difference > 0) == (correlation > 0)
     }
 

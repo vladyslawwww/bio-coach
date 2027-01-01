@@ -352,3 +352,28 @@ extension PatternFinderTests {
         #expect(found(.walk).isEmpty)
     }
 }
+
+extension PatternFinderTests {
+    @Test("Ten longer nights are enough even with gaps across 107 days")
+    func sparseSleepHistory() throws {
+        // Only shifts of ±5, ±27, ±28 and ±38 days overlap at least ten times.
+        // The first three pairs have exactly ten matches each.
+        let logged = [
+            0, 1, 5, 8, 11, 16, 23, 26, 27, 39, 42, 44, 45, 47,
+            50, 56, 57, 64, 74, 75, 78, 80, 83, 85, 88, 96, 102, 106,
+        ]
+        let longer = [1, 16, 23, 27, 64, 74, 75, 85, 88, 96]
+        func findings(_ nights: [Int]) -> [CorrelationFinding] {
+            let days = logged.map { index in
+                let rested = nights.contains(index)
+                return snapshot(index, sleep: rested ? 8 : 6, energy: rested ? 5 : 2)
+            }
+            return patterns(days, today: 121)
+        }
+        let link = try #require(findings(longer).first)
+        #expect(link.id == "sleep-energy")
+        #expect(link.daysCompared == 28)
+        #expect(link.difference == 3)
+        #expect(findings(Array(longer.dropLast())).isEmpty)
+    }
+}

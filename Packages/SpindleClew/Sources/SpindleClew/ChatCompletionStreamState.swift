@@ -13,6 +13,7 @@ actor ChatCompletionStreamState {
     var finished = false
     private var openBlocks: Set<Int> = []
     var stopReason: String?
+    private(set) var usage: [String: BYOKJSONValue] = [:]
 
     init(platform: BYOKPlatform) {
         self.platform = platform
@@ -54,6 +55,8 @@ actor ChatCompletionStreamState {
 
     private func readAnthropic(_ root: [String: BYOKJSONValue]) throws -> String? {
         let delta = root["delta"]?.objectValue
+        mergeUsage(root["message"]?.objectValue?["usage"])
+        mergeUsage(root["usage"])
         switch root["type"]?.stringValue {
         case "message_delta":
             stopReason = delta?["stop_reason"]?.stringValue
@@ -78,16 +81,23 @@ actor ChatCompletionStreamState {
         return nil
     }
 
+    /// Counts are running totals, and a later event may leave some out.
+    private func mergeUsage(_ update: BYOKJSONValue?) {
+        for (name, count) in update?.objectValue ?? [:] where count != .null {
+            usage[name] = count
+        }
+    }
+
     private func applyAnthropicDelta(_ delta: [String: BYOKJSONValue]?, index: Int?) throws -> String? {
         guard let index, openBlocks.contains(index), let block = blocks[index]
         else { throw BYOKClewError.invalidResponse }
         if let partial = delta?["partial_json"]?.stringValue {
             blocks[index]?.arguments += partial
         }
-        if block.fields["type"]?.stringValue == "text", let piece = delta?["text"]?.stringValue {
-            blocks[index]?.fields["text"] = .string((block.fields["text"]?.stringValue ?? "") + piece)
-            return piece
+        for name in ["text", "thinking", "signature"] {
+            guard let piece = delta?[name]?.stringValue else { continue }
+            blocks[index]?.fields[name] = .string((block.fields[name]?.stringValue ?? "") + piece)
         }
-        return nil
+        return block.fields["type"]?.stringValue == "text" ? delta?["text"]?.stringValue : nil
     }
 }

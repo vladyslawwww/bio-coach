@@ -53,6 +53,7 @@ public struct PatternFinder: Sendable {
         for count in Self.earlierScans where !found.isEmpty {
             let before = Self.links(in: days.earlier(by: count, than: today))
             found.removeAll { link in
+                // mutant-equivalent: Only noticeable, nonzero correlations reach this comparison.
                 !before.contains { $0.id == link.id && ($0.correlation > 0) == (link.correlation > 0) }
             }
         }

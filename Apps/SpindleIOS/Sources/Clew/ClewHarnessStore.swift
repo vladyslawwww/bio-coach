@@ -25,7 +25,7 @@ final class ClewHarnessStore: ObservableObject {
     @Published var discoveredModels: [BYOKModelDescriptor]
     @Published var connectionState: ClewConnectionState = .idle
     var connectionCheckID: UUID?
-    @Published var lastGeminiCacheUsage: String?
+    @Published var lastCacheUsage: String?
     @Published var reasoningSummary = ""
     @Published var acceptsSteering = false
     var activeRunTask: Task<Void, Never>?
@@ -120,6 +120,7 @@ final class ClewHarnessStore: ObservableObject {
 
     func selectPlatform(_ next: BYOKPlatform) async {
         connectionCheckID = nil
+        lastCacheUsage = nil
         platform = next
         model = BYOKHarnessConfig.defaultModel(for: next)
         discoveredModels = BYOKProviderDiagnostics.curatedCatalog(for: next)

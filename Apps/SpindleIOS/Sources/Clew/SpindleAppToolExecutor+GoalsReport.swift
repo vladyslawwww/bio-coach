@@ -16,6 +16,9 @@ extension SpindleAppToolExecutor {
             "last_four_weeks": .object(Dictionary(uniqueKeysWithValues: PillarKind.allCases.dropFirst().map {
                 ($0.rawValue, .string(GoalBaseline(input: input).advice(for: $0, goal: settings.pillars)))
             })),
+            "what_fills_each_pillar": .object(Dictionary(uniqueKeysWithValues: PillarKind.allCases.map {
+                ($0.rawValue, .string(PillarExplanation($0, goal: settings.pillars).text))
+            })),
             "result": .null,
         ]
         guard let body = GoalPlan.Body(input: input) else { return report }

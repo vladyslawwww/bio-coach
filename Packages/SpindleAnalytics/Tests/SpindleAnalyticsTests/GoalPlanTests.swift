@@ -222,6 +222,8 @@ struct GoalPlanTests {
         #expect(try advice(7.5) == "You average 6 h 30 min. That is 1 h more.")
         let rested = try GoalBaseline(input: input(snapshots: [snapshot(-1, sleep: 7.5)]))
         #expect(rested.advice(for: .sleep, goal: .standard) == "You average 7 h 30 min. You already do this.")
+        let met = try rested.advice(for: .sleep, goal: PillarGoalThresholds(sleepHoursGoal: 7.5))
+        #expect(met == "You average 7 h 30 min. You already do this.")
         #expect(try advice(6.8) == "You average 6 h 30 min. Most adults need 7 hours or more.")
         #expect(try advice(6.5) == "You average 6 h 30 min. Most adults need 7 hours or more.")
         let unknown = try GoalBaseline(input: input())

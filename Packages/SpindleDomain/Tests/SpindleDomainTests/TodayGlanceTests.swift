@@ -97,6 +97,28 @@ struct TodayGlanceTests {
         #expect(twice.applying(.finishStep(id: "a", dayID: "1970-01-03")) == twice)
     }
 
+    @Test("A finished step settles the goal it moves on, and no other", arguments: [
+        (RoutineItemKind.workoutOrMVS, [NextAction.checkIn]),
+        (.moodEnergyCheckIn, [.train]),
+        (.eveningCloseout, []),
+        (.weighIn, [.train, .checkIn]),
+    ])
+    func finishedStepSettlesGoal(kind: RoutineItemKind, left: [NextAction]) {
+        let day = TodayGlance(
+            dayID: "1970-01-02",
+            isPaused: false,
+            steps: [.init(id: "x", title: "", detail: "", kind: kind, slot: .daytime, finishesWithTap: true)],
+            goals: [
+                .init(pillar: .strength, progress: 0.5, reading: "", next: .train),
+                .init(pillar: .mind, progress: 0.5, reading: "", next: .checkIn),
+            ],
+            water: .init(loggedMillilitres: 0, routine: .standard),
+            slotStarts: []
+        )
+        let after = day.applying(.finishStep(id: "x", dayID: "1970-01-02"))
+        #expect(after.goals.compactMap(\.next) == left)
+    }
+
     @Test("Every link opens the screen it was made for")
     func links() throws {
         for link in SpindleLink.allCases {

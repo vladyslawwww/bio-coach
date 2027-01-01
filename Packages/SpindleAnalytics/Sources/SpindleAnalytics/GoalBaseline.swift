@@ -6,6 +6,8 @@ public struct GoalBaseline: Equatable, Sendable {
     static let weeks = 4
 
     public let averageSteps: Int?
+    /// How many days that average is made of.
+    let stepDays: Int
     public let averageSleepHours: Double?
     /// Sessions in each of the last four whole weeks.
     public let trainingDays: [Int]
@@ -21,6 +23,7 @@ public struct GoalBaseline: Equatable, Sendable {
             }
         }
         let steps = recent.compactMap(\.measuredSteps)
+        stepDays = steps.count
         averageSteps = steps.isEmpty ? nil : steps.reduce(0, +) / steps.count
         averageSleepHours = BodyWeightReview.average(
             recent.compactMap(\.sleep?.durationHours).filter { $0.isFinite && $0 > 0 }
@@ -48,6 +51,11 @@ public struct GoalBaseline: Equatable, Sendable {
         }
     }
 
+    /// A little more than now, in round numbers.
+    static func closerSteps(from average: Int) -> Int {
+        max(1000, Int((Double(average) * 1.15 / 500).rounded(.up)) * 500)
+    }
+
     private func stepAdvice(_ goal: Int) -> String {
         guard let average = averageSteps else {
             return "Most of the benefit is in by 7,000. Your average shows up once steps are connected."
@@ -59,7 +67,7 @@ public struct GoalBaseline: Equatable, Sendable {
         if Double(goal) <= Double(average) * 1.25 {
             return "\(now) This is a little more."
         }
-        let closer = max(1000, Int((Double(average) * 1.15 / 500).rounded(.up)) * 500)
+        let closer = Self.closerSteps(from: average)
         return closer < goal
             ? "\(now) \(closer.formatted()) is an easier next step."
             : "\(now) This is a step up."

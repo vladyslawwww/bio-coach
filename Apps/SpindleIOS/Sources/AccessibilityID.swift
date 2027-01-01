@@ -37,6 +37,10 @@ enum AccessibilityID {
     static let goalStepper = "spindle.goals.stepper"
     static let goalSave = "spindle.goals.save"
     static let goalUndo = "spindle.goals.undo"
+    static let suggestionTry = "spindle.suggestions.try"
+    static let suggestionRefuse = "spindle.suggestions.refuse"
+    static let suggestionUndo = "spindle.suggestions.undo"
+    static let suggestionUndoAll = "spindle.suggestions.undoAll"
 
     // Body numbers
     static let numbersReading = "spindle.numbers.reading"

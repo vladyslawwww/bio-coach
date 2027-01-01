@@ -21,8 +21,10 @@ struct RoutineReminderPlan: Equatable {
         today = evaluation.items.filter(\.status.isDueNow).map {
             TodayGlance.Step($0, supplements: supplements)
         }
-        everyDay = config.items.filter { $0.isEnabled && $0.cadenceDays == 1 }.map {
-            TodayGlance.Step(.init(item: $0, status: .due, detailText: ""), supplements: supplements)
-        }
+        everyDay = DailyRoutineEvaluator.list(config, wellness: input.wellnessSnapshot)
+            .filter { $0.cadenceDays == 1 }
+            .map {
+                TodayGlance.Step(.init(item: $0, status: .due, detailText: ""), supplements: supplements)
+            }
     }
 }

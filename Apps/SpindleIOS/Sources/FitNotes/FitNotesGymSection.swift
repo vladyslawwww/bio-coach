@@ -38,17 +38,22 @@ struct FitNotesGymSection: View {
             Button("Add machine", systemImage: "plus") {
                 editMachine(FitNotesMachineEdit(newMachineAt: gym))
             }
-            .accessibilityIdentifier("gym.machine.add")
+            .accessibilityIdentifier(AccessibilityID.gymAddMachine)
             Button("Add machines with Clew", systemImage: "camera") { perform(.askClew) }
             Button("Edit gym") { perform(.edit) }
             Button("Remove gym", role: .destructive) { perform(.remove) }
         }
     }
 
+    private func exerciseSummary(of machine: GymMachineProfile) -> String {
+        let others = machine.exercises.count - 1
+        return others > 0 ? "\(machine.exerciseName) and \(others) more" : machine.exerciseName
+    }
+
     private func label(for machine: GymMachineProfile) -> some View {
         VStack(alignment: .leading) {
             Text(machine.name)
-            Text(machine.exercises.map(\.name).joined(separator: ", ")).font(.footnote)
+            Text(exerciseSummary(of: machine)).font(.footnote)
                 .foregroundStyle(SpindlePalette.inkMuted)
             if let settings = machine.settings, !settings.isEmpty {
                 Text(settings.keys.sorted().map { "\($0) \(settings[$0, default: ""])" }

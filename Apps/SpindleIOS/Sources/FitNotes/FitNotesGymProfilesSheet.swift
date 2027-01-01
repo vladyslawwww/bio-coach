@@ -32,7 +32,9 @@ struct FitNotesGymProfilesSheet: View {
                 }
             }
             .navigationTitle("Gym profiles")
-            .toolbar { Button("Done") { dismiss() } }
+            .toolbar {
+                Button("Done") { dismiss() }.accessibilityIdentifier(AccessibilityID.gymsDone)
+            }
             .sheet(item: $editedGym) { gym in
                 FitNotesGymEditor(gym: gym) { await saveGym($0) }
             }

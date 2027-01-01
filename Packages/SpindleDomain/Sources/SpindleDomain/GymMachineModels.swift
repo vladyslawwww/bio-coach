@@ -116,11 +116,12 @@ public struct RankedGymMachineAlternative: Codable, Equatable, Identifiable, Sen
 }
 
 public enum GymMachineAlternativeRanker {
+    /// Without a movement group, only machines with the same exercise are returned.
     /// Returns every matching option, ordered by exact-exercise fit, then stable display order.
     public static func rank(
         machines: [GymMachineProfile],
         exerciseName: String,
-        movementGroup: TrainingCoverageGroup,
+        movementGroup: TrainingCoverageGroup?,
         excluding machineID: String?,
         exerciseID: String? = nil
     ) -> [RankedGymMachineAlternative] {

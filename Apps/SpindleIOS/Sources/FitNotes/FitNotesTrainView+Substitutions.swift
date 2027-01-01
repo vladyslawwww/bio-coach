@@ -6,11 +6,10 @@ extension FitNotesTrainView {
     func substitutionMenu(for group: FitNotesExerciseGroup) -> some View {
         let preferences = trainingStore.state.gyms
         if
-            let gym = preferences.venues.first(where: { $0.id == preferences.defaultVenueID }),
-            let movement = movementGroup(for: group, preferences: preferences, gym: gym)
+            let gym = preferences.venues.first(where: { $0.id == preferences.defaultVenueID })
         {
             let options = gym.substitutions(
-                movement: movement,
+                movement: movementGroup(for: group, preferences: preferences, gym: gym),
                 exercise: group.exerciseName,
                 excludingMachineID: group.entries.last?.loggedSet.machineID,
                 library: preferences.exerciseLibrary

@@ -1,34 +1,16 @@
 import SpindleDomain
-import SpindleVision
 import SwiftUI
-
-struct FitNotesMachineEdit: Identifiable {
-    let gym: TrainingVenueProfile
-    let machine: GymMachineProfile
-    let isNew: Bool
-
-    var id: String {
-        machine.id
-    }
-}
-
-extension FitNotesMachineEdit {
-    init(newMachineAt gym: TrainingVenueProfile) {
-        self.init(
-            gym: gym,
-            machine: GymMachineProfile(
-                id: UUID().uuidString, name: "", exerciseName: "", movementGroup: .push
-            ),
-            isNew: true
-        )
-    }
-}
 
 /// Adds or edits one machine by hand, without a Clew key or connection.
 struct FitNotesMachineEditor: View {
-    private struct OtherExercise: Identifiable {
+    struct OtherExercise: Identifiable {
         let id = UUID()
         var name: String
+    }
+
+    struct ScannedMachine {
+        let name: String
+        let kind: GymMachineKind
     }
 
     private struct SettingRow: Identifiable {
@@ -38,11 +20,14 @@ struct FitNotesMachineEditor: View {
     }
 
     @Environment(\.dismiss) private var dismiss
-    @State private var draft: GymMachineProfile
+    @State var draft: GymMachineProfile
     private let original: GymMachineProfile
-    @State private var others: [OtherExercise]
+    @State var others: [OtherExercise]
     @State private var settings: [SettingRow]
     @State private var saving = false
+    /// The form as the last scan left it, or an untouched new one. Anything else is the user's own.
+    @State var replaceable: [String]
+    @State var pending: ScannedMachine?
     let gymName: String
     let isNew: Bool
     let save: (GymMachineProfile) async -> Void
@@ -53,6 +38,7 @@ struct FitNotesMachineEditor: View {
         _others = State(initialValue: (edit.machine.otherExerciseNames ?? []).map { OtherExercise(name: $0) })
         _settings = State(initialValue: (edit.machine.settings ?? [:]).sorted { $0.key < $1.key }
             .map { SettingRow(name: $0.key, value: $0.value) })
+        _replaceable = State(initialValue: edit.isNew ? ["", "", edit.machine.movementGroup.rawValue] : [])
         gymName = edit.gym.name
         isNew = edit.isNew
         self.save = save
@@ -62,10 +48,21 @@ struct FitNotesMachineEditor: View {
         NavigationStack {
             SpindleForm {
                 Section(gymName) {
-                    LabelScanButton(title: "Scan the placard", onScan: fill)
+                    LabelScanButton(title: "Scan the placard", onScan: read)
+                        .confirmationDialog(
+                            "Replace this machine's details?",
+                            isPresented: Binding(get: { pending != nil }, set: { _ in pending = nil }),
+                            titleVisibility: .visible,
+                            presenting: pending
+                        ) { scanned in
+                            Button("Use \(scanned.name)") { fill(from: scanned) }
+                            Button("Keep what's here", role: .cancel) {}
+                        } message: { scanned in
+                            Text("The name and exercises become those of a \(scanned.kind.name).")
+                        }
                     TextField("Machine name", text: $draft.name)
                         .accessibilityLabel("Machine name")
-                        .accessibilityIdentifier("gym.machine.name")
+                        .accessibilityIdentifier(AccessibilityID.machineName)
                     TextField("Main exercise", text: $draft.exerciseName)
                         .accessibilityLabel("Main exercise")
                         .accessibilityIdentifier("gym.machine.exercise")
@@ -102,11 +99,14 @@ struct FitNotesMachineEditor: View {
             .navigationTitle(isNew ? "Add Machine" : "Edit Machine")
             .spindleKeyboardDismiss()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier(AccessibilityID.machineCancel)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { Task { await persist() } }
                         .disabled(saving || !isValid)
-                        .accessibilityIdentifier("gym.machine.save")
+                        .accessibilityIdentifier(AccessibilityID.machineSave)
                 }
             }
         }
@@ -116,42 +116,6 @@ struct FitNotesMachineEditor: View {
         [draft.name, draft.exerciseName].allSatisfy {
             !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         } && draft.loadIncrementKg.map { $0.isFinite && $0 > 0 } != false
-    }
-
-    private var kind: GymMachineKind? {
-        GymMachineKind.named(in: [draft.name])
-    }
-
-    private func missing(from kind: GymMachineKind) -> [String] {
-        let listed = Set(([draft.exerciseName] + others.map(\.name)).map(TrainingExerciseIdentity.id(for:)))
-        return kind.exerciseNames.filter { !listed.contains(TrainingExerciseIdentity.id(for: $0)) }
-    }
-
-    private func add(_ kind: GymMachineKind) {
-        var names = missing(from: kind)
-        if draft.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !names.isEmpty {
-            draft.exerciseName = names.removeFirst()
-            draft.movementGroup = kind.movement
-        }
-        others += names.map { OtherExercise(name: $0) }
-    }
-
-    private func fill(from scan: LabelScan) -> String {
-        let lines = scan.rows.map(\.text)
-        guard let kind = GymMachineKind.named(in: lines) else {
-            return "No known machine name found. Photograph the name on the machine, or type it in."
-        }
-        if isNew {
-            // A second photo replaces what the first one filled in.
-            draft.exerciseName = ""
-            others = []
-        }
-        if isNew || draft.name.isEmpty {
-            draft.name = [GymMachineKind.maker(in: lines), kind.name].compactMap(\.self)
-                .joined(separator: " ")
-        }
-        add(kind)
-        return "Found \(kind.name). Remove any exercises you don't do on it."
     }
 
     private func persist() async {
@@ -175,17 +139,5 @@ struct FitNotesMachineEditor: View {
             loadIncrementKg: draft.loadIncrementKg,
             cableRatio: draft.cableRatio
         ))
-    }
-}
-
-private extension TrainingCoverageGroup {
-    var title: String {
-        switch self {
-        case .lowerBody: "Lower body"
-        case .hipHinge: "Hip hinge"
-        case .push: "Push"
-        case .pull: "Pull"
-        case .trunk: "Trunk"
-        }
     }
 }

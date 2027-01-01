@@ -59,6 +59,14 @@
       "allowedExternalImports": ["Foundation", "FoundationNetworking", "Darwin", "Glibc", "Security", "OSLog"],
       "requiresUnitTests": true
     },
+    "SpindleVision": {
+      "path": "Packages/SpindleVision",
+      "kind": "package",
+      "layer": "engine",
+      "allowedInternalDeps": [],
+      "allowedExternalImports": ["Foundation", "AVFoundation", "QuartzCore"],
+      "requiresUnitTests": true
+    },
     "SpindleVoice": {
       "path": "Packages/SpindleVoice",
       "kind": "package",
@@ -77,6 +85,7 @@
         "SpindleSync",
         "SpindleClew",
         "SpindlePersistence",
+        "SpindleVision",
         "SpindleVoice"
       ],
       "allowedExternalImports": [
@@ -99,6 +108,7 @@
         "UniformTypeIdentifiers",
         "PhotosUI",
         "SafariServices",
+        "QuartzCore",
         "OpenUI"
       ],
       "requiresUnitTests": false

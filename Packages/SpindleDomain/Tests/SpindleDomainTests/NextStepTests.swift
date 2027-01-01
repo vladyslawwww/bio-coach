@@ -140,6 +140,16 @@ struct NextStepTests {
         #expect(closed.goals.map(\.progress) == [1, 0.2, 0.5])
     }
 
+    @Test("The last bottle ends the request for water, and a supplement does not")
+    func lastBottle() {
+        let thirsty = [TodayGlance.Goal(pillar: .food, progress: 0.5, reading: "", next: .drink)]
+        let one = day(nil, thirsty, logged: 0).applying(.logBottle)
+        #expect(one.next(in: .daytime).action == .drink)
+        #expect(one.applying(.logBottle).next(in: .daytime).action == .rest)
+        let stack = day(.morningSupplements, thirsty).applying(.finishStep(id: "a", dayID: "d"))
+        #expect(stack.next(in: .daytime).headline == "Time for a drink.")
+    }
+
     @Test("The glance uses the part of the day, and a pause asks for nothing")
     func glance() {
         let open = day(.weighIn, goals(0.5), slot: .morning)

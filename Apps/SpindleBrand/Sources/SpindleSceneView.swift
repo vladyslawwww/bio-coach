@@ -36,8 +36,9 @@ struct SpindleSceneView: View {
         }
         .accessibilityHidden(true)
         .onChange(of: scene) { old, _ in
-            from = old
-            changedAt = .now
+            // A change nobody could see is not played back later.
+            from = isPaused ? nil : old
+            changedAt = isPaused ? .distantPast : .now
         }
         .onChange(of: isPaused, initial: true) { _, isPaused in
             if let startedAt {

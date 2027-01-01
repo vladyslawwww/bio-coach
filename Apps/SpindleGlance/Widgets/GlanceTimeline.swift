@@ -33,11 +33,8 @@ struct GlanceTimeline: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (GlanceEntry) -> Void) {
         let day = TodayGlanceFile.shared.day(.now, calendar: .current)
-        completion(day == nil && context.isPreview ? .sample : GlanceEntry(
-            date: .now,
-            day: day,
-            look: day?.look ?? .day
-        ))
+        let look = TodayGlanceFile.shared.load().last?.look ?? .day
+        completion(day == nil && context.isPreview ? .sample : GlanceEntry(date: .now, day: day, look: look))
     }
 
     func getTimeline(in _: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
@@ -46,7 +43,8 @@ struct GlanceTimeline: TimelineProvider {
         let days = TodayGlanceFile.shared.load()
         let today = calendar.startOfDay(for: now)
         // One day longer than the data, so the sky goes on when the app has not been opened.
-        let daysAhead = (0 ... days.count).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let lastDay = max(1, days.count)
+        let daysAhead = (0 ... lastDay).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
         let light = daysAhead.flatMap { [$0] + Daylight.changes(on: $0, calendar: calendar) }
         let later = Set(days.flatMap(\.slotStarts).map(\.date) + light).filter { $0 > now }
         let entries = ([now] + later.sorted()).map { date in

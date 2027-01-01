@@ -52,6 +52,11 @@ public struct TodayGlance: Codable, Equatable, Sendable {
             self.reading = reading
             self.next = next
         }
+
+        /// Asks for nothing more today.
+        var settled: Self {
+            Self(pillar: pillar, progress: progress, reading: reading)
+        }
     }
 
     public struct Water: Codable, Equatable, Sendable {
@@ -161,18 +166,27 @@ public struct TodayGlance: Codable, Equatable, Sendable {
             loggedMillilitres: water.loggedMillilitres + water.routine.bottleAmountMillilitres,
             routine: water.routine
         )
-        let left = water.bottlesLeft > 0 ? steps : steps.filter { $0.kind != .hydrationTarget }
-        return replacing(steps: left, goals: goals, water: water)
+        guard water.bottlesLeft == 0 else { return replacing(steps: steps, goals: goals, water: water) }
+        return replacing(
+            steps: steps.filter { $0.kind != .hydrationTarget },
+            goals: goals.map { $0.next == .drink ? $0.settled : $0 },
+            water: water
+        )
     }
 
     /// The goals wait for the iPhone, but the day must not ask again for what was just done.
     private func finishing(_ id: String) -> Self {
-        let done = steps.first { $0.id == id }.map { NextAction($0.kind) }
+        let kind = steps.first { $0.id == id }?.kind
         return replacing(
             steps: steps.filter { $0.id != id },
             goals: goals.map { goal in
-                done == .windDown || goal.next == done
-                    ? Goal(pillar: goal.pillar, progress: goal.progress, reading: goal.reading) : goal
+                let isSettled = switch kind {
+                case .eveningCloseout: true
+                case .workoutOrMVS: goal.next == .train
+                case .moodEnergyCheckIn: goal.next == .checkIn
+                default: false
+                }
+                return isSettled ? goal.settled : goal
             },
             water: water
         )

@@ -73,6 +73,7 @@ struct NextMoveTests {
     func food() throws {
         #expect(try food(input()) == .eat)
         #expect(try food(input(calories: 2600)) == nil)
+        #expect(try food(input(calories: 2100)) == nil)
         #expect(try food(input(calories: 2600, water: 250)) == .drink)
         #expect(try food(input(calories: 2000, protein: 160, water: 250)) == .drink)
         #expect(try food(input(calories: 2600, water: 250), skipping: [.hydrationTarget]) == nil)
@@ -89,6 +90,16 @@ struct NextMoveTests {
         #expect(try next(.mind, skipping: [.moodEnergyCheckIn]) == nil)
         #expect(try next(.movement, skipping: [.workoutOrMVS]) == .walk)
         #expect(try next(.sleep, skipping: []) == nil)
+    }
+
+    @Test("A step ticked off by hand counts as done for today")
+    func ticked() throws {
+        let workout = DailyRoutineConfig.standard.items.filter { $0.kind == .workoutOrMVS }.map(\.id)
+        let archive = DailyRoutineArchive(
+            dayOverrides: [dayID: RoutineDayOverride(dayID: dayID, completedItemIDs: workout)]
+        )
+        let goals = try TodayGlance(archive: archive, input: input()).goals
+        #expect(goals.first { $0.pillar == .strength }?.next == nil)
     }
 
     @Test("Once the day is closed, no goal asks for anything")

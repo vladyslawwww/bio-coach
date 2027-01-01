@@ -66,6 +66,11 @@ struct FitNotesMachineEditor: View {
                     TextField("Main exercise", text: $draft.exerciseName)
                         .accessibilityLabel("Main exercise")
                         .accessibilityIdentifier("gym.machine.exercise")
+                    if let kind, kind.isOneOfSeveral, hasNoMainExercise {
+                        ForEach(kind.exerciseNames, id: \.self) { name in
+                            Button("Use \(name)") { use(name, movement: kind.movement) }
+                        }
+                    }
                     Picker("Movement", selection: $draft.movementGroup) {
                         ForEach(TrainingCoverageGroup.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
@@ -73,7 +78,7 @@ struct FitNotesMachineEditor: View {
                         .keyboardType(.decimalPad)
                 }
                 Section("Also used for") {
-                    if let kind, !missing(from: kind).isEmpty {
+                    if let kind, !kind.isOneOfSeveral, !missing(from: kind).isEmpty {
                         Button("Add usual \(kind.name) exercises", systemImage: "sparkles") { add(kind) }
                             .accessibilityIdentifier("gym.machine.usual")
                     }

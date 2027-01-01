@@ -41,6 +41,19 @@ struct ExerciseNameSearchTests {
         ("wyciskania sztanga lezac", "flat_bb_bench"),
         ("Рзогинання ніг", "leg_extension"),
         ("RLD", "romanian_deadlift"),
+        ("RDLs", "romanian_deadlift"),
+        ("pull ups", "pull_up"),
+        ("pull-ups", "pull_up"),
+        ("chin ups", "pull_up"),
+        ("t bar rows", "tbar_chest_row"),
+        // Words from two names of one exercise.
+        ("wyciskanie sztangi na ławce płaskiej", "flat_bb_bench"),
+        ("жим штанги на горизонтальній лаві", "flat_bb_bench"),
+        ("wznosy hantli bokiem", "db_lateral_raise"),
+        ("uginanie nóg na maszynie", "seated_leg_curl"),
+        ("розгинання ніг у тренажері", "leg_extension"),
+        ("przysiad ze sztangą na plecach", "back_squat"),
+        ("підтягування на турніку", "pull_up"),
         ("OPH", "seated_db_ohp"),
         ("przysiady wahadłowe", "pendulum_squat"),
         ("маятникові присідання", "pendulum_squat"),
@@ -84,6 +97,12 @@ struct ExerciseNameSearchTests {
     @Test("A short word is not taken for another one letter away")
     func shortWords() {
         #expect(!ExerciseCatalog.search(query: "hack").contains { $0.id == "back_squat" })
+    }
+
+    @Test("Plural rows are found", arguments: ["rows", "cable rows", "dumbbell rows"])
+    func rows(query: String) throws {
+        let first = try #require(ExerciseCatalog.search(query: query).first)
+        #expect(first.name.contains("Row"))
     }
 
     @Test("An equipment word lists everything for it, best exercises first")

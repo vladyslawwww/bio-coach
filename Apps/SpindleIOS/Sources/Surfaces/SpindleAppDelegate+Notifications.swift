@@ -4,8 +4,19 @@ import UserNotifications
 extension SpindleAppDelegate: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
         _: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler done: @escaping @Sendable () -> Void
+    ) {
+        // Immutable, and iOS hands it over for good. Apple has not marked it safe to send.
+        nonisolated(unsafe) let response = response
+        Task {
+            await answer(response)
+            // iOS stops the app when this is called off the main thread, as the async form does.
+            await MainActor.run { done() }
+        }
+    }
+
+    nonisolated func answer(_ response: UNNotificationResponse) async {
         let request = response.notification.request
         let link = (request.content.userInfo[SpindleNotification.linkKey] as? String)
             .flatMap(SpindleLink.init(rawValue:)) ?? .today

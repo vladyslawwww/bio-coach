@@ -15,7 +15,7 @@ The film's "Today is covered" scene is redrawn at full width, with the app's own
 
 The film is a web page that [HyperFrames](https://github.com/heygen-com/hyperframes) 0.10.85 turns into video. Its source is in [scripts/demo-film](../../scripts/demo-film/index.html).
 
-1. Build the app and boot an iPhone 17 Pro simulator. Record the takes with `scripts/demo-film/take.sh a`, `clew`, `every cloth` and `pillar`.
+1. Build the app and boot an iPhone 17 Pro simulator. Record the takes with `scripts/demo-film/take.sh a`, `clew`, `every light` and `pillar`.
 2. Start a project with `npx hyperframes@0.10.85 init film`, and copy in `index.html` and `cut.py`.
 3. Run `python3 cut.py <folder with takes>/`. Add `assets/fonts/FamiljenGrotesk-Bold.ttf`, `assets/watch.png`, `assets/music.mp3` and `assets/sfx/click-soft.mp3`.
 4. Run `npx hyperframes@0.10.85 check`, then `render --quality delivery -o out.mp4`.

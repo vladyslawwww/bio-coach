@@ -14,11 +14,19 @@ extension FitNotesMachineEditor {
 
     func add(_ kind: GymMachineKind) {
         var names = missing(from: kind)
-        if draft.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !names.isEmpty {
-            draft.exerciseName = names.removeFirst()
-            draft.movementGroup = kind.movement
+        if hasNoMainExercise, !names.isEmpty {
+            use(names.removeFirst(), movement: kind.movement)
         }
         others += names.map { OtherExercise(name: $0) }
+    }
+
+    var hasNoMainExercise: Bool {
+        draft.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func use(_ exercise: String, movement: TrainingCoverageGroup) {
+        draft.exerciseName = exercise
+        draft.movementGroup = movement
     }
 
     private var formText: [String] {
@@ -40,14 +48,18 @@ extension FitNotesMachineEditor {
             return "Found \(scanned.name)."
         }
         fill(from: scanned)
-        return "Found \(scanned.name). Remove any exercises you don't do on it."
+        return kind.isOneOfSeveral
+            ? "Found \(scanned.name). Choose which one it is below."
+            : "Found \(scanned.name). Remove any exercises you don't do on it."
     }
 
     func fill(from scanned: ScannedMachine) {
         draft.name = scanned.name
         draft.exerciseName = ""
         others = []
-        add(scanned.kind)
+        if !scanned.kind.isOneOfSeveral {
+            add(scanned.kind)
+        }
         replaceable = formText
     }
 }

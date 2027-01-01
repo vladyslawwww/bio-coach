@@ -59,6 +59,7 @@ extension AppRootView {
                     ? { Task { await health.retrySync() } } : nil,
                 toDo: toDoActions,
                 navigator: navigator,
+                isInFront: path.isEmpty && sheet == nil && !showsClewSetup,
                 showsList: $showsList
             )
             .navigationDestination(for: SpindleRoute.self) { route in
@@ -77,6 +78,7 @@ extension AppRootView {
                 band: SpindleDay.build(
                     input: analyticsInput, routine: routineEvaluation, thresholds: thresholds
                 ).bands.first { $0.pillar == pillar },
+                goal: thresholds,
                 calendar: health.calendar,
                 navigator: navigator
             )

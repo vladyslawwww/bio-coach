@@ -43,6 +43,17 @@ struct TimeBudgetedMVSPlannerTests {
         #expect(plan.estimatedMinutes == 30)
     }
 
+    @Test("A set that fills the time exactly is kept")
+    func setThatExactlyFits() {
+        let routine = WorkoutRoutine(
+            name: "One lift",
+            exercises: [WorkoutRoutineExercise(exerciseName: "Lift", defaultSets: 12, restSeconds: 45)],
+            updatedAt: Date(timeIntervalSince1970: 1_760_000_000)
+        )
+        // 20 min leaves 1020 s: 120 s for the first set, then ten more of 90 s each.
+        #expect(TimeBudgetedMVSPlanner.plan(from: routine, availableMinutes: 20).totalWorkingSets == 11)
+    }
+
     @Test("Preserves original exercise order among selected high-priority movements")
     func preservesLogicalExerciseOrder() {
         let upper = Self.sampleUpperRoutine()

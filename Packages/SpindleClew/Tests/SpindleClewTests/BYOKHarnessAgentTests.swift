@@ -276,6 +276,21 @@ struct BYOKHarnessAgentTests {
     }
 }
 
+extension BYOKHarnessAgentTests {
+    @Test("Waits longer after a rate limit than after a server error", arguments: [(429, 5.0), (503, 2.0)])
+    func geminiRetryWait(status: Int, seconds: Double) async throws {
+        let finalReply = #"{"candidates":[{"content":{"parts":[{"text":"Recovered"}]}}]}"#
+        let transport = ScriptedHarnessTransport(responses: ["{}", finalReply], statuses: [status, 200])
+        let agent = BYOKHarnessAgent(transport: transport, waitForRetry: { delay in
+            #expect(delay >= .seconds(seconds) && delay <= .seconds(seconds * 1.25))
+        })
+
+        let reply = try await agent.runTurn(geminiChatInput(), executor: StubHarnessExecutor())
+
+        #expect(reply.text == "Recovered")
+    }
+}
+
 private actor ScriptedHarnessTransport: ClewHTTPTransport {
     private var responses: [String]
     private var statuses: [Int]

@@ -157,6 +157,16 @@ struct PillarRulesTests {
         #expect(try today(.mind, [snapshot(-3, mood: low)]).actualSummary == "No check-in, 1 of 5 this week")
     }
 
+    @Test("With an even number of nights the usual bedtime lies between the middle two")
+    func evenNumberOfNights() throws {
+        let hours = [22.0, 22, 22, 24, 24, 24]
+        let earlier = hours.enumerated().map {
+            snapshot(-$0.offset - 1, sleep: SleepRecord(durationHours: 7, bedtimeHour24: $0.element))
+        }
+        let tonight = snapshot(0, sleep: SleepRecord(durationHours: 7, bedtimeHour24: 23))
+        #expect(try today(.sleep, earlier + [tonight]).parts.last?.reading == "Bed at your usual time")
+    }
+
     @Test("Bedtime is compared with the user's own usual, across midnight", arguments: [
         (23.5, 1.0, "Bed at your usual time"), (24.5, 1.0, "Bed 1 h from your usual"),
         (25.5, 0.5, "Bed 2 h from your usual"), (1.5, 0.5, "Bed 2 h from your usual"),

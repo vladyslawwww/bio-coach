@@ -1,5 +1,4 @@
 import Foundation
-import SpindleCoach
 import SpindleDomain
 import SpindlePersistence
 import SpindleSync
@@ -24,7 +23,6 @@ final class TrainingSessionStore: ObservableObject {
     let coordinator: TrainingSessionCoordinator
     private let deletionCoordinator: WorkoutHistoryDeletionCoordinator
     private let healthWorkoutDeleter: any HealthWorkoutDeletionSourceProtocol
-    let demoVerifier: any ExerciseDemoVerificationProtocol
     @Published private(set) var pendingWorkoutDeletionIDs: Set<UUID> = []
     /// FAC-47: labeled fallback when configured official public sources cannot be reached; saved evidence
     /// unchanged.
@@ -36,8 +34,7 @@ final class TrainingSessionStore: ObservableObject {
         planRepository: (any TrainingPlanRepositoryProtocol)? = nil,
         draftRepository: (any TrainingDraftRepositoryProtocol)? = nil,
         deletionTombstones: (any WorkoutDeletionTombstoneStoreProtocol)? = nil,
-        healthWorkoutDeleter: (any HealthWorkoutDeletionSourceProtocol)? = nil,
-        demoVerifier: any ExerciseDemoVerificationProtocol = FixtureExerciseDemoVerifier(evidence: [])
+        healthWorkoutDeleter: (any HealthWorkoutDeletionSourceProtocol)? = nil
     ) {
         let resolvedRepo = Self.resolveWorkoutRepository(scenario: scenario, override: repository)
         let resolvedPlanRepo = Self.resolvePlanRepository(scenario: scenario, override: planRepository)
@@ -56,7 +53,6 @@ final class TrainingSessionStore: ObservableObject {
             now: Self.currentTime(for: scenario)
         )
         self.healthWorkoutDeleter = resolvedHealthDeleter
-        self.demoVerifier = demoVerifier
         deletionCoordinator = WorkoutHistoryDeletionCoordinator(
             sessions: resolvedRepo,
             tombstones: resolvedTombstones

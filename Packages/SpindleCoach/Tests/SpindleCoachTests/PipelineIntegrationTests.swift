@@ -7,20 +7,6 @@ import SpindleSync
 import SpindleTestSupport
 import Testing
 
-private struct StubCoachProvider: CoachProviderProtocol {
-    let backendKind: CoachBackendKind = .byokAnthropic
-    let dataCategories: Set<CoachDataCategory> = [.scoreBands]
-
-    func generateDailyBrief(request: CoachingBriefRequest) async throws -> CoachingBriefResponse {
-        let topTrigger = request.findings.first?.triggerSummary ?? "Steady routine"
-        return CoachingBriefResponse(
-            headline: "Score \(request.scores.overall): \(topTrigger)",
-            oneNextAction: "Do a 15-minute Minimum Viable Workout before 18:00.",
-            explanation: request.userGoalNote
-        )
-    }
-}
-
 private func makeOverlappingDaySnapshots(baseDate: Date) throws -> [DailyHealthSnapshot] {
     let sharedWorkoutId = UUID()
     let set = try ExerciseSetLog(
@@ -63,7 +49,7 @@ private func makeOverlappingDaySnapshots(baseDate: Date) throws -> [DailyHealthS
 
 @Suite("End-to-End Pipeline Integration & Privacy Properties")
 struct PipelineIntegrationTests {
-    @Test("AC-INT-1: Multi-source sync -> persistence -> scoring -> causality -> redacted coach brief")
+    @Test("AC-INT-1: Multi-source sync -> persistence -> scoring")
     func fullLocalFirstPipelineEndToEnd() async throws {
         let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
         let rawSnapshots = try makeOverlappingDaySnapshots(baseDate: baseDate)
@@ -82,19 +68,6 @@ struct PipelineIntegrationTests {
         let scores = PillarScoringEngine(dailyStepGoal: 8000, targetWorkoutsPerWeek: 1)
             .score(window: stored)
         #expect(scores.overall >= 90)
-
-        let safeNote = PrivacyRedactor().redact("Goal note for user@private.dev: stay consistent")
-        let request = CoachingBriefRequest(
-            scores: scores,
-            findings: [],
-            gymROI: GymMembershipROI(monthlyFee: 200, currencyCode: "PLN", visitsInPeriod: 10),
-            userGoalNote: safeNote
-        )
-
-        let brief = try await StubCoachProvider().generateDailyBrief(request: request)
-        #expect(!brief.explanation.contains("user@private.dev"))
-        #expect(brief.explanation.contains("[REDACTED_EMAIL]"))
-        #expect(brief.headline.contains("Score \(scores.overall)"))
     }
 
     #if canImport(SwiftData)

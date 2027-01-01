@@ -17,8 +17,20 @@ public struct URLSessionYouTubeMetadataTransport: YouTubeMetadataHTTPTransport {
     }
 }
 
+public struct ExerciseDemoCandidate: Equatable, Sendable {
+    public let exerciseName: String
+    public let youtubeURL: String
+    public let source: String
+
+    public init(exerciseName: String, youtubeURL: String, source: String) {
+        self.exerciseName = exerciseName
+        self.youtubeURL = youtubeURL
+        self.source = source
+    }
+}
+
 /// Verifies exercise demonstrations using independently fetched public YouTube metadata.
-public struct YouTubeExerciseDemoVerifier: ExerciseDemoVerificationProtocol {
+public struct YouTubeExerciseDemoVerifier: Sendable {
     public static let maximumCandidates = 8
     public static let maximumMetadataBytes = 16384
 

@@ -67,7 +67,11 @@ private struct MetricHistoryChart: View {
                     }
                     .font(.subheadline.weight(.medium))
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(selected ? accent.opacity(0.18) : SpindlePalette.surfaceSunken, in: Capsule())
+                    .background(
+                        selected ? AnyShapeStyle(accent.opacity(0.18)) :
+                            AnyShapeStyle(SpindlePalette.surfaceSunken),
+                        in: Capsule()
+                    )
                     .foregroundStyle(selected ? accent : .primary)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }

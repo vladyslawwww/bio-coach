@@ -99,11 +99,7 @@ final class HealthStore {
     /// Number of retained imported records for a source (not manual check-ins).
     @discardableResult
     func saveCheckIn() async -> Bool {
-        let manualRecord = draft.makeManualSnapshot(
-            id: currentDayId,
-            day: currentDayStart,
-            target: todayNutritionTarget
-        )
+        let manualRecord = draft.makeManualSnapshot(id: currentDayId, day: currentDayStart)
         do {
             try await repository.upsert(manualRecord)
             manualByDayId[manualRecord.id] = manualRecord

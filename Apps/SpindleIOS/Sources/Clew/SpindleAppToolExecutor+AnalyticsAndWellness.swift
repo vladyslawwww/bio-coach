@@ -10,7 +10,6 @@ extension SpindleAppToolExecutor {
         case "log_caffeine": await toolLogCaffeine(call.arguments)
         case "configure_caffeine_limits": await toolConfigureCaffeineLimits(call.arguments)
         case "manage_supplement_stack": await toolManageSupplementStack(call.arguments)
-        case "log_nutrition": await toolLogNutrition(call.arguments)
         case "remove_exercise": await toolRemoveExercise(call.arguments)
         default: nil
         }

@@ -16,7 +16,8 @@ enum SpindleToolCatalog {
         progressPhotoTools + appSettingsTools + nutritionGoalTools + [nutritionSettingsTool] +
         trainingWriteTools +
         healthAndMemoryWriteTools +
-        progressTools + dailyRoutineTools + coachingTools + recordCorrectionTools + conditioningTools +
+        progressTools + dailyRoutineTools + foodTools + coachingTools + recordCorrectionTools +
+        conditioningTools +
         mesocycleTools + gymTools + [gymFeeTool, routinePauseTool] + healthRecordTools + dayPlanningTools
 
     private static let readTools: [BYOKToolDefinition] = [

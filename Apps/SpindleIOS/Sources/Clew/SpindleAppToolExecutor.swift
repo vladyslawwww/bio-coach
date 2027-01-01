@@ -11,6 +11,9 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     var reviewOnly = false
     var verifiedVideos: [String: String] = [:]
     var researchImages: [String: String] = [:]
+    /// Foods from the table and Open Food Facts that Clew may log by ID. They are saved once logged.
+    var foundFoods: [UUID: Food] = [:]
+    private(set) lazy var foodFinder = FoodFinder(client: health.productLookup)
     let trainingStore: TrainingSessionStore
     let fitNotes: FitNotesWorkoutStore
     let health: HealthStore
@@ -39,7 +42,8 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
         case "get_cardio", "get_clew_profile", "get_overview", "get_workouts", "get_exercise_progress",
              "analyze_training_progress",
              "get_routines", "get_health", "get_deep_analytics", "get_schedule", "get_calendar_conflicts",
-             "get_app_records", "get_app_settings", "get_nutrition_targets", "get_progress_photos",
+             "get_app_records", "get_app_settings", "get_nutrition_targets", "get_food_log",
+             "get_progress_photos",
              "get_apple_health_samples", "get_apple_health_types", "get_apple_health_series",
              "get_apple_health_clinical_record", "calculate", "summarize_numbers":
             true
@@ -108,6 +112,9 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
 
     private func executeClewFeature(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         if let outcome = await executeHealthRecordTool(call) {
+            return outcome
+        }
+        if let outcome = await executeFoodTool(call) {
             return outcome
         }
         if let outcome = await executeGymTool(call) {

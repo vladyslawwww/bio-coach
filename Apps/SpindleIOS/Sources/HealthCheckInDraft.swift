@@ -1,7 +1,7 @@
 import Foundation
 import SpindleDomain
 
-/// Mutable form draft for manual daily check-in (mood ratings + optional manual nutrition).
+/// Mutable form draft for the manual daily check-in: mood, energy, stress and sleep.
 struct HealthCheckInDraft: Equatable, Sendable {
     var mood: Int = 4
     var energy: Int = 4
@@ -9,11 +9,8 @@ struct HealthCheckInDraft: Equatable, Sendable {
     var tags: [String] = []
     var sleepHoursText: String = ""
     var sleepBedtimeText: String = ""
-    var caloriesText: String = ""
-    var proteinText: String = ""
-    var carbsText: String = ""
-    var fatText: String = ""
-    var isPartialNutritionDay: Bool?
+    /// Totals typed in for the day before food was logged item by item. A check-in must not erase them.
+    private var nutrition: DailyNutrition?
 
     init(
         mood: Int = 4,
@@ -21,11 +18,7 @@ struct HealthCheckInDraft: Equatable, Sendable {
         stress: Int = 2,
         tags: [String] = [],
         sleepHoursText: String = "",
-        sleepBedtimeText: String = "",
-        caloriesText: String = "",
-        proteinText: String = "",
-        carbsText: String = "",
-        fatText: String = ""
+        sleepBedtimeText: String = ""
     ) {
         self.mood = mood
         self.energy = energy
@@ -33,10 +26,6 @@ struct HealthCheckInDraft: Equatable, Sendable {
         self.tags = tags
         self.sleepHoursText = sleepHoursText
         self.sleepBedtimeText = sleepBedtimeText
-        self.caloriesText = caloriesText
-        self.proteinText = proteinText
-        self.carbsText = carbsText
-        self.fatText = fatText
     }
 
     init(from manualSnapshot: DailyHealthSnapshot?) {
@@ -44,24 +33,15 @@ struct HealthCheckInDraft: Equatable, Sendable {
             self.init()
             return
         }
-        let manualNutrition = manualSnapshot.nutrition?.source == .manualEntry
-            ? manualSnapshot.nutrition
-            : nil
         self.init(
             mood: manualSnapshot.mood?.moodScore ?? 4,
             energy: manualSnapshot.mood?.energyScore ?? 4,
             stress: manualSnapshot.mood?.stressScore ?? 2,
             tags: manualSnapshot.mood?.tags ?? [],
-            sleepHoursText: manualSnapshot.sleep.map { Self.formatMacro($0.durationHours) } ?? "",
-            sleepBedtimeText: manualSnapshot.sleep.map { Self.formatMacro($0.bedtimeHour24) } ?? "",
-            caloriesText: manualNutrition.filterReported(.calories).map { "\($0.caloriesKcal)" } ?? "",
-            proteinText: manualNutrition.filterReported(.protein)
-                .map { Self.formatMacro($0.proteinGrams) } ?? "",
-            carbsText: manualNutrition.filterReported(.carbohydrates)
-                .map { Self.formatMacro($0.carbsGrams) } ?? "",
-            fatText: manualNutrition.filterReported(.fat).map { Self.formatMacro($0.fatGrams) } ?? ""
+            sleepHoursText: manualSnapshot.sleep.map { Self.format($0.durationHours) } ?? "",
+            sleepBedtimeText: manualSnapshot.sleep.map { Self.format($0.bedtimeHour24) } ?? ""
         )
-        isPartialNutritionDay = manualNutrition?.isPartialDay
+        nutrition = manualSnapshot.nutrition
     }
 
     func makeManualSleep() -> SleepRecord? {
@@ -76,18 +56,14 @@ struct HealthCheckInDraft: Equatable, Sendable {
         return SleepRecord(durationHours: hours, bedtimeHour24: bedtime)
     }
 
-    func makeManualSnapshot(
-        id: String,
-        day: Date,
-        target: NutritionDailyTarget? = nil
-    ) -> DailyHealthSnapshot {
+    func makeManualSnapshot(id: String, day: Date) -> DailyHealthSnapshot {
         DailyHealthSnapshot(
             id: id,
             day: day,
             steps: 0,
             activeEnergyKcal: 0,
             sleep: makeManualSleep(),
-            nutrition: makeManualNutrition(target: target),
+            nutrition: nutrition,
             mood: MoodCheckIn(moodScore: mood, energyScore: energy, stressScore: stress, tags: tags),
             workouts: [],
             heart: nil,
@@ -96,32 +72,10 @@ struct HealthCheckInDraft: Equatable, Sendable {
         )
     }
 
-    func parseNonNegativeInt(_ raw: String) -> Int? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let value = Int(trimmed) else {
-            return nil
-        }
-        return max(0, value)
-    }
-
-    func parseNonNegativeDouble(_ raw: String) -> Double? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let value = Double(trimmed) else {
-            return nil
-        }
-        return max(0, value)
-    }
-
-    private static func formatMacro(_ value: Double) -> String {
+    private static func format(_ value: Double) -> String {
         if value.rounded() == value {
             return "\(Int(value))"
         }
         return String(format: "%.1f", value)
-    }
-}
-
-private extension DailyNutrition? {
-    func filterReported(_ field: NutritionField) -> DailyNutrition? {
-        flatMap { $0.reportedFields.contains(field) ? $0 : nil }
     }
 }

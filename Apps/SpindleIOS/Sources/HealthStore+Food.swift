@@ -80,6 +80,20 @@ extension HealthStore {
         await loadFoodLog()
     }
 
+    /// Takes back a change. Foods it added are forgotten unless something else in the log uses them.
+    func undo(_ change: FoodLogUndo) async throws {
+        for id in change.remove {
+            try await deleteFoodEntry(id: id)
+        }
+        for entry in change.restore {
+            try await log(entry)
+        }
+        let used = Set(foodEntries.map(\.foodID))
+        for id in change.forget where !used.contains(id) {
+            try await deleteFood(id: id)
+        }
+    }
+
     private func openFoodRepository() throws -> FoodRepository {
         guard let foodRepository else { throw FoodLogError.unavailable }
         return foodRepository
@@ -100,6 +114,15 @@ extension HealthStore {
             }
         rebuildSnapshots()
     }
+}
+
+/// How to put the food log back as it was. Small enough to keep with a chat message.
+struct FoodLogUndo: Codable {
+    static let kind = "restore_food_log"
+
+    let remove: [UUID]
+    let restore: [FoodEntry]
+    let forget: [UUID]
 }
 
 enum FoodLogError: LocalizedError {

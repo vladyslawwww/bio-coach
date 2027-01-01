@@ -47,7 +47,8 @@ public extension FoodRepository {
                 let nearby = DateInterval(
                     start: day.start.addingTimeInterval(-86400), end: day.end.addingTimeInterval(86400)
                 )
-                let replaced = try self.entries(in: nearby).filter { $0.diaryDay == diaryDay }
+                let replaced = try self.entries(in: nearby)
+                    .filter { $0.diaryDay != nil && $0.diaryDay == diaryDay }
                 try replaced.forEach { try entryEntity($0.id).map(modelContext.delete) }
                 try incoming.forEach(store)
                 days.append(.init(added: incoming, replaced: replaced))

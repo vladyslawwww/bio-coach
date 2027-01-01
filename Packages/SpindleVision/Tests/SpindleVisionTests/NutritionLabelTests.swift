@@ -90,6 +90,16 @@ struct NutritionLabelTests {
         #expect(label.values == [.energyKcal: 358])
     }
 
+    @Test("An apostrophe groups thousands, and a range is not two columns", arguments: [
+        (["100 g", "Energie 1’498 kJ", "Eiweiß 12 g"], [.energyKcal: 358, .protein: 12]),
+        (["100 g", "Energie (kJ/kcal) 1'498/358", "Eiweiß 12 g"], [.energyKcal: 358, .protein: 12]),
+        (["Portion 30 g 100 g", "Energie 107 kcal 358 kcal", "Fett (g) 4–8"], [.energyKcal: 358]),
+        (["100 g", "Energie 350-380 kcal", "Eiweiß 12 g", "Fett 4 – 8 g"], [.protein: 12]),
+    ] as [([String], [NutritionLabel.Field: Double])])
+    func wholeNumbers(rows: [String], expected: [NutritionLabel.Field: Double]) throws {
+        #expect(try #require(label(rows)).values == expected)
+    }
+
     @Test("Kilojoules are enough, and a photo too unsure to read is ignored") func energyAndConfidence() {
         #expect(label(["100 g", "Energia 1 498 kJ", "Sól 0 g"])?.values == [.energyKcal: 358, .salt: 0])
         let unsure = LabelScan(rows: [

@@ -19,8 +19,13 @@ struct NutritionColumns {
         basis = columns[index].hasSuffix("l") || columns[index].hasSuffix("л") ? .milliliters : .grams
     }
 
-    /// Nil when the text has more or fewer numbers than the table has columns.
-    func value(of field: NutritionLabel.Field, in text: String) -> Double? {
+    /// Nil when the text has more or fewer numbers than the table has columns, or states a range.
+    func value(of field: NutritionLabel.Field, in printed: String) -> Double? {
+        // An apostrophe groups thousands, and the ends of a range are not two columns.
+        let text = printed.replacingOccurrences(
+            of: #"(?<=\d)['’‘ʼ´`](?=\d{3}(?!\d))"#, with: "", options: .regularExpression
+        )
+        guard !LabelText.contains(#"\d ?[-–—−~] ?\d"#, in: text) else { return nil }
         let numbers = field == .energyKcal ? Self.energies(in: text) : Self.weights(in: text)
         return numbers.count == count ? numbers[index] : nil
     }

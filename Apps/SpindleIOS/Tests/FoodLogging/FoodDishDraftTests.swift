@@ -33,7 +33,10 @@ struct FoodDishDraftTests {
         let pasta = try [ingredient("Pasta", 500)]
         #expect(draft(pasta, weight: "1100").doubt == nil)
         #expect(draft(pasta, weight: "110").doubt == "About 500 g went in. Check the cooked weight.")
-        #expect(draft(pasta, weight: "11000").doubt == draft(pasta, weight: "110").doubt)
+        #expect(draft(pasta, weight: "2000").doubt == nil)
+        let heavy = draft(pasta, weight: "2001")
+        #expect(heavy.doubt?.contains("such as water") == true)
+        #expect(heavy.dish == nil, "Later plates would count for too little")
         let light = draft(pasta, weight: "400")
         #expect(light.dish == nil)
         #expect(light.doubt?.contains("weigh more") == true)
@@ -46,6 +49,6 @@ struct FoodDishDraftTests {
         #expect(draft(soup, weight: "much").dish == nil)
         #expect(draft(soup, weight: "500").dish != nil)
         #expect(draft(soup, weight: "500").doubt == nil)
-        #expect(draft(soup, weight: "3000").doubt == "About 300 g went in. Check the cooked weight.")
+        #expect(draft(soup, weight: "3000").doubt?.hasPrefix("Only about 300 g went in.") == true)
     }
 }

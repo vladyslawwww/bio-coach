@@ -27,8 +27,13 @@ struct FoodDishView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             if !finder.isSearching, !ingredients.isEmpty {
-                FoodButton(title: "Save dish", isDisabled: isSaving || draft.dish == nil, action: save)
-                    .accessibilityIdentifier(AccessibilityID.foodDishSave)
+                FoodButton(
+                    title: "Save dish",
+                    isDisabled: isSaving || draft.dish == nil,
+                    problem: problem,
+                    action: save
+                )
+                .accessibilityIdentifier(AccessibilityID.foodDishSave)
             }
         }
     }
@@ -71,9 +76,6 @@ struct FoodDishView: View {
             if let doubt = draft.doubt {
                 Text(doubt).foregroundStyle(SpindlePalette.ink)
             }
-            if let problem {
-                Text(problem).foregroundStyle(SpindlePalette.ink)
-            }
         } header: {
             Text("Cooked")
         } footer: {
@@ -99,8 +101,8 @@ struct FoodDishView: View {
                 path = [.amount(dish, .log)]
             } catch {
                 problem = "Could not save it. Nothing changed."
+                isSaving = false
             }
-            isSaving = false
         }
     }
 }

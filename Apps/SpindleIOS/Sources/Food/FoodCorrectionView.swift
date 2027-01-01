@@ -41,16 +41,17 @@ struct FoodCorrectionView: View {
                 Button("Delete", role: .destructive, action: remove)
                     .accessibilityIdentifier(AccessibilityID.foodDelete)
             }
-            if let problem {
-                Text(problem).foregroundStyle(SpindlePalette.ink)
-            }
         }
         .navigationTitle(entry.foodName)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            FoodButton(title: "Save", isDisabled: isSaving || (text.foodNumber ?? 0) <= 0, action: submit)
+            FoodButton(title: "Save", isDisabled: isSaving || amount == nil, problem: problem, action: submit)
                 .accessibilityIdentifier(AccessibilityID.foodSave)
         }
+    }
+
+    private var amount: Double? {
+        text.foodAmount(in: entry.unit)
     }
 
     /// The numbers it was logged with, and the portions the food has today.
@@ -72,15 +73,16 @@ struct FoodCorrectionView: View {
     }
 
     private func submit() {
-        guard let amount = text.foodNumber, amount > 0, !isSaving else { return }
+        guard let amount, !isSaving else { return }
         isSaving = true
+        problem = nil
         Task {
             do {
                 try await save(entry.changing(amount: amount, loggedAt: time))
             } catch {
                 problem = "Could not save it. Nothing changed."
+                isSaving = false
             }
-            isSaving = false
         }
     }
 }

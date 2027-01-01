@@ -24,12 +24,14 @@ struct FoodPortionPicker: View {
             HStack {
                 ForEach(choices) { choice in
                     let count = pieces(of: choice)
+                    let name = count > 1 ? "\(count) × \(choice.id)" : choice.id
+                    let amount = food.unit.describe(choice.amount * Double(max(count, 1)))
                     Button { choose(choice, count: count) } label: {
-                        Text(count > 1 ? "\(count) × \(choice.id)" : choice.id)
-                            + Text("  \(food.unit.describe(choice.amount * Double(max(count, 1))))")
-                            .fontWeight(.regular)
+                        Text(name) + Text("  \(amount)").fontWeight(.regular)
                     }
                     .buttonStyle(SpindleSecondaryButtonStyle(isSelected: count > 0))
+                    .accessibilityLabel("\(name), \(amount)")
+                    .accessibilityAddTraits(count > 0 ? .isSelected : [])
                     .accessibilityHint(choice.isPiece ? "Tap again for one more" : "")
                     .accessibilityIdentifier(AccessibilityID.foodPortion)
                 }

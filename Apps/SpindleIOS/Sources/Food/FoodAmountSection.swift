@@ -7,13 +7,17 @@ struct FoodAmountSection: View {
     let lastAmount: Double?
     @Binding var text: String
     let submit: () -> Void
+    @State private var selection: TextSelection?
     @FocusState private var isFocused: Bool
+
+    /// Enough for 9999,99, and short enough for the largest text size.
+    private static let longestAmount = 7
 
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: SpindleSpacing.sm) {
                 HStack(alignment: .firstTextBaseline, spacing: SpindleSpacing.xs) {
-                    TextField("0", text: $text)
+                    TextField("0", text: $text, selection: $selection)
                         .font(SpindleType.hero)
                         .monospacedDigit()
                         .keyboardType(.decimalPad)
@@ -36,13 +40,21 @@ struct FoodAmountSection: View {
             Text(source)
         }
         .onAppear { isFocused = true }
+        .onChange(of: isFocused) {
+            // A correction replaces the old amount, so the first digit typed clears it.
+            selection = TextSelection(range: text.startIndex ..< text.endIndex)
+        }
+        .onChange(of: text) {
+            text = String(text.prefix(Self.longestAmount))
+        }
         .onSubmit(submit)
     }
 
     @ViewBuilder private var result: some View {
         let facts = scaled
         VStack(alignment: .leading, spacing: 2) {
-            Text(facts.map(\.energyKcal.kcal) ?? "Type how much")
+            Text(facts
+                .map(\.energyKcal.kcal) ?? (isTooMuch ? "Too much. Check the amount." : "Type how much"))
                 .font(.headline)
                 .monospacedDigit()
                 .contentTransition(.numericText())
@@ -56,12 +68,16 @@ struct FoodAmountSection: View {
     }
 
     private var scaled: FoodFacts? {
-        guard let amount = text.foodNumber, amount > 0 else { return nil }
+        guard let amount = text.foodAmount(in: food.unit) else { return nil }
         do {
             return try food.facts.scaled(by: amount / food.unit.basis)
         } catch {
             return nil
         }
+    }
+
+    private var isTooMuch: Bool {
+        (text.foodNumber ?? 0) > food.unit.mostAtOnce
     }
 
     private var source: String {

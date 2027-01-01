@@ -10,7 +10,7 @@ public enum SpindleLink: String, Codable, CaseIterable, Sendable {
     case water
     case supplements
     case caffeine
-    case coach
+    case clew
 
     public init?(url: URL) {
         guard url.scheme == "spindle", let host = url.host() else { return nil }

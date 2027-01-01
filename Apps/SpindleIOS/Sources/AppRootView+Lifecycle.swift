@@ -23,7 +23,7 @@ extension AppRootView {
         let shouldSync = scenePhase == .active && health.canRefreshAppleHealth
         return withGlance(withRoutineSync(content))
             .task { await loadTrainingAndHealth() }
-            .task { await coachStore.loadSavedState() }
+            .task { await clewStore.loadSavedState() }
             .onChange(of: notificationLink, initial: true) { _, link in
                 openNotification(link)
             }

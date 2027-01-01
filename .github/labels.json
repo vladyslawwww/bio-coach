@@ -19,7 +19,7 @@
   { "name": "area:domain", "color": "c2e0c6", "description": "Packages/SpindleDomain" },
   { "name": "area:analytics", "color": "c2e0c6", "description": "Packages/SpindleAnalytics (scores, ROI, correlations)" },
   { "name": "area:sync", "color": "c2e0c6", "description": "Packages/SpindleSync (HealthKit, Fitatu, deduplication)" },
-  { "name": "area:coach-ai", "color": "c2e0c6", "description": "Packages/SpindleCoach (BYOK, privacy)" },
+  { "name": "area:clew", "color": "c2e0c6", "description": "Packages/SpindleClew (BYOK, privacy)" },
   { "name": "area:persistence", "color": "c2e0c6", "description": "Packages/SpindlePersistence (SwiftData, CloudKit)" },
   { "name": "area:ios", "color": "bfdadc", "description": "Apps/SpindleIOS (iPhone SwiftUI, Live Activities, Widgets)" },
   { "name": "area:watch", "color": "bfdadc", "description": "Apps/SpindleWatch (watchOS companion)" },

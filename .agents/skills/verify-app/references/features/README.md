@@ -6,7 +6,7 @@ Adapted from Lauren Tan's `poteto/verification-skill-example`. Keep each feature
 
 1. [day.md](day.md): Next step, five labelled pillars, today's list with undo, and Everything.
 2. [training.md](training.md): Starting from a routine or an exercise, logging, editing and undoing sets, rest timer, short sessions and other days.
-3. [coach.md](coach.md): Chat, replies with charts, pause and resume, drafts and settings.
+3. [clew.md](clew.md): Chat, replies with charts, pause and resume, drafts and settings.
 4. [health.md](health.md): Readings, quick logs, Apple Health, and Fitatu import.
 
 ## Conventions

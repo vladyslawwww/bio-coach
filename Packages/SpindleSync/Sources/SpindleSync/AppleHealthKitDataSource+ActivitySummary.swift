@@ -2,7 +2,7 @@
     public import Foundation
     import HealthKit
 
-    public struct HealthKitCoachActivityDay: Encodable, Sendable {
+    public struct HealthKitClewActivityDay: Encodable, Sendable {
         public let year: Int?
         public let month: Int?
         public let day: Int?
@@ -29,15 +29,15 @@
     }
 
     public extension AppleHealthKitDataSource {
-        static var coachActivitySummaryIdentifier: String {
+        static var clewActivitySummaryIdentifier: String {
             HKObjectType.activitySummaryType().identifier
         }
 
-        func fetchCoachActivitySummary(
+        func fetchClewActivitySummary(
             from start: Date,
             to end: Date,
             limit: Int
-        ) async throws -> (days: [HealthKitCoachActivityDay], hasMore: Bool) {
+        ) async throws -> (days: [HealthKitClewActivityDay], hasMore: Bool) {
             guard
                 let store = (backend as? LiveHealthKitBackend)?.healthStore,
                 start < end, (1 ... 100).contains(limit)
@@ -56,7 +56,7 @@
                 return left > right
             }
             return (
-                recent.prefix(limit).map { HealthKitCoachActivityDay($0, calendar: calendar) },
+                recent.prefix(limit).map { HealthKitClewActivityDay($0, calendar: calendar) },
                 result.count > limit
             )
         }

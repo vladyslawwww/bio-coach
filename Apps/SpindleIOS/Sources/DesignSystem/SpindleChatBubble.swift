@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the reader said, outlined in ink. Coach's own words sit on the ground without a bubble.
+/// What the reader said, outlined in ink. Clew's own words sit on the ground without a bubble.
 struct SpindleChatBubble<Content: View>: View {
     @ViewBuilder let content: Content
 

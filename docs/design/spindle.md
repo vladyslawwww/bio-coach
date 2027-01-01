@@ -48,7 +48,7 @@ The five dyes mean the five pillars, always in this order. They are never used f
 - One filled button per screen, `SpindlePrimaryButtonStyle`. Others use `SpindleSecondaryButtonStyle` or plain text.
 - Quick logs open as sheets and close on the changed value.
 - Every screen is listed in "Everything" and can be found by search.
-- Coach is one tap away from the day as "Ask or change anything".
+- Clew is one tap away from the day as "Ask or change anything".
 
 ## Outside the app
 

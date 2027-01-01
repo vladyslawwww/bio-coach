@@ -2,7 +2,7 @@
     public import Foundation
     import HealthKit
 
-    extension HealthKitCoachCatalog {
+    extension HealthKitClewCatalog {
         static let clinicalRecords: [HKClinicalType] = [
             .allergyRecord, .clinicalNoteRecord, .conditionRecord, .coverageRecord, .immunizationRecord,
             .labResultRecord, .medicationRecord, .procedureRecord, .vitalSignRecord,
@@ -11,16 +11,16 @@
 
     public extension AppleHealthKitDataSource {
         func requestClinicalHealthAuthorization() async throws {
-            try await backend.requestAuthorization(readTypes: Set(HealthKitCoachCatalog.clinicalRecords))
+            try await backend.requestAuthorization(readTypes: Set(HealthKitClewCatalog.clinicalRecords))
         }
 
-        func fetchCoachClinicalRecord(
+        func fetchClewClinicalRecord(
             type identifier: String,
             id: UUID,
             offset: Int
         ) async throws -> (text: String, nextOffset: Int?) {
             guard
-                let type = HealthKitCoachCatalog.clinicalRecords
+                let type = HealthKitClewCatalog.clinicalRecords
                     .first(where: { $0.identifier == identifier }),
                 let store = (backend as? LiveHealthKitBackend)?.healthStore,
                 offset >= 0

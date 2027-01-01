@@ -9,7 +9,7 @@ Combines Matt Pocock's seam-based vertical TDD, Lauren Tan's selective verificat
 
 ## Rules of the loop
 
-1. **Agree on public seams first.** Test through public interfaces only. Never test private helpers or mock internal modules. Mock only at system boundaries (`HealthDataSourceProtocol`, `CoachProviderProtocol`, `SecretStoreProtocol`, `InMemoryHealthSnapshotRepository`).
+1. **Agree on public seams first.** Test through public interfaces only. Never test private helpers or mock internal modules. Mock only at system boundaries (`HealthDataSourceProtocol`, `ClewProviderProtocol`, `SecretStoreProtocol`, `InMemoryHealthSnapshotRepository`).
 2. **Work one vertical slice (one AC) at a time.** Pick one Acceptance Criterion (`AC-N`) from the GitHub Issue. Do not write all tests upfront horizontally.
 3. **Red first.** Write the smallest focused behavioral test (unit, integration, regression, or property test via `SpindleTestSupport`) referencing `AC-N`. Run `./scripts/test.sh <Filter>` and verify it fails for the right reason.
 4. **Green with minimal code.** Write only the Swift 6 code required to pass the failing test. Do not add speculative helpers.

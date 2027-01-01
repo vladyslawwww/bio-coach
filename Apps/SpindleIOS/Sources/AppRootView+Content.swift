@@ -13,8 +13,8 @@ extension AppRootView {
                 }
             },
             present: { sheet = $0 },
-            ask: { askCoach($0) },
-            openSetup: { showsCoachSetup = true }
+            ask: { askClew($0) },
+            openSetup: { showsClewSetup = true }
         )
     }
 
@@ -25,7 +25,7 @@ extension AppRootView {
     private var pauseBanner: String? {
         currentPause.map {
             "Routine paused until \($0.lastDay.formatted(.dateTime.day().month(.wide))). "
-                + "Tell Coach to resume it."
+                + "Tell Clew to resume it."
         }
     }
 
@@ -36,11 +36,11 @@ extension AppRootView {
         }
     }
 
-    func askCoach(_ prompt: String) {
-        coachStore.pendingPromptDraft = prompt
+    func askClew(_ prompt: String) {
+        clewStore.pendingPromptDraft = prompt
         sheet = nil
-        if path.last != .coach {
-            path.append(.coach)
+        if path.last != .clew {
+            path.append(.clew)
         }
     }
 
@@ -88,13 +88,13 @@ extension AppRootView {
                 navigator: navigator,
                 onWorkoutSaved: workoutSaved
             )
-        case .coach:
-            CoachChatView(
-                store: coachStore,
+        case .clew:
+            ClewChatView(
+                store: clewStore,
                 voice: voice,
                 executor: executor,
                 drafts: chatDrafts,
-                onOpenSetup: { showsCoachSetup = true }
+                onOpenSetup: { showsClewSetup = true }
             )
         case .numbers:
             SpindleNumbersView(
@@ -110,7 +110,7 @@ extension AppRootView {
     private func workoutSaved() {
         publishGlance()
         if scenario == nil {
-            Task { await CoachProactiveNotifications.evaluate(health: health) }
+            Task { await ClewProactiveNotifications.evaluate(health: health) }
         }
     }
 }

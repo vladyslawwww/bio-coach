@@ -170,7 +170,7 @@ custom_rules:
 
   no_direct_hkhealthstore_in_domain_or_analytics:
     name: "No HKHealthStore outside SpindleSync"
-    included: "Packages/(SpindleDomain|SpindleAnalytics|SpindleCoach|SpindlePersistence)/Sources/.*\\.swift$"
+    included: "Packages/(SpindleDomain|SpindleAnalytics|SpindleClew|SpindlePersistence)/Sources/.*\\.swift$"
     regex: "\\bHKHealthStore\\b"
     message: "Only SpindleSync adapters may access HKHealthStore. Depend on HealthDataSourceProtocol."
     severity: error

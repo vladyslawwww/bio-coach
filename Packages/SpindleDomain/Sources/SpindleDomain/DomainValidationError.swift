@@ -20,4 +20,7 @@ public enum DomainValidationError: Error, Equatable, Sendable {
     case invalidRoutinePauseRange
     case invalidMeasurementSchedule
     case invalidBodyMeasurement
+    case emptyFoodName
+    case invalidFoodAmount
+    case invalidFoodFacts
 }

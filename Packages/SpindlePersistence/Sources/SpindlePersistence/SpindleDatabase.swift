@@ -3,7 +3,9 @@ public import SwiftData
 
 /// The app's one on-device database. Each repository works on its own table.
 public enum SpindleDatabase {
-    private static let schema = Schema([HealthSnapshotEntity.self, FoodEntity.self, FoodEntryEntity.self])
+    private static var schema: Schema {
+        Schema([HealthSnapshotEntity.self, FoodEntity.self, FoodEntryEntity.self])
+    }
 
     public static func makeDefaultContainer(inMemoryOnly: Bool = false) throws -> ModelContainer {
         let configuration = ModelConfiguration(

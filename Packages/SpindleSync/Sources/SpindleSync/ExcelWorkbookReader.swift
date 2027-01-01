@@ -7,7 +7,7 @@ enum ExcelWorkbookError: Error, Equatable {
 
 /// Reads the text on the first sheet of an Excel 97 to 2003 (`.xls`) file.
 enum ExcelWorkbookReader {
-    static func rows(in data: Data) throws -> [[String]] {
+    static func rows(in data: Data) throws -> [[Int: String]] {
         let workbook = try CompoundFile(ExcelBytes(Array(data))).stream(named: "Workbook")
         return try ExcelSheetParser(workbook).rows()
     }

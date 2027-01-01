@@ -1,7 +1,7 @@
 import Foundation
 import SpindleDomain
 
-/// One item as Fitatu printed it. Its facts are for the whole amount.
+/// One item as Fitatu printed it, with facts for the unit's basis.
 struct FitatuItem {
     let name: String
     let unit: FoodUnit
@@ -14,7 +14,7 @@ struct FitatuItem {
             id: id,
             name: name,
             unit: unit,
-            facts: facts.scaled(by: unit.basis / amount),
+            facts: facts,
             portions: [portion].compactMap(\.self),
             origin: .fitatuImport
         )
@@ -53,30 +53,27 @@ struct FitatuRowReader {
 
     private let columns: [String: Int]
 
-    init?(header: [String]) {
-        columns = Dictionary(
-            header.enumerated().map { ($1, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
+    init?(header: [Int: String]) {
+        columns = Dictionary(header.map { ($1, $0) }, uniquingKeysWith: min)
         let needed: [Column] = [.date, .meal, .portion, .weight, .energy, .protein, .carbs, .fat]
         guard needed.allSatisfy({ columns[$0.rawValue] != nil }) else { return nil }
     }
 
-    func text(_ column: Column, in row: [String]) -> String {
+    func text(_ column: Column, in row: [Int: String]) -> String {
         text(column.rawValue, in: row)
     }
 
-    private func text(_ header: String, in row: [String]) -> String {
-        columns[header].map { row[$0].trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+    private func text(_ header: String, in row: [Int: String]) -> String {
+        columns[header].flatMap { row[$0] }?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
-    private func number(_ header: String, in row: [String]) -> Double? {
+    private func number(_ header: String, in row: [Int: String]) -> Double? {
         Double(text(header, in: row).replacingOccurrences(of: ",", with: "."))
             .flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
     }
 
-    /// `nil` when the amount or a main number is missing.
-    func item(in row: [String]) throws -> FitatuItem? {
+    /// `nil` when the amount or a main number is missing. Throws when the numbers cannot be true.
+    func item(in row: [Int: String]) throws -> FitatuItem? {
         // Portions look like "63x g" or "1x opakowanie".
         let parts = text(.portion, in: row).split(separator: "x", maxSplits: 1).map {
             $0.trimmingCharacters(in: .whitespaces)
@@ -93,22 +90,26 @@ struct FitatuRowReader {
         let isMeasured = parts[1] == "g" || parts[1] == "ml"
         let portion = try isMeasured ? nil : weight
             .map { try FoodPortion(name: parts[1], amount: $0 / count) }
+        let unit: FoodUnit = parts[1] == "ml" ? .milliliters
+            : isMeasured || weight != nil ? .grams : .servings
+        let amount = isMeasured ? count : weight ?? count
         return try FitatuItem(
             name: text(.item, in: row),
-            unit: parts[1] == "ml" ? .milliliters : isMeasured || weight != nil ? .grams : .servings,
-            amount: isMeasured ? count : weight ?? count,
+            unit: unit,
+            amount: amount,
             facts: FoodFacts(
                 energyKcal: energy,
                 proteinGrams: protein,
                 carbsGrams: carbs,
                 fatGrams: fat,
                 nutrients: nutrients(in: row)
-            ),
+            )
+            .scaled(by: unit.basis / amount),
             portion: portion
         )
     }
 
-    private func nutrients(in row: [String]) -> [Nutrient: Double] {
+    private func nutrients(in row: [Int: String]) -> [Nutrient: Double] {
         var values = Self.nutrientColumns.reduce(into: [Nutrient: Double]()) { result, column in
             result[column.value] = number(column.key, in: row)
         }

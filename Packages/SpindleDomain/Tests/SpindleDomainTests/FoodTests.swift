@@ -87,7 +87,7 @@ func rejectsAmounts(amount: Double) throws {
     #expect(throws: DomainValidationError.invalidFoodAmount) { try FoodPortion(name: "Cup", amount: amount) }
 }
 
-@Test("Facts reject negative and non-finite values, including nutrients", arguments: [-0.1, .nan, .infinity])
+@Test("Facts reject impossible values, including nutrients", arguments: [-0.1, .nan, .infinity, 1_000_001])
 func rejectsFacts(value: Double) {
     #expect(throws: DomainValidationError.invalidFoodFacts) {
         try FoodFacts(energyKcal: value, proteinGrams: 0, carbsGrams: 0, fatGrams: 0)

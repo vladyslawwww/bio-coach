@@ -20,14 +20,11 @@ struct ExcelSheetParser {
         self.stream = stream
     }
 
-    func rows() throws -> [[String]] {
+    /// Rows that have text, from the top, each keyed by column.
+    func rows() throws -> [[Int: String]] {
         var parser = self
         try parser.parse()
-        guard let last = parser.cells.keys.max() else { return [] }
-        let width = (parser.cells.values.compactMap { $0.keys.max() }.max() ?? 0) + 1
-        return (0 ... last).map { row in
-            (0 ..< width).map { parser.cells[row]?[$0] ?? "" }
-        }
+        return parser.cells.sorted { $0.key < $1.key }.map(\.value)
     }
 
     private mutating func parse() throws {
@@ -49,6 +46,8 @@ struct ExcelSheetParser {
                 try readCell(kind, body)
             }
         }
+        // A sheet without its end was cut off.
+        throw ExcelWorkbookError.damaged
     }
 
     /// The shared text can run over into the records that follow it.

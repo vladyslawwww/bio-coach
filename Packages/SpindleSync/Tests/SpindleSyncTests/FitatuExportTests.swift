@@ -106,6 +106,42 @@ func refusesOtherFiles() throws {
     }
 }
 
+@Test("A sheet cut off between two cells is refused, not read as complete")
+func refusesCutSheet() throws {
+    var data = try sample()
+    let workbook = Data("Workbook".utf8.flatMap { [$0, 0] })
+    let name = try #require(data.range(of: workbook))
+    let sector = (0 ..< 4).reduce(0) { $0 | Int(data[name.lowerBound + 116 + $1]) << (8 * $1) }
+    let end = try #require(data.range(of: Data([0x0A, 0, 0, 0]), options: .backwards)).lowerBound
+    let size = end - (sector + 1) * 512
+    for index in 0 ..< 4 {
+        data[name.lowerBound + 120 + index] = UInt8(size >> (8 * index) & 0xFF)
+    }
+    #expect(throws: FitatuExportError.unreadable) {
+        try FitatuExport(workbook: data, known: [], calendar: warsaw)
+    }
+}
+
+@Test("An item whose numbers cannot be true is left out, and the rest is read", arguments: [
+    "1.0e99", "9.9e12",
+])
+func skipsImpossibleNumbers(energy: String) throws {
+    var data = try sample()
+    try data.replaceSubrange(#require(data.range(of: Data("251.25".utf8))), with: Data(energy.utf8))
+    let export = try FitatuExport(workbook: data, known: [], calendar: warsaw)
+    #expect(export.entries.count == 155)
+    #expect(export.skippedItems == 4)
+}
+
+@Test("A stray cell far away does not fill the space before it")
+func readsDistantCell() throws {
+    var data = try sample()
+    let cell = try #require(data.range(of: Data([0xFD, 0, 10, 0]), options: .backwards))
+    data.replaceSubrange(cell.upperBound ..< cell.upperBound + 4, with: [0xFF, 0xFF, 0xFF, 0])
+    let export = try FitatuExport(workbook: data, known: [], calendar: warsaw)
+    #expect(export.entries.count == 155, "The item that lost its cell is left out")
+}
+
 @Test("A file with flipped bytes never crashes the app", arguments: 0 ..< 40)
 func survivesCorruption(seed: Int) throws {
     var data = try sample()

@@ -15,14 +15,14 @@ public struct FitatuExport: Equatable, Sendable {
 
     /// Foods already on this device keep their identity, so importing twice does not duplicate them.
     public init(workbook data: Data, known: [Food], calendar: Calendar) throws {
-        let rows: [[String]]
+        let rows: [[Int: String]]
         do {
             rows = try ExcelWorkbookReader.rows(in: data)
         } catch is ExcelWorkbookError {
             throw FitatuExportError.unreadable
         }
         guard
-            let header = rows.firstIndex(where: { $0.contains(FitatuRowReader.itemColumn) }),
+            let header = rows.firstIndex(where: { $0.values.contains(FitatuRowReader.itemColumn) }),
             let reader = FitatuRowReader(header: rows[header])
         else { throw FitatuExportError.unreadable }
 
@@ -33,14 +33,18 @@ public struct FitatuExport: Equatable, Sendable {
         for row in rows[(header + 1)...] {
             clock.read(date: reader.text(.date, in: row), meal: reader.text(.meal, in: row))
             guard !reader.text(.item, in: row).isEmpty else { continue }
-            if let loggedAt = clock.next(), let item = try reader.item(in: row) {
+            do {
+                guard let loggedAt = clock.next(), let item = try reader.item(in: row) else {
+                    skipped += 1
+                    continue
+                }
                 try entries.append(FoodEntry(
                     food: item.food(id: collector.id(for: item)),
                     amount: item.amount,
                     loggedAt: loggedAt,
                     source: .fitatuImport
                 ))
-            } else {
+            } catch is DomainValidationError {
                 skipped += 1
             }
         }

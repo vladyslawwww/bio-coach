@@ -1,6 +1,6 @@
 public import Foundation
 
-/// Persistent user training style defaults shared between the BYOK AI coach and FitNotes UI.
+/// Persistent user training style defaults shared between Clew and FitNotes UI.
 /// Once stated (e.g. RIR 0, 4-8 reps, 180s rest), the user never needs to repeat them.
 public struct TrainingStylePreferences: Codable, Equatable, Sendable {
     public enum Category: String, Codable, Equatable, Sendable, CaseIterable {

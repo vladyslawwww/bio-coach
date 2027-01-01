@@ -28,7 +28,7 @@ Each of these makes a screen look like every other generated app. The fix is in 
 | --- | --- |
 | A wall of equal tinted cards, one hue each | One hero, then rows. Colour only the thread |
 | Four KPI tiles because there was space | Say what changed, link to the rest |
-| Sparkles, gradients or glow marking "AI" | Name the feature. Coach may use it as its icon: its name in chat, "Ask Coach" |
+| Sparkles, gradients or glow marking "AI" | Name the feature. Clew may use it as its icon: its name in chat, "Ask Clew" |
 | Tiny tracked capitals above every section | A normal section header, or none |
 | Glass or blur behind data | Opaque `SpindleSurfaceCard` |
 | Icon in a tinted circle on every row | Icons only where they speed up scanning |

@@ -1,5 +1,5 @@
 import SpindleAnalytics
-import SpindleCoach
+import SpindleClew
 import SpindleDomain
 import SpindlePersistence
 import SpindleSync
@@ -11,7 +11,7 @@ struct AppRootView: View {
     @AppStorage(AppleHealthWriteback.enabledKey) var writesLocalRecords = false
     @State var writeback = AppleHealthWriteback()
     @State var conditioningRevision = 0
-    @State private var coachHealthRecords: CoachHealthRecordRepository
+    @State private var clewHealthRecords: ClewHealthRecordRepository
     @State private var conditioningRepository: ConditioningSessionRepository
     @AppStorage(SensorySafePreference.storageKey) var sensorySafeMode = false
     @AppStorage(SpindleAppearance.storageKey) var appearance = SpindleAppearance.indigo
@@ -21,7 +21,7 @@ struct AppRootView: View {
     @State var notice: String?
     /// Where a widget or reminder asked to go while something was still being entered.
     @State var waitingLink: SpindleLink?
-    @State var chatDrafts = CoachChatDrafts()
+    @State var chatDrafts = ClewChatDrafts()
     @State var goals: ProgressGoalStore
     @State var health: HealthStore
     @State var wellness: WellnessRoutineStore
@@ -31,10 +31,10 @@ struct AppRootView: View {
     @State private var planWriteQueue = PlanWriteQueue()
     @StateObject var trainingStore: TrainingSessionStore
     @StateObject var fitNotes: FitNotesWorkoutStore
-    @StateObject var coachStore: CoachHarnessStore
+    @StateObject var clewStore: ClewHarnessStore
     @State var voice = VoiceInputStore()
     private let planRepository: ActivityPlanRepository
-    @State var showsCoachSetup = false
+    @State var showsClewSetup = false
     /// False until routine data matches the disk, which widgets and Live Activities also write to.
     @State var routineIsCurrent = false
     @State var hasLoadedRoutine = false
@@ -58,8 +58,8 @@ struct AppRootView: View {
         self.refreshAppleHealth = refreshAppleHealth
         self.updateHealthObservation = updateHealthObservation
         self.scenario = scenario
-        _coachHealthRecords =
-            State(initialValue: scenario == nil ? .local : CoachHealthRecordRepository(file: nil))
+        _clewHealthRecords =
+            State(initialValue: scenario == nil ? .local : ClewHealthRecordRepository(file: nil))
         _conditioningRepository =
             State(initialValue: scenario == nil ? .local : ConditioningSessionRepository(file: nil))
         _path = State(initialValue: scenario?.initialPath ?? [])
@@ -84,7 +84,7 @@ struct AppRootView: View {
         calendarSource = scenario == nil
             ? EventKitCalendarDataSource()
             : InMemoryCalendarDataSource(status: .denied)
-        _coachStore = StateObject(wrappedValue: Self.makeCoachStore(
+        _clewStore = StateObject(wrappedValue: Self.makeClewStore(
             for: scenario,
             styleRepo: resolvedStyleRepo
         ))
@@ -102,14 +102,14 @@ struct AppRootView: View {
             dailyRoutine: dailyRoutine,
             planRepository: planRepository,
             memoryRepository: scenario == nil
-                ? FileCoachMemoryRepository.local
-                : InMemoryCoachMemoryRepository(),
-            coachHealthRecords: coachHealthRecords,
+                ? FileClewMemoryRepository.local
+                : InMemoryClewMemoryRepository(),
+            clewHealthRecords: clewHealthRecords,
             conditioningRepository: conditioningRepository,
             styleRepository: styleRepository,
             calendarSource: calendarSource,
             planWriteQueue: planWriteQueue,
-            coachStore: coachStore,
+            clewStore: clewStore,
             voice: voice,
             onDataChanged: {
                 publishGlance()
@@ -118,17 +118,17 @@ struct AppRootView: View {
         )
 
         withLifecycle(stack(executor: executor))
-            .modifier(CoachOnboarding(
+            .modifier(ClewOnboarding(
                 store: .local,
                 health: health,
                 wellness: wellness,
                 goals: goals,
                 routine: dailyRoutine,
-                coach: coachStore,
+                clew: clewStore,
                 voice: voice,
                 shouldStartAutomatically: scenario == nil,
-                onDeepDive: { askCoach("Review my goals and routine after recent changes.") },
-                showsSetup: $showsCoachSetup
+                onDeepDive: { askClew("Review my goals and routine after recent changes.") },
+                showsSetup: $showsClewSetup
             ))
             .sheet(item: $sheet) { item in
                 sheetContent(item, executor: executor)

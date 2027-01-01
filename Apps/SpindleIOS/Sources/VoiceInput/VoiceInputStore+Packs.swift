@@ -100,7 +100,7 @@ extension VoiceInputStore {
         }
     }
 
-    // MARK: - Coach tools
+    // MARK: - Clew tools
 
     static func languageCodes(from text: String) -> [String] {
         text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }

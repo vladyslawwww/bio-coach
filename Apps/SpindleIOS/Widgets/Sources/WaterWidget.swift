@@ -74,13 +74,13 @@ struct TrainingControl: ControlWidget {
     }
 }
 
-struct CoachControl: ControlWidget {
+struct ClewControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "SpindleCoachControl") {
-            ControlWidgetButton(action: OpenCoachIntent()) {
-                Label("Ask Coach", systemImage: "bubble.left.and.text.bubble.right")
+        StaticControlConfiguration(kind: "SpindleClewControl") {
+            ControlWidgetButton(action: OpenClewIntent()) {
+                Label("Ask Clew", systemImage: "bubble.left.and.text.bubble.right")
             }
         }
-        .displayName("Ask Coach")
+        .displayName("Ask Clew")
     }
 }

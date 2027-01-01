@@ -6,7 +6,7 @@ import SwiftUI
 enum SpindleRoute: Hashable {
     case strand(PillarKind)
     case training
-    case coach
+    case clew
     case numbers
     case pastDays
     case everything
@@ -26,7 +26,7 @@ enum SpindleSheet: Hashable, Identifiable {
     case gyms
     case awards
     case settings
-    case coachSettings
+    case clewSettings
     case analytics(AnalyticsLens)
 
     var id: Self {
@@ -38,7 +38,7 @@ enum SpindleSheet: Hashable, Identifiable {
 struct SpindleNavigator {
     let open: @MainActor (SpindleRoute) -> Void
     let present: @MainActor (SpindleSheet) -> Void
-    /// Opens Coach with a message ready to edit and send.
+    /// Opens Clew with a message ready to edit and send.
     let ask: @MainActor (String) -> Void
     let openSetup: @MainActor () -> Void
 }

@@ -9,7 +9,7 @@ SpindleDomain
   ├── SpindleAnalytics   (depends on: SpindleDomain)
   ├── SpindleSync        (depends on: SpindleDomain)
   ├── SpindlePersistence (depends on: SpindleDomain)
-  └── SpindleCoach       (depends on: SpindleDomain, SpindleAnalytics)
+  └── SpindleClew       (depends on: SpindleDomain, SpindleAnalytics)
 
 Apps/SpindleIOS          (depends on: all 5 packages)
 Apps/SpindleWatch        (depends on: SpindleDomain, SpindleSync)
@@ -34,5 +34,5 @@ This DAG is **enforced mechanically** by `scripts/arch-check.sh` on every edit, 
    - Health records stay in on-device stores. WatchConnectivity transfers completed workouts directly to the paired iPhone. [ADR-0008](../decisions/ADR-0008-on-device-health-storage.md)
 3. **Deterministic Intelligence (`SpindleAnalytics`):**
    - Computes how full each of the five pillars is (**Food, Movement, Strength, Mind, Sleep**), **Gym Membership ROI**, and **Lagged Correlation Findings** entirely on-device and deterministically.
-4. **BYOK AI Coaching (`SpindleCoach`):**
-   - The native Coach harness uses OpenAI, Anthropic, or Gemini with a user-supplied API key stored in Keychain. Tracking and deterministic analytics run locally.
+4. **Clew, the BYOK AI assistant (`SpindleClew`):**
+   - The native Clew harness uses OpenAI, Anthropic, or Gemini with a user-supplied API key stored in Keychain. Tracking and deterministic analytics run locally.

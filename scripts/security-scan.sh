@@ -94,10 +94,10 @@ for root, dirs, files in os.walk(repo_root):
                             f"{rel}:{idx}: pass github.event.* values via `env:`, never interpolate directly in `run:`."
                         )
 
-# 4. Confirm PrivacyRedactor remains present in SpindleCoach.
-coach_path = os.path.join(repo_root, "Packages", "SpindleCoach", "Sources", "SpindleCoach", "CoachContracts.swift")
-if not os.path.isfile(coach_path) or "struct PrivacyRedactor" not in open(coach_path, encoding="utf-8").read():
-    errors.append("PrivacyRedactor missing from Packages/SpindleCoach.")
+# 4. Confirm PrivacyRedactor remains present in SpindleClew.
+clew_path = os.path.join(repo_root, "Packages", "SpindleClew", "Sources", "SpindleClew", "ClewContracts.swift")
+if not os.path.isfile(clew_path) or "struct PrivacyRedactor" not in open(clew_path, encoding="utf-8").read():
+    errors.append("PrivacyRedactor missing from Packages/SpindleClew.")
 
 report = {
     "filesScanned": files_scanned,

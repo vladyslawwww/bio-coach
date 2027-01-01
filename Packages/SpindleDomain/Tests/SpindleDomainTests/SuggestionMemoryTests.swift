@@ -85,6 +85,34 @@ struct SuggestionMemoryTests {
         #expect(memory.inUse.map(\.to) == [.workouts(3)])
     }
 
+    @Test("Going back to the first value can be undone too")
+    func thereAndBack() throws {
+        let off = suggestion(.place(.weighIn, .morning), .place(.weighIn, nil))
+        let back = suggestion(off.to, off.from)
+        var memory = SuggestionMemory()
+        try memory.tried(off, leaving: off.to.applied(to: base), now: now)
+        memory.tried(back, leaving: base, now: days(5))
+        #expect(memory.inUse == [back])
+        #expect(try SuggestionMemory.undoing(memory.inUse, in: base).holds(off.to))
+    }
+
+    @Test("An answer about a step holds for all of that step, and for no other")
+    func wholeStep() throws {
+        let joins = suggestion(.place(.weighIn, nil), .place(.weighIn, .morning))
+        let rarer = suggestion(.everyDays(.weighIn, 1), .everyDays(.weighIn, 3))
+        let other = suggestion(.place(.eveningCloseout, .evening), .place(.eveningCloseout, nil))
+        let off = try joins.from.applied(to: base)
+        var tried = SuggestionMemory()
+        tried.tried(joins, leaving: base, now: now)
+        #expect(tried.open([rarer, other], now: days(27)) == [other])
+        #expect(tried.open([rarer, other], now: days(28)) == [rarer, other])
+
+        var byHand = SuggestionMemory()
+        byHand.look(at: off, now: now)
+        byHand.look(at: base, now: now)
+        #expect(byHand.open([rarer, other], now: days(27)) == [other])
+    }
+
     @Test("A no and an undo both last 90 days")
     func refusedAndUndone() throws {
         let change = suggestion(.steps(7000), .steps(5500))

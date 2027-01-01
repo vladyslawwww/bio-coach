@@ -39,10 +39,14 @@ final class SuggestionStore {
 
     /// What went wrong, if anything did.
     var status: String? {
-        if loadFailed {
+        if loadFailed || !settings.hasLoaded {
             return "Could not load your suggestions."
         }
         return saveFailed ? "Could not save that. Nothing changed." : nil
+    }
+
+    func forgetError() {
+        saveFailed = false
     }
 
     var inUse: [Suggestion] {
@@ -164,6 +168,9 @@ final class SuggestionStore {
                 throw error
             }
             memory = changed
+            // What was just answered goes at once, and does not wait for the next look at the logs.
+            open = memory.open(open, now: health.now()).filter { after.holds($0.from) }
+            offer = memory.offer(from: open, now: health.now(), calendar: health.calendar)
             return true
         } catch {
             return false

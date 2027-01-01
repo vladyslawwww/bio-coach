@@ -45,6 +45,7 @@ struct SuggestionEngineTests {
         #expect(found.map(\.id) == [
             "food", "weighIn.place", "eveningCloseout.place", "caffeineLog.place",
         ])
+        #expect(found.first?.isNeeded == true)
         #expect(found.first?.reason
             == "Your food goal no longer fits your weight. The goal is \(1300.formatted()).")
     }

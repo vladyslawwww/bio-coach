@@ -33,6 +33,9 @@ extension SpindleAppToolExecutor {
 
     private func readSuggestions(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         await suggestions.refresh(routineInput(at: health.now()))
+        if let status = suggestions.status {
+            return errorOutcome(tool: call.name, message: status)
+        }
         return BYOKToolExecutionOutcome(
             output: .object(suggestionsJSON()),
             actionRecord: ClewToolActionRecord(

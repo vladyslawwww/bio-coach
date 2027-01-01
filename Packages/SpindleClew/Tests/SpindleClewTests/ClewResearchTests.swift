@@ -42,6 +42,14 @@ struct ClewResearchTests {
         }
     }
 
+    @Test("An answer of up to 64,000 bytes is read, a longer one is not") func answerSize() async throws {
+        #expect(try await !ClewResearch.search("row", transport: WikiFixture(query: "row", size: 64000))
+            .isEmpty)
+        await #expect(throws: PublicWebError.invalidResponse) {
+            try await ClewResearch.search("row", transport: WikiFixture(query: "row", size: 64001))
+        }
+    }
+
     @Test("AC-2 sources use the article ID and omit unrelated image hosts")
     func research() async throws {
         let pages = try await ClewResearch.search("row & limit=500", transport: WikiFixture())
@@ -53,6 +61,8 @@ struct ClewResearchTests {
 
 private struct WikiFixture: PublicWebTransport {
     var query = "row & limit=500"
+    /// Padded with spaces to this many bytes.
+    var size = 0
 
     func readPublicContent(from url: URL, maximumBytes: Int) async throws -> PublicWebResponse {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
@@ -64,11 +74,12 @@ private struct WikiFixture: PublicWebTransport {
           {"pageid":14,"title":"Lift","extract":"A lift",
            "thumbnail":{"source":"https://upload.wikimedia.org/wikipedia/commons/a.jpg"}}]}}
         """
+        let padding = String(repeating: " ", count: max(0, size - data.utf8.count))
         return PublicWebResponse(
             statusCode: 200,
             contentType: "application/json",
             finalURL: url,
-            body: Data(data.utf8)
+            body: Data((data + padding).utf8)
         )
     }
 }

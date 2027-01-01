@@ -30,14 +30,17 @@ public struct SuggestionMemory: Codable, Equatable, Sendable {
         let old = Dictionary(lastSeen.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         let new = Dictionary(current.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         for key in Set(old.keys).union(new.keys) where old[key] != new[key] {
-            keepQuiet(key, days: Self.settlingDays, now: now)
+            if let subject = (new[key] ?? old[key])?.subject {
+                keepQuiet(subject, days: Self.settlingDays, now: now)
+            }
             inUse.removeAll { $0.id == key }
         }
     }
 
     public mutating func tried(_ suggestion: Suggestion, leaving settings: AdjustableSettings, now: Date) {
-        // A second change to one setting still goes back to where it was before the first.
-        let first = inUse.first { $0.id == suggestion.id }
+        // A second change to one setting still goes back to where it was before the first, unless it just
+        // did.
+        let first = inUse.first { $0.id == suggestion.id && $0.from != suggestion.to }
         inUse.removeAll { $0.id == suggestion.id }
         inUse.append(Suggestion(
             from: first?.from ?? suggestion.from,
@@ -47,7 +50,7 @@ public struct SuggestionMemory: Codable, Equatable, Sendable {
             pillar: suggestion.pillar,
             isNeeded: suggestion.isNeeded
         ))
-        quiet[suggestion.id] = Quiet(
+        quiet[suggestion.to.subject] = Quiet(
             until: now.addingTimeInterval(Self.settlingDays * Self.day), isTrial: true
         )
         answeredAt = now
@@ -55,7 +58,7 @@ public struct SuggestionMemory: Codable, Equatable, Sendable {
     }
 
     public mutating func refused(_ suggestion: Suggestion, now: Date) {
-        keepQuiet(suggestion.id, days: Self.refusedDays, now: now)
+        keepQuiet(suggestion.to.subject, days: Self.refusedDays, now: now)
         answeredAt = now
     }
 
@@ -64,7 +67,7 @@ public struct SuggestionMemory: Codable, Equatable, Sendable {
     ) {
         for suggestion in suggestions {
             inUse.removeAll { $0 == suggestion }
-            keepQuiet(suggestion.id, days: Self.refusedDays, now: now)
+            keepQuiet(suggestion.to.subject, days: Self.refusedDays, now: now)
         }
         answeredAt = now
         lastSeen = settings.all
@@ -73,7 +76,7 @@ public struct SuggestionMemory: Codable, Equatable, Sendable {
     /// A new goal can need what an earlier trial changed, so that wait does not hold it back. A no does.
     public func open(_ suggestions: [Suggestion], now: Date) -> [Suggestion] {
         suggestions.filter { suggestion in
-            guard let quiet = quiet[suggestion.id] else { return true }
+            guard let quiet = quiet[suggestion.to.subject] else { return true }
             return quiet.until <= now || suggestion.isNeeded && quiet.isTrial
         }
     }
@@ -95,8 +98,8 @@ public struct SuggestionMemory: Codable, Equatable, Sendable {
         }
     }
 
-    private mutating func keepQuiet(_ key: String, days: Double, now: Date) {
+    private mutating func keepQuiet(_ subject: String, days: Double, now: Date) {
         let until = now.addingTimeInterval(days * Self.day)
-        quiet[key] = Quiet(until: max(until, quiet[key]?.until ?? until), isTrial: false)
+        quiet[subject] = Quiet(until: max(until, quiet[subject]?.until ?? until), isTrial: false)
     }
 }

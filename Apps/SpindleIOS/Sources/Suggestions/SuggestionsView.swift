@@ -20,14 +20,14 @@ struct SuggestionsView: View {
                 if let status = store.status {
                     SpindleStatusBanner(message: status)
                 }
-                if store.open.isEmpty {
+                if store.open.isEmpty, store.status == nil {
                     Text(
                         store.inUse.isEmpty
                             ? "Nothing yet. Suggestions come from your goals and about two weeks of use."
                             : "Nothing new right now."
                     )
                     .fixedSize(horizontal: false, vertical: true)
-                } else {
+                } else if !store.open.isEmpty {
                     section("Suggested", store.open) { SuggestionAnswers(suggestion: $0, store: store) }
                 }
                 if !store.inUse.isEmpty {
@@ -45,6 +45,7 @@ struct SuggestionsView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .spindleCanvasBackground()
+        .onAppear { store.forgetError() }
         .navigationTitle("Suggestions")
         .navigationBarTitleDisplayMode(.inline)
     }

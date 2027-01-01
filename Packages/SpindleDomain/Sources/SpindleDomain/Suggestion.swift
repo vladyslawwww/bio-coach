@@ -49,6 +49,14 @@ public enum SuggestedSetting: Codable, Equatable, Sendable {
         }
     }
 
+    /// What an answer is about. Someone who just settled a step should not get another question about it.
+    var subject: String {
+        switch self {
+        case let .place(kind, _), let .everyDays(kind, _): kind.rawValue
+        default: key
+        }
+    }
+
     public func applied(to settings: AdjustableSettings) throws -> AdjustableSettings {
         var next = settings
         switch self {

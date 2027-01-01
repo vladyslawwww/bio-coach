@@ -48,7 +48,9 @@ extension SuggestionEngine {
             to: .food(new),
             title: "Aim for \(new.caloriesKcal.formatted()) kcal a day",
             reason: "\(reason) The goal is \(old.caloriesKcal.formatted()).",
-            pillar: .food
+            pillar: .food,
+            // A new estimate can wait for the last change to settle. A goal that is reached or unsafe cannot.
+            isNeeded: draft.hasArrived || draft.isTooFast
         )]
     }
 

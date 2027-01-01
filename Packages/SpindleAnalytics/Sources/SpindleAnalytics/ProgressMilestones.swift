@@ -1,134 +1,149 @@
-import Foundation
-import SpindleDomain
+public import Foundation
+public import SpindleDomain
 
+/// Milestones that reflect real recorded work and adjust their date range from recent pace.
 public struct ProgressMilestones: Equatable, Sendable {
-    public struct Track: Equatable, Identifiable, Sendable {
-        public let id: String
-        public let title: String
-        public let count: Int
-        fileprivate let periods: [Int: Int]
-        /// Days, or weeks, with at least one paused day.
-        fileprivate let paused: Set<Int>
+    public enum Kind: String, Codable, Equatable, Hashable, Sendable, CaseIterable {
+        case workouts
+        case bodyGoal
+        case lift
+        case steps
+        case distanceOnFoot
+    }
 
-        public let weekly: Bool
+    public enum Unit: String, Codable, Equatable, Hashable, Sendable {
+        case workouts
+        case kilograms
+        case centimeters
+        case steps
+        case kilometers
 
-        public func streak(workoutDaysPerWeek: Int? = nil) -> Streak {
-            let target = id == "training" ? max(1, min(7, workoutDaysPerWeek ?? 1)) : 1
-            return Streak(periods: periods, paused: paused, target: target)
+        public var symbol: String {
+            switch self {
+            case .workouts: "workouts"
+            case .kilograms: "kg"
+            case .centimeters: "cm"
+            case .steps: "steps"
+            case .kilometers: "km"
+            }
         }
+    }
 
-        fileprivate init(
-            _ id: String,
-            _ title: String,
-            days: Set<Date>,
-            input: HistoricalAnalytics3DEngine.Input
+    public struct Item: Equatable, Identifiable, Sendable {
+        public let id: String
+        public let kind: Kind
+        public let pillar: PillarKind
+        public let title: String
+        public let unit: Unit
+        public let current: Double
+        public let start: Double
+        public let target: Double
+        public let remaining: Double
+        public let progress: Double
+        public let expectedDates: ClosedRange<Date>?
+        public let earned: [Double]
+        public let remainingText: String
+        public let doneText: String
+
+        public init(
+            id: String,
+            kind: Kind,
+            pillar: PillarKind,
+            title: String,
+            unit: Unit,
+            current: Double,
+            start: Double,
+            target: Double,
+            remaining: Double,
+            progress: Double,
+            expectedDates: ClosedRange<Date>?,
+            earned: [Double],
+            remainingText: String,
+            doneText: String
         ) {
             self.id = id
+            self.kind = kind
+            self.pillar = pillar
             self.title = title
-            count = days.count
-            let calendar = input.calendar
-            weekly = id == "training" || id == "body"
-            let unit: Calendar.Component = weekly ? .weekOfYear : .day
-            let today = input.referenceDate
-            let anchor = calendar.dateInterval(of: unit, for: today)?.start ?? calendar.startOfDay(for: today)
-            let daysPerPeriod = weekly ? 7 : 1
-            func period(of day: Date) -> Int? {
-                guard let start = calendar.dateInterval(of: unit, for: day)?.start else { return nil }
-                return calendar.dateComponents([.day], from: start, to: anchor).day.map { $0 / daysPerPeriod }
-            }
-            periods = days.compactMap(period).reduce(into: [:]) { $0[$1, default: 0] += 1 }
-            let pauses = input.wellnessSnapshot.routinePauses
-            paused = pauses.reduce(into: []) { offsets, pause in
-                guard
-                    let newest = period(of: min(pause.lastDay, today)),
-                    let oldest = period(of: pause.firstDay), newest <= oldest
-                else { return }
-                offsets.formUnion(newest ... oldest)
-            }
+            self.unit = unit
+            self.current = current
+            self.start = start
+            self.target = target
+            self.remaining = max(0, remaining)
+            self.progress = min(1, max(0, progress))
+            self.expectedDates = expectedDates
+            self.earned = earned
+            self.remainingText = remainingText
+            self.doneText = doneText
         }
-
-        public var earned: [Int] {
-            Self.thresholds.filter { count >= $0 }
-        }
-
-        public var next: Int? {
-            Self.thresholds.first { count < $0 }
-        }
-
-        public var remainingDays: Int? {
-            next.map { $0 - count }
-        }
-
-        public static let thresholds = [1, 5, 10, 25, 50, 100, 250, 500, 1000]
     }
 
-    public let tracks: [Track]
+    public struct Earned: Equatable, Identifiable, Sendable {
+        public let id: String
+        public let kind: Kind
+        public let pillar: PillarKind
+        public let title: String
+        public let value: Double
+        public let unit: Unit
+
+        public init(
+            id: String,
+            kind: Kind,
+            pillar: PillarKind,
+            title: String,
+            value: Double,
+            unit: Unit
+        ) {
+            self.id = id
+            self.kind = kind
+            self.pillar = pillar
+            self.title = title
+            self.value = value
+            self.unit = unit
+        }
+    }
+
+    public let items: [Item]
+    public let earned: [Earned]
     public let trainingDaysThisWeek: Int
 
-    public init(input: HistoricalAnalytics3DEngine.Input) {
-        let trainingDates = input.workouts.filter { $0.sets.contains { !$0.isWarmup } }.map(\.startedAt)
-        let trainingDays = Self.days(trainingDates, input: input)
-        let healthDays = input.healthSnapshots.filter { $0.mood != nil }.map(\.day)
-        let nutritionDays = input.healthSnapshots.filter {
-            $0.nutrition?.reportedFields.contains(.calories) == true
-        }.map(\.day)
-        let bodyDates = input.measurements.checkIns.filter { checkIn in
-            !checkIn.progressPhotoIDs.isEmpty || checkIn.readings.contains { $0.source == .manualEntry }
-        }.map(\.scheduledAt)
-        let hydration = input.wellnessSnapshot.waterLogs.map(\.loggedAt)
-        let supplements = input.wellnessSnapshot.supplementLogs.map(\.loggedAt)
-        func track(_ id: String, _ title: String, _ dates: [Date]) -> Track {
-            Track(id, title, days: Self.days(dates, input: input), input: input)
-        }
-        tracks = [
-            Track("training", "Strength training days", days: trainingDays, input: input),
-            track("hydration", "Hydration log days", hydration),
-            track("supplements", "Supplement log days", supplements),
-            track("health", "Health check-in days", healthDays),
-            track("nutrition", "Food log days", nutritionDays),
-            track("body", "Body check-in days", bodyDates),
-        ]
-        let week = input.calendar.dateInterval(of: .weekOfYear, for: input.referenceDate)
-        trainingDaysThisWeek = trainingDays.count { day in week?.contains(day) == true }
+    /// The milestone expected soonest, or the furthest along when no date range can be estimated yet.
+    public var next: Item? {
+        items.first
     }
 
-    private static func days(_ dates: [Date], input: HistoricalAnalytics3DEngine.Input) -> Set<Date> {
-        Set(dates.lazy.filter { $0 <= input.referenceDate }.map { input.calendar.startOfDay(for: $0) })
+    public init(input: HistoricalAnalytics3DEngine.Input, bodyGoal: BodyGoal? = nil) {
+        let workout = Self.workoutTrack(input: input)
+        let body = bodyGoal.flatMap { Self.bodyTrack(goal: $0, input: input) }
+        let lifts = Self.liftTracks(input: input)
+        let steps = Self.stepsTrack(input: input)
+        let distance = Self.distanceTrack(input: input)
+
+        let built = [workout, body, steps, distance].compactMap(\.self) + lifts
+        items = built.compactMap(\.item).sorted(by: Self.displayOrder)
+        earned = built.flatMap(\.earned)
+        trainingDaysThisWeek = Self.trainingDaysThisWeek(input: input)
     }
-}
 
-public extension ProgressMilestones {
-    struct Streak: Equatable, Sendable {
-        public let current: Int
-        public let best: Int
-        public let isProtected: Bool
-        /// Oldest first, ending with the open day or week.
-        public let recent: [Bool]
-        public let target: Int
-
-        fileprivate init(periods: [Int: Int], paused: Set<Int>, target: Int) {
-            self.target = target
-            let hits = periods.filter { $0.value >= target }.keys.sorted(by: >)
-            recent = (0 ... 6).reversed().map { periods[$0, default: 0] >= target }
-            func missed(between newer: Int, and older: Int) -> Int {
-                older - newer - 1 - paused.count { $0 > newer && $0 < older }
+    private static func displayOrder(_ lhs: Item, _ rhs: Item) -> Bool {
+        switch (lhs.expectedDates, rhs.expectedDates) {
+        case let (left?, right?):
+            if left.lowerBound != right.lowerBound {
+                return left.lowerBound < right.lowerBound
             }
-            var run = 0
-            var longest = 0
-            var previous: Int?
-            for offset in hits {
-                // A single gap preserves the run without adding unearned credit.
-                if let previous, missed(between: offset, and: previous) > 1 {
-                    run = 0
-                }
-                run += 1
-                longest = max(longest, run)
-                previous = offset
+            if left.upperBound != right.upperBound {
+                return left.upperBound < right.upperBound
             }
-            best = longest
-            let missedSince = previous.map { missed(between: 0, and: $0) } ?? 0
-            current = missedSince <= 1 ? run : 0
-            isProtected = missedSince == 1
+        case (.some, .none):
+            return true
+        case (.none, .some):
+            return false
+        case (.none, .none):
+            break
         }
+        if lhs.progress != rhs.progress {
+            return lhs.progress > rhs.progress
+        }
+        return lhs.id < rhs.id
     }
 }

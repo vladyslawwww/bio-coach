@@ -9,17 +9,18 @@ extension HealthStore {
         now: @escaping @Sendable () -> Date = Date.init
     ) -> HealthStore {
         let dataSource = makeLiveDataSource(calendar: calendar)
-        let (repository, storageErrorBanner) = makeLiveRepository()
+        let storage = makeLiveStorage()
         return HealthStore(
             dataSource: dataSource,
-            repository: repository,
+            repository: storage.health,
             calendar: calendar,
             now: now,
             initialAuthStatus: .notDetermined,
-            initialBannerMessage: storageErrorBanner,
-            nutritionRepository: ImportedNutritionRepository(
+            initialBannerMessage: storage.problem,
+            nutritionGoalRepository: NutritionGoalRepository(
                 file: URL.applicationSupportDirectory.appending(path: "Spindle/imported-nutrition.json")
             ),
+            foodRepository: storage.food,
             importedHealthRepository: ImportedHealthSnapshotRepository(
                 file: URL.applicationSupportDirectory.appending(path: "Spindle/imported-health.json")
             ),
@@ -48,10 +49,20 @@ extension HealthStore {
                 initialImportedSnapshots: scenario.initialSnapshots,
                 initialManualSnapshots: [],
                 initialBannerMessage: scenario.bannerMessage,
-                nutritionRepository: nil,
+                foodRepository: makeScenarioFoodRepository(),
                 sourceConnectionStore: InMemoryHealthSourceConnectionStore(initialState: .connected),
                 initialSourceConnections: .connected
             )
+        }
+
+        private static func makeScenarioFoodRepository() -> FoodRepository? {
+            do {
+                return try FoodRepository(
+                    modelContainer: SpindleDatabase.makeDefaultContainer(inMemoryOnly: true)
+                )
+            } catch {
+                return nil
+            }
         }
     #endif
 
@@ -63,19 +74,24 @@ extension HealthStore {
         #endif
     }
 
-    private static func makeLiveRepository() -> (any HealthSnapshotRepositoryProtocol, String?) {
-        #if canImport(SwiftData)
-            do {
-                let container = try SpindleDatabase.makeDefaultContainer()
-                return (SwiftDataHealthSnapshotRepository(modelContainer: container), nil)
-            } catch {
-                return (
-                    InMemoryHealthSnapshotRepository(),
-                    "Local storage unavailable. Check-ins stay in memory for this session."
-                )
-            }
-        #else
-            return (InMemoryHealthSnapshotRepository(), nil)
-        #endif
+    private struct LiveStorage {
+        let health: any HealthSnapshotRepositoryProtocol
+        var food: FoodRepository?
+        var problem: String?
+    }
+
+    private static func makeLiveStorage() -> LiveStorage {
+        do {
+            let container = try SpindleDatabase.makeDefaultContainer()
+            return LiveStorage(
+                health: SwiftDataHealthSnapshotRepository(modelContainer: container),
+                food: FoodRepository(modelContainer: container)
+            )
+        } catch {
+            return LiveStorage(
+                health: InMemoryHealthSnapshotRepository(),
+                problem: "Spindle could not open its storage. Check-ins stay until you close the app."
+            )
+        }
     }
 }

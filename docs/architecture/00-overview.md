@@ -26,7 +26,8 @@ This DAG is **enforced mechanically** by `scripts/arch-check.sh` on every edit, 
 ## Data Flow
 
 1. **Capture & Sync (`SpindleSync`):**
-   - Apple HealthKit supplies workouts, steps, active energy, sleep stages/bedtime, resting HR, HRV, and **Fitatu-synced calories/macros**.
+   - Apple HealthKit supplies workouts, steps, active energy, sleep stages/bedtime, resting HR, HRV, and calories/macros on days without a food log.
+   - The food log keeps every item with its own numbers. Barcodes are looked up in Open Food Facts, and past days come from Fitatu's Excel export.
    - Apple Watch logs sets (load, reps, RIR, MMC, tension) and live workouts.
    - Manual/ADHD quick capture logs mood, energy, stress, gym membership fee, and Minimum Viable Sessions.
    - `HealthSnapshotMerger` deduplicates overlapping records deterministically per calendar day (`yyyy-MM-dd`).

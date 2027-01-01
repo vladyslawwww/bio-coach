@@ -27,8 +27,8 @@ extension HealthStore {
 
     private func loadEverything() async {
         await loadSourceConnections()
-        await loadFitatuHistory()
         await loadNutritionPlan()
+        await loadFoodLog()
         authStatus = await dataSource.authorizationStatus()
         await reload()
     }

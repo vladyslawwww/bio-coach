@@ -89,7 +89,7 @@ struct SpindleHomeView: View {
             }
         } label: {
             HStack {
-                Text(left == 0 ? "Today's list" : "Today's list, \(left) left").font(.body.weight(.semibold))
+                Text(day.listTitle(open: left)).font(.body.weight(.semibold))
                 Spacer()
                 Image(systemName: showsList ? "chevron.up" : "chevron.down")
                     .foregroundStyle(SpindlePalette.inkMuted)
@@ -132,7 +132,7 @@ struct SpindleHomeView: View {
     private var nextStep: some View {
         let isStrengthOpen = day.bands.first { $0.pillar == .strength }.map { !$0.isWound } ?? true
         if let item = day.nextItem {
-            if day.bands.allSatisfy(\.isWound) {
+            if day.isCovered {
                 // The day is complete, so what is left is an offer and not the main thing.
                 Button(item.item.kind.actionTitle) { toDo.start(item) }
                     .buttonStyle(SpindleSecondaryButtonStyle())

@@ -104,6 +104,11 @@ public struct TodayGlance: Codable, Equatable, Sendable {
         goals.count(where: \.isMet)
     }
 
+    /// Every goal is met, so the steps that are left are optional.
+    public var isCovered: Bool {
+        !goals.isEmpty && goalsMet == goals.count
+    }
+
     /// What is left in the part of the day that `date` falls in.
     public func steps(at date: Date) -> [Step] {
         let slot = slotStarts.last { $0.date <= date }?.slot

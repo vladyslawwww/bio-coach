@@ -50,6 +50,13 @@ struct TodayGlanceTests {
             .init(pillar: .strength, progress: nil, reading: ""),
         ])
         #expect(day.goalsMet == 1)
+        #expect(!day.isCovered)
+    }
+
+    @Test("A day is covered when every goal is met, and never before there are goals")
+    func covered() {
+        #expect(glance(goals: [.init(pillar: .physique, progress: 1, reading: "")]).isCovered)
+        #expect(!glance().isCovered)
     }
 
     @Test("Bottles left round up, and never go below none", arguments: [

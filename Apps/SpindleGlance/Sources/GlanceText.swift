@@ -11,6 +11,9 @@ extension TodayGlance {
         if isPaused {
             return "Your routine is paused"
         }
+        if isCovered {
+            return "Today is covered"
+        }
         let count = steps(at: date).count
         return switch count {
         case 0: "Nothing left \(moment(at: date))"

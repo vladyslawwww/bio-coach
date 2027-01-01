@@ -5,6 +5,8 @@ import SpindleDomain
 struct RoutineActivity: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         let steps: [TodayGlance.Step]
+        /// Every goal is met, so the steps are optional.
+        let isCovered: Bool
     }
 
     let slot: RoutineSlot

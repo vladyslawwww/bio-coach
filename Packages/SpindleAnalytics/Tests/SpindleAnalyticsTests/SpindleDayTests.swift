@@ -108,6 +108,8 @@ struct SpindleDayTests {
         let longevity = try #require(day.bands.first { $0.pillar == .longevity })
         #expect(longevity.progress == 0.95)
         #expect(!longevity.isWound)
+        #expect(!day.isCovered)
+        #expect(day.listTitle(open: 7) == "Today's list, 7 left")
     }
 
     @Test func fiveWoundBandsNeedNothingElse() throws {
@@ -115,6 +117,9 @@ struct SpindleDayTests {
         let day = try build(input([today], workouts: [workout(0)]))
         #expect(day.bands.count { $0.isWound } == 5)
         #expect(day.headline == "Today is covered.")
+        #expect(day.isCovered)
+        #expect(day.listTitle(open: 7) == "Today's list, 7 optional")
+        #expect(day.listTitle(open: 0) == "Today's list")
     }
 
     @Test func aShortNightIsMeasuredAgainstYourOwnUsual() {

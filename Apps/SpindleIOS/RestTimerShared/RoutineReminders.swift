@@ -40,28 +40,48 @@ enum RoutineReminders {
         UserDefaults.standard.set(saved, forKey: dismissedKey)
     }
 
-    /// Puts back weekdays cleared earlier, for people who finish routines from widgets without opening the
-    /// app.
+    static func trigger(
+        _ reminder: WeeklyReminder, weekday: Int, hour: Int, calendar: Calendar
+    ) -> UNCalendarNotificationTrigger {
+        switch reminder {
+        case .everyWeek:
+            UNCalendarNotificationTrigger(
+                dateMatching: DateComponents(hour: hour, minute: 0, weekday: weekday), repeats: true
+            )
+        case let .once(date):
+            UNCalendarNotificationTrigger(
+                dateMatching: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date),
+                repeats: false
+            )
+        }
+    }
+
+    /// Puts back weekdays cleared earlier, for people who finish routines without opening the app.
     /// Copies a pending weekday, so nothing is added while reminders are off.
-    static func restoreOtherDays(_ slot: RoutineSlot, on date: Date, calendar: Calendar) async {
+    static func restoreOtherDays(
+        _ slot: RoutineSlot, pauses: [RoutinePause], on date: Date, calendar: Calendar
+    ) async {
         let center = UNUserNotificationCenter.current()
         let ids = identifiers(for: slot)
         let pending = await center.pendingNotificationRequests().filter { ids.contains($0.identifier) }
         guard
             let template = pending.first,
-            let trigger = template.trigger as? UNCalendarNotificationTrigger
+            let hour = (template.trigger as? UNCalendarNotificationTrigger)?.dateComponents.hour
         else { return }
         let today = calendar.component(.weekday, from: date)
         for weekday in 1 ... 7 where weekday != today {
             let id = identifier(for: slot, weekday: weekday)
-            guard !pending.contains(where: { $0.identifier == id }) else { continue }
-            var components = trigger.dateComponents
-            components.weekday = weekday
+            guard
+                !pending.contains(where: { $0.identifier == id }),
+                let reminder = WeeklyReminder(
+                    weekday: weekday, hour: hour, pauses: pauses, after: date, calendar: calendar
+                )
+            else { continue }
             do {
                 try await center.add(UNNotificationRequest(
                     identifier: id,
                     content: template.content,
-                    trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+                    trigger: trigger(reminder, weekday: weekday, hour: hour, calendar: calendar)
                 ))
             } catch {
                 // The next foreground sync schedules every weekday again.

@@ -65,9 +65,10 @@ struct RoutineWidgetActionIntent: LiveActivityIntent {
     /// Updates the widget, Live Activity and reminders for finished steps while the app is closed.
     /// Logging water or supplements can finish steps too, without the user ticking them off.
     private func syncSurfaces(at date: Date) async throws {
+        let wellness = try await WellnessRoutineRepository.local.snapshot()
         let evaluation = try await DailyRoutineEvaluator.evaluateWithoutHealthData(
             archive: DailyRoutineRepository.local.loadArchive(),
-            wellness: WellnessRoutineRepository.local.snapshot(),
+            wellness: wellness,
             measurements: MeasurementCheckInRepository.local.snapshot(),
             referenceDate: date,
             calendar: .current
@@ -101,7 +102,9 @@ struct RoutineWidgetActionIntent: LiveActivityIntent {
             }
         }
         for slot in finishedSlots {
-            await RoutineReminders.restoreOtherDays(slot, on: date, calendar: .current)
+            await RoutineReminders.restoreOtherDays(
+                slot, pauses: wellness.routinePauses ?? [], on: date, calendar: .current
+            )
             RoutineReminders.clear(slot, on: date, calendar: .current)
         }
     }

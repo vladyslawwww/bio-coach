@@ -42,7 +42,9 @@ extension RoutineNotificationScheduler {
                             RoutineReminders.identifier(for: slot, weekday: weekday),
                             category: RoutineReminders.prefix(for: slot),
                             title: title,
-                            trigger: trigger(reminder, weekday: weekday, hour: hour, calendar: calendar)
+                            trigger: RoutineReminders.trigger(
+                                reminder, weekday: weekday, hour: hour, calendar: calendar
+                            )
                         )
                     }
                 }
@@ -59,27 +61,10 @@ extension RoutineNotificationScheduler {
             measurementID,
             category: measurementID,
             title: "Body measurement check-in",
-            trigger: trigger(on: date, calendar: calendar)
-        )
-    }
-
-    private static func trigger(
-        _ reminder: WeeklyReminder, weekday: Int, hour: Int, calendar: Calendar
-    ) -> UNCalendarNotificationTrigger {
-        switch reminder {
-        case .everyWeek:
-            UNCalendarNotificationTrigger(
-                dateMatching: DateComponents(hour: hour, minute: 0, weekday: weekday),
-                repeats: true
+            trigger: UNCalendarNotificationTrigger(
+                dateMatching: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date),
+                repeats: false
             )
-        case let .once(date): trigger(on: date, calendar: calendar)
-        }
-    }
-
-    private static func trigger(on date: Date, calendar: Calendar) -> UNCalendarNotificationTrigger {
-        UNCalendarNotificationTrigger(
-            dateMatching: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date),
-            repeats: false
         )
     }
 

@@ -7,7 +7,7 @@ extension ExerciseNames {
     private static let upperBody: [String: [String]] = [
         "flat_bb_bench": [
             "Bench Press", "Bench", "BB Bench", "Wyciskanie sztangi leżąc", "Wyciskanie na ławce płaskiej",
-            "Жим штанги лежачи", "Жим лежачи",
+            "Жим штанги лежачи", "Жим лежачи", "Жим штанги на горизонтальній лаві",
         ],
         "incline_db_press": [
             "Incline DB Press", "Wyciskanie hantli na skosie dodatnim", "Wyciskanie hantli skos",
@@ -73,7 +73,15 @@ extension ExerciseNames {
             "Straight Arm Pulldown", "Cable Pullover", "Ściąganie drążka prostymi rękami", "Narciarz",
             "Пуловер на блоці", "Тяга прямими руками",
         ],
-        "pull_up": ["Pull Up", "Pullup", "Chin Up", "Podciąganie na drążku", "Podciąganie", "Підтягування"],
+        "pull_up": [
+            "Pull Up",
+            "Pullup",
+            "Chin Up",
+            "Podciąganie na drążku",
+            "Podciąganie",
+            "Підтягування",
+            "Підтягування на турніку",
+        ],
         "single_arm_cable_lat_row": [
             "Single Arm Cable Row", "Wiosłowanie jednorącz na wyciągu", "Тяга блока однією рукою",
         ],
@@ -139,7 +147,9 @@ extension ExerciseNames {
 
     private static let lowerBody: [String: [String]] = [
         "back_squat": [
-            "Squat", "Squats", "Barbell Squat", "Przysiad", "Przysiad ze sztangą", "Przysiady",
+            "Squat", "Squats", "Barbell Squat", "Przysiad", "Przysiad ze sztangą na plecach",
+            "Przysiad ze sztangą",
+            "Przysiady",
             "Присідання зі штангою",
             "Присідання", "Присід",
         ],
@@ -153,7 +163,10 @@ extension ExerciseNames {
         ],
         "leg_press": ["Leg Press", "Suwnica", "Wyciskanie na suwnicy", "Wypychanie nogami", "Жим ногами"],
         "leg_extension": [
-            "Leg Extension", "Quad Extension", "Prostowanie nóg", "Wyprost nóg siedząc", "Розгинання ніг",
+            "Leg Extension", "Quad Extension", "Prostowanie nóg", "Prostowanie nóg na maszynie",
+            "Wyprost nóg siedząc",
+            "Розгинання ніг",
+            "Розгинання ніг у тренажері",
         ],
         "bulgarian_split_squat": [
             "Bulgarians", "BSS", "Split Squat", "Przysiad bułgarski", "Bułgary", "Болгарські присідання",
@@ -174,7 +187,10 @@ extension ExerciseNames {
             "Румунська тяга з гантелями",
         ],
         "seated_leg_curl": [
-            "Leg Curl", "Hamstring Curl", "Uginanie nóg siedząc", "Згинання ніг сидячи", "Згинання ніг",
+            "Leg Curl", "Hamstring Curl", "Uginanie nóg siedząc", "Uginanie nóg na maszynie",
+            "Згинання ніг сидячи",
+            "Згинання ніг",
+            "Згинання ніг у тренажері",
         ],
         "lying_leg_curl": ["Lying Hamstring Curl", "Uginanie nóg leżąc", "Згинання ніг лежачи"],
         "hip_thrust": [

@@ -157,16 +157,23 @@
         },
         {
           "id": "strand",
-          "expectation": "One thread: what the pillar means (open on the first visit), the point in words, a chart, an action, then its sources.",
+          "expectation": "One thread: what the pillar means (folded after the first visit), the point in words, a chart, an action, then its sources.",
           "expectedVisible": [
             "spindle.strand.action",
             "spindle.strand.explanation",
-            "spindle.strand.question",
-            "spindle.strand.askMeaning",
             "spindle.strand.sources",
             "spindle.strand.history",
             "spindle.strand.ask",
             "spindle.strand.goal"
+          ]
+        },
+        {
+          "id": "strandExplained",
+          "expectation": "What the pillar is, why it matters, what fills it, two questions with answers, then Clew. Open on its own on the first visit.",
+          "expectedVisible": [
+            "spindle.strand.explanation",
+            "spindle.strand.question",
+            "spindle.strand.askMeaning"
           ]
         },
         {
@@ -384,19 +391,25 @@
         {
           "id": "day-strand-explanation",
           "from": "strand",
+          "to": "strandExplained",
+          "action": "tap:spindle.strand.explanation"
+        },
+        {
+          "id": "day-strand-explanation-fold",
+          "from": "strandExplained",
           "to": "strand",
           "action": "tap:spindle.strand.explanation"
         },
         {
           "id": "day-strand-question",
-          "from": "strand",
-          "to": "strand",
+          "from": "strandExplained",
+          "to": "strandExplained",
           "action": "tap:spindle.strand.question"
         },
         {
           "id": "day-strand-askMeaning",
-          "from": "strand",
-          "to": "strand",
+          "from": "strandExplained",
+          "to": "strandExplained",
           "action": "tap:spindle.strand.askMeaning"
         },
         {

@@ -83,7 +83,7 @@ public struct PillarExplanation: Equatable, Sendable {
         Self(
             what: "How much you move through the day.",
             why: "People who walk more live longer on average. Most of that benefit is in by about 7,000 "
-                + "steps a day.",
+                + "steps a day. This is a link, not proof.",
             pubMedID: 40_713_949,
             fills: [
                 Rule(name: "Steps", rule: "\(goal.dailyStepGoal.formatted()) in a day"),
@@ -107,8 +107,9 @@ public struct PillarExplanation: Equatable, Sendable {
     private static func strength(_ goal: PillarGoalThresholds) -> Self {
         Self(
             what: "Training your muscles against resistance.",
-            why: "In long studies, people who do it have a 10 to 17% lower risk of dying early. Half an hour "
-                + "to an hour a week already shows it. That is a link, not proof.",
+            why: "In long studies, people who do it have a 10 to 17% lower risk of dying early. The risk was "
+                + "lowest at half an hour to an hour a week. Whether more helps is unclear. This is a link, "
+                + "not proof.",
             pubMedID: 35_228_201,
             fills: [
                 Rule(
@@ -120,8 +121,10 @@ public struct PillarExplanation: Equatable, Sendable {
             answers: [
                 Answer(
                     question: "Do rest days cost me anything?",
-                    answer: "No. The goal is for the week. Once you have enough sessions, rest days are full "
-                        + "too."
+                    answer: goal.weeklyWorkoutTarget == 7
+                        ? "Your goal is every day, so there are none to spare. A lower goal leaves room."
+                        : "No. The day after a session is full. Other rest days show how far your week is, "
+                        + "and are full once you reach your goal."
                 ),
                 Answer(
                     question: "What is a working set?",
@@ -134,8 +137,9 @@ public struct PillarExplanation: Equatable, Sendable {
     private static func mind(_ goal: PillarGoalThresholds) -> Self {
         Self(
             what: "A short check-in on your mood, energy and stress.",
-            why: "People who keep an eye on a goal reach it more often. The check-ins also show how your "
-                + "days really went, not how you remember them.",
+            why: "Writing down how your days go shows what really happened, not what you remember. People "
+                +
+                "who keep track of a goal also reach it more often. That study is about goals of every kind.",
             pubMedID: 26_479_070,
             fills: [
                 Rule(name: "A day", rule: "one check-in"),
@@ -149,7 +153,10 @@ public struct PillarExplanation: Equatable, Sendable {
                 ),
                 Answer(
                     question: "What if I miss a day?",
-                    answer: "Nothing is lost. The goal is for the week, so there is room for days off."
+                    answer: goal.weeklyCheckInTarget == 7
+                        ? "Your goal is every day, so a missed day stays open. A lower goal leaves room."
+                        : "That is fine. The goal is for the week, so a day without a check-in shows how "
+                        + "far your week is."
                 ),
             ]
         )
@@ -159,7 +166,7 @@ public struct PillarExplanation: Equatable, Sendable {
         Self(
             what: "How long you sleep and how regular it is.",
             why: "In a large study, regular sleepers had a lower risk of dying early, and regularity said "
-                + "more about that risk than hours did.",
+                + "more about that risk than hours did. This is a link, not proof.",
             pubMedID: 37_738_616,
             fills: [
                 Rule(name: "Hours", rule: "\(SpindleDuration.text(hours: goal.sleepHoursGoal)) or more"),
@@ -173,8 +180,9 @@ public struct PillarExplanation: Equatable, Sendable {
                 ),
                 Answer(
                     question: "Where does this come from?",
-                    answer: "Apple Health, when you wear a watch or use a sleep app at night. A night "
-                        + "without data is left out, not counted as bad."
+                    answer: "Apple Health, when you wear a watch or use a sleep app at night, or the hours "
+                        + "you enter yourself. Without either, today's thread stays empty and your averages "
+                        + "skip the night."
                 ),
             ]
         )

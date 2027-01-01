@@ -26,28 +26,12 @@ extension HealthStore {
     }
 
     var baseNutritionTarget: NutritionDailyTarget {
-        configuredNutritionTarget ?? .standard
-    }
-
-    var configuredNutritionTarget: NutritionDailyTarget? {
-        if let nutritionDailyGoals {
-            return nutritionDailyGoals
-        }
-        guard
-            let previous = csvSnapshots.last(where: { $0.id == currentDayId })?.nutrition,
-            previous.hasImportedTargets == true
-        else {
-            return nil
-        }
-        return NutritionDailyTarget(
-            caloriesKcal: previous.targetCaloriesKcal,
-            proteinGrams: previous.targetProteinGrams
-        )
+        nutritionDailyGoals ?? .standard
     }
 
     var todayNutritionTarget: NutritionDailyTarget? {
         guard let weekly = nutritionFlex?.targets[currentDayId] else {
-            return configuredNutritionTarget
+            return nutritionDailyGoals
         }
         return NutritionDailyTarget(
             caloriesKcal: weekly.caloriesKcal,

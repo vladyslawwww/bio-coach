@@ -13,6 +13,9 @@ public enum FoodUnit: String, Codable, Equatable, Sendable {
 
 /// Energy and nutrients for a stated amount of food. A nutrient that is absent is unknown, never zero.
 public struct FoodFacts: Codable, Equatable, Sendable {
+    /// Far above any real meal. More is a typing mistake or a damaged file.
+    private static let largestAmount = 1_000_000.0
+
     public let energyKcal: Double
     public let proteinGrams: Double
     public let carbsGrams: Double
@@ -27,7 +30,7 @@ public struct FoodFacts: Codable, Equatable, Sendable {
         nutrients: [Nutrient: Double] = [:]
     ) throws {
         let values = [energyKcal, proteinGrams, carbsGrams, fatGrams] + nutrients.values
-        guard values.allSatisfy({ $0.isFinite && $0 >= 0 }) else {
+        guard values.allSatisfy((0 ... Self.largestAmount).contains) else {
             throw DomainValidationError.invalidFoodFacts
         }
         self.energyKcal = energyKcal

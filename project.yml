@@ -50,7 +50,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Spindle
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
-        INFOPLIST_KEY_NSCameraUsageDescription: "Take photos to attach to a Coach message."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Spindle reads barcodes and labels on this device, and takes photos you attach to a Coach message."
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Spindle reads selected calendars to find free activity windows."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Spindle turns your speech into Coach messages on this device. Audio is not saved or sent."
         INFOPLIST_KEY_NSHealthShareUsageDescription: "Spindle reads Apple Health data to update your health and training history. You can also allow Coach to read more types which may be shared with your configured AI provider during coaching."
@@ -96,6 +96,8 @@ targets:
         product: SpindleCoach
       - package: SpindleWorkspace
         product: SpindlePersistence
+      - package: SpindleWorkspace
+        product: SpindleVision
       - package: SpindleWorkspace
         product: SpindleVoice
       - package: OpenUI

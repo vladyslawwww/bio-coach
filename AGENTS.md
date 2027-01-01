@@ -13,7 +13,7 @@ SpindleDomain (pure Swift 6 value types, Foundation ONLY)
  ├── SpindlePersistence (SwiftData + test doubles)
  ├── SpindleVision      (barcodes, labels)
  ├── SpindleVoice       (dictation)
- └── SpindleClew       (BYOK-only AI chat harness, tools, memory + redaction)
+ └── SpindleClew        (BYOK-only AI chat harness, tools, memory + redaction)
       └── Apps/SpindleIOS, Apps/SpindleWatch
 ```
 

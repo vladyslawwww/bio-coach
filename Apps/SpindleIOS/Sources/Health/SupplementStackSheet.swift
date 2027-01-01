@@ -12,6 +12,7 @@ struct SupplementStackSheet: View {
     @State var newIngredients = ""
     @State var newAmount = "5"
     @State var newUnit = "g"
+    @State var formBeforeScan: [String] = []
     @State var newSlot: SupplementTimingSlot = .morning
     @State var newNotes = ""
 

@@ -24,7 +24,7 @@ public struct ScannedBarcode: Hashable, Sendable {
         else { return nil }
         digits = full.map(String.init).joined()
         self.symbology = symbology
-        isStoreCode = Self.isStoreNumber(full, symbology: symbology)
+        isStoreCode = Self.isStoreNumber(full)
     }
 
     private static func fullDigits(_ values: [Int], symbology: Symbology) -> [Int]? {
@@ -58,15 +58,16 @@ public struct ScannedBarcode: Hashable, Sendable {
     }
 
     /// GS1 keeps these prefixes for use inside one shop or company.
-    private static func isStoreNumber(_ values: [Int], symbology: Symbology) -> Bool {
+    private static func isStoreNumber(_ values: [Int]) -> Bool {
         if values.count == 8 {
             return values[0] == 0 || values[0] == 2
         }
-        if values[0] == 2 || (values[0] == 0 && (values[1] == 2 || values[1] == 4)) {
+        guard values[0] == 0 else { return values[0] == 2 }
+        if values[1] == 2 || values[1] == 4 {
             return true
         }
         let companyPrefix = values[1 ... 6].reduce(0) { $0 * 10 + $1 }
-        // Shops give themselves UPC-E numbers from these company prefixes.
-        return symbology == .upcE && (companyPrefix == 0 || (1000 ... 7999).contains(companyPrefix))
+        // Shops give themselves short UPC-E numbers from these company prefixes.
+        return companyPrefix == 0 || (1000 ... 7999).contains(companyPrefix)
     }
 }

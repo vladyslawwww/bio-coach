@@ -49,75 +49,57 @@ public struct SupplementLabel: Equatable, Sendable {
         return distinct.count <= 2 ? prominent.first : nil
     }
 
+    /// Nil unless the label ties one active amount to one serving. A wrong dose is worse than an empty field.
     private static func dose(of substance: SupplementSubstance, in rows: [LabelLine]) -> LabelAmount? {
-        let beside = rows.filter { !$0.describesPack }.flatMap { $0.amounts(of: substance) }.filter(isServing)
-        if !beside.isEmpty {
-            return agreed(beside)
+        let hasPer100Column = rows.contains(where: \.describesPer100)
+        let takesSeveral = rows.contains(where: \.describesSeveralUnits)
+        let usable = rows.filter { row in
+            !row.describesPack && !row.describesPer100
+                && !(takesSeveral && row.describesOneUnit)
+                // Without column positions, a bare number beside a per 100 g column could belong to it.
+                && (!hasPer100Column || row.describesServing)
         }
-        // One named substance: an amount per serving or capsule is its dose.
-        guard Set(rows.flatMap(\.mentions).map(\.substance.name)).count == 1 else { return nil }
-        let perServing = rows.filter { $0.describesServing && !$0.describesPack }
+        let beside = usable.flatMap { $0.amounts(of: substance) }.filter(isServing)
+        if !beside.isEmpty {
+            return agreed(beside, for: substance)
+        }
+        // One named substance: an amount per serving or capsule is its dose, unless the product is a salt.
+        guard
+            Set(rows.flatMap(\.mentions).map(\.substance.name)).count == 1,
+            !(substance.isMineral && rows.contains(where: \.namesSalt))
+        else { return nil }
+        let perServing = usable
+            .filter { $0.describesServing && (substance.isDosedByWeight || !$0.describesUnitWeight) }
             .flatMap { LabelAmount.all(in: $0.text) }
             .filter { isServing($0) && ($0.unit != .grams || substance.isDosedByWeight) }
-        return agreed(perServing)
+        return agreed(perServing, for: substance)
     }
 
     private static func isServing(_ amount: LabelAmount) -> Bool {
-        amount.value > 0 && (amount.unit != .grams || amount.value <= largestServing)
+        guard let value = amount.value else { return true }
+        return value > 0 && (amount.unit != .grams || value <= largestServing)
     }
 
     /// The one dose every mention states, or nil when they differ. International units win over the same dose
     /// by weight.
-    private static func agreed(_ amounts: [LabelAmount]) -> LabelAmount? {
+    private static func agreed(_ amounts: [LabelAmount], for substance: SupplementSubstance) -> LabelAmount? {
+        guard amounts.allSatisfy({ $0.value != nil }) else { return nil }
         let units = amounts.filter { $0.unit == .internationalUnits }
-        if let first = units.first {
-            return units.allSatisfy { $0 == first } ? first : nil
+        let weights = amounts.filter { $0.unit != .internationalUnits }
+        guard
+            units.allSatisfy({ $0 == units.first }),
+            weights.allSatisfy({ $0.micrograms == weights.first?.micrograms })
+        else { return nil }
+        guard let unit = units.first else { return weights.first }
+        if substance.name.hasPrefix("Vitamin D"), let weight = weights.first?.micrograms {
+            // A microgram of vitamin D is 40 units. Anything else compares two different servings.
+            guard let value = unit.value, abs(weight * 40 - value) <= value * 0.05 else { return nil }
         }
-        guard let first = amounts.first else { return nil }
-        return amounts.allSatisfy { $0.micrograms == first.micrograms } ? first : nil
+        return unit
     }
 
     private static func formatted(_ amount: LabelAmount) -> String {
-        amount.value.formatted(.number.grouping(.never).precision(.fractionLength(0 ... 3)).locale(Locale(
-            identifier: "en_US_POSIX"
-        )))
-    }
-}
-
-/// A row prepared for matching.
-private struct LabelLine {
-    let text: String
-    let height: Double
-    let mentions: [SupplementSubstance.Mention]
-
-    init(_ row: LabelScan.Row) {
-        text = LabelText.folded(row.text)
-        height = row.height
-        mentions = SupplementSubstance.mentions(in: text)
-    }
-
-    /// Net weight and values per 100 g are not a dose.
-    var describesPack: Bool {
-        LabelText.contains(
-            #"(?<!\p{L})(net|netto|masa|нетто|маса)(?!\p{L})|100 ?(g|г|ml|мл)(?!\p{L})"#,
-            in: text
-        )
-    }
-
-    var describesServing: Bool {
-        LabelText.contains(
-            #"serving|porcj|порці|tablet|таблет|kaps|caps|капсул|dawk|dose|доз|scoop|miark|мірн|softgel"#,
-            in: text
-        )
-    }
-
-    /// Amounts printed after the substance, or before it when the row names nothing else.
-    func amounts(of substance: SupplementSubstance) -> [LabelAmount] {
-        mentions.indices.filter { mentions[$0].substance == substance }.flatMap { index in
-            let end = index + 1 < mentions.count ? mentions[index + 1].range.lowerBound : text.endIndex
-            let after = LabelAmount.all(in: String(text[mentions[index].range.upperBound ..< end]))
-            guard after.isEmpty, mentions.count == 1 else { return after }
-            return LabelAmount.all(in: String(text[..<mentions[index].range.lowerBound]))
-        }
+        (amount.value ?? 0).formatted(.number.grouping(.never).precision(.fractionLength(0 ... 6))
+            .locale(Locale(identifier: "en_US_POSIX")))
     }
 }

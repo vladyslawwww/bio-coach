@@ -9,14 +9,15 @@ struct LabelAmount: Equatable, Sendable {
         case internationalUnits = "IU"
     }
 
-    let value: Double
+    /// Nil when the digits can be read in two ways.
+    let value: Double?
     let unit: Unit
 
     /// Micrograms, so 1 g and 1000 mg compare equal. Nil for international units, which differ per vitamin.
     var micrograms: Double? {
         switch unit {
-        case .grams: value * 1_000_000
-        case .milligrams: value * 1000
+        case .grams: value.map { $0 * 1_000_000 }
+        case .milligrams: value.map { $0 * 1000 }
         case .micrograms: value
         case .internationalUnits: nil
         }
@@ -36,21 +37,35 @@ struct LabelAmount: Equatable, Sendable {
         let spellings = units.map { NSRegularExpression.escapedPattern(for: $0.spelling) }
             .joined(separator: "|")
         // A number glued to a letter belongs to a name such as B12.
-        let number = #"(?<![\p{L}\d.,-])(\d{1,3}(?: \d{3})+|\d+(?:[.,]\d+)*)"#
+        let number = #"(?<![\p{L}\d.,-])(\d{1,3}(?: \d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*)"#
         return LabelText.matches(#"\#(number)\s?(\#(spellings))(?!\p{L})"#, in: text).compactMap { groups in
             guard let unit = units.first(where: { $0.spelling == groups[2] })?.unit else { return nil }
-            return value(groups[1], unit: unit).map { Self(value: $0, unit: unit) }
+            return Self(value: value(groups[1], unit: unit), unit: unit)
         }
     }
 
-    /// "4,000 IU" is four thousand and "0,125 mg" is an eighth. "1,000 g" could be either, so it is refused.
+    /// "4,000 IU" is four thousand and "0,125 mg" is an eighth. "1,400 mg" is either, depending on the
+    /// country.
     private static func value(_ digits: String, unit: Unit) -> Double? {
-        let parts = digits.split(whereSeparator: { $0 == "," || $0 == "." || $0 == " " })
-        guard parts.count > 1, !digits.contains(" ") else { return Double(parts.joined()) }
-        let looksGrouped = parts[0] != "0" && parts.dropFirst().allSatisfy { $0.count == 3 }
-        if looksGrouped {
-            return unit == .grams ? nil : Double(parts.joined())
+        let hasSpaces = digits.contains(" ")
+        let number = digits.filter { $0 != " " }
+        let parts = number.split(whereSeparator: { $0 == "," || $0 == "." }).map(String.init)
+        let separators = number.filter { $0 == "," || $0 == "." }
+        guard let first = parts.first, let last = parts.last, let mark = separators.first else {
+            return Double(number)
         }
-        return parts.count == 2 ? Double(parts.joined(separator: ".")) : nil
+        let decimal = Double(parts.dropLast().joined() + "." + last)
+        if parts.count == 2 {
+            if hasSpaces || first == "0" || last.count != 3 {
+                return decimal
+            }
+            return unit == .internationalUnits ? Double(parts.joined()) : nil
+        }
+        // "1,000,000" and "1.000,5".
+        guard parts.dropFirst().dropLast().allSatisfy({ $0.count == 3 }) else { return nil }
+        if separators.allSatisfy({ $0 == mark }) {
+            return last.count == 3 ? Double(parts.joined()) : nil
+        }
+        return separators.dropLast().allSatisfy { $0 == mark } ? decimal : nil
     }
 }

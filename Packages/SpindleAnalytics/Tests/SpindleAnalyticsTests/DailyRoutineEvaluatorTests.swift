@@ -147,6 +147,30 @@ struct DailyRoutineEvaluatorTests {
         #expect(evalStatus(on: day14, archive: skippedArchive) == .skipped)
     }
 
+    @Test("A weekly weigh-in waits after a weight, not after a tape measurement", arguments: [
+        (BodyMeasurementKind.weight, RoutineItemStatus.notDueYet(daysUntilDue: 4)), (.waist, .due),
+    ])
+    func weeklyWeighIn(kind: BodyMeasurementKind, expected: RoutineItemStatus) throws {
+        let now = Date(timeIntervalSince1970: 1_775_030_400)
+        let logged = now.addingTimeInterval(-3 * 86400)
+        let id = UUID()
+        let reading = try BodyMeasurementReading(
+            checkInID: id, kind: kind, value: 82, recordedAt: logged, source: .manualEntry
+        )
+        let checkIn = MeasurementCheckIn(id: id, scheduledAt: logged, readings: [reading])
+        let weekly = try DailyRoutineConfig.standard
+            .updatingItem(id: RoutineItemKind.weighIn.rawValue, cadenceDays: 7)
+        let evaluation = DailyRoutineEvaluator.evaluate(
+            archive: DailyRoutineArchive(config: weekly),
+            input: .fixture(
+                measurements: MeasurementCheckInSnapshot(checkIns: [checkIn]),
+                now: now,
+                calendar: Self.utcCalendar
+            )
+        )
+        #expect(evaluation.items.first { $0.item.kind == .weighIn }?.status == expected)
+    }
+
     @Test("Midnight DST cadence in Sao Paulo turns due after exact 14 days")
     func midnightDSTCadenceSaoPaulo() throws {
         var spCal = Calendar(identifier: .gregorian)

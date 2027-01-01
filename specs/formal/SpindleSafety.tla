@@ -23,8 +23,8 @@ VARIABLES
 vars == <<ingestedWorkouts, mergedWorkouts, nutritionSource, outboundQueue, sessionState>>
 
 SourcePriority(s) ==
-    IF s = "fitatuViaHealthKit" THEN 3
-    ELSE IF s = "fitatuImport" THEN 2
+    IF s = "foodLog" THEN 3
+    ELSE IF s = "fitatuViaHealthKit" THEN 2
     ELSE IF s = "manualEntry" THEN 1
     ELSE 0
 

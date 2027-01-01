@@ -11,11 +11,10 @@ public struct DailyNutrition: Codable, Equatable, Sendable {
     public let source: DataSourceKind
     public let reportedFields: Set<NutritionField>
     public let isPartialDay: Bool?
-    public let hasImportedTargets: Bool?
 
     private enum CodingKeys: String, CodingKey {
         case caloriesKcal, proteinGrams, carbsGrams, fatGrams
-        case targetCaloriesKcal, targetProteinGrams, source, reportedFields, isPartialDay, hasImportedTargets
+        case targetCaloriesKcal, targetProteinGrams, source, reportedFields, isPartialDay
     }
 
     public init(
@@ -27,8 +26,7 @@ public struct DailyNutrition: Codable, Equatable, Sendable {
         targetProteinGrams: Double,
         source: DataSourceKind = .fitatuViaHealthKit,
         reportedFields: Set<NutritionField> = Set(NutritionField.allCases),
-        isPartialDay: Bool? = nil,
-        hasImportedTargets: Bool? = nil
+        isPartialDay: Bool? = nil
     ) {
         self.caloriesKcal = max(0, caloriesKcal)
         self.proteinGrams = max(0, proteinGrams)
@@ -39,7 +37,6 @@ public struct DailyNutrition: Codable, Equatable, Sendable {
         self.source = source
         self.reportedFields = reportedFields
         self.isPartialDay = isPartialDay
-        self.hasImportedTargets = hasImportedTargets
     }
 
     public init(from decoder: any Decoder) throws {
@@ -52,8 +49,22 @@ public struct DailyNutrition: Codable, Equatable, Sendable {
         targetProteinGrams = try max(1, values.decode(Double.self, forKey: .targetProteinGrams))
         source = try values.decode(DataSourceKind.self, forKey: .source)
         isPartialDay = try values.decodeIfPresent(Bool.self, forKey: .isPartialDay)
-        hasImportedTargets = try values.decodeIfPresent(Bool.self, forKey: .hasImportedTargets)
         reportedFields = try values.decode(Set<NutritionField>.self, forKey: .reportedFields)
+    }
+
+    /// What a day's food entries add up to. `nil` without entries, since nothing logged is not zero eaten.
+    public init?(foodLog entries: [FoodEntry], target: NutritionDailyTarget) {
+        guard !entries.isEmpty else { return nil }
+        let totals = FoodTotals(entries)
+        self.init(
+            caloriesKcal: Int(totals.energyKcal.rounded()),
+            proteinGrams: totals.proteinGrams,
+            carbsGrams: totals.carbsGrams,
+            fatGrams: totals.fatGrams,
+            targetCaloriesKcal: target.caloriesKcal,
+            targetProteinGrams: target.proteinGrams,
+            source: entries.allSatisfy { $0.source == .fitatuImport } ? .fitatuImport : .manualEntry
+        )
     }
 
     public var isComplete: Bool {

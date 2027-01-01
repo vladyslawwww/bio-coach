@@ -11,7 +11,7 @@ extension SpindleAppToolExecutor {
             let venue = prefs.venues.first(where: { $0.id == args["gym_id"]?.stringValue }),
             let name = gymText(args["name"]), let exercise = gymText(args["exercise"]),
             let movement = args["movement"]?.stringValue.flatMap(TrainingCoverageGroup.init(rawValue:)),
-            let metrics = machineMetrics(args)
+            let others = gymList(args["other_exercises"]), let metrics = machineMetrics(args)
         else { return nil }
         let id = args["id"]?.stringValue ?? TrainingExerciseIdentity.id(for: name)
         guard !id.isEmpty, id.count <= 120 else { return nil }
@@ -22,6 +22,7 @@ extension SpindleAppToolExecutor {
             description: args["description"]?.stringValue ?? existing?.description ?? "",
             exerciseName: exercise,
             exerciseID: gymText(args["exercise_id"]) ?? existing?.exerciseID(whenNamed: exercise),
+            otherExerciseNames: args["other_exercises"] == nil ? existing?.otherExerciseNames : others,
             movementGroup: movement,
             photoData: existing?.photoData,
             settings: metrics.settings ?? existing?.settings,

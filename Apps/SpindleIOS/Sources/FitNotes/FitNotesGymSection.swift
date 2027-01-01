@@ -48,7 +48,8 @@ struct FitNotesGymSection: View {
     private func label(for machine: GymMachineProfile) -> some View {
         VStack(alignment: .leading) {
             Text(machine.name)
-            Text(machine.exerciseName).font(.footnote).foregroundStyle(SpindlePalette.inkMuted)
+            Text(machine.exercises.map(\.name).joined(separator: ", ")).font(.footnote)
+                .foregroundStyle(SpindlePalette.inkMuted)
             if let settings = machine.settings, !settings.isEmpty {
                 Text(settings.keys.sorted().map { "\($0) \(settings[$0, default: ""])" }
                     .joined(separator: " · "))

@@ -33,7 +33,14 @@ extension SpindleToolCatalog {
                 "id": prop("string", "Existing machine ID for updates"),
                 "name": prop("string", "Machine name, including model if known"),
                 "description": prop("string", "Optional label or location within the gym"),
-                "exercise": prop("string", "Exercise performed on this machine"),
+                "exercise": prop("string", "Main exercise performed on this machine"),
+                "other_exercises": .object([
+                    "type": .string("array"),
+                    "items": .object(["type": .string("string")]),
+                    "description": .string(
+                        "Other exercises the machine is used for. Replaces the saved list. Omit to keep it."
+                    ),
+                ]),
                 "exercise_id": prop("string", "Saved exercise ID for this machine"),
                 "movement": prop("string", "lowerBody, hipHinge, push, pull, or trunk"),
                 "settings": .object([

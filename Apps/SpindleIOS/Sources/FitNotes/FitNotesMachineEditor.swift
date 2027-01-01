@@ -1,4 +1,5 @@
 import SpindleDomain
+import SpindleVision
 import SwiftUI
 
 struct FitNotesMachineEdit: Identifiable {
@@ -25,6 +26,11 @@ extension FitNotesMachineEdit {
 
 /// Adds or edits one machine by hand, without a Coach key or connection.
 struct FitNotesMachineEditor: View {
+    private struct OtherExercise: Identifiable {
+        let id = UUID()
+        var name: String
+    }
+
     private struct SettingRow: Identifiable {
         let id = UUID()
         var name: String
@@ -34,6 +40,7 @@ struct FitNotesMachineEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: GymMachineProfile
     private let original: GymMachineProfile
+    @State private var others: [OtherExercise]
     @State private var settings: [SettingRow]
     @State private var saving = false
     let gymName: String
@@ -43,6 +50,7 @@ struct FitNotesMachineEditor: View {
     init(edit: FitNotesMachineEdit, save: @escaping (GymMachineProfile) async -> Void) {
         _draft = State(initialValue: edit.machine)
         original = edit.machine
+        _others = State(initialValue: (edit.machine.otherExerciseNames ?? []).map { OtherExercise(name: $0) })
         _settings = State(initialValue: (edit.machine.settings ?? [:]).sorted { $0.key < $1.key }
             .map { SettingRow(name: $0.key, value: $0.value) })
         gymName = edit.gym.name
@@ -54,15 +62,27 @@ struct FitNotesMachineEditor: View {
         NavigationStack {
             SpindleForm {
                 Section(gymName) {
+                    LabelScanButton(title: "Scan the placard", onScan: fill)
                     TextField("Machine name", text: $draft.name)
                         .accessibilityIdentifier("gym.machine.name")
-                    TextField("Exercise", text: $draft.exerciseName)
+                    TextField("Main exercise", text: $draft.exerciseName)
                         .accessibilityIdentifier("gym.machine.exercise")
                     Picker("Movement", selection: $draft.movementGroup) {
                         ForEach(TrainingCoverageGroup.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     TextField("Load step (kg, optional)", value: $draft.loadIncrementKg, format: .number)
                         .keyboardType(.decimalPad)
+                }
+                Section("Also used for") {
+                    if let kind, !missing(from: kind).isEmpty {
+                        Button("Add usual \(kind.name) exercises", systemImage: "sparkles") { add(kind) }
+                            .accessibilityIdentifier("gym.machine.usual")
+                    }
+                    ForEach($others) { $exercise in
+                        TextField("Exercise", text: $exercise.name)
+                    }
+                    .onDelete { others.remove(atOffsets: $0) }
+                    Button("Add exercise", systemImage: "plus") { others.append(OtherExercise(name: "")) }
                 }
                 Section("Your settings") {
                     ForEach($settings) { $row in
@@ -96,6 +116,42 @@ struct FitNotesMachineEditor: View {
         } && draft.loadIncrementKg.map { $0.isFinite && $0 > 0 } != false
     }
 
+    private var kind: GymMachineKind? {
+        GymMachineKind.named(in: [draft.name])
+    }
+
+    private func missing(from kind: GymMachineKind) -> [String] {
+        let listed = Set(([draft.exerciseName] + others.map(\.name)).map(TrainingExerciseIdentity.id(for:)))
+        return kind.exerciseNames.filter { !listed.contains(TrainingExerciseIdentity.id(for: $0)) }
+    }
+
+    private func add(_ kind: GymMachineKind) {
+        var names = missing(from: kind)
+        if draft.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !names.isEmpty {
+            draft.exerciseName = names.removeFirst()
+            draft.movementGroup = kind.movement
+        }
+        others += names.map { OtherExercise(name: $0) }
+    }
+
+    private func fill(from scan: LabelScan) -> String {
+        let lines = scan.rows.map(\.text)
+        guard let kind = GymMachineKind.named(in: lines) else {
+            return "No known machine name found. Photograph the name on the machine, or type it in."
+        }
+        if isNew {
+            // A second photo replaces what the first one filled in.
+            draft.exerciseName = ""
+            others = []
+        }
+        if isNew || draft.name.isEmpty {
+            draft.name = [GymMachineKind.maker(in: lines), kind.name].compactMap(\.self)
+                .joined(separator: " ")
+        }
+        add(kind)
+        return "Found \(kind.name). Remove any exercises you don't do on it."
+    }
+
     private func persist() async {
         saving = true
         defer { saving = false }
@@ -110,6 +166,7 @@ struct FitNotesMachineEditor: View {
             description: draft.description,
             exerciseName: draft.exerciseName,
             exerciseID: original.exerciseID(whenNamed: draft.exerciseName),
+            otherExerciseNames: others.map(\.name),
             movementGroup: draft.movementGroup,
             photoData: draft.photoData,
             settings: pairs.isEmpty ? nil : Dictionary(pairs) { _, latest in latest },

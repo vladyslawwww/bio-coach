@@ -35,6 +35,17 @@ enum ExerciseNames {
         return query.isEmpty ? nil : Fit(looseWords: loose, unmatchedNameWords: remaining.count)
     }
 
+    /// Whether printed text contains every word of a label. Each word must match whole, apart from one
+    /// misread letter.
+    static func names(_ label: [String], in text: [String]) -> Bool {
+        !label.isEmpty && label.allSatisfy { word in
+            text.contains { found in
+                found == word
+                    || min(found.count, word.count) >= 5 && editDistance(Array(found), Array(word)) <= 1
+            }
+        }
+    }
+
     /// Lower case words without accents or joining words.
     static func words(_ text: String) -> [String] {
         text.lowercased()

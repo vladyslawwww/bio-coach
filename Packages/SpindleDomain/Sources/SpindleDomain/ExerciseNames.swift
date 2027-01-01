@@ -44,7 +44,7 @@ enum ExerciseNames {
         return query.isEmpty ? nil : Fit(cost: total, unmatchedNameWords: remaining.count)
     }
 
-    /// Lower case words without accents or joining words.
+    /// Lower case words without accents or joining words, with DB and BB in full.
     static func words(_ text: String) -> [String] {
         text.lowercased()
             .folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
@@ -52,7 +52,10 @@ enum ExerciseNames {
             .split { !$0.isLetter && !$0.isNumber }
             .map(String.init)
             .filter { !joiningWords.contains($0) }
+            .map { abbreviations[$0] ?? $0 }
     }
+
+    private static let abbreviations = ["db": "dumbbell", "bb": "barbell"]
 
     private static let joiningWords: Set = [
         "the", "a", "on", "with", "of", "na", "w", "z", "ze", "do", "za", "у", "в", "з", "із", "на", "до",

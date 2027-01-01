@@ -11,6 +11,7 @@ extension ExerciseNames {
         ],
         "incline_db_press": [
             "Incline DB Press", "Wyciskanie hantli na skosie dodatnim", "Wyciskanie hantli skos",
+            "Wyciskanie hantli na ławce skośnej dodatniej",
             "Жим гантелей під кутом", "Жим гантелей на похилій лаві",
         ],
         "smith_incline_press": [
@@ -91,7 +92,7 @@ extension ExerciseNames {
             "Wyciąg dolny", "Тяга нижнього блока", "Горизонтальна тяга",
         ],
         "meadows_row": [
-            "Dumbbell Row", "DB Row", "One Arm Row", "Wiosłowanie hantlem", "Тяга гантелі в нахилі",
+            "DB Row", "One Arm Row", "Wiosłowanie hantlem", "Тяга гантелі в нахилі",
             "Тяга гантелі однією рукою",
         ],
     ]
@@ -102,7 +103,7 @@ extension ExerciseNames {
             "Підйом штанги на біцепс", "Згинання рук зі штангою",
         ],
         "incline_db_curl": [
-            "Dumbbell Curl", "DB Curl", "Uginanie ramion z hantlami na ławce skośnej",
+            "DB Curl", "Uginanie ramion z hantlami na ławce skośnej",
             "Uginanie ramion z hantlami",
             "Підйом гантелей на біцепс",
         ],
@@ -167,6 +168,7 @@ extension ExerciseNames {
         ],
         "db_rdl": [
             "DB RDL",
+            "RDL z hantlami",
             "Rumuński z hantlami",
             "Martwy ciąg rumuński z hantlami",
             "Румунська тяга з гантелями",

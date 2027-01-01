@@ -6,6 +6,14 @@ struct ExerciseNameSearchTests {
     @Test("The expected exercise comes first", arguments: [
         ("bench", "flat_bb_bench"),
         ("RDL", "romanian_deadlift"),
+        ("DB RDL", "db_rdl"),
+        ("Dumbbell RDL", "db_rdl"),
+        ("RDL z hantlami", "db_rdl"),
+        ("dumbbell shoulder press", "seated_db_ohp"),
+        ("BB bench press", "flat_bb_bench"),
+        ("barbell bench", "flat_bb_bench"),
+        ("wyciskanie hantli na ławce skośnej dodatniej", "incline_db_press"),
+        ("wyciskanie hantli na ławce skośnej", "incline_db_press"),
         ("lat pulldown", "lat_pulldown"),
         ("squat", "back_squat"),
         ("OHP", "seated_db_ohp"),
@@ -60,9 +68,17 @@ struct ExerciseNameSearchTests {
         #expect(!ExerciseCatalog.search(query: "chest").isEmpty)
         let filtered = ExerciseCatalog.search(query: "жим", muscle: .quads)
         #expect(filtered.map(\.id) == ["leg_press"])
-        let barbell = ExerciseCatalog.search(query: "sztanga", muscle: .chest, equipment: .barbell)
+        let barbell = ExerciseCatalog.search(query: "sztanga", muscle: .chest) { $0.equipment == .barbell }
         #expect(barbell.contains { $0.id == "flat_bb_bench" })
         #expect(ExerciseCatalog.search(query: " ").count == ExerciseCatalog.all.count)
+    }
+
+    @Test("A typo is matched among the exercises the filter allows")
+    func typoWithinFilter() {
+        let dumbbells = ExerciseCatalog.search(query: "sied") {
+            TrainingExerciseCategory(equipment: $0.equipment) == .freeWeight
+        }
+        #expect(dumbbells.first?.id == "db_lateral_raise")
     }
 
     @Test("A short word is not taken for another one letter away")

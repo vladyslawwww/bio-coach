@@ -37,6 +37,9 @@ extension SpindleToolCatalog {
                 "name": prop("string", "Name of the dish"),
                 "ingredients": foodItems("Everything that went in, raw weights"),
                 "cooked_weight_g": prop("number", "Weight of the finished dish without the pan"),
+                "weight_confirmed": prop(
+                    "boolean", "True only after the user confirmed a weight that was questioned"
+                ),
             ],
             required: ["name", "ingredients", "cooked_weight_g"]
         ),

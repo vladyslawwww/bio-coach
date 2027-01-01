@@ -1,6 +1,7 @@
 import Foundation
 import SpindleDomain
 import SpindleSync
+import Synchronization
 import Testing
 
 @Suite("Apple Health export reconciler")
@@ -84,32 +85,50 @@ struct HealthExportReconcilerTests {
     }
 
     @Test("A food is written again only when a nutrient it misses is allowed")
-    func missingNutrients() async {
+    func blockedNutrients() async {
         let record = water(250)
-        await writer.allow(["DietaryProtein"], missing: ["DietaryIron", "DietaryZinc"])
+        writer.access.allow(["Energy"], stated: ["Energy", "Iron", "Zinc"])
         #expect(await sync([record]))
         #expect(await sync([record]))
-        await writer.allow([], missing: [])
+        writer.access.allow([], stated: ["Energy", "Iron", "Zinc"])
         #expect(await sync([record]), "Taking a nutrient away leaves what was written")
         #expect(await writer.log == ["write 250"])
-        await writer.allow(["DietaryIron"], missing: ["DietaryZinc"])
+        writer.access.allow(["Energy", "Iron"], stated: ["Energy", "Iron", "Zinc"])
         #expect(await sync([record]))
         #expect(await sync([record]))
-        await writer.allow(["DietaryIron", "DietaryZinc"], missing: [])
+        writer.access.allow(["Energy", "Iron", "Zinc"], stated: ["Energy", "Iron", "Zinc"])
         #expect(await sync([record]))
         #expect(await sync([record]))
         #expect(await writer.log == ["write 250", "write 250", "write 250"])
     }
 
-    @Test("A deletion waits until everything in it can be deleted")
-    func deniedDeletion() async {
-        #expect(await sync([water(250)]))
-        await writer.fail(with: .authorizationDenied)
+    @Test("A nutrient left behind by an edit or a deletion goes once it is allowed again")
+    func nutrientLeftBehind() async {
+        let old = water(250)
+        let new = water(500, id: old.id)
+        writer.access.allow(["Energy", "Iron"], stated: ["Energy", "Iron"])
+        #expect(await sync([old]))
+        writer.access.allow(["Energy"], stated: ["Energy", "Iron"])
+        #expect(await sync([new]))
+        writer.access.allow(["Energy"], stated: ["Energy"])
         #expect(await sync([]))
-        await writer.fail(with: nil)
+        #expect(await sync([]))
+        #expect(await writer.log == ["write 250", "write 500", "delete 500"])
+        writer.access.allow(["Energy", "Iron"], stated: ["Energy"])
         #expect(await sync([]))
         #expect(await sync([]))
-        #expect(await writer.log == ["write 250", "delete 250", "delete 250"])
+        #expect(await writer.log == ["write 250", "write 500", "delete 500", "delete 500"])
+    }
+
+    @Test("A deleted food that comes back is written again, even with a nutrient still blocked")
+    func restoredFood() async {
+        let record = water(250)
+        writer.access.allow(["Energy"], stated: ["Energy", "Iron"])
+        #expect(await sync([record]))
+        #expect(await sync([]))
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250", "delete 250", "write 250"])
     }
 
     @Test("Turning export off stops writes and deletions")
@@ -188,21 +207,28 @@ private final class ExportSetting {
     var isOn = true
 }
 
+/// What the user allows, and what every food states.
+private final class NutrientAccess: Sendable {
+    let state = Mutex((allowed: Set<String>(), stated: Set<String>()))
+
+    func allow(_ nutrients: Set<String>, stated: Set<String>) {
+        state.withLock { $0 = (nutrients, stated) }
+    }
+}
+
 private actor HealthRecordWriterSpy: HealthRecordWriting {
     private(set) var log: [String] = []
     private var error: HealthSyncError?
     private var failingValue: Int?
     private var hook: (@Sendable () async -> Void)?
-    private var allowed: Set<String> = []
-    private var missing: Set<String> = []
+    nonisolated let access = NutrientAccess()
 
-    func allow(_ nutrients: Set<String>, missing: Set<String>) {
-        allowed = nutrients
-        self.missing = missing
+    nonisolated func allowedNutrients() -> Set<String> {
+        access.state.withLock(\.allowed)
     }
 
-    func allowedNutrients() -> Set<String> {
-        allowed
+    nonisolated func nutrients(in _: HealthWriteRecord) -> Set<String> {
+        access.state.withLock(\.stated)
     }
 
     /// Fails every call, or only those for one value.
@@ -215,13 +241,12 @@ private actor HealthRecordWriterSpy: HealthRecordWriting {
         self.hook = hook
     }
 
-    func writeSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
+    func writeSpindleRecord(_ record: HealthWriteRecord) async throws {
         log.append("write \(Int(record.value ?? 0))")
         let pending = hook
         hook = nil
         await pending?()
         try failIfAsked(record)
-        return missing
     }
 
     func deleteSpindleRecord(_ record: HealthWriteRecord) async throws {

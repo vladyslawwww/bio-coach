@@ -18,21 +18,16 @@
             try await store.requestAuthorization(toShare: types, read: [])
         }
 
-        func writeSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
+        func writeSpindleRecord(_ record: HealthWriteRecord) async throws {
             let store = try writeStore()
             if let food = record.food {
                 return try await writeFood(food, record: record, store: store)
             }
-            try await writeSample(record, store: store)
-            return []
-        }
-
-        private func writeSample(_ record: HealthWriteRecord, store: HKHealthStore) async throws {
             let type = record.kind.sampleType
             guard store.authorizationStatus(for: type) == .sharingAuthorized else {
                 throw HealthSyncError.authorizationDenied
             }
-            let samples = try await ownedSamples(type: type, syncID: record.syncID, store: store)
+            let samples = try await ownedSamples(types: [type], syncID: record.syncID, store: store)
             let signature = writeSignature(record)
             if samples.contains(where: { $0.metadata?["SpindleValue"] as? String == signature }) {
                 return
@@ -82,13 +77,10 @@
         func deleteSpindleRecord(_ record: HealthWriteRecord) async throws {
             let store = try writeStore()
             guard record.kind != .food else {
-                guard try await deleteFood(record, store: store).isEmpty else {
-                    throw HealthSyncError.authorizationDenied
-                }
-                return
+                return try await deleteFood(record, store: store)
             }
             let samples = try await ownedSamples(
-                type: record.kind.sampleType,
+                types: [record.kind.sampleType],
                 syncID: record.syncID,
                 store: store
             )
@@ -98,7 +90,7 @@
         }
 
         internal func ownedSamples(
-            type: HKSampleType,
+            types: [HKSampleType],
             key: String = HKMetadataKeySyncIdentifier,
             syncID: String,
             store: HKHealthStore
@@ -110,7 +102,7 @@
                 ),
             ])
             let descriptor = HKSampleQueryDescriptor(
-                predicates: [.sample(type: type, predicate: predicate)], sortDescriptors: []
+                predicates: types.map { .sample(type: $0, predicate: predicate) }, sortDescriptors: []
             )
             return try await descriptor.result(for: store)
         }

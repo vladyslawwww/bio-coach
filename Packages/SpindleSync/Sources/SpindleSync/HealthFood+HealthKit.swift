@@ -88,50 +88,48 @@
     }
 
     private extension HKSampleType {
-        /// "DietaryProtein", short because the ledger repeats it for every food that misses it.
-        var partName: String {
+        /// "DietaryProtein", short because the ledger repeats it for every food it is blocked in.
+        var nutrientName: String {
             identifier.replacing("HKQuantityTypeIdentifier", with: "")
         }
     }
 
     public extension AppleHealthKitDataSource {
-        /// Names one food in Apple Health. The system's own sync identifier would allow only one copy, and an
-        /// old one can have to stay until the user allows its nutrients again.
+        /// Marks a food and each of its nutrients. Apple Health drops the food once one nutrient is deleted.
+        /// Then only the mark leads to the rest.
         private static let foodKey = "SpindleFood"
 
         func allowedNutrients() -> Set<String> {
             guard let store = (backend as? LiveHealthKitBackend)?.healthStore else { return [] }
-            return Set(HealthFood.quantities.map(\.type)
-                .filter { store.authorizationStatus(for: $0) == .sharingAuthorized }
-                .map(\.partName))
+            return Set(HealthFood.quantities.map(\.type).filter(store.allowsWriting).map(\.nutrientName))
+        }
+
+        nonisolated func nutrients(in record: HealthWriteRecord) -> Set<String> {
+            guard let facts = record.food?.facts else { return [] }
+            return Set(HealthFood.quantities.filter { $0.amount(facts) != nil }.map(\.type.nutrientName))
         }
 
         /// Writes one food with the nutrients the user allows. An edited food replaces its older copy.
-        /// Returns
-        /// the nutrients that the user has to allow first.
         internal func writeFood(
             _ food: HealthFood,
             record: HealthWriteRecord,
             store: HKHealthStore
-        ) async throws -> Set<String> {
-            var samples: Set<HKSample> = []
-            var missing: Set<String> = []
-            for quantity in HealthFood.quantities {
-                guard let amount = quantity.amount(food.facts) else { continue }
-                guard store.authorizationStatus(for: quantity.type) == .sharingAuthorized else {
-                    missing.insert(quantity.type.partName)
-                    continue
+        ) async throws {
+            let samples = Set(HealthFood.quantities.compactMap { quantity -> HKSample? in
+                guard store.allowsWriting(quantity.type), let amount = quantity.amount(food.facts) else {
+                    return nil
                 }
-                samples.insert(HKQuantitySample(
+                return HKQuantitySample(
                     type: quantity.type,
                     quantity: HKQuantity(unit: quantity.unit, doubleValue: amount),
                     start: record.start,
-                    end: record.end
-                ))
-            }
+                    end: record.end,
+                    metadata: [Self.foodKey: record.syncID]
+                )
+            })
             guard !samples.isEmpty else { throw HealthSyncError.authorizationDenied }
             // Removing first means a crash here leaves a gap that the next run fills, never a duplicate.
-            try await missing.formUnion(deleteFood(record, store: store))
+            try await deleteFood(record, store: store)
             try await store.save(HKCorrelation(
                 type: HKCorrelationType(.food),
                 start: record.start,
@@ -143,34 +141,26 @@
                     HKMetadataKeyWasUserEntered: true,
                 ]
             ))
-            return missing
         }
 
-        /// Returns the nutrients that must stay because the user no longer allows them. Their food stays too:
-        /// without it nothing would lead back to them.
-        internal func deleteFood(
-            _ record: HealthWriteRecord,
-            store: HKHealthStore
-        ) async throws -> Set<String> {
-            var deletable: [HKSample] = []
-            var kept: Set<String> = []
+        internal func deleteFood(_ record: HealthWriteRecord, store: HKHealthStore) async throws {
+            let allowed = HealthFood.quantities.map(\.type).filter(store.allowsWriting)
+            guard !allowed.isEmpty else { throw HealthSyncError.authorizationDenied }
             let copies = try await ownedSamples(
-                type: HKCorrelationType(.food), key: Self.foodKey, syncID: record.syncID, store: store
+                types: [HKCorrelationType(.food)] + allowed,
+                key: Self.foodKey,
+                syncID: record.syncID,
+                store: store
             )
-            for copy in copies.compactMap({ $0 as? HKCorrelation }) {
-                let denied = copy.objects.filter {
-                    store.authorizationStatus(for: $0.sampleType) != .sharingAuthorized
-                }
-                deletable += copy.objects.subtracting(denied)
-                if denied.isEmpty {
-                    deletable.append(copy)
-                }
-                kept.formUnion(denied.map(\.sampleType.partName))
+            if !copies.isEmpty {
+                try await store.delete(copies)
             }
-            if !deletable.isEmpty {
-                try await store.delete(deletable)
-            }
-            return kept
+        }
+    }
+
+    private extension HKHealthStore {
+        func allowsWriting(_ type: HKQuantityType) -> Bool {
+            authorizationStatus(for: type) == .sharingAuthorized
         }
     }
 #endif

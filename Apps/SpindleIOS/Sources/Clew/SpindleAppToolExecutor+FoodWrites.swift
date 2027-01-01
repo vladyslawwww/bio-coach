@@ -8,16 +8,25 @@ extension SpindleAppToolExecutor {
         guard parts.allSatisfy({ $0.food.unit != .servings }) else {
             throw ClewFood.Problem(message: "Give every ingredient in g or ml.")
         }
+        let weight = call.arguments["cooked_weight_g"]?.doubleValue ?? 0
         let dish: Food
         do {
             dish = try Food(
                 cooking: call.arguments["name"]?.stringValue ?? "",
                 from: parts.map(\.entry),
-                cookedWeightGrams: call.arguments["cooked_weight_g"]?.doubleValue ?? 0
+                cookedWeightGrams: weight
             )
         } catch {
             throw ClewFood
                 .Problem(message: "A dish needs a name and a cooked weight that fits its ingredients.")
+        }
+        if
+            call.arguments["weight_confirmed"]?.boolValue != true,
+            let doubt = FoodDishDraft.doubt(cookedWeight: weight, from: parts.map(\.entry))
+        {
+            throw ClewFood.Problem(
+                message: "\(doubt) Add what is missing, such as water, or ask the user to confirm the weight."
+            )
         }
         let change = try await health.save(dish)
         return foodChanged(

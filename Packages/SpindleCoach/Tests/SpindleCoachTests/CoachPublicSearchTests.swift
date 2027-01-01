@@ -42,21 +42,29 @@ struct CoachPublicSearchTests {
             .stringValue == "Paper")
     }
 
-    @Test("Gemini search accepts a reply up to the size limit and no larger")
-    func geminiSearchSizeLimit() async throws {
-        let reply = #"{"candidates":[{"groundingMetadata":{"groundingChunks":[{}]}}]}"#
-        let limit = 262_144
-        func search(size: Int) async throws -> BYOKJSONValue {
-            try await GeminiGroundedSearch.groundedGeminiSearch(
-                query: "Training studies",
-                config: BYOKHarnessConfig(platform: .gemini, apiKey: "key"),
-                transport: PublicSearchTransport(
-                    response: reply + String(repeating: " ", count: size - reply.utf8.count)
-                )
-            )
-        }
-        #expect(try await search(size: limit).objectValue?["excerpt"]?.stringValue?.isEmpty == true)
-        await #expect(throws: BYOKCoachError.self) { try await search(size: limit + 1) }
+    @Test(
+        "Search replies are read up to 256 KB, and not a byte more",
+        arguments: [(262_144, true), (262_145, false)]
+    )
+    func replyLimit(bytes: Int, isRead: Bool) async {
+        let exa = PublicSearchTransport(response: padded(#"{"results":[]}"#, to: bytes))
+        let rows = try? await ExaSearchClient(transport: exa).search("sleep", key: "key")
+        #expect((rows != nil) == isRead)
+
+        let gemini = PublicSearchTransport(response: padded("""
+        {"candidates":[{"content":{"parts":[{"text":"summary"}]},
+        "groundingMetadata":{"groundingChunks":[{"web":{"uri":"https://example.org","title":"Paper"}}]}}]}
+        """, to: bytes))
+        let result = try? await GeminiGroundedSearch.groundedGeminiSearch(
+            query: "sleep",
+            config: BYOKHarnessConfig(platform: .gemini, apiKey: "key"),
+            transport: gemini
+        )
+        #expect((result != nil) == isRead)
+    }
+
+    private func padded(_ json: String, to bytes: Int) -> String {
+        json + String(repeating: " ", count: bytes - json.utf8.count)
     }
 
     @Test("Public topics pass unchanged apart from outer whitespace")

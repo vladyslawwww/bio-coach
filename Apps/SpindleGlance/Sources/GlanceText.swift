@@ -23,7 +23,7 @@ extension TodayGlance {
     }
 
     var goalText: String {
-        "\(goalsMet) of \(goals.count) goals met"
+        "\(goalsMet) of \(goalsInUse) goals met"
     }
 }
 

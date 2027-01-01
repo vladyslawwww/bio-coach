@@ -10,11 +10,11 @@ The five dyes mean the five pillars, always in this order. They are never used f
 
 | Token | Dye | Light | Dark |
 | --- | --- | --- | --- |
-| `PillarPhysique` | Madder | `B93A23` | `EE6A4E` |
-| `PillarLongevity` | Lichen | `276F48` | `63B988` |
+| `PillarFood` | Madder | `B93A23` | `EE6A4E` |
+| `PillarMovement` | Lichen | `276F48` | `63B988` |
 | `PillarStrength` | Woad | `2A57BD` | `7DA6FF` |
-| `PillarConsistency` | Weld | `855B00` | `F2B632` |
-| `PillarReadiness` | Orchil | `7D3D9E` | `CC94E6` |
+| `PillarMind` | Weld | `855B00` | `F2B632` |
+| `PillarSleep` | Orchil | `7D3D9E` | `CC94E6` |
 
 - Dyes pass 4.5:1 on canvas and cards, and 7:1 with Increase Contrast on.
 - Buttons, selection, links and status use `ink`. Secondary text uses `inkMuted`.

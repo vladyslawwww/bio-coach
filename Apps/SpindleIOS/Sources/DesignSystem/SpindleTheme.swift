@@ -4,11 +4,11 @@ import SwiftUI
 extension SpindlePillar {
     init(kind: PillarKind) {
         switch kind {
-        case .physique: self = .physique
-        case .longevity: self = .longevity
+        case .food: self = .food
+        case .movement: self = .movement
         case .strength: self = .strength
-        case .consistency: self = .consistency
-        case .readiness: self = .readiness
+        case .mind: self = .mind
+        case .sleep: self = .sleep
         }
     }
 }
@@ -23,19 +23,19 @@ enum SpindlePalette {
     static let ink = SpindleColor.ink
     static let inkMuted = SpindleColor.inkMuted
 
-    static let physique = SpindleColor.dyes[0]
-    static let longevity = SpindleColor.dyes[1]
+    static let food = SpindleColor.dyes[0]
+    static let movement = SpindleColor.dyes[1]
     static let strength = SpindleColor.dyes[2]
-    static let consistency = SpindleColor.dyes[3]
-    static let readiness = SpindleColor.dyes[4]
+    static let mind = SpindleColor.dyes[3]
+    static let sleep = SpindleColor.dyes[4]
 }
 
 enum SpindlePillar: String, CaseIterable, Identifiable, Sendable {
-    case physique
-    case longevity
+    case food
+    case movement
     case strength
-    case consistency
-    case readiness
+    case mind
+    case sleep
 
     var id: String {
         rawValue
@@ -43,11 +43,11 @@ enum SpindlePillar: String, CaseIterable, Identifiable, Sendable {
 
     var color: Color {
         switch self {
-        case .physique: SpindlePalette.physique
-        case .longevity: SpindlePalette.longevity
+        case .food: SpindlePalette.food
+        case .movement: SpindlePalette.movement
         case .strength: SpindlePalette.strength
-        case .consistency: SpindlePalette.consistency
-        case .readiness: SpindlePalette.readiness
+        case .mind: SpindlePalette.mind
+        case .sleep: SpindlePalette.sleep
         }
     }
 }

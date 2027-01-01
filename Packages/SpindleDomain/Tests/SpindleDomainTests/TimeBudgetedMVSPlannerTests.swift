@@ -54,6 +54,20 @@ struct TimeBudgetedMVSPlannerTests {
         #expect(plan.routine.name.contains("30 min"))
     }
 
+    @Test("A short visit keeps the lifts that matter most")
+    func shortVisitKeepsTheFirstLifts() {
+        let routine = WorkoutRoutine(
+            name: "Five lifts",
+            exercises: (1 ... 5).map {
+                WorkoutRoutineExercise(exerciseName: "Lift \($0)", defaultSets: 3, restSeconds: 120)
+            },
+            updatedAt: Date(timeIntervalSince1970: 1_760_000_000)
+        )
+        let plan = TimeBudgetedMVSPlanner.plan(from: routine, availableMinutes: 10)
+        #expect(plan.routine.exercises.count < 5)
+        #expect(plan.routine.exercises.first?.exerciseName == "Lift 1")
+    }
+
     @Test("Clamps extreme inputs and handles empty routines safely")
     func clampsBudgetAndHandlesEmptyRoutine() {
         let upper = Self.sampleUpperRoutine()

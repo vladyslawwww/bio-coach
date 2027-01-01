@@ -1,22 +1,11 @@
 import Foundation
+import SpindleAnalytics
 import SpindleDomain
 import SpindleTestSupport
 import Testing
 
-// WHITEBOX: Isolate the exact habit-count branch from the other calendar pillars.
-@testable import SpindleAnalytics
-
 @Suite("PillarCalendarEngine")
 struct PillarCalendarEngineTests {
-    @Test("Exactly two completed habits meet the consistency goal")
-    func twoHabitsMeetConsistencyGoal() {
-        let detail = PillarCalendarEngine.evaluateConsistency(habits: [
-            "hydration": true, "supplements": true, "training": false,
-        ])
-        #expect(detail.status == .met)
-        #expect(detail.progress == 1)
-    }
-
     private static func calendar(timeZoneID: String = "UTC") -> Calendar {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: timeZoneID) ?? .current
@@ -79,7 +68,7 @@ struct PillarCalendarEngineTests {
         let month = PillarCalendarEngine.month(containing: ref, input: input)
         #expect(month.days.count == 28)
         #expect(month.fullSweepDays == 0)
-        #expect(month.pillarMetCounts[.physique] == 0)
+        #expect(month.pillarMetCounts[.food] == 0)
         #expect(month.days.allSatisfy { $0.pillars.count == 5 })
         #expect(month.days[14].isToday)
         #expect(month.days[15].isFuture)
@@ -107,7 +96,7 @@ struct PillarCalendarEngineTests {
         )
         let water = try WaterIntakeLog(amountMillilitres: 2000, loggedAt: day1)
         let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [WorkoutSession(startedAt: day1, durationMinutes: 40, sets: [set])],
+            workouts: [WorkoutSession(startedAt: day1, durationMinutes: 40, sets: [set, set, set])],
             healthSnapshots: [snap1],
             wellnessSnapshot: WellnessRoutineSnapshot(waterLogs: [water]),
             measurements: MeasurementCheckInSnapshot(),
@@ -179,8 +168,9 @@ struct PillarCalendarEngineTests {
             proteinTargetRatio: 0.85
         )
         let strictDay = PillarCalendarEngine.range(from: day, to: day, input: input, thresholds: strict)[0]
-        #expect(strictDay.detail(for: .longevity)?.status == .partial)
-        #expect(strictDay.detail(for: .physique)?.status == .partial)
+        #expect(strictDay.detail(for: .movement)?.status == .partial)
+        #expect(strictDay.detail(for: .sleep)?.status == .partial)
+        #expect(strictDay.detail(for: .food)?.status == .partial)
 
         let relaxed = try PillarGoalThresholds(
             dailyStepGoal: 6000,
@@ -193,9 +183,10 @@ struct PillarCalendarEngineTests {
             input: input,
             thresholds: relaxed
         )[0]
-        #expect(relaxedDay.detail(for: .longevity)?.status == .met)
-        #expect(relaxedDay.detail(for: .longevity)?.progress == 1)
-        #expect(relaxedDay.detail(for: .physique)?.status == .met)
+        #expect(relaxedDay.detail(for: .movement)?.status == .met)
+        #expect(relaxedDay.detail(for: .movement)?.progress == 1)
+        #expect(relaxedDay.detail(for: .sleep)?.status == .met)
+        #expect(relaxedDay.detail(for: .food)?.status == .met)
     }
 
     @Test("Property: calendar days always have 5 pillars, finite progress in 0...1, and open future days")
@@ -297,44 +288,7 @@ extension PillarCalendarEngineTests {
         )
         let result = PillarCalendarEngine.range(from: today, to: today, input: input)[0]
         #expect(result.detail(for: .strength)?.status == .open)
-        #expect(result.detail(for: .longevity)?.status == .met)
-        #expect(result.detail(for: .longevity)?.goalSummary == "\(8000.formatted()) steps")
-    }
-
-    @Test("Zero-protein or zero-target nutrition falls back to body weigh-in partial credit")
-    func zeroProteinFallsBackToBodyCheckIn() throws {
-        let cal = Self.calendar()
-        let today = Self.date(2026, 5, 10, calendar: cal)
-        let checkInID = UUID()
-        let checkIn = try MeasurementCheckIn(
-            id: checkInID,
-            scheduledAt: today,
-            readings: [
-                BodyMeasurementReading(
-                    checkInID: checkInID,
-                    kind: .weight,
-                    value: 80,
-                    recordedAt: today,
-                    source: .manualEntry
-                ),
-            ]
-        )
-        let snap = Self.makeSnapshot(
-            day: today,
-            steps: 0,
-            sleepHours: 6.0,
-            protein: (0.0, 160.0),
-            withMood: false
-        )
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [snap],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(checkIns: [checkIn]),
-            referenceDate: today,
-            calendar: cal
-        )
-        let day = PillarCalendarEngine.range(from: today, to: today, input: input)[0]
-        #expect(day.detail(for: .physique)?.status == .partial)
+        #expect(result.detail(for: .movement)?.status == .met)
+        #expect(result.detail(for: .movement)?.goalSummary == "\(7000.formatted()) steps")
     }
 }

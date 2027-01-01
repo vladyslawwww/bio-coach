@@ -23,6 +23,6 @@ a) p 'label="Weigh in"'; t fill; $AD fill 360 198 82.4 | grep -i error; sleep .5
    $AD screenshot log.png --pixel-density 1 >/dev/null; Z=1.6 p 'label="Done"'; Z=3 p 38 84; $AD screenshot end.png --pixel-density 1 >/dev/null;;
 coach) for i in 1 2 3; do t scroll; $AD scroll down 0.4 2>&1 | grep -i error; sleep 1; done;;
 every) p 'label="Everything"'; t fill; $AD fill 'label="Search"' "sleep" 2>&1 | grep -i error; sleep 1.5;;
-pillar) p 'label="Longevity, 9,420 steps, 7.6 h sleep"'; p 200 420; p 'label="How do you know?"'; sleep 1;;
+pillar) p 'label="Movement, 9,420 steps"'; p 200 420; p 'label="How do you know?"'; sleep 1;;
 esac
 $AD record stop --hide-touches 2>&1 | grep -i error; ls -la $1-$look.mp4 2>/dev/null || ls -t | head -3

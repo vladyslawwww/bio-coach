@@ -24,46 +24,50 @@ extension HealthStore {
 
     /// The day's entries, oldest first.
     func foodEntries(on day: Date) -> [FoodEntry] {
-        foodEntries.filter { calendar.isDate($0.loggedAt, inSameDayAs: day) }
+        guard let span = calendar.dateInterval(of: .day, for: day) else { return [] }
+        return foodEntries.filter { $0.loggedAt >= span.start && $0.loggedAt < span.end }
             .sorted { ($0.loggedAt, $0.id.uuidString) < ($1.loggedAt, $1.id.uuidString) }
-    }
-
-    var recentFoods: [RecentFood] {
-        RecentFood.list(from: foodEntries, foods: foods)
     }
 
     func food(barcode: String) -> Food? {
         foods.first { $0.barcodes.contains(barcode) }
     }
 
-    /// Adds an entry or corrects the one with the same ID. Its food is saved too, so it is found next time.
-    func log(_ entry: FoodEntry, of food: Food? = nil) async throws {
-        let repository = try openFoodRepository()
-        if let food, !foods.contains(food) {
-            try await save(food)
+    /// Adds entries or corrects those with the same ID. Foods not saved yet are saved with them.
+    @discardableResult
+    func log(_ entries: [FoodEntry], of foods: [Food] = []) async throws -> FoodLogChange {
+        let new = foods.filter { !self.foods.contains($0) }
+        return try await show(openFoodRepository().log(entries, of: new))
+    }
+
+    func deleteFoodEntry(id: UUID) async throws -> FoodLogChange {
+        try await show(openFoodRepository().deleteEntry(id: id))
+    }
+
+    @discardableResult
+    func save(_ food: Food) async throws -> FoodLogChange {
+        try await show(openFoodRepository().save(food))
+    }
+
+    func deleteFood(id: UUID) async throws -> FoodLogChange {
+        try await show(openFoodRepository().deleteFood(id: id))
+    }
+
+    /// Takes a change back. Returns false, and changes nothing, when it changed again since.
+    func undo(_ change: FoodLogChange) async throws -> Bool {
+        guard try await openFoodRepository().undo(change) else { return false }
+        await loadFoodLog()
+        return true
+    }
+
+    private func show(_ change: FoodLogChange) async throws -> FoodLogChange {
+        if !change.foods.isEmpty {
+            foods = try await openFoodRepository().foods()
         }
-        try await repository.save(entry)
-        foodEntries.removeAll { $0.id == entry.id }
-        foodEntries.append(entry)
+        foodEntries.removeAll { change.entries[$0.id] != nil }
+        foodEntries += change.entries.values.compactMap(\.expected)
         rebuildFoodDays()
-    }
-
-    func deleteFoodEntry(id: UUID) async throws {
-        try await openFoodRepository().deleteEntry(id: id)
-        foodEntries.removeAll { $0.id == id }
-        rebuildFoodDays()
-    }
-
-    /// Past entries keep the numbers they were logged with.
-    func save(_ food: Food) async throws {
-        let repository = try openFoodRepository()
-        try await repository.save(food)
-        foods = try await repository.foods()
-    }
-
-    func deleteFood(id: UUID) async throws {
-        try await openFoodRepository().deleteFood(id: id)
-        foods.removeAll { $0.id == id }
+        return change
     }
 
     func importFitatu(_ export: FitatuExport) async throws {
@@ -93,6 +97,7 @@ extension HealthStore {
     }
 
     private func rebuildFoodDays() {
+        recentFoods = RecentFood.list(from: foodEntries, foods: foods)
         foodDays = Dictionary(grouping: foodEntries) { calendar.startOfDay(for: $0.loggedAt) }
             .map { day, eaten in
                 DailyHealthSnapshot(

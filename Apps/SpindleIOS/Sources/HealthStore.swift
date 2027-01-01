@@ -34,6 +34,7 @@ final class HealthStore {
     var foods: [Food] = []
     /// Everything ever logged, in no order.
     var foodEntries: [FoodEntry] = []
+    var recentFoods: [RecentFood] = []
     /// One snapshot per day with food entries.
     var foodDays: [DailyHealthSnapshot] = []
     /// Ingredients of a dish being cooked. Kept while the app is open, so leaving the kitchen loses nothing.

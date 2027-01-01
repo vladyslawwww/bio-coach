@@ -55,6 +55,12 @@ struct NutritionLabelTests {
         ["w 100 g porcja 30 g %RWS*", "Energia 1500 kJ 358 kcal 450 kJ 107 kcal 5%", "Białko 12 g 3,6 g 7%"],
         ["Serving (30 g) 100 g", "Energy 450 kJ/107 kcal 1500 kJ/358 kcal", "Protein 3.6 g 12 g"],
         ["Porcja (30 g) 100 g", "Energia 107 kcal 358 kcal", "Białko (g) 3,6 12"],
+        [
+            "Typical values Per 100g Per 30g serving",
+            "Energy 1500kJ/358kcal 450kJ/107kcal",
+            "Protein 12g 3.6g",
+        ],
+        ["100 g 30 g", "Energia kJ 1500 kcal 358 kJ 450 kcal 107", "Proteine (g) 12 3,6"],
     ])
     func takesTheRightColumn(rows: [String]) throws {
         let label = try #require(label(rows))
@@ -65,6 +71,9 @@ struct NutritionLabelTests {
         ["Serving size 30 g", "Energy 107 kcal", "Fat 1 g"],
         ["w 100 g", "Tłuszcz 1,2 g"],
         ["Czekolada mleczna", "Masa netto 100 g"],
+        ["Wartość odżywcza w porcji 25 g", "Energia 540 kJ / 130 kcal", "Tłuszcz 7 g", "Masa netto 100 g"],
+        ["Nutrition per bar", "Energy 130 kcal", "Fat 7 g", "Net weight 100 g"],
+        ["Zawiera 30 g orzechów w 100 g", "Na porcję", "Energia 130 kcal"],
         [],
     ])
     func refusesOtherText(rows: [String]) {
@@ -83,6 +92,7 @@ struct NutritionLabelTests {
         ["Tłuszcz"],
         ["Sól", "Białko 12 g 3 g"],
         ["Tłuszcz śladowe ilości"],
+        ["Białko 12 5 g"],
         ["w tym kwasy jednonienasycone 0,5 g", "Witamina C 0,012 g"],
     ])
     func leavesUnclearNumbersOut(rows: [String]) throws {
@@ -90,10 +100,12 @@ struct NutritionLabelTests {
         #expect(label.values == [.energyKcal: 358])
     }
 
-    @Test("An apostrophe groups thousands, and a range is not two columns", arguments: [
+    @Test("A number is read whole, with the unit that belongs to it", arguments: [
         (["100 g", "Energie 1’498 kJ", "Eiweiß 12 g"], [.energyKcal: 358, .protein: 12]),
         (["100 g", "Energie (kJ/kcal) 1'498/358", "Eiweiß 12 g"], [.energyKcal: 358, .protein: 12]),
         (["Portion 30 g 100 g", "Energie 107 kcal 358 kcal", "Fett (g) 4–8"], [.energyKcal: 358]),
+        (["100 g", "Energia kJ 250 kcal 60"], [.energyKcal: 60]),
+        (["100 g", "Energia (kJ) 1498"], [.energyKcal: 358]),
         (["100 g", "Energie 350-380 kcal", "Eiweiß 12 g", "Fett 4 – 8 g"], [.protein: 12]),
     ] as [([String], [NutritionLabel.Field: Double])])
     func wholeNumbers(rows: [String], expected: [NutritionLabel.Field: Double]) throws {

@@ -48,6 +48,7 @@ enum AccessibilityID {
     static let foodEdit = "spindle.food.edit"
     static let foodAdd = "spindle.food.add"
     static let foodDelete = "spindle.food.delete"
+    static let foodDeleteFood = "spindle.food.deleteFood"
     static let foodSave = "spindle.food.save"
     static let foodAmount = "spindle.food.amount"
     static let foodResultFacts = "spindle.food.resultFacts"

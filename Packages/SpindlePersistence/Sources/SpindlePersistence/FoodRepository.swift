@@ -23,25 +23,6 @@ public actor FoodRepository {
         try foods().first { $0.barcodes.contains(barcode) }
     }
 
-    /// Adds or replaces a food. A barcode belongs to one food, so it leaves any other food that had it.
-    public func save(_ food: Food) throws {
-        try commit {
-            for other in try foods()
-                where other.id != food.id && !other.barcodes.isDisjoint(with: food.barcodes)
-            {
-                try store(other.removing(barcodes: food.barcodes))
-            }
-            try store(food)
-        }
-    }
-
-    /// Removes the food. Its past entries stay.
-    public func deleteFood(id: UUID) throws {
-        try commit {
-            try entity(id).map(modelContext.delete)
-        }
-    }
-
     /// Entries from the start of the interval up to, but not including, its end, oldest first.
     public func entries(in interval: DateInterval) throws -> [FoodEntry] {
         let (start, end) = (interval.start, interval.end)
@@ -51,17 +32,6 @@ public actor FoodRepository {
         return try stored
             .map { try decoder.decode(FoodEntry.self, from: $0.payload) }
             .sorted { ($0.loggedAt, $0.id.uuidString) < ($1.loggedAt, $1.id.uuidString) }
-    }
-
-    /// Adds an entry or corrects the one with the same ID, including its time.
-    public func save(_ entry: FoodEntry) throws {
-        try commit { try store(entry) }
-    }
-
-    public func deleteEntry(id: UUID) throws {
-        try commit {
-            try entryEntity(id).map(modelContext.delete)
-        }
     }
 
     func store(_ entry: FoodEntry) throws {

@@ -22,8 +22,7 @@ public struct NutritionLabel: Equatable, Sendable {
         let rows = scan.rows.filter { $0.confidence >= 0.3 }.map { NutritionRow(LabelText.folded($0.text)) }
         guard
             let start = rows.firstIndex(where: \.statesEnergy),
-            let columns = rows[...start].reversed().lazy.compactMap(NutritionColumns.init).first
-            ?? rows[start...].lazy.compactMap(NutritionColumns.init).first
+            let columns = Self.columns(in: rows, around: start)
         else { return nil }
         var found: [Field: Set<Double>] = [:]
         for index in rows.indices.dropFirst(start) {
@@ -41,6 +40,20 @@ public struct NutritionLabel: Equatable, Sendable {
         if values.isEmpty {
             return nil
         }
+    }
+
+    /// The heading nearest above the table, or one printed after it when nothing above says what the numbers
+    /// are for.
+    private static func columns(in rows: [NutritionRow], around start: Int) -> NutritionColumns? {
+        for row in rows[...start].reversed() {
+            if let columns = NutritionColumns(row) {
+                return columns
+            }
+            if NutritionColumns.isServingHeading(row) {
+                return nil
+            }
+        }
+        return rows[start...].lazy.compactMap(NutritionColumns.init).first
     }
 
     /// Drops what cannot be true for 100 g, which is usually a lost decimal comma.

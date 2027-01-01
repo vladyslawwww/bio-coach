@@ -32,7 +32,7 @@ struct FoodSheet: View {
             .listStyle(.insetGrouped)
             .safeAreaInset(edge: .bottom) {
                 if let notice, !finder.isSearching {
-                    FoodNoticeBar(notice: notice) { undo(notice) }
+                    FoodNoticeBar(notice: notice) { notice.undo.map(undo) }
                 }
             }
             .navigationTitle("Food")
@@ -48,6 +48,13 @@ struct FoodSheet: View {
             .navigationDestination(for: FoodRoute.self, destination: destination)
         }
         .task { await finder.loadReference() }
+        .onChange(of: path) { finder.stopLookingUp() }
+        .onChange(of: health.currentDayStart) { old, new in
+            // Past midnight, food goes to the new day.
+            if day == old {
+                day = new
+            }
+        }
     }
 
     /// Without storage nothing could be saved, so nothing is offered.
@@ -145,16 +152,13 @@ struct FoodSheet: View {
                 remove: { remove(entry, purpose: purpose) }
             )
         case let .editor(start, purpose):
-            FoodEditorView(start: start) { food in
-                try await health.save(food)
-                finder.clear()
-                finder.query = ""
-                // The amount screen that led here still shows the old numbers.
-                if case .amount = path.dropLast().last {
-                    path.removeLast()
+            FoodEditorView(
+                start: start,
+                save: { try await save($0, from: route, purpose: purpose) },
+                remove: health.foods.first { $0.id == start.food?.id }.map { food in
+                    { deleteFood(food, purpose: purpose) }
                 }
-                path[path.count - 1] = .amount(food, purpose)
-            }
+            )
         case .dish:
             FoodDishView(health: health, finder: finder, path: $path, ask: ask)
         case .nutrients:

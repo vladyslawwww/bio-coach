@@ -6,10 +6,22 @@ struct NutritionColumns {
     private let index: Int
     private let count: Int
 
+    private static let amount = #"(?<![\d.,])\d+(?:[.,]\d+)? ?(?:g|ml|г|мл)(?!\p{L})"#
+    private static let servingWord = #"(?:porcj|serving|portion|порці)\p{L}*"#
+
+    /// Whether the numbers under this row are for a serving only.
+    static func isServingHeading(_ row: NutritionRow) -> Bool {
+        LabelText.contains(servingWord, in: row.heading)
+    }
+
     init?(_ row: NutritionRow) {
-        let amount = #"(?<![\d.,])\d+(?:[.,]\d+)? ?(?:g|ml|г|мл)(?!\p{L})"#
-        let serving = #"(?:porcj|serving|portion|порці)\p{L}*(?: ?\(?\#(amount))?"#
-        let columns = LabelText.matches("\(serving)|\(amount)", in: row.heading).map { $0[0] }
+        // "Net weight 100 g" says nothing about the table.
+        let pack = #"(?<!\p{L})(?:net|netto|masa|weight|gewicht|fullmenge|нетто|маса|вага)(?!\p{L})"#
+        guard !LabelText.contains(pack, in: row.heading) else { return nil }
+        // "30 g serving", or "serving (30 g)".
+        let before = #"(?!100 ?\p{L})\#(Self.amount) \#(Self.servingWord)"#
+        let after = #"\#(Self.servingWord)(?: ?\(?\#(Self.amount))?"#
+        let columns = LabelText.matches("\(before)|\(after)|\(Self.amount)", in: row.heading).map { $0[0] }
         let hundreds = columns.indices.filter {
             LabelText.contains(#"(?<!\d)100 ?(?:g|ml|г|мл)$"#, in: columns[$0])
         }
@@ -31,6 +43,23 @@ struct NutritionColumns {
     }
 
     private static func energies(in text: String) -> [Double?] {
+        // "kJ 250 kcal 60" states each unit before its number.
+        let unit = "(?:k[jJ]|kcal|кдж|ккал)"
+        if LabelText.contains(#"^[^\d]*\#(unit)[^\p{L}\d/]{0,3}\d"#, in: text), !LabelText.contains(
+            "\(unit) ?/ ?\(unit)",
+            in: text
+        ) {
+            let stated = { (unit: String) in
+                LabelText.matches(
+                    #"(?:\#(unit))[^\p{L}\d]{0,3}(\d{1,2} \d{3}|\d+(?:[.,]\d{1,2})?)(?![\d.,])"#,
+                    in: text
+                )
+                .map { number($0[1]) }
+            }
+            let kilocalories = stated("kcal|ккал")
+            return kilocalories.isEmpty ? stated("kj|кдж")
+                .map { $0.map { ($0 / 4.184).rounded() } } : kilocalories
+        }
         // "1500 kJ / 358 kcal", or "(kJ/kcal) 1500/358" with the units in front.
         let number = #"(?<![\p{L}\d.,])(\d{1,2} \d{3}|\d+(?:[.,]\d{1,2})?)"#
         let kilocalories = LabelText.matches("\(number) ?(?:kcal|ккал)", in: text)
@@ -51,6 +80,9 @@ struct NutritionColumns {
             return LabelText.matches(#"(?<![\p{L}\d.,])(\d+(?:[.,]\d+)?)(?![\d.,]| ?%)"#, in: text)
                 .map { number($0[1]) }
         }
+        // "12 5 g" lost its comma.
+        guard !LabelText.contains(#"\d \d{1,2}(?:[.,]\d+)? ?(?:g|г|mg|мг)(?!\p{L})"#, in: text)
+        else { return [] }
         return LabelAmount.all(in: text).filter { $0.unit != .internationalUnits }
             .map { $0.micrograms.map { $0 / 1_000_000 } }
     }

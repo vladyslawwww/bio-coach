@@ -1350,6 +1350,7 @@
         "spindle.food.camera",
         "spindle.food.cook",
         "spindle.food.delete",
+        "spindle.food.deleteFood",
         "spindle.food.dishName",
         "spindle.food.dishSave",
         "spindle.food.dishWeight",
@@ -1382,6 +1383,7 @@
         "spindle.food.askEstimate",
         "spindle.food.cook",
         "spindle.food.delete",
+        "spindle.food.deleteFood",
         "spindle.food.dishName",
         "spindle.food.dishSave",
         "spindle.food.dishWeight",
@@ -1523,6 +1525,17 @@
             "spindle.food.name",
             "spindle.food.neededNumber",
             "spindle.food.saveFood"
+          ]
+        },
+        {
+          "id": "editingSaved",
+          "scenario": "foodPopulated",
+          "expectation": "The saved food's numbers, with a way to delete the food. What was eaten stays.",
+          "expectedVisible": [
+            "spindle.food.name",
+            "spindle.food.neededNumber",
+            "spindle.food.saveFood",
+            "spindle.food.deleteFood"
           ]
         },
         {
@@ -1761,8 +1774,32 @@
         {
           "id": "food-amount-edit",
           "from": "amount",
-          "to": "editor",
+          "to": "editingSaved",
           "action": "tap:spindle.food.edit"
+        },
+        {
+          "id": "food-editingSaved-name",
+          "from": "editingSaved",
+          "to": "editingSaved",
+          "action": "tap:spindle.food.name"
+        },
+        {
+          "id": "food-editingSaved-neededNumber",
+          "from": "editingSaved",
+          "to": "editingSaved",
+          "action": "tap:spindle.food.neededNumber"
+        },
+        {
+          "id": "food-editingSaved-saveFood",
+          "from": "editingSaved",
+          "to": "amount",
+          "action": "tap:spindle.food.saveFood"
+        },
+        {
+          "id": "food-editingSaved-deleteFood",
+          "from": "editingSaved",
+          "to": "added",
+          "action": "tap:spindle.food.deleteFood"
         },
         {
           "id": "food-amount-add",

@@ -13,6 +13,7 @@ struct FoodCorrectionView: View {
     @State private var text: String
     @State private var time: Date
     @State private var problem: String?
+    @State private var isSaving = false
 
     init(
         entry: FoodEntry,
@@ -47,7 +48,7 @@ struct FoodCorrectionView: View {
         .navigationTitle(entry.foodName)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            FoodButton(title: "Save", isDisabled: (text.foodNumber ?? 0) <= 0, action: submit)
+            FoodButton(title: "Save", isDisabled: isSaving || (text.foodNumber ?? 0) <= 0, action: submit)
                 .accessibilityIdentifier(AccessibilityID.foodSave)
         }
     }
@@ -71,13 +72,15 @@ struct FoodCorrectionView: View {
     }
 
     private func submit() {
-        guard let amount = text.foodNumber, amount > 0 else { return }
+        guard let amount = text.foodNumber, amount > 0, !isSaving else { return }
+        isSaving = true
         Task {
             do {
                 try await save(entry.changing(amount: amount, loggedAt: time))
             } catch {
                 problem = "Could not save it. Nothing changed."
             }
+            isSaving = false
         }
     }
 }

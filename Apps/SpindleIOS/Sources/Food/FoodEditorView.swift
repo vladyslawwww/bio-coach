@@ -6,6 +6,8 @@ import SwiftUI
 struct FoodEditorView: View {
     let start: FoodEditorStart
     let save: (Food) async throws -> Void
+    /// Set for a saved food.
+    let remove: (() -> Void)?
 
     @State private var draft: FoodEditorDraft
     @State private var beforeScan = FoodEditorDraft()
@@ -13,9 +15,14 @@ struct FoodEditorView: View {
     @State private var isSaving = false
     @FocusState private var focus: FoodEditorDraft.Needed?
 
-    init(start: FoodEditorStart, save: @escaping (Food) async throws -> Void) {
+    init(
+        start: FoodEditorStart,
+        save: @escaping (Food) async throws -> Void,
+        remove: (() -> Void)? = nil
+    ) {
         self.start = start
         self.save = save
+        self.remove = remove
         _draft = State(initialValue: FoodEditorDraft(start))
     }
 
@@ -64,6 +71,12 @@ struct FoodEditorView: View {
                     )
                 }
             }
+            if let remove {
+                Section {
+                    Button("Delete food", role: .destructive, action: remove)
+                        .accessibilityIdentifier(AccessibilityID.foodDeleteFood)
+                }
+            }
             if let problem {
                 Text(problem).foregroundStyle(SpindlePalette.ink)
             }
@@ -105,7 +118,9 @@ struct FoodEditorView: View {
     }
 
     private func submit() {
+        guard !isSaving else { return }
         focus = nil
+        problem = nil
         isSaving = true
         Task {
             do {

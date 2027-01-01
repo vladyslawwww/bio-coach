@@ -19,19 +19,6 @@ extension Double {
     var kcal: String {
         "\(formatted(.number.precision(.fractionLength(0)))) kcal"
     }
-
-    /// For a text field that `foodNumber` reads back.
-    var foodInput: String {
-        formatted(.number.grouping(.never).precision(.fractionLength(0 ... 2)))
-    }
-}
-
-extension String {
-    /// A typed number with a comma or a point.
-    var foodNumber: Double? {
-        let value = Double(trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
-        return value.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
-    }
 }
 
 extension FoodUnit {

@@ -1,20 +1,29 @@
 import SpindleDomain
+import SpindlePersistence
 import SwiftUI
 
 /// What just happened to the food log, with a way back.
-enum FoodNotice: Equatable {
-    case added(FoodEntry)
-    case corrected(from: FoodEntry, to: FoodEntry)
-    case deleted(FoodEntry)
-    case failed
+struct FoodNotice: Equatable {
+    static let failed = Self(message: "That could not be saved. Nothing changed.")
+    static let changedSince = Self(message: "It changed again since, so it was left as it is.")
 
-    var message: String {
-        switch self {
-        case let .added(entry): "Added \(Self.describe(entry))."
-        case let .corrected(_, entry): "Changed to \(Self.describe(entry))."
-        case let .deleted(entry): "Deleted \(Self.describe(entry))."
-        case .failed: "That could not be saved. Nothing changed."
-        }
+    let message: String
+    var undo: FoodLogChange?
+
+    static func added(_ entry: FoodEntry, _ change: FoodLogChange) -> Self {
+        Self(message: "Added \(describe(entry)).", undo: change)
+    }
+
+    static func corrected(_ entry: FoodEntry, _ change: FoodLogChange) -> Self {
+        Self(message: "Changed to \(describe(entry)).", undo: change)
+    }
+
+    static func deleted(_ entry: FoodEntry, _ change: FoodLogChange) -> Self {
+        Self(message: "Deleted \(describe(entry)).", undo: change)
+    }
+
+    static func deleted(_ food: Food, _ change: FoodLogChange) -> Self {
+        Self(message: "Deleted \(food.name) from your foods. What you ate stays.", undo: change)
     }
 
     private static func describe(_ entry: FoodEntry) -> String {
@@ -33,7 +42,7 @@ struct FoodNoticeBar: View {
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
-            if notice != .failed {
+            if notice.undo != nil {
                 Button("Undo", action: undo)
                     .font(.callout.weight(.semibold))
                     .underline()

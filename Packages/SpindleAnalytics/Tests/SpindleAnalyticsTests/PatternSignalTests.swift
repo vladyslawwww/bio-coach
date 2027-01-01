@@ -3,7 +3,7 @@ import SpindleAnalytics
 import SpindleDomain
 import Testing
 
-@Suite("Patterns offered by Coach")
+@Suite("Patterns offered by Clew")
 struct PatternSignalTests {
     private let now = Date(timeIntervalSince1970: 1_765_000_000)
 
@@ -19,7 +19,7 @@ struct PatternSignalTests {
                 actionableNudge: "Wind down earlier."
             )
         }
-        let signals = ProactiveCoachEngine.signals(
+        let signals = ProactiveClewEngine.signals(
             sessions: [],
             snapshots: [],
             plans: [],
@@ -30,7 +30,7 @@ struct PatternSignalTests {
         #expect(signals.map(\.id) == ["pattern-late"])
         #expect(signals.first?.detail == "You trained less over 12 days.")
         #expect(signals.allSatisfy { $0.priority < 80 })
-        #expect(ProactiveCoachEngine.signals(
+        #expect(ProactiveClewEngine.signals(
             sessions: [], snapshots: [], plans: [], busyWindows: [], now: now
         ).isEmpty)
     }

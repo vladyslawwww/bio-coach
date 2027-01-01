@@ -104,13 +104,13 @@ struct OpenTrainingIntent: LiveActivityIntent {
     }
 }
 
-struct OpenCoachIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "Ask Coach"
+struct OpenClewIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Ask Clew"
     static let openAppWhenRun = true
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        SurfaceHandler.open?(.coach)
+        SurfaceHandler.open?(.clew)
         return .result()
     }
 }

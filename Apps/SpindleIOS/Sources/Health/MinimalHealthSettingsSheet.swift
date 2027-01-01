@@ -27,7 +27,7 @@ struct MinimalHealthSettingsSheet: View {
                 }
                 Section("You") {
                     NavigationLink("Nutrition goals") { NutritionGoalsView(health: health) }
-                    Button("What Coach knows about you") { showsSurvey = true }
+                    Button("What Clew knows about you") { showsSurvey = true }
                     Button("Setup and reassessment", action: onOpenSetup)
                 }
                 Section("Where data comes from") {
@@ -45,7 +45,7 @@ struct MinimalHealthSettingsSheet: View {
                 BackupSection()
             }
             .sheet(isPresented: $showsSurvey) {
-                CoachIntakeView(store: .local) { showsSurvey = false }
+                ClewIntakeView(store: .local) { showsSurvey = false }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -65,7 +65,7 @@ struct MinimalHealthSettingsSheet: View {
     }
 
     private var calendarButton: some View {
-        Button("Connect Apple Calendar for Coach") {
+        Button("Connect Apple Calendar for Clew") {
             Task { await connectCalendar() }
         }
     }
@@ -91,7 +91,7 @@ struct MinimalHealthSettingsSheet: View {
     @ViewBuilder
     var additionalHealthAccess: some View {
         if health.canRefreshAppleHealth {
-            Button("Allow more Apple Health data for Coach") { Task { await authorizeCoachHealth() } }
+            Button("Allow more Apple Health data for Clew") { Task { await authorizeClewHealth() } }
             Button("Connect Apple Health clinical records") { Task { await authorizeClinicalRecords() } }
             if #available(iOS 26.0, *) {
                 Button("Connect Apple Health medications") { Task { await authorizeMedications() } }

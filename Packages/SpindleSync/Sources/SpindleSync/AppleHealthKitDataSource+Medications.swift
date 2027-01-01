@@ -2,7 +2,7 @@
     import Foundation
     import HealthKit
 
-    public struct HealthKitCoachMedication: Encodable, Sendable {
+    public struct HealthKitClewMedication: Encodable, Sendable {
         public let name: String
         public let nickname: String?
         public let archived: Bool
@@ -12,7 +12,7 @@
 
     @available(iOS 26.0, *)
     public extension AppleHealthKitDataSource {
-        func requestCoachMedicationAuthorization() async throws {
+        func requestClewMedicationAuthorization() async throws {
             guard let store = (backend as? LiveHealthKitBackend)?.healthStore else {
                 throw HealthSyncError.healthDataUnavailable
             }
@@ -22,12 +22,12 @@
             )
         }
 
-        func fetchCoachMedications() async throws -> [HealthKitCoachMedication] {
+        func fetchClewMedications() async throws -> [HealthKitClewMedication] {
             guard let store = (backend as? LiveHealthKitBackend)?.healthStore else {
                 throw HealthSyncError.healthDataUnavailable
             }
             return try await Self.authorizedMedications(in: store).map {
-                HealthKitCoachMedication(
+                HealthKitClewMedication(
                     name: $0.medication.displayText,
                     nickname: $0.nickname,
                     archived: $0.isArchived,
@@ -37,13 +37,13 @@
             }
         }
 
-        internal static func fetchCoachDoses(
+        internal static func fetchClewDoses(
             store: HKHealthStore,
             type: HKSampleType,
             predicate: NSPredicate,
             limit: Int
         )
-            async throws -> (samples: [HealthKitCoachSample], hasMore: Bool)
+            async throws -> (samples: [HealthKitClewSample], hasMore: Bool)
         {
             let medications = try await authorizedMedications(in: store)
             guard !medications.isEmpty else { return ([], false) }
@@ -54,7 +54,7 @@
             )
             let doses = try await descriptor.result(for: store).compactMap { $0 as? HKMedicationDoseEvent }
             let samples = doses.prefix(limit).map { dose in
-                var sample = HealthKitCoachSample(sample: dose, unit: dose.unit)
+                var sample = HealthKitClewSample(sample: dose, unit: dose.unit)
                 sample.unit = dose.unit.unitString
                 sample.values = [
                     "dose": dose.doseQuantity,

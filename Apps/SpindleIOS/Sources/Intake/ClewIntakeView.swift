@@ -16,7 +16,8 @@ struct ClewIntakeView: View {
             SpindleForm {
                 Section {
                     Text(
-                        "Tell Clew what you want to work on. Clew can use your saved answers in chat."
+                        "Clew is the AI assistant in Spindle. Say what you want to work on, "
+                            + "and it uses your answers in chat."
                     )
                 }
                 surveyQuestions

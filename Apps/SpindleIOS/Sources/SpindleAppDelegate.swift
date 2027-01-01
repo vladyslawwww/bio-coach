@@ -42,7 +42,16 @@ final class SpindleAppDelegate: NSObject, UIApplicationDelegate {
             surfaces.connect()
         }
         startObservingHealth()
-        Task { await SpindleNotification.registerCategories() }
+        Task {
+            await SpindleNotification.registerCategories()
+            #if DEBUG
+                do {
+                    try await AppLaunchScenario.sendRequestedReminder()
+                } catch {
+                    assertionFailure("Could not send the reminder of a UI test: \(error)")
+                }
+            #endif
+        }
         return true
     }
 

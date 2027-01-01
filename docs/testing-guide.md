@@ -17,13 +17,14 @@ Spindle combines Matt Pocock's vertical-slice seam TDD, Lauren Tan's selective v
 6. **Zero flaky waits or wall clocks.**
    `Task.sleep`, `Thread.sleep`, polling loops, and `Date()` inside `Tests/` are banned by `.swiftlint.yml`. Always inject fixed epoch dates like `Date(timeIntervalSince1970: 1_760_000_000)`. Any disabled test requires `// quarantine: #<issue> <reason>` on the line above `@Test`.
 
-## The five test layers in Spindle
+## The six test layers in Spindle
 
 | Layer | Where it lives | When to write it |
 | --- | --- | --- |
 | **Unit tests** | `Packages/*/Tests/*Tests.swift` | Core domain validation, scoring math, deduplication, and redaction at public seams. |
 | **Property tests (Hypothesis-style)** | `Packages/*/Tests/*PropertyTests.swift` using `SpindleTestSupport` | Universal invariants: bounds (`0...100`), monotonicity, idempotency (`merge(merge(x)) == merge(x)`), non-leakage. |
 | **Integration tests** | `Packages/SpindleClew/Tests/SpindleClewTests/PipelineIntegrationTests.swift` | Multi-module vertical flows (`Sync -> Persistence -> Analytics -> Clew`) without mocking internal packages. |
+| **Interface tests** | `Apps/SpindleIOS/Tests/Interface`, run with `./scripts/test-interface.sh` | Only what iOS itself starts, such as a tap on a real notification. CI runs them on a simulator. |
 | **Regression tests** | Next to the affected module's test suite | Mandatory failing-first test for every logic, sync, or state bug before fixing production code. |
 | **Mutation tests** | `./scripts/mutation-test.sh` | Runs automatically in `--all` / CI to verify tests kill real logic mutations (>= 80% kill score). |
 

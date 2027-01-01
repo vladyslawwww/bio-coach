@@ -62,17 +62,17 @@ enum SpindleNotification {
 
     /// Asks again in an hour. After midnight it can only open the list, because its day is over.
     static func putOff(
-        _ request: UNNotificationRequest, at now: Date = .now, calendar: Calendar = .current
+        _ reminder: Reminder, at now: Date = .now, calendar: Calendar = .current
     ) async throws {
         let content = UNMutableNotificationContent()
-        content.title = request.content.title
-        content.body = request.content.body
+        content.title = reminder.title
+        content.body = reminder.body
         content.sound = .default
-        content.userInfo = request.content.userInfo
+        content.userInfo = reminder.info
         content.categoryIdentifier = calendar.isDate(now + 3600, inSameDayAs: now)
-            ? request.content.categoryIdentifier : plainCategory
+            ? reminder.category : plainCategory
         try await UNUserNotificationCenter.current().add(UNNotificationRequest(
-            identifier: laterID(request.identifier),
+            identifier: laterID(reminder.id),
             content: content,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false)
         ))
@@ -87,5 +87,36 @@ enum SpindleNotification {
 
     private static func category(for step: TodayGlance.Step) -> String {
         "\(plainCategory).\(step.id)"
+    }
+}
+
+extension SpindleNotification {
+    /// What a delivered notification says, copied out because Apple's own types cannot cross actors.
+    struct Reminder: Sendable {
+        let id: String
+        let title: String
+        let body: String
+        let category: String
+        /// Everything `content(title:body:link:about:)` attached, so putting it off loses nothing.
+        let info: [String: String]
+        let shownAt: Date
+
+        var link: SpindleLink {
+            info[linkKey].flatMap(SpindleLink.init(rawValue:)) ?? .today
+        }
+
+        var step: String? {
+            info[stepKey]
+        }
+
+        init(_ notification: UNNotification) {
+            let content = notification.request.content
+            id = notification.request.identifier
+            title = content.title
+            body = content.body
+            category = content.categoryIdentifier
+            info = content.userInfo as? [String: String] ?? [:]
+            shownAt = notification.date
+        }
     }
 }

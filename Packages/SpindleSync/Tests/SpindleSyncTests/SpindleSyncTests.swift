@@ -143,8 +143,41 @@ struct SpindleSyncTests {
         #expect(mergedWithFitatu.first?.nutrition?.caloriesKcal == 2250)
 
         let fitatuImport = makeFitatuImportSnapshot(day: day)
-        let mergedWithImport = HealthSnapshotMerger().merge([manual, fitatuImport])
-        #expect(mergedWithImport.first?.nutrition?.source == .fitatuImport)
+        let logged = HealthSnapshotMerger().merge([apple, manual, fitatu], foodLog: [fitatuImport])
+        #expect(logged.count == 1)
+        #expect(logged.first?.nutrition == fitatuImport.nutrition, "The food log wins, and is never added")
+        #expect(logged.first?.steps == 8500)
+        #expect(HealthSnapshotMerger().merge([], foodLog: [fitatuImport]).first?.id == fitatuImport.id)
+    }
+
+    @Test("What you entered beats another app's food totals, and one heart number is enough")
+    func manualBeatsOtherApps() throws {
+        func day(_ source: DataSourceKind, rhr: Double?, hrv: Double?) -> DailyHealthSnapshot {
+            DailyHealthSnapshot(
+                id: "2025-10-09",
+                day: Date(timeIntervalSince1970: 1_760_000_000),
+                steps: 0,
+                activeEnergyKcal: 0,
+                nutrition: DailyNutrition(
+                    caloriesKcal: 2000,
+                    proteinGrams: 100,
+                    carbsGrams: 200,
+                    fatGrams: 60,
+                    targetCaloriesKcal: 2400,
+                    targetProteinGrams: 160,
+                    source: source
+                ),
+                heart: HeartMetrics(restingHeartRateBpm: rhr, hrvMilliseconds: hrv)
+            )
+        }
+        let pulse = try #require(HealthSnapshotMerger().merge([
+            day(.appleHealth, rhr: 55, hrv: nil), day(.manualEntry, rhr: nil, hrv: nil),
+        ]).first)
+        #expect(pulse.nutrition?.source == .manualEntry)
+        #expect(pulse.heart == HeartMetrics(restingHeartRateBpm: 55, hrvMilliseconds: nil))
+        let variability = HealthSnapshotMerger().merge([day(.appleHealth, rhr: nil, hrv: 60)]).first
+        #expect(variability?.heart?.hrvMilliseconds == 60)
+        #expect(HealthSnapshotMerger().merge([day(.appleHealth, rhr: nil, hrv: nil)]).first?.heart == nil)
     }
 
     private func makeHealthSnapshot(day: Date) -> DailyHealthSnapshot {

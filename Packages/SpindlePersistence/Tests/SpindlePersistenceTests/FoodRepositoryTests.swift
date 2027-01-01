@@ -180,6 +180,7 @@ func barcodeBelongsToOneFood() async throws {
     let kept = try await repository.food(barcode: "111")
     #expect(kept?.id == first.id)
     #expect(kept?.portions == first.portions)
+    #expect(kept?.barcodes == ["111"])
     #expect(try await repository.food(barcode: "333") == nil)
     #expect(try await repository.foods().map(\.name) == ["New", "Old"])
 }

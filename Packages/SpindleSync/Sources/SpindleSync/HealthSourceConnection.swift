@@ -5,7 +5,7 @@ public import SpindleDomain
 public enum HealthSource: String, Codable, Sendable, CaseIterable, Identifiable {
     /// Apple HealthKit (and appleWatch records imported through it).
     case appleHealth
-    /// Fitatu nutrition, via Apple HealthKit (`fitatuViaHealthKit`) or CSV import (`fitatuImport`).
+    /// Fitatu nutrition, via Apple HealthKit (`fitatuViaHealthKit`) or an imported file (`fitatuImport`).
     case fitatu
 
     public var id: String {

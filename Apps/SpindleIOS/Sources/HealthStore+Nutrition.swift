@@ -4,10 +4,10 @@ import SpindlePersistence
 
 extension HealthStore {
     func loadNutritionPlan() async {
-        guard let nutritionRepository else { return }
+        guard let nutritionGoalRepository else { return }
         do {
-            nutritionDailyGoals = try await nutritionRepository.loadDailyGoals()
-            nutritionAgreement = try await nutritionRepository.loadTargetAgreement()
+            nutritionDailyGoals = try await nutritionGoalRepository.loadDailyGoals()
+            nutritionAgreement = try await nutritionGoalRepository.loadTargetAgreement()
         } catch {
             bannerMessage = "Could not load your food goals."
         }
@@ -25,9 +25,9 @@ extension HealthStore {
         if let agreement, Self.refusal(ofCalories: agreement.minimumDailyTarget.caloriesKcal) != nil {
             return false
         }
-        if let nutritionRepository {
+        if let nutritionGoalRepository {
             do {
-                try await nutritionRepository.saveTargetAgreement(agreement)
+                try await nutritionGoalRepository.saveTargetAgreement(agreement)
             } catch {
                 bannerMessage = "Could not save your weekly nutrition targets."
                 return false
@@ -47,7 +47,7 @@ extension HealthStore {
             else { return false }
         }
         do {
-            try await nutritionRepository?.saveDailyGoals(goals)
+            try await nutritionGoalRepository?.saveDailyGoals(goals)
             nutritionDailyGoals = goals
             rebuildSnapshots()
             return true

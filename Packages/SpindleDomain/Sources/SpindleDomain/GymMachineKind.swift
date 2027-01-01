@@ -34,6 +34,10 @@ public struct GymMachineKind: Equatable, Sendable {
         let whole = match(first + second, alone: true) ?? match(second + first, alone: true)
         let usesTwo = !second.isEmpty && whole != nil
         guard let title = usesTwo ? whole : match(first, alone: true) else { return nil }
+        if !usesTwo, !second.isEmpty, second.allSatisfy(variants.contains) {
+            // "Leg Press" above "Seated" is another machine than the plain one.
+            return nil
+        }
         let rest = content.dropFirst(usesTwo ? 2 : 1)
         if muscles.contains(first), !rest.isEmpty {
             return nil
@@ -93,6 +97,15 @@ public struct GymMachineKind: Equatable, Sendable {
     private static let muscles: Set<[String]> = Set([
         "Pectoral", "Pectorals", "Abdominal", "Abdominals", "Lower Back", "Calf", "Calves", "Brzuch", "Прес",
     ].map(ExerciseNames.words))
+
+    /// Words that turn a machine into a variant of it.
+    private static let variants = Set([
+        "seated seat lying prone kneeling standing horizontal vertical incline inclined decline overhead",
+        "rear front side lateral reverse low high upper lower assisted 45 degree single leg arm unilateral",
+        "siedzac siedzaca lezac lezaca stojac stojaca klekajac pozioma poziomy pionowa pionowy skos skosna",
+        "dodatni ujemny dolny gorny dolna gorna tylny przedni boczny jednonoz jednorecznie",
+        "сидячи лежачи стоячи горизонтальнии вертикальнии похилии нахилі нижніи верхніи задніи передніи",
+    ].flatMap { $0.split(separator: " ").map(String.init) })
 
     private static let commonWords: Set = [
         "machine", "maszyna", "maszyny", "тренажер", "selectorized", "plate", "loaded", "iso", "pro", "elite",

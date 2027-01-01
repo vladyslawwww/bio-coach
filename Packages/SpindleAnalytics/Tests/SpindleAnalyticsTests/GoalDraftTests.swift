@@ -88,11 +88,69 @@ struct GoalDraftTests {
             goals.stepTarget(up: false)
         }
         #expect(goals.result?.target == 61)
-        #expect(goals.targetRange.lowerBound == 61)
         var under = draft(weight: 58)
         under.choose(.weight)
         under.stepTarget(up: false)
-        #expect((under.result?.changePerWeek ?? 0) >= 0)
+        #expect(under.result?.target == 58)
+        under.stepTarget(up: true)
+        #expect(under.result?.target == 58.5)
+    }
+
+    @Test("A reached goal has no pace, offers food that holds, and can be held")
+    func arrived() throws {
+        let goal = try BodyGoal(measure: .weight, start: 84, startedOn: now, target: 80, pacePerWeek: 0.5)
+        var goals = draft(
+            weight: 79.8, result: goal, food: NutritionDailyTarget(caloriesKcal: 1850, proteinGrams: 145)
+        )
+        #expect(goals.hasArrived)
+        #expect(goals.fastest == nil)
+        goals.setPace(0.3)
+        #expect(!goals.isChanged)
+        #expect(goals.correctedFood?.caloriesKcal == 2400)
+        goals.hold()
+        #expect(goals.result?.target == 79.8)
+        #expect(goals.result?.pacePerWeek == 0)
+        #expect(goals.food?.caloriesKcal == 2400)
+        goals.choose(nil)
+        #expect(goals.food?.caloriesKcal == 2400)
+    }
+
+    @Test("A pace that became too fast is named, and food follows the slower one")
+    func tooFast() throws {
+        let goal = try BodyGoal(measure: .weight, start: 100, startedOn: now, target: 75, pacePerWeek: 1)
+        let food = NutritionDailyTarget(caloriesKcal: 1900, proteinGrams: 175)
+        #expect(!draft(weight: 100, result: goal, food: food).isTooFast)
+        let goals = draft(weight: 80, result: goal, food: food)
+        #expect(goals.isTooFast)
+        #expect(goals.correctedFood?.caloriesKcal == 1500)
+    }
+
+    @Test("A change from outside comes in, and edits on the screen stay")
+    func refresh() throws {
+        var goals = draft()
+        goals.steps = 9000
+        goals.workouts = 5
+        let food = NutritionDailyTarget(caloriesKcal: 2000, proteinGrams: 150)
+        let pillars = try PillarGoalThresholds(
+            dailyStepGoal: 6000, sleepHoursGoal: 7, weeklyWorkoutTarget: 2, weeklyCheckInTarget: 3
+        )
+        goals.refresh(saved: GoalSettings(result: nil, pillars: pillars, food: food), body: goals.body)
+        #expect(goals.steps == 9000)
+        #expect(goals.workouts == 5)
+        #expect(goals.checkIns == 3)
+        #expect(goals.sleepHours == 7)
+        #expect(goals.food == food)
+        #expect(goals.saved.food == food)
+        goals.choose(.weight)
+        goals.checkIns = 4
+        goals.sleepHours = 8
+        let edited = goals
+        goals.refresh(saved: .init(result: nil, pillars: .standard, food: nil), body: nil)
+        #expect(goals.result == edited.result)
+        #expect(goals.food == edited.food)
+        #expect(goals.checkIns == 4)
+        #expect(goals.sleepHours == 8)
+        #expect(goals.body == nil)
     }
 
     @Test("Losing is not offered when food could not go lower")

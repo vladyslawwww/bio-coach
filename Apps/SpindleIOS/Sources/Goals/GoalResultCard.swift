@@ -48,7 +48,7 @@ struct GoalResultCard: View {
 
     @ViewBuilder
     private func details(_ result: BodyGoal, current: Double) -> some View {
-        headline(result, current: current)
+        headline(result)
             .font(SpindleType.display(.title))
             .fixedSize(horizontal: false, vertical: true)
         Stepper(
@@ -59,29 +59,15 @@ struct GoalResultCard: View {
         .accessibilityValue(result.measure.text(result.target))
         .accessibilityIdentifier(AccessibilityID.goalTarget)
         if let fastest = draft.fastest, fastest.pace > GoalPlan.paceStep {
-            Slider(
-                value: Binding(get: { result.pacePerWeek }, set: { draft.setPace($0) }),
-                in: GoalPlan.paceStep ... fastest.pace,
-                step: GoalPlan.paceStep
-            ) {
-                Text("Pace")
-            } minimumValueLabel: {
-                Text("Slower").font(.footnote)
-            } maximumValueLabel: {
-                Text("Faster").font(.footnote)
-            }
-            .tint(accent)
-            .accessibilityValue("\(result.measure.text(result.pacePerWeek)) a week")
-            .accessibilityIdentifier(AccessibilityID.goalPace)
+            paceSlider(result, fastest: fastest.pace)
         }
-        Text(comment(result, current: current)).font(.subheadline)
+        Text(draft.comment).font(.subheadline)
+        if draft.hasArrived {
+            Button("Hold \(result.measure.text(current))") { draft.hold() }
+                .buttonStyle(SpindleSecondaryButtonStyle())
+        }
         if let dates = GoalPlan.expectedDates(for: result, from: current, now: now, calendar: calendar) {
-            Text("""
-            \(result.measure.text(result.target)), likely between \
-            \(Text(day(dates.lowerBound)).foregroundStyle(accent).fontWeight(.semibold)) and \
-            \(Text(day(dates.upperBound)).foregroundStyle(accent).fontWeight(.semibold)).
-            """)
-            .font(.subheadline)
+            expected(dates, target: result.measure.text(result.target))
         }
         if result.target < current {
             Text("Under 18, pregnant, or have had an eating disorder? Talk to a doctor before losing weight.")
@@ -89,41 +75,43 @@ struct GoalResultCard: View {
         }
     }
 
-    private func headline(_ result: BodyGoal, current: Double) -> Text {
+    private func paceSlider(_ result: BodyGoal, fastest: Double) -> some View {
+        Slider(
+            value: Binding(get: { min(result.pacePerWeek, fastest) }, set: { draft.setPace($0) }),
+            in: GoalPlan.paceStep ... fastest,
+            step: GoalPlan.paceStep
+        ) {
+            Text("Pace")
+        } minimumValueLabel: {
+            Text("Slower").font(.footnote)
+        } maximumValueLabel: {
+            Text("Faster").font(.footnote)
+        }
+        .tint(accent)
+        .accessibilityValue("\(result.measure.text(result.pacePerWeek)) a week")
+        .accessibilityIdentifier(AccessibilityID.goalPace)
+    }
+
+    private func expected(_ dates: ClosedRange<Date>, target: String) -> some View {
+        Text("""
+        \(target), likely between \
+        \(Text(day(dates.lowerBound)).foregroundStyle(accent).fontWeight(.semibold)) and \
+        \(Text(day(dates.upperBound)).foregroundStyle(accent).fontWeight(.semibold)).
+        """)
+        .font(.subheadline)
+    }
+
+    private func headline(_ result: BodyGoal) -> Text {
         func colored(_ value: Double) -> Text {
             Text(result.measure.text(value)).foregroundStyle(accent)
         }
         if result.pacePerWeek == 0 {
             return Text("Hold \(colored(result.target)).")
         }
-        if result.hasArrived(at: current) {
+        if draft.hasArrived {
             return Text("You reached \(colored(result.target)).")
         }
         return Text("\(result.changePerWeek < 0 ? "Lose" : "Gain") \(colored(result.pacePerWeek)) a week.")
-    }
-
-    private func comment(_ result: BodyGoal, current: Double) -> String {
-        if result.pacePerWeek == 0 {
-            if
-                let lowest = draft.body.flatMap({ GoalPlan.lowestTarget(result.measure, body: $0) }),
-                current <= lowest
-            {
-                return "Your weight is at the low end for your height, so losing is not on offer."
-            }
-            return "No end date, because there is nothing to reach. Move the target to change that."
-        }
-        if result.hasArrived(at: current) {
-            return "Pick the next target, or hold it here."
-        }
-        if let fastest = draft.fastest, result.pacePerWeek >= fastest.pace - 0.001 {
-            return fastest.limit.reason
-        }
-        if let body = draft.body, GoalPlan.lowestTarget(result.measure, body: body) == result.target {
-            return "The target stops here. Lower is underweight for your height."
-        }
-        return result.changePerWeek < 0
-            ? "Reasonable. Slow enough to keep your muscle."
-            : "Reasonable. Slow enough to be mostly muscle if you train."
     }
 
     private func day(_ date: Date) -> String {

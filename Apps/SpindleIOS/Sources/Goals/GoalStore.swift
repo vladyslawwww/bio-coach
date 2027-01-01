@@ -1,3 +1,4 @@
+import SpindleAnalytics
 import SpindleDomain
 import SpindlePersistence
 import SwiftUI
@@ -12,8 +13,9 @@ final class GoalStore {
     private let health: HealthStore
     private(set) var result: BodyGoal?
     private(set) var status: String?
-    /// What the last save replaced, until something else changes.
+    /// What the last save replaced. Gone once a later save fails.
     private(set) var previous: GoalSettings?
+    private var applied: GoalSettings?
 
     init(repository: BodyGoalRepository, routine: DailyRoutineStore, health: HealthStore) {
         self.repository = repository
@@ -42,6 +44,7 @@ final class GoalStore {
     func save(_ next: GoalSettings, ifCurrent expected: GoalSettings) async -> Bool {
         await refresh()
         await routine.refresh()
+        previous = nil
         guard settings == expected else {
             status = "Your goals changed somewhere else. Look again, then save."
             return false
@@ -49,6 +52,7 @@ final class GoalStore {
         do {
             try await write(next, over: expected)
             previous = expected
+            applied = next
             status = "Goals saved."
             return true
         } catch {
@@ -62,11 +66,19 @@ final class GoalStore {
         }
     }
 
-    func undo() async -> Bool {
-        guard let previous, await save(previous, ifCurrent: settings) else { return false }
+    func save(_ draft: GoalDraft) async {
+        do {
+            _ = try await save(draft.settings(), ifCurrent: draft.saved)
+        } catch {
+            status = "One of these goals is outside its range."
+        }
+    }
+
+    /// Only takes back its own save, so a change made since then stays.
+    func undo() async {
+        guard let previous, let applied, await save(previous, ifCurrent: applied) else { return }
         self.previous = nil
         status = "Your earlier goals are back."
-        return true
     }
 
     private func write(_ next: GoalSettings, over current: GoalSettings) async throws {

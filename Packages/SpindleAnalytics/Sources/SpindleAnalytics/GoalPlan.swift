@@ -11,6 +11,8 @@ public struct GoalPlan: Equatable, Sendable {
         case fatGain
         /// Food would have to go under the daily minimum.
         case food
+        /// The weight is already at the low end for the height.
+        case underweight
     }
 
     /// The body as the last readings show it.
@@ -63,7 +65,12 @@ public struct GoalPlan: Equatable, Sendable {
         static let firstGuessKcalPerKg = 30.0
 
         public var maintenanceKcal: Double {
-            measuredKcal ?? weightKg * Self.firstGuessKcalPerKg
+            measuredKcal ?? activeWeightKg * Self.firstGuessKcalPerKg
+        }
+
+        /// Body fat uses little energy and needs no protein, so this stops growing at a BMI of 30.
+        var activeWeightKg: Double {
+            heightCm.map { min(weightKg, 30 * pow($0 / 100, 2)) } ?? weightKg
         }
     }
 
@@ -79,6 +86,9 @@ public struct GoalPlan: Equatable, Sendable {
             (max(0, pace) / paceStep + 1e-9).rounded(.down) * paceStep
         }
         guard losing else { return (stepped(body.weightKg * 0.005), .fatGain) }
+        if let lowest = lowestTarget(.weight, body: body), body.weightKg <= lowest {
+            return (0, .underweight)
+        }
         let muscle = body.weightKg * 0.01
         let food = (body.maintenanceKcal - minimumKcal) / kcalPerWeeklyKg
         return food < muscle ? (stepped(food), .food) : (stepped(muscle), .muscle)
@@ -90,21 +100,38 @@ public struct GoalPlan: Equatable, Sendable {
         return (minimumBMI * pow(height / 100, 2) * 2).rounded(.up) / 2
     }
 
+    /// Every target that makes sense for an adult, from the lowest healthy one where that is known.
+    public static func targetRange(_ measure: BodyGoal.Measure, body: Body) -> ClosedRange<Double> {
+        switch measure {
+        case .weight: (lowestTarget(.weight, body: body) ?? 30) ... 300
+        case .waist: 50 ... 200
+        }
+    }
+
     /// Whether the goal keeps to every limit.
     public static func allows(_ goal: BodyGoal, body: Body) -> Bool {
         let losing = goal.changePerWeek < 0
-        if losing, let lowest = lowestTarget(goal.measure, body: body), goal.target < lowest {
-            return false
+        let range = targetRange(goal.measure, body: body)
+        if goal.pacePerWeek == 0 {
+            return true
         }
+        guard losing ? goal.target >= range.lowerBound : goal.target <= range.upperBound
+        else { return false }
         return goal.pacePerWeek <= fastestPace(losing: losing, body: body).pace + 1e-9
     }
 
-    /// Calories and protein a day that fit the goal.
-    public static func food(for goal: BodyGoal, body: Body) -> NutritionDailyTarget {
-        let kcal = max(minimumKcal, body.maintenanceKcal + goal.changePerWeek * kcalPerWeeklyKg)
-        // Body fat needs no protein, so it stops growing at a BMI of 30.
-        let weight = body.heightCm.map { min(body.weightKg, 30 * pow($0 / 100, 2)) } ?? body.weightKg
-        let perKg = goal.changePerWeek < 0 ? 1.8 : 1.6
+    /// Calories and protein a day that fit the goal and the body as it is now. Without a goal, or once it is
+    /// reached, they hold the weight.
+    public static func food(for goal: BodyGoal?, body: Body) -> NutritionDailyTarget {
+        var change = goal?.changePerWeek ?? 0
+        if let goal, let current = body.value(goal.measure), goal.hasArrived(at: current) {
+            change = 0
+        }
+        let pace = min(abs(change), fastestPace(losing: change < 0, body: body).pace)
+        change = change < 0 ? -pace : pace
+        let kcal = max(minimumKcal, body.maintenanceKcal + change * kcalPerWeeklyKg)
+        let weight = body.activeWeightKg
+        let perKg = change < 0 ? 1.8 : 1.6
         return NutritionDailyTarget(
             caloriesKcal: Int((kcal / 50).rounded()) * 50,
             proteinGrams: (weight * perKg / 5).rounded() * 5

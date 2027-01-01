@@ -21,11 +21,11 @@ extension SpindleAppToolExecutor {
         do {
             var next = previous
             next.pillars = try changedPillars(previous.pillars, call.arguments)
-            if
-                call.arguments["result_measure"] != nil || call.arguments["target"] != nil
-                || call.arguments["pace_per_week"] != nil
-            {
-                try changeResult(&next, call.arguments)
+            let wanted = call.arguments.filter {
+                ["result_measure", "target", "pace_per_week"].contains($0.key) && $0.value != .null
+            }
+            if !wanted.isEmpty {
+                try changeResult(&next, wanted)
             }
             guard next != previous else { throw GoalProblem(message: "Nothing would change.") }
             guard await goals.save(next, ifCurrent: previous) else {
@@ -70,39 +70,54 @@ extension SpindleAppToolExecutor {
     }
 
     private func changeResult(_ next: inout GoalSettings, _ args: [String: BYOKJSONValue]) throws {
-        if args["result_measure"]?.stringValue == "none" {
+        let name = args["result_measure"]?.stringValue
+        guard let body = GoalPlan.Body(input: routineInput(at: health.now())) else {
+            throw GoalProblem(message: "Needs at least one weigh-in first.")
+        }
+        if name == "none" {
+            guard next.result != nil else { return }
             next.result = nil
+            next.food = planned(nil, body: body, keeping: next.food)
             return
         }
-        let measure = args["result_measure"]?.stringValue.flatMap(BodyGoal.Measure.init(rawValue:))
-            ?? next.result?.measure
-        guard let measure, let body = GoalPlan.Body(input: routineInput(at: health.now())) else {
-            throw GoalProblem(message: "Needs result_measure and at least one weigh-in.")
+        let named = name.flatMap(BodyGoal.Measure.init(rawValue:))
+        guard let measure = args["result_measure"] == nil ? next.result?.measure : named else {
+            throw GoalProblem(message: "result_measure must be weight, waist or none.")
         }
         guard let current = body.value(measure) else {
             throw GoalProblem(message: "There is no \(measure.rawValue) reading yet.")
         }
-        guard let target = args["target"]?.doubleValue ?? next.result?.target else {
-            throw GoalProblem(message: "Needs a target.")
+        // A target in kilograms means nothing in centimetres, so a new measure needs its own.
+        let old = next.result?.measure == measure ? next.result : nil
+        guard
+            let target = args["target"]?.doubleValue ?? old?.target,
+            let pace = target == current ? 0 : args["pace_per_week"]?.doubleValue ?? old?.pacePerWeek
+        else {
+            throw GoalProblem(message: "Needs a target and a pace_per_week.")
         }
-        let pace = args["pace_per_week"]?.doubleValue ?? next.result?.pacePerWeek ?? 0
         let goal = try BodyGoal(
             measure: measure,
             start: current,
             startedOn: health.now(),
             target: target,
-            pacePerWeek: target == current ? 0 : pace
+            pacePerWeek: pace
         )
         guard GoalPlan.allows(goal, body: body) else {
             throw GoalProblem(message: "Refused by the fixed limits: \(limitText(goal, body: body))")
         }
-        let food = GoalPlan.food(for: goal, body: body)
         next.result = goal
-        next.food = NutritionDailyTarget(
+        next.food = planned(goal, body: body, keeping: next.food)
+    }
+
+    private func planned(
+        _ goal: BodyGoal?, body: GoalPlan.Body, keeping old: NutritionDailyTarget?
+    ) -> NutritionDailyTarget {
+        let food = GoalPlan.food(for: goal, body: body)
+        return NutritionDailyTarget(
             caloriesKcal: food.caloriesKcal,
             proteinGrams: food.proteinGrams,
-            carbsGrams: next.food?.carbsGrams,
-            fatGrams: next.food?.fatGrams
+            carbsGrams: old?.carbsGrams,
+            fatGrams: old?.fatGrams
         )
     }
 
@@ -111,56 +126,12 @@ extension SpindleAppToolExecutor {
         if losing, let lowest = GoalPlan.lowestTarget(goal.measure, body: body), goal.target < lowest {
             return "the target cannot go below \(goal.measure.text(lowest)), which is a BMI of 18.5."
         }
+        let range = GoalPlan.targetRange(goal.measure, body: body)
+        guard range.contains(goal.target) else {
+            return "the target must be between \(goal.measure.text(range.lowerBound)) and "
+                + "\(goal.measure.text(range.upperBound))."
+        }
         let fastest = GoalPlan.fastestPace(losing: losing, body: body)
         return "the fastest pace is \(goal.measure.text(fastest.pace)) a week. \(fastest.limit.reason)"
-    }
-
-    func goalsJSON() -> [String: BYOKJSONValue] {
-        let settings = goals.settings
-        let input = routineInput(at: health.now())
-        var report: [String: BYOKJSONValue] = [
-            "daily_steps": .number(Double(settings.pillars.dailyStepGoal)),
-            "workouts_per_week": .number(Double(settings.pillars.weeklyWorkoutTarget)),
-            "check_ins_per_week": .number(Double(settings.pillars.weeklyCheckInTarget)),
-            "sleep_hours": .number(settings.pillars.sleepHoursGoal),
-            "food": .object(nutritionGoalJSON()),
-            "last_four_weeks": .object(Dictionary(uniqueKeysWithValues: PillarKind.allCases.dropFirst().map {
-                ($0.rawValue, .string(GoalBaseline(input: input).advice(for: $0, goal: settings.pillars)))
-            })),
-            "result": .null,
-        ]
-        guard let body = GoalPlan.Body(input: input) else { return report }
-        report["current_weight_kg"] = .number(body.weightKg)
-        report["current_waist_cm"] = body.waistCm.map(BYOKJSONValue.number) ?? .null
-        report["fastest_loss_per_week"] = .number(GoalPlan.fastestPace(losing: true, body: body).pace)
-        report["fastest_gain_per_week"] = .number(GoalPlan.fastestPace(losing: false, body: body).pace)
-        report["lowest_target_weight_kg"] = GoalPlan.lowestTarget(.weight, body: body)
-            .map(BYOKJSONValue.number) ?? .null
-        report["daily_use_kcal_measured"] = body.measuredKcal.map { .number($0.rounded()) } ?? .null
-        if let result = settings.result {
-            report["result"] = .object(resultJSON(result, body: body, input: input))
-        }
-        return report
-    }
-
-    private func resultJSON(
-        _ result: BodyGoal, body: GoalPlan.Body, input: HistoricalAnalytics3DEngine.Input
-    ) -> [String: BYOKJSONValue] {
-        let dates = body.value(result.measure).flatMap {
-            GoalPlan.expectedDates(for: result, from: $0, now: input.referenceDate, calendar: input.calendar)
-        }
-        func day(_ date: Date?) -> BYOKJSONValue {
-            date
-                .map { .string(DailyHealthSnapshot.dayIdentifier(for: $0, calendar: input.calendar)) } ??
-                .null
-        }
-        return [
-            "measure": .string(result.measure.rawValue),
-            "start": .number(result.start),
-            "target": .number(result.target),
-            "change_per_week": .number(result.changePerWeek),
-            "likely_from": day(dates?.lowerBound),
-            "likely_to": day(dates?.upperBound),
-        ]
     }
 }

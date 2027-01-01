@@ -73,13 +73,35 @@ struct GoalPlanTests {
         #expect(try GoalPlan.food(for: goal(to: 80, pace: 0), body: body(measured: 2600))
             .caloriesKcal == 2600)
         let least = try GoalPlan.food(for: goal(to: 75, pace: 0.8), body: body(measured: 1300))
-        #expect(least.caloriesKcal == 1200)
+        #expect(least.caloriesKcal == 1250)
+        #expect(GoalPlan.food(for: nil, body: body(40, measured: 900)).caloriesKcal == 1200)
     }
 
-    @Test("Protein stops growing at a BMI of 30")
+    @Test("Food slows a pace that became too fast, and holds once the target is reached")
+    func foodFollowsTheBody() throws {
+        let plan = try goal(from: 100, to: 75, pace: 1)
+        #expect(GoalPlan.food(for: plan, body: body(100)).caloriesKcal == 1900)
+        #expect(GoalPlan.food(for: plan, body: body(80)).caloriesKcal == 1500)
+        #expect(GoalPlan.food(for: plan, body: body(74.8)).caloriesKcal == 2250)
+    }
+
+    @Test("Nobody underweight is offered a loss, and targets stay in a human range")
+    func underweightAndRange() throws {
+        let thin = body(50, height: 175)
+        #expect(GoalPlan.fastestPace(losing: true, body: thin).limit == .underweight)
+        #expect(try !GoalPlan.allows(goal(.waist, from: 90, to: 85, pace: 0.05), body: thin))
+        #expect(try GoalPlan.allows(goal(.waist, from: 90, to: 85, pace: 0.05), body: body()))
+        #expect(try !GoalPlan.allows(goal(.waist, from: 90, to: 49, pace: 0.05), body: body()))
+        #expect(try !GoalPlan.allows(goal(to: 29, pace: 0.05), body: body()))
+        #expect(try !GoalPlan.allows(goal(to: 301, pace: 0.05), body: body()))
+        #expect(try GoalPlan.allows(goal(from: 50, to: 50, pace: 0), body: thin))
+    }
+
+    @Test("Protein and the first guess stop growing at a BMI of 30")
     func proteinCap() throws {
         let food = try GoalPlan.food(for: goal(from: 150, to: 120, pace: 1), body: body(150, height: 180))
         #expect(food.proteinGrams == 175)
+        #expect(body(150, height: 180).maintenanceKcal == 2916)
     }
 
     @Test("The expected dates sit around the plan and move with what is left")
@@ -186,6 +208,9 @@ struct GoalPlanTests {
         let advice = try baseline.advice(for: .movement, goal: PillarGoalThresholds(dailyStepGoal: goal))
         #expect(advice.filter(\.isNumber) == expected.filter(\.isNumber))
         #expect(advice.suffix(12) == expected.suffix(12))
+        let low = try GoalBaseline(input: input(snapshots: [snapshot(-1, steps: 2200)]))
+        #expect(try low.advice(for: .movement, goal: PillarGoalThresholds(dailyStepGoal: 3000))
+            .hasSuffix("This is a step up."))
     }
 
     @Test("Sleep advice never calls too little sleep enough")

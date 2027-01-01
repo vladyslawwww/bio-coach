@@ -60,7 +60,9 @@ public struct GoalBaseline: Equatable, Sendable {
             return "\(now) This is a little more."
         }
         let closer = max(1000, Int((Double(average) * 1.15 / 500).rounded(.up)) * 500)
-        return "\(now) \(closer.formatted()) is an easier next step."
+        return closer < goal
+            ? "\(now) \(closer.formatted()) is an easier next step."
+            : "\(now) This is a step up."
     }
 
     private func weekAdvice(_ weeks: [Int], goal: Int, start: Int) -> String {

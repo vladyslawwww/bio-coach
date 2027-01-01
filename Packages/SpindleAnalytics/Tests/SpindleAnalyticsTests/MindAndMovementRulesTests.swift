@@ -75,7 +75,10 @@ struct MindAndMovementRulesTests {
         let both = try movement([snapshot(0, steps: 3500)], cardio: [ride(12)])
         #expect(both.progress == 0.5)
         #expect(both.actualSummary == "\(3500.formatted()) steps, 12 min cardio")
-        #expect(try movement(cardio: [ride(18), ride(12)]).status == .met)
+        #expect(try movement(cardio: [ride(18), ride(12, hours: -4)]).status == .met)
+        // The same ride from two apps.
+        #expect(try movement(cardio: [ride(18), ride(20)]).actualSummary.contains("20 min"))
+        #expect(try movement(cardio: [ride(30), ride(10, hours: -1.9)]).actualSummary.contains("30 min"))
         #expect(try movement(cardio: [ride(29)]).status != .met)
         #expect(try movement(cardio: [ride(40, hours: 1), ride(40, hours: -30)]).parts.isEmpty)
     }

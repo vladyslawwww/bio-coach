@@ -8,7 +8,7 @@ struct NutritionGoalsView: View {
     @State private var protein = ""
     @State private var carbs = ""
     @State private var fat = ""
-    @State private var saveFailed = false
+    @State private var problem: String?
     @State private var saving = false
 
     var body: some View {
@@ -26,9 +26,8 @@ struct NutritionGoalsView: View {
                         .font(.footnote).foregroundStyle(SpindlePalette.inkMuted)
                 }
             }
-            if saveFailed {
-                Text("Enter positive calories and protein, and valid optional carb and fat goals.")
-                    .foregroundStyle(SpindlePalette.inkMuted)
+            if let problem {
+                Text(problem)
             }
             Button("Save goals") { Task { await save() } }
                 .disabled(saving)
@@ -57,19 +56,24 @@ struct NutritionGoalsView: View {
             carbs.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || carbsGrams != nil,
             fat.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || fatGrams != nil
         else {
-            saveFailed = true
+            problem = Self.invalid
             return
         }
+        problem = HealthStore.refusal(ofCalories: integer)
+        guard problem == nil else { return }
         saving = true
         defer { saving = false }
         let goals = NutritionDailyTarget(
             caloriesKcal: integer, proteinGrams: grams, carbsGrams: carbsGrams, fatGrams: fatGrams
         )
-        saveFailed = await !(health.saveDailyNutritionGoals(goals))
-        if !saveFailed {
+        if await health.saveDailyNutritionGoals(goals) {
             dismiss()
+        } else {
+            problem = Self.invalid
         }
     }
+
+    private static let invalid = "Enter positive calories and protein, and valid optional carb and fat goals."
 
     private func tryParse(_ text: String) -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

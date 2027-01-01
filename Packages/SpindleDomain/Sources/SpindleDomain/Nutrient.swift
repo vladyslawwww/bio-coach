@@ -6,7 +6,7 @@ public enum Nutrient: String, CaseIterable, Codable, CodingKeyRepresentable, Equ
     case vitaminC, vitaminD, vitaminE, vitaminK
     case calcium, copper, iodine, iron, magnesium, phosphorus, potassium, selenium, zinc
 
-    public enum Unit: String, Equatable, Sendable {
+    public enum Unit: String, Codable, Equatable, Sendable {
         case grams = "g"
         case milligrams = "mg"
         case micrograms = "µg"

@@ -8,17 +8,18 @@ source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 cd "$REPO_ROOT"
 udid="${1:-$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
+import json, re, sys
 
 runtimes = json.load(sys.stdin)["devices"]
 phones = [
-    (runtime, device["udid"])
-    for runtime, devices in runtimes.items() if "iOS" in runtime
+    (tuple(map(int, version[1].split("-"))), device["udid"])
+    for runtime, devices in runtimes.items()
+    if (version := re.search(r"\.iOS-(\d+(?:-\d+)*)", runtime))
     for device in devices if device["name"].startswith("iPhone")
 ]
 if not phones:
     sys.exit("INTERFACE-TEST ERROR: no iPhone Simulator is available.")
-print(max(phones, key=lambda phone: [int(part) for part in phone[0].split("iOS-")[1].split("-")])[1])
+print(max(phones, key=lambda phone: phone[0])[1])
 ')}"
 
 ./scripts/gen-xcode.sh

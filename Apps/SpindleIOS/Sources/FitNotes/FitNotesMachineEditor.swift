@@ -203,6 +203,7 @@ extension FitNotesMachineEditor {
     private func fill(from scanned: ScannedMachine) {
         draft.name = scanned.name
         draft.exerciseName = ""
+        draft.movementGroup = scanned.kind.movement
         others = []
         if !scanned.kind.isOneOfSeveral {
             add(scanned.kind)

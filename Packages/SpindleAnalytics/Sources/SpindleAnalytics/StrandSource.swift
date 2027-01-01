@@ -9,42 +9,42 @@ struct StrandSource {
 
     var measure: String {
         switch pillar {
-        case .physique: "Protein"
-        case .longevity: "Steps"
+        case .food: "Protein"
+        case .movement: "Steps"
         case .strength: "Working sets"
-        case .consistency: "Habits logged, of 7"
-        case .readiness: "Sleep"
+        case .mind: "Energy, of 5"
+        case .sleep: "Sleep"
         }
     }
 
     var unit: String {
         switch pillar {
-        case .physique: "g"
-        case .longevity: "steps"
+        case .food: "g"
+        case .movement: "steps"
         case .strength: "sets"
-        case .consistency: ""
-        case .readiness: "h"
+        case .mind: ""
+        case .sleep: "h"
         }
     }
 
     var noun: String {
         switch pillar {
         case .strength: "session"
-        case .readiness: "night"
+        case .sleep: "night"
+        case .mind: "check-in"
         default: "day"
         }
     }
 
     var goal: Double? {
         switch pillar {
-        case .physique:
+        case .food:
             input.healthSnapshots.last { $0.nutrition != nil }?.nutrition
                 .map { $0.targetProteinGrams * thresholds.proteinTargetRatio }
                 .flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-        case .longevity: Double(thresholds.dailyStepGoal)
-        case .readiness: thresholds.sleepHoursGoal
-        case .consistency: 2
-        case .strength: nil
+        case .movement: Double(thresholds.dailyStepGoal)
+        case .sleep: thresholds.sleepHoursGoal
+        case .strength, .mind: nil
         }
     }
 
@@ -61,8 +61,8 @@ struct StrandSource {
         return days.compactMap { day in
             let dayID = DailyHealthSnapshot.dayIdentifier(for: day, calendar: input.calendar)
             guard let value = value(dayID: dayID, index: index), value.isFinite, value > 0 else { return nil }
-            // Sleep and finished sets do not keep growing through the day.
-            let grows = pillar != .readiness && pillar != .strength
+            // Food and steps keep growing through the day.
+            let grows = pillar == .food || pillar == .movement
             return .init(day: day, value: value, isPartial: grows && day == today)
         }
     }
@@ -70,13 +70,11 @@ struct StrandSource {
     private func value(dayID: String, index: PillarCalendarDataIndex) -> Double? {
         let snapshot = index.snapshotsByDayID[dayID]
         switch pillar {
-        case .physique: return snapshot?.nutrition?.proteinGrams
-        case .longevity: return snapshot?.measuredSteps.map(Double.init)
+        case .food: return snapshot?.nutrition?.proteinGrams
+        case .movement: return snapshot?.measuredSteps.map(Double.init)
         case .strength: return index.workingSetsByDayID[dayID].map(Double.init)
-        case .consistency:
-            let habits = PillarCalendarEngine.habitMap(for: dayID, index: index, thresholds: thresholds)
-            return Double(habits.values.count { $0 })
-        case .readiness: return snapshot?.sleep?.durationHours
+        case .mind: return snapshot?.mood.map { Double($0.energyScore) }
+        case .sleep: return snapshot?.sleep?.durationHours
         }
     }
 }

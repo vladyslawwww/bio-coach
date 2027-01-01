@@ -38,7 +38,7 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
     <td width="33%" valign="top">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/weigh-in.jpg">
-        <img alt="Tapping Weigh in, entering 82.4 kg, and seeing the Physique row start to fill" src="docs/media/weigh-in.webp" width="100%">
+        <img alt="Tapping Weigh in, entering 82.4 kg, and seeing the day start to fill" src="docs/media/weigh-in.webp" width="100%">
       </picture>
       <h3>Do one thing</h3>
       The day says what to do next. Do it, and its row fills in.
@@ -59,7 +59,7 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
   </tr>
   <tr>
     <td width="33%" valign="top">
-      <img alt="Longevity page: a sentence about steps, a bar chart and How do you know" src="docs/media/longevity.jpg" width="100%">
+      <img alt="Movement page: a sentence about steps, a bar chart and How do you know" src="docs/media/movement.jpg" width="100%">
       <h3>See how it knows</h3>
       Every page starts with a sentence. The numbers behind it are one tap away.
     </td>
@@ -82,11 +82,13 @@ These are recordings of the real app in the iPhone Simulator with demo data. In 
 
 | Row | Fills with |
 | --- | --- |
-| **Physique** | Protein, meals and weigh-ins |
-| **Longevity** | Steps and sleep |
-| **Strength** | Sets, or a rest day once your week is on track |
-| **Consistency** | Any two habits, including a 15-minute session |
-| **Readiness** | Mood and energy, with sleep and heart data |
+| **Food** | Protein, calories and water, if you track them |
+| **Movement** | Steps |
+| **Strength** | A session, or a rest day once your week is on track |
+| **Mind** | One check-in. A bad day counts as much as a good one |
+| **Sleep** | Hours, and how close bedtime is to your usual |
+
+Nothing counts twice, and nothing missing is guessed.
 
 ## What it does
 

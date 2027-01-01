@@ -18,37 +18,6 @@ public struct GymMembershipROI: Codable, Equatable, Sendable {
     }
 }
 
-/// Five motivating Spindle pillar scores (0...100).
-public struct CoachPillarScores: Codable, Equatable, Sendable {
-    public let physique: Int
-    public let longevity: Int
-    public let strength: Int
-    public let consistency: Int
-    public let readiness: Int
-
-    public init(physique: Int, longevity: Int, strength: Int, consistency: Int, readiness: Int) {
-        self.physique = Self.clamp(physique)
-        self.longevity = Self.clamp(longevity)
-        self.strength = Self.clamp(strength)
-        self.consistency = Self.clamp(consistency)
-        self.readiness = Self.clamp(readiness)
-    }
-
-    public var overall: Int {
-        Int(
-            (Double(physique) * 0.22
-                + Double(longevity) * 0.22
-                + Double(strength) * 0.22
-                + Double(consistency) * 0.20
-                + Double(readiness) * 0.14).rounded()
-        )
-    }
-
-    private static func clamp(_ value: Int) -> Int {
-        min(max(value, 0), 100)
-    }
-}
-
 /// Deterministic correlation or lagged behavioral finding surfaced to the user and AI coach.
 public struct CorrelationFinding: Identifiable, Codable, Equatable, Sendable {
     public let id: String

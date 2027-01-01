@@ -23,7 +23,7 @@ extension HistoricalAnalytics3DEngine {
         return HistoricalAnalyticsLensReport(
             lens: .recovery,
             range: range,
-            sceneTitle: "Recovery & Readiness Landscape",
+            sceneTitle: "Recovery Landscape",
             sceneSubtitle: "5 Biometric Channels x Timeline",
             columnLabels: sampled.map { shortDateLabel($0.day, calendar: input.calendar) },
             bars: sampled.enumerated().flatMap { recoveryBars(for: $1, colIdx: $0) },
@@ -46,7 +46,7 @@ extension HistoricalAnalytics3DEngine {
                 row: (0, "Sleep"),
                 col: (colIdx, snap.id),
                 value: min(sleep.durationHours / 9.0, 1.0),
-                meta: (String(format: "%.1f h sleep", sleep.durationHours), "readiness")
+                meta: (String(format: "%.1f h sleep", sleep.durationHours), "sleep")
             ))
         }
         if let hrv = snap.heart?.hrvMilliseconds ?? snap.sleep?.hrvMilliseconds {
@@ -55,7 +55,7 @@ extension HistoricalAnalytics3DEngine {
                 row: (1, "HRV"),
                 col: (colIdx, snap.id),
                 value: min(hrv / 100.0, 1.0),
-                meta: (String(format: "%.0f ms", hrv), "longevity")
+                meta: (String(format: "%.0f ms", hrv), "sleep")
             ))
         }
         if let steps = snap.measuredSteps {
@@ -64,7 +64,7 @@ extension HistoricalAnalytics3DEngine {
                 row: (2, "Steps"),
                 col: (colIdx, snap.id),
                 value: min(Double(steps) / 12000.0, 1.0),
-                meta: ("\(steps.formatted()) steps", "longevity")
+                meta: ("\(steps.formatted()) steps", "movement")
             ))
         }
         return bars
@@ -84,7 +84,7 @@ extension HistoricalAnalytics3DEngine {
                 intensity: moodNorm,
                 headline: "Mood · \(snap.id)",
                 detail: "Mood \(mood.moodScore)/5 · Stress \(mood.stressScore)/5",
-                pillarTag: "readiness"
+                pillarTag: "mind"
             ),
             SurfaceBarPoint(
                 id: "energy-\(snap.id)",
@@ -95,7 +95,7 @@ extension HistoricalAnalytics3DEngine {
                 intensity: energyNorm,
                 headline: "Energy · \(snap.id)",
                 detail: "Energy \(mood.energyScore)/5",
-                pillarTag: "consistency"
+                pillarTag: "mind"
             ),
         ]
     }

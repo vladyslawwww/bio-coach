@@ -6,15 +6,15 @@ extension StrandSource {
     /// What meets the goal on the day screen, matching `PillarCalendarEngine`.
     private var rule: String {
         switch pillar {
-        case .physique:
-            "Protein at \(Int((thresholds.proteinTargetRatio * 100).rounded()))% of your target"
-        case .longevity:
-            "\(thresholds.dailyStepGoal.formatted()) steps and "
-                + "\(thresholds.sleepHoursGoal.formatted()) h of sleep"
+        case .food:
+            "Protein, calories and water are near your targets. Only what you log counts"
+        case .movement: "\(thresholds.dailyStepGoal.formatted()) steps"
         case .strength:
-            "A session, or a rest day after \(thresholds.weeklyWorkoutTarget) this week"
-        case .consistency: "Any two habits in a day"
-        case .readiness: "A check-in. Sleep or heart data fills half"
+            "A session of \(PillarGoalThresholds.minimumStrengthWorkingSets) sets or more, a day after one, "
+                + "or \(thresholds.weeklyWorkoutTarget) sessions this week"
+        case .mind: "You check in. How you feel never lowers it"
+        case .sleep:
+            "\(thresholds.sleepHoursGoal.formatted()) h, and bed within an hour of your usual"
         }
     }
 
@@ -41,11 +41,11 @@ extension StrandSource {
 
     private var sourceName: String {
         switch pillar {
-        case .physique:
+        case .food:
             input.healthSnapshots.last { $0.nutrition != nil }?.nutrition?.source.plainName ?? "None yet"
-        case .longevity, .readiness: "Apple Health"
+        case .movement, .sleep: "Apple Health"
         case .strength: "Sets you logged"
-        case .consistency: "Everything you log"
+        case .mind: "Your check-ins"
         }
     }
 }

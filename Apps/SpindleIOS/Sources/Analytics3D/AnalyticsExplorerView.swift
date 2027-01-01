@@ -66,9 +66,9 @@ struct AnalyticsExplorerView: View {
     var lensAccent: Color {
         switch selectedLens {
         case .training: SpindlePalette.strength
-        case .recovery: SpindlePalette.readiness
-        case .nutrition: SpindlePalette.longevity
-        case .body: SpindlePalette.physique
+        case .recovery: SpindlePalette.sleep
+        case .nutrition: SpindlePalette.food
+        case .body: SpindlePalette.food
         }
     }
 

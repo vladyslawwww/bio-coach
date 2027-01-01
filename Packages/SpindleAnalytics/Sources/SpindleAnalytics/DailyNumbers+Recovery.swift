@@ -26,7 +26,9 @@ extension DailyNumbers {
             id: "steps",
             title: "Steps",
             value: steps.map { $0.formatted() } ?? "No data",
-            context: avg.map { "Usually \(Int($0.rounded()).formatted())" } ?? "Goal 8,000 or more",
+            context: avg
+                .map { "Usually \(Int($0.rounded()).formatted())" } ??
+                "Goal \(PillarGoalThresholds.standard.dailyStepGoal.formatted()) or more",
             change: delta.map(formatPercent)
         )
     }
@@ -38,7 +40,8 @@ extension DailyNumbers {
         let hours = today?.sleep?.durationHours
         let avg = average(week.compactMap { $0.sleep?.durationHours })
         let delta = hours.flatMap { current in avg.map { current - $0 } }
-        let sub = avg.map { String(format: "Usually %.1f h", $0) } ?? "Goal 7.5 h or more"
+        let goal = PillarGoalThresholds.standard.sleepHoursGoal.formatted()
+        let sub = avg.map { String(format: "Usually %.1f h", $0) } ?? "Goal \(goal) h or more"
         return DailyNumber(
             id: "sleep",
             title: "Sleep",

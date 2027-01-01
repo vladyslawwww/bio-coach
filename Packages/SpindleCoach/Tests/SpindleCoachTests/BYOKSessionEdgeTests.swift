@@ -83,6 +83,28 @@ struct BYOKSessionEdgeTests {
         #expect(lastContent[1].objectValue?["text"]?.stringValue?.contains("Message timestamp:") == true)
     }
 
+    @Test("An earlier question is sent back once, whether or not the reply already holds it", arguments: [
+        ("Here is the plan.", "Here is the plan.\\n\\nWhich day?"), ("Which day?", "Which day?"),
+    ])
+    func earlierQuestionIsSentOnce(reply: String, sent: String) async throws {
+        let transport = EdgeBufferedTransport(responses: [#"{"content":[{"type":"text","text":"Fine."}]}"#])
+        let question = CoachQuestion(prompt: "Which day?", options: ["Monday", "Friday"])
+        let input = BYOKHarnessTurnInput(
+            config: BYOKHarnessConfig(platform: .anthropic, apiKey: "sk-ant-test"),
+            history: [
+                CoachChatMessage(role: .user, text: "Plan it", createdAt: now),
+                CoachChatMessage(role: .assistant, text: reply, createdAt: now, question: question),
+            ],
+            memories: [],
+            userPrompt: "Friday",
+            now: now
+        )
+        _ = try await BYOKHarnessAgent(transport: transport).runTurn(input, executor: EdgeToolExecutor())
+        let body = try #require(await transport.sentBodies.first)
+        let text = try #require(String(data: body, encoding: .utf8))
+        #expect(text.contains("\"\(sent)\""))
+    }
+
     @Test("Gemini text-only MAX_TOKENS stream completes and coalesces adjacent text parts")
     func geminiMaxTokensTextCompletesAndCoalescesParts() async throws {
         let chunks = [

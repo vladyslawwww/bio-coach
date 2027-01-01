@@ -81,14 +81,18 @@ private struct GoalsView: View {
     @Environment(\.widgetFamily) private var family
     let day: TodayGlance?
 
+    private var inUse: Int {
+        max(1, day?.goalsInUse ?? 5)
+    }
+
     var body: some View {
         switch family {
         case .accessoryCircular: GoalsGauge(day: day)
         case .accessoryCorner:
-            Text("\(day?.goalsMet ?? 0)/5")
+            Text("\(day?.goalsMet ?? 0)/\(inUse)")
                 .font(.title3.weight(.semibold))
                 .widgetLabel {
-                    Gauge(value: Double(day?.goalsMet ?? 0), in: 0 ... 5) { Text("Goals") }
+                    Gauge(value: Double(day?.goalsMet ?? 0), in: 0 ... Double(inUse)) { Text("Goals") }
                 }
                 .accessibilityLabel(day?.goalText ?? "Open Spindle")
         default:

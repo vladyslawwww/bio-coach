@@ -6,18 +6,11 @@ struct NutritionColumns {
     private let index: Int
     private let count: Int
 
-    private static let amount = #"(?<![\d.,])\d+(?:[.,]\d+)? ?(?:g|ml|г|мл)(?!\p{L})"#
-    private static let servingWord = #"(?:porcj|serving|portion|порці)\p{L}*"#
-
-    /// Whether the numbers under this row are for a serving only.
-    static func isServingHeading(_ row: NutritionRow) -> Bool {
-        LabelText.contains(servingWord, in: row.heading)
-    }
+    static let amount = #"(?<![\d.,])\d+(?:[.,]\d+)? ?(?:g|ml|г|мл)(?!\p{L})"#
+    static let servingWord = #"(?:porcj|serving|portion|порці)\p{L}*"#
 
     init?(_ row: NutritionRow) {
-        // "Net weight 100 g" says nothing about the table.
-        let pack = #"(?<!\p{L})(?:net|netto|masa|weight|gewicht|fullmenge|нетто|маса|вага)(?!\p{L})"#
-        guard !LabelText.contains(pack, in: row.heading) else { return nil }
+        guard !NutritionHeading(row).isPackWeight else { return nil }
         // "30 g serving", or "serving (30 g)".
         let before = #"(?!100 ?\p{L})\#(Self.amount) \#(Self.servingWord)"#
         let after = #"\#(Self.servingWord)(?: ?\(?\#(Self.amount))?"#

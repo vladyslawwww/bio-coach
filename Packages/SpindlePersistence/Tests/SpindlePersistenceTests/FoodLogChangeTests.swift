@@ -24,8 +24,9 @@ struct FoodLogChangeTests {
         )
     }
 
-    private func food(_ name: String, barcodes: Set<String> = []) throws -> Food {
+    private func food(_ name: String, id: UUID = UUID(), barcodes: Set<String> = []) throws -> Food {
         try Food(
+            id: id,
             name: name,
             barcodes: barcodes,
             facts: FoodFacts(energyKcal: 100, proteinGrams: 1, carbsGrams: 2, fatGrams: 3),
@@ -65,6 +66,18 @@ struct FoodLogChangeTests {
         #expect(try await state().entries.isEmpty)
         #expect(try await repository.undo(deletion))
         #expect(try await state() == before)
+    }
+
+    /// Repeated because the order in which foods are restored is random.
+    @Test("Undo gives a moved barcode back to the food that had it", arguments: 1 ... 20)
+    func movedBarcode(run: Int) async throws {
+        try await repository.save(food("Skyr", barcodes: ["222"]))
+        let other = try food("Other")
+        try await repository.save(other)
+        let before = try await state()
+        let change = try await repository.save(food("Other", id: other.id, barcodes: ["222"]))
+        #expect(try await repository.undo(change))
+        #expect(try await state() == before, "Run \(run)")
     }
 
     @Test("Undo refuses after a later edit and changes nothing")

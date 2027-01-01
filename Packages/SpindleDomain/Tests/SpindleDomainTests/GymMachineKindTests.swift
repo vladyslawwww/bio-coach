@@ -9,6 +9,7 @@ struct GymMachineKindTests {
         (["Wyciąg górny"], "Lat Pulldown"),
         (["Uginanie nóg leżąc"], "Lying Leg Curl"),
         (["Жим ногами"], "Leg Press"),
+        (["LEG PRESS", "Жим ногами"], "Leg Press"),
         (["LYING LEG CURL"], "Lying Leg Curl"),
         (["Leg Extensoin"], "Leg Extension"),
         (["Smith Machine"], "Smith Machine"),
@@ -33,6 +34,7 @@ struct GymMachineKindTests {
         (["45° LEG PRESS"], "Leg Press"),
         (["LEG PRESS", "45 degree"], "Leg Press"),
         (["LEG PRESS", "PL-204"], "Leg Press"),
+        (["PLX-204", "LEG PRESS"], "Leg Press"),
         (["ISO-LATERAL LOW ROW"], "Iso-Lateral Low Row"),
         (["Hammer Strength", "Iso-Lateral", "Low Row"], "Iso-Lateral Low Row"),
         (["Wyciskanie", "na klatkę"], "Chest Press"),
@@ -47,6 +49,7 @@ struct GymMachineKindTests {
         ["Please wipe the bench after use"], ["Max 120 kg"], [], ["Press"],
         ["Warning: Do not press on the leg pad."], ["Return the plates to the leg press"],
         ["Chest Press", "Shoulder Press"],
+        ["Leg Press", "Quadriceps", "Leg Extension"],
         // The title is not a machine we know. What follows it is not the title.
         ["TORSO ROTATION", "Abdominals"], ["POWER RACK", "Overhead Press"], ["Pectorals", "Triceps"],
         // One letter from both opposites.

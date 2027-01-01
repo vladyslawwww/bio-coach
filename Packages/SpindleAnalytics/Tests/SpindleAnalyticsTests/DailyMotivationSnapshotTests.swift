@@ -68,6 +68,7 @@ struct DailyMotivationSnapshotTests {
             goals: ProgressGoals()
         )
         #expect(snapshot.metric(id: "sleep")?.band == band)
+        #expect(snapshot.metric(id: "sleep")?.isPositiveTrend == true)
     }
 
     @Test("Handles empty snapshots safely without division by zero")

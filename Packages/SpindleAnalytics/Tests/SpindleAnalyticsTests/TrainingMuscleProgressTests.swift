@@ -48,6 +48,7 @@ struct TrainingMuscleProgressTests {
         #expect(history.first?.date == reference)
         #expect(history.flatMap(\.sets).map(\.loadKg) == [60, 65])
         #expect(report.rowLabels == ["Bench Press"])
+        #expect(report.zAxisLabel == "Exercise")
         let bar = try #require(report.bars.first)
         #expect(bar.detail.contains("avg RIR 2.0"))
         #expect(bar.intensity == 0.6)

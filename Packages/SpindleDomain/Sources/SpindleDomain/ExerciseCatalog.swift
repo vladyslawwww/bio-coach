@@ -41,27 +41,29 @@ public enum ExerciseCatalog {
         }
     }
 
-    /// Searches the catalog by text query across name, primary muscle, and equipment.
+    /// Searches by name, then by muscle and equipment. Names include Polish, Ukrainian, gym shorthand and
+    /// small
+    /// typos. The closest name comes first.
     public static func search(
         query: String,
         muscle: MuscleGroup? = nil,
         equipment: EquipmentKind? = nil
     ) -> [ExerciseDefinition] {
-        let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return all.filter { item in
-            let matchesMuscle = muscle == nil || item.primaryMuscle == muscle
-            let matchesEquip = equipment == nil || item.equipment == equipment
-            guard matchesMuscle, matchesEquip else {
-                return false
-            }
-            guard !normalized.isEmpty else {
-                return true
-            }
-            return item.name.lowercased().contains(normalized)
-                || item.primaryMuscle.displayName.lowercased().contains(normalized)
-                || item.equipment.displayName.lowercased().contains(normalized)
+        let allowed = all.filter {
+            (muscle == nil || $0.primaryMuscle == muscle) && (equipment == nil || $0.equipment == equipment)
         }
-        .sorted(by: preferredOrder)
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !typed.isEmpty else { return allowed.sorted(by: preferredOrder) }
+        let words = ExerciseNames.words(typed)
+        let named = allowed.compactMap { item in ExerciseNames.fit(words, to: item).map { (item, $0) } }
+            .sorted { $0.1 == $1.1 ? preferredOrder($0.0, $1.0) : $0.1 < $1.1 }
+            .map(\.0)
+        let related = allowed.filter { item in
+            !named.contains { $0.id == item.id } && [
+                item.name, item.primaryMuscle.displayName, item.equipment.displayName,
+            ].contains { $0.lowercased().contains(typed) }
+        }
+        return named + related.sorted(by: preferredOrder)
     }
 
     /// Recommends safer, high-SFR same-muscle replacements when joint pain or equipment limits occur.

@@ -10,14 +10,14 @@ struct FoodSheet: View {
 
     @State var path: [FoodRoute] = []
     @State var finder: FoodFinder
-    @State var day: Date
+    /// Nil for today, so that food logged past midnight goes to the new day.
+    @State var pastDay: Date?
     @State var notice: FoodNotice?
 
     init(health: HealthStore, ask: @escaping (String) -> Void) {
         self.health = health
         self.ask = ask
         _finder = State(initialValue: FoodFinder(client: health.productLookup))
-        _day = State(initialValue: health.currentDayStart)
     }
 
     var body: some View {
@@ -49,12 +49,6 @@ struct FoodSheet: View {
         }
         .task { await finder.loadReference() }
         .onChange(of: path) { finder.stopLookingUp() }
-        .onChange(of: health.currentDayStart) { old, new in
-            // Past midnight, food goes to the new day.
-            if day == old {
-                day = new
-            }
-        }
     }
 
     /// Without storage nothing could be saved, so nothing is offered.
@@ -80,7 +74,7 @@ struct FoodSheet: View {
                 entries: entries,
                 target: health.todayNutritionTarget ?? health.baseNutritionTarget,
                 otherKcal: fitatuKcal,
-                day: $day,
+                day: Binding { day } set: { pastDay = $0 == health.currentDayStart ? nil : $0 },
                 today: health.currentDayStart,
                 calendar: health.calendar
             ) { path.append(.nutrients) }
@@ -96,6 +90,10 @@ struct FoodSheet: View {
         if !finder.isSearching {
             entriesSection
         }
+    }
+
+    private var day: Date {
+        pastDay ?? health.currentDayStart
     }
 
     private var entries: [FoodEntry] {

@@ -65,6 +65,45 @@ struct FoodEditorDraftTests {
         #expect(saved.estimateMargin == nil)
     }
 
+    @Test("Correcting one number keeps the others exact") func exact() throws {
+        let facts = try FoodFacts(
+            energyKcal: 123.456,
+            proteinGrams: 6.789,
+            carbsGrams: 10.004,
+            fatGrams: 5.001,
+            nutrients: [.salt: 0.004]
+        )
+        let food = try Food(
+            name: "Curry",
+            facts: facts,
+            portions: [FoodPortion(name: "Pack", amount: 500.125)],
+            origin: .manual
+        )
+        let start = FoodEditorStart(food: food)
+        var draft = FoodEditorDraft(start)
+        draft.nutrients[.sugars] = "3"
+        let saved = try draft.food(from: start)
+        #expect(saved.facts.energyKcal == 123.456)
+        #expect(saved.facts.proteinGrams == 6.789)
+        #expect(saved.facts.carbsGrams == 10.004)
+        #expect(saved.facts.fatGrams == 5.001)
+        #expect(saved.facts.nutrients == [.salt: 0.004, .sugars: 3])
+        #expect(saved.portions.map(\.amount) == [500.125])
+    }
+
+    @Test("A pack in grams is not a pack in millilitres, also when a photo says so") func packUnit() throws {
+        let start = try FoodEditorStart(food: Self.estimate())
+        var draft = FoodEditorDraft(start)
+        draft.unit = .grams
+        #expect(draft.pack == "400", "The same unit changes nothing")
+        _ = draft.fill(
+            from: Self.label(["100 ml", "Energia 45 kcal", "Tłuszcz 1 g", "Węglowodany 5 g", "Białko 3 g"]),
+            unlessChangedSince: draft
+        )
+        #expect(draft.unit == .milliliters)
+        #expect(try draft.food(from: start).portions.isEmpty)
+    }
+
     @Test("Another unit drops numbers that were stated for the old one")
     func anotherUnit() throws {
         let start = try FoodEditorStart(food: Self.estimate())

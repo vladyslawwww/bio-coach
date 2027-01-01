@@ -21,21 +21,18 @@ public struct NutritionLabel: Equatable, Sendable {
     public init?(_ scan: LabelScan) {
         let rows = scan.rows.filter { $0.confidence >= 0.3 }.map { NutritionRow(LabelText.folded($0.text)) }
         guard
-            let start = rows.firstIndex(where: \.statesEnergy),
-            let columns = NutritionColumns.nearest(in: rows, to: start)
+            let energy = rows.firstIndex(where: \.statesEnergy),
+            let table = NutritionTable(in: rows, around: energy)
         else { return nil }
         var found: [Field: Set<Double>] = [:]
-        for index in rows.indices.dropFirst(start) {
-            let next = index + 1 < rows.count ? rows[index + 1].beforeFirstMention : ""
-            for (field, text) in rows[index].statements(continuedBy: next) {
-                if let value = columns.value(of: field, in: text) {
-                    found[field, default: []].insert(value)
-                }
+        for (field, text) in table.statements {
+            if let value = table.columns.value(of: field, in: text) {
+                found[field, default: []].insert(value)
             }
         }
         // A label in several languages repeats its numbers. Numbers that differ cannot both be right.
         let agreed = found.compactMapValues { $0.count == 1 ? $0.first : nil }
-        basis = columns.basis
+        basis = table.columns.basis
         values = Self.plausible(agreed)
         if values.isEmpty {
             return nil

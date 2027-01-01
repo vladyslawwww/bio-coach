@@ -3,7 +3,8 @@ public import Foundation
 /// A food eaten before, with the amount it was last logged in.
 public struct RecentFood: Identifiable, Equatable, Sendable {
     public let food: Food
-    public let lastAmount: Double
+    /// Nil when the food is measured in another unit now: 150 g is not 150 servings.
+    public let lastAmount: Double?
 
     public var id: UUID {
         food.id
@@ -15,7 +16,7 @@ public struct RecentFood: Identifiable, Equatable, Sendable {
         var seen: Set<UUID> = []
         return entries.sorted { $0.loggedAt > $1.loggedAt }.compactMap { entry in
             guard let food = saved[entry.foodID], seen.insert(entry.foodID).inserted else { return nil }
-            return Self(food: food, lastAmount: entry.amount)
+            return Self(food: food, lastAmount: entry.unit == food.unit ? entry.amount : nil)
         }
     }
 }

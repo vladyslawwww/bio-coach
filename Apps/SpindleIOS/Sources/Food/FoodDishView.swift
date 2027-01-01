@@ -22,6 +22,7 @@ struct FoodDishView: View {
                 }
             }
         }
+        .disabled(isSaving)
         .navigationTitle("Cook a dish")
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
@@ -94,11 +95,15 @@ struct FoodDishView: View {
         guard let dish = draft.dish, !isSaving else { return }
         isSaving = true
         problem = nil
+        let cooked = ingredients
         Task {
             do {
                 try await health.save(dish)
-                health.dishIngredients = []
-                path = [.amount(dish, .log)]
+                health.dishIngredients.removeAll(where: cooked.contains)
+                // Not when the back button was faster.
+                if path.last == .dish {
+                    path = [.amount(dish, .log)]
+                }
             } catch {
                 problem = "Could not save it. Nothing changed."
                 isSaving = false

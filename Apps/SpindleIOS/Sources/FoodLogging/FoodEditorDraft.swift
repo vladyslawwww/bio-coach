@@ -17,7 +17,15 @@ struct FoodEditorDraft: Equatable {
     private static let packName = "Pack"
 
     var name = ""
-    var unit = FoodUnit.grams
+    /// A pack of 500 g is not 500 ml.
+    var unit = FoodUnit.grams {
+        didSet {
+            if unit != oldValue {
+                pack = ""
+            }
+        }
+    }
+
     var energy = ""
     var protein = ""
     var carbs = ""
@@ -78,15 +86,22 @@ struct FoodEditorDraft: Equatable {
             let carbs = carbs.foodNumber, let fat = fat.foodNumber
         else { throw DomainValidationError.invalidFoodFacts }
         let old = start.food
+        let before = Self(start)
         // Renaming a food must not turn an estimate into a fact, or round its numbers.
-        let kept = nutrition == Self(start).nutrition ? old : nil
+        let kept = nutrition == before.nutrition ? old : nil
         guard doubt(from: start) == nil else { throw DomainValidationError.invalidFoodFacts }
         var facts = old?.unit == unit ? old?.facts.nutrients ?? [:] : [:]
         for nutrient in Self.optionalNutrients {
-            facts[nutrient] = nutrients[nutrient]?.foodNumber
+            facts[nutrient] = Self.number(
+                nutrients[nutrient],
+                unlessStill: before.nutrients[nutrient],
+                exactly: old?.facts.nutrients[nutrient]
+            )
         }
         let others = old?.unit == unit ? old?.portions.filter { $0.name != Self.packName } ?? [] : []
-        let packs = try pack.foodNumber.map { try [FoodPortion(name: Self.packName, amount: $0)] } ?? []
+        let oldPack = old?.portions.first { $0.name == Self.packName }?.amount
+        let packAmount = Self.number(pack, unlessStill: before.pack, exactly: oldPack)
+        let packs = try packAmount.map { try [FoodPortion(name: Self.packName, amount: $0)] } ?? []
         return try Food(
             id: old?.id ?? UUID(),
             name: name,
@@ -94,12 +109,25 @@ struct FoodEditorDraft: Equatable {
             barcodes: old?.barcodes ?? Set([start.barcode].compactMap(\.self)),
             unit: unit,
             facts: kept?.facts ?? FoodFacts(
-                energyKcal: energy, proteinGrams: protein, carbsGrams: carbs, fatGrams: fat, nutrients: facts
+                energyKcal: self.energy == before.energy ? old?.facts.energyKcal ?? energy : energy,
+                proteinGrams: self.protein == before.protein ? old?.facts.proteinGrams ?? protein : protein,
+                carbsGrams: self.carbs == before.carbs ? old?.facts.carbsGrams ?? carbs : carbs,
+                fatGrams: self.fat == before.fat ? old?.facts.fatGrams ?? fat : fat,
+                nutrients: facts
             ),
             portions: unit == .servings ? [] : packs + others,
             origin: kept?.origin ?? (wasScanned ? .label : .manual),
             estimateMargin: kept?.estimateMargin
         )
+    }
+
+    /// A field shows two decimals. One that was not touched keeps the whole number behind it.
+    private static func number(
+        _ text: String?,
+        unlessStill shown: String?,
+        exactly exact: Double?
+    ) -> Double? {
+        text == shown ? exact ?? text?.foodNumber : text?.foodNumber
     }
 
     /// Fills in what the photo showed and says what to do next. What it did not show is emptied, because an

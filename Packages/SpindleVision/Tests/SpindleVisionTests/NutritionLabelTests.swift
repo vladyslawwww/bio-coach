@@ -56,13 +56,12 @@ struct NutritionLabelTests {
         ["Masa netto 500 g", "w 100 g:", "Energia 358 kcal"],
         ["Nutrition", "Typical values 100 g", "Energy 358 kcal"],
         ["Wartość odżywcza w przeliczeniu na 100 g", "Energia 358 kcal"],
-        ["Energia 358 kcal", "Wartości podano w 100 g produktu"],
         ["w 100 g", "%RWS", "Energia 358 kcal"],
         ["Typical values 100g contains", "Energy 1500kJ/358kcal"],
         ["100 g produktu zawiera", "Energia 358 kcal"],
         ["Przechowywać w suchym miejscu", "100 g", "Energia 358 kcal"],
-        ["Składniki: mąka, mleko w proszku", "Energia 358 kcal", "Wartości podano w 100 g produktu"],
-        ["Харчова цінність в 100 г продукту: білки 12 г, жири 1,2 г, енергетична цінність 358 ккал"],
+        ["Поживна та енергетична цінність на 100 г:", "Енергія 358 ккал"],
+        ["Wartość energetyczna i odżywcza w 100 g", "Energia 1500 kJ / 358 kcal"],
         ["100 g enthalten durchschnittlich", "Energie 358 kcal"],
         ["100 г продукту містить", "Енергетична цінність 358 ккал"],
         ["Opakowanie zawiera 10 porcji po 30 g", "Wartość odżywcza w 100 g", "Energia 358 kcal"],
@@ -71,12 +70,40 @@ struct NutritionLabelTests {
         #expect(try #require(read(rows)).values == [.energyKcal: 358])
     }
 
-    @Test("Reads running text that states energy last") func energyLast() throws {
-        let label = try #require(read([
+    @Test("Reads running text that states energy last", arguments: [
+        [
             "Харчова цінність в 100 г продукту:",
-            "білки 12 г, жири 1,2 г, вуглеводи 71 г, енергетична цінність 358 ккал",
+            "білки – 12 г, жири – 1,2 г, вуглеводи – 71 г, енергетична цінність 358 ккал",
+        ],
+        [
+            "Склад: молоко, білки молока. Поживна та енергетична цінність 100 г: білки 12 г,",
+            "жири 1,2 г, вуглеводи 71 г. Енергетична цінність 358 ккал",
+        ],
+    ])
+    func energyLast(rows: [String]) throws {
+        let label = try #require(read(rows))
+        #expect(label.values == [.energyKcal: 358, .protein: 12, .fat: 1.2, .carbs: 71])
+    }
+
+    @Test("Stops where the numbers are for something else", arguments: [
+        ["Per serving (25 g)", "Fibre 2 g"],
+        ["Porcja 25 g", "Błonnik 2 g"],
+        ["(25 g)", "Błonnik 2 g"],
+        ["w 100 ml", "Błonnik 2 g"],
+        ["Each 1 / 2 pack", "Fibre 2 g"],
+        ["Sól 1 g. Na porcję: błonnik 2 g"],
+    ])
+    func stopsAtTheNextTable(rows: [String]) throws {
+        let label = try #require(read(["w 100 g", "Energia 358 kcal", "Białko", "12 g"] + rows))
+        #expect(label.values == [.energyKcal: 358, .protein: 12])
+    }
+
+    @Test("Goes on past a repeated heading and what is part of a nutrient") func goesOn() throws {
+        let label = try #require(read([
+            "w 100 g", "Energia 4 kJ / 1 kcal", "Węglowodany 5 g", "w tym cukry 3 g", "per 100 g",
+            "Fibre 4 g",
         ]))
-        #expect(label.values[.energyKcal] == 358)
+        #expect(label.values == [.energyKcal: 1, .carbs: 5, .sugars: 3, .fiber: 4])
     }
 
     @Test("Takes the column for 100 g, wherever it stands", arguments: [
@@ -147,6 +174,13 @@ struct NutritionLabelTests {
         ["Energy", "1800kJ", "430kcal", "Fat 20g", "per 100g: 1030kJ/245kcal"],
         ["Mleczna czekolada 100 g", "Wartość odżywcza w batonie", "Energia 200 kcal", "w 100 g"],
         ["Nutrition per bar (40 g)", "100 g Energy 200 kcal", "Fat 10 g"],
+        ["Energia 358 kcal", "Wartości podano w 100 g produktu"],
+        ["Значення в батончику", "Енергія 200 ккал", "Жири 10 г", "Поживна цінність на 100 г"],
+        ["Each 1 / 2 pack", "Energy 430 kcal", "Fat 20 g", "Typical values per 100 g"],
+        ["100 g", "Each 1 / 2 pack", "Energy 430 kcal", "Fat 20 g"],
+        ["Energy per half pack 430 kcal", "Fat 20 g", "Typical values per 100 g"],
+        ["per 100 g", "Energy per half pack 430 kcal", "Fat 20 g"],
+        ["2 biscuits", "Energy 140 kcal", "Fat 6 g", "Typical values per 100 g:", "kJ 2000", "kcal 480"],
         [],
     ])
     func refusesOtherText(rows: [String]) {
@@ -166,6 +200,7 @@ struct NutritionLabelTests {
         ["Sól", "Białko 12 g 3 g"],
         ["Tłuszcz śladowe ilości"],
         ["Białko 12 5 g"],
+        ["Fat <0.1 g", "Salt < 0,01 g", "Białko mniej niż 0,5 g", "Węglowodany -5 g"],
         ["w tym kwasy jednonienasycone 0,5 g", "Witamina C 0,012 g"],
     ])
     func leavesUnclearNumbersOut(rows: [String]) throws {
@@ -179,6 +214,8 @@ struct NutritionLabelTests {
         (["Portion 30 g 100 g", "Energie 107 kcal 358 kcal", "Fett (g) 4–8"], [.energyKcal: 358]),
         (["100 g", "Energia kJ 250 kcal 60"], [.energyKcal: 60]),
         (["100 g", "Energia (kJ) 1498"], [.energyKcal: 358]),
+        (["100 g", "Energy (kJ/kcal) 8/1.9", "Fat 0 g <1%"], [.energyKcal: 1.9, .fat: 0]),
+        (["100 g", "Energy −57 kcal", "Białko - 12 g"], [.protein: 12]),
         (["100 g", "Energie 350-380 kcal", "Eiweiß 12 g", "Fett 4 – 8 g"], [.protein: 12]),
     ] as [([String], [NutritionLabel.Field: Double])])
     func wholeNumbers(rows: [String], expected: [NutritionLabel.Field: Double]) throws {

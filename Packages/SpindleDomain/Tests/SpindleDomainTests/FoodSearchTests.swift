@@ -78,4 +78,8 @@ func recentFoods() throws {
     #expect(recent.map(\.food.name) == ["Bread", "Milk"])
     #expect(recent.map(\.lastAmount) == [80, 200])
     #expect(recent[0].id == foods[0].id)
+    let perServing = try Food(
+        id: foods[0].id, name: "Bread", unit: .servings, facts: facts, origin: .manual
+    )
+    #expect(RecentFood.list(from: entries, foods: [perServing]).map(\.lastAmount) == [nil])
 }

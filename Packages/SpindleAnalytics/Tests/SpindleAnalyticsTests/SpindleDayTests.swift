@@ -127,6 +127,14 @@ struct SpindleDayTests {
         #expect(day.listTitle(open: 0) == "Today's list")
     }
 
+    @Test func aGoalThatWasNeverUsedDoesNotHoldUpTheDay() {
+        let day = build(input([snapshot(0, steps: 9000, mood: true)]))
+        #expect(known(day).map(\.pillar) == [.movement, .mind])
+        #expect(day.isCovered)
+        #expect(day.headline == "Today is covered.")
+        #expect(!build(input([])).isCovered)
+    }
+
     @Test func aShortNightIsMeasuredAgainstYourOwnUsual() {
         let usual = (-6 ... -1).map { snapshot($0, sleep: 7.5) }
         let short = build(input(usual + [snapshot(0, sleep: 6.5)]))

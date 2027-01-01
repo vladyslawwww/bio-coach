@@ -106,7 +106,7 @@ struct PillarRulesTests {
     @Test("Something logged in the last four weeks still counts today, and not a day longer")
     func trackedWindow() throws {
         let recent = try today(.food, [snapshot(-27, food: (100, 2000))])
-        #expect(recent.parts.map(\.reading) == ["No food yet", "No food yet"])
+        #expect(recent.parts.map(\.reading) == ["No food logged", "No food logged"])
         #expect(recent.progress == 0)
         #expect(try today(.food, [snapshot(-28, food: (100, 2000))]).parts.isEmpty)
     }
@@ -133,7 +133,7 @@ struct PillarRulesTests {
     func strength() throws {
         let oneSet = try today(.strength, workouts: [workout(0, sets: 1)])
         #expect(oneSet.status == .open)
-        #expect(oneSet.actualSummary == "1 of 3 sets")
+        #expect(oneSet.actualSummary == "1 of 3 sets, 0 of 4 this week")
 
         let session = try today(.strength, workouts: [workout(0)])
         #expect(session.status == .met)
@@ -144,6 +144,9 @@ struct PillarRulesTests {
         #expect(week.status == .open)
         #expect(week.progress == 0.25)
         #expect(week.actualSummary == "1 of 4 this week")
+
+        let started = try today(.strength, workouts: [workout(-2), workout(-3), workout(0, sets: 1)])
+        #expect(started.progress == 0.5)
     }
 
     @Test("A bad day fills Mind as much as a good one, and sleep data never does")
@@ -152,7 +155,7 @@ struct PillarRulesTests {
         #expect(try today(.mind, [snapshot(0, mood: low)]).status == .met)
         let night = SleepRecord(durationHours: 8, bedtimeHour24: 23)
         #expect(try today(.mind, [snapshot(0, sleep: night)]).parts.isEmpty)
-        #expect(try today(.mind, [snapshot(-3, mood: low)]).actualSummary == "No check-in yet")
+        #expect(try today(.mind, [snapshot(-3, mood: low)]).actualSummary == "No check-in")
     }
 
     @Test("Bedtime is compared with the user's own usual, across midnight", arguments: [
@@ -170,6 +173,9 @@ struct PillarRulesTests {
         #expect(known.parts.last?.reading == reading)
         #expect(known.parts.last?.progress == progress)
         #expect(known.progress == (1 + progress) / 2)
+        let noon = (1 ... 5).map { snapshot(-$0, sleep: SleepRecord(durationHours: 7, bedtimeHour24: 11.75)) }
+        let afterNoon = snapshot(0, sleep: SleepRecord(durationHours: 7, bedtimeHour24: 12.25))
+        #expect(try today(.sleep, noon + [afterNoon]).parts.last?.progress == 1)
         #expect(try today(.sleep, nights(4) + [tonight]).parts.map(\.title) == ["Hours"])
     }
 
@@ -185,5 +191,43 @@ struct PillarRulesTests {
         )
         let days = PillarCalendarEngine.range(from: day(-6), to: now, input: input)
         #expect(PillarCalendarEngine.averages(of: days) == [.movement: 0.75])
+    }
+
+    @Test("A poor day after a good one is protected, but still counts for what it was")
+    func averagesKeepPoorDays() throws {
+        let days = range([snapshot(-2, steps: 7000), snapshot(-1, steps: 700)])
+        let poor = try #require(days.first { $0.id == snapshot(-1).id })
+        #expect(poor.detail(for: .movement)?.status == .protected)
+        #expect(poor.shownProgress == [.movement: 1])
+        #expect(PillarCalendarEngine.averages(of: days) == [.movement: 0.55])
+    }
+
+    @Test("Paused days are left out of averages")
+    func averagesSkipPauses() throws {
+        let pause = try RoutinePause(firstDay: day(-1), lastDay: day(-1))
+        let days = range([snapshot(-2, steps: 7000), snapshot(-1, steps: 700)], pauses: [pause])
+        #expect(PillarCalendarEngine.averages(of: days) == [.movement: 1])
+    }
+
+    @Test("A past day without any food logged is unknown, and today is still open")
+    func unloggedFood() {
+        let days = range([snapshot(-3, food: (100, 2000)), snapshot(-2), snapshot(0)])
+        #expect(days.map { $0.detail(for: .food)?.parts.count } == [0, 0, 0, 2, 0, 0, 2])
+        #expect(PillarCalendarEngine.averages(of: days) == [.food: 0.5])
+    }
+
+    private func range(
+        _ snapshots: [DailyHealthSnapshot],
+        pauses: [RoutinePause] = []
+    ) -> [PillarCalendarDay] {
+        let input = HistoricalAnalytics3DEngine.Input(
+            workouts: [],
+            healthSnapshots: snapshots,
+            wellnessSnapshot: WellnessRoutineSnapshot(routinePauses: pauses),
+            measurements: MeasurementCheckInSnapshot(),
+            referenceDate: now,
+            calendar: calendar
+        )
+        return PillarCalendarEngine.range(from: day(-6), to: now, input: input)
     }
 }

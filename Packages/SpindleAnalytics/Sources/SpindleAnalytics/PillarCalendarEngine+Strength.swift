@@ -7,10 +7,11 @@ extension PillarCalendarEngine {
         day: Date, dayID: String, index: PillarCalendarDataIndex, thresholds: PillarGoalThresholds
     ) -> PillarDayDetail {
         let sets = index.workingSetsByDayID[dayID, default: 0]
-        let required = max(1, thresholds.minimumStrengthWorkingSets)
+        let required = PillarGoalThresholds.minimumStrengthWorkingSets
         let trained = index.weeklyTrainingDays(containing: day, minimumSets: required)
         let target = max(1, thresholds.weeklyWorkoutTarget)
         let week = "\(trained) of \(target) this week"
+        let ofWeek = Double(trained) / Double(target)
         func detail(_ status: PillarGoalStatus, _ reading: String, _ progress: Double) -> PillarDayDetail {
             PillarDayDetail(
                 pillar: .strength,
@@ -29,8 +30,10 @@ extension PillarCalendarEngine {
             return detail(.protected, "Rest day, \(week)", 1)
         }
         if sets > 0 {
-            return detail(.open, "\(sets) of \(required) sets", Double(sets) / Double(required))
+            // Starting a workout never takes away what the week already has.
+            let started = max(Double(sets) / Double(required), ofWeek)
+            return detail(.open, "\(sets) of \(required) sets, \(week)", started)
         }
-        return detail(.open, week, Double(trained) / Double(target))
+        return detail(.open, week, ofWeek)
     }
 }

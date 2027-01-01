@@ -28,9 +28,14 @@ public struct SpindleDay: Equatable, Sendable {
     public let detail: String
     public let nextItem: EvaluatedRoutineItem?
 
-    /// Every goal is met, so anything still open is an offer and not a duty.
+    /// Every goal in use is met, so anything still open is an offer and not a duty.
     public var isCovered: Bool {
-        bands.allSatisfy(\.isWound)
+        Self.isCovered(bands)
+    }
+
+    private static func isCovered(_ bands: [SpindleBand]) -> Bool {
+        let inUse = bands.filter { $0.progress != nil }
+        return !inUse.isEmpty && inUse.allSatisfy(\.isWound)
     }
 
     public func listTitle(open: Int) -> String {
@@ -83,7 +88,7 @@ public struct SpindleDay: Equatable, Sendable {
         guard bands.contains(where: { $0.progress != nil }) else {
             return ("Start with one thing.", "Whatever you log shows up here.")
         }
-        if bands.allSatisfy(\.isWound) {
+        if isCovered(bands) {
             let open = due.first.map { "\($0.item.title) is still there if you want it." }
             return ("Today is covered.", open ?? "Nothing else needs you today.")
         }
@@ -93,7 +98,8 @@ public struct SpindleDay: Equatable, Sendable {
         }
         guard let first = due.first else {
             let wound = bands.count { $0.isWound }
-            return ("Nothing left \(slot.moment).", "\(wound) of \(bands.count) goals met.")
+            let inUse = bands.count { $0.progress != nil }
+            return ("Nothing left \(slot.moment).", "\(wound) of \(inUse) goals met.")
         }
         let count = due.count == 1 ? "One thing" : "\(due.count) things"
         return ("\(count) left \(slot.moment).", "First up: \(first.item.title).")

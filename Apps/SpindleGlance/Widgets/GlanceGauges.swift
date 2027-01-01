@@ -6,11 +6,15 @@ import WidgetKit
 struct GoalsGauge: View {
     let day: TodayGlance?
 
+    private var inUse: Double {
+        Double(max(1, day?.goalsInUse ?? 5))
+    }
+
     var body: some View {
-        Gauge(value: Double(day?.goalsMet ?? 0), in: 0 ... 5) {
+        Gauge(value: Double(day?.goalsMet ?? 0), in: 0 ... inUse) {
             Text("Goals")
         } currentValueLabel: {
-            Text("\(day?.goalsMet ?? 0)/5")
+            Text("\(day?.goalsMet ?? 0)/\(Int(inUse))")
         }
         .gaugeStyle(.accessoryCircularCapacity)
         .accessibilityLabel(day?.goalText ?? "Open Spindle")

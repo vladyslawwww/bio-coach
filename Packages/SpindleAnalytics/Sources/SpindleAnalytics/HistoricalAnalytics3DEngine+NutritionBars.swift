@@ -56,7 +56,7 @@ extension HistoricalAnalytics3DEngine {
                 row: (2, "Calories"),
                 col: (colIdx, row.dayID),
                 value: ratio,
-                meta: ("\(kcal) / \(row.targetCaloriesKcal) kcal", "strength")
+                meta: ("\(kcal) / \(row.targetCaloriesKcal) kcal", "food")
             ))
         }
         return result

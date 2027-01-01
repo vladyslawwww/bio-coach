@@ -88,7 +88,7 @@ These are recordings of the real app in the iPhone Simulator with demo data. In 
 | **Mind** | One check-in. A bad day counts as much as a good one |
 | **Sleep** | Hours, and how close bedtime is to your usual |
 
-Each thing you track counts in one row only, and nothing missing is guessed.
+Nothing counts twice, and nothing missing is guessed.
 
 ## What it does
 

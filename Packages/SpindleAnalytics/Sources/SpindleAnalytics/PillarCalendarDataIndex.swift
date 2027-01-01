@@ -19,6 +19,7 @@ struct PillarCalendarDataIndex {
     let calorieDays: Set<Date>
     let waterDays: Set<Date>
     let checkInDays: Set<Date>
+    private let today: Date
     private let trainingSets: [Date: Int]
 
     var trainingDays: Set<Date> {
@@ -30,6 +31,7 @@ struct PillarCalendarDataIndex {
     init(input: HistoricalAnalytics3DEngine.Input) {
         let cal = input.calendar
         calendar = cal
+        today = cal.startOfDay(for: input.referenceDate)
         snapshotsByDayID = Dictionary(
             input.healthSnapshots.map { ($0.id, $0) },
             uniquingKeysWith: { _, latest in latest }
@@ -65,6 +67,13 @@ struct PillarCalendarDataIndex {
         routinePauses = input.wellnessSnapshot.routinePauses
     }
 
+    /// A past day without any food or water logged says nothing. Today is still open.
+    func isFoodUnknown(on day: Date, dayID: String) -> Bool {
+        let start = calendar.startOfDay(for: day)
+        return start < today && !waterDays.contains(start) && !proteinDays.contains(start)
+            && !calorieDays.contains(start)
+    }
+
     func hydrationRatio(for dayID: String) -> Double {
         Double(waterMlByDayID[dayID, default: 0]) / Double(waterGoalMl)
     }
@@ -77,10 +86,10 @@ struct PillarCalendarDataIndex {
 
     /// Whether the user has logged this at all in the four weeks up to `day`.
     func isTracked(_ logged: Set<Date>, on day: Date) -> Bool {
-        let today = calendar.startOfDay(for: day)
-        guard let first = calendar.date(byAdding: .day, value: 1 - SpindleDay.knownWindowDays, to: today)
+        let last = calendar.startOfDay(for: day)
+        guard let first = calendar.date(byAdding: .day, value: 1 - SpindleDay.knownWindowDays, to: last)
         else { return false }
-        return logged.contains { $0 >= first && $0 <= today }
+        return logged.contains { $0 >= first && $0 <= last }
     }
 
     /// How far this night began from the middle of the two weeks before it, once five of those are known.
@@ -99,7 +108,8 @@ struct PillarCalendarDataIndex {
         let middle = earlier.count / 2
         let usual = earlier.count.isMultiple(of: 2)
             ? (earlier[middle - 1] + earlier[middle]) / 2 : earlier[middle]
-        return abs(tonight - usual)
+        let apart = abs(tonight - usual)
+        return min(apart, 24 - apart)
     }
 
     func isPaused(on day: Date) -> Bool {

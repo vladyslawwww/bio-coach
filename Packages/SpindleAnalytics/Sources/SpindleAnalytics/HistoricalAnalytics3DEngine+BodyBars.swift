@@ -93,7 +93,7 @@ extension HistoricalAnalytics3DEngine {
                     intensity: 0.65,
                     headline: "Scale · \(label)",
                     detail: String(format: "%.1f kg", pt.scaleWeightKg),
-                    pillarTag: "strength"
+                    pillarTag: "food"
                 ),
                 SurfaceBarPoint(
                     id: "trend-\(pt.id)",

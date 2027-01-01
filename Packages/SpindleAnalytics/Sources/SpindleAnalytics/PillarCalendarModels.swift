@@ -103,6 +103,14 @@ public struct PillarCalendarDay: Equatable, Identifiable, Sendable {
         pillars.count { $0.status == .protected }
     }
 
+    /// How full each pillar looks on the day screen. One with nothing to go by is left out.
+    public var shownProgress: [PillarKind: Double] {
+        pillars.reduce(into: [:]) { result, detail in
+            guard !detail.parts.isEmpty else { return }
+            result[detail.pillar] = detail.status.isMetOrProtected ? 1 : detail.progress
+        }
+    }
+
     public func detail(for pillar: PillarKind) -> PillarDayDetail? {
         pillars.first { $0.pillar == pillar }
     }

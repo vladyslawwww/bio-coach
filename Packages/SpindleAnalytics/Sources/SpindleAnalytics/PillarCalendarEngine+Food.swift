@@ -6,6 +6,9 @@ extension PillarCalendarEngine {
     static func foodParts(
         day: Date, dayID: String, index: PillarCalendarDataIndex, thresholds: PillarGoalThresholds
     ) -> [PillarPart] {
+        if index.isFoodUnknown(on: day, dayID: dayID) {
+            return []
+        }
         let nutrition = index.snapshotsByDayID[dayID]?.nutrition
         var parts: [PillarPart] = []
         if index.isTracked(index.proteinDays, on: day) {
@@ -14,7 +17,7 @@ extension PillarCalendarEngine {
             parts.append(PillarPart(
                 title: "Protein",
                 reading: target > 0
-                    ? "\(safeRoundedInt(grams)) of \(safeRoundedInt(target)) g protein" : "No food yet",
+                    ? "\(safeRoundedInt(grams)) of \(safeRoundedInt(target)) g protein" : "No food logged",
                 progress: target > 0 ? grams / target / thresholds.proteinTargetRatio : 0
             ))
         }
@@ -24,7 +27,7 @@ extension PillarCalendarEngine {
             parts.append(PillarPart(
                 title: "Calories",
                 reading: target > 0
-                    ? "\(Int(eaten).formatted()) of \(Int(target).formatted()) kcal" : "No food yet",
+                    ? "\(Int(eaten).formatted()) of \(Int(target).formatted()) kcal" : "No food logged",
                 progress: calorieProgress(eaten: eaten, target: target)
             ))
         }

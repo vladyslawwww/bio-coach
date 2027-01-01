@@ -59,18 +59,31 @@ struct SpindleStrandView: View {
         VStack(alignment: .leading, spacing: SpindleSpacing.sm) {
             Text("What counts today").font(.headline).accessibilityAddTraits(.isHeader)
             ForEach(parts) { part in
-                HStack(alignment: .firstTextBaseline) {
-                    Label(part.title, systemImage: part.isMet ? "checkmark.circle.fill" : "circle")
-                        .accessibilityValue(part.isMet ? "Done" : "Not done yet")
-                    Spacer(minLength: SpindleSpacing.sm)
-                    Text(part.reading).foregroundStyle(SpindlePalette.inkMuted)
-                        .multilineTextAlignment(.trailing)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        partTitle(part)
+                        Spacer(minLength: SpindleSpacing.sm)
+                        partReading(part)
+                    }
+                    VStack(alignment: .leading, spacing: SpindleSpacing.xs) {
+                        partTitle(part)
+                        partReading(part)
+                    }
                 }
                 .font(.subheadline)
                 .accessibilityElement(children: .combine)
             }
             Text("Each part counts the same.").font(.footnote).foregroundStyle(SpindlePalette.inkMuted)
         }
+    }
+
+    private func partTitle(_ part: PillarPart) -> some View {
+        Label(part.title, systemImage: part.isMet ? "checkmark.circle.fill" : "circle")
+            .accessibilityValue(part.isMet ? "Done" : "Not done yet")
+    }
+
+    private func partReading(_ part: PillarPart) -> some View {
+        Text(part.reading).foregroundStyle(SpindlePalette.inkMuted)
     }
 
     private var further: some View {

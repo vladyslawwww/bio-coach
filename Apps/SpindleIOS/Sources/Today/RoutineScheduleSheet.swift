@@ -185,8 +185,7 @@ struct RoutineScheduleSheet: View {
                 sleepHoursGoal: Double(sleepHoursTenths) / 10.0,
                 proteinTargetRatio: cfg.pillarThresholds.proteinTargetRatio,
                 hydrationTargetRatio: cfg.pillarThresholds.hydrationTargetRatio,
-                weeklyWorkoutTarget: weeklyWorkoutTarget,
-                minimumStrengthWorkingSets: cfg.pillarThresholds.minimumStrengthWorkingSets
+                weeklyWorkoutTarget: weeklyWorkoutTarget
             )
             let updatedItems = try cfg.items.map { item -> RoutineItem in
                 let cadence = item.kind == .bodyMeasurements

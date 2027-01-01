@@ -56,7 +56,7 @@ extension PillarCalendarEngine {
             )]
         }
         guard index.isTracked(index.checkInDays, on: day) else { return [] }
-        return [PillarPart(title: "Check-in", reading: "No check-in yet", progress: 0)]
+        return [PillarPart(title: "Check-in", reading: "No check-in", progress: 0)]
     }
 
     private static func sleepParts(

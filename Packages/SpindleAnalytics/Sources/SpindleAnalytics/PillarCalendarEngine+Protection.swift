@@ -9,7 +9,7 @@ extension PillarCalendarEngine {
     ) -> PillarDayDetail {
         guard detail.status == .open else { return detail }
         if context.isPaused {
-            return protectedDetail(detail, actual: "Paused")
+            return protectedDetail(detail, actual: "Paused", parts: [])
         }
         if detail.pillar == .strength, priorStatus == .met {
             return protectedDetail(detail, actual: "Recovery day")
@@ -20,14 +20,19 @@ extension PillarCalendarEngine {
         return detail
     }
 
-    private static func protectedDetail(_ detail: PillarDayDetail, actual: String) -> PillarDayDetail {
+    /// Protection keeps a day from looking missed. It does not raise the progress, so averages stay true.
+    private static func protectedDetail(
+        _ detail: PillarDayDetail,
+        actual: String,
+        parts: [PillarPart]? = nil
+    ) -> PillarDayDetail {
         PillarDayDetail(
             pillar: detail.pillar,
             status: .protected,
             goalSummary: detail.goalSummary,
             actualSummary: actual,
-            progress: 1.0,
-            parts: detail.parts
+            progress: detail.progress,
+            parts: parts ?? detail.parts
         )
     }
 

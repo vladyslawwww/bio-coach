@@ -191,11 +191,10 @@ struct PillarCalendarEngineEdgeTests {
             referenceDate: day,
             calendar: cal
         )
-        let thresholds = try PillarGoalThresholds(minimumStrengthWorkingSets: 4)
-        let days = PillarCalendarEngine.range(from: day, to: day, input: input, thresholds: thresholds)
+        let days = PillarCalendarEngine.range(from: day, to: day, input: input)
         let detail = days[0].detail(for: .strength)
         #expect(detail?.status == .open)
-        #expect(detail?.progress == 0.25)
-        #expect(detail?.actualSummary == "1 of 4 sets")
+        #expect(detail?.progress == 1.0 / 3)
+        #expect(detail?.actualSummary == "1 of 3 sets, 0 of 4 this week")
     }
 }

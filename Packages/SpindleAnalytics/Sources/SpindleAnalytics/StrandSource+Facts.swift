@@ -10,7 +10,7 @@ extension StrandSource {
             "Protein, calories and water are near your targets. Only what you log counts"
         case .movement: "\(thresholds.dailyStepGoal.formatted()) steps"
         case .strength:
-            "A session of \(thresholds.minimumStrengthWorkingSets) sets or more, a day after one, "
+            "A session of \(PillarGoalThresholds.minimumStrengthWorkingSets) sets or more, a day after one, "
                 + "or \(thresholds.weeklyWorkoutTarget) sessions this week"
         case .mind: "You check in. How you feel never lowers it"
         case .sleep:

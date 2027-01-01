@@ -35,6 +35,7 @@ struct LabelScanButton: View {
                 Text(outcome).font(.footnote).foregroundStyle(SpindlePalette.ink)
             }
         }
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .task { await LabelReader().prepare() }
         .task(id: photo) { await readPhoto() }
         .task(id: picked) { await loadPicked() }

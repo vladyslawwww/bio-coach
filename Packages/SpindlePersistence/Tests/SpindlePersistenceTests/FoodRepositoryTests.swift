@@ -124,31 +124,21 @@ func failedSave() async throws {
     }
 }
 
-@Test("Logging and showing a day stay fast after 3,000 entries")
+@Test("Logging and showing a day read only that day, however long the history")
 func longHistory() async throws {
-    try await withStore { store in
-        let container = try SpindleDatabase.makeFileContainer(at: store)
-        let item = try food("Bread")
-        let context = ModelContext(container)
-        for index in 0 ..< 3000 {
-            let entry = try FoodEntry(
-                food: item,
-                amount: 10,
-                loggedAt: noon.addingTimeInterval(Double(index) * 3600)
-            )
-            try context.insert(FoodEntryEntity(
-                id: entry.id, loggedAt: entry.loggedAt, payload: JSONEncoder().encode(entry)
-            ))
-        }
-        try context.save()
-        let repository = FoodRepository(modelContainer: container)
-        let elapsed = try await ContinuousClock().measure {
-            try await repository.save(FoodEntry(food: item, amount: 10, loggedAt: noon))
-            let day = DateInterval(start: noon, duration: 86400)
-            #expect(try await repository.entries(in: day).count == 25)
-        }
-        #expect(elapsed < .milliseconds(100))
+    let container = try SpindleDatabase.makeDefaultContainer(inMemoryOnly: true)
+    let context = ModelContext(container)
+    // Reading any other day would fail on this.
+    for days in [-400.0, -1, 1] {
+        context.insert(FoodEntryEntity(
+            id: UUID(), loggedAt: noon.addingTimeInterval(days * 86400), payload: Data("unreadable".utf8)
+        ))
     }
+    try context.save()
+    let repository = FoodRepository(modelContainer: container)
+    let entry = try FoodEntry(food: food("Bread"), amount: 10, loggedAt: noon)
+    try await repository.save(entry)
+    #expect(try await repository.entries(in: DateInterval(start: noon, duration: 86400)) == [entry])
 }
 
 @Test("AC-3 an entry can be corrected and deleted")

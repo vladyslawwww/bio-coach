@@ -11,7 +11,9 @@ struct LabelScanButton: View {
     let onScan: (LabelScan) -> String
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openURL) private var openURL
     @State private var showCamera = false
+    @State private var isDenied = false
     @State private var picked: PhotosPickerItem?
     @State private var photo: Data?
     @State private var outcome: String?
@@ -22,7 +24,7 @@ struct LabelScanButton: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: SpindleSpacing.sm))
                 : AnyLayout(HStackLayout(spacing: SpindleSpacing.sm))
             actions {
-                Button(title, systemImage: "text.viewfinder") { showCamera = true }
+                Button(title, systemImage: "text.viewfinder") { Task { await openCamera() } }
                     .buttonStyle(SpindleSecondaryButtonStyle())
                 PhotosPicker("Choose a photo", selection: $picked, matching: .images)
                     .font(.subheadline)
@@ -30,6 +32,15 @@ struct LabelScanButton: View {
                     .buttonStyle(SpindleTextButtonStyle())
             }
             .disabled(isReading)
+            if isDenied {
+                Text("Spindle can't use the camera. Allow it in iOS settings, or choose a photo.")
+                    .font(.footnote)
+                    .foregroundStyle(SpindlePalette.ink)
+                if let settings = URL(string: UIApplication.openSettingsURLString) {
+                    Button("Open iOS settings") { openURL(settings) }
+                        .buttonStyle(SpindleTextButtonStyle())
+                }
+            }
             if isReading {
                 HStack {
                     ProgressView()
@@ -56,6 +67,11 @@ struct LabelScanButton: View {
         }
     }
 
+    private func openCamera() async {
+        isDenied = await !CameraAccess.request()
+        showCamera = !isDenied
+    }
+
     private var isReading: Bool {
         photo != nil || picked != nil
     }
@@ -63,6 +79,7 @@ struct LabelScanButton: View {
     private func loadPicked() async {
         guard let item = picked else { return }
         outcome = nil
+        isDenied = false
         onStart()
         let data: Data?
         do {

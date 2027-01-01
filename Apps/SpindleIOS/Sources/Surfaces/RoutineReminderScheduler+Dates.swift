@@ -8,6 +8,8 @@ extension RoutineReminderScheduler {
         calendar: Calendar
     ) -> Date? {
         let measurements = plan.measurements
+        guard measurements.schedule != nil || plan.config.item(kind: .bodyMeasurements)?.isEnabled == true
+        else { return nil }
         let latest = measurements.checkIns.compactMap(\.completedAt).filter { $0 <= now }.max()
         let today = calendar.startOfDay(for: now)
         let cadence = measurements.schedule?.cadenceDays ?? plan.config.measurementCadenceDays

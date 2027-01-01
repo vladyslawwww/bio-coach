@@ -59,6 +59,7 @@ extension AppRootView {
                     ? { Task { await health.retrySync() } } : nil,
                 toDo: toDoActions,
                 navigator: navigator,
+                suggestions: suggestions,
                 isInFront: path.isEmpty && sheet == nil && !showsClewSetup,
                 showsList: $showsList
             )
@@ -84,6 +85,7 @@ extension AppRootView {
             )
         case .goals:
             GoalsView(goals: goals, health: health, input: analyticsInput) { sheet = .body }
+        case .suggestions: SuggestionsView(store: suggestions)
         case .training:
             FitNotesTrainView(
                 trainingStore: trainingStore,

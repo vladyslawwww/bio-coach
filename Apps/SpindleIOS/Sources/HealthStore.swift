@@ -30,6 +30,8 @@ final class HealthStore {
     /// One snapshot per day with food entries.
     var foodDays: [DailyHealthSnapshot] = []
     var nutritionDailyGoals: NutritionDailyTarget?
+    /// False until the saved food goals were read once.
+    var hasLoadedFoodGoals = false
     var nutritionAgreement: NutritionTargetAgreement?
     var hasLoadedInitialData = false
     @ObservationIgnored var initialLoadTask: Task<Void, Never>?

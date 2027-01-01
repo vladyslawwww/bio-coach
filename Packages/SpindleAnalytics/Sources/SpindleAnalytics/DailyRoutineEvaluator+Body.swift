@@ -30,10 +30,7 @@ extension DailyRoutineEvaluator {
         input: HistoricalAnalytics3DEngine.Input
     ) -> EvaluatedRoutineItem {
         let cal = input.calendar
-        let tapeDates = input.measurements.checkIns.filter { checkIn in
-            !checkIn.progressPhotoIDs.isEmpty
-                || checkIn.readings.contains { $0.kind != .weight && $0.kind != .height }
-        }.map(\.scheduledAt)
+        let tapeDates = input.measurements.checkIns.filter(\.hasTapeOrPhoto).map(\.scheduledAt)
         if tapeDates.contains(where: {
             DailyHealthSnapshot.dayIdentifier(for: $0, calendar: cal) == dayID
         }) {

@@ -46,4 +46,24 @@ struct TrainingExerciseLibraryTests {
         #expect(library.exercises.map(\.name) == ["Cable row"])
         #expect(library.exercises.first?.secondaryMuscles == ["Biceps"])
     }
+
+    @Test("Without a category, the load type decides first and the equipment after it", arguments: [
+        (TrainingExerciseLoadType.bodyweight, TrainingExerciseCategory.bodyweight),
+        (.externalLoad, .resistanceBand),
+    ])
+    func category(loadType: TrainingExerciseLoadType, expected: TrainingExerciseCategory) {
+        let exercise = TrainingExerciseDefinition(
+            id: "new",
+            name: "Something new",
+            primaryMuscle: "Back",
+            secondaryMuscles: [],
+            equipment: ["Resistance band"],
+            cues: [],
+            stimulus: .pull,
+            loadType: loadType,
+            loadEntry: .perSide,
+            loadIncrementKg: 1
+        )
+        #expect(exercise.exerciseCategory == expected)
+    }
 }

@@ -165,6 +165,9 @@ struct SupplementLabelTests {
         ["Zinc as zinc gluconate 140 mg"],
         // One of several.
         ["Vitamin D3", "Serving size: 20 drops", "400 IU per drop"],
+        ["Serving size: 2 tablets", "Per tablet", "Vitamin C 400 mg"],
+        ["Vitamin D3 400 IU", "per drop", "Serving size 20 drops"],
+        ["Porcja: 2 kapsułki", "W 1 kapsułce", "Cynk 10 mg"],
         ["Ashwagandha", "Serving size: two (2) capsules", "300 mg per capsule"],
         ["Ashwagandha", "Przyjmować 2 tabletki na dobę", "300 mg w 1 tabletce"],
         ["Ашваганда", "Вживати по 2 таблетки", "300 мг в 1 таблетці"],
@@ -255,7 +258,7 @@ extension SupplementLabelTests {
         let label = try #require(SupplementLabel(LabelScan(pieces: [
             piece("Vitamin B12", x: 0, width: 120),
             piece(title, x: 680, width: 125),
-            piece("500 mg", x: 930, width: 60),
+            piece("500 µg", x: 930, width: 60),
         ])))
         #expect(label.name == "Vitamin B12")
         #expect(label.amount == nil)

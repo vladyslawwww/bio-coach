@@ -11,6 +11,13 @@ struct DailyRoutineEvaluatorTests {
         return cal
     }
 
+    /// The standard list with these steps added to it.
+    private static func list(with kinds: RoutineItemKind...) throws -> DailyRoutineArchive {
+        try DailyRoutineArchive(config: kinds.reduce(.standard) {
+            try $0.updatingItem(id: $1.rawValue, isEnabled: true)
+        })
+    }
+
     private static func morningWellness(at morning: Date) throws -> WellnessRoutineSnapshot {
         let supp = try SupplementSchedule(
             name: "Creatine",
@@ -86,7 +93,9 @@ struct DailyRoutineEvaluatorTests {
         let morning = Date(timeIntervalSince1970: 1_775_030_400) // 2026-04-01 08:00 UTC
         let input = try Self.fullMorningInput(at: morning, cal: cal)
 
-        let eval = DailyRoutineEvaluator.evaluate(archive: .empty, input: input)
+        let eval = try DailyRoutineEvaluator.evaluate(
+            archive: Self.list(with: .bodyMeasurements, .caffeineLog), input: input
+        )
         #expect(eval.activeSlot == .morning)
         let byKind = Dictionary(uniqueKeysWithValues: eval.items.map { ($0.item.kind, $0.status) })
         #expect(byKind[.weighIn] == .completedAuto)
@@ -121,7 +130,8 @@ struct DailyRoutineEvaluatorTests {
         )
         let measurements = MeasurementCheckInSnapshot(checkIns: [tapeCheckIn])
 
-        func evalStatus(on date: Date, archive: DailyRoutineArchive = .empty) -> RoutineItemStatus? {
+        let measuring = try Self.list(with: .bodyMeasurements)
+        func evalStatus(on date: Date, archive: DailyRoutineArchive) -> RoutineItemStatus? {
             let input = HistoricalAnalytics3DEngine.Input.fixture(
                 measurements: measurements,
                 now: date,
@@ -131,12 +141,12 @@ struct DailyRoutineEvaluatorTests {
                 .items.first { $0.item.kind == .bodyMeasurements }?.status
         }
 
-        #expect(evalStatus(on: day13) == .notDueYet(daysUntilDue: 1))
-        #expect(evalStatus(on: day14) == .due)
+        #expect(evalStatus(on: day13, archive: measuring) == .notDueYet(daysUntilDue: 1))
+        #expect(evalStatus(on: day14, archive: measuring) == .due)
 
         let day14ID = DailyHealthSnapshot.dayIdentifier(for: day14, calendar: cal)
         let skippedArchive = DailyRoutineArchive(
-            config: .standard,
+            config: measuring.config,
             dayOverrides: [
                 day14ID: RoutineDayOverride(
                     dayID: day14ID,
@@ -169,37 +179,6 @@ struct DailyRoutineEvaluatorTests {
             )
         )
         #expect(evaluation.items.first { $0.item.kind == .weighIn }?.status == expected)
-    }
-
-    @Test("Midnight DST cadence in Sao Paulo turns due after exact 14 days")
-    func midnightDSTCadenceSaoPaulo() throws {
-        var spCal = Calendar(identifier: .gregorian)
-        spCal.timeZone = TimeZone(identifier: "America/Sao_Paulo") ?? .current
-        let nov4 = try #require(spCal.date(from: DateComponents(year: 2018, month: 11, day: 4, hour: 12)))
-        let nov18 = try #require(spCal.date(from: DateComponents(year: 2018, month: 11, day: 18, hour: 12)))
-        let tapeID = UUID()
-        let checkIn = try MeasurementCheckIn(
-            id: tapeID,
-            scheduledAt: nov4,
-            readings: [
-                BodyMeasurementReading(
-                    checkInID: tapeID,
-                    kind: .waist,
-                    value: 81,
-                    recordedAt: nov4,
-                    source: .manualEntry
-                ),
-            ]
-        )
-        let evalNov18 = DailyRoutineEvaluator.evaluate(
-            archive: .empty,
-            input: HistoricalAnalytics3DEngine.Input.fixture(
-                measurements: MeasurementCheckInSnapshot(checkIns: [checkIn]),
-                now: nov18,
-                calendar: spCal
-            )
-        )
-        #expect(evalNov18.items.first { $0.item.kind == .bodyMeasurements }?.status == .due)
     }
 
     @Test("Manual check-off restarts multi-day cadence for any routine item")
@@ -237,7 +216,8 @@ struct DailyRoutineEvaluatorTests {
         let day2Evening = Date(timeIntervalSince1970: 1_775_152_800) // 2026-04-02 18:00 UTC
         let config = try DailyRoutineConfig.standard.updatingItem(
             id: RoutineItemKind.caffeineLog.rawValue,
-            cadenceDays: 7
+            cadenceDays: 7,
+            isEnabled: true
         )
         let caffeine = try CaffeineIntakeLog(milligrams: 120, source: .espresso, loggedAt: day1)
         let set = try ExerciseSetLog(

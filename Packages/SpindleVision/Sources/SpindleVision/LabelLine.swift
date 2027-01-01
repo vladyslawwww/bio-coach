@@ -4,6 +4,13 @@ import Foundation
 struct LabelLine {
     let text: String
     let height: Double
+    private let span: ClosedRange<Double>?
+
+    func sharesPanel(with other: Self) -> Bool {
+        guard let span, let otherSpan = other.span else { return true }
+        return span.overlaps(otherSpan)
+    }
+
     let mentions: [SupplementSubstance.Mention]
     /// The row without "(as magnesium citrate)", which names the source and not another ingredient.
     let statement: String
@@ -12,6 +19,7 @@ struct LabelLine {
     init(_ row: LabelScan.Row) {
         text = LabelText.folded(row.text)
         height = row.height
+        span = row.span
         statement = Self.statement(in: text)
         mentions = SupplementSubstance.mentions(in: statement)
         holdsWholeDose = Self.isUnderstood(statement, mentions: mentions)

@@ -47,6 +47,8 @@ Use **Log Alcohol or Medication** in Health Settings for a dated entry. Swipe a 
 
 Open **Everything → Goals** to choose a target weight or waist and one goal for each pillar. Calories and protein follow from the result. Clew can change the same goals, within the same limits.
 
+Your list starts short. Spindle suggests changes from your goals and the last four weeks. Say **Try it** or **Not for me**, and undo any of them in **Everything**, then **Suggestions**.
+
 Enable **Routine & measurement reminders** in Today's schedule. You can start a morning or evening Live Activity from the routine card. Home Screen widgets support quick water, supplements, and routine actions.
 
 Configure Exa or Gemini Google Search in Clew's AI Settings. Turn on **Allow public web research** there to let Clew search without asking each time. Clew shows each query it sent and which services received it. The app blocks queries that contain your full saved name, an email address, or a long number.

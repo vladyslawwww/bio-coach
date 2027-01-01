@@ -40,10 +40,10 @@ public struct GymMachineKind: Equatable, Sendable {
         let whole = match(first + second, alone: true) ?? match(second + first, alone: true)
         let usesTwo = !second.isEmpty && whole != nil
         guard let title = usesTwo ? whole : match(first, alone: true) else { return nil }
-        if !usesTwo, !title.isStation, match(second, alone: true) != title, continuesName(second) {
+        let rest = content.dropFirst(usesTwo ? 2 : 1)
+        if let next = rest.first, !title.isStation, match(next, alone: true) != title, continuesName(next) {
             return nil
         }
-        let rest = content.dropFirst(usesTwo ? 2 : 1)
         if muscles.contains(first), !rest.isEmpty {
             return nil
         }

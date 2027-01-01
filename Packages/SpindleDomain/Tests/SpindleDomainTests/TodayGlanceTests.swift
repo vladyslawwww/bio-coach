@@ -62,6 +62,29 @@ struct TodayGlanceTests {
         #expect(water.progress == progress)
     }
 
+    @Test("A hydration step stays until the water goal is met")
+    func hydrationStep() {
+        let water = TodayGlance.Step(
+            id: "water", title: "", detail: "", kind: .hydrationTarget, slot: .daytime, finishesWithTap: true
+        )
+        let day = TodayGlance(
+            dayID: "1970-01-02",
+            isPaused: false,
+            steps: [water, step("a", .daytime)],
+            goals: [],
+            water: .init(loggedMillilitres: 0, routine: .standard),
+            slotStarts: []
+        )
+        let once = day.applying(.finishStep(id: "water", dayID: "1970-01-02"))
+        #expect(once.steps.map(\.id) == ["water", "a"])
+        #expect(once.water.loggedMillilitres == 750)
+        let twice = once.applying(.logBottle)
+        #expect(twice.steps.map(\.id) == ["a"])
+        #expect(twice.water.loggedMillilitres == 1500)
+        #expect(twice.applying(.finishStep(id: "a", dayID: "1970-01-02")).steps.isEmpty)
+        #expect(twice.applying(.finishStep(id: "a", dayID: "1970-01-03")) == twice)
+    }
+
     @Test("Every link opens the screen it was made for")
     func links() throws {
         for link in SpindleLink.allCases {

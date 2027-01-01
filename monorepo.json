@@ -116,7 +116,7 @@
       "kind": "app",
       "layer": "apps",
       "allowedInternalDeps": ["SpindleDomain"],
-      "allowedExternalImports": ["Foundation"],
+      "allowedExternalImports": ["Foundation", "SwiftUI", "WidgetKit"],
       "requiresUnitTests": true
     },
     "SpindleWatch": {
@@ -124,7 +124,7 @@
       "kind": "app",
       "layer": "apps",
       "allowedInternalDeps": ["SpindleDomain", "SpindleSync"],
-      "allowedExternalImports": ["Foundation", "SwiftUI", "WatchKit", "HealthKit", "OSLog", "WatchConnectivity"],
+      "allowedExternalImports": ["Foundation", "SwiftUI", "UserNotifications", "WatchConnectivity", "WatchKit", "WidgetKit"],
       "requiresUnitTests": false
     }
   }

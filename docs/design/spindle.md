@@ -59,6 +59,7 @@ Widgets, notifications, Live Activities and controls each save a trip into the a
 - A button does its job without opening the app, and every other place follows.
 - A Live Activity runs only while something is happening, and can be ended from where it is shown.
 - No health values on the Lock Screen: no weight, sleep or mood. Goal values use `privacySensitive()`, so iOS can hide them while the iPhone is locked.
+- On the Watch: one fact and one action per page. What needs the iPhone is named, not offered as a button.
 - Check light, dark, tinted and clear. Colour never carries the meaning alone.
 
 ## Where things live
@@ -68,7 +69,8 @@ Widgets, notifications, Live Activities and controls each save a trip into the a
 | Shapes, colours, font, icons | `Apps/SpindleBrand/` |
 | Buttons, cards, banners, spacing | `Apps/SpindleIOS/Sources/DesignSystem/` |
 | Widgets, Live Activities, controls | `Apps/SpindleIOS/Widgets/` |
-| Notifications and taps from outside | `Apps/SpindleIOS/Sources/Surfaces/` |
+| Watch app and watch face widgets | `Apps/SpindleWatch/` |
+| Notifications, Watch messages and taps from outside | `Apps/SpindleIOS/Sources/Surfaces/` |
 | Day, pillar, Everything | `Apps/SpindleIOS/Sources/Spindle/` |
 | Psychology and Apple rules | [audhd-ux-and-apple-hig.md](audhd-ux-and-apple-hig.md) |
 | Screen and flow recipes | `.agents/skills/spindle-design-patterns/` |

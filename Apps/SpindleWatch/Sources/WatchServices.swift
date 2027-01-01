@@ -40,13 +40,18 @@ struct WatchServices {
     let transport: WatchConnectivityTransport
     let relay: WatchOutboxRelay
 
-    static func live() -> Self {
+    static func live(
+        onHandoff: @escaping @Sendable (WatchHandoff) -> Void,
+        onReachable: @escaping @Sendable () -> Void
+    ) -> Self {
         let base = URL.applicationSupportDirectory.appendingPathComponent("SpindleWatch", isDirectory: true)
         let store = FileWatchPendingStore(directory: base)
         let relay = WatchOutboxRelay()
         let transport = WatchConnectivityTransport(
             onReceipt: { receipt in Task { await relay.receipt(receipt) } },
-            onTransferFailed: { id in Task { await relay.transferFailed(id) } }
+            onTransferFailed: { id in Task { await relay.transferFailed(id) } },
+            onHandoff: onHandoff,
+            onReachable: onReachable
         )
         let outbox = WatchSessionOutbox(store: store, transport: transport)
         let recorder = WatchSessionRecorder(store: store, outbox: outbox, clock: { Date() })

@@ -12,20 +12,6 @@ enum WatchSyncState: Equatable {
 @MainActor
 @Observable
 final class WatchLoggerModel {
-    static let exerciseNames: [String] = {
-        let common = [
-            "Bench Press",
-            "Squat",
-            "Deadlift",
-            "Overhead Press",
-            "Barbell Row",
-            "Pull-up",
-        ]
-        let seen = Set(common.map { $0.lowercased() })
-        let catalogNames = ExerciseCatalog.all.map(\.name).filter { !seen.contains($0.lowercased()) }
-        return common + catalogNames
-    }()
-
     private let services: WatchServices
 
     private(set) var draft: WatchSessionDraft?
@@ -34,13 +20,16 @@ final class WatchLoggerModel {
     private(set) var errorMessage: String?
     private(set) var editingSetID: UUID?
     var form = WatchSetFormState()
+    let rest = WatchRest()
+    /// What the iPhone last sent: exercises done lately, and how long to rest.
+    let latest: @MainActor () -> WatchHandoff?
 
-    init(services: WatchServices) {
+    init(services: WatchServices, latest: @escaping @MainActor () -> WatchHandoff?) {
         self.services = services
+        self.latest = latest
     }
 
     func start() async {
-        services.transport.activate()
         await services.relay.attach(outbox: services.outbox, onChange: { [weak self] in
             await self?.refreshSync()
         })
@@ -54,6 +43,9 @@ final class WatchLoggerModel {
         await perform {
             self.draft = try await self.services.recorder.startSession(isMinimumViableSession: minimumViable)
             self.lastFinishedSessionID = nil
+            if let name = self.draft?.sets.last?.exerciseName ?? self.recent.first?.name {
+                self.choose(name)
+            }
         }
     }
 
@@ -67,6 +59,10 @@ final class WatchLoggerModel {
                 self.editingSetID = nil
             } else {
                 self.draft = try await self.services.recorder.addSet(self.form.input)
+                self.rest.start(
+                    seconds: self.latest()?.restSeconds
+                        ?? TrainingStylePreferences.standard.defaultRestSeconds
+                )
             }
         }
     }
@@ -94,6 +90,7 @@ final class WatchLoggerModel {
             try await self.services.recorder.discardDraft()
             self.draft = nil
             self.editingSetID = nil
+            self.rest.skip()
         }
     }
 
@@ -102,6 +99,7 @@ final class WatchLoggerModel {
             let envelope = try await self.services.recorder.finishSession()
             self.draft = nil
             self.editingSetID = nil
+            self.rest.skip()
             self.lastFinishedSessionID = envelope.id
         }
         await retrySync()
@@ -119,7 +117,8 @@ final class WatchLoggerModel {
     func retrySync() async {
         await perform {
             let now = Date()
-            try await self.services.outbox.requeueStale(olderThan: now.addingTimeInterval(-60))
+            // Sending again is safe: the iPhone keeps each workout once.
+            try await self.services.outbox.requeueStale(olderThan: now)
             _ = try await self.services.outbox.flush(now: now)
         }
         await refreshSync()

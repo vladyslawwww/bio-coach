@@ -40,26 +40,20 @@ struct SetListView: View {
 
 struct SyncStatusRow: View {
     let state: WatchSyncState
-    let retry: () -> Void
 
     var body: some View {
         switch state {
         case .idle:
             EmptyView()
         case let .pending(count):
-            VStack(spacing: 4) {
-                Label(
-                    "\(count) saved on watch, waiting for iPhone",
-                    systemImage: "arrow.triangle.2.circlepath"
-                )
+            Text(count == 1 ? "1 workout waits for your iPhone" : "\(count) workouts wait for your iPhone")
                 .font(.footnote)
+                .foregroundStyle(SpindleColor.inkMuted)
                 .accessibilityIdentifier("spindle.watch.syncPending")
-                Button("Retry sync", action: retry)
-                    .accessibilityIdentifier("spindle.watch.retrySync")
-            }
         case .synced:
-            Label("Synced to iPhone", systemImage: "checkmark.circle")
+            Text("Saved on your iPhone")
                 .font(.footnote)
+                .foregroundStyle(SpindleColor.inkMuted)
                 .accessibilityIdentifier("spindle.watch.syncDone")
         }
     }

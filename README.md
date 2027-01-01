@@ -93,7 +93,7 @@ These are recordings of the real app in the iPhone Simulator with demo data. In 
 - **Training:** routines, exercise history, rest timer, plate maths, multi-week plans, and short sessions for days with little time
 - **Health:** Apple Health sync, food targets, Fitatu import, water, caffeine, supplements and body measurements
 - **Looking back:** charts for everything you track, in 2D and 3D, with patterns such as late nights and skipped sessions
-- **Around the app:** widgets, Live Activities, reminders you choose, and set logging from Apple Watch
+- **Around the app:** widgets, Live Activities, reminders you choose, and your day and training on Apple Watch
 - **Coach:** optional chat with your own OpenAI, Anthropic or Gemini key, typed or spoken
 
 ## Private by design

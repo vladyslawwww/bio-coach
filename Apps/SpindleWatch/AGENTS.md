@@ -1,5 +1,6 @@
 # Apps/SpindleWatch surface rules
 
-- Optimize for 1-second glanceable wrist interactions during gym rest periods (Digital Crown for RIR/load, large tap targets for MMC & tension).
-- Depend ONLY on `SpindleDomain` and `SpindleSync`. Never pull in `SpindleCoach` or heavy analytics directly onto Watch.
-- Ensure standalone offline workout capture syncs cleanly back to iPhone without duplicating HealthKit workouts.
+- Readable in two seconds: one fact and one action per page, Digital Crown for numbers, a haptic for every saved tap.
+- Depend ONLY on `SpindleDomain` and `SpindleSync`, plus the shared sources in `SpindleGlance` and `SpindleBrand`. Never pull in `SpindleCoach` or analytics: the iPhone does the math and sends a `WatchHandoff`.
+- Everything works without the iPhone. `WatchDay` shows a tap at once, and `WatchInbox` on the iPhone counts it once however often it is sent.
+- `Widgets/` holds the watch face widgets. They only read `TodayGlanceFile` and open the matching page.

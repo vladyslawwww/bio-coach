@@ -50,6 +50,8 @@ extension AppRootView {
         guard hasLoadedRoutine else { return }
         await dailyRoutine.refresh()
         await wellness.refresh()
+        await trainingStore.loadHistory()
         routineIsCurrent = true
+        publishGlance()
     }
 }

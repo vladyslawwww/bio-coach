@@ -1,0 +1,103 @@
+import SpindleDomain
+import SpindleSync
+import SwiftUI
+import WatchKit
+
+struct WatchRootView: View {
+    private enum Page: Hashable {
+        case next, goals, water, training
+    }
+
+    let model: WatchLoggerModel
+    let store: WatchDayStore
+    @State private var page = Page.next
+    @State private var showsTraining = false
+
+    var body: some View {
+        NavigationStack {
+            TimelineView(.everyMinute) { context in
+                pages(at: context.date)
+            }
+            .navigationDestination(isPresented: $showsTraining) {
+                WatchTrainingView(model: model)
+            }
+            .containerBackground(SpindleColor.ground, for: .navigation)
+        }
+        .foregroundStyle(SpindleColor.ink)
+        .tint(SpindleColor.ink)
+        .task {
+            await model.start()
+            showsTraining = model.draft != nil
+        }
+        .onChange(of: model.draft == nil) { _, isOver in
+            if isOver {
+                showsTraining = false
+            }
+        }
+        .onOpenURL { url in
+            if let link = SpindleLink(url: url) {
+                open(link)
+            }
+        }
+    }
+
+    private func pages(at date: Date) -> some View {
+        let day = store.today(at: date)
+        return TabView(selection: $page) {
+            Group {
+                NextPage(
+                    day: day,
+                    date: date,
+                    finish: { step in
+                        guard let day else { return }
+                        perform(.finishStep(id: step.id, dayID: day.dayID))
+                    },
+                    startTraining: { startTraining(isShort: false) }
+                )
+                .tag(Page.next)
+                GoalsPage(day: day).tag(Page.goals)
+                WaterPage(water: day?.water) { perform(.logBottle) }.tag(Page.water)
+                WatchTrainingPage(model: model, start: startTraining) { showsTraining = true }
+                    .tag(Page.training)
+            }
+            .scenePadding(.horizontal)
+        }
+        .tabViewStyle(.verticalPage)
+    }
+
+    private func perform(_ action: SurfaceAction) {
+        WKInterfaceDevice.current().play(.success)
+        Task { await store.perform(action) }
+    }
+
+    private func startTraining(isShort: Bool) {
+        Task {
+            await model.startSession(minimumViable: isShort)
+            showsTraining = model.draft != nil
+        }
+    }
+
+    private func open(_ link: SpindleLink) {
+        showsTraining = link == .training && model.draft != nil
+        page = switch link {
+        case .training: .training
+        case .water: .water
+        case .today: .goals
+        default: .next
+        }
+    }
+}
+
+/// Dark text on ink. The system's prominent style would put white text on it.
+struct WatchPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(SpindleColor.ground)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(SpindleColor.ink, in: Capsule())
+            .opacity(configuration.isPressed ? 0.8 : isEnabled ? 1 : 0.5)
+    }
+}

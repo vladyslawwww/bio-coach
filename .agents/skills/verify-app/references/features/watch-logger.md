@@ -1,21 +1,21 @@
-# Feature: Apple Watch set logger (`watch-logger`)
+# Feature: Apple Watch (`watch-logger`)
 
 ## What exists
-- Watch-only SwiftUI logger in `Apps/SpindleWatch`: load (2.5 kg Crown steps), reps, RIR, MMC (1-5), tension (1-5), edit, delete, and finish.
-- Local-first: the draft saves after every change; finished sessions wait in a durable outbox until the iPhone confirms them.
-- iPhone receiver interface: `WatchSessionIngestor` (`SpindleSync`) de-duplicates by stable session ID; `WatchConnectivityReceiver` forwards WatchConnectivity payloads to it.
-
-## How a user reaches it
-- Launch `SpindleWatch` on an Apple Watch simulator. Idle shows `spindle.watch.ready`; the iPhone training slice wires the receiver.
+- Four pages in `Apps/SpindleWatch`: next step, goals, water, training. Training opens the set logger with a rest timer.
+- Watch face widgets in `Apps/SpindleWatch/Widgets`: next step, goals, water.
+- iPhone to Watch: `WatchLink` sends a `WatchHandoff` whenever the day changes.
+- Watch to iPhone: taps are `WatchAction`s, finished sessions are envelopes in a durable outbox. `WatchInbox` takes both, counts each once, and keeps them while the iPhone is locked.
 
 ## How to drive it
-1. Build with `xcodebuild -scheme SpindleWatch -destination 'platform=watchOS Simulator,name=Apple Watch Series 11 (46mm)'`, then `xcrun simctl launch <watch> io.github.vladyslawwww.spindle.watchkitapp`.
-2. Tap `spindle.watch.startSession`, adjust `spindle.watch.load` / `reps` / `rir`, tap `spindle.watch.mmc.4`, `spindle.watch.tension.5`, then `spindle.watch.saveSet`.
-3. Tap a set (`spindle.watch.set.0`) to edit and `spindle.watch.saveSet` to update; tap `spindle.watch.deleteSet.0` to remove.
-4. Tap `spindle.watch.finishSession`. With no paired iPhone, `spindle.watch.syncPending` shows and the session stays saved; `spindle.watch.undoFinish` reopens it; `spindle.watch.retrySync` retries.
-5. Synthetic retries and duplicate delivery are covered by `swift test --filter SpindleSyncTests`.
+1. Use a connected pair (`xcrun simctl list pairs`). Build `SpindleIOS` with simulator signing so app groups work, then install `SpindleIOS.app` on the iPhone and `SpindleIOS.app/Watch/SpindleWatch.app` on the Watch.
+2. Open the iPhone app first. The Watch then shows `spindle.watch.headline` with the same step as the iPhone.
+3. Tap `spindle.watch.finishStep` or `spindle.watch.logBottle`. The iPhone and its widgets follow.
+4. On the training page tap `spindle.watch.startSession`, adjust `spindle.watch.load` / `reps` / `rir`, tap `spindle.watch.saveSet`. The rest timer starts: `spindle.watch.restMore`, `spindle.watch.restSkip`.
+5. Tap `spindle.watch.finishSession`. Without an iPhone `spindle.watch.syncPending` shows, and the workout goes out when it is back.
+6. Delivery rules are covered by `swift test --filter SpindleSyncTests`.
 
 ## What usually lies
-- A queued WatchConnectivity transfer looks delivered but the iPhone never stored it. Only an `accepted` or `duplicate` receipt clears the outbox.
+- The simulator only delivers live messages. Background transfers need real devices.
+- A queued transfer looks delivered but the iPhone never stored it. Only an `accepted` or `duplicate` receipt clears the outbox.
 - Relaunch silently dropping the draft instead of resuming the same session ID.
-- Finish with zero sets creating an empty session.
+- An unsigned build has no app group, so watch faces show sample data.

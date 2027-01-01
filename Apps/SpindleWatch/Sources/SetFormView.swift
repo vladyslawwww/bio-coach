@@ -7,8 +7,10 @@ struct SetFormView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Picker("Exercise", selection: $model.form.exerciseName) {
-                ForEach(WatchLoggerModel.exerciseNames, id: \.self) { Text($0).tag($0) }
+            Picker("Exercise", selection: Binding(
+                get: { model.form.exerciseName }, set: { model.choose($0) }
+            )) {
+                ForEach(model.exerciseNames, id: \.self) { Text($0).tag($0) }
             }
             .pickerStyle(.navigationLink)
             .accessibilityIdentifier("spindle.watch.exercise")

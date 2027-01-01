@@ -29,22 +29,32 @@ final class SpindleSurfaces {
         SurfaceHandler.changeRest = { await RestTimerCenter.shared.change($0) }
         SurfaceHandler.hideRoutine = { await RoutineLockScreen.hide(at: .now, calendar: .current) }
         SurfaceHandler.open = { SpindleAppDelegate.open($0) }
+        WatchLink.shared.connect(
+            perform: { [weak self] in try await self?.perform($0, at: $1) },
+            onWorkout: { [weak self] in await self?.followChange() }
+        )
     }
 
-    func perform(_ action: SurfaceAction, at now: Date = .now) async throws {
+    /// - Parameter date: When it was tapped. A tap on the Watch can arrive hours later.
+    func perform(_ action: SurfaceAction, at date: Date = .now) async throws {
         switch action {
         case .logBottle:
-            _ = try await wellness.update { try $0.logBottle(at: now) }
+            _ = try await wellness.update { try $0.logBottle(at: date) }
         case let .finishStep(id, dayID):
-            guard dayID == DailyHealthSnapshot.dayIdentifier(for: now, calendar: calendar) else { break }
-            try await finish(id, dayID: dayID, at: now)
+            guard dayID == DailyHealthSnapshot.dayIdentifier(for: date, calendar: calendar) else { break }
+            try await finish(id, dayID: dayID, at: date)
         }
+        await followChange()
+    }
+
+    /// Updates the open app and every other surface after something was saved outside it.
+    private func followChange() async {
         NotificationCenter.default.post(name: .spindleChangedOutsideApp, object: nil)
         do {
-            try await refresh(at: now)
+            try await refresh(at: .now)
         } catch {
-            // The tap is saved. Reporting a failure here would make people tap twice.
-            Self.logger.error("Could not redraw after a saved tap.")
+            // The change is saved. Reporting a failure here would make people tap twice.
+            Self.logger.error("Could not redraw after a saved change.")
         }
     }
 
@@ -97,6 +107,7 @@ final class SpindleSurfaces {
         } catch {
             logger.error("Could not save the day for widgets.")
         }
+        await WatchLink.shared.update(days: days, workouts: input.workouts)
         if let today = days.first {
             await RoutineLockScreen.update(from: today)
         }

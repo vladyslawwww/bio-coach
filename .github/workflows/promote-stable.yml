@@ -139,6 +139,7 @@ jobs:
             echo "Refs #${ISSUE_NUMBER}"
             echo "Agent-Model: spindle-release-bot"
             echo "Agent-Harness: github-actions"
+            echo "Repo-Friction: none"
           } > "$pr_body_file"
 
           existing_pr="$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')"

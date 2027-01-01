@@ -16,6 +16,7 @@ Human developers never inspect code or PRs ([ADR-0006](../../../docs/decisions/A
    - Read the actual `git diff` line by line against `feat/issue-<N>-<slug>` (or base branch).
    - Inspect every new/modified test file directly: reject tautological assertions, implementation-detail mocks, missing edge cases, or missing reverse states (edit/undo/delete).
    - Verify zero re-implemented helpers/types (`./scripts/symbol-check.sh`), zero circular imports (`./scripts/arch-check.sh`), zero lazy shortcuts (bandaid wrappers, suppressed warnings, growing complexity), and clean long-term maintainability.
+   - Look for solutions bent to satisfy a check: a type split only for a number, loosened access, dropped modifiers, unrelated tests, a fixture kinder than real data. Request the better solution and a fix to the check, even if `Repo-Friction:` says `none`.
    - For iOS UI diffs, verify views use `Apps/SpindleIOS/Sources/DesignSystem/` primitives and Spindle tokens ([design guide](../../../docs/design/spindle.md)), place dense details behind progressive disclosure, and propagate root environment flags (such as `spindleSensorySafe`) across every presentation path.
 4. **Execute verification yourself:** Run `./scripts/check.sh --all` locally on the slice checkout. Do not rely on the implementer's claimed output.
 5. **Submit concrete verdict:**

@@ -53,6 +53,12 @@ public struct SupplementLabel: Equatable, Sendable {
     private static func dose(of substance: SupplementSubstance, in rows: [LabelLine]) -> LabelAmount? {
         let hasPer100Column = rows.contains(where: \.describesPer100)
         let takesSeveral = rows.contains(where: \.describesSeveralUnits)
+        // A separate "per tablet" heading can apply to any column, even after the dose in OCR order.
+        if takesSeveral, rows.contains(where: {
+            $0.amounts.isEmpty && $0.describesOneUnit && $0.statesContent
+        }) {
+            return nil
+        }
         let usable = rows.filter { row in
             !row.describesPack && !row.describesPer100
                 && !(takesSeveral && row.describesOneUnit)
@@ -68,18 +74,18 @@ public struct SupplementLabel: Equatable, Sendable {
             // The serving of a table with two columns weighs more than the substance in it.
             !hasPer100Column,
             Set(rows.flatMap(\.mentions).map(\.substance.name)).count == 1,
-            rows.first(where: { !$0.mentions.isEmpty })?.isTitle == true,
+            let title = rows.first(where: { !$0.mentions.isEmpty }), title.isTitle,
             !(substance.isMineral && rows.contains(where: \.namesSalt))
         else { return nil }
         // Of a product in capsules, "Porcja 4,8 g" is what the capsules weigh.
         let isSwallowed = rows.contains(where: \.describesSwallowing)
         let perServing = usable
-            .filter { $0.describesServing && !$0.describesCapsuleWeight }
+            .filter { $0.sharesPanel(with: title) && $0.describesServing && !$0.describesCapsuleWeight }
             .filter { !isSwallowed || $0.statesContent || $0.describesSwallowing }
             .filter { substance.isDosedByWeight || !$0.describesServingWeight }
         // On the front of a pack the dose stands under the name.
         let underName = takesSeveral ? [] : zip(rows, rows.dropFirst())
-            .filter { !$0.mentions.isEmpty && $1.isOnlyADose }.map(\.1)
+            .filter { !$0.mentions.isEmpty && $0.sharesPanel(with: $1) && $1.isOnlyADose }.map(\.1)
         let stated = (perServing + underName).flatMap(\.amounts)
             .filter { isServing($0) && ($0.unit != .grams || substance.isDosedByWeight) }
         return agreed(stated, for: substance)

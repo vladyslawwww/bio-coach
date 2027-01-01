@@ -84,7 +84,6 @@ public enum PillarCalendarEngine {
         guard dayID <= todayID else {
             return futureDay(day, dayID: dayID, thresholds: thresholds)
         }
-        let habits = habitMap(for: dayID, index: index, thresholds: thresholds)
         let context = PillarProtectionContext(
             day: day,
             isToday: isToday,
@@ -92,13 +91,9 @@ public enum PillarCalendarEngine {
             index: index,
             thresholds: thresholds
         )
-        let rawDetails = [
-            evaluatePhysique(dayID: dayID, index: index, thresholds: thresholds),
-            evaluateLongevity(dayID: dayID, index: index, thresholds: thresholds),
-            evaluateStrength(day: day, dayID: dayID, index: index, thresholds: thresholds),
-            evaluateConsistency(habits: habits),
-            evaluateReadiness(dayID: dayID, index: index),
-        ]
+        let rawDetails = PillarKind.allCases.map {
+            evaluate($0, day: day, dayID: dayID, index: index, thresholds: thresholds)
+        }
         let finalDetails = rawDetails.map { detail in
             applyProtection(detail: detail, priorStatus: priorStatuses[detail.pillar], context: context)
         }

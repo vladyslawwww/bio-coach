@@ -45,34 +45,6 @@ private func randomSnapshot(idx: Int, baseDate: Date, rng: inout SeededGenerator
 
 @Suite("SpindleAnalytics Property & Regression Evals")
 struct AnalyticsPropertyAndRegressionTests {
-    @Test("AC-ANALYTICS-1: PillarScoringEngine produces valid 0...100 scores across arbitrary windows")
-    func pillarScoringBoundsProperty() throws {
-        let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
-        let engine = PillarScoringEngine(dailyStepGoal: 8000, targetWorkoutsPerWeek: 4)
-
-        try checkProperty(
-            "PillarScoringEngine output bounds",
-            trials: 100,
-            seed: 2026,
-            generate: { rng in
-                let count = rng.nextInt(in: 0 ... 14)
-                return (0 ..< count).map { idx in
-                    randomSnapshot(idx: idx, baseDate: baseDate, rng: &rng)
-                }
-            },
-            predicate: { snapshots in
-                let scores = engine.score(window: snapshots)
-                let range = 0 ... 100
-                return range.contains(scores.physique)
-                    && range.contains(scores.longevity)
-                    && range.contains(scores.strength)
-                    && range.contains(scores.consistency)
-                    && range.contains(scores.readiness)
-                    && range.contains(scores.overall)
-            }
-        )
-    }
-
     @Test("AC-ANALYTICS-2: Regression - unordered input snapshots still detect late-bedtime gym skips")
     func unorderedSnapshotsStillDetectCorrelation() throws {
         let baseDate = Date(timeIntervalSince1970: 1_760_000_000)

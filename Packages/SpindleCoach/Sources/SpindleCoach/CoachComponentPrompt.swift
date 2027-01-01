@@ -22,7 +22,7 @@ enum CoachComponentPrompt {
         "- Each line is `name = Component(...)` with arguments in the order shown. Skip optional ones at",
         "  the end or pass null. Start with `root = Stack([...])`. Components:",
     ] + signatures.map { "  \($0)" } + [
-        "- Pillar is \"physique\", \"longevity\", \"strength\", \"consistency\", or \"readiness\".",
+        "- Pillar is \"food\", \"movement\", \"strength\", \"mind\", or \"sleep\".",
         "- TrendChart: a YYYY-MM-DD date per value, never null. BarChart: 2 to 8 labels, none below 0.",
         "- Replies: 1 to 3 short messages the user might send next, best first. A tap sends that exact text.",
         "  Skip Replies when you call ask_user.",
@@ -30,7 +30,7 @@ enum CoachComponentPrompt {
         "Example:",
         "```openui",
         "root = Stack([chart, next])",
-        "chart = TrendChart(\"Weight\", \"kg\", [\"2026-01-05\", \"2026-01-12\"], [82, 81], \"physique\")",
+        "chart = TrendChart(\"Weight\", \"kg\", [\"2026-01-05\", \"2026-01-12\"], [82, 81], \"food\")",
         "next = Replies([\"Compare with my calories\"])",
         "```",
     ]

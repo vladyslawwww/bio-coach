@@ -42,6 +42,31 @@ struct CoachPublicSearchTests {
             .stringValue == "Paper")
     }
 
+    @Test(
+        "Search replies are read up to 256 KB, and not a byte more",
+        arguments: [(262_144, true), (262_145, false)]
+    )
+    func replyLimit(bytes: Int, isRead: Bool) async {
+        let exa = PublicSearchTransport(response: padded(#"{"results":[]}"#, to: bytes))
+        let rows = try? await ExaSearchClient(transport: exa).search("sleep", key: "key")
+        #expect((rows != nil) == isRead)
+
+        let gemini = PublicSearchTransport(response: padded("""
+        {"candidates":[{"content":{"parts":[{"text":"summary"}]},
+        "groundingMetadata":{"groundingChunks":[{"web":{"uri":"https://example.org","title":"Paper"}}]}}]}
+        """, to: bytes))
+        let result = try? await GeminiGroundedSearch.groundedGeminiSearch(
+            query: "sleep",
+            config: BYOKHarnessConfig(platform: .gemini, apiKey: "key"),
+            transport: gemini
+        )
+        #expect((result != nil) == isRead)
+    }
+
+    private func padded(_ json: String, to bytes: Int) -> String {
+        json + String(repeating: " ", count: bytes - json.utf8.count)
+    }
+
     @Test("Public topics pass unchanged apart from outer whitespace")
     func publicTopicsPass() {
         #expect(PublicSearchQuery.prepare(" creatine 5 g trial 2024 \n", personalTerms: ["Sam"])

@@ -104,9 +104,14 @@ public struct TodayGlance: Codable, Equatable, Sendable {
         goals.count(where: \.isMet)
     }
 
-    /// Every goal is met, so the steps that are left are optional.
+    /// Goals with any data. One that was never used cannot hold up the day.
+    public var goalsInUse: Int {
+        goals.count { $0.progress != nil }
+    }
+
+    /// Every goal in use is met, so the steps that are left are optional.
     public var isCovered: Bool {
-        !goals.isEmpty && goalsMet == goals.count
+        goalsInUse > 0 && goalsMet == goalsInUse
     }
 
     /// What is left in the part of the day that `date` falls in.

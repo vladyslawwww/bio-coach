@@ -66,11 +66,11 @@ extension GlanceEntry {
                 ),
             ],
             goals: [
-                .init(pillar: .physique, progress: 1, reading: "142 g protein"),
-                .init(pillar: .longevity, progress: 0.6, reading: "5,120 steps"),
+                .init(pillar: .food, progress: 1, reading: "142 g protein"),
+                .init(pillar: .movement, progress: 0.6, reading: "5,120 steps"),
                 .init(pillar: .strength, progress: 1, reading: "12 working sets"),
-                .init(pillar: .consistency, progress: 1, reading: "4 habits logged"),
-                .init(pillar: .readiness, progress: nil, reading: "Starts with a check-in"),
+                .init(pillar: .mind, progress: nil, reading: "Starts with a check-in"),
+                .init(pillar: .sleep, progress: 1, reading: "7.6 h sleep"),
             ],
             water: .init(loggedMillilitres: 750, routine: .standard),
             slotStarts: [.init(slot: .evening, date: .distantPast)]

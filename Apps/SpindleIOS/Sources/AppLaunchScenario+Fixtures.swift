@@ -62,20 +62,22 @@ extension AppLaunchScenario {
 
     static var todayFixtureWorkouts: [WorkoutSession] {
         do {
-            let set1 = try ExerciseSetLog(
-                exerciseName: "Incline Dumbbell Press",
-                exerciseID: "incline_db_press",
-                loadKg: 30,
-                reps: 10,
-                rir: 2,
-                mindMuscleConnection: 4,
-                perceivedTension: 4,
-                muscleGroup: .chest
-            )
+            let sets = try (0 ..< 3).map { _ in
+                try ExerciseSetLog(
+                    exerciseName: "Incline Dumbbell Press",
+                    exerciseID: "incline_db_press",
+                    loadKg: 30,
+                    reps: 10,
+                    rir: 2,
+                    mindMuscleConnection: 4,
+                    perceivedTension: 4,
+                    muscleGroup: .chest
+                )
+            }
             let cal = fixtureCalendar
             return [0, -1, -4].compactMap { offset -> WorkoutSession? in
                 guard let day = cal.date(byAdding: .day, value: offset, to: fixtureDate) else { return nil }
-                return WorkoutSession(startedAt: day, durationMinutes: 35, sets: [set1])
+                return WorkoutSession(startedAt: day, durationMinutes: 35, sets: sets)
             }
         } catch {
             return []

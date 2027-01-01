@@ -6,29 +6,29 @@ import SwiftUI
 extension PillarKind {
     var emptySentence: String {
         switch self {
-        case .physique: "Log a meal and your protein shows up here."
-        case .longevity: "Connect Apple Health and your steps show up here."
+        case .food: "Log a meal and your protein shows up here."
+        case .movement: "Connect Apple Health and your steps show up here."
         case .strength: "Log one set and your training shows up here."
-        case .consistency: "Log anything and your habits show up here."
-        case .readiness: "Wear your watch to bed and your sleep shows up here."
+        case .mind: "Check in once and your energy shows up here."
+        case .sleep: "Wear your watch to bed and your sleep shows up here."
         }
     }
 
     var lens: AnalyticsLens {
         switch self {
-        case .physique: .nutrition
+        case .food: .nutrition
         case .strength: .training
-        case .longevity, .consistency, .readiness: .recovery
+        case .movement, .mind, .sleep: .recovery
         }
     }
 
     var strandActionTitle: String {
         switch self {
-        case .physique: "Log food"
-        case .longevity: "Log water"
+        case .food: "Log food"
+        case .movement: "See all your numbers"
         case .strength: "Start training"
-        case .consistency: "See past days"
-        case .readiness: "Check in"
+        case .mind: "Check in"
+        case .sleep: "See past days"
         }
     }
 }
@@ -37,11 +37,11 @@ extension PillarKind {
 extension SpindleNavigator {
     func act(on pillar: PillarKind) {
         switch pillar {
-        case .physique: present(.food)
-        case .longevity: present(.water)
+        case .food: present(.food)
+        case .movement: open(.numbers)
         case .strength: open(.training)
-        case .consistency: open(.pastDays)
-        case .readiness: present(.checkIn)
+        case .mind: present(.checkIn)
+        case .sleep: open(.pastDays)
         }
     }
 }

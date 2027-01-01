@@ -82,8 +82,8 @@ struct SpindleNumbersView: View {
     private var measured: [Reading] {
         let history: @MainActor () -> Void = { navigator.present(.analytics(.recovery)) }
         return [
-            insight("sleep", action: { navigator.open(.strand(.readiness)) }),
-            insight("steps", action: { navigator.open(.strand(.longevity)) }),
+            insight("sleep", action: { navigator.open(.strand(.sleep)) }),
+            insight("steps", action: { navigator.open(.strand(.movement)) }),
             insight("hrv", action: history),
             insight("rhr", action: history),
             insight("activeEnergy", action: history),

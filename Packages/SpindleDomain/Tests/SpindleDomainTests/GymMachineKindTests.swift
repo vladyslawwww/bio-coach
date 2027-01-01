@@ -48,6 +48,15 @@ struct GymMachineKindTests {
         #expect(GymMachineKind.titled(in: lines) == nil)
     }
 
+    @Test("A variant below the name is not taken for the plain machine", arguments: [
+        ["LEG PRESS", "SEATED"], ["LEG PRESS", "HORIZONTAL"], ["CHEST PRESS", "DECLINE"],
+        ["ЖИМ НОГАМИ", "ГОРИЗОНТАЛЬНИЙ"],
+    ])
+    func unknownVariant(lines: [String]) {
+        #expect(GymMachineKind.titled(in: lines) == nil)
+        #expect(GymMachineKind.titled(in: [lines[0]]) != nil)
+    }
+
     @Test("The maker is read separately from the kind")
     func maker() {
         #expect(GymMachineKind.maker(in: ["LIFE FITNESS", "Leg Press"]) == "Life Fitness")

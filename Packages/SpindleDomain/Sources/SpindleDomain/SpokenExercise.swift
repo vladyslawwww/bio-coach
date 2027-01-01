@@ -19,13 +19,14 @@ public extension ExerciseCatalog {
         if let first = exact.first {
             return Set(exact.map(\.id)).count == 1 ? first : nil
         }
+        let spoken = words.map { ExerciseNames.Typed(spoken: $0) }
         for loosely in [false, true] {
             let mine = own.filter {
-                ExerciseNames.fit(words, to: ExerciseNames.words($0.name), loosely: loosely)?
+                ExerciseNames.fit(spoken, to: ExerciseNames.words($0.name), loosely: loosely)?
                     .unmatchedNameWords == 0
             }
             let known = all.filter {
-                ExerciseNames.fullyNames($0, words, loosely: loosely)
+                ExerciseNames.fullyNames($0, spoken, loosely: loosely)
             }.map { NamedExercise(name: $0.name, id: $0.id) }
             let found = Set(mine + known)
             if !found.isEmpty {

@@ -6,10 +6,16 @@ public struct HealthSnapshotMerger: Sendable {
     public init() {}
 
     /// Merges multiple source snapshots for the same calendar day (`id`), preferring higher-fidelity sources.
+    /// A day in the food log counts only what was logged in Spindle, so nothing from Fitatu counts twice.
     public func merge(
-        _ snapshots: [DailyHealthSnapshot]
+        _ snapshots: [DailyHealthSnapshot],
+        foodLog: [DailyHealthSnapshot] = []
     ) -> [DailyHealthSnapshot] {
-        let grouped = Dictionary(grouping: snapshots, by: \.id)
+        let logged = Dictionary(
+            foodLog.compactMap { day in day.nutrition.map { (day.id, $0) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let grouped = Dictionary(grouping: snapshots + foodLog, by: \.id)
         return grouped.keys.sorted().compactMap { dayId in
             guard let candidates = grouped[dayId], let primary = candidates.first else {
                 return nil
@@ -17,7 +23,7 @@ public struct HealthSnapshotMerger: Sendable {
             let measuredSteps = candidates.compactMap(\.measuredSteps)
             let measuredEnergy = candidates.compactMap(\.measuredActiveEnergyKcal)
             let sleep = candidates.compactMap(\.sleep).last
-            let nutrition = preferredNutrition(from: candidates.compactMap(\.nutrition))
+            let nutrition = logged[dayId] ?? preferredNutrition(from: candidates.compactMap(\.nutrition))
             let mood = candidates.compactMap(\.mood).last
             let workouts = deduplicateWorkouts(candidates.flatMap(\.workouts))
             let importedActivities = Dictionary(
@@ -45,7 +51,6 @@ public struct HealthSnapshotMerger: Sendable {
 
     private func preferredNutrition(from records: [DailyNutrition]) -> DailyNutrition? {
         records.first { $0.source == .fitatuViaHealthKit }
-            ?? records.first { $0.source == .fitatuImport }
             ?? records.first { $0.source == .manualEntry }
             ?? records.first
     }

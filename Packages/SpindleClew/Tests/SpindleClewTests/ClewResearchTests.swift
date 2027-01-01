@@ -10,6 +10,7 @@ struct ClewResearchTests {
         #expect(ClewCalculation.evaluate("multiply", 60, 8) == 480)
         #expect(ClewCalculation.evaluate("divide", 480, 8) == 60)
         #expect(ClewCalculation.evaluate("percent_change", 80, 90) == 12.5)
+        #expect(ClewCalculation.evaluate("percent_change", 0, 90) == nil)
         #expect(ClewCalculation.evaluate("divide", 10, 0) == nil)
         #expect(ClewCalculation.evaluate("multiply", .greatestFiniteMagnitude, 2) == nil)
         #expect(ClewCalculation.evaluate("add", .nan, 2) == nil)
@@ -22,6 +23,16 @@ struct ClewResearchTests {
         #expect(studies.first?.abstractText == "Example abstract")
         let other = try await ClewResearch.studies("strength", transport: StudyFixture(firstID: "../"))
         #expect(other.isEmpty)
+    }
+
+    @Test("A study question of up to 120 characters is sent, a longer one is not") func questionLength()
+        async throws
+    {
+        let longest = String(repeating: "a", count: 120)
+        #expect(try await !ClewResearch.studies(longest, transport: StudyFixture()).isEmpty)
+        await #expect(throws: PublicWebError.unsafeURL) {
+            try await ClewResearch.studies(longest + "a", transport: StudyFixture())
+        }
     }
 
     @Test("AC-2 sources use the article ID and omit unrelated image hosts")

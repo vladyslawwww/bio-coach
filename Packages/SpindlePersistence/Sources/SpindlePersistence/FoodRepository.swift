@@ -32,7 +32,7 @@ final class FoodEntryEntity {
 @ModelActor
 public actor FoodRepository {
     private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
+    let decoder = JSONDecoder()
     private var saveOperation: @Sendable (ModelContext) throws -> Void = { try $0.save() }
 
     func setSaveOperation(_ operation: @escaping @Sendable (ModelContext) throws -> Void) {
@@ -81,15 +81,7 @@ public actor FoodRepository {
 
     /// Adds an entry or corrects the one with the same ID, including its time.
     public func save(_ entry: FoodEntry) throws {
-        try commit {
-            let payload = try encoder.encode(entry)
-            if let stored = try entryEntity(entry.id) {
-                stored.loggedAt = entry.loggedAt
-                stored.payload = payload
-            } else {
-                modelContext.insert(FoodEntryEntity(id: entry.id, loggedAt: entry.loggedAt, payload: payload))
-            }
-        }
+        try commit { try store(entry) }
     }
 
     public func deleteEntry(id: UUID) throws {
@@ -98,7 +90,17 @@ public actor FoodRepository {
         }
     }
 
-    private func store(_ food: Food) throws {
+    func store(_ entry: FoodEntry) throws {
+        let payload = try encoder.encode(entry)
+        if let stored = try entryEntity(entry.id) {
+            stored.loggedAt = entry.loggedAt
+            stored.payload = payload
+        } else {
+            modelContext.insert(FoodEntryEntity(id: entry.id, loggedAt: entry.loggedAt, payload: payload))
+        }
+    }
+
+    func store(_ food: Food) throws {
         let payload = try encoder.encode(food)
         if let stored = try entity(food.id) {
             stored.payload = payload
@@ -107,15 +109,15 @@ public actor FoodRepository {
         }
     }
 
-    private func entity(_ id: UUID) throws -> FoodEntity? {
+    func entity(_ id: UUID) throws -> FoodEntity? {
         try modelContext.fetch(FetchDescriptor<FoodEntity>(predicate: #Predicate { $0.id == id })).first
     }
 
-    private func entryEntity(_ id: UUID) throws -> FoodEntryEntity? {
+    func entryEntity(_ id: UUID) throws -> FoodEntryEntity? {
         try modelContext.fetch(FetchDescriptor<FoodEntryEntity>(predicate: #Predicate { $0.id == id })).first
     }
 
-    private func commit(_ change: () throws -> Void) throws {
+    func commit(_ change: () throws -> Void) throws {
         do {
             try change()
             try saveOperation(modelContext)

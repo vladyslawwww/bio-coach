@@ -119,9 +119,9 @@ struct BYOKProviderStreamTests {
             #"{"type":"message_delta","delta":{"stop_reason":"tool_use"}}"#,
             #"{"type":"message_stop"}"#,
         ], [
-            #"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
-            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"All "}}"#,
-            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"set."}}"#,
+            #"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":"All "}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"se"}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"t."}}"#,
             #"{"type":"content_block_stop","index":0}"#,
             #"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#,
             #"{"type":"message_stop"}"#,

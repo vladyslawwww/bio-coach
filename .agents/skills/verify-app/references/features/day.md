@@ -8,6 +8,6 @@ Launch with `--spindle-scenario todayEmpty|todayPopulated|todayOffline|todayErro
 4. Tap a thread. Check the sentence, chart and **How do you know?** against the same data.
 5. Open **Everything**. Search for a feature by name, then for a word that matches nothing.
 6. Open **Past days**, change month and choose a day.
-7. Repeat with the Cloth look, the largest text size, Reduce Motion and VoiceOver.
+7. Repeat at dawn, noon, dusk and night (`--spindle-minute`, in minutes after midnight), with the largest text size, Reduce Motion and VoiceOver.
 
 Colour always comes with a name and a value.

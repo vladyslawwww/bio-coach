@@ -41,7 +41,7 @@ struct AppBackupTests {
     @Test("AC-2: a backup replaces the other phone's files, database and settings at its next launch")
     func restoresEverything() throws {
         let source = phone("old", settings: [
-            "spindle.design.appearance": "indigo",
+            "spindle.design.appearance": "dark",
             "AppleLanguages": ["pl"],
         ])
         try write("[1]", to: source.folder.appending(path: "Spindle/workouts.json"))
@@ -77,7 +77,7 @@ struct AppBackupTests {
             atPath: target.folder.appending(path: "Spindle/conditioning.json").path
         ))
         #expect(try checkInCount(in: target.folder) == 1)
-        #expect(target.settings["spindle.design.appearance"] as? String == "indigo")
+        #expect(target.settings["spindle.design.appearance"] as? String == "dark")
         #expect(target.settings["voice.engine"] == nil)
         #expect(target.settings["AppleLanguages"] as? [String] == ["en"])
         #expect(try !target.store.applyPendingRestore())

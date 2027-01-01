@@ -166,5 +166,6 @@ public struct FoodEntry: Identifiable, Codable, Equatable, Sendable {
         source = try values.decode(DataSourceKind.self, forKey: .source)
         guard amount.isFinite, amount > 0 else { throw DomainValidationError.invalidFoodAmount }
         try Food.validate(margin: estimateMargin)
+        guard !foodName.allSatisfy(\.isWhitespace) else { throw DomainValidationError.emptyFoodName }
     }
 }

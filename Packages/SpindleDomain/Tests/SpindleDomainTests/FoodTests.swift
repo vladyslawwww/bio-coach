@@ -58,6 +58,8 @@ func cookedDish() throws {
     let dish = try Food(cooking: "Cutlets", from: ingredients, cookedWeightGrams: 400)
     #expect(dish.facts.energyKcal == 120)
     #expect(dish.facts.proteinGrams == 15)
+    #expect(dish.facts.carbsGrams == 9)
+    #expect(dish.facts.fatGrams == 3)
     #expect(dish.facts.nutrients[.sugars] == 6)
     #expect(dish.facts.nutrients[.salt] == nil, "One unknown ingredient makes the dish unknown")
     #expect(dish.origin == .cooked)
@@ -191,7 +193,8 @@ func combinedMargins() throws {
 }
 
 @Test("Stored records that break the rules do not load", arguments: [
-    (#""amount":50"#, #""amount":-50"#),
+    (#""amount":50"#, #""amount":0"#),
+    (#""foodName":"Yoghurt""#, #""foodName":" ""#),
     (#""energyKcal":40"#, #""energyKcal":-40"#),
     (#""estimateMargin":0.5"#, #""estimateMargin":2"#),
 ])

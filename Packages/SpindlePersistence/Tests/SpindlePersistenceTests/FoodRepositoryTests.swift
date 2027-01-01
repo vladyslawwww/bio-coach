@@ -1,7 +1,10 @@
 import Foundation
 import SpindleDomain
-import SpindlePersistence
+import SwiftData
 import Testing
+
+// WHITEBOX: Replaces the save step to prove a failed write changes nothing.
+@testable import SpindlePersistence
 
 private let noon = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -18,17 +21,27 @@ private func food(
     )
 }
 
-private func withFolder(_ body: (URL) async throws -> Void) async throws {
+private func memoryRepository() throws -> FoodRepository {
+    try FoodRepository(modelContainer: SpindleDatabase.makeDefaultContainer(inMemoryOnly: true))
+}
+
+private func withStore(_ body: (URL) async throws -> Void) async throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { do { try FileManager.default.removeItem(at: folder) } catch { Issue.record(error) } }
-    try await body(folder)
+    try await body(folder.appending(path: "default.store"))
 }
+
+private func open(_ store: URL) throws -> FoodRepository {
+    try FoodRepository(modelContainer: SpindleDatabase.makeFileContainer(at: store))
+}
+
+private struct DiskFull: Error {}
 
 @Test("AC-1 and AC-3 entries survive food edits, deletion and reopening")
 func entriesKeepTheirNumbers() async throws {
-    try await withFolder { folder in
-        let repository = FoodRepository(folder: folder)
+    try await withStore { store in
+        let repository = try open(store)
         let original = try food("Skyr")
         let entry = try FoodEntry(food: original, amount: 150, loggedAt: noon)
         try await repository.save(original)
@@ -37,7 +50,7 @@ func entriesKeepTheirNumbers() async throws {
         try await repository.save(edited)
         #expect(try await repository.foods() == [edited])
 
-        let reopened = FoodRepository(folder: folder)
+        let reopened = try open(store)
         let day = DateInterval(start: noon, duration: 60)
         #expect(try await reopened.entries(in: day) == [entry])
         try await reopened.deleteFood(id: original.id)
@@ -48,65 +61,91 @@ func entriesKeepTheirNumbers() async throws {
 
 @Test("Saves from two parts of the app at once are all kept")
 func concurrentWriters() async throws {
-    try await withFolder { folder in
+    try await withStore { store in
         let item = try food("Bread")
+        let container = try SpindleDatabase.makeFileContainer(at: store)
         try await withThrowingTaskGroup(of: Void.self) { group in
             for index in 0 ..< 40 {
                 group.addTask {
-                    let writer = FoodRepository(folder: folder)
+                    let writer = FoodRepository(modelContainer: container)
                     try await writer.save(food("Food \(index)"))
                     try await writer.save(FoodEntry(food: item, amount: 10, loggedAt: noon))
                 }
             }
             try await group.waitForAll()
         }
-        let reopened = FoodRepository(folder: folder)
+        let reopened = try open(store)
         #expect(try await reopened.foods().count == 40)
         #expect(try await reopened.entries(in: DateInterval(start: noon, duration: 1)).count == 40)
     }
 }
 
-@Test("A damaged file is reported and left as it was")
-func damagedFile() async throws {
-    try await withFolder { folder in
-        let repository = FoodRepository(folder: folder)
-        try await repository.save(food("Bread"))
-        let file = folder.appending(path: "foods.json")
-        let text = try String(contentsOf: file, encoding: .utf8)
-        let broken = text.replacingOccurrences(of: "\"energyKcal\":100", with: "\"energyKcal\":-1")
-        #expect(broken != text)
-        try Data(broken.utf8).write(to: file)
-        await #expect(throws: (any Error).self) { try await repository.save(food("Milk")) }
-        #expect(try String(contentsOf: file, encoding: .utf8) == broken)
+@Test("An entry moved across New Year is there once, and deleting it leaves nothing")
+func entryChangesDate() async throws {
+    try await withStore { store in
+        let repository = try open(store)
+        let item = try food("Bread")
+        let newYear = Date(timeIntervalSince1970: 1_798_761_600)
+        let entry = try FoodEntry(food: item, amount: 50, loggedAt: newYear.addingTimeInterval(-1))
+        let moved = try FoodEntry(id: entry.id, food: item, amount: 80, loggedAt: newYear)
+        try await repository.save(entry)
+        try await repository.save(moved)
+        let both = DateInterval(start: newYear.addingTimeInterval(-86400), duration: 2 * 86400)
+        #expect(try await open(store).entries(in: both) == [moved])
+        try await repository.deleteEntry(id: entry.id)
+        #expect(try await open(store).entries(in: both).isEmpty)
     }
 }
 
-@Test("An entry moved to another month is there once")
-func entryChangesMonth() async throws {
-    let repository = FoodRepository(folder: nil)
-    let item = try food("Bread")
-    let entry = try FoodEntry(food: item, amount: 50, loggedAt: noon)
-    let earlier = noon.addingTimeInterval(-40 * 86400)
-    let moved = try FoodEntry(id: entry.id, food: item, amount: 50, loggedAt: earlier)
-    try await repository.save(entry)
-    try await repository.replace(entry, with: moved)
-    let all = DateInterval(start: noon.addingTimeInterval(-90 * 86400), duration: 180 * 86400)
-    #expect(try await repository.entries(in: all) == [moved])
+@Test("A save that fails leaves everything as it was")
+func failedSave() async throws {
+    try await withStore { store in
+        let repository = try open(store)
+        let owner = try food("Bread", barcodes: ["111"])
+        let entry = try FoodEntry(food: owner, amount: 50, loggedAt: noon)
+        try await repository.save(owner)
+        try await repository.save(entry)
+        await repository.setSaveOperation { _ in throw DiskFull() }
+        let moved = try FoodEntry(
+            id: entry.id,
+            food: owner,
+            amount: 80,
+            loggedAt: noon.addingTimeInterval(60)
+        )
+        await #expect(throws: DiskFull.self) { try await repository.save(moved) }
+        await #expect(throws: DiskFull.self) { try await repository.save(food("Thief", barcodes: ["111"])) }
+        await #expect(throws: DiskFull.self) { try await repository.deleteEntry(id: entry.id) }
+        await #expect(throws: DiskFull.self) { try await repository.deleteFood(id: owner.id) }
+        let hour = DateInterval(start: noon, duration: 3600)
+        for reader in try [repository, open(store)] {
+            #expect(try await reader.foods() == [owner])
+            #expect(try await reader.entries(in: hour) == [entry])
+        }
+    }
 }
 
-@Test("Logging and showing a day stay under 100 ms in a full month")
-func busyMonth() async throws {
-    try await withFolder { folder in
+@Test("Logging and showing a day stay fast after 3,000 entries")
+func longHistory() async throws {
+    try await withStore { store in
+        let container = try SpindleDatabase.makeFileContainer(at: store)
         let item = try food("Bread")
-        let month = try (0 ..< 600).map {
-            try FoodEntry(food: item, amount: 10, loggedAt: noon.addingTimeInterval(Double($0) * 60))
+        let context = ModelContext(container)
+        for index in 0 ..< 3000 {
+            let entry = try FoodEntry(
+                food: item,
+                amount: 10,
+                loggedAt: noon.addingTimeInterval(Double(index) * 3600)
+            )
+            try context.insert(FoodEntryEntity(
+                id: entry.id, loggedAt: entry.loggedAt, payload: JSONEncoder().encode(entry)
+            ))
         }
-        try JSONEncoder().encode(month).write(to: folder.appending(path: "entries-2027-01.json"))
-        let repository = FoodRepository(folder: folder)
+        try context.save()
+        let repository = FoodRepository(modelContainer: container)
         let elapsed = try await ContinuousClock().measure {
             try await repository.save(FoodEntry(food: item, amount: 10, loggedAt: noon))
-            let day = DateInterval(start: noon, duration: 600 * 60)
-            #expect(try await repository.entries(in: day).count == 601)
+            let day = DateInterval(start: noon, duration: 86400)
+            #expect(try await repository.entries(in: day).count == 25)
         }
         #expect(elapsed < .milliseconds(100))
     }
@@ -114,7 +153,7 @@ func busyMonth() async throws {
 
 @Test("AC-3 an entry can be corrected and deleted")
 func entryCorrection() async throws {
-    let repository = FoodRepository(folder: nil)
+    let repository = try memoryRepository()
     let item = try food("Bread")
     let entry = try FoodEntry(food: item, amount: 50, loggedAt: noon)
     let corrected = try FoodEntry(id: entry.id, food: item, amount: 80, loggedAt: noon)
@@ -122,14 +161,14 @@ func entryCorrection() async throws {
     try await repository.save(entry)
     try await repository.save(corrected)
     #expect(try await repository.entries(in: day) == [corrected])
-    try await repository.delete(corrected)
-    try await repository.delete(corrected)
+    try await repository.deleteEntry(id: corrected.id)
+    try await repository.deleteEntry(id: corrected.id)
     #expect(try await repository.entries(in: day).isEmpty)
 }
 
 @Test("A day's entries are in order and exclude the next midnight")
 func entriesForOneDay() async throws {
-    let repository = FoodRepository(folder: nil)
+    let repository = try memoryRepository()
     let item = try food("Bread")
     for offset in [-1.0, 3600, 0, 86400] {
         let entry = try FoodEntry(food: item, amount: 10, loggedAt: noon.addingTimeInterval(offset))
@@ -141,7 +180,7 @@ func entriesForOneDay() async throws {
 
 @Test("A barcode finds one food and moves when another food takes it")
 func barcodeBelongsToOneFood() async throws {
-    let repository = FoodRepository(folder: nil)
+    let repository = try memoryRepository()
     let first = try food("Old", barcodes: ["111", "222"])
     let second = try food("New", barcodes: ["222"])
     try await repository.save(first)
@@ -153,4 +192,21 @@ func barcodeBelongsToOneFood() async throws {
     #expect(kept?.portions == first.portions)
     #expect(try await repository.food(barcode: "333") == nil)
     #expect(try await repository.foods().map(\.name) == ["New", "Old"])
+}
+
+@Test("A phone that had only health days keeps them when food arrives")
+func databaseGainsFood() async throws {
+    try await withStore { store in
+        let day = DailyHealthSnapshot(id: "2027-01-15", day: noon, steps: 4000, activeEnergyKcal: 200)
+        let before = Schema([HealthSnapshotEntity.self])
+        let old = try ModelContainer(
+            for: before,
+            configurations: [ModelConfiguration(schema: before, url: store, cloudKitDatabase: .none)]
+        )
+        try await SwiftDataHealthSnapshotRepository(modelContainer: old).upsert(day)
+
+        let container = try SpindleDatabase.makeFileContainer(at: store)
+        try await FoodRepository(modelContainer: container).save(food("Bread"))
+        #expect(try await SwiftDataHealthSnapshotRepository(modelContainer: container).fetchAll() == [day])
+    }
 }

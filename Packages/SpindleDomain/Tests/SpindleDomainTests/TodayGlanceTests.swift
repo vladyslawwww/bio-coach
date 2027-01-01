@@ -1,0 +1,89 @@
+import Foundation
+import SpindleDomain
+import Testing
+
+@Suite("What widgets, notifications and watch faces know about a day")
+struct TodayGlanceTests {
+    private let midnight = Date(timeIntervalSince1970: 86400)
+
+    private func step(_ id: String, _ slot: RoutineSlot) -> TodayGlance.Step {
+        .init(
+            id: id,
+            title: id,
+            detail: "",
+            kind: .eveningCloseout,
+            slot: slot,
+            finishesWithTap: true
+        )
+    }
+
+    private func glance(goals: [TodayGlance.Goal] = []) -> TodayGlance {
+        TodayGlance(
+            dayID: "1970-01-02",
+            isPaused: false,
+            steps: [step("a", .morning), step("b", .evening), step("c", .evening)],
+            goals: goals,
+            water: .init(loggedMillilitres: 0, routine: .standard),
+            slotStarts: [
+                .init(slot: .evening, date: midnight),
+                .init(slot: .morning, date: midnight + 5 * 3600),
+                .init(slot: .evening, date: midnight + 18 * 3600),
+            ]
+        )
+    }
+
+    @Test("Only the steps of the current part of the day are listed")
+    func stepsFollowTheClock() {
+        let day = glance()
+        #expect(day.steps(at: midnight - 1).isEmpty)
+        #expect(day.steps(at: midnight).map(\.id) == ["b", "c"])
+        #expect(day.steps(at: midnight + 5 * 3600 - 1).map(\.id) == ["b", "c"])
+        #expect(day.steps(at: midnight + 5 * 3600).map(\.id) == ["a"])
+        #expect(day.steps(at: midnight + 18 * 3600).map(\.id) == ["b", "c"])
+    }
+
+    @Test("A goal counts as met only when it is full")
+    func goalsMet() {
+        let day = glance(goals: [
+            .init(pillar: .physique, progress: 1, reading: ""),
+            .init(pillar: .longevity, progress: 0.99, reading: ""),
+            .init(pillar: .strength, progress: nil, reading: ""),
+        ])
+        #expect(day.goalsMet == 1)
+        #expect(day.replacingGoals(with: []).goals.isEmpty)
+        #expect(day.replacingGoals(with: []).steps == day.steps)
+    }
+
+    @Test("Bottles left round up, and never go below none", arguments: [
+        (0, 2, 0.0), (1, 2, 1.0 / 1500), (750, 1, 0.5), (751, 1, 751.0 / 1500),
+        (1499, 1, 1499.0 / 1500), (1500, 0, 1.0), (4000, 0, 1.0),
+    ])
+    func bottles(logged: Int, left: Int, progress: Double) {
+        let water = TodayGlance.Water(loggedMillilitres: logged, routine: .standard)
+        #expect(water.bottlesLeft == left)
+        #expect(water.progress == progress)
+    }
+
+    @Test("Every link opens the screen it was made for")
+    func links() throws {
+        for link in SpindleLink.allCases {
+            #expect(try SpindleLink(url: #require(link.url)) == link)
+        }
+        #expect(try SpindleLink(url: #require(URL(string: "https://training"))) == nil)
+        #expect(try SpindleLink(url: #require(URL(string: "spindle://elsewhere"))) == nil)
+        #expect(try SpindleLink(url: #require(URL(string: "spindle:training"))) == nil)
+    }
+
+    @Test("Steps that need a value open their screen, the rest finish with a tap")
+    func stepKinds() {
+        let tapped = RoutineItemKind.allCases.filter(\.needsNoInput)
+        #expect(Set(tapped) == [
+            .morningSupplements, .eveningSupplements, .hydrationTarget, .eveningCloseout,
+        ])
+        #expect(RoutineItemKind.morningSupplements.supplementSlots == [.morning, .withMeal])
+        #expect(RoutineItemKind.eveningSupplements.supplementSlots == [.evening])
+        #expect(RoutineItemKind.weighIn.supplementSlots.isEmpty)
+        #expect(RoutineItemKind.weighIn.link == .body)
+        #expect(RoutineItemKind.workoutOrMVS.link == .training)
+    }
+}

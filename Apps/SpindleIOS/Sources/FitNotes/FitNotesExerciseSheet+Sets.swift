@@ -11,7 +11,10 @@ extension FitNotesExerciseSheet {
     }
 
     var setProgress: some View {
-        SpindleSetProgress(done: workingSets, planned: plannedSets)
+        VStack(alignment: .leading, spacing: SpindleSpacing.lg) {
+            SpindleSetProgress(done: workingSets, planned: plannedSets)
+            RestPill()
+        }
     }
 
     func lastSessionStrip(_ prior: ExerciseSessionRecord) -> some View {

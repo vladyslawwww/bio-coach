@@ -75,7 +75,7 @@ extension FitNotesTrainView {
     private var hasTopBanner: Bool {
         trainingStore.state.mode == .offline
             || trainingStore.state.mode == .error
-            || fitNotes.restTimer != nil
+            || RestTimerCenter.shared.timer != nil
             || fitNotes.statusNotice != nil
     }
 }

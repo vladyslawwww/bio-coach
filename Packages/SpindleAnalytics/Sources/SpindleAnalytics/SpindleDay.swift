@@ -116,21 +116,11 @@ enum SpindleDuration {
     }
 }
 
-extension RoutineSlot {
-    var moment: String {
-        switch self {
-        case .morning: "this morning"
-        case .daytime: "this afternoon"
-        case .evening: "tonight"
-        }
-    }
-}
-
 extension PillarKind {
     /// What adds this pillar's first thread.
     var firstStep: String {
         switch self {
-        case .physique: "Starts with a meal or a weigh-in"
+        case .physique: "Starts with food or weight"
         case .longevity: "Starts with steps or sleep"
         case .strength: "Starts with one set"
         case .consistency: "Starts with anything you log"

@@ -18,7 +18,7 @@ private struct WatchWorkoutSink: WatchSessionSinkProtocol {
 
 @main
 struct SpindleIOSApp: App {
-    @UIApplicationDelegateAdaptor(AppleHealthAppDelegate.self) private var healthDelegate
+    @UIApplicationDelegateAdaptor(SpindleAppDelegate.self) private var delegate
     @State private var pendingRestore = PendingRestore()
     let watchReceiver = WatchConnectivityReceiver(
         receiver: WatchSessionIngestor(
@@ -45,14 +45,14 @@ struct SpindleIOSApp: App {
 
     private var root: some View {
         AppRootView(
-            scenario: healthDelegate.scenario,
-            health: healthDelegate.health,
-            measurements: healthDelegate.measurements,
-            refreshAppleHealth: { await healthDelegate.refreshAppleHealth() },
-            updateHealthObservation: { await healthDelegate.updateHealthObservation(enabled: $0) }
+            scenario: delegate.scenario,
+            health: delegate.health,
+            measurements: delegate.measurements,
+            refreshAppleHealth: { await delegate.refreshAppleHealth() },
+            updateHealthObservation: { await delegate.updateHealthObservation(enabled: $0) }
         )
         .task {
-            if healthDelegate.scenario == nil {
+            if delegate.scenario == nil {
                 watchReceiver.activate()
             }
         }

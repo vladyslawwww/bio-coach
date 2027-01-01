@@ -39,16 +39,17 @@ extension CoachHarnessStore {
     func refreshProactiveSignals(executor: SpindleAppToolExecutor) async {
         proactiveSignals = await executor.computeProactiveSignals()
         if let due = CoachFollowUp.due, due <= Date(), !isThinking {
+            let topic = CoachFollowUp.topic ?? "my recent training and progress toward my goals"
             CoachFollowUp.consume()
             if proactiveAutoCheckIn, hasAPIKey {
                 executor.reviewOnly = true
                 defer { executor.reviewOnly = false }
                 await send(
-                    "Review my goals, recent training and recovery. Read only. Suggest one next step.",
+                    "We planned to look at: \(topic). Read only. Suggest one next step.",
                     executor: executor
                 )
             } else {
-                pendingPromptDraft = "Review my recent training and progress toward my goals."
+                pendingPromptDraft = "We planned to look at: \(topic)."
             }
             return
         }

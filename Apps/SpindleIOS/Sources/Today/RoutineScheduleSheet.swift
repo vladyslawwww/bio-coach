@@ -4,7 +4,7 @@ import SwiftUI
 /// Compact offline sheet to edit Morning/Daytime/Evening routine windows, item cadences, and pillar goals.
 struct RoutineScheduleSheet: View {
     @Bindable var dailyRoutine: DailyRoutineStore
-    @AppStorage(RoutineNotificationScheduler.enabledKey) private var notificationsEnabled = false
+    @AppStorage(RoutineReminderScheduler.enabledKey) private var notificationsEnabled = false
     @Environment(\.dismiss) private var dismiss
 
     @State private var morningHour: Int = 5
@@ -28,11 +28,11 @@ struct RoutineScheduleSheet: View {
                         .font(.footnote)
                         .foregroundStyle(SpindlePalette.inkMuted)
                 }
+                remindersSection
                 windowsSection
                 cadenceSection
                 itemsSection
                 pillarGoalsSection
-                remindersSection
                 resetSection
             }
             .navigationTitle("Daily list")
@@ -125,17 +125,20 @@ struct RoutineScheduleSheet: View {
     }
 
     private var remindersSection: some View {
-        Section("Reminders") {
-            Toggle("Routine and measurement reminders", isOn: Binding(
+        Section {
+            Toggle("Remind me", isOn: Binding(
                 get: { notificationsEnabled },
                 set: { enabled in
                     Task {
-                        if await RoutineNotificationScheduler.setEnabled(enabled) == false {
+                        if await RoutineReminderScheduler.setEnabled(enabled) == false {
                             errorNotice = "Allow Spindle notifications in iOS Settings."
                         }
                     }
                 }
             ))
+        } footer: {
+            Text("At \(morningHour):00 and \(eveningHour):00, and on measuring days. "
+                + "Nothing comes when that part of the list is done.")
         }
     }
 

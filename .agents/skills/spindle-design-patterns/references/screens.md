@@ -75,7 +75,7 @@ Native `Form` and grouped `List`. Show the current value on the row. Sections fo
 
 ## Widgets and Live Activities
 
-One value, one state, one action. A widget is a glance at layer 1 and deep links to the matching screen. A Live Activity exists only while something is running (workout, rest timer) and ends by itself.
+A widget shows what is next and finishes it in place. Small: one step. Medium: up to three steps. Large: steps, five goals by name, water. A circle finishes a step, an arrow opens the screen where a value is entered. A Live Activity exists only while something is running (rest timer, routine) and can be ended where it is shown. Rules are in `docs/design/spindle.md`, "Outside the app".
 
 ## Watch
 

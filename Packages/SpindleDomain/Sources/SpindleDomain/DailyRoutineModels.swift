@@ -18,6 +18,15 @@ public enum RoutineSlot: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 
+    /// How a sentence names it: "2 left tonight".
+    public var moment: String {
+        switch self {
+        case .morning: "this morning"
+        case .daytime: "this afternoon"
+        case .evening: "tonight"
+        }
+    }
+
     public var sortOrder: Int {
         switch self {
         case .morning: 0

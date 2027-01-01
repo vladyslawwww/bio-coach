@@ -14,10 +14,9 @@ enum CoachProactiveNotifications {
         let defaults = UserDefaults.standard
         guard defaults.bool(forKey: enabledKey) else { return }
         let day = health.currentDayId
-        guard defaults.string(forKey: deliveredDayKey) != day else { return }
-        let center = UNUserNotificationCenter.current()
-        let status = await center.notificationSettings().authorizationStatus
-        guard [.authorized, .provisional, .ephemeral].contains(status) else { return }
+        guard
+            defaults.string(forKey: deliveredDayKey) != day,
+            await SpindleNotification.isAllowed else { return }
         do {
             async let sessions = TrainingSessionStore.localRepository.fetchAll()
             async let plans = ActivityPlanRepository.local.fetchAll()
@@ -34,10 +33,19 @@ enum CoachProactiveNotifications {
             guard
                 lowSleep && highStress && gymPlannedToday || plateau, defaults.bool(forKey: enabledKey),
                 defaults.string(forKey: deliveredDayKey) != day else { return }
-            let content = UNMutableNotificationContent()
-            content.title = "Spindle"
-            content.body = "Coach has a training check-in for you."
-            try await center.add(UNNotificationRequest(
+            // The Lock Screen is public, so this names training but never sleep or stress.
+            let content = plateau
+                ? SpindleNotification.content(
+                    title: "One lift has stalled",
+                    body: "Coach can suggest what to change next time.",
+                    link: .coach
+                )
+                : SpindleNotification.content(
+                    title: "Training is planned today",
+                    body: "Coach can suggest a lighter session.",
+                    link: .coach
+                )
+            try await UNUserNotificationCenter.current().add(UNNotificationRequest(
                 identifier: "spindle.proactive." + day,
                 content: content,
                 trigger: nil

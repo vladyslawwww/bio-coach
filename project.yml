@@ -39,8 +39,9 @@ targets:
       - path: Apps/SpindleIOS/Sources
       - path: Apps/SpindleIOS/Resources
       - path: Vendor/CTinyASR-LICENSE.txt
-      - path: Apps/SpindleIOS/RestTimerShared
-      - path: Apps/SpindleIOS/WidgetShared
+      - path: Apps/SpindleIOS/SurfacesShared
+        excludes: [AGENTS.md]
+      - path: Apps/SpindleGlance/Sources
       - path: Apps/SpindleBrand/Sources
       - path: Apps/SpindleBrand/Resources
     settings:
@@ -99,22 +100,23 @@ targets:
         product: SpindleVoice
       - package: OpenUI
         product: OpenUI
-      - target: SpindleRestWidget
+      - target: SpindleWidgets
         embed: true
       - target: SpindleWatch
         embed: true
 
-  SpindleRestWidget:
+  SpindleWidgets:
     type: app-extension
     platform: iOS
     sources:
-      - path: Apps/SpindleIOS/RestWidget/Sources
-      - path: Apps/SpindleIOS/RestTimerShared
-      - path: Apps/SpindleIOS/WidgetShared
+      - path: Apps/SpindleIOS/Widgets/Sources
+      - path: Apps/SpindleIOS/SurfacesShared
+        excludes: [AGENTS.md]
+      - path: Apps/SpindleGlance/Sources
       - path: Apps/SpindleBrand/Sources
       - path: Apps/SpindleBrand/Resources
     info:
-      path: Apps/SpindleIOS/RestWidget/Info.plist
+      path: Apps/SpindleIOS/Widgets/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -122,20 +124,16 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
-      path: Apps/SpindleIOS/RestWidget/SpindleRestWidget.entitlements
+      path: Apps/SpindleIOS/Widgets/SpindleWidgets.entitlements
       properties:
         com.apple.security.application-groups: [group.io.github.vladyslawwww.spindle]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.vladyslawwww.spindle.restwidget
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.vladyslawwww.spindle.widgets
         SKIP_INSTALL: YES
     dependencies:
       - package: SpindleWorkspace
-        product: SpindleAnalytics
-      - package: SpindleWorkspace
         product: SpindleDomain
-      - package: SpindleWorkspace
-        product: SpindlePersistence
 
   SpindleWatch:
     type: application

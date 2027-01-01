@@ -17,8 +17,15 @@ extension AppRootView {
                     await dailyRoutine.clearOverride(itemID: item.item.id, dayID: routineEvaluation.dayID)
                 }
             },
-            undo: dailyRoutine.canUndo ? undoLastChange : nil
+            undo: dailyRoutine.canUndo ? undoLastChange : nil,
+            showOnLockScreen: showOnLockScreen
         )
+    }
+
+    private func showOnLockScreen(_ slot: RoutineSlot) {
+        let glance = TodayGlance(archive: dailyRoutine.archive, input: analyticsInput)
+        let finished = routineEvaluation.items(for: slot).count(where: \.status.isDoneOrSkipped)
+        Task { await RoutineLockScreen.show(slot, finished: finished, glance: glance) }
     }
 
     private func undoLastChange() {

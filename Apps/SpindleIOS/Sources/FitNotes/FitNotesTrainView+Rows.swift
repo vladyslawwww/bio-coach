@@ -13,9 +13,7 @@ extension FitNotesTrainView {
             )
             .accessibilityIdentifier(AccessibilityID.trainStatusBanner)
         }
-        if fitNotes.restTimer != nil {
-            restPill
-        }
+        RestPill()
         if let notice = fitNotes.statusNotice {
             HStack {
                 Text(notice).font(.callout)
@@ -24,29 +22,6 @@ extension FitNotesTrainView {
                     .labelStyle(.iconOnly)
                     .buttonStyle(SpindleTextButtonStyle())
             }
-            .foregroundStyle(SpindlePalette.ink)
-        }
-    }
-
-    private var restPill: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let remaining = Int(ceil(fitNotes.restTimer?.remaining(at: context.date) ?? 0))
-            HStack(spacing: SpindleSpacing.sm) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(remaining > 0 ? formatTime(remaining) : "Ready")
-                        .font(SpindleType.display(.title))
-                        .monospacedDigit()
-                    Text(remaining > 0 ? "Rest" : "Rest is over").font(.subheadline)
-                        .foregroundStyle(SpindlePalette.inkMuted)
-                }
-                .accessibilityElement(children: .combine)
-                Spacer()
-                Button("-15 s") { fitNotes.adjustRestTimer(by: -15) }.accessibilityLabel("15 seconds less")
-                Button("+15 s") { fitNotes.adjustRestTimer(by: 15) }.accessibilityLabel("15 seconds more")
-                Button("Skip") { fitNotes.skipRestTimer() }.accessibilityLabel("Skip rest")
-            }
-            .font(.subheadline.weight(.semibold))
-            .buttonStyle(RestButtonStyle())
             .foregroundStyle(SpindlePalette.ink)
         }
     }
@@ -110,20 +85,5 @@ extension FitNotesTrainView {
             return group.targetSets.map { "0 of \($0) sets" } ?? "Tap to log"
         }
         return "\(group.workingSetCount) set\(group.workingSetCount == 1 ? "" : "s")"
-    }
-
-    private func formatTime(_ seconds: Int) -> String {
-        String(format: "%d:%02d", seconds / 60, seconds % 60)
-    }
-}
-
-private struct RestButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .overlay { Capsule().strokeBorder(SpindlePalette.strokeSubtle, lineWidth: 1.5) }
-            .contentShape(Capsule())
-            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

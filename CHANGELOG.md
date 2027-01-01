@@ -6,6 +6,7 @@ Releases track moving tags: `experimental` (`develop`) and `stable` / `latest` (
 ## [Unreleased]
 
 ### Value for athletes and AuDHD brains
+- **Goals within one tap, outside the app (#167):** Widgets show what is left, your five goals and water, and finish steps or log a bottle without opening Spindle. Reminders name the first step and can finish it or come back in an hour. Logging a set starts a rest countdown in the Dynamic Island with 15 seconds more and Skip. Water, training and Coach are in Control Center. Widgets added earlier need to be added again.
 - **New name, look and navigation: Spindle (#156):** The app is now Spindle. The day opens on one next step and five plain rows, and Everything finds every screen by name.
 - **Spindle everywhere (#160):** The project moved to `vladyslawwww/spindle`, and the code, app targets and downloads use the new name. iOS treats this as a new app: delete the earlier app after installing. Its data does not move over.
 - **Back up and restore (#163):** Settings can save everything in the app to one file and restore from it. Restoring replaces what is in the app and finishes the next time you open Spindle. API keys are never in the file, and the file is not encrypted.

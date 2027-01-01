@@ -1,10 +1,14 @@
+import SpindleDomain
 import SpindlePersistence
 import SpindleSync
 import UIKit
 import UserNotifications
 
 @MainActor
-final class AppleHealthAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+final class SpindleAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    /// Where a tapped notification or control leads. The window reads it once it is ready.
+    static let linkKey = "spindle.notification.link"
+
     let scenario = AppLaunchScenario.current()
 
     lazy var health: HealthStore = {
@@ -20,6 +24,7 @@ final class AppleHealthAppDelegate: NSObject, UIApplicationDelegate, UNUserNotif
         repository: scenario == nil ? .local : MeasurementCheckInRepository(file: nil)
     )
 
+    private lazy var surfaces = SpindleSurfaces(health: health)
     private var stopObservingHealth: (@Sendable () -> Void)?
     private var isRefreshing = false
     private var pendingCompletions: [CheckedContinuation<Void, Never>] = []
@@ -31,7 +36,11 @@ final class AppleHealthAppDelegate: NSObject, UIApplicationDelegate, UNUserNotif
         didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        if scenario == nil {
+            surfaces.connect()
+        }
         startObservingHealth()
+        Task { await SpindleNotification.registerCategories() }
         return true
     }
 
@@ -39,11 +48,35 @@ final class AppleHealthAppDelegate: NSObject, UIApplicationDelegate, UNUserNotif
         _: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        let identifier = response.notification.request.identifier
-        await MainActor.run {
-            guard let route = RoutineNotificationScheduler.destination(for: identifier) else { return }
-            UserDefaults.standard.set(route, forKey: RoutineNotificationScheduler.routeKey)
+        let request = response.notification.request
+        let link = (request.content.userInfo[SpindleNotification.linkKey] as? String)
+            .flatMap(SpindleLink.init(rawValue:)) ?? .today
+        do {
+            switch response.actionIdentifier {
+            case SpindleNotification.laterAction:
+                try await SpindleNotification.putOff(request)
+            case SpindleNotification.finishAction:
+                guard let step = request.content.userInfo[SpindleNotification.stepKey] as? String
+                else { return }
+                try await finish(step, shownAt: response.notification.date)
+            case UNNotificationDefaultActionIdentifier:
+                await Self.open(link)
+            default: return
+            }
+        } catch {
+            // The app then shows the step as still open instead of losing the tap.
+            await Self.open(link)
         }
+    }
+
+    /// Counts for the day the reminder came, so answering after midnight never ticks off the next day.
+    private func finish(_ step: String, shownAt date: Date) async throws {
+        let day = DailyHealthSnapshot.dayIdentifier(for: date, calendar: .current)
+        try await surfaces.perform(.finishStep(id: step, dayID: day))
+    }
+
+    static func open(_ link: SpindleLink) {
+        UserDefaults.standard.set(link.rawValue, forKey: linkKey)
     }
 
     private func startObservingHealth() {

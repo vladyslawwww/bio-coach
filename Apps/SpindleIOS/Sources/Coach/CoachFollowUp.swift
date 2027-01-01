@@ -10,28 +10,33 @@ enum CoachFollowUp {
         UserDefaults.standard.object(forKey: reminderPreference) as? Date
     }
 
-    static func schedule(_ date: Date) async throws -> UUID {
-        let center = UNUserNotificationCenter.current()
-        let authorization = await center.notificationSettings().authorizationStatus
+    static var topic: String? {
+        UserDefaults.standard.string(forKey: reminderPreference + ".about")
+    }
+
+    struct Plan: Codable {
+        let date: Date
+        let topic: String
+    }
+
+    static func schedule(_ date: Date, about topic: String) async throws -> UUID {
         guard
-            [.authorized, .provisional, .ephemeral].contains(authorization),
-            due == nil, date.timeIntervalSinceNow >= 60 else { throw FollowUpError.unavailable }
+            await SpindleNotification.isAllowed, due == nil,
+            date.timeIntervalSinceNow >= 60 else { throw FollowUpError.unavailable }
         let id = UUID()
-        let content = UNMutableNotificationContent()
-        content.title = "Spindle"
-        content.body = "Ready for your check-in? Open Coach to review your progress."
-        content.sound = .default
+        let content = SpindleNotification.content(title: "Coach check-in", body: topic, link: .coach)
         let trigger = UNTimeIntervalNotificationTrigger(
             timeInterval: date.timeIntervalSinceNow,
             repeats: false
         )
-        try await center.add(UNNotificationRequest(
+        try await UNUserNotificationCenter.current().add(UNNotificationRequest(
             identifier: id.uuidString,
             content: content,
             trigger: trigger
         ))
         UserDefaults.standard.set(date, forKey: reminderPreference)
         UserDefaults.standard.set(id.uuidString, forKey: reminderPreference + ".id")
+        UserDefaults.standard.set(topic, forKey: reminderPreference + ".about")
         return id
     }
 
@@ -46,9 +51,12 @@ enum CoachFollowUp {
     static func cancel(_ id: UUID) -> Bool {
         guard UserDefaults.standard.string(forKey: reminderPreference + ".id") == id.uuidString
         else { return false }
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id.uuidString])
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [
+            id.uuidString, SpindleNotification.laterID(id.uuidString),
+        ])
         UserDefaults.standard.removeObject(forKey: reminderPreference)
         UserDefaults.standard.removeObject(forKey: reminderPreference + ".id")
+        UserDefaults.standard.removeObject(forKey: reminderPreference + ".about")
         return true
     }
 
@@ -68,6 +76,7 @@ extension SpindleAppToolExecutor {
     func scheduleCheckIn(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         guard
             let raw = call.arguments["at"]?.stringValue, let date = ISO8601DateFormatter().date(from: raw),
+            let topic = gymText(call.arguments["about"]),
             (60 ... 2_592_000).contains(date.timeIntervalSinceNow), CoachFollowUp.due == nil
         else {
             return errorOutcome(
@@ -76,7 +85,7 @@ extension SpindleAppToolExecutor {
             )
         }
         do {
-            let id = try await CoachFollowUp.schedule(date)
+            let id = try await CoachFollowUp.schedule(date, about: topic)
             return BYOKToolExecutionOutcome(
                 output: .object(["scheduled": .string(raw)]),
                 actionRecord: CoachToolActionRecord(

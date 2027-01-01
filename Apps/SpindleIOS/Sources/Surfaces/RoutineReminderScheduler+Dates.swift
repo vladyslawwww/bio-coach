@@ -1,7 +1,7 @@
 import Foundation
 import SpindleDomain
 
-extension RoutineNotificationScheduler {
+extension RoutineReminderScheduler {
     static func nextMeasurement(
         _ plan: RoutineReminderPlan,
         now: Date,

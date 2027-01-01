@@ -6,19 +6,15 @@ import UserNotifications
 enum RoutineReminders {
     private static let dismissedKey = "spindle.routine.dismissedSlots"
 
-    static func prefix(for slot: RoutineSlot) -> String {
-        "spindle.routine.\(slot.rawValue)"
-    }
-
     static func identifier(for slot: RoutineSlot, weekday: Int) -> String {
-        "\(prefix(for: slot)).\(weekday)"
+        "spindle.routine.\(slot.rawValue).\(weekday)"
     }
 
     static func identifiers(for slot: RoutineSlot) -> [String] {
         (1 ... 7).map { identifier(for: slot, weekday: $0) }
     }
 
-    /// Slots whose Live Activity the user dismissed today, so the next sync does not bring them back.
+    /// Parts of the day the user hid today, so the next sync does not remind about them.
     static func dismissedSlots(on date: Date, calendar: Calendar) -> Set<RoutineSlot> {
         let dayID = DailyHealthSnapshot.dayIdentifier(for: date, calendar: calendar)
         let saved = UserDefaults.standard.dictionary(forKey: dismissedKey) as? [String: String] ?? [:]
@@ -56,45 +52,12 @@ enum RoutineReminders {
         }
     }
 
-    /// Puts back weekdays cleared earlier, for people who finish routines without opening the app.
-    /// Copies a pending weekday, so nothing is added while reminders are off.
-    static func restoreOtherDays(
-        _ slot: RoutineSlot, pauses: [RoutinePause], on date: Date, calendar: Calendar
-    ) async {
-        let center = UNUserNotificationCenter.current()
-        let ids = identifiers(for: slot)
-        let pending = await center.pendingNotificationRequests().filter { ids.contains($0.identifier) }
-        guard
-            let template = pending.first,
-            let hour = (template.trigger as? UNCalendarNotificationTrigger)?.dateComponents.hour
-        else { return }
-        let today = calendar.component(.weekday, from: date)
-        for weekday in 1 ... 7 where weekday != today {
-            let id = identifier(for: slot, weekday: weekday)
-            guard
-                !pending.contains(where: { $0.identifier == id }),
-                let reminder = WeeklyReminder(
-                    weekday: weekday, hour: hour, pauses: pauses, after: date, calendar: calendar
-                )
-            else { continue }
-            do {
-                try await center.add(UNNotificationRequest(
-                    identifier: id,
-                    content: template.content,
-                    trigger: trigger(reminder, weekday: weekday, hour: hour, calendar: calendar)
-                ))
-            } catch {
-                // The next foreground sync schedules every weekday again.
-                return
-            }
-        }
-    }
-
-    /// Clears today's reminder for a finished slot. The next sync on another day restores it for next week.
+    /// Clears today's reminder for a finished part of the day. The next sync on another day restores it.
     static func clear(_ slot: RoutineSlot, on date: Date, calendar: Calendar) {
         let id = identifier(for: slot, weekday: calendar.component(.weekday, from: date))
+        let ids = [id, SpindleNotification.laterID(id)]
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [id])
-        center.removeDeliveredNotifications(withIdentifiers: [id])
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 }

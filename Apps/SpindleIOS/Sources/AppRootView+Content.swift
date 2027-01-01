@@ -108,7 +108,7 @@ extension AppRootView {
     }
 
     private func workoutSaved() {
-        publishWidgetSnapshot()
+        publishGlance()
         if scenario == nil {
             Task { await CoachProactiveNotifications.evaluate(health: health) }
         }

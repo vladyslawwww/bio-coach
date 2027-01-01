@@ -99,6 +99,16 @@ struct SpokenSetTests {
         Example("lateral raise 10 for 12", "lateral raise", 10, 12),
         Example("bench 80 for 8 all to failure", "bench", 80, 8, 0),
         Example("pull up + 20 kg for 8", "pull up", 20, 8),
+        Example("bench one oh five for five", "bench", 105, 5),
+        Example("bench one oh five kilos for five", "bench", 105, 5),
+        Example("bench one oh two point five for five", "bench", 102.5, 5),
+        // Joining words inside a name.
+        Example("wyciskanie na ławce 80 na 8", "wyciskanie na ławce", 80, 8),
+        Example("martwy ciąg z hantlami 40 na 10", "martwy ciąg z hantlami", 40, 10),
+        Example("підйом на носки 60 по 15", "підйом на носки", 60, 15),
+        Example("curl with dumbbells 12 for 10", "curl with dumbbells", 12, 10),
+        Example("80 kg razy 8", "", 80, 8),
+        Example("przysiad osiemdziesiąt kilo razy osiem", "przysiad", 80, 8),
     ]
 
     @Test("Reads a set in three languages", arguments: clear)
@@ -164,6 +174,14 @@ struct SpokenSetTests {
         Example("bench 80-90 kg for 8", "bench", nil, nil),
         Example("bench 80/8", "bench", nil, nil),
         Example("bench $80 for 8", "bench", nil, nil),
+        Example("assisted pull up minus 20 for 8", "assisted pull up minus", nil, nil),
+        // A zero between two numbers is a piece of one.
+        Example("bench 1 oh 5 for 5", "bench 1 oh", nil, nil),
+        // Ten reps of 20 kg, or the other way round.
+        Example("przysiad 10 po 20", "przysiad", nil, nil),
+        Example("присідання 10 по 20", "присідання", nil, nil),
+        Example("bench 80 kg 8 reps 1 or 2 in reserve", "bench", 80, 8),
+        Example("bench 80 kg 8 reps one to two in reserve", "bench", 80, 8),
         // Two left, not none.
         Example("bench 80 kg 8 reps 2 to failure", "bench", 80, 8),
         Example("", "", nil, nil),
@@ -176,6 +194,19 @@ struct SpokenSetTests {
         #expect(set.loadKg == example.load)
         #expect(set.reps == example.reps)
         #expect(set.rir == example.rir)
+    }
+
+    @Test("Every catalog name can be said before the numbers")
+    func namesBeforeNumbers() {
+        for name in ExerciseCatalog.all.map(\.name) {
+            let set = SpokenSet("\(name) 80 kg for 8")
+            #expect(set.loadKg == 80 && set.reps == 8, "\(name)")
+            #expect(
+                ExerciseCatalog.exercise(spoken: set.exercise, own: [])?.name
+                    == ExerciseCatalog.exercise(spoken: name, own: [])?.name,
+                "\(set.exercise)"
+            )
+        }
     }
 
     @Test("Stopping before failure does not mean nothing was left", arguments: [

@@ -21,7 +21,7 @@ extension SpokenText {
         let whole: (value: Double, end: Int)
         if let digits = tokens[start].number {
             whole = (digits, start + 1)
-        } else if let spoken = words(at: start, in: tokens) {
+        } else if let spoken = hundredAndUnit(at: start, in: tokens) ?? words(at: start, in: tokens) {
             whole = spoken
         } else {
             return nil
@@ -36,6 +36,16 @@ extension SpokenText {
             return (whole.value + fraction, end)
         }
         return whole
+    }
+
+    /// "One oh five" is 105.
+    private static func hundredAndUnit(at start: Int, in tokens: [Token]) -> (value: Double, end: Int)? {
+        guard
+            start + 2 < tokens.count, ["oh", "o"].contains(tokens[start + 1].word),
+            let hundreds = values[tokens[start].word], let unit = values[tokens[start + 2].word],
+            (1 ... 9).contains(hundreds), (1 ... 9).contains(unit)
+        else { return nil }
+        return (Double(hundreds * 100 + unit), start + 3)
     }
 
     /// Hundreds, then tens, then units. "Eight two" stays two numbers.

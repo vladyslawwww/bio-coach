@@ -22,7 +22,9 @@ struct SpokenSetReading {
         let shape = SpokenSetShape(self.tokens)
         let numbers = shape.numbers(isBodyweight: isBodyweight)
         for index in shape.numberIndices {
-            clear(index ..< index + (Self.isUnit(word(index + 1)) ? 2 : 1))
+            // "80 kg razy 8" leaves no exercise called "razy".
+            let start = Self.isRepetitions(word(index - 1)) ? index - 1 : index
+            clear(start ..< index + (Self.isUnit(word(index + 1)) ? 2 : 1))
         }
         loadKg = isBodyweight && numbers.load == nil ? 0 : numbers.load
         if isBodyweight, numbers.load != nil {
@@ -33,8 +35,18 @@ struct SpokenSetReading {
 
     /// The words that are left, as they were heard.
     var names: String {
-        tokens.filter { !$0.raw.isEmpty && !Self.fillers.contains($0.word) }.map(\.raw)
+        tokens.indices
+            .filter { !tokens[$0].raw.isEmpty && (!Self.fillers.contains(word($0)) || joinsName($0)) }
+            .map { tokens[$0].raw }
             .joined(separator: " ")
+    }
+
+    /// "Na" in "wyciskanie na ławce".
+    private func joinsName(_ index: Int) -> Bool {
+        let isJoining = Self.beforeReps.contains(word(index)) || Self.beforeLoad.contains(word(index))
+        return isJoining && [index - 1, index + 1].allSatisfy {
+            !word($0).isEmpty && !Self.fillers.contains(word($0))
+        }
     }
 
     // MARK: - Whole phrases
@@ -103,6 +115,14 @@ struct SpokenSetReading {
         dropJoiningWord(after: index)
         let start = phraseStart(before: index)
         let after = smallNumber(at: index + 1)
+        // "1 or 2 in reserve" is neither.
+        if
+            ["or", "to", "lub", "albo", "do", "або", "чи", "до"].contains(word(start - 2)),
+            number(start - 1) != nil, number(start - 3) != nil
+        {
+            clear(start - 3 ..< index + 1)
+            return nil
+        }
         // The number before may be the reps of the set: "for 8 RIR 2" or "8 reps RIR 2".
         let isReps = Self.beforeReps.contains(word(start - 2))
             || (after != nil && start < index && word(index - 1) != "in")

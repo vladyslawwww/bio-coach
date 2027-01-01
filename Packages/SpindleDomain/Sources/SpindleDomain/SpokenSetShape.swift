@@ -32,7 +32,10 @@ struct SpokenSetShape {
                 }
             } else {
                 let after = index + 1 < tokens.count ? tokens[index + 1].number : nil
-                letter = Self.letter(for: words[index], isBeforeNumber: after != nil)
+                let isAfterNumber = index > 0 && tokens[index - 1].number != nil
+                // A zero left over between numbers is a piece of one.
+                letter = isAfterNumber && SpokenText.zeros.contains(words[index])
+                    ? "?" : Self.letter(for: words[index], isBeforeNumber: after != nil)
             }
             // A pause or filler says nothing twice.
             if letter != "-" || (letters.last != "-" && !letters.isEmpty) {
@@ -46,7 +49,7 @@ struct SpokenSetShape {
 
     private static func letter(for word: String, isBeforeNumber: Bool) -> Character {
         typealias Words = SpokenSetReading
-        if word == SpokenText.Token.unknown.word {
+        if word == SpokenText.Token.unknown.word || isBeforeNumber && ["minus", "мінус"].contains(word) {
             return "?"
         }
         if Words.isKilograms(word) || Words.isPounds(word) {
@@ -76,7 +79,8 @@ struct SpokenSetShape {
 
     /// What the numbers say. Both are nil when the phrase has no known shape or reads in two ways.
     func numbers(isBodyweight: Bool) -> (load: Double?, reps: Double?) {
-        let trimmed = letters.drop { "wc-".contains($0) }.reversed().drop { "wxsac-".contains($0) }.reversed()
+        let trimmed = withoutName.drop { "wc-".contains($0) }.reversed().drop { "wxsac-".contains($0) }
+            .reversed()
         let shape = String(trimmed)
         switch values.count {
         case 1: return one(shape, isBodyweight: isBodyweight)
@@ -88,6 +92,14 @@ struct SpokenSetShape {
             return (values[2], values[1])
         default: return (nil, nil)
         }
+    }
+
+    /// The letters after the exercise's name, whose own "na" or "with" joins no numbers: "Wyciskanie na
+    /// ławce".
+    private var withoutName: Substring {
+        let name = letters.prefix { $0 != "n" }
+        guard !name.contains("?"), let end = name.lastIndex(of: "w") else { return letters[...] }
+        return letters[letters.index(after: end)...]
     }
 
     private func one(_ shape: String, isBodyweight: Bool) -> (load: Double?, reps: Double?) {
@@ -118,7 +130,9 @@ struct SpokenSetShape {
             if shape.contains("s"), first <= 6 {
                 return (nil, second)
             }
-            return isLikely(first, second) ? (first, second) : (nil, nil)
+            // "10 po 20" may also be ten reps of 20 kg.
+            let isClear = shape.contains("s") ? first >= second : isLikely(first, second)
+            return isClear ? (first, second) : (nil, nil)
         }
         if shape.wholeMatch(of: /[xs]?nr?-?an/) != nil {
             return isLikely(second, first) ? (second, first) : (nil, nil)

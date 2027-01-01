@@ -36,35 +36,42 @@ struct NutritionColumns {
     }
 
     private static func energies(in text: String) -> [Double?] {
-        // "kJ 250 kcal 60" states each unit before its number.
-        let unit = "(?:k[jJ]|kcal|кдж|ккал)"
-        if LabelText.contains(#"^[^\d]*\#(unit)[^\p{L}\d/]{0,3}\d"#, in: text), !LabelText.contains(
-            "\(unit) ?/ ?\(unit)",
-            in: text
-        ) {
-            let stated = { (unit: String) in
-                LabelText.matches(
-                    #"(?:\#(unit))[^\p{L}\d]{0,3}(\d{1,2} \d{3}|\d+(?:[.,]\d{1,2})?)(?![\d.,])"#,
-                    in: text
-                )
-                .map { number($0[1]) }
-            }
-            let kilocalories = stated("kcal|ккал")
-            return kilocalories.isEmpty ? stated("kj|кдж")
-                .map { $0.map { ($0 / 4.184).rounded() } } : kilocalories
+        if statesUnitsFirst(text) {
+            let stated = numbers(after: "kcal|ккал", in: text)
+            return stated.isEmpty
+                ? numbers(after: "kj|кдж", in: text).map { $0.map(kilocalories(fromKilojoules:)) }
+                : stated
         }
         // "1500 kJ / 358 kcal", or "(kJ/kcal) 1500/358" with the units in front.
-        let number = #"(?<![\p{L}\d.,])(\d{1,2} \d{3}|\d+(?:[.,]\d{1,2})?)"#
-        let kilocalories = LabelText.matches("\(number) ?(?:kcal|ккал)", in: text)
-        if !kilocalories.isEmpty {
-            return kilocalories.map { self.number($0[1]) }
+        let printed = #"(?<![\p{L}\d.,])(\d{1,2} \d{3}|\d+(?:[.,]\d{1,2})?)"#
+        let stated = LabelText.matches("\(printed) ?(?:kcal|ккал)", in: text)
+        if !stated.isEmpty {
+            return stated.map { number($0[1]) }
         }
-        let pairs = LabelText.matches(#"\#(number) ?/ ?(\d+)(?![\p{L}\d])"#, in: text)
+        let pairs = LabelText.matches(#"\#(printed) ?/ ?(\d+)(?![\p{L}\d])"#, in: text)
         if !pairs.isEmpty, LabelText.contains("k[jJ] ?/ ?kcal|кдж ?/ ?ккал", in: text) {
-            return pairs.map { self.number($0[2]) }
+            return pairs.map { number($0[2]) }
         }
-        return LabelText.matches("\(number) ?(?:kj|кдж)", in: text)
-            .map { self.number($0[1]).map { ($0 / 4.184).rounded() } }
+        return LabelText.matches("\(printed) ?(?:kj|кдж)", in: text)
+            .map { number($0[1]).map(kilocalories(fromKilojoules:)) }
+    }
+
+    /// "kJ 250 kcal 60", but not "kJ/kcal 250/60".
+    private static func statesUnitsFirst(_ text: String) -> Bool {
+        let unit = "(?:kj|kcal|кдж|ккал)"
+        return LabelText.contains(#"^[^\d]*\#(unit)[^\p{L}\d/]{0,3}\d"#, in: text)
+            && !LabelText.contains("\(unit) ?/ ?\(unit)", in: text)
+    }
+
+    private static func numbers(after unit: String, in text: String) -> [Double?] {
+        LabelText.matches(
+            #"(?:\#(unit))[^\p{L}\d]{0,3}(\d{1,2} \d{3}|\d+(?:[.,]\d{1,2})?)(?![\d.,])"#, in: text
+        )
+        .map { number($0[1]) }
+    }
+
+    private static func kilocalories(fromKilojoules energy: Double) -> Double {
+        (energy / 4.184).rounded()
     }
 
     private static func weights(in text: String) -> [Double?] {

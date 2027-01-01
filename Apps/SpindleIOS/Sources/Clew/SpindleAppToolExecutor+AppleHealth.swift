@@ -13,6 +13,7 @@ extension SpindleToolCatalog {
         tool(
             "get_apple_health_samples",
             "Read recent, per-source Apple Health samples straight from HealthKit. "
+                + "Records Spindle wrote are left out: read those with their own tools. "
                 + "Use get_apple_health_types for the identifier. Raw overlapping samples can double count.",
             props: [
                 "type": prop("string", "One identifier returned by get_apple_health_types"),

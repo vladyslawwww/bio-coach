@@ -30,12 +30,12 @@ extension MinimalHealthSettingsSheet {
         }
     }
 
-    func authorizeCoachHealth() async {
+    func authorizeClewHealth() async {
         guard let source = health.dataSource as? AppleHealthKitDataSource else { return }
         do {
-            try await source.requestCoachHealthAuthorization()
+            try await source.requestClewHealthAuthorization()
         } catch {
-            health.bannerMessage = "Could not request more Apple Health data for Coach."
+            health.bannerMessage = "Could not request more Apple Health data for Clew."
         }
     }
 
@@ -52,7 +52,7 @@ extension MinimalHealthSettingsSheet {
     func authorizeMedications() async {
         guard let source = health.dataSource as? AppleHealthKitDataSource else { return }
         do {
-            try await source.requestCoachMedicationAuthorization()
+            try await source.requestClewMedicationAuthorization()
         } catch {
             health.bannerMessage = "Could not request Apple Health medication access."
         }

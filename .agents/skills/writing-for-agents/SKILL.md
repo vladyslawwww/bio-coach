@@ -1,6 +1,6 @@
 ---
 name: writing-for-agents
-description: How to write documents agents follow reliably. Use when creating or editing a skill, AGENTS.md, CLAUDE.md or a prompt, including Coach's system prompt.
+description: How to write documents agents follow reliably. Use when creating or editing a skill, AGENTS.md, CLAUDE.md or a prompt, including Clew's system prompt.
 ---
 
 # Writing for agents

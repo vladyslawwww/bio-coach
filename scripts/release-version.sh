@@ -564,7 +564,7 @@ def run_self_tests() -> None:
         with open(os.path.join(td, "feat2.txt"), "w", encoding="utf-8") as fh:
             fh.write("feat\n")
         g(["add", "feat2.txt"])
-        g(["commit", "-m", "feat(coach): add weekly recap"])
+        g(["commit", "-m", "feat(clew): add weekly recap"])
         assert compute_next_version("main", "develop", proj, cwd=td) == "0.2.0"
 
         with open(os.path.join(td, "break.txt"), "w", encoding="utf-8") as fh:
@@ -577,7 +577,7 @@ def run_self_tests() -> None:
         assert prepare_release("0.2.0", "2026-12-29", proj, cl, "main", "develop", cwd=td) is True
         assert read_project_versions(proj) == ("0.2.0", 3)
         notes_020 = extract_version_notes("0.2.0", cl)
-        assert notes_020 is not None and "feat(coach): add weekly recap" in notes_020
+        assert notes_020 is not None and "feat(clew): add weekly recap" in notes_020
         assert extract_version_notes("0.1.0", cl) == notes_010
 
         # 7. Pre-existing empty version heading (mid-file and at EOF without newline) is filled in place.
@@ -626,7 +626,7 @@ def run_self_tests() -> None:
             fh.write("# Changelog\n\n## [Unreleased]")
         assert prepare_release("0.2.3", "2026-12-30", proj, cl, "main", "develop", cwd=td) is True
         notes_023 = extract_version_notes("0.2.3", cl)
-        assert notes_023 is not None and "feat(coach): add weekly recap" in notes_023
+        assert notes_023 is not None and "feat(clew): add weekly recap" in notes_023
 
         # Undated or impossible-date version headings are normalized with valid calendar dates; invalid --date rejected.
         for bad_date in ("not-a-date", "2026-02-31", "2026-13-01", "2026-1-1"):

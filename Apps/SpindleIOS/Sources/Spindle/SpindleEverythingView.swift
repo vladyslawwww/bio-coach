@@ -37,9 +37,9 @@ struct SpindleEverythingView: View {
                 ContentUnavailableView {
                     Text("Nothing called \"\(query)\"").font(SpindleType.display(.title2))
                 } description: {
-                    Text("Coach can still find or change it.")
+                    Text("Clew can still find or change it.")
                 } actions: {
-                    Button("Ask Coach") { navigator.ask(query) }
+                    Button("Ask Clew") { navigator.ask(query) }
                         .buttonStyle(SpindleSecondaryButtonStyle())
                 }
             }
@@ -98,10 +98,10 @@ struct SpindleEverythingView: View {
             Entry(title: "Gyms", detail: "Machines and equipment you have") { $0.present(.gyms) },
             Entry(title: "Setup", detail: "Goals, schedule and reassessment") { $0.openSetup() },
         ]),
-        Group(title: "Coach and app", entries: [
-            Entry(title: "Coach", detail: "Ask about or change anything") { $0.open(.coach) },
-            Entry(title: "Coach settings", detail: "Provider key, voice and memory") {
-                $0.present(.coachSettings)
+        Group(title: "Clew and app", entries: [
+            Entry(title: "Clew", detail: "Ask about or change anything") { $0.open(.clew) },
+            Entry(title: "Clew settings", detail: "Provider key, voice and memory") {
+                $0.present(.clewSettings)
             },
             Entry(title: "Settings", detail: "Appearance, Apple Health, calendar, backup") {
                 $0.present(.settings)

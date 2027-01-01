@@ -50,7 +50,7 @@ public extension [RoutinePause] {
     }
 }
 
-/// Spots a holiday or trip in the calendar that Coach can offer to pause for.
+/// Spots a holiday or trip in the calendar that Clew can offer to pause for.
 public enum TripDetector {
     public static func trip(in windows: [CalendarBusyWindow], after now: Date) -> DateInterval? {
         let keywords = ["holiday", "vacation", "travel", "trip", "away"]

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SpindleVoice
 
-/// Microphone state, engine choice, and language packs for Coach voice input.
+/// Microphone state, engine choice, and language packs for Clew voice input.
 @MainActor
 @Observable
 final class VoiceInputStore {

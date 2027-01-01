@@ -87,7 +87,7 @@ let package = Package(
         .library(name: "SpindleDomain", targets: ["SpindleDomain"]),
         .library(name: "SpindleAnalytics", targets: ["SpindleAnalytics"]),
         .library(name: "SpindleSync", targets: ["SpindleSync"]),
-        .library(name: "SpindleCoach", targets: ["SpindleCoach"]),
+        .library(name: "SpindleClew", targets: ["SpindleClew"]),
         .library(name: "SpindlePersistence", targets: ["SpindlePersistence"]),
     ] + macOSProducts,
     targets: [
@@ -147,22 +147,22 @@ let package = Package(
         // MARK: - BYOK AI Coaching & Privacy Redaction Layer
 
         .target(
-            name: "SpindleCoach",
+            name: "SpindleClew",
             dependencies: ["SpindleDomain", "SpindleAnalytics"],
-            path: "Packages/SpindleCoach/Sources/SpindleCoach",
+            path: "Packages/SpindleClew/Sources/SpindleClew",
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
-            name: "SpindleCoachTests",
+            name: "SpindleClewTests",
             dependencies: [
-                "SpindleCoach",
+                "SpindleClew",
                 "SpindleDomain",
                 "SpindleAnalytics",
                 "SpindleSync",
                 "SpindlePersistence",
                 "SpindleTestSupport",
             ],
-            path: "Packages/SpindleCoach/Tests/SpindleCoachTests",
+            path: "Packages/SpindleClew/Tests/SpindleClewTests",
             swiftSettings: strictConcurrencySettings
         ),
 

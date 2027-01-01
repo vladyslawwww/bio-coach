@@ -44,8 +44,8 @@ public enum IntakeQuestion: String, CaseIterable, Codable, Sendable, Identifiabl
     public var prompt: String {
         switch self {
         case .healthConditions:
-            "What health conditions or illnesses, such as ADHD, should Coach keep in mind?"
-        case .preferredName: "What should Coach call you?"
+            "What health conditions or illnesses, such as ADHD, should Clew keep in mind?"
+        case .preferredName: "What should Clew call you?"
         case .age: "How old are you, in years?"
         case .work: "What is your job? Where do you work, and how much of the day do you sit or move?"
         case .lifestyle: "Share diet preferences and how often you use alcohol, nicotine, or other drugs."
@@ -54,7 +54,7 @@ public enum IntakeQuestion: String, CaseIterable, Codable, Sendable, Identifiabl
         case .equipment: "What equipment can you use?"
         case .constraints: "What should your plan work around?"
         case .currentTraining: "What does your training look like now?"
-        case .eatingHabits: "What would be useful for your coach to know about eating?"
+        case .eatingHabits: "What would be useful for Clew to know about eating?"
         case .sleep: "How has sleep been for you lately?"
         case .supplements: "Do you currently use any supplements?"
         case .recurringObstacles: "What tends to get in the way of your routine?"

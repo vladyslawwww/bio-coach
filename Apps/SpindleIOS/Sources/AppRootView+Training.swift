@@ -1,5 +1,5 @@
 import SpindleAnalytics
-import SpindleCoach
+import SpindleClew
 import SpindleDomain
 import SpindlePersistence
 import SpindleSync
@@ -26,7 +26,7 @@ extension AppRootView {
     }
 
     func loadTrainingAndHealth() async {
-        coachStore.onTrainingStyleChanged = { [fitNotes] updated in
+        clewStore.onTrainingStyleChanged = { [fitNotes] updated in
             fitNotes.applyTrainingStyle(updated)
         }
         await goals.refresh()

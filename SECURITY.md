@@ -7,7 +7,7 @@ Spindle keeps health data on your device and your AI key in the Keychain. If you
 **What to report**
 
 - Health data or an API key leaving the device without the person asking for it
-- Coach changing or reading something its settings say it cannot
+- Clew changing or reading something its settings say it cannot
 - A backup, widget or log that shows private values
 - A problem in the build or release files
 

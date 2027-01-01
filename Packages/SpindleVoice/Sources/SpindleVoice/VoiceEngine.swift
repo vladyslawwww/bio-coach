@@ -1,6 +1,6 @@
 public import Foundation
 
-/// Speech recognizer used by the Coach microphone. Apple is the default.
+/// Speech recognizer used by the Clew microphone. Apple is the default.
 public enum VoiceEngine: String, CaseIterable, Sendable {
     case apple
     case tinyASR

@@ -3,7 +3,7 @@ import SwiftUI
 
 struct FitNotesGymProfilesSheet: View {
     @ObservedObject var store: TrainingSessionStore
-    let askCoach: (String) -> Void
+    let askClew: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var editedGym: TrainingVenueProfile?
     @State private var editedMachine: FitNotesMachineEdit?
@@ -57,8 +57,8 @@ struct FitNotesGymProfilesSheet: View {
 
     private func perform(_ action: FitNotesGymAction, on gym: TrainingVenueProfile) {
         switch action {
-        case .askCoach:
-            askCoach("Add the machine in my photo to \(gym.name) and save its exercise.")
+        case .askClew:
+            askClew("Add the machine in my photo to \(gym.name) and save its exercise.")
             dismiss()
         case .edit:
             editedGym = gym
@@ -103,7 +103,7 @@ struct FitNotesGymProfilesSheet: View {
         }
     }
 
-    /// Coach can change gyms while this sheet is open, so undo first checks that nothing else changed.
+    /// Clew can change gyms while this sheet is open, so undo first checks that nothing else changed.
     private func undo(_ removal: GuardedUndo<GymSettings>) async {
         guard removal.applies(to: preferences), let previous = removal.previous else {
             self.removal = nil

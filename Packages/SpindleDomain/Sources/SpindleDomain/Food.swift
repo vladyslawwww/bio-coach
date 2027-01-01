@@ -31,7 +31,7 @@ public enum FoodOrigin: String, Codable, Equatable, Sendable {
     case cooked
     /// A published food composition table.
     case referenceTable
-    /// Worked out by Coach from a description or photo.
+    /// Worked out by Clew from a description or photo.
     case estimate
 }
 

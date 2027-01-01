@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AppRootView {
     var isEntering: Bool {
-        sheet != nil || showsCoachSetup || fitNotes.isLoggingExercise
+        sheet != nil || showsClewSetup || fitNotes.isLoggingExercise
     }
 
     /// Goes there now, or once the open sheet closes, so nothing half-entered is lost.
@@ -15,7 +15,7 @@ extension AppRootView {
         waitingLink = nil
         switch link {
         case .training: openTraining()
-        case .coach: navigator.open(.coach)
+        case .clew: navigator.open(.clew)
         default:
             path = []
             showsList = link == .list
@@ -40,7 +40,7 @@ private extension SpindleLink {
         case .water: .water
         case .supplements: .supplements
         case .caffeine: .caffeine
-        case .today, .list, .training, .coach: nil
+        case .today, .list, .training, .clew: nil
         }
     }
 }

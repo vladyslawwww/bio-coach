@@ -1,11 +1,11 @@
 /// A nutrient sum with the number of entries that stated it, such as "salt known for 5 of 9 foods".
-public struct FoodNutrientTotal: Equatable, Sendable {
+public struct FoodNutrientTotal: Codable, Equatable, Sendable {
     public let amount: Double
     public let knownEntries: Int
 }
 
 /// What a set of food entries adds up to.
-public struct FoodTotals: Equatable, Sendable {
+public struct FoodTotals: Codable, Equatable, Sendable {
     public let entryCount: Int
     public let energyKcal: Double
     public let proteinGrams: Double

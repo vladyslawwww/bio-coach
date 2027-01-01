@@ -1,8 +1,8 @@
 # Activity planner
 
-Coach plans gym and walk blocks. There is no separate calendar screen.
+Clew plans gym and walk blocks. There is no separate calendar screen.
 
-1. In Coach, ask for a session at a time and check the approval card: it shows the day, the time and the calendar.
+1. In Clew, ask for a session at a time and check the approval card: it shows the day, the time and the calendar.
 2. Approve it, see the plan in the reply, then undo.
 3. For busy windows, run the `CalendarSlotFinder` tests with synthetic intervals.
 

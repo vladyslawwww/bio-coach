@@ -1,6 +1,6 @@
 ---
 name: spindle-design-patterns
-description: Spindle screen recipes, user flows, calls to action and visual signature for iOS and Watch. Use before designing, building or restructuring any screen, card, sheet, chart, empty state, notification or Coach reply in Apps/.
+description: Spindle screen recipes, user flows, calls to action and visual signature for iOS and Watch. Use before designing, building or restructuring any screen, card, sheet, chart, empty state, notification or Clew reply in Apps/.
 ---
 
 # Spindle design patterns
@@ -18,14 +18,14 @@ Put each fact on exactly one layer.
 | 1. Glance | How am I, and what now? | One hero, one primary action | One of each per screen |
 | 2. Scan | What supports that? | Two to four secondary facts, exceptions | One screen of scrolling |
 | 3. Inspect | Why, and since when? | Interactive chart, weights, sample size, source | One tap from layer 2 |
-| 4. Command | Change something complex | Coach chat with full app control | "Ask or change anything" on the day |
+| 4. Command | Change something complex | Clew chat with full app control | "Ask or change anything" on the day |
 
 When a new fact arrives, find its layer first. If layer 2 is full, demote the weakest item. Do not add a row.
 
 ## Build sequence
 
 1. **Write the sentence.** "When I open this at `<moment>`, I learn `<one fact>` and do `<one action>`." If it needs "and" twice, it is two screens. Done when every element on the screen serves the sentence or has moved down a layer.
-2. **Apply the prompt test** ([ADR-0012](../../../docs/decisions/ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)). Action UI must beat typing a prompt. Otherwise route to Coach with a prefilled draft. Data visualization is exempt.
+2. **Apply the prompt test** ([ADR-0012](../../../docs/decisions/ADR-0012-faster-than-a-prompt-ui-and-byok-harness.md)). Action UI must beat typing a prompt. Otherwise route to Clew with a prefilled draft. Data visualization is exempt.
 3. **Try to remove the need.** A better default, automatic detection or an Undo beats a setting, a question or a confirmation.
 4. **Pick a recipe** from [screens.md](references/screens.md) and a flow from [flows.md](references/flows.md).
 5. **Compose from `Apps/SpindleIOS/Sources/DesignSystem/` and `Apps/SpindleBrand/`.** A missing primitive is added there once, not styled in place.
@@ -53,7 +53,7 @@ When a new fact arrives, find its layer first. If layer 2 is full, demote the we
 
 ## References
 
-- [screens.md](references/screens.md): recipes for Today, logging, trends, detail, Coach, settings, empty states, widgets and Watch.
+- [screens.md](references/screens.md): recipes for Today, logging, trends, detail, Clew, settings, empty states, widgets and Watch.
 - [flows.md](references/flows.md): daily loop, first run, return after a gap, permissions, calls to action.
 - [signature.md](references/signature.md): what makes a screen recognizably Spindle, and the generic tells to remove.
 - [evidence.md](references/evidence.md): where each rule comes from and how strong the evidence is. Read it before changing a rule or making a claim about users.

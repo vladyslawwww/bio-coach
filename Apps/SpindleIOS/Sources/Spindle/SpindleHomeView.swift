@@ -156,9 +156,9 @@ struct SpindleHomeView: View {
     }
 
     private var askLine: some View {
-        Button { navigator.open(.coach) } label: {
+        Button { navigator.open(.clew) } label: {
             // At the largest sizes the full line would cover a third of the screen.
-            Text(typeSize.isAccessibilitySize ? "Ask Coach" : "Ask or change anything")
+            Text(typeSize.isAccessibilitySize ? "Ask Clew" : "Ask or change anything")
                 .font(.body)
                 .lineLimit(1)
                 .foregroundStyle(SpindlePalette.inkMuted)
@@ -168,7 +168,7 @@ struct SpindleHomeView: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens Coach")
+        .accessibilityHint("Opens Clew")
         .accessibilityIdentifier(AccessibilityID.dayAsk)
         .frame(maxWidth: 620)
         .padding(.horizontal, SpindleSpacing.lg)

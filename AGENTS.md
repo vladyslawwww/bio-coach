@@ -12,7 +12,7 @@ SpindleDomain (pure Swift 6 value types, Foundation ONLY)
  ├── SpindleSync        (HealthKit/Fitatu/Manual protocols + deduplication)
  ├── SpindlePersistence (on-device SwiftData + test doubles)
  ├── SpindleVoice       (dictation)
- └── SpindleCoach       (BYOK-only AI chat harness, tool calling, memory + redaction)
+ └── SpindleClew       (BYOK-only AI chat harness, tool calling, memory + redaction)
       └── Apps/SpindleIOS, Apps/SpindleWatch (+ future apps)
 ```
 

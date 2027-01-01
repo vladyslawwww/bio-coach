@@ -13,7 +13,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
 2. **Unified Health & Training Data**
    - Strength training planning & tracking with **RIR**, **Mind-Muscle Connection (MMC)**, **mechanical tension**, and **Minimum Viable Sessions** (ADHD momentum).
    - NEAT & daily steps / active energy via Apple HealthKit.
-   - Food logged in Spindle with calories, macros and micronutrients from barcodes ([Open Food Facts](https://openfoodfacts.org)), labels, cooked dishes or Coach, with past days imported from Fitatu. A day logged here counts only what was logged here.
+   - Food logged in Spindle with calories, macros and micronutrients from barcodes ([Open Food Facts](https://openfoodfacts.org)), labels, cooked dishes or Clew, with past days imported from Fitatu. A day logged here counts only what was logged here.
    - Sleep (duration, bedtime hour, consistency), resting heart rate, HRV, and other Apple Health markers.
    - Daily subjective Mood / Energy / Stress check-ins.
    - **Gym Membership ROI** (monthly cost vs actual gym visits -> cost per visit & motivation nudges).
@@ -25,7 +25,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
 4. **Local-First Storage & BYOK-Only AI Harness (ADR-0012)**
    - Local-first persistence on device with full offline support: every training, routine, PR, chart, and health screen works **100% offline without an API key**.
    - **BYOK-Only AI Harness:** User-supplied API keys (OpenAI, Anthropic, Gemini) stored exclusively in Keychain. Chat runs on these providers; local models are allowed where they serve the user better.
-   - **Voice input:** On-device dictation into Coach with Apple Speech (default) or downloadable TinyASR language packs ([ADR-0016](docs/decisions/ADR-0016-on-device-voice-input.md)).
+   - **Voice input:** On-device dictation into Clew with Apple Speech (default) or downloadable TinyASR language packs ([ADR-0016](docs/decisions/ADR-0016-on-device-voice-input.md)).
    - The AI chat harness remembers conversation history and user progress, reads all app data, and can modify everything in the app that the user can modify via structured tools with safe persistence and undo.
    - Apple HealthKit integration requests health, nutrition, workout, sleep, heart, and body-measurement types with user consent and deterministic write-back deduplication.
 

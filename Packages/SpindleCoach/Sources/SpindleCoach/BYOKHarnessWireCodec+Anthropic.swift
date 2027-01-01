@@ -9,35 +9,44 @@ extension BYOKHarnessWireCodec {
         messages: [BYOKHarnessMessage],
         tools: [BYOKToolDefinition]
     ) -> BYOKJSONValue {
-        let thinkingBudget: Int? = switch reasoningEffort {
-        case .auto: nil
-        case .low: 1024
-        case .medium: 4096
-        case .high: 8192
-        }
-        let maxTokens = thinkingBudget.map { $0 + 2048 } ?? 2048
+        // Each marked part is cached on its own: a new memory changes the system prompt but not the tools.
         var body: [String: BYOKJSONValue] = [
             "model": .string(model),
-            "max_tokens": .number(Double(maxTokens)),
-            "system": .string(system),
+            "max_tokens": .number(anthropicMaxTokens),
+            "cache_control": anthropicCacheMarker,
+            "system": .array([.object([
+                "type": .string("text"),
+                "text": .string(system),
+                "cache_control": anthropicCacheMarker,
+            ])]),
             "messages": .array(anthropicMessages(messages)),
         ]
-        if let thinkingBudget {
-            body["thinking"] = .object([
-                "type": .string("enabled"),
-                "budget_tokens": .number(Double(thinkingBudget)),
-            ])
+        if reasoningEffort != .auto, anthropicSupportsEffort(model) {
+            body["output_config"] = .object(["effort": .string(reasoningEffort.rawValue)])
         }
         if !tools.isEmpty {
-            body["tools"] = .array(tools.map { tool in
-                .object([
+            body["tools"] = .array(tools.enumerated().map { index, tool in
+                var encoded: [String: BYOKJSONValue] = [
                     "name": .string(tool.name),
                     "description": .string(tool.description),
                     "input_schema": tool.parameters,
-                ])
+                ]
+                if index == tools.count - 1 {
+                    encoded["cache_control"] = anthropicCacheMarker
+                }
+                return .object(encoded)
             })
         }
         return .object(body)
+    }
+
+    /// Thinking counts toward this limit, so a low one cuts the answer off.
+    private static let anthropicMaxTokens = 16000.0
+    private static let anthropicCacheMarker = BYOKJSONValue.object(["type": .string("ephemeral")])
+
+    /// The 4.5 Sonnet and Haiku models reject the effort setting.
+    private static func anthropicSupportsEffort(_ model: String) -> Bool {
+        !["claude-sonnet-4-5", "claude-haiku-4-5"].contains(where: model.hasPrefix)
     }
 
     private static func anthropicMessages(_ messages: [BYOKHarnessMessage]) -> [BYOKJSONValue] {

@@ -23,7 +23,7 @@ final class CoachHarnessStore: ObservableObject {
     @Published var discoveredModels: [BYOKModelDescriptor]
     @Published var connectionState: CoachConnectionState = .idle
     var connectionCheckID: UUID?
-    @Published var lastGeminiCacheUsage: String?
+    @Published var lastCacheUsage: String?
     @Published var reasoningSummary = ""
     @Published var acceptsSteering = false
     var activeRunTask: Task<Void, Never>?

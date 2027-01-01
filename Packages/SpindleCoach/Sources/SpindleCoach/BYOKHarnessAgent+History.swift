@@ -10,16 +10,30 @@ extension BYOKHarnessAgent {
     }
 
     static func initialWireMessages(_ input: BYOKHarnessTurnInput) -> [BYOKHarnessMessage] {
-        var wire: [BYOKHarnessMessage] = input.history.suffix(24).flatMap { message -> [BYOKHarnessMessage] in
+        let history = recentHistory(input.history)
+        let photoMessages = history.filter { !$0.attachments.isEmpty }.map(\.id)
+        let resent = Set(photoMessages.suffix(input.attachments.isEmpty ? 2 : 1))
+        var wire: [BYOKHarnessMessage] = history.flatMap { message -> [BYOKHarnessMessage] in
             switch message.role {
-            case .user:
+            case .user where message.attachments.isEmpty || resent.contains(message.id):
                 [.user(datedPrompt(message.text, at: message.createdAt), attachments: message.attachments)]
+            case .user:
+                [.user(
+                    datedPrompt(message.text, at: message.createdAt)
+                        + "\n\n[Photos shared here are no longer attached. Ask for them again if needed.]"
+                )]
             case .assistant:
                 historicalFrames(message, for: input.config)
             }
         }
         wire.append(.user(datedPrompt(input.userPrompt, at: input.now), attachments: input.attachments))
         return wire
+    }
+
+    /// Keeps the last 24 to 35 messages. The start moves 12 at a time, because moving it on every message
+    /// would change the start of the request and lose the provider's cache.
+    private static func recentHistory(_ history: [CoachChatMessage]) -> ArraySlice<CoachChatMessage> {
+        history.dropFirst(max(0, history.count - 24) / 12 * 12)
     }
 
     private static func historicalFrames(

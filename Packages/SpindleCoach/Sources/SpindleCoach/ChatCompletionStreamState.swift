@@ -13,6 +13,7 @@ actor ChatCompletionStreamState {
     var finished = false
     private var openBlocks: Set<Int> = []
     var stopReason: String?
+    var usage: BYOKJSONValue?
 
     init(platform: BYOKPlatform) {
         self.platform = platform
@@ -54,6 +55,8 @@ actor ChatCompletionStreamState {
 
     private func readAnthropic(_ root: [String: BYOKJSONValue]) throws -> String? {
         let delta = root["delta"]?.objectValue
+        // Only the opening event carries input and cache counts.
+        usage = root["message"]?.objectValue?["usage"] ?? usage
         switch root["type"]?.stringValue {
         case "message_delta":
             stopReason = delta?["stop_reason"]?.stringValue

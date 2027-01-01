@@ -27,7 +27,7 @@ extension CoachHarnessStore {
         case let .switchedModel(model):
             startLiveStep(title: "Switching Gemini model", detail: model)
         case let .cacheUsage(model, promptTokens, cachedTokens):
-            lastGeminiCacheUsage = "\(model) · \(cachedTokens) of \(promptTokens) prompt tokens cached"
+            lastCacheUsage = "\(model) · \(cachedTokens) of \(promptTokens) prompt tokens cached"
         case let .callingTool(name):
             startToolStep(name)
         case let .toolCompleted(record):

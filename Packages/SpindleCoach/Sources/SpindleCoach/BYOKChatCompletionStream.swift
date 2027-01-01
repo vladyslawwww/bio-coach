@@ -9,8 +9,11 @@ struct BYOKChatCompletionStream: CoachHTTPTransport {
         let root = try JSONDecoder().decode(BYOKJSONValue.self, from: request.body)
         guard var body = root.objectValue else { throw BYOKCoachError.invalidResponse }
         body["stream"] = .bool(true)
+        let encoder = JSONEncoder()
+        // Providers cache by exact prefix, so keys must keep one order across requests.
+        encoder.outputFormatting = .sortedKeys
         let streamingRequest = try CoachHTTPRequest(
-            url: request.url, headers: request.headers, body: JSONEncoder().encode(BYOKJSONValue.object(body))
+            url: request.url, headers: request.headers, body: encoder.encode(BYOKJSONValue.object(body))
         )
         let state = ChatCompletionStreamState(platform: platform)
         let response = try await transport.sendEvents(streamingRequest) { data in

@@ -3,7 +3,12 @@ import SpindleAnalytics
 import SpindleDomain
 import Testing
 
-@Suite("SpindleAnalytics Performance Budgets")
+/// Runs only in `scripts/perf-gate.sh`, because the rest of the suite shares the processor and would be timed
+/// too.
+@Suite(
+    "SpindleAnalytics Performance Budgets",
+    .enabled(if: ProcessInfo.processInfo.environment["SPINDLE_PERF_GATE"] == "1")
+)
 struct PerformanceBudgetTests {
     private func yearOfSnapshots(from baseDate: Date, calendar: Calendar) throws -> [DailyHealthSnapshot] {
         let set = try ExerciseSetLog(

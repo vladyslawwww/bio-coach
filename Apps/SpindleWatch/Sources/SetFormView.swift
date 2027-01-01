@@ -15,30 +15,34 @@ struct SetFormView: View {
             .pickerStyle(.navigationLink)
             .accessibilityIdentifier("spindle.watch.exercise")
 
-            Stepper {
-                StepperValue(value: formatLoad(model.form.loadKg), unit: "kg")
-            } onIncrement: {
-                model.form.stepLoad(up: true)
-            } onDecrement: {
-                model.form.stepLoad(up: false)
-            }
-            .accessibilityIdentifier("spindle.watch.load")
+            Group {
+                Stepper {
+                    StepperValue(value: formatLoad(model.form.loadKg), unit: "kg")
+                } onIncrement: {
+                    model.form.stepLoad(up: true)
+                } onDecrement: {
+                    model.form.stepLoad(up: false)
+                }
+                .accessibilityIdentifier("spindle.watch.load")
 
-            Stepper(
-                value: Binding(get: { model.form.reps }, set: { model.form.setReps($0) }),
-                in: 1 ... WatchSetFormState.maxReps
-            ) {
-                StepperValue(value: "\(model.form.reps)", unit: "reps")
-            }
-            .accessibilityIdentifier("spindle.watch.reps")
+                Stepper(
+                    value: Binding(get: { model.form.reps }, set: { model.form.setReps($0) }),
+                    in: 1 ... WatchSetFormState.maxReps
+                ) {
+                    StepperValue(value: "\(model.form.reps)", unit: "reps")
+                }
+                .accessibilityIdentifier("spindle.watch.reps")
 
-            Stepper(
-                value: Binding(get: { model.form.rir }, set: { model.form.setRIR($0) }),
-                in: 0 ... 5
-            ) {
-                StepperValue(value: "\(model.form.rir)", unit: "in reserve")
+                Stepper(
+                    value: Binding(get: { model.form.rir }, set: { model.form.setRIR($0) }),
+                    in: 0 ... 5
+                ) {
+                    StepperValue(value: "\(model.form.rir)", unit: "in reserve")
+                }
+                .accessibilityIdentifier("spindle.watch.rir")
             }
-            .accessibilityIdentifier("spindle.watch.rir")
+            // The symbols on these buttons are white, so they would vanish on ink.
+            .tint(SpindleColor.hairline)
 
             Button(model.editingSetID == nil ? "Log set" : "Update set") { Task { await model.saveSet() } }
                 .buttonStyle(WatchPrimaryButtonStyle())

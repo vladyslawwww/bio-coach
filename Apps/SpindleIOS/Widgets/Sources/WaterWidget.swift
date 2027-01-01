@@ -6,8 +6,7 @@ import WidgetKit
 struct WaterWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "SpindleWater", provider: GlanceTimeline()) { entry in
-            WaterWidgetView(water: entry.day?.water)
-                .containerBackground(SpindleColor.ground, for: .widget)
+            WaterWidgetView(water: entry.day?.water).onSky(at: entry.date, look: entry.look)
         }
         .configurationDisplayName("Water")
         .description("How much is left today. Tap to log one bottle.")
@@ -17,6 +16,7 @@ struct WaterWidget: Widget {
 
 private struct WaterWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.spindleSky) private var sky
     let water: TodayGlance.Water?
 
     var body: some View {
@@ -34,15 +34,10 @@ private struct WaterWidgetView: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 if let water {
-                    Text(water.amountText).font(.footnote).foregroundStyle(SpindleColor.inkMuted)
-                    Spacer(minLength: 0)
-                    SpindleThreadShape(progress: water.progress)
-                        .fill(SpindleColor.ink)
-                        .frame(height: 10)
-                        .widgetAccentable()
-                        .accessibilityHidden(true)
+                    Text(water.amountText, number: sky?.textDye(0).color ?? SpindleColor.dyes[0])
+                        .font(.footnote).foregroundStyle(SpindleColor.inkMuted)
                 }
-                Spacer(minLength: 0)
+                StageView(action: .drink, below: 0)
                 WaterButton()
             }
             .foregroundStyle(SpindleColor.ink)

@@ -22,9 +22,9 @@ extension CaffeineSheet {
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
-                            .foregroundStyle(active ? SpindlePalette.canvasPrimary : SpindlePalette.ink)
+                            .foregroundStyle(active ? SpindlePalette.canvasPrimary : SpindleTone.ink)
                             .background(
-                                active ? SpindlePalette.ink : SpindlePalette.surfaceSunken,
+                                active ? SpindleTone.ink : SpindlePalette.surfaceSunken,
                                 in: Capsule()
                             )
                         }

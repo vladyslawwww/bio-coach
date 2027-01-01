@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     func spindleCanvasBackground() -> some View {
-        background(SpindlePalette.canvasPrimary.ignoresSafeArea())
+        background(SpindlePalette.canvasPrimary, ignoresSafeAreaEdges: .all)
     }
 
     /// A raised or sunken area. Use one only where content truly sits apart, such as an input or a sheet
@@ -21,7 +21,7 @@ struct SpindleForm<Content: View>: View {
 
     var body: some View {
         Form {
-            Group { content }.listRowBackground(SpindlePalette.surfaceCard)
+            Group { content }.listRowBackground(Rectangle().fill(SpindlePalette.surfaceCard))
         }
         .scrollContentBackground(.hidden)
         .spindleCanvasBackground()
@@ -36,7 +36,7 @@ struct SpindleList<Content: View>: View {
 
     var body: some View {
         List {
-            Group { content }.listRowBackground(SpindlePalette.surfaceCard)
+            Group { content }.listRowBackground(Rectangle().fill(SpindlePalette.surfaceCard))
         }
         .scrollContentBackground(.hidden)
         .spindleCanvasBackground()

@@ -17,7 +17,7 @@ struct AnatomyScene: UIViewRepresentable {
 
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView()
-        view.backgroundColor = UIColor(SpindlePalette.surfaceSunken)
+        view.backgroundColor = .clear
         view.antialiasingMode = .multisampling4X
         view.allowsCameraControl = true
         view.defaultCameraController.interactionMode = .orbitTurntable

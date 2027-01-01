@@ -25,7 +25,8 @@ extension AnalyticsExplorerView {
                             .font(.footnote.weight(.medium))
                             .padding(9)
                             .background(
-                                active ? color.opacity(0.18) : SpindlePalette.surfaceSunken,
+                                active ? AnyShapeStyle(color.opacity(0.18)) :
+                                    AnyShapeStyle(SpindlePalette.surfaceSunken),
                                 in: Capsule()
                             )
                         }

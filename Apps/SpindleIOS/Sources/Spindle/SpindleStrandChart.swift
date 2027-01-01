@@ -21,7 +21,8 @@ struct SpindleStrandChart: View {
                 Text(strand.measure).font(.subheadline).foregroundStyle(SpindlePalette.inkMuted)
                 Spacer()
                 if let selected {
-                    Text(caption(for: selected)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text(caption(for: selected), number: SpindlePillar(kind: strand.pillar).color)
+                        .font(.subheadline.weight(.semibold)).monospacedDigit()
                 }
             }
             Chart {

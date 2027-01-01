@@ -53,10 +53,9 @@ public struct SupplementLabel: Equatable, Sendable {
     private static func dose(of substance: SupplementSubstance, in rows: [LabelLine]) -> LabelAmount? {
         let hasPer100Column = rows.contains(where: \.describesPer100)
         let takesSeveral = rows.contains(where: \.describesSeveralUnits)
-        // A separate "per tablet" heading can apply to any column, even after the dose in OCR order.
-        if takesSeveral, rows.contains(where: {
-            $0.amounts.isEmpty && $0.describesOneUnit && $0.statesContent
-        }) {
+        // A separate "per tablet" or "1 tablet" heading can apply to any column, even after the dose in OCR
+        // order.
+        if takesSeveral, rows.contains(where: \.isOneUnitHeading) {
             return nil
         }
         let usable = rows.filter { row in
@@ -70,11 +69,17 @@ public struct SupplementLabel: Equatable, Sendable {
             return agreed(beside, for: substance)
         }
         // One named product: an amount per serving or capsule is its dose, unless the product is a salt.
+        let tallest = rows.filter { !$0.isBrandOnly && !$0.isOnlyADose }.map(\.height).max() ?? 0
+        let hasEarlierUnknownTitle = rows.prefix(while: { $0.mentions.isEmpty }).contains {
+            !$0.isBrandOnly && !$0.describesServing && !$0.describesPack && !$0.holdsWholeDose
+        }
         guard
             // The serving of a table with two columns weighs more than the substance in it.
             !hasPer100Column,
+            !hasEarlierUnknownTitle,
             Set(rows.flatMap(\.mentions).map(\.substance.name)).count == 1,
             let title = rows.first(where: { !$0.mentions.isEmpty }), title.isTitle,
+            title.height >= tallest * 0.85,
             !(substance.isMineral && rows.contains(where: \.namesSalt))
         else { return nil }
         // Of a product in capsules, "Porcja 4,8 g" is what the capsules weigh.
@@ -107,9 +112,13 @@ public struct SupplementLabel: Equatable, Sendable {
             weights.allSatisfy({ $0.micrograms == weights.first?.micrograms })
         else { return nil }
         guard let unit = units.first else { return weights.first }
-        if substance.name.hasPrefix("Vitamin D"), let weight = weights.first?.micrograms {
-            // A microgram of vitamin D is 40 units. Anything else compares two different servings.
-            guard let value = unit.value, abs(weight * 40 - value) <= value * 0.05 else { return nil }
+        if let weight = weights.first?.micrograms {
+            // Only Vitamin D has a single fixed IU-to-weight ratio (40 IU per microgram).
+            guard
+                substance.name.hasPrefix("Vitamin D"),
+                let value = unit.value,
+                abs(weight * 40 - value) <= value * 0.05
+            else { return nil }
         }
         return unit
     }

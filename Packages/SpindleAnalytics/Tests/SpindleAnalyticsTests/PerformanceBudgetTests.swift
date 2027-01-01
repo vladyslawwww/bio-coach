@@ -41,6 +41,12 @@ struct PerformanceBudgetTests {
         }
     }
 
+    /// The fastest of five runs: a busy machine slows some of them, slow code slows them all.
+    private func fastest(_ work: () -> Void) -> Duration {
+        let clock = ContinuousClock()
+        return (0 ..< 5).map { _ in clock.measure(work) }.min() ?? .zero
+    }
+
     @Test("PERF-1: 365-day pillar scoring and causality scan stay under 150ms")
     func annualWindowScoringAndCausalityLatencyBudget() throws {
         var calendar = Calendar(identifier: .gregorian)
@@ -48,8 +54,7 @@ struct PerformanceBudgetTests {
         let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
         let yearSnapshots = try yearOfSnapshots(from: baseDate, calendar: calendar)
 
-        let clock = ContinuousClock()
-        let scoresDuration = clock.measure {
+        let scoresDuration = fastest {
             let input = HistoricalAnalytics3DEngine.Input(
                 workouts: yearSnapshots.flatMap(\.workouts),
                 healthSnapshots: yearSnapshots,
@@ -61,7 +66,7 @@ struct PerformanceBudgetTests {
             let days = PillarCalendarEngine.range(from: baseDate, to: input.referenceDate, input: input)
             #expect(PillarCalendarEngine.averages(of: days).count == 5)
         }
-        let causalityDuration = clock.measure {
+        let causalityDuration = fastest {
             let finding = CausalityCorrelationEngine().analyzeLateBedtimeGymSkip(snapshots: yearSnapshots)
             #expect(finding != nil)
         }

@@ -55,11 +55,16 @@ public struct FoodFacts: Codable, Hashable, Sendable {
     /// mistake, though alcohol and sweeteners also cause one. `nil` when unknown fibre could explain it.
     public var hasConsistentEnergy: Bool? {
         let fiber = nutrients[.fiber]
-        let expected = 4 * proteinGrams + 4 * carbsGrams + 9 * fatGrams + 2 * (fiber ?? 0)
+        let expected = contentsKcal
         if abs(expected - energyKcal) <= max(25, 0.2 * max(expected, energyKcal)) {
             return true
         }
         return fiber == nil && energyKcal > expected ? nil : false
+    }
+
+    /// Energy that protein, carbohydrates, fat and fibre give by the EU factors.
+    public var contentsKcal: Double {
+        4 * proteinGrams + 4 * carbsGrams + 9 * fatGrams + 2 * (nutrients[.fiber] ?? 0)
     }
 
     public func scaled(by factor: Double) throws -> Self {

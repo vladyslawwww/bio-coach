@@ -38,9 +38,9 @@ extension SpindleAppToolExecutor {
             let change = try await health.deleteFoodEntry(id: id)
             return foodChanged(call, title: "Deleted food", detail: old.foodName, undo: change, output: [:])
         }
-        let time = try call.arguments["eaten_at"]?.stringValue.map {
-            try ClewFood.time($0, now: health.now(), calendar: health.calendar)
-        }
+        let sent = call.arguments["eaten_at"] ?? .null
+        let time = sent == .null
+            ? nil : try ClewFood.time(sent, now: health.now(), calendar: health.calendar)
         let new = try ClewFood.correct(old, amount: call.arguments["amount"], loggedAt: time)
         let change = try await health.log([new])
         let output = ["entry": ClewFood.record(of: new, timeZone: health.calendar.timeZone)]

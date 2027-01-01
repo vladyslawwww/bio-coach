@@ -42,7 +42,7 @@ extension SpindleAppToolExecutor {
 
     func logFood(_ call: BYOKToolCall) async throws -> BYOKToolExecutionOutcome {
         let time = try ClewFood.time(
-            call.arguments["eaten_at"]?.stringValue, now: health.now(), calendar: health.calendar
+            call.arguments["eaten_at"], now: health.now(), calendar: health.calendar
         )
         let items = try await foodItems(call.arguments["items"], eatenAt: time)
         let change = try await health.log(items.map(\.entry), of: items.map(\.food))

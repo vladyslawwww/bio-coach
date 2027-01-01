@@ -100,8 +100,9 @@ public struct ClewFood: Equatable, Sendable {
     }
 
     /// When it was eaten: now, a day at the present time of day, or a day and time. Never in the future.
-    public static func time(_ text: String?, now: Date, calendar: Calendar) throws -> Date {
-        guard let text, !text.isEmpty else { return now }
+    public static func time(_ json: BYOKJSONValue?, now: Date, calendar: Calendar) throws -> Date {
+        guard let json, json != .null else { return now }
+        guard let text = json.stringValue else { throw unreadable }
         // A zone in the text would shift the meal, perhaps to another day.
         let format = /20\d\d-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d)?)?/
         guard text.wholeMatch(of: format) != nil else { throw unreadable }

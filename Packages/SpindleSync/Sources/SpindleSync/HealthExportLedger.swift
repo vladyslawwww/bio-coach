@@ -1,8 +1,8 @@
 import Foundation
 
 /// What Spindle has written to Apple Health, or was about to.
-struct HealthExportLedger {
-    private struct Export: Codable {
+struct HealthExportLedger: Equatable {
+    private struct Export: Codable, Equatable {
         let record: HealthWriteRecord
         var confirmed: Bool
     }

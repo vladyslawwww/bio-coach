@@ -15,7 +15,8 @@ struct ClewFoodFacts {
     }
 
     func food() throws -> Food {
-        guard let unit = FoodUnit(clewName: fields["unit"]?.stringValue ?? "g") else {
+        let unitField = fields["unit"] ?? .null
+        guard let unit = FoodUnit(clewName: unitField == .null ? "g" : unitField.stringValue ?? "") else {
             throw problem("needs a unit of g, ml or serving.")
         }
         guard name.count <= Self.longestName else {
@@ -26,9 +27,8 @@ struct ClewFoodFacts {
             throw problem("needs source: pack for printed numbers, estimate for your own.")
         }
         let facts = try facts()
-        if let doubt = ClewFoodLimits(facts: facts, unit: unit).doubt(
-            isEstimate: !isPack, alcoholGrams: fields["alcohol_g"]?.doubleValue ?? 0
-        ) {
+        let limits = try ClewFoodLimits(facts: facts, unit: unit, alcoholGrams: alcohol())
+        if let doubt = limits.doubt(isEstimate: !isPack) {
             throw problem(doubt)
         }
         do {
@@ -77,6 +77,14 @@ struct ClewFoodFacts {
             }
             known[nutrient] = amount
         }
+    }
+
+    private func alcohol() throws -> Double {
+        guard let json = fields["alcohol_g"], json != .null else { return 0 }
+        guard let grams = json.doubleValue, grams.isFinite, grams >= 0 else {
+            throw problem("needs alcohol_g in grams, 0 or more.")
+        }
+        return grams
     }
 
     private func estimateMargin() throws -> Double {

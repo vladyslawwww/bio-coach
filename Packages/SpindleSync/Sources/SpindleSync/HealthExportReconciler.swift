@@ -48,21 +48,28 @@ public final class HealthExportReconciler {
         isEnabled: @MainActor () -> Bool
     ) async throws -> Bool {
         var ledger = try ledgerFile.read()
+        var saved = ledger
+        // A declined type changes nothing, and the ledger can be large.
+        func save() throws {
+            guard ledger != saved else { return }
+            try ledgerFile.save(ledger)
+            saved = ledger
+        }
         let desired = Dictionary(records.map { ($0.syncID, $0) }, uniquingKeysWith: { _, latest in latest })
         var succeeded = true
         for batch in ledger.removals(keeping: desired) {
             let deleted = await Self.run(batch, isEnabled, writer.deleteSpindleRecord)
             deleted.done.forEach { ledger.forget($0) }
             succeeded = succeeded && !deleted.hasFailures
-            try ledgerFile.save(ledger)
+            try save()
         }
         for batch in ledger.writes(for: desired) where isEnabled() {
             ledger.intend(batch)
-            try ledgerFile.save(ledger)
+            try save()
             let written = await Self.run(batch, isEnabled, writer.writeSpindleRecord)
             written.done.forEach { ledger.confirm($0) }
             succeeded = succeeded && !written.hasFailures
-            try ledgerFile.save(ledger)
+            try save()
         }
         return succeeded
     }

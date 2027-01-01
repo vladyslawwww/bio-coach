@@ -87,6 +87,10 @@ struct ClewFoodTests {
         Mistake("nutrients", nutrient("salt", 200), "salt"),
         Mistake("nutrients", nutrient("vitaminC", 200_000), "vitaminC"),
         Mistake("nutrients", .array([.object(["name": .string("iron")])]), "iron"),
+        Mistake("nutrients", nutrient("vitaminC", 60000), "vitaminC"),
+        Mistake("nutrients", nutrient("iron", 5000), "iron"),
+        Mistake("alcohol_g", .number(95), "100 g"), Mistake("alcohol_g", .string("inf"), "alcohol_g"),
+        Mistake("alcohol_g", .number(-1), "alcohol_g"), Mistake("unit", .number(1), "unit"),
         Mistake("name", .string(String(repeating: "a", count: 121)), "120"),
         Mistake("amount", .number(5001), "amount"),
         Mistake("nutrients", nutrient("joy", 1), "joy"),
@@ -96,6 +100,22 @@ struct ClewFoodTests {
             try log(pizza([mistake.field: mistake.value]))
         }
         #expect(problem.message.contains(mistake.reason))
+    }
+
+    @Test("A pack may round and use sweeteners, but not state kilojoules as kcal") func packEnergy() throws {
+        func pack(_ energy: Double, protein: Double, carbs: Double, fat: Double, alcohol: Double = 0) throws {
+            _ = try log(pizza([
+                "source": .string("pack"), "margin_percent": .null, "nutrients": .null,
+                "energy_kcal": .number(energy), "protein_g": .number(protein), "carbs_g": .number(carbs),
+                "fat_g": .number(fat), "alcohol_g": .number(alcohol),
+            ]))
+        }
+        try pack(60, protein: 11, carbs: 4, fat: 0)
+        try pack(0, protein: 0, carbs: 100, fat: 0)
+        try pack(0, protein: 0, carbs: 0, fat: 0)
+        try pack(85, protein: 0, carbs: 3, fat: 0, alcohol: 10.4)
+        #expect(throws: ClewFood.Problem.self) { try pack(251, protein: 11, carbs: 4, fat: 0) }
+        #expect(throws: ClewFood.Problem.self) { try pack(0, protein: 0, carbs: 0, fat: 50) }
     }
 
     @Test("A barcode needs 8 to 14 digits", arguments: ["1234567", "123456789012345", "59012341234AB"])
@@ -174,12 +194,16 @@ struct ClewFoodTests {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Warsaw"))
         func time(_ text: String?) throws -> TimeInterval {
-            try ClewFood.time(text, now: noon, calendar: calendar).timeIntervalSince(noon)
+            try ClewFood.time(text.map(BYOKJSONValue.string), now: noon, calendar: calendar)
+                .timeIntervalSince(noon)
         }
         #expect(try time(nil) == 0)
         #expect(try time("2027-01-15") == 0)
         #expect(try time("2027-01-14") == -86400)
         #expect(try time("2027-01-15T12:30") == -1800)
+        #expect(throws: ClewFood.Problem.self) {
+            try ClewFood.time(.number(2027), now: noon, calendar: calendar)
+        }
         for text in [
             "2027-01-15T13:01",
             "2027-01-16",

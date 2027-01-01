@@ -29,6 +29,7 @@ enum BYOKHarnessSystemPrompt {
         "You have full read and write access to workouts, routines, calendar, health, and memory.",
         "Core rules:",
         "- Plan with get_progress, analyze_training_progress, get_health and get_calendar_conflicts.",
+        "- Explain pillars only from get_progress. Its rules are the app's own.",
         "- Batch independent reads. Use ask_user alone for essential missing information.",
         "- Use Markdown headings, lists, and tables. Put static HTML in an html code fence.",
         "- Read get_clew_profile before planning. Use the user's chosen name and age cohort.",

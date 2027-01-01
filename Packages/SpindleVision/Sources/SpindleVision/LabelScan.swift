@@ -52,7 +52,7 @@ public struct LabelScan: Equatable, Sendable {
     }
 
     private static func top(of line: [Placed]) -> Double {
-        median(line.map { ($0.start.y + $0.end.y) / 2 })
+        median(line.map { Double($0.start.y + $0.end.y) / 2 })
     }
 
     private static func median(_ values: [Double]) -> Double {

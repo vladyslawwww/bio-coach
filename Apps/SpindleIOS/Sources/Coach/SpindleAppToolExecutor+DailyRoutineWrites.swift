@@ -81,8 +81,7 @@ extension SpindleAppToolExecutor {
             proteinTargetRatio: oldThresholds.proteinTargetRatio,
             hydrationTargetRatio: oldThresholds.hydrationTargetRatio,
             weeklyWorkoutTarget: optionalInt("weekly_workout_target", in: args)
-                ?? oldThresholds.weeklyWorkoutTarget,
-            minimumStrengthWorkingSets: oldThresholds.minimumStrengthWorkingSets
+                ?? oldThresholds.weeklyWorkoutTarget
         )
         return try DailyRoutineConfig(
             morningStartHour: optionalInt("morning_start_hour", in: args)

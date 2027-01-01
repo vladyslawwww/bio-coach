@@ -27,6 +27,9 @@ struct SpindleStrandView: View {
                 Button(pillar.strandActionTitle) { navigator.act(on: pillar) }
                     .buttonStyle(SpindlePrimaryButtonStyle())
                     .accessibilityIdentifier(AccessibilityID.strandAction)
+                if let parts = band?.parts, parts.count > 1 {
+                    whatCounts(parts)
+                }
                 SpindleStrandSources(facts: strand.facts)
                 further
             }
@@ -50,6 +53,37 @@ struct SpindleStrandView: View {
                 .frame(height: 12)
                 .accessibilityHidden(true)
         }
+    }
+
+    private func whatCounts(_ parts: [PillarPart]) -> some View {
+        VStack(alignment: .leading, spacing: SpindleSpacing.sm) {
+            Text("What counts today").font(.headline).accessibilityAddTraits(.isHeader)
+            ForEach(parts) { part in
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        partTitle(part)
+                        Spacer(minLength: SpindleSpacing.sm)
+                        partReading(part)
+                    }
+                    VStack(alignment: .leading, spacing: SpindleSpacing.xs) {
+                        partTitle(part)
+                        partReading(part)
+                    }
+                }
+                .font(.subheadline)
+                .accessibilityElement(children: .combine)
+            }
+            Text("Each part counts the same.").font(.footnote).foregroundStyle(SpindlePalette.inkMuted)
+        }
+    }
+
+    private func partTitle(_ part: PillarPart) -> some View {
+        Label(part.title, systemImage: part.isMet ? "checkmark.circle.fill" : "circle")
+            .accessibilityValue(part.isMet ? "Done" : "Not done yet")
+    }
+
+    private func partReading(_ part: PillarPart) -> some View {
+        Text(part.reading).foregroundStyle(SpindlePalette.inkMuted)
     }
 
     private var further: some View {

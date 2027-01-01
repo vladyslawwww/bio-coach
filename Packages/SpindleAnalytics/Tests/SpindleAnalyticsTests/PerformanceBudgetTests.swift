@@ -5,9 +5,7 @@ import Testing
 
 @Suite("SpindleAnalytics Performance Budgets")
 struct PerformanceBudgetTests {
-    @Test("PERF-1: 365-day pillar scoring and causality scan stay under 150ms")
-    func annualWindowScoringAndCausalityLatencyBudget() throws {
-        let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
+    private func yearOfSnapshots(from baseDate: Date, calendar: Calendar) throws -> [DailyHealthSnapshot] {
         let set = try ExerciseSetLog(
             exerciseName: "Squat",
             loadKg: 100,
@@ -16,13 +14,12 @@ struct PerformanceBudgetTests {
             mindMuscleConnection: 4,
             perceivedTension: 5
         )
-
-        let yearSnapshots = (0 ..< 365).map { idx in
+        return (0 ..< 365).map { idx in
             let day = baseDate.addingTimeInterval(Double(idx) * 86400)
             let lateNight = idx % 3 == 0
             let trained = idx % 3 != 1
             return DailyHealthSnapshot(
-                id: "day-\(idx)",
+                id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: calendar),
                 day: day,
                 steps: 7500 + (idx % 4000),
                 activeEnergyKcal: 450,
@@ -42,11 +39,27 @@ struct PerformanceBudgetTests {
                 workouts: trained ? [WorkoutSession(startedAt: day, durationMinutes: 45, sets: [set])] : []
             )
         }
+    }
+
+    @Test("PERF-1: 365-day pillar scoring and causality scan stay under 150ms")
+    func annualWindowScoringAndCausalityLatencyBudget() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
+        let yearSnapshots = try yearOfSnapshots(from: baseDate, calendar: calendar)
 
         let clock = ContinuousClock()
         let scoresDuration = clock.measure {
-            let scores = PillarScoringEngine().score(window: yearSnapshots)
-            #expect((0 ... 100).contains(scores.overall))
+            let input = HistoricalAnalytics3DEngine.Input(
+                workouts: yearSnapshots.flatMap(\.workouts),
+                healthSnapshots: yearSnapshots,
+                wellnessSnapshot: WellnessRoutineSnapshot(),
+                measurements: MeasurementCheckInSnapshot(),
+                referenceDate: yearSnapshots[364].day,
+                calendar: calendar
+            )
+            let days = PillarCalendarEngine.range(from: baseDate, to: input.referenceDate, input: input)
+            #expect(PillarCalendarEngine.averages(of: days).count == 5)
         }
         let causalityDuration = clock.measure {
             let finding = CausalityCorrelationEngine().analyzeLateBedtimeGymSkip(snapshots: yearSnapshots)

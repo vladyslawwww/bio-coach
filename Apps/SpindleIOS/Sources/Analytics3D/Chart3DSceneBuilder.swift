@@ -59,10 +59,10 @@ enum Chart3DSceneBuilder {
     static func color(for pillarTag: String) -> Color {
         switch pillarTag {
         case "strength": SpindlePalette.strength
-        case "longevity": SpindlePalette.longevity
-        case "physique": SpindlePalette.physique
-        case "consistency": SpindlePalette.consistency
-        case "readiness": SpindlePalette.readiness
+        case "movement": SpindlePalette.movement
+        case "food": SpindlePalette.food
+        case "mind": SpindlePalette.mind
+        case "sleep": SpindlePalette.sleep
         default: SpindlePalette.strength
         }
     }

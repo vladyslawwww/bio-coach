@@ -75,7 +75,7 @@ struct DailyRoutineModelsTests {
         }
         let invalidPayload = """
         {"dailyStepGoal":8000,"sleepHoursGoal":12.04,"proteinTargetRatio":0.85,\
-        "hydrationTargetRatio":0.85,"weeklyWorkoutTarget":4,"minimumStrengthWorkingSets":1}
+        "hydrationTargetRatio":0.85,"weeklyWorkoutTarget":4}
         """
         #expect(throws: DomainValidationError.self) {
             _ = try JSONDecoder().decode(PillarGoalThresholds.self, from: Data(invalidPayload.utf8))

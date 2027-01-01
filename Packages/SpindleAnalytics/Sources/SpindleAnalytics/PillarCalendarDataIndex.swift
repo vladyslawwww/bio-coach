@@ -15,14 +15,23 @@ struct PillarCalendarDataIndex {
     let workingSetsByDayID: [String: Int]
     let waterMlByDayID: [String: Int]
     let waterGoalMl: Int
-    let supplementDays: Set<String>
-    let bodyDays: Set<String>
-    let weeklyTrainingCounts: [Date: Int]
+    let proteinDays: Set<Date>
+    let calorieDays: Set<Date>
+    let waterDays: Set<Date>
+    let checkInDays: Set<Date>
+    private let today: Date
+    private let trainingSets: [Date: Int]
+
+    var trainingDays: Set<Date> {
+        Set(trainingSets.keys)
+    }
+
     let routinePauses: [RoutinePause]
 
     init(input: HistoricalAnalytics3DEngine.Input) {
         let cal = input.calendar
         calendar = cal
+        today = cal.startOfDay(for: input.referenceDate)
         snapshotsByDayID = Dictionary(
             input.healthSnapshots.map { ($0.id, $0) },
             uniquingKeysWith: { _, latest in latest }
@@ -35,10 +44,7 @@ struct PillarCalendarDataIndex {
         workingSetsByDayID = activeWorkouts.reduce(into: [:]) {
             $0[$1.dayID, default: 0] += $1.workingSets
         }
-        let trainedDays = Set(activeWorkouts.map(\.dayStart))
-        weeklyTrainingCounts = trainedDays.compactMap {
-            cal.dateInterval(of: .weekOfYear, for: $0)?.start
-        }.reduce(into: [:]) { $0[$1, default: 0] += 1 }
+        trainingSets = activeWorkouts.reduce(into: [:]) { $0[$1.dayStart, default: 0] += $1.workingSets }
         waterMlByDayID = input.wellnessSnapshot.waterLogs.reduce(into: [:]) { counts, log in
             let dayID = DailyHealthSnapshot.dayIdentifier(for: log.loggedAt, calendar: cal)
             counts[dayID, default: 0] += log.effectiveHydrationMillilitres
@@ -47,22 +53,63 @@ struct PillarCalendarDataIndex {
             1,
             input.wellnessSnapshot.waterRoutine.dailyGoalMillilitres
         )
-        supplementDays = Set(input.wellnessSnapshot.supplementLogs.map {
-            DailyHealthSnapshot.dayIdentifier(for: $0.loggedAt, calendar: cal)
-        })
-        bodyDays = Set(input.measurements.checkIns.filter {
-            !$0.readings.isEmpty || !$0.progressPhotoIDs.isEmpty
-        }.map { DailyHealthSnapshot.dayIdentifier(for: $0.scheduledAt, calendar: cal) })
+        func days(where holds: (DailyHealthSnapshot) -> Bool) -> Set<Date> {
+            Set(input.healthSnapshots.filter(holds).map { cal.startOfDay(for: $0.day) })
+        }
+        proteinDays = days {
+            $0.nutrition.map { $0.reportedFields.contains(.protein) && $0.proteinGrams > 0 } ?? false
+        }
+        calorieDays = days {
+            $0.nutrition.map { $0.reportedFields.contains(.calories) && $0.caloriesKcal > 0 } ?? false
+        }
+        checkInDays = days { $0.mood != nil }
+        waterDays = Set(input.wellnessSnapshot.waterLogs.map { cal.startOfDay(for: $0.loggedAt) })
         routinePauses = input.wellnessSnapshot.routinePauses
+    }
+
+    /// A past day without any food or water logged says nothing. Today is still open.
+    func isFoodUnknown(on day: Date, dayID: String) -> Bool {
+        let start = calendar.startOfDay(for: day)
+        return start < today && !waterDays.contains(start) && !proteinDays.contains(start)
+            && !calorieDays.contains(start)
     }
 
     func hydrationRatio(for dayID: String) -> Double {
         Double(waterMlByDayID[dayID, default: 0]) / Double(waterGoalMl)
     }
 
-    func weeklyTrainingDays(containing day: Date) -> Int {
-        guard let weekStart = calendar.dateInterval(of: .weekOfYear, for: day)?.start else { return 0 }
-        return weeklyTrainingCounts[weekStart, default: 0]
+    /// Days of that week with a full session, up to and including `day`.
+    func weeklyTrainingDays(containing day: Date, minimumSets: Int) -> Int {
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: day) else { return 0 }
+        return trainingSets.count { $0.key >= week.start && $0.key <= day && $0.value >= minimumSets }
+    }
+
+    /// Whether the user has logged this at all in the four weeks up to `day`.
+    func isTracked(_ logged: Set<Date>, on day: Date) -> Bool {
+        let last = calendar.startOfDay(for: day)
+        guard let first = calendar.date(byAdding: .day, value: 1 - SpindleDay.knownWindowDays, to: last)
+        else { return false }
+        return logged.contains { $0 >= first && $0 <= last }
+    }
+
+    /// How far this night began from the middle of the two weeks before it, once five of those are known.
+    func hoursFromUsualBedtime(on day: Date, dayID: String) -> Double? {
+        func bedtime(_ dayID: String) -> Double? {
+            snapshotsByDayID[dayID]?.sleep.map(\.bedtimeHour24).flatMap { hour in
+                // Counted from noon, so 23:30 and 00:30 are an hour apart.
+                hour.isFinite ? (hour + 12).truncatingRemainder(dividingBy: 24) : nil
+            }
+        }
+        let earlier = (1 ... 14).compactMap { offset in
+            calendar.date(byAdding: .day, value: -offset, to: day)
+                .flatMap { bedtime(DailyHealthSnapshot.dayIdentifier(for: $0, calendar: calendar)) }
+        }.sorted()
+        guard let tonight = bedtime(dayID), earlier.count >= 5 else { return nil }
+        let middle = earlier.count / 2
+        let usual = earlier.count.isMultiple(of: 2)
+            ? (earlier[middle - 1] + earlier[middle]) / 2 : earlier[middle]
+        let apart = abs(tonight - usual)
+        return min(apart, 24 - apart)
     }
 
     func isPaused(on day: Date) -> Bool {

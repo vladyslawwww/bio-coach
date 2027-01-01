@@ -93,7 +93,7 @@ extension HistoricalAnalytics3DEngine {
                     intensity: 0.65,
                     headline: "Scale · \(label)",
                     detail: String(format: "%.1f kg", pt.scaleWeightKg),
-                    pillarTag: "strength"
+                    pillarTag: "food"
                 ),
                 SurfaceBarPoint(
                     id: "trend-\(pt.id)",
@@ -104,7 +104,7 @@ extension HistoricalAnalytics3DEngine {
                     intensity: 0.9,
                     headline: "Trend · \(label)",
                     detail: String(format: "%.2f kg smoothed", pt.trendWeightKg),
-                    pillarTag: "longevity"
+                    pillarTag: "food"
                 ),
             ]
         }
@@ -138,7 +138,7 @@ extension HistoricalAnalytics3DEngine {
                 intensity: 0.75,
                 headline: "\(series.label) · \(point.label)",
                 detail: series.formatted(point.primaryValue),
-                pillarTag: "physique"
+                pillarTag: "food"
             )
         }
     }

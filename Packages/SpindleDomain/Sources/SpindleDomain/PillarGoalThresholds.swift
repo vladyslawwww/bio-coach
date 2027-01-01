@@ -1,10 +1,10 @@
-/// Canonical identifier for the five Spindle motivating health pillars.
+/// The five things Spindle helps with. Everything that is tracked counts in exactly one of them.
 public enum PillarKind: String, CaseIterable, Codable, Identifiable, Sendable {
-    case physique
-    case longevity
+    case food
+    case movement
     case strength
-    case consistency
-    case readiness
+    case mind
+    case sleep
 
     public var id: String {
         rawValue
@@ -12,16 +12,12 @@ public enum PillarKind: String, CaseIterable, Codable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .physique: "Physique"
-        case .longevity: "Longevity"
+        case .food: "Food"
+        case .movement: "Movement"
         case .strength: "Strength"
-        case .consistency: "Consistency"
-        case .readiness: "Readiness"
+        case .mind: "Mind"
+        case .sleep: "Sleep"
         }
-    }
-
-    public var fullTitle: String {
-        self == .readiness ? "Readiness & Mind" : title
     }
 }
 
@@ -32,20 +28,21 @@ public struct PillarGoalThresholds: Codable, Equatable, Sendable {
     public let proteinTargetRatio: Double
     public let hydrationTargetRatio: Double
     public let weeklyWorkoutTarget: Int
-    public let minimumStrengthWorkingSets: Int
+
+    /// What makes a workout count as a session. A rule of the app, so it is never saved with the goals.
+    public static let minimumStrengthWorkingSets = 3
 
     public static let standard = Self(
-        uncheckedDailyStepGoal: 8000,
+        uncheckedDailyStepGoal: 7000,
         sleepHoursGoal: 7.0,
         proteinTargetRatio: 0.85,
         hydrationTargetRatio: 0.85,
-        weeklyWorkoutTarget: 4,
-        minimumStrengthWorkingSets: 1
+        weeklyWorkoutTarget: 4
     )
 
     private enum CodingKeys: String, CodingKey {
         case dailyStepGoal, sleepHoursGoal, proteinTargetRatio, hydrationTargetRatio
-        case weeklyWorkoutTarget, minimumStrengthWorkingSets
+        case weeklyWorkoutTarget
     }
 
     private init(
@@ -53,37 +50,32 @@ public struct PillarGoalThresholds: Codable, Equatable, Sendable {
         sleepHoursGoal: Double,
         proteinTargetRatio: Double,
         hydrationTargetRatio: Double,
-        weeklyWorkoutTarget: Int,
-        minimumStrengthWorkingSets: Int
+        weeklyWorkoutTarget: Int
     ) {
         dailyStepGoal = uncheckedDailyStepGoal
         self.sleepHoursGoal = sleepHoursGoal
         self.proteinTargetRatio = proteinTargetRatio
         self.hydrationTargetRatio = hydrationTargetRatio
         self.weeklyWorkoutTarget = weeklyWorkoutTarget
-        self.minimumStrengthWorkingSets = minimumStrengthWorkingSets
     }
 
     public init(
-        dailyStepGoal: Int = 8000,
+        dailyStepGoal: Int = 7000,
         sleepHoursGoal: Double = 7.0,
         proteinTargetRatio: Double = 0.85,
         hydrationTargetRatio: Double = 0.85,
-        weeklyWorkoutTarget: Int = 4,
-        minimumStrengthWorkingSets: Int = 1
+        weeklyWorkoutTarget: Int = 4
     ) throws {
         try Self.validateRange("dailyStepGoal", dailyStepGoal, min: 1000, max: 50000)
         try Self.validateDouble("sleepHoursGoal", sleepHoursGoal, min: 4.0, max: 12.0, scale: 10)
         try Self.validateDouble("proteinTargetRatio", proteinTargetRatio, min: 0.5, max: 1.0, scale: 100)
         try Self.validateDouble("hydrationTargetRatio", hydrationTargetRatio, min: 0.5, max: 1.0, scale: 100)
         try Self.validateRange("weeklyWorkoutTarget", weeklyWorkoutTarget, min: 1, max: 7)
-        try Self.validateRange("minimumStrengthWorkingSets", minimumStrengthWorkingSets, min: 1, max: 20)
         self.dailyStepGoal = dailyStepGoal
         self.sleepHoursGoal = sleepHoursGoal
         self.proteinTargetRatio = proteinTargetRatio
         self.hydrationTargetRatio = hydrationTargetRatio
         self.weeklyWorkoutTarget = weeklyWorkoutTarget
-        self.minimumStrengthWorkingSets = minimumStrengthWorkingSets
     }
 
     public init(from decoder: any Decoder) throws {
@@ -93,8 +85,7 @@ public struct PillarGoalThresholds: Codable, Equatable, Sendable {
             sleepHoursGoal: container.decode(Double.self, forKey: .sleepHoursGoal),
             proteinTargetRatio: container.decode(Double.self, forKey: .proteinTargetRatio),
             hydrationTargetRatio: container.decode(Double.self, forKey: .hydrationTargetRatio),
-            weeklyWorkoutTarget: container.decode(Int.self, forKey: .weeklyWorkoutTarget),
-            minimumStrengthWorkingSets: container.decode(Int.self, forKey: .minimumStrengthWorkingSets)
+            weeklyWorkoutTarget: container.decode(Int.self, forKey: .weeklyWorkoutTarget)
         )
     }
 

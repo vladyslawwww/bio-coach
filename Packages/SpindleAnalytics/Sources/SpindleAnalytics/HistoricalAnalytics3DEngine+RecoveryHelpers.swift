@@ -33,7 +33,7 @@ extension HistoricalAnalytics3DEngine {
                     hrv,
                     formatTonnes(dayVol)
                 ),
-                pillarTag: "readiness"
+                pillarTag: "sleep"
             )
         }
     }

@@ -54,6 +54,8 @@ MUTATIONS = [
     ("guard !", "guard "),
 ]
 
+COMPARATORS = (".sorted {", ".sorted(by:", ".min {", ".min(by:", ".max {", ".max(by:")
+
 active_backup: tuple[str, str] | None = None
 active_test: subprocess.Popen[str] | None = None
 
@@ -120,10 +122,13 @@ for rel_path in target_files:
             continue
         for old, new in MUTATIONS:
             if old in line:
-                # Probe order direction in sorting closures. Including equality there only
+                nearby = "".join(lines[max(0, idx - 4) : idx + 1])
+                # Probe order direction in sorting closures, also when they span lines. Including equality there only
                 # violates the comparator contract and often leaves observable order intact.
-                if old == " < " and any(token in stripped for token in (".sorted", ".min(by:", ".max(by:")):
+                if old == " < " and any(token in nearby for token in COMPARATORS):
                     new = " > "
+                elif old == " > " and any(token in nearby for token in COMPARATORS):
+                    new = " < "
                 mutated = line.replace(old, new, 1)
                 if mutated != line:
                     candidates.append((abs_path, idx, old.strip(), new.strip(), mutated))

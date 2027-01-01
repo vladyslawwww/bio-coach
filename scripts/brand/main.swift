@@ -31,7 +31,7 @@ struct Palette {
     }
 }
 
-let pillars = ["PillarPhysique", "PillarLongevity", "PillarStrength", "PillarConsistency", "PillarReadiness"]
+let pillars = ["PillarFood", "PillarMovement", "PillarStrength", "PillarMind", "PillarSleep"]
 
 @MainActor
 func writeIcon(to file: String, ground: Color?, threads: [Color]) throws {

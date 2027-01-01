@@ -7,6 +7,13 @@ Closes #
 Agent-Model:
 Agent-Harness:
 
+## Repo friction (mandatory)
+
+<!-- Did a rule, hook, gate, CI check or convention push you to a worse or less complete option? Never take it: fix
+the repo. Write `none`, or what pushed you and the commit, PR or issue that fixes it. -->
+
+Repo-Friction:
+
 ## Summary
 
 <!-- Short, concrete, unslopped explanation of what changed in place of what. -->

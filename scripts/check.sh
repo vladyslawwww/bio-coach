@@ -49,7 +49,8 @@ if [[ "$mode" == "all" ]]; then
     run_silent_check "perf-gate" "$REPO_ROOT/scripts/perf-gate.sh"
     run_silent_check "code-metrics" "$REPO_ROOT/scripts/code-metrics.sh"
     run_silent_check "formal-verify" "$REPO_ROOT/scripts/formal-verify.sh"
-    run_silent_check "mutation-test" "$REPO_ROOT/scripts/mutation-test.sh" --min-score 80 --max-mutants 24
+    run_silent_check "mutation-test" "$REPO_ROOT/scripts/mutation-test.sh" --min-score 80 --max-mutants 24 \
+        --changed-since origin/develop
     run_silent_check "xcodegen" "$REPO_ROOT/scripts/gen-xcode.sh"
 fi
 

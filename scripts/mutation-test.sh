@@ -4,7 +4,12 @@
 # and failing if surviving mutants drop the kill score below MIN_KILL_SCORE.
 #
 # Usage:
-#   ./scripts/mutation-test.sh [--min-score 80] [--max-mutants 24] [file1.swift ...]
+#   ./scripts/mutation-test.sh [--min-score 80] [--max-mutants 24] [--changed-since <ref>] [file1.swift ...]
+#
+# --changed-since mutates only lines this branch changed, so the score judges the change and not whichever
+# old code the sample happens to hit. Without it the sample covers every package.
+# When no test could ever tell a mutant apart, say why on that line or the one above:
+#   // mutant-equivalent: <reason>
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
@@ -13,11 +18,13 @@ cd "$REPO_ROOT"
 min_score=80
 max_mutants=24
 target_files=()
+changed_since=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --min-score) min_score="$2"; shift 2 ;;
         --max-mutants) max_mutants="$2"; shift 2 ;;
+        --changed-since) changed_since="$2"; shift 2 ;;
         *) target_files+=("$1"); shift ;;
     esac
 done
@@ -29,9 +36,10 @@ if [[ ${#target_files[@]} -eq 0 ]]; then
     done < <(find Packages/SpindleDomain/Sources Packages/SpindleAnalytics/Sources Packages/SpindleSync/Sources Packages/SpindleClew/Sources -name '*.swift' -type f | LC_ALL=C sort)
 fi
 
-python3 - "$REPO_ROOT" "$min_score" "$max_mutants" "${target_files[@]}" <<'PY'
+python3 - "$REPO_ROOT" "$min_score" "$max_mutants" "$changed_since" "${target_files[@]}" <<'PY'
 from __future__ import annotations
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -39,7 +47,8 @@ import sys
 repo_root = sys.argv[1]
 min_score = int(sys.argv[2])
 max_mutants = int(sys.argv[3])
-target_files = sys.argv[4:]
+changed_since = sys.argv[4]
+target_files = sys.argv[5:]
 test_timeout = int(os.environ.get("SPINDLE_MUTANT_TIMEOUT_SECONDS", "90"))
 
 MUTATIONS = [
@@ -98,6 +107,27 @@ def ios_only_lines(lines: list[str]) -> set[int]:
             skipped.add(idx)
     return skipped
 
+EQUIVALENT_RE = re.compile(r"//\s*mutant-equivalent:\s*\S")
+
+def changed_lines(ref: str) -> dict[str, set[int]]:
+    """Zero-based line numbers added or changed since this branch left `ref`, by file."""
+    diff = subprocess.check_output(
+        ["git", "diff", "--merge-base", ref, "--unified=0", "--no-color", "--no-ext-diff", "--", "*.swift"],
+        cwd=repo_root,
+        text=True,
+    )
+    changed: dict[str, set[int]] = {}
+    current: set[int] = set()
+    for line in diff.splitlines():
+        if line.startswith("+++ "):
+            current = changed.setdefault(line[4:].removeprefix("b/"), set())
+        elif hunk := re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line):
+            start = int(hunk[1]) - 1
+            current.update(range(start, start + int(hunk[2] or 1)))
+    return changed
+
+changed = changed_lines(changed_since) if changed_since else None
+
 # Collect candidate mutation sites across target files.
 candidates: list[tuple[str, int, str, str, str]] = []
 for rel_path in target_files:
@@ -105,11 +135,15 @@ for rel_path in target_files:
     with open(abs_path, "r", encoding="utf-8") as fh:
         lines = fh.readlines()
     uncompiled = ios_only_lines(lines)
+    in_scope = None if changed is None else changed.get(os.path.relpath(abs_path, repo_root), set())
     for idx, line in enumerate(lines):
         stripped = line.strip()
         if (
             not stripped
             or idx in uncompiled
+            or (in_scope is not None and idx not in in_scope)
+            or EQUIVALENT_RE.search(line)
+            or (idx > 0 and lines[idx - 1].strip().startswith("//") and EQUIVALENT_RE.search(lines[idx - 1]))
             or stripped.startswith("//")
             or stripped.startswith("///")
             or stripped.startswith("import ")
@@ -214,7 +248,8 @@ if survived:
 if score < min_score:
     sys.stderr.write(
         f"ERROR: Mutation kill score {score:.1f}% is below threshold {min_score}%. "
-        "Strengthen behavioral tests to kill surviving mutants.\n"
+        "Strengthen behavioral tests to kill surviving mutants, "
+        "or mark one no test can tell apart with `// mutant-equivalent: <reason>`.\n"
     )
     sys.exit(1)
 PY

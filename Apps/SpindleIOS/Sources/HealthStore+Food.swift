@@ -55,6 +55,7 @@ extension HealthStore {
 
     /// Takes a change back. Returns false, and changes nothing, when it changed again since.
     func undo(_ change: FoodLogChange) async throws -> Bool {
+        guard !isFoodLogUnreadable else { throw FoodLogError.unavailable }
         guard try await openFoodRepository().undo(change) else { return false }
         await loadFoodLog()
         return true

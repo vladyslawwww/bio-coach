@@ -207,3 +207,19 @@ func rejectsInvalidStoredEntry(valid: String, invalid: String) throws {
     let broken = Data(text.replacingOccurrences(of: valid, with: invalid).utf8)
     #expect(throws: DomainValidationError.self) { try JSONDecoder().decode(FoodEntry.self, from: broken) }
 }
+
+@Test("A day's nutrition comes from its entries, and no entries is not zero eaten")
+func dayFromEntries() throws {
+    let target = NutritionDailyTarget(caloriesKcal: 2100, proteinGrams: 140)
+    #expect(DailyNutrition(foodLog: [], target: target) == nil)
+    let own = try FoodEntry(food: food(), amount: 150, loggedAt: noon)
+    let imported = try FoodEntry(food: food(), amount: 100, loggedAt: noon, source: .fitatuImport)
+    let day = try #require(DailyNutrition(foodLog: [own, imported], target: target))
+    #expect(day.caloriesKcal == 200)
+    #expect(day.proteinGrams == 25)
+    #expect(day.carbsGrams == 15)
+    #expect(day.fatGrams == 5)
+    #expect(day.targetCaloriesKcal == 2100)
+    #expect(day.source == .manualEntry)
+    #expect(DailyNutrition(foodLog: [imported], target: target)?.source == .fitatuImport)
+}

@@ -143,8 +143,11 @@ struct SpindleSyncTests {
         #expect(mergedWithFitatu.first?.nutrition?.caloriesKcal == 2250)
 
         let fitatuImport = makeFitatuImportSnapshot(day: day)
-        let mergedWithImport = HealthSnapshotMerger().merge([manual, fitatuImport])
-        #expect(mergedWithImport.first?.nutrition?.source == .fitatuImport)
+        let logged = HealthSnapshotMerger().merge([apple, manual, fitatu], foodLog: [fitatuImport])
+        #expect(logged.count == 1)
+        #expect(logged.first?.nutrition == fitatuImport.nutrition, "The food log wins, and is never added")
+        #expect(logged.first?.steps == 8500)
+        #expect(HealthSnapshotMerger().merge([], foodLog: [fitatuImport]).first?.id == fitatuImport.id)
     }
 
     private func makeHealthSnapshot(day: Date) -> DailyHealthSnapshot {

@@ -25,7 +25,7 @@ extension SpindleAppToolExecutor {
             ])
         }
         return [
-            "daily": encode(health.configuredNutritionTarget),
+            "daily": encode(health.nutritionDailyGoals),
             "today": encode(health.todayNutritionTarget),
             "custom_daily_goals": .bool(health.nutritionDailyGoals != nil),
             // What the weekly plan cannot fit into the days left. Negative means over.

@@ -141,6 +141,7 @@ let package = Package(
             name: "SpindleSyncTests",
             dependencies: ["SpindleSync", "SpindleDomain", "SpindleTestSupport"],
             path: "Packages/SpindleSync/Tests/SpindleSyncTests",
+            resources: [.copy("Fixtures")],
             swiftSettings: strictConcurrencySettings
         ),
 

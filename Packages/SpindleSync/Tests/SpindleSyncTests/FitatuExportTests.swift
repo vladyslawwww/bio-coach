@@ -1,0 +1,120 @@
+import Foundation
+import SpindleDomain
+import SpindleSync
+import Testing
+
+private let warsaw: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Europe/Warsaw") ?? .gmt
+    return calendar
+}()
+
+/// A made-up export in Fitatu's layout.
+private func sample() throws -> Data {
+    let file = try #require(Bundle.module.url(
+        forResource: "fitatu-export", withExtension: "xls", subdirectory: "Fixtures"
+    ))
+    return try Data(contentsOf: file)
+}
+
+private func date(_ month: Int, _ day: Int, _ hour: Int, second: Int = 0) -> Date? {
+    warsaw.date(from: DateComponents(
+        year: 2026, month: month, day: day, hour: hour, minute: 0, second: second
+    ))
+}
+
+@Test("Each item keeps its own numbers, amount and meal")
+func readsItems() throws {
+    let export = try FitatuExport(workbook: sample(), known: [], calendar: warsaw)
+    #expect(export.entries.count == 155)
+    #expect(export.skippedItems == 2, "One item without numbers and one with an impossible date")
+
+    let bread = export.entries[0]
+    #expect(bread.foodName == "Chleb próbny")
+    #expect(bread.amount == 50)
+    #expect(bread.facts.energyKcal == 125)
+    #expect(
+        bread.facts.nutrients == [.fiber: 3, .salt: 0.5, .vitaminD: 0],
+        "Blank means unknown, 0 means none"
+    )
+    #expect(bread.loggedAt == date(2, 2, 8))
+    #expect(bread.source == .fitatuImport)
+
+    let eggs = export.entries[1]
+    #expect(eggs.amount == 120)
+    #expect(eggs.facts.nutrients[.salt] == 0.4, "Stated salt wins over sodium")
+    #expect(eggs.loggedAt == date(2, 2, 8, second: 1))
+    #expect(export.entries[2].unit == .milliliters)
+    #expect(export.entries[2].loggedAt == date(2, 2, 19))
+    #expect(export.entries[3].unit == .servings)
+    #expect(export.entries[3].amount == 1)
+    #expect(export.entries[4].amount == 100.5)
+    #expect(export.entries[4].loggedAt == date(10, 3, 15))
+}
+
+@Test("Foods are listed once, per 100 g, with their piece weight")
+func collectsFoods() throws {
+    let export = try FitatuExport(workbook: sample(), known: [], calendar: warsaw)
+    #expect(export.foods.count == 154)
+    #expect(Set(export.entries.map(\.foodID)) == Set(export.foods.map(\.id)))
+    let bread = try #require(export.foods.first)
+    #expect(bread.facts.energyKcal == 250)
+    #expect(bread.portions.isEmpty)
+    #expect(bread.origin == .fitatuImport)
+    #expect(try export.foods[1].portions == [FoodPortion(name: "sztuka", amount: 60)])
+    #expect(export.foods[3].facts.energyKcal == 600)
+}
+
+@Test("Text that runs over several records is read whole")
+func readsLongSharedText() throws {
+    let names = try FitatuExport(workbook: sample(), known: [], calendar: warsaw).foods.map(\.name)
+    for index in [1, 2, 74, 148, 149] {
+        let tail = String(repeating: "bardzo długa nazwa ", count: 1 + index % 4).dropLast()
+        #expect(names.contains("Zażółć gęślą jaźń próba numer \(String(format: "%03d", index)), \(tail)"))
+    }
+}
+
+@Test("A food already on the phone is used, not added again or changed")
+func keepsKnownFoods() throws {
+    let known = try FitatuExport(workbook: sample(), known: [], calendar: warsaw).foods
+    let again = try FitatuExport(workbook: sample(), known: known, calendar: warsaw)
+    #expect(again.foods.isEmpty)
+    #expect(again.entries.map(\.foodID).prefix(4) == known.map(\.id).prefix(4))
+}
+
+@Test("The same days in two files count once")
+func overlappingFiles() throws {
+    let first = try FitatuExport(workbook: sample(), known: [], calendar: warsaw)
+    var merged = FitatuExport.empty
+    merged.append(first, calendar: warsaw)
+    try merged.append(
+        FitatuExport(workbook: sample(), known: first.foods, calendar: warsaw), calendar: warsaw
+    )
+    #expect(merged.entries.count == first.entries.count)
+    #expect(merged.foods == first.foods)
+}
+
+@Test("Other files and damaged exports are refused, never read halfway")
+func refusesOtherFiles() throws {
+    let whole = try sample()
+    let broken = [Data(), Data("Data;kcal".utf8), whole.prefix(600), whole.prefix(whole.count / 2)]
+    for data in broken {
+        #expect(throws: FitatuExportError.unreadable) {
+            try FitatuExport(workbook: data, known: [], calendar: warsaw)
+        }
+    }
+}
+
+@Test("A file with flipped bytes never crashes the app", arguments: 0 ..< 40)
+func survivesCorruption(seed: Int) throws {
+    var data = try sample()
+    for step in 0 ..< 12 {
+        data[(seed * 7919 + step * 104_729) % data.count] = UInt8((seed * 31 + step * 17) % 256)
+        data[(seed * 13 + step * 37) % 2048] = UInt8((seed + step * 91) % 256)
+    }
+    do {
+        _ = try FitatuExport(workbook: data, known: [], calendar: warsaw)
+    } catch {
+        #expect(error is FitatuExportError)
+    }
+}

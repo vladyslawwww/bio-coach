@@ -78,6 +78,18 @@ func cookedDishRejectsWeight(weight: Double) throws {
     }
 }
 
+@Test("A dish cannot weigh less than the protein, carbs and fat that went in")
+func cookedDishKeepsItsSolids() throws {
+    let facts = try FoodFacts(energyKcal: 360, proteinGrams: 20, carbsGrams: 60, fatGrams: 4)
+    let flour = try FoodEntry(
+        food: Food(name: "Flour", facts: facts, origin: .manual), amount: 250, loggedAt: noon
+    )
+    #expect(throws: DomainValidationError.invalidFoodAmount) {
+        try Food(cooking: "Bread", from: [flour], cookedWeightGrams: 199)
+    }
+    #expect(try Food(cooking: "Bread", from: [flour], cookedWeightGrams: 200).facts.carbsGrams == 75)
+}
+
 @Test("Amounts must be positive and finite", arguments: [0, -5, .nan, .infinity])
 func rejectsAmounts(amount: Double) throws {
     let item = try food()

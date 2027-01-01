@@ -58,9 +58,22 @@ struct NutritionLabelTests {
         ["Wartość odżywcza w przeliczeniu na 100 g", "Energia 358 kcal"],
         ["Energia 358 kcal", "Wartości podano w 100 g produktu"],
         ["w 100 g", "%RWS", "Energia 358 kcal"],
+        ["Typical values 100g contains", "Energy 1500kJ/358kcal"],
+        ["100 g produktu zawiera", "Energia 358 kcal"],
+        ["100 g enthalten durchschnittlich", "Energie 358 kcal"],
+        ["100 г продукту містить", "Енергетична цінність 358 ккал"],
+        ["Opakowanie zawiera 10 porcji po 30 g", "Wartość odżywcza w 100 g", "Energia 358 kcal"],
     ])
     func findsHeading(rows: [String]) throws {
         #expect(try #require(label(rows)).values == [.energyKcal: 358])
+    }
+
+    @Test("Reads running text that states energy last") func energyLast() throws {
+        let label = try #require(label([
+            "Харчова цінність в 100 г продукту:",
+            "білки 12 г, жири 1,2 г, вуглеводи 71 г, енергетична цінність 358 ккал",
+        ]))
+        #expect(label.values[.energyKcal] == 358)
     }
 
     @Test("Takes the column for 100 g, wherever it stands", arguments: [
@@ -97,6 +110,28 @@ struct NutritionLabelTests {
         ["Inhalt 100 g", "pro Riegel (40 g)", "Energie 200 kcal"],
         ["Per biscuit (12 g)", "Energy 60 kcal", "Fat 3 g", "Pack contains 100 g"],
         ["Na 1 ciastko", "Energia 60 kcal", "Tłuszcz 3 g", "Zawartość 100 g"],
+        ["Each serving (30 g) contains", "Energy 120 kcal", "Fat 5 g", "Per 100 g: Energy 400 kcal"],
+        [
+            "Wartość odżywcza w porcji (masa 30 g)",
+            "Energia 120 kcal",
+            "Tłuszcz 5 g",
+            "w 100 g: energia 400 kcal",
+        ],
+        ["Only 99 kcal per 100 g", "Each serving (30 g) contains", "Energy 30 kcal", "Fat 1 g"],
+        [
+            "Each bar (40 g) contains",
+            "Energy 200 kcal 10%",
+            "Fat 10 g",
+            "Typical values per 100 g: Energy 500 kcal",
+        ],
+        ["Ein Snack", "Energie 200 kcal", "Fett 10 g", "Nährwerte pro 100 g", "Energie 500 kcal"],
+        ["Each bar contains", "Energy 200 kcal", "Fat 10 g", "Typical values per 100 g"],
+        ["1 baton zawiera", "Energia 200 kcal", "Tłuszcz 10 g", "w 100 g"],
+        ["1 Riegel enthält", "Energie 200 kcal", "Fett 10 g", "pro 100 g"],
+        ["Харчова цінність 1 батончика", "Енергетична цінність 200 ккал", "Жири 10 г", "на 100 г"],
+        ["Tafel à 100 g", "Energie 200 kcal", "Fett 10 g"],
+        ["Nutrition per bar (40 g)", "100 g", "Energy 200 kcal", "Fat 10 g"],
+        ["Nutrition per bar (40 g)", "100 g Energy 200 kcal", "Fat 10 g"],
         [],
     ])
     func refusesOtherText(rows: [String]) {

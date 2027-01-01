@@ -75,6 +75,20 @@ struct FoodEditorDraftTests {
         #expect(saved.facts.nutrients == [.salt: 1])
     }
 
+    @Test("Numbers for 100 g cannot add up to more than that, but a serving can") func impossible() throws {
+        var draft = FoodEditorDraft(FoodEditorStart(name: "Skyr"))
+        draft.energy = "640"
+        draft.protein = "95"
+        draft.carbs = "11"
+        draft.fat = "0"
+        #expect(throws: DomainValidationError.invalidFoodFacts) { try draft.food(from: FoodEditorStart()) }
+        draft.carbs = "10"
+        #expect(try draft.food(from: FoodEditorStart()).facts.proteinGrams == 95)
+        draft.carbs = "110"
+        draft.unit = .servings
+        #expect(try draft.food(from: FoodEditorStart()).facts.carbsGrams == 110)
+    }
+
     @Test("Names the first thing still missing") func missing() {
         var draft = FoodEditorDraft(FoodEditorStart(name: " ", barcode: "5900000000008"))
         #expect(draft.firstMissing == .name)

@@ -63,7 +63,7 @@ struct FoodDishView: View {
                 Text("\(dish.facts.energyKcal.kcal) per 100 g. \(dish.facts.macros).")
                     .font(.footnote)
                     .foregroundStyle(SpindlePalette.inkMuted)
-            } else {
+            } else if doubt == nil {
                 Text("Type the cooked weight in grams to save it.").foregroundStyle(SpindlePalette.ink)
             }
             if let doubt {

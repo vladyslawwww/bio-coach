@@ -1,30 +1,26 @@
 #!/usr/bin/env bash
 # Scientific Code Quality Metrics gate (inspired by Dex Horthy / CodeScene AI Engineer talks).
-# Computes per-file Maintainability Index (0-100), Cyclomatic Complexity, Cognitive Nesting,
-# Git Churn Hotspot Score, Monorepo Afferent/Efferent Coupling (Ca/Ce/Instability),
-# and Copy-Paste Duplication Ratio. Writes JSON + Markdown reports to .build/reports/.
+# Gates nesting-weighted branching per function and the copy-paste ratio. Reports hotspots and module coupling.
+# Sums over a whole file are never gated: they only measure length, so they push agents to split one type
+# into pieces and loosen `private`. SwiftLint owns file, type and function length.
+# Writes JSON + Markdown reports to .build/reports/. `--verify` tests the scoring itself.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 cd "$REPO_ROOT"
 mkdir -p "$REPO_ROOT/.build/reports"
 
-python3 - "$REPO_ROOT" <<'PY'
+python3 - "$REPO_ROOT" "$@" <<'PY'
 from __future__ import annotations
 from collections import Counter
 import json
-import math
 import os
 import re
 import subprocess
 import sys
 
 repo_root = sys.argv[1]
-# Visual Studio normalized Maintainability Index (0-100): >=20 green, 10-19 warning, <10 red.
-MIN_MAINTAINABILITY_INDEX = 20.0
-# CodeScene-inspired composite Code Health (1.0-10.0): penalizes nesting, cognitive complexity, and bloat.
-MIN_CODE_HEALTH = 7.5
-MAX_COGNITIVE_PER_FILE = 30
+MAX_COGNITIVE_PER_FUNCTION = 25
 MAX_DUPLICATION_RATIO = 0.15
 
 with open(os.path.join(repo_root, "monorepo.json"), "r", encoding="utf-8") as fh:
@@ -32,9 +28,81 @@ with open(os.path.join(repo_root, "monorepo.json"), "r", encoding="utf-8") as fh
 
 modules: dict[str, dict] = manifest["modules"]
 
-BRANCH_RE = re.compile(r"\b(if|else\s+if|for|while|case|catch|guard|repeat)\b|(\&\&|\|\||\?)")
-OPERATOR_RE = re.compile(r"(==|!=|<=|>=|&&|\|\||\+|-|\*|/|%|=|<|>|\b(if|else|for|while|guard|return|switch|case|try|throw)\b)")
-IDENT_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
+# Comments and string literals, so that a brace or keyword inside them counts for nothing.
+LITERAL_RE = re.compile(
+    r'//[^\n]*|/\*.*?\*/|(?P<hashes>#*)"""(?s:.*?)"""(?P=hashes)|(?P<raw>#+)".*?"(?P=raw)|"(?:\\.|[^"\\\n])*"',
+    re.DOTALL,
+)
+TYPE_RE = re.compile(r"(?<![.\w])(class|struct|enum|extension|actor|protocol)\s+(?!func\b|var\b|let\b|subscript\b)[\w`]")
+DECLARATION_RE = re.compile(r"(?<![.\w])(?:func|init|deinit|subscript|var|let)\b")
+TOKEN_RE = re.compile(r"[{}]|(?<![.\w])(?:if|for|while|switch|catch)\b(?!\s*:)")
+
+def code_bodies(source: str) -> list[dict]:
+    """Every outermost block that holds code: functions, accessors, observers, closures, `init` and `deinit`.
+
+    `cognitive` adds one per branch, and one more for each level the branch is nested in.
+    """
+    code = LITERAL_RE.sub(lambda m: re.sub(r"[^\n]", " ", m[0]), source)
+    bodies: list[dict] = []
+    body: dict | None = None
+    type_depth = depth = header_start = 0
+    for token in TOKEN_RE.finditer(code):
+        if token[0] == "{":
+            header = code[header_start : token.start()]
+            if body is not None:
+                depth += 1
+            elif TYPE_RE.search(header):
+                type_depth += 1
+            else:
+                start = max((m.start() for m in DECLARATION_RE.finditer(header)), default=0)
+                body = {
+                    "line": code.count("\n", 0, header_start + start) + 1,
+                    "name": " ".join(header[start:].split())[:80],
+                    "cognitive": 0,
+                }
+                depth = 1
+        elif token[0] == "}":
+            if body is None:
+                type_depth = max(0, type_depth - 1)
+            else:
+                depth -= 1
+                if depth == 0:
+                    bodies.append(body)
+                    body = None
+        elif body is not None:
+            body["cognitive"] += depth
+        if body is None:
+            header_start = token.end()
+    if body is not None or type_depth:
+        raise ValueError("unbalanced braces")
+    return bodies
+
+def verify() -> None:
+    """Self-test: every kind of body is scored, and text that only looks like code is not."""
+    nested = "for a in b { if a { } }"  # 1 + 2
+    cases = [
+        ("function", "struct A { func f() { %s } }", 3),
+        ("closure default in the signature", "func f(\n    now: () -> Date = { .now }\n) async {\n%s }", 3),
+        ("after a protocol", "protocol P {\n    func a()\n}\nfunc work() { %s }", 3),
+        ("observer of a value", "class A { var total = 0 { didSet { %s } } }", 5),
+        ("stored closure", "enum A { static let work: () -> Void = { %s } }", 3),
+        ("deinit", "final class A { deinit { %s } }", 3),
+        ("brace in a string", 'func f() { let close = "}"; %s }', 3),
+        ("brace in a comment", "func f() { // }\n /* } */ %s }", 3),
+        ("brace in a raw string", 'func f() { let a = #"}" "}"#; %s }', 3),
+        ("type in a function", "func f() { struct B { func g() { %s } } }", 7),
+        ("class function", "class A { class func f() { %s } }", 3),
+        ("words that are labels", "func f() { wait(for: a, while: b); x.if }%.0s", 0),
+    ]
+    for name, source, expected in cases:
+        found = max((b["cognitive"] for b in code_bodies(source % nested)), default=0)
+        if found != expected:
+            sys.exit(f"ERROR: code metrics case failed: {name} scored {found}, expected {expected}")
+    print(f"Code metrics verified ({len(cases)} cases).")
+
+if sys.argv[2:] == ["--verify"]:
+    verify()
+    sys.exit(0)
 
 def git_churn_commits(rel_path: str) -> int:
     try:
@@ -59,49 +127,22 @@ def analyze_swift_file(abs_path: str, rel_path: str) -> dict:
             continue
         code_lines.append(stripped)
 
-    sloc = max(1, len(code_lines))
-    joined = "\n".join(code_lines)
+    try:
+        functions = code_bodies("".join(raw_lines))
+    except ValueError as error:
+        sys.exit(f"METRICS ERROR: {rel_path}: {error}. Fix code_bodies() so the file can be scored.")
 
-    # McCabe cyclomatic complexity approximation across file.
-    branches = len(BRANCH_RE.findall(joined))
-    cyclomatic = 1 + branches
-
-    # Cognitive complexity (nesting-weighted branching).
-    depth = 0
-    cognitive = 0
-    for line in code_lines:
-        if re.search(r"\b(if|for|while|switch|catch)\b", line):
-            cognitive += 1 + max(0, depth - 1)
-        depth += line.count("{") - line.count("}")
-        depth = max(0, depth)
-
-    # Halstead volume approximation -> normalized Maintainability Index (0..100).
-    operators = OPERATOR_RE.findall(joined)
-    operands = IDENT_RE.findall(joined)
-    n1 = max(1, len(set(op[0] or op[1] for op in operators)))
-    n2 = max(1, len(set(operands)))
-    N = max(1, len(operators) + len(operands))
-    vocab = max(2, n1 + n2)
-    volume = N * math.log2(vocab)
-    raw_mi = 171.0 - 5.2 * math.log(max(1.0, volume)) - 0.23 * cyclomatic - 16.2 * math.log(sloc)
-    norm_mi = round(max(0.0, min(100.0, raw_mi * 100.0 / 171.0)), 1)
-
+    worst = max(functions, key=lambda f: f["cognitive"], default=None)
+    cognitive = sum(f["cognitive"] for f in functions)
     churn = git_churn_commits(rel_path)
-    hotspot_score = round(churn * (1.0 + cognitive / 10.0), 2)
-    # Code Health (1.0-10.0): starts at 10.0, deducts for cognitive complexity, deep nesting, and large SLOC.
-    sloc_penalty = max(0.0, (sloc - 150) / 100.0)
-    cog_penalty = max(0.0, (cognitive - 8) * 0.12)
-    code_health = round(max(1.0, min(10.0, 10.0 - sloc_penalty - cog_penalty)), 2)
 
     return {
         "file": rel_path,
-        "sloc": sloc,
-        "cyclomatic": cyclomatic,
-        "cognitive": cognitive,
-        "maintainabilityIndex": norm_mi,
-        "codeHealth": code_health,
+        "sloc": len(code_lines),
+        "maxFunctionCognitive": worst["cognitive"] if worst else 0,
+        "functions": functions,
         "gitChurnCommits": churn,
-        "hotspotScore": hotspot_score,
+        "hotspotScore": round(churn * (1.0 + cognitive / 10.0), 2),
         "normalizedLines": code_lines,
     }
 
@@ -154,49 +195,30 @@ for m in sorted(modules):
 
 violations: list[str] = []
 for m in file_metrics:
-    if m["maintainabilityIndex"] < MIN_MAINTAINABILITY_INDEX:
-        violations.append(
-            f"{m['file']}: Maintainability Index {m['maintainabilityIndex']} < {MIN_MAINTAINABILITY_INDEX}"
-        )
-    if m["codeHealth"] < MIN_CODE_HEALTH:
-        violations.append(
-            f"{m['file']}: Code Health {m['codeHealth']}/10 < {MIN_CODE_HEALTH}"
-        )
-    if m["cognitive"] > MAX_COGNITIVE_PER_FILE:
-        violations.append(
-            f"{m['file']}: Cognitive complexity {m['cognitive']} > {MAX_COGNITIVE_PER_FILE}"
-        )
+    for f in m.pop("functions"):
+        if f["cognitive"] > MAX_COGNITIVE_PER_FUNCTION:
+            violations.append(
+                f"{m['file']}:{f['line']}: cognitive complexity {f['cognitive']} > {MAX_COGNITIVE_PER_FUNCTION} "
+                f"in `{f['name']}`"
+            )
 
 if duplication_ratio > MAX_DUPLICATION_RATIO:
     violations.append(
         f"Copy-paste duplication ratio {duplication_ratio:.1%} > {MAX_DUPLICATION_RATIO:.0%}"
     )
 
-avg_mi = round(
-    sum(m["maintainabilityIndex"] for m in file_metrics) / max(1, len(file_metrics)),
-    1,
-)
-avg_health = round(
-    sum(m["codeHealth"] for m in file_metrics) / max(1, len(file_metrics)),
-    2,
-)
+max_cognitive = max((m["maxFunctionCognitive"] for m in file_metrics), default=0)
 
 report = {
     "summary": {
         "productionFiles": len(file_metrics),
         "totalSloc": sum(m["sloc"] for m in file_metrics),
-        "averageMaintainabilityIndex": avg_mi,
-        "averageCodeHealth": avg_health,
-        "minMaintainabilityIndex": min((m["maintainabilityIndex"] for m in file_metrics), default=100.0),
-        "minCodeHealth": min((m["codeHealth"] for m in file_metrics), default=10.0),
-        "maxCognitiveComplexity": max((m["cognitive"] for m in file_metrics), default=0),
+        "maxFunctionCognitive": max_cognitive,
         "duplicationRatio": duplication_ratio,
         "passed": len(violations) == 0,
     },
     "thresholds": {
-        "minMaintainabilityIndex": MIN_MAINTAINABILITY_INDEX,
-        "minCodeHealth": MIN_CODE_HEALTH,
-        "maxCognitivePerFile": MAX_COGNITIVE_PER_FILE,
+        "maxCognitivePerFunction": MAX_COGNITIVE_PER_FUNCTION,
         "maxDuplicationRatio": MAX_DUPLICATION_RATIO,
     },
     "coupling": coupling,
@@ -212,18 +234,15 @@ md_lines = [
     "### Code quality scientific metrics",
     "",
     f"- **Production files:** {report['summary']['productionFiles']} ({report['summary']['totalSloc']} SLOC)",
-    f"- **Average Code Health:** {avg_health} / 10.0 (min threshold {MIN_CODE_HEALTH})",
-    f"- **Average Maintainability Index:** {avg_mi} / 100 (VS green threshold >= {MIN_MAINTAINABILITY_INDEX})",
-    f"- **Max cognitive complexity:** {report['summary']['maxCognitiveComplexity']} (max threshold {MAX_COGNITIVE_PER_FILE})",
+    f"- **Highest cognitive complexity of a function:** {max_cognitive} (max threshold {MAX_COGNITIVE_PER_FUNCTION})",
     f"- **Duplication ratio:** {duplication_ratio:.1%} (max threshold {MAX_DUPLICATION_RATIO:.0%})",
     "",
-    "| File | SLOC | Cyclomatic | Cognitive | Health | MI (0-100) | Churn | Hotspot |",
-    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    "| File | SLOC | Worst function | Churn | Hotspot |",
+    "| --- | ---: | ---: | ---: | ---: |",
 ]
 for m in report["files"]:
     md_lines.append(
-        f"| `{m['file']}` | {m['sloc']} | {m['cyclomatic']} | {m['cognitive']} "
-        f"| {m['codeHealth']} | {m['maintainabilityIndex']} | {m['gitChurnCommits']} | {m['hotspotScore']} |"
+        f"| `{m['file']}` | {m['sloc']} | {m['maxFunctionCognitive']} | {m['gitChurnCommits']} | {m['hotspotScore']} |"
     )
 
 md_path = os.path.join(repo_root, ".build", "reports", "code-metrics.md")
@@ -236,7 +255,7 @@ if violations:
     sys.exit(1)
 
 print(
-    f"Code metrics passed (avg Code Health {avg_health}/10, avg MI {avg_mi}/100, "
-    f"max cognitive {report['summary']['maxCognitiveComplexity']}, duplication {duplication_ratio:.1%})."
+    f"Code metrics passed (highest cognitive complexity of a function {max_cognitive}, "
+    f"duplication {duplication_ratio:.1%})."
 )
 PY

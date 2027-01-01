@@ -43,6 +43,9 @@ extension SpindleAppToolExecutor {
             ["carbs_g", "fat_g"].compactMap({ call.arguments[$0] })
                 .allSatisfy({ $0 == .null || $0.doubleValue != nil })
         else { return errorOutcome(tool: call.name, message: "Provide daily calories and protein.") }
+        if let refusal = HealthStore.refusal(ofCalories: calories) {
+            return errorOutcome(tool: call.name, message: refusal)
+        }
         let previous = health.nutritionDailyGoals
         let target = NutritionDailyTarget(
             caloriesKcal: calories,
@@ -74,6 +77,9 @@ extension SpindleAppToolExecutor {
                 nil as NutritionTargetAgreement?
             } else {
                 try nutritionAgreement(call.arguments)
+            }
+            if let refusal = (next?.minimumDailyTarget.caloriesKcal).flatMap(HealthStore.refusal) {
+                return errorOutcome(tool: call.name, message: refusal)
             }
             guard await health.saveNutritionAgreement(next) else {
                 return errorOutcome(tool: call.name, message: "Could not save your weekly targets.")

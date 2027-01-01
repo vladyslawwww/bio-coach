@@ -57,12 +57,8 @@ struct PillarCalendarEngineTests {
     func emptyMonthProducesOpenDays() {
         let cal = Self.calendar()
         let ref = Self.date(2026, 2, 15, calendar: cal)
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: ref,
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            now: ref,
             calendar: cal
         )
         let month = PillarCalendarEngine.month(containing: ref, input: input)
@@ -95,12 +91,11 @@ struct PillarCalendarEngineTests {
             protein: (165, 180)
         )
         let water = try WaterIntakeLog(amountMillilitres: 2000, loggedAt: day1)
-        let input = HistoricalAnalytics3DEngine.Input(
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             workouts: [WorkoutSession(startedAt: day1, durationMinutes: 40, sets: [set, set, set])],
-            healthSnapshots: [snap1],
-            wellnessSnapshot: WellnessRoutineSnapshot(waterLogs: [water]),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: day4,
+            days: [snap1],
+            wellness: WellnessRoutineSnapshot(waterLogs: [water]),
+            now: day4,
             calendar: cal
         )
         let days = PillarCalendarEngine.range(from: day1, to: day4, input: input)
@@ -116,12 +111,8 @@ struct PillarCalendarEngineTests {
     func dstMonthsHaveExactUniqueDays() {
         let nyCal = Self.calendar(timeZoneID: "America/New_York")
         let marchRef = Self.date(2026, 3, 20, calendar: nyCal)
-        let marchInput = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: marchRef,
+        let marchInput = HistoricalAnalytics3DEngine.Input.fixture(
+            now: marchRef,
             calendar: nyCal
         )
         let march = PillarCalendarEngine.month(containing: marchRef, input: marchInput)
@@ -130,12 +121,8 @@ struct PillarCalendarEngineTests {
 
         let warsawCal = Self.calendar(timeZoneID: "Europe/Warsaw")
         let octRef = Self.date(2026, 10, 28, calendar: warsawCal)
-        let octInput = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: octRef,
+        let octInput = HistoricalAnalytics3DEngine.Input.fixture(
+            now: octRef,
             calendar: warsawCal
         )
         let october = PillarCalendarEngine.month(containing: octRef, input: octInput)
@@ -154,12 +141,9 @@ struct PillarCalendarEngineTests {
             protein: (120, 150),
             withMood: false
         )
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [snap],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: day,
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            days: [snap],
+            now: day,
             calendar: cal
         )
         let strict = try PillarGoalThresholds(
@@ -210,12 +194,9 @@ struct PillarCalendarEngineTests {
                 }
             },
             predicate: { snapshots in
-                let input = HistoricalAnalytics3DEngine.Input(
-                    workouts: [],
-                    healthSnapshots: snapshots,
-                    wellnessSnapshot: WellnessRoutineSnapshot(),
-                    measurements: MeasurementCheckInSnapshot(),
-                    referenceDate: ref,
+                let input = HistoricalAnalytics3DEngine.Input.fixture(
+                    days: snapshots,
+                    now: ref,
                     calendar: cal
                 )
                 let month = PillarCalendarEngine.month(containing: ref, input: input)
@@ -236,12 +217,8 @@ extension PillarCalendarEngineTests {
     func midnightDSTSaoPauloNov2018() {
         let spCal = Self.calendar(timeZoneID: "America/Sao_Paulo")
         let nov5 = Self.date(2018, 11, 5, hour: 12, calendar: spCal)
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: nov5,
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            now: nov5,
             calendar: spCal
         )
         let nov = PillarCalendarEngine.month(containing: nov5, input: input)
@@ -278,17 +255,16 @@ extension PillarCalendarEngineTests {
             steps: 8000,
             activeEnergyKcal: 400
         )
-        let input = HistoricalAnalytics3DEngine.Input(
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             workouts: futureWorkouts,
-            healthSnapshots: [snap],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: today,
+            days: [snap],
+            now: today,
             calendar: cal
         )
         let result = PillarCalendarEngine.range(from: today, to: today, input: input)[0]
         #expect(result.detail(for: .strength)?.status == .open)
         #expect(result.detail(for: .movement)?.status == .met)
-        #expect(result.detail(for: .movement)?.goalSummary == "\(7000.formatted()) steps")
+        #expect(result.detail(for: .movement)?
+            .goalSummary == "\(7000.formatted()) steps, or 30 min of cardio")
     }
 }

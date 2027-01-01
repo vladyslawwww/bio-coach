@@ -39,6 +39,7 @@ struct TrainingMuscleProgressTests {
             healthSnapshots: [],
             wellnessSnapshot: WellnessRoutineSnapshot(),
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: reference,
             calendar: Calendar(identifier: .iso8601),
             trainingMuscle: .chest
@@ -83,6 +84,7 @@ struct TrainingMuscleProgressTests {
             healthSnapshots: [],
             wellnessSnapshot: WellnessRoutineSnapshot(),
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: now,
             calendar: Calendar(identifier: .iso8601),
             trainingMuscle: .chest
@@ -109,6 +111,7 @@ struct TrainingMuscleProgressTests {
             healthSnapshots: [],
             wellnessSnapshot: WellnessRoutineSnapshot(),
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: reference,
             calendar: Calendar(identifier: .iso8601)
         )
@@ -125,6 +128,7 @@ struct TrainingMuscleProgressTests {
             healthSnapshots: [],
             wellnessSnapshot: WellnessRoutineSnapshot(),
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: reference,
             calendar: Calendar(identifier: .iso8601),
             trainingMuscle: .chest
@@ -165,6 +169,7 @@ struct TrainingMuscleProgressTests {
             healthSnapshots: [],
             wellnessSnapshot: WellnessRoutineSnapshot(),
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: later,
             calendar: Calendar(identifier: .iso8601)
         )
@@ -192,16 +197,18 @@ struct TrainingMuscleProgressTests {
         let snapshot = MeasurementCheckInSnapshot(
             checkIns: [MeasurementCheckIn(id: id, scheduledAt: now, readings: [imported, manual])]
         )
-        let goals = ProgressGoals(weightChangeKgPerWeek: -0.5)
-        let preview = AnatomySnapshot(measurements: snapshot, goals: goals, through: now)
+        let goal = try BodyGoal(
+            measure: .weight, start: 82, startedOn: now, target: 75, pacePerWeek: 0.5
+        )
+        let preview = AnatomySnapshot(measurements: snapshot, goal: goal, through: now)
         #expect(preview.readings == [manual])
         #expect(preview.weeklyGoalKg == 79.5)
         #expect(preview.illustrativeBodyFatContourMultiplier == nil)
-        #expect(AnatomySnapshot(measurements: snapshot, goals: ProgressGoals(), through: now)
+        #expect(AnatomySnapshot(measurements: snapshot, goal: nil, through: now)
             .weeklyGoalKg == nil)
         let earlier = AnatomySnapshot(
             measurements: snapshot,
-            goals: goals,
+            goal: goal,
             through: now.addingTimeInterval(-1)
         )
         #expect(earlier.weeklyGoalKg == nil)
@@ -212,7 +219,7 @@ struct TrainingMuscleProgressTests {
         let low = MeasurementCheckInSnapshot(checkIns: [
             MeasurementCheckIn(id: id, scheduledAt: now, readings: [tiny]),
         ])
-        #expect(AnatomySnapshot(measurements: low, goals: goals, through: now).weeklyGoalKg == nil)
+        #expect(AnatomySnapshot(measurements: low, goal: goal, through: now).weeklyGoalKg == nil)
     }
 
     @Test("AC-5 Body-fat reading changes only the illustrative contour")
@@ -230,7 +237,7 @@ struct TrainingMuscleProgressTests {
             MeasurementCheckIn(id: id, scheduledAt: now, readings: [bodyFat]),
         ])
 
-        let anatomy = AnatomySnapshot(measurements: snapshot, goals: ProgressGoals(), through: now)
+        let anatomy = AnatomySnapshot(measurements: snapshot, goal: nil, through: now)
 
         #expect(anatomy.illustrativeBodyFatContourMultiplier == 1.1)
         #expect(anatomy.weeklyGoalKg == nil)

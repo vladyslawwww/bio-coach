@@ -56,12 +56,10 @@ struct PerformanceBudgetTests {
 
         let clock = ContinuousClock()
         let scoresDuration = fastest(on: clock) {
-            let input = HistoricalAnalytics3DEngine.Input(
+            let input = HistoricalAnalytics3DEngine.Input.fixture(
                 workouts: yearSnapshots.flatMap(\.workouts),
-                healthSnapshots: yearSnapshots,
-                wellnessSnapshot: WellnessRoutineSnapshot(),
-                measurements: MeasurementCheckInSnapshot(),
-                referenceDate: yearSnapshots[364].day,
+                days: yearSnapshots,
+                now: yearSnapshots[364].day,
                 calendar: calendar
             )
             let days = PillarCalendarEngine.range(from: baseDate, to: input.referenceDate, input: input)

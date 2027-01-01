@@ -15,6 +15,7 @@ struct PillarCalendarDataIndex {
     let workingSetsByDayID: [String: Int]
     let waterMlByDayID: [String: Int]
     let waterGoalMl: Int
+    let cardioMinutesByDayID: [String: Int]
     let proteinDays: Set<Date>
     let calorieDays: Set<Date>
     let waterDays: Set<Date>
@@ -53,6 +54,7 @@ struct PillarCalendarDataIndex {
             1,
             input.wellnessSnapshot.waterRoutine.dailyGoalMillilitres
         )
+        cardioMinutesByDayID = CardioMinutes.byDayID(input)
         func days(where holds: (DailyHealthSnapshot) -> Bool) -> Set<Date> {
             Set(input.healthSnapshots.filter(holds).map { cal.startOfDay(for: $0.day) })
         }
@@ -82,6 +84,12 @@ struct PillarCalendarDataIndex {
     func weeklyTrainingDays(containing day: Date, minimumSets: Int) -> Int {
         guard let week = calendar.dateInterval(of: .weekOfYear, for: day) else { return 0 }
         return trainingSets.count { $0.key >= week.start && $0.key <= day && $0.value >= minimumSets }
+    }
+
+    /// Days of that week with a check-in, up to and including `day`.
+    func weeklyCheckInDays(containing day: Date) -> Int {
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: day) else { return 0 }
+        return checkInDays.count { $0 >= week.start && $0 <= day }
     }
 
     /// Whether the user has logged this at all in the four weeks up to `day`.

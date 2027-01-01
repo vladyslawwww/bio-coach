@@ -4,11 +4,12 @@ import SpindleDomain
 extension DailyNumbers {
     static func recovery(
         today: DailyHealthSnapshot?,
-        week: [DailyHealthSnapshot]
+        week: [DailyHealthSnapshot],
+        goals: PillarGoalThresholds
     ) -> [DailyNumber] {
         [
-            stepsInsight(today: today, week: week),
-            sleepInsight(today: today, week: week),
+            stepsInsight(today: today, week: week, goals: goals),
+            sleepInsight(today: today, week: week, goals: goals),
             hrvInsight(today: today, week: week),
             restingHeartRateInsight(today: today, week: week),
             activeEnergyInsight(today: today, week: week),
@@ -17,7 +18,8 @@ extension DailyNumbers {
 
     private static func stepsInsight(
         today: DailyHealthSnapshot?,
-        week: [DailyHealthSnapshot]
+        week: [DailyHealthSnapshot],
+        goals: PillarGoalThresholds
     ) -> DailyNumber {
         let steps = today?.measuredSteps
         let avg = average(week.compactMap(\.measuredSteps).map(Double.init))
@@ -28,19 +30,20 @@ extension DailyNumbers {
             value: steps.map { $0.formatted() } ?? "No data",
             context: avg
                 .map { "Usually \(Int($0.rounded()).formatted())" } ??
-                "Goal \(PillarGoalThresholds.standard.dailyStepGoal.formatted()) or more",
+                "Goal \(goals.dailyStepGoal.formatted()) or more",
             change: delta.map(formatPercent)
         )
     }
 
     private static func sleepInsight(
         today: DailyHealthSnapshot?,
-        week: [DailyHealthSnapshot]
+        week: [DailyHealthSnapshot],
+        goals: PillarGoalThresholds
     ) -> DailyNumber {
         let hours = today?.sleep?.durationHours
         let avg = average(week.compactMap { $0.sleep?.durationHours })
         let delta = hours.flatMap { current in avg.map { current - $0 } }
-        let goal = PillarGoalThresholds.standard.sleepHoursGoal.formatted()
+        let goal = goals.sleepHoursGoal.formatted()
         let sub = avg.map { String(format: "Usually %.1f h", $0) } ?? "Goal \(goal) h or more"
         return DailyNumber(
             id: "sleep",

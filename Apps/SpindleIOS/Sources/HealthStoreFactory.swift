@@ -66,7 +66,7 @@ extension HealthStore {
     private static func makeLiveRepository() -> (any HealthSnapshotRepositoryProtocol, String?) {
         #if canImport(SwiftData)
             do {
-                let container = try SwiftDataHealthSnapshotRepository.makeDefaultContainer()
+                let container = try SpindleDatabase.makeDefaultContainer()
                 return (SwiftDataHealthSnapshotRepository(modelContainer: container), nil)
             } catch {
                 return (

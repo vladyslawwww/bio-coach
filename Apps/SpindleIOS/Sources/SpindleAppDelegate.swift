@@ -21,7 +21,9 @@ final class SpindleAppDelegate: NSObject, UIApplicationDelegate {
     }()
 
     lazy var measurements = MeasurementCheckInStore(
-        repository: scenario == nil ? .local : MeasurementCheckInRepository(file: nil)
+        repository: scenario.map {
+            MeasurementCheckInRepository(file: nil, initial: $0.initialMeasurements)
+        } ?? .local
     )
 
     lazy var surfaces = SpindleSurfaces(health: health)

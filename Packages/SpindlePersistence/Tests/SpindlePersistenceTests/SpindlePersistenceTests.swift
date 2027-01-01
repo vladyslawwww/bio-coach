@@ -33,7 +33,7 @@ struct SpindlePersistenceTests {
     #if canImport(SwiftData)
         @Test("FAC-3 health snapshots use a per-app on-device store")
         func healthStoreIsDeviceLocal() throws {
-            let container = try SwiftDataHealthSnapshotRepository.makeDefaultContainer(inMemoryOnly: true)
+            let container = try SpindleDatabase.makeDefaultContainer(inMemoryOnly: true)
             let configuration = try #require(container.configurations.first)
             #expect(configuration.groupAppContainerIdentifier == nil)
             #expect(configuration.cloudKitContainerIdentifier == nil)
@@ -47,14 +47,14 @@ struct SpindlePersistenceTests {
             let sample = makeSampleSnapshot()
 
             // Session 1: persist record via initial container
-            let container1 = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let container1 = try SpindleDatabase.makeFileContainer(at: storeURL)
             let repo1 = SwiftDataHealthSnapshotRepository(modelContainer: container1)
             try await repo1.upsert(sample)
             let fetched1 = try await repo1.fetch(id: "2025-10-09")
             #expect(fetched1 == sample)
 
             // Session 2: reload via a fresh container to verify disk persistence
-            let container2 = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let container2 = try SpindleDatabase.makeFileContainer(at: storeURL)
             let repo2 = SwiftDataHealthSnapshotRepository(modelContainer: container2)
             let reloaded = try await repo2.fetch(id: "2025-10-09")
             #expect(reloaded == sample)
@@ -65,7 +65,7 @@ struct SpindlePersistenceTests {
             let storeURL = makeTempStoreURL()
             defer { try? FileManager.default.removeItem(at: storeURL) }
 
-            let container = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let container = try SpindleDatabase.makeFileContainer(at: storeURL)
             let repo = SwiftDataHealthSnapshotRepository(modelContainer: container)
             try await repo.upsert(makeSampleSnapshot())
 
@@ -86,7 +86,7 @@ struct SpindlePersistenceTests {
             #expect(try await repo.fetchAll().isEmpty)
 
             try await repo.upsert(updated)
-            let reopened = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let reopened = try SpindleDatabase.makeFileContainer(at: storeURL)
             let restored = SwiftDataHealthSnapshotRepository(modelContainer: reopened)
             #expect(try await restored.fetch(id: updated.id) == updated)
         }
@@ -96,7 +96,7 @@ struct SpindlePersistenceTests {
             let storeURL = makeTempStoreURL()
             defer { try? FileManager.default.removeItem(at: storeURL) }
 
-            let container = try SwiftDataHealthSnapshotRepository.makeFileContainer(at: storeURL)
+            let container = try SpindleDatabase.makeFileContainer(at: storeURL)
             let repo = SwiftDataHealthSnapshotRepository(modelContainer: container)
 
             let initial = makeSampleSnapshot()

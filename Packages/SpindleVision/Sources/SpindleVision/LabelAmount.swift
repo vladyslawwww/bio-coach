@@ -32,21 +32,40 @@ struct LabelAmount: Equatable, Sendable {
         ("g", .grams), ("г", .grams),
     ]
 
-    /// Every amount in text that went through `LabelText.folded`.
-    static func all(in text: String) -> [Self] {
+    /// A whole numeric expression and its unit. A number glued to a letter belongs to a name such as B12.
+    private static let pattern: String = {
         let spellings = units.map { NSRegularExpression.escapedPattern(for: $0.spelling) }
             .joined(separator: "|")
-        // A number glued to a letter belongs to a name such as B12.
-        let number = #"(?<![\p{L}\d.,-])(\d{1,3}(?: \d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*)"#
-        return LabelText.matches(#"\#(number)\s?(\#(spellings))(?!\p{L})"#, in: text).compactMap { groups in
+        let plain = #"\d{1,3}(?: \d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*"#
+        // Ranges, fractions, products and apostrophes that group thousands.
+        let joined = #"(?:\#(plain))(?: ?[-–—−~/×x*'’‘ʼ´`] ?(?:\#(plain)))+"#
+        return #"(?<![\p{L}\d.,-])(\#(joined)|\#(plain))\s?(\#(spellings))(?!\p{L})"#
+    }()
+
+    /// Every amount in text that went through `LabelText.folded`.
+    static func all(in text: String) -> [Self] {
+        LabelText.matches(pattern, in: text).compactMap { groups in
             guard let unit = units.first(where: { $0.spelling == groups[2] })?.unit else { return nil }
             return Self(value: value(groups[1], unit: unit), unit: unit)
         }
     }
 
+    static func removingAll(from text: String) -> String {
+        text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+    }
+
+    /// Whether the text ends with an amount.
+    static func isLast(in text: String) -> Bool {
+        LabelText.contains(pattern + #"(?: of)? ?$"#, in: text)
+    }
+
     /// "4,000 IU" is four thousand and "0,125 mg" is an eighth. "1,400 mg" is either, depending on the
     /// country.
-    private static func value(_ digits: String, unit: Unit) -> Double? {
+    private static func value(_ printed: String, unit: Unit) -> Double? {
+        let digits = printed.replacingOccurrences(
+            of: #"(?<=\d)['’‘ʼ´`](?=\d{3}(?!\d))"#, with: " ", options: .regularExpression
+        )
+        guard digits.allSatisfy({ $0.isNumber || " .,".contains($0) }) else { return nil }
         let hasSpaces = digits.contains(" ")
         let number = digits.filter { $0 != " " }
         let parts = number.split(whereSeparator: { $0 == "," || $0 == "." }).map(String.init)

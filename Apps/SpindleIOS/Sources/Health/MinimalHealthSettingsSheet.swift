@@ -28,7 +28,7 @@ struct MinimalHealthSettingsSheet: View {
                 Section("You") {
                     NavigationLink("Nutrition goals") { NutritionGoalsView(health: health) }
                     Button("What Clew knows about you") { showsSurvey = true }
-                    Button("Setup and reassessment", action: onOpenSetup)
+                    Button("Setup", action: onOpenSetup)
                 }
                 Section("Where data comes from") {
                     appleHealthButton

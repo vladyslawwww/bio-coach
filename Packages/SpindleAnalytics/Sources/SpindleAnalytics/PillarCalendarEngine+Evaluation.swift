@@ -11,15 +11,18 @@ extension PillarCalendarEngine {
         index: PillarCalendarDataIndex,
         thresholds: PillarGoalThresholds
     ) -> PillarDayDetail {
-        if pillar == .strength {
+        switch pillar {
+        case .strength:
             return evaluateStrength(day: day, dayID: dayID, index: index, thresholds: thresholds)
+        case .mind:
+            return evaluateMind(day: day, dayID: dayID, index: index, thresholds: thresholds)
+        case .food, .movement, .sleep: break
         }
         let parts = switch pillar {
         case .food: foodParts(day: day, dayID: dayID, index: index, thresholds: thresholds)
-        case .movement: stepParts(dayID: dayID, index: index, thresholds: thresholds)
-        case .mind: checkInParts(day: day, dayID: dayID, index: index)
+        case .movement: movementParts(dayID: dayID, index: index, thresholds: thresholds)
         case .sleep: sleepParts(day: day, dayID: dayID, index: index, thresholds: thresholds)
-        case .strength: [PillarPart]()
+        case .strength, .mind: [PillarPart]()
         }
         let progress = parts.isEmpty ? 0 : parts.reduce(0) { $0 + $1.progress } / Double(parts.count)
         let isMet = !parts.isEmpty && parts.allSatisfy(\.isMet)
@@ -33,30 +36,21 @@ extension PillarCalendarEngine {
         )
     }
 
-    private static func stepParts(
+    /// Steps or cardio, whichever is further along. Running gives both, so they are never added up.
+    private static func movementParts(
         dayID: String, index: PillarCalendarDataIndex, thresholds: PillarGoalThresholds
     ) -> [PillarPart] {
-        guard let steps = index.snapshotsByDayID[dayID]?.measuredSteps else { return [] }
+        let steps = index.snapshotsByDayID[dayID]?.measuredSteps
+        let minutes = index.cardioMinutesByDayID[dayID]
+        guard steps != nil || minutes != nil else { return [] }
+        let walked = Double(steps ?? 0) / Double(max(1, thresholds.dailyStepGoal))
+        let trained = Double(minutes ?? 0) / Double(PillarGoalThresholds.dailyCardioMinutes)
         return [PillarPart(
-            title: "Steps",
-            reading: "\(steps.formatted()) steps",
-            progress: Double(steps) / Double(max(1, thresholds.dailyStepGoal))
+            title: "Steps or cardio",
+            reading: [steps.map { "\($0.formatted()) steps" }, minutes.map { "\($0) min cardio" }]
+                .compactMap(\.self).joined(separator: ", "),
+            progress: max(walked, trained)
         )]
-    }
-
-    /// Checking in is what counts. How someone feels never raises or lowers it.
-    private static func checkInParts(
-        day: Date, dayID: String, index: PillarCalendarDataIndex
-    ) -> [PillarPart] {
-        if let mood = index.snapshotsByDayID[dayID]?.mood {
-            return [PillarPart(
-                title: "Check-in",
-                reading: "Mood \(mood.moodScore), energy \(mood.energyScore) of 5",
-                progress: 1
-            )]
-        }
-        guard index.isTracked(index.checkInDays, on: day) else { return [] }
-        return [PillarPart(title: "Check-in", reading: "No check-in", progress: 0)]
     }
 
     private static func sleepParts(
@@ -85,9 +79,10 @@ extension PillarCalendarEngine {
     static func goalLabel(for pillar: PillarKind, thresholds: PillarGoalThresholds) -> String {
         switch pillar {
         case .food: "Protein, calories and water near your targets"
-        case .movement: "\(thresholds.dailyStepGoal.formatted()) steps"
+        case .movement: "\(thresholds.dailyStepGoal.formatted()) steps, "
+            + "or \(PillarGoalThresholds.dailyCardioMinutes) min of cardio"
         case .strength: "Strength \(thresholds.weeklyWorkoutTarget) times a week"
-        case .mind: "One check-in"
+        case .mind: "Check in \(thresholds.weeklyCheckInTarget) times a week"
         case .sleep: "\(thresholds.sleepHoursGoal.formatted()) h, at a regular time"
         }
     }

@@ -56,7 +56,7 @@ extension SpindleAppToolExecutor {
                 actionRecord: ClewToolActionRecord(
                     toolName: "update_daily_routine",
                     title: "Updated daily routine",
-                    detail: "Routine schedule and thresholds saved",
+                    detail: "Routine schedule saved",
                     isMutation: true,
                     undoPayload: encodeUndoPayload(prefix: "restore_daily_routine_config", value: patch)
                 )
@@ -73,17 +73,7 @@ extension SpindleAppToolExecutor {
         current: DailyRoutineConfig,
         args: [String: BYOKJSONValue]
     ) throws -> DailyRoutineConfig {
-        let oldThresholds = current.pillarThresholds
-        let thresholds = try PillarGoalThresholds(
-            dailyStepGoal: optionalInt("daily_step_goal", in: args) ?? oldThresholds.dailyStepGoal,
-            sleepHoursGoal: optionalDouble("sleep_hours_goal", in: args)
-                ?? oldThresholds.sleepHoursGoal,
-            proteinTargetRatio: oldThresholds.proteinTargetRatio,
-            hydrationTargetRatio: oldThresholds.hydrationTargetRatio,
-            weeklyWorkoutTarget: optionalInt("weekly_workout_target", in: args)
-                ?? oldThresholds.weeklyWorkoutTarget
-        )
-        return try DailyRoutineConfig(
+        try DailyRoutineConfig(
             morningStartHour: optionalInt("morning_start_hour", in: args)
                 ?? current.morningStartHour,
             daytimeStartHour: optionalInt("daytime_start_hour", in: args)
@@ -91,7 +81,7 @@ extension SpindleAppToolExecutor {
             eveningStartHour: optionalInt("evening_start_hour", in: args)
                 ?? current.eveningStartHour,
             items: current.items,
-            pillarThresholds: thresholds,
+            pillarThresholds: current.pillarThresholds,
             preferredMVSMinutes: optionalInt("preferred_mvs_minutes", in: args)
                 ?? current.preferredMVSMinutes
         )

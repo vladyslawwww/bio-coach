@@ -17,6 +17,7 @@ public extension DailyRoutineEvaluator {
             healthSnapshots: [],
             wellnessSnapshot: wellness,
             measurements: measurements,
+            cardio: [],
             referenceDate: referenceDate,
             calendar: calendar
         ))

@@ -2,6 +2,26 @@ import Foundation
 import SpindleDomain
 
 extension AppLaunchScenario {
+    /// A slow loss over eight weeks, with the last weigh-in yesterday.
+    var initialMeasurements: MeasurementCheckInSnapshot {
+        guard self == .todayPopulated else { return MeasurementCheckInSnapshot() }
+        let weights = [84.1, 84.0, 83.9, 83.6, 83.3, 83.1, 82.8, 82.4].enumerated()
+        var readings = weights
+            .map { index, value in (BodyMeasurementKind.weight, value, 7 * (7 - index) + 1) }
+        readings += [(.height, 181, 50), (.waist, 88, 8)]
+        do {
+            return try MeasurementCheckInSnapshot(checkIns: readings.map { kind, value, daysAgo in
+                let id = UUID()
+                let date = Self.fixtureDate.addingTimeInterval(-Double(daysAgo) * 86400)
+                return try MeasurementCheckIn(id: id, scheduledAt: date, readings: [BodyMeasurementReading(
+                    checkInID: id, kind: kind, value: value, recordedAt: date, source: .manualEntry
+                )])
+            })
+        } catch {
+            return MeasurementCheckInSnapshot()
+        }
+    }
+
     static var populatedSnapshots: [DailyHealthSnapshot] {
         let cal = fixtureCalendar
         let offsets = [0, -1, -2, -4, -5, -7]

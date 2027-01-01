@@ -70,12 +70,12 @@ struct DailyRoutineEvaluatorTests {
             activeEnergyKcal: 250,
             mood: MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 2)
         )
-        return try HistoricalAnalytics3DEngine.Input(
+        return try HistoricalAnalytics3DEngine.Input.fixture(
             workouts: [WorkoutSession(startedAt: morning, durationMinutes: 30, sets: [set])],
-            healthSnapshots: [snap],
-            wellnessSnapshot: Self.morningWellness(at: morning),
+            days: [snap],
+            wellness: Self.morningWellness(at: morning),
             measurements: MeasurementCheckInSnapshot(checkIns: [weightCheckIn]),
-            referenceDate: morning,
+            now: morning,
             calendar: cal
         )
     }
@@ -122,12 +122,9 @@ struct DailyRoutineEvaluatorTests {
         let measurements = MeasurementCheckInSnapshot(checkIns: [tapeCheckIn])
 
         func evalStatus(on date: Date, archive: DailyRoutineArchive = .empty) -> RoutineItemStatus? {
-            let input = HistoricalAnalytics3DEngine.Input(
-                workouts: [],
-                healthSnapshots: [],
-                wellnessSnapshot: WellnessRoutineSnapshot(),
+            let input = HistoricalAnalytics3DEngine.Input.fixture(
                 measurements: measurements,
-                referenceDate: date,
+                now: date,
                 calendar: cal
             )
             return DailyRoutineEvaluator.evaluate(archive: archive, input: input)
@@ -172,12 +169,9 @@ struct DailyRoutineEvaluatorTests {
         )
         let evalNov18 = DailyRoutineEvaluator.evaluate(
             archive: .empty,
-            input: HistoricalAnalytics3DEngine.Input(
-                workouts: [],
-                healthSnapshots: [],
-                wellnessSnapshot: WellnessRoutineSnapshot(),
+            input: HistoricalAnalytics3DEngine.Input.fixture(
                 measurements: MeasurementCheckInSnapshot(checkIns: [checkIn]),
-                referenceDate: nov18,
+                now: nov18,
                 calendar: spCal
             )
         )
@@ -202,12 +196,8 @@ struct DailyRoutineEvaluatorTests {
         let nextDay = Date(timeIntervalSince1970: 1_775_131_200) // 2026-04-02 12:00 UTC
         let evalManual = DailyRoutineEvaluator.evaluate(
             archive: manualArchive,
-            input: HistoricalAnalytics3DEngine.Input(
-                workouts: [],
-                healthSnapshots: [],
-                wellnessSnapshot: WellnessRoutineSnapshot(),
-                measurements: MeasurementCheckInSnapshot(),
-                referenceDate: nextDay,
+            input: HistoricalAnalytics3DEngine.Input.fixture(
+                now: nextDay,
                 calendar: Self.utcCalendar
             )
         )
@@ -234,12 +224,10 @@ struct DailyRoutineEvaluatorTests {
             mindMuscleConnection: 4,
             perceivedTension: 4
         )
-        let input = HistoricalAnalytics3DEngine.Input(
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             workouts: [WorkoutSession(startedAt: day2Evening, durationMinutes: 40, sets: [set])],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(caffeineLogs: [caffeine]),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: day2Morning,
+            wellness: WellnessRoutineSnapshot(caffeineLogs: [caffeine]),
+            now: day2Morning,
             calendar: cal
         )
         let eval = DailyRoutineEvaluator.evaluate(

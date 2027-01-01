@@ -10,24 +10,28 @@ extension BYOKHarnessAgent {
     }
 
     static func initialWireMessages(_ input: BYOKHarnessTurnInput) -> [BYOKHarnessMessage] {
-        let history = recentHistory(input.history)
-        let photoMessages = history.filter { !$0.attachments.isEmpty }.map(\.id)
-        let resent = Set(photoMessages.suffix(input.attachments.isEmpty ? 2 : 1))
-        var wire: [BYOKHarnessMessage] = history.flatMap { message -> [BYOKHarnessMessage] in
+        var wire = recentHistory(input.history).flatMap { message -> [BYOKHarnessMessage] in
             switch message.role {
-            case .user where message.attachments.isEmpty || resent.contains(message.id):
-                [.user(datedPrompt(message.text, at: message.createdAt), attachments: message.attachments)]
             case .user:
-                [.user(
-                    datedPrompt(message.text, at: message.createdAt)
-                        + "\n\n[Photos shared here are no longer attached. Ask for them again if needed.]"
-                )]
+                [.user(datedPrompt(message.text, at: message.createdAt), attachments: message.attachments)]
             case .assistant:
                 historicalFrames(message, for: input.config)
             }
         }
         wire.append(.user(datedPrompt(input.userPrompt, at: input.now), attachments: input.attachments))
-        return wire
+        return withRecentPhotos(wire)
+    }
+
+    /// Photos are sent again with every request, so only the two latest messages keep theirs.
+    static func withRecentPhotos(_ messages: [BYOKHarnessMessage]) -> [BYOKHarnessMessage] {
+        var kept = 0
+        return Array(messages.reversed().map { message -> BYOKHarnessMessage in
+            guard case let .user(text, attachments) = message, !attachments.isEmpty else { return message }
+            kept += 1
+            guard kept > 2 else { return message }
+            return .user(text +
+                "\n\n[Photos shared here are no longer attached. Ask for them again if needed.]")
+        }.reversed())
     }
 
     /// Keeps the last 24 to 35 messages. The start moves 12 at a time, because moving it on every message

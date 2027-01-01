@@ -12,7 +12,8 @@ struct ProviderRequestTests {
         model: String? = nil,
         effort: BYOKReasoningEffort = .auto,
         history: [CoachChatMessage] = [],
-        photosNow: Int = 0
+        photosNow: Int = 0,
+        steering: [CoachChatMessage] = []
     ) async throws -> (data: Data, events: [BYOKTurnEvent]) {
         let transport = RecordingStream(platform: platform)
         let (events, sink) = AsyncStream<BYOKTurnEvent>.makeStream()
@@ -28,6 +29,7 @@ struct ProviderRequestTests {
                 now: Date(timeIntervalSince1970: 0)
             ),
             executor: TwoTools(),
+            queuedSteering: { steering },
             onEvent: { _ = sink.yield($0) }
         )
         sink.finish()
@@ -85,6 +87,9 @@ struct ProviderRequestTests {
         let old = try await send(model: "claude-haiku-4-5", effort: .high)
         #expect(try object(old.data)["output_config"] == nil)
         #expect(try object(old.data)["thinking"] == nil)
+        let opus = try await object(send(model: "claude-opus-4-5", effort: .low).data)
+        #expect(opus["output_config"]?.objectValue?["effort"]?.stringValue == "low")
+        #expect(opus["thinking"] == nil, "It has effort but no adaptive thinking")
     }
 
     @Test("Reports cached, written and new input as the whole prompt")
@@ -111,6 +116,15 @@ struct ProviderRequestTests {
         let text = try #require(String(bytes: data, encoding: .utf8))
         #expect(text.components(separatedBy: "\"image\"").count - 1 == images)
         #expect(text.components(separatedBy: "no longer attached").count - 1 == notes)
+    }
+
+    @Test("A photo added before the first answer counts toward the limit")
+    func steeringPhoto() async throws {
+        let steering = history(5, photos: true).suffix(1)
+        let data = try await send(history: history(2, photos: true), steering: Array(steering)).data
+        let text = try #require(String(bytes: data, encoding: .utf8))
+        #expect(text.components(separatedBy: "\"image\"").count - 1 == 2)
+        #expect(text.components(separatedBy: "no longer attached").count - 1 == 1)
     }
 }
 

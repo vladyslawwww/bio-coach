@@ -21,10 +21,12 @@ extension BYOKHarnessWireCodec {
             ])]),
             "messages": .array(anthropicMessages(messages)),
         ]
-        if reasoningEffort != .auto, anthropicThinksAdaptively(model) {
-            // The 4.6 to 4.8 models only think when asked to.
-            body["thinking"] = .object(["type": .string("adaptive")])
+        if reasoningEffort != .auto, anthropicAcceptsEffort(model) {
             body["output_config"] = .object(["effort": .string(reasoningEffort.rawValue)])
+            // The 4.6 to 4.8 models only think when asked to. Opus 4.5 has effort but no adaptive thinking.
+            if !model.hasPrefix("claude-opus-4-5") {
+                body["thinking"] = .object(["type": .string("adaptive")])
+            }
         }
         if !tools.isEmpty {
             body["tools"] = .array(tools.enumerated().map { index, tool in
@@ -46,14 +48,12 @@ extension BYOKHarnessWireCodec {
     private static let anthropicMaxTokens = 16000.0
     private static let anthropicCacheMarker = BYOKJSONValue.object(["type": .string("ephemeral")])
 
-    /// Models up to 4.5 reject adaptive thinking, and most of them the effort setting too.
-    private static func anthropicThinksAdaptively(_ model: String) -> Bool {
+    private static func anthropicAcceptsEffort(_ model: String) -> Bool {
         ![
             "claude-3",
             "claude-sonnet-4-2",
             "claude-opus-4-2",
             "claude-opus-4-1",
-            "claude-opus-4-5",
             "claude-sonnet-4-5",
             "claude-haiku-4-5",
         ].contains(where: model.hasPrefix)

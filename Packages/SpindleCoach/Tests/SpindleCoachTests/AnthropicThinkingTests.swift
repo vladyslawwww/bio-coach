@@ -82,6 +82,13 @@ struct AnthropicThinkingTests {
         }
     }
 
+    @Test("A reply cut off after visible text says so")
+    func cutOffText() async throws {
+        let events = Self.answer.map { $0.replacingOccurrences(of: "end_turn", with: "max_tokens") }
+        let reply = try await run(ScriptedStream([events]))
+        #expect(reply.text.hasPrefix("Ok\n[This reply was cut off"))
+    }
+
     @Test("Later usage totals replace the opening ones")
     func finalUsage() async throws {
         let (events, sink) = AsyncStream<BYOKTurnEvent>.makeStream()

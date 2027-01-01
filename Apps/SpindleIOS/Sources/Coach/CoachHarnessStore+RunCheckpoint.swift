@@ -61,7 +61,7 @@ extension CoachHarnessStore {
     }
 
     func recordTurnEvent(_ event: BYOKTurnEvent, request: TurnRequest) async {
-        recordLiveEvent(event)
+        recordLiveEvent(event, from: request.config.platform)
         guard
             case .textDelta = event,
             let run = pendingRun(in: threads.first(where: { $0.id == request.threadID })),

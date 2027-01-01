@@ -19,13 +19,17 @@ extension BYOKHarnessWireCodec {
                 calls.append(BYOKToolCall(id: id, name: name, arguments: obj["input"]?.objectValue ?? [:]))
             }
         }
+        let ranOutOfRoom = root.objectValue?["stop_reason"]?.stringValue == "max_tokens"
         guard !calls.isEmpty || textParts.contains(where: { !$0.isEmpty }) else {
             throw BYOKCoachError.providerRejected(
                 statusCode: 200,
-                message: root.objectValue?["stop_reason"]?.stringValue == "max_tokens"
+                message: ranOutOfRoom
                     ? "Claude ran out of room while thinking. Lower the effort or ask for less."
                     : "Claude sent no answer."
             )
+        }
+        if ranOutOfRoom {
+            textParts.append("[This reply was cut off at the length limit. Ask Coach to continue.]")
         }
         let usage = root.objectValue?["usage"]?.objectValue
         let cached = usage?["cache_read_input_tokens"]?.intValue ?? 0

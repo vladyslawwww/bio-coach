@@ -11,7 +11,7 @@ struct CoachLiveActivityStep: Identifiable, Equatable {
 }
 
 extension CoachHarnessStore {
-    func recordLiveEvent(_ event: BYOKTurnEvent) {
+    func recordLiveEvent(_ event: BYOKTurnEvent, from provider: BYOKPlatform) {
         switch event {
         case .thinking:
             acceptsSteering = true
@@ -27,7 +27,9 @@ extension CoachHarnessStore {
         case let .switchedModel(model):
             startLiveStep(title: "Switching Gemini model", detail: model)
         case let .cacheUsage(model, promptTokens, cachedTokens):
-            lastCacheUsage = "\(model) · \(cachedTokens) of \(promptTokens) prompt tokens cached"
+            // The user may have changed provider while this reply was running.
+            lastCacheUsage = provider != platform ? nil
+                : "\(model) · \(cachedTokens) of \(promptTokens) prompt tokens cached"
         case let .callingTool(name):
             startToolStep(name)
         case let .toolCompleted(record):

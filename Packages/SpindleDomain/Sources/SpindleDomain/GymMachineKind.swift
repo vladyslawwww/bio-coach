@@ -27,6 +27,12 @@ public struct GymMachineKind: Equatable, Sendable {
     /// Anything
     /// below it, such as muscles, exercises or instructions, never does.
     public static func titled(in lines: [String]) -> Self? {
+        var lines = lines
+        // "Iso-Lateral" above "Low Row" belongs to that name.
+        if let index = lines.dropLast().firstIndex(where: { ExerciseNames.words($0) == ["iso", "lateral"] }) {
+            let prefix = lines.remove(at: index)
+            lines[index] = prefix + " " + lines[index]
+        }
         let content = lines.map(titleWords).filter { !$0.isEmpty }
         guard let first = content.first else { return nil }
         let second = content.count > 1 ? content[1] : []
@@ -34,8 +40,7 @@ public struct GymMachineKind: Equatable, Sendable {
         let whole = match(first + second, alone: true) ?? match(second + first, alone: true)
         let usesTwo = !second.isEmpty && whole != nil
         guard let title = usesTwo ? whole : match(first, alone: true) else { return nil }
-        if !usesTwo, !second.isEmpty, second.allSatisfy(variants.contains) {
-            // "Leg Press" above "Seated" is another machine than the plain one.
+        if !usesTwo, !title.isStation, match(second, alone: true) != title, continuesName(second) {
             return nil
         }
         let rest = content.dropFirst(usesTwo ? 2 : 1)
@@ -45,6 +50,14 @@ public struct GymMachineKind: Equatable, Sendable {
         // A station lists its exercises below its name. Otherwise a second machine leaves the choice open.
         let others = rest.filter { !muscles.contains($0) }.compactMap { match($0, alone: true) }
         return title.isStation || others.allSatisfy { $0 == title } ? title : nil
+    }
+
+    /// Whether a line below the name makes it another machine: "Seated" under "Leg Press", "Row" under "Rear
+    /// Delt" or "na barki" under "Wyciskanie".
+    private static func continuesName(_ line: [String]) -> Bool {
+        guard !line.isEmpty, !muscles.contains(line) else { return false }
+        return line.allSatisfy(variants.contains) || line.count <= 2 && line
+            .contains(where: movements.contains)
     }
 
     /// The machine in a name the user gave, such as "Old leg press by the door".
@@ -83,14 +96,24 @@ public struct GymMachineKind: Equatable, Sendable {
     /// The line without its maker, model numbers and words every machine can carry.
     private static func titleWords(in line: String) -> [String] {
         var words = ExerciseNames.words(line)
-        for maker in (makers + ["Iso Lateral"]).map(ExerciseNames.words) {
-            if let start = words.indices.first(where: { words[$0...].starts(with: maker) }) {
-                words.removeSubrange(start ..< start + maker.count)
-            }
+        for maker in makers {
+            remove(maker, from: &words)
         }
+        // "Smith Machine" and "Iso-Lateral Low Row" are names, so the full line is tried first.
+        guard match(words, alone: true) == nil else { return words }
+        remove("Iso Lateral", from: &words)
         let bare = words.filter { !$0.contains(where: \.isNumber) && !commonWords.contains($0) }
-        // "Smith Machine" and "Maszyna Smitha" are names, so the full line is tried first.
-        return match(words, alone: true) == nil ? bare : words
+        // "PL-204" is a model, not a line of the name.
+        let isModel = bare.count < words.count && words.contains { $0.contains(where: \.isNumber) }
+            && bare.allSatisfy { $0.count <= 3 } && match(bare, alone: true) == nil
+        return isModel ? [] : bare
+    }
+
+    private static func remove(_ phrase: String, from words: inout [String]) {
+        let phrase = ExerciseNames.words(phrase)
+        if let start = words.indices.first(where: { words[$0...].starts(with: phrase) }) {
+            words.removeSubrange(start ..< start + phrase.count)
+        }
     }
 
     /// Lines that usually list what a machine trains. Alone on a placard they still name it.
@@ -101,15 +124,23 @@ public struct GymMachineKind: Equatable, Sendable {
     /// Words that turn a machine into a variant of it.
     private static let variants = Set([
         "seated seat lying prone kneeling standing horizontal vertical incline inclined decline overhead",
-        "rear front side lateral reverse low high upper lower assisted 45 degree single leg arm unilateral",
+        "rear front side lateral reverse low high upper lower assisted single leg arm unilateral",
         "siedzac siedzaca lezac lezaca stojac stojaca klekajac pozioma poziomy pionowa pionowy skos skosna",
         "dodatni ujemny dolny gorny dolna gorna tylny przedni boczny jednonoz jednorecznie",
         "сидячи лежачи стоячи горизонтальнии вертикальнии похилии нахилі нижніи верхніи задніи передніи",
     ].flatMap { $0.split(separator: " ").map(String.init) })
 
+    /// What a machine does, in the words a name can end with.
+    private static let movements = Set([
+        "press row fly curl raise extension pulldown pull squat crunch kickback thrust bridge dip chin shrug",
+        "twist rotation abduction adduction wyciskanie wioslowanie sciaganie uginanie prostowanie unoszenie",
+        "przysiad жим тяга згинання розгинання присідання розведення зведення підиом",
+    ].flatMap { $0.split(separator: " ").map(String.init) })
+
     private static let commonWords: Set = [
         "machine", "maszyna", "maszyny", "тренажер", "selectorized", "plate", "loaded", "iso", "pro", "elite",
         "series", "selection", "signature", "max", "kg", "lb", "lbs", "converging", "diverging", "and", "i",
+        "degree", "degrees", "stopni", "градусів",
     ]
 
     /// A machine maker printed on the placard.

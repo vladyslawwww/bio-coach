@@ -50,7 +50,9 @@ jobs:
         run: ./scripts/unslop-check.sh --repo
 
       - name: Scientific code quality metrics
-        run: ./scripts/code-metrics.sh
+        run: |
+          ./scripts/code-metrics.sh
+          ./scripts/code-metrics.sh --verify
 
       - name: Formal state-machine verification (TLA+ / BFS)
         run: ./scripts/formal-verify.sh
@@ -121,7 +123,12 @@ jobs:
         run: ./scripts/perf-gate.sh
 
       - name: Mutation testing (anti-tautology gate)
-        run: ./scripts/mutation-test.sh --min-score 80 --max-mutants 24
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          # A PR answers for the lines it changes. A push samples every package.
+          ./scripts/mutation-test.sh --min-score 80 --max-mutants 24 \
+            ${BASE_REF:+--changed-since "origin/$BASE_REF"}
 
       - name: Publish Swift & Performance Report to Job Summary
         run: |

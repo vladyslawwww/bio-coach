@@ -24,4 +24,4 @@ Whenever the owner corrects you ("never do X", "always check Y", "you missed Z")
      --layer "<layer1-lint|layer1-script|layer2-tests|layer3-adr>"
    ```
 4. **Implement and prove the new guard:** Verify that `./scripts/check.sh --changed` catches the bad pattern and passes on the fixed code.
-5. **Commit cleanly:** Commit the permanent guard as its own atomic commit (`chore(harness): ...` or `docs(adr): ...`) and mark the friction row `resolved`.
+5. **Commit cleanly:** Commit the permanent guard as its own atomic commit (`chore(harness): ...` or `docs(adr): ...`) and mark the friction row with `./scripts/harness-feedback.sh resolve`.

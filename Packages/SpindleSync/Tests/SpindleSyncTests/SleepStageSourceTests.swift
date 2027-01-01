@@ -32,5 +32,15 @@ struct SleepStageSourceTests {
         ))
         #expect(record.stageTotals?.coreMinutes == 240)
         #expect(record.stageTotals?.deepMinutes == 120)
+
+        // Equal detail: the same source every time, not whichever comes first.
+        for names in [["a.phone", "z.watch"], ["z.watch", "a.phone"]] {
+            let tied = try #require(HealthKitSleepQuery.computeSleepRecord(
+                from: names.map { stage(.asleepCore, from: 0, to: $0 == "a.phone" ? 6 : 4, by: $0) },
+                wakeDayStart: wakeDayStart,
+                calendar: calendar
+            ))
+            #expect(tied.stageTotals?.coreMinutes == 360)
+        }
     }
 }

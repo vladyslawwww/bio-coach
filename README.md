@@ -59,7 +59,7 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
   </tr>
   <tr>
     <td width="33%" valign="top">
-      <img alt="Movement page: a sentence about steps, a bar chart and How do you know" src="docs/media/longevity.jpg" width="100%">
+      <img alt="Movement page: a sentence about steps, a bar chart and How do you know" src="docs/media/movement.jpg" width="100%">
       <h3>See how it knows</h3>
       Every page starts with a sentence. The numbers behind it are one tap away.
     </td>

@@ -9,17 +9,12 @@ public protocol HealthRecordWriting: Sendable {
 /// Keeps Apple Health in step with local records, using a ledger that records intent before each write.
 @MainActor
 public final class HealthExportReconciler {
-    private struct Export: Codable {
-        let record: HealthWriteRecord
-        var confirmed: Bool
-    }
-
-    private let file: URL
+    private let ledgerFile: HealthExportLedger.File
     private var running = false
     private var needsRefresh = false
 
     public init(file: URL) {
-        self.file = file
+        ledgerFile = HealthExportLedger.File(url: file)
     }
 
     /// Returns false when some records need another try. A call during a run makes that run repeat.
@@ -52,66 +47,45 @@ public final class HealthExportReconciler {
         to writer: any HealthRecordWriting,
         isEnabled: @MainActor () -> Bool
     ) async throws -> Bool {
-        var ledger = try readLedger()
+        var ledger = try ledgerFile.read()
         let desired = Dictionary(records.map { ($0.syncID, $0) }, uniquingKeysWith: { _, latest in latest })
         var succeeded = true
-        let removed = ledger.filter { desired[$0.key] == nil }.map { ($0.key, $0.value.record) }
-        for batch in Self.batches(of: removed) {
-            for (id, record) in batch where isEnabled() {
-                do {
-                    try await writer.deleteSpindleRecord(record)
-                    ledger.removeValue(forKey: id)
-                } catch {
-                    succeeded = false
-                }
-            }
-            try saveLedger(ledger)
+        for batch in ledger.removals(keeping: desired) {
+            let deleted = await Self.run(batch, isEnabled, writer.deleteSpindleRecord)
+            deleted.done.forEach { ledger.forget($0) }
+            succeeded = succeeded && !deleted.hasFailures
+            try ledgerFile.save(ledger)
         }
-        let changed = desired
-            .filter { ledger[$0.key]?.record != $0.value || ledger[$0.key]?.confirmed != true }
-        for batch in Self.batches(of: changed.map { ($0.key, $0.value) }) {
-            guard isEnabled() else { return succeeded }
-            for (id, record) in batch {
-                ledger[id] = Export(record: record, confirmed: false)
-            }
-            try saveLedger(ledger)
-            for (id, record) in batch where isEnabled() {
-                do {
-                    try await writer.writeSpindleRecord(record)
-                    ledger[id]?.confirmed = true
-                } catch HealthSyncError.authorizationDenied {
-                    // The user declined this type. It stays unconfirmed until access is granted.
-                    continue
-                } catch {
-                    succeeded = false
-                }
-            }
-            try saveLedger(ledger)
+        for batch in ledger.writes(for: desired) where isEnabled() {
+            ledger.intend(batch)
+            try ledgerFile.save(ledger)
+            let written = await Self.run(batch, isEnabled, writer.writeSpindleRecord)
+            written.done.forEach { ledger.confirm($0) }
+            succeeded = succeeded && !written.hasFailures
+            try ledgerFile.save(ledger)
         }
         return succeeded
     }
 
-    /// Every save writes the whole ledger, so one save per record would take minutes for years of food.
-    /// A crash repeats at most one batch, and repeating a write or deletion changes nothing.
-    private static func batches(of records: [(String, HealthWriteRecord)]) -> [ArraySlice<(
-        String,
-        HealthWriteRecord
-    )>] {
-        stride(from: 0, to: records.count, by: 200).map { records[$0...].prefix(200) }
-    }
-
-    private func readLedger() throws -> [String: Export] {
-        guard FileManager.default.fileExists(atPath: file.path) else { return [:] }
-        return try JSONDecoder().decode([String: Export].self, from: Data(contentsOf: file))
-    }
-
-    private func saveLedger(_ ledger: [String: Export]) throws {
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try JSONEncoder().encode(ledger).write(
-            to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-        )
+    /// Tries every record until export is turned off. One the user declined is neither done nor failed: it is
+    /// tried again on the next run.
+    private static func run(
+        _ records: ArraySlice<HealthWriteRecord>,
+        _ isEnabled: @MainActor () -> Bool,
+        _ action: (HealthWriteRecord) async throws -> Void
+    ) async -> (done: [HealthWriteRecord], hasFailures: Bool) {
+        var done: [HealthWriteRecord] = []
+        var hasFailures = false
+        for record in records where isEnabled() {
+            do {
+                try await action(record)
+                done.append(record)
+            } catch HealthSyncError.authorizationDenied {
+                continue
+            } catch {
+                hasFailures = true
+            }
+        }
+        return (done, hasFailures)
     }
 }

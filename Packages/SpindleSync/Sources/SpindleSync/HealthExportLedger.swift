@@ -1,0 +1,66 @@
+import Foundation
+
+/// What Spindle has written to Apple Health, or was about to.
+struct HealthExportLedger {
+    private struct Export: Codable {
+        let record: HealthWriteRecord
+        var confirmed: Bool
+    }
+
+    private var exports: [String: Export] = [:]
+
+    /// Records in the ledger that no longer exist here.
+    func removals(keeping desired: [String: HealthWriteRecord]) -> [ArraySlice<HealthWriteRecord>] {
+        Self.batches(of: exports.filter { desired[$0.key] == nil }.map(\.value.record))
+    }
+
+    /// Records that are new, changed, or never confirmed.
+    func writes(for desired: [String: HealthWriteRecord]) -> [ArraySlice<HealthWriteRecord>] {
+        Self.batches(of: desired.filter { id, record in
+            exports[id]?.record != record || exports[id]?.confirmed != true
+        }.map(\.value))
+    }
+
+    mutating func intend(_ records: ArraySlice<HealthWriteRecord>) {
+        for record in records {
+            exports[record.syncID] = Export(record: record, confirmed: false)
+        }
+    }
+
+    mutating func confirm(_ record: HealthWriteRecord) {
+        exports[record.syncID]?.confirmed = true
+    }
+
+    mutating func forget(_ record: HealthWriteRecord) {
+        exports.removeValue(forKey: record.syncID)
+    }
+
+    /// Every save writes the whole ledger, so one save per record would take minutes for years of food.
+    /// A crash repeats at most one batch, and repeating a write or deletion changes nothing.
+    private static func batches(of records: [HealthWriteRecord]) -> [ArraySlice<HealthWriteRecord>] {
+        stride(from: 0, to: records.count, by: 200).map { records[$0...].prefix(200) }
+    }
+}
+
+extension HealthExportLedger {
+    struct File {
+        let url: URL
+
+        func read() throws -> HealthExportLedger {
+            guard FileManager.default.fileExists(atPath: url.path) else { return HealthExportLedger() }
+            var ledger = HealthExportLedger()
+            ledger.exports = try JSONDecoder().decode([String: Export].self, from: Data(contentsOf: url))
+            return ledger
+        }
+
+        func save(_ ledger: HealthExportLedger) throws {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try JSONEncoder().encode(ledger.exports).write(
+                to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+            )
+        }
+    }
+}

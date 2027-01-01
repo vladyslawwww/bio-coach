@@ -47,8 +47,10 @@ public extension BYOKJSONValue {
     }
 
     func jsonString() -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
         do {
-            let data = try JSONEncoder().encode(self)
+            let data = try encoder.encode(self)
             return String(data: data, encoding: .utf8) ?? "{}"
         } catch {
             return "{}"

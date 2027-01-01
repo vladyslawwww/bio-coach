@@ -24,6 +24,8 @@ public extension BYOKClewError {
     private static func rejectionMessage(statusCode: Int, detail: String?, platformName: String) -> String {
         let suffix = detail.map { " \($0)" } ?? ""
         switch statusCode {
+        case 200:
+            return detail ?? "\(platformName) sent no answer."
         case 401, 403:
             return "\(platformName) rejected the API key (HTTP \(statusCode)).\(suffix)"
         case 404:

@@ -13,7 +13,7 @@ This file defines strict product boundaries. Agents and contributors must judge 
 2. **Unified Health & Training Data**
    - Strength training planning & tracking with **RIR**, **Mind-Muscle Connection (MMC)**, **mechanical tension**, and **Minimum Viable Sessions** (ADHD momentum).
    - NEAT & daily steps / active energy via Apple HealthKit.
-   - Food logged in Spindle with calories, macros and micronutrients from barcodes ([Open Food Facts](https://openfoodfacts.org)), labels, cooked dishes or Clew, with past days imported from Fitatu. A day logged here counts only what was logged here.
+   - Food logged in Spindle with calories, macros and micronutrients from barcodes ([Open Food Facts](https://openfoodfacts.org)), labels, cooked dishes or Clew, with past days imported from Fitatu. Food logged here is written to Apple Health. A day logged here counts only what was logged here.
    - Sleep (duration, bedtime hour, consistency), resting heart rate, HRV, and other Apple Health markers.
    - Daily subjective Mood / Energy / Stress check-ins.
    - **Gym Membership ROI** (monthly cost vs actual gym visits -> cost per visit & motivation nudges).

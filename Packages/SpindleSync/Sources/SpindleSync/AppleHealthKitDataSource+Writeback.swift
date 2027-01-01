@@ -14,12 +14,15 @@
 
         func requestWriteAuthorization() async throws {
             let store = try writeStore()
-            let types = Set(HealthWriteRecord.Kind.allCases.map(\.sampleType))
+            let types = Set(HealthWriteRecord.Kind.allCases.flatMap(\.authorizedTypes))
             try await store.requestAuthorization(toShare: types, read: [])
         }
 
         func writeSpindleRecord(_ record: HealthWriteRecord) async throws {
             let store = try writeStore()
+            if let food = record.food {
+                return try await writeFood(food, record: record, store: store)
+            }
             let type = record.kind.sampleType
             guard store.authorizationStatus(for: type) == .sharingAuthorized else {
                 throw HealthSyncError.authorizationDenied
@@ -79,7 +82,9 @@
                 store: store
             )
             if !samples.isEmpty {
-                try await store.delete(samples)
+                // Deleting a correlation leaves the samples inside it.
+                let parts = samples.compactMap { $0 as? HKCorrelation }.flatMap(\.objects)
+                try await store.delete(samples + parts)
             }
         }
 
@@ -102,8 +107,14 @@
     }
 
     private extension HealthWriteRecord.Kind {
+        /// Apple Health asks about the nutrients in a food, not about the food.
+        var authorizedTypes: [HKSampleType] {
+            self == .food ? HealthFood.quantities.map(\.type) : [sampleType]
+        }
+
         var sampleType: HKSampleType {
             switch self {
+            case .food: HKCorrelationType(.food)
             case .weight: HKQuantityType(.bodyMass)
             case .bodyFat: HKQuantityType(.bodyFatPercentage)
             case .height: HKQuantityType(.height)

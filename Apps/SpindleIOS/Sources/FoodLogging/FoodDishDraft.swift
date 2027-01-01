@@ -24,10 +24,17 @@ struct FoodDishDraft {
     }
 
     /// A lost or extra digit changes every later plate tenfold.
+    static func doubt(cookedWeight: Double, from ingredients: [FoodEntry]) -> String? {
+        // A millilitre weighs close enough to a gram to notice a wrong digit.
+        let weight = ingredients.map(\.amount).reduce(0, +)
+        return (0.3 ... 4).contains(cookedWeight / weight)
+            ? nil : "About \(weight.foodAmount) g went in. Check the cooked weight."
+    }
+
     var doubt: String? {
-        guard let weight, weight > 0 else { return nil }
-        if let rawWeight, !(0.3 ... 4).contains(weight / rawWeight) {
-            return "\(rawWeight.foodAmount) g went in. Check the cooked weight."
+        guard let weight, weight > 0, !ingredients.isEmpty else { return nil }
+        if let doubt = Self.doubt(cookedWeight: weight, from: ingredients) {
+            return doubt
         }
         return dish == nil ? "The protein, carbs and fat in it weigh more. Check the cooked weight." : nil
     }

@@ -147,6 +147,15 @@ func skipsImpossibleDate() throws {
     #expect(export.skippedItems == whole.skippedItems + onFirstDay)
 }
 
+@Test("An amount that is not a number leaves its food alone")
+func skipsInfiniteAmount() throws {
+    var data = try sample()
+    try data.replaceSubrange(#require(data.range(of: Data("50x g".utf8))), with: Data("infxg".utf8))
+    let export = try FitatuExport(workbook: data, known: [], calendar: warsaw)
+    #expect(export.skippedItems > 0)
+    #expect(export.foods.allSatisfy { $0.facts.energyKcal > 0 })
+}
+
 @Test("A phone with another calendar or time zone reads the same diary days", arguments: [
     Calendar.Identifier.buddhist, .japanese, .gregorian,
 ])

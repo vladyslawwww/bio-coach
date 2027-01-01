@@ -32,7 +32,7 @@ struct FoodDishDraftTests {
     func doubts() throws {
         let pasta = try [ingredient("Pasta", 500)]
         #expect(draft(pasta, weight: "1100").doubt == nil)
-        #expect(draft(pasta, weight: "110").doubt == "500 g went in. Check the cooked weight.")
+        #expect(draft(pasta, weight: "110").doubt == "About 500 g went in. Check the cooked weight.")
         #expect(draft(pasta, weight: "11000").doubt == draft(pasta, weight: "110").doubt)
         let light = draft(pasta, weight: "400")
         #expect(light.dish == nil)
@@ -45,5 +45,7 @@ struct FoodDishDraftTests {
         #expect(draft(soup, weight: "").doubt == nil)
         #expect(draft(soup, weight: "much").dish == nil)
         #expect(draft(soup, weight: "500").dish != nil)
+        #expect(draft(soup, weight: "500").doubt == nil)
+        #expect(draft(soup, weight: "3000").doubt == "About 300 g went in. Check the cooked weight.")
     }
 }

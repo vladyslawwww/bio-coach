@@ -93,7 +93,7 @@ struct SpindleDayTests {
         let day = build(input([]))
         #expect(day.bands.count == 5)
         #expect(known(day).isEmpty)
-        #expect(day.headline == "Start with one thing.")
+        #expect(day.next.headline == "Start with one thing.")
         #expect(day.nextItem != nil)
     }
 
@@ -101,7 +101,7 @@ struct SpindleDayTests {
         let day = try build(input([snapshot(-3, protein: 140)], workouts: [workout(-9)]))
         #expect(known(day).map(\.pillar) == [.food, .strength])
         #expect(known(day).allSatisfy { $0.progress == 0 })
-        #expect(day.headline.hasSuffix("left this morning."))
+        #expect(day.next.headline == "Time to weigh in.")
     }
 
     @Test func oldDataNoLongerCountsAsKnown() {
@@ -122,7 +122,7 @@ struct SpindleDayTests {
         let today = snapshot(0, steps: 9000, sleep: 7.5, protein: 150, calories: 2300, mood: true)
         let day = try build(input([today], workouts: [workout(0)]))
         #expect(day.bands.count { $0.isWound } == 5)
-        #expect(day.headline == "Today is covered.")
+        #expect(day.next.headline == "Today is covered.")
         #expect(day.isCovered)
         #expect(day.listTitle(open: 7) == "Today's list, 7 optional")
         #expect(day.listTitle(open: 0) == "Today's list")
@@ -131,33 +131,33 @@ struct SpindleDayTests {
     @Test func yourUsualReachesBackExactlyTwoWeeks() {
         let tonight = snapshot(0, sleep: 6)
         let inReach = (-14 ... -10).map { snapshot($0, sleep: 7.5) }
-        #expect(build(input(inReach + [tonight])).headline.contains("Short night"))
+        #expect(build(input(inReach + [tonight])).next.headline.contains("Short night"))
         let tooOld = (-15 ... -11).map { snapshot($0, sleep: 7.5) }
-        #expect(!build(input(tooOld + [tonight])).headline.contains("Short night"))
+        #expect(!build(input(tooOld + [tonight])).next.headline.contains("Short night"))
     }
 
     @Test func aGoalThatWasNeverUsedDoesNotHoldUpTheDay() {
         let day = build(input([snapshot(0, steps: 9000, mood: true)]))
         #expect(known(day).map(\.pillar) == [.movement, .mind])
         #expect(day.isCovered)
-        #expect(day.headline == "Today is covered.")
+        #expect(day.next.headline == "Today is covered.")
         #expect(!build(input([])).isCovered)
     }
 
     @Test func aShortNightIsMeasuredAgainstYourOwnUsual() {
         let usual = (-6 ... -1).map { snapshot($0, sleep: 7.5) }
         let short = build(input(usual + [snapshot(0, sleep: 6.5)]))
-        #expect(short.headline == "Short night. Keep it light.")
-        #expect(short.detail == "You slept 6 h 30 min, 1 h under your usual.")
+        #expect(short.next.headline == "Short night. Keep it light.")
+        #expect(short.next.detail == "You slept 6 h 30 min, 1 h under your usual.")
 
         let justShort = build(input(usual + [snapshot(0, sleep: 6.75)]))
-        #expect(justShort.detail == "You slept 6 h 45 min, 45 min under your usual.")
+        #expect(justShort.next.detail == "You slept 6 h 45 min, 45 min under your usual.")
 
         let normal = build(input(usual + [snapshot(0, sleep: 7)]))
-        #expect(!normal.headline.contains("night"))
+        #expect(!normal.next.headline.contains("night"))
 
         let tooFew = build(input(usual.suffix(4) + [snapshot(0, sleep: 5)]))
-        #expect(!tooFew.headline.contains("night"))
+        #expect(!tooFew.next.headline.contains("night"))
     }
 
     @Test func strandLeavesTodayOutOfTheSentenceButOnTheChart() throws {

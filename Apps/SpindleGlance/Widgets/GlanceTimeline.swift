@@ -10,12 +10,20 @@ struct GlanceEntry: TimelineEntry {
         day?.steps(at: date) ?? []
     }
 
-    var headline: String {
-        day?.headline(at: date) ?? "Open Spindle to see today"
+    var next: NextStep {
+        day?.next(at: date) ?? NextStep(
+            action: .rest, headline: "Open Spindle.", detail: "Then your day shows up here.", pillar: nil
+        )
+    }
+
+    /// Everything after the step the headline is about.
+    var thenText: String? {
+        let titles = steps.dropFirst().map(\.title)
+        return titles.isEmpty ? nil : "Then \(titles.formatted(.list(type: .and)))"
     }
 }
 
-/// Moves on by itself when a part of the day begins, today and tomorrow.
+/// Moves on by itself when a part of the day begins or the light changes, today and tomorrow.
 struct GlanceTimeline: TimelineProvider {
     func placeholder(in _: Context) -> GlanceEntry {
         .sample
@@ -30,9 +38,12 @@ struct GlanceTimeline: TimelineProvider {
         let now = Date.now
         let calendar = Calendar.current
         let days = TodayGlanceFile.shared.load()
-        let starts = days.flatMap(\.slotStarts).map(\.date).filter { $0 > now }
+        let starts = days.flatMap(\.slotStarts).map(\.date)
         let end = starts.max().flatMap { calendar.dateInterval(of: .day, for: $0)?.end }
-        let dates = [now] + starts + (end.map { [$0] } ?? [])
+        let light = days.compactMap(\.slotStarts.first?.date)
+            .flatMap { Daylight.changes(on: $0, calendar: calendar) }
+        let later = Set(starts + light + (end.map { [$0] } ?? [])).filter { $0 > now }
+        let dates = [now] + later.sorted()
         let entries = dates.map { date in
             let id = DailyHealthSnapshot.dayIdentifier(for: date, calendar: calendar)
             return GlanceEntry(date: date, day: days.first { $0.dayID == id })

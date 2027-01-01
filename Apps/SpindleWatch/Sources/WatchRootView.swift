@@ -10,6 +10,7 @@ struct WatchRootView: View {
 
     let model: WatchLoggerModel
     @Bindable var store: WatchDayStore
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var page = Page.next
     @State private var showsTraining = false
     @State private var openedLink: SpindleLink?
@@ -17,12 +18,17 @@ struct WatchRootView: View {
     var body: some View {
         NavigationStack {
             TimelineView(.everyMinute) { context in
+                let sky = SpindleSky(at: context.date, calendar: .current, look: .dark)
                 pages(at: context.date)
+                    .environment(\.spindleSky, contrast == .increased ? nil : sky)
+                    .containerBackground(
+                        contrast == .increased ? SpindleColor.ground : sky.base.color,
+                        for: .navigation
+                    )
             }
             .navigationDestination(isPresented: $showsTraining) {
                 WatchTrainingView(model: model)
             }
-            .containerBackground(SpindleColor.ground, for: .navigation)
         }
         .foregroundStyle(SpindleColor.ink)
         .tint(SpindleColor.ink)

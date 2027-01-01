@@ -111,7 +111,8 @@ final class SpindleSurfaces {
     ) async {
         // Nothing can be read while the iPhone is locked, so what is shown already is more accurate.
         guard UIApplication.shared.isProtectedDataAvailable else { return }
-        let days = TodayGlance.upcoming(archive: archive, input: input)
+        let look = UserDefaults.standard.string(forKey: SkyLook.storageKey).flatMap(SkyLook.init) ?? .day
+        let days = TodayGlance.upcoming(archive: archive, input: input, look: look)
         do {
             if try TodayGlanceFile.shared.save(days) {
                 WidgetCenter.shared.reloadAllTimelines()

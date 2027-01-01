@@ -16,9 +16,9 @@ extension SpindlePillar {
 /// Spindle tokens for app screens. The five dyes mean their pillar and nothing else, so actions, selection
 /// and status use ink.
 enum SpindlePalette {
-    static let canvasPrimary = SpindleColor.ground
-    static let surfaceCard = SpindleColor.raised
-    static let surfaceSunken = SpindleColor.sunken
+    static let canvasPrimary = SpindleTone.ground
+    static let surfaceCard = SpindleTone.raised
+    static let surfaceSunken = SpindleTone.sunken
     static let strokeSubtle = SpindleColor.hairline
     static let ink = SpindleColor.ink
     static let inkMuted = SpindleColor.inkMuted
@@ -75,34 +75,8 @@ enum SensorySafePreference {
     static let storageKey = "spindle.design.sensorySafeMode"
 }
 
-/// Indigo is the brand's own ground. Cloth is the same system on undyed white, for bright rooms or anyone
-/// who reads dark text more easily.
-enum SpindleAppearance: String, CaseIterable, Identifiable {
-    case indigo
-    case cloth
-    case system
-
+extension SkyLook {
     static let storageKey = "spindle.design.appearance"
-
-    var id: String {
-        rawValue
-    }
-
-    var title: String {
-        switch self {
-        case .indigo: "Indigo"
-        case .cloth: "Cloth"
-        case .system: "Match iPhone"
-        }
-    }
-
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .indigo: .dark
-        case .cloth: .light
-        case .system: nil
-        }
-    }
 }
 
 extension EnvironmentValues {

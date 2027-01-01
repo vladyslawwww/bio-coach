@@ -47,10 +47,10 @@ extension FitNotesRoutinesSheet {
         .frame(maxWidth: .infinity)
         .frame(minHeight: 44)
         .background(
-            selected ? SpindlePalette.ink : SpindlePalette.surfaceSunken,
+            selected ? SpindleTone.ink : SpindlePalette.surfaceSunken,
             in: Capsule()
         )
-        .foregroundStyle(selected ? SpindlePalette.canvasPrimary : SpindlePalette.ink)
+        .foregroundStyle(selected ? SpindlePalette.canvasPrimary : SpindleTone.ink)
         .buttonStyle(.plain)
     }
 }

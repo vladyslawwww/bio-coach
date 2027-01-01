@@ -1,3 +1,4 @@
+import SpindleDomain
 import SpindlePersistence
 import SpindleSync
 import SwiftUI
@@ -7,7 +8,7 @@ struct MinimalHealthSettingsSheet: View {
     @AppStorage(AppleHealthWriteback.enabledKey) var writesLocalRecords = false
     @Bindable var health: HealthStore
     let measurements: MeasurementCheckInStore
-    @Binding var appearance: SpindleAppearance
+    @Binding var appearance: SkyLook
     @Binding var sensorySafeMode: Bool
     let onOpenSetup: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -19,7 +20,7 @@ struct MinimalHealthSettingsSheet: View {
             SpindleForm {
                 Section("Look") {
                     Picker("Colours", selection: $appearance) {
-                        ForEach(SpindleAppearance.allCases) { Text($0.title).tag($0) }
+                        ForEach(SkyLook.allCases) { Text($0.title).tag($0) }
                     }
                     .accessibilityIdentifier(AccessibilityID.settingsAppearance)
                     Toggle("Calm mode: no motion or haptics", isOn: $sensorySafeMode)

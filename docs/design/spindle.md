@@ -20,7 +20,18 @@ The five dyes mean the five pillars, always in this order. They are never used f
 - Buttons, selection, links and status use `ink`. Secondary text uses `inkMuted`.
 - System red marks destructive actions. System green marks a switch that is on.
 - Status always has a word or a shape as well as colour.
-- Looks: Indigo (default, dark), Cloth (light) and Match iPhone.
+- The first number in a goal's reading has the dye of its pillar. The unit goes with it. Everything else in the line stays quiet.
+- Looks: Follows the day (default), Always dark, Always light and Match iPhone. Increase Contrast always uses the fixed colours.
+
+## Sky and scenes
+
+- `SpindleSky` gives the colours of one minute of the day. Sunrise and sunset come from the time zone, so no location is needed.
+- Use `SpindlePalette.canvasPrimary`, `surfaceCard` and `surfaceSunken` for grounds. They follow the sky by themselves.
+- Dyes can be read on the plain ground. On the scene use `sky.textDye`, which is checked against the whole sky.
+- Every next action has one `SpindleScene`. It is made of the same five threads and one light, so one scene turns into the next. Add a scene by giving the threads a new shape, never by adding objects.
+- The scene stands between the words and the button. Nothing is written on the threads.
+- It stands still with Reduce Motion, the calm setting, Low Power Mode, in widgets and on a dimmed Watch.
+- On the Watch the sky stays dark.
 
 ## Symbol
 
@@ -40,7 +51,7 @@ The five dyes mean the five pillars, always in this order. They are never used f
 - Use everyday words. Write "2 in reserve", not RIR. Write "short session", not MVS.
 - Sentence case. No praise, blame, streaks or countdowns of what was missed.
 - Buttons name what they do: "Log one bottle", "Start training".
-- Thread and spindle are for talking about the brand. They do not appear in labels.
+- Thread and spindle are for talking about the brand. They do not appear in labels, buttons or values. The explanation of a pillar may say what its thread shows.
 
 ## Structure
 
@@ -54,7 +65,7 @@ The five dyes mean the five pillars, always in this order. They are never used f
 
 Widgets, notifications, Live Activities and controls each save a trip into the app.
 
-- Name the step and what is left: "First up: Morning stack", "One bottle left". Never "Open Spindle".
+- The headline comes from `NextStep`, so the iPhone, widgets and Watch say the same. Only a widget without any data says "Open Spindle".
 - A circle finishes a step. An arrow opens the screen where a value is entered. Nothing else looks like either.
 - A button does its job without opening the app, and every other place follows.
 - A Live Activity runs only while something is happening, and can be ended from where it is shown.
@@ -66,7 +77,7 @@ Widgets, notifications, Live Activities and controls each save a trip into the a
 
 | What | Where |
 | --- | --- |
-| Shapes, colours, font, icons | `Apps/SpindleBrand/` |
+| Shapes, colours, sky, scenes, font, icons | `Apps/SpindleBrand/` |
 | Buttons, cards, banners, spacing | `Apps/SpindleIOS/Sources/DesignSystem/` |
 | Widgets, Live Activities, controls | `Apps/SpindleIOS/Widgets/` |
 | Watch app and watch face widgets | `Apps/SpindleWatch/` |

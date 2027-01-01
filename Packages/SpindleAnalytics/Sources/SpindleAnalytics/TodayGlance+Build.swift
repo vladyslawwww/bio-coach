@@ -4,10 +4,10 @@ public import SpindleDomain
 public extension TodayGlance {
     /// Today and tomorrow, so a widget still knows the steps before the app is opened in the morning.
     static func upcoming(
-        archive: DailyRoutineArchive, input: HistoricalAnalytics3DEngine.Input
+        archive: DailyRoutineArchive, input: HistoricalAnalytics3DEngine.Input, look: SkyLook
     ) -> [Self] {
         let calendar = input.calendar
-        let today = Self(archive: archive, input: input)
+        let today = Self(archive: archive, input: input, look: look)
         guard
             let tomorrow = calendar.date(
                 byAdding: .day, value: 1, to: calendar.startOfDay(for: input.referenceDate)
@@ -22,10 +22,10 @@ public extension TodayGlance {
             referenceDate: tomorrow,
             calendar: calendar
         )
-        return [today, Self(archive: archive, input: next)]
+        return [today, Self(archive: archive, input: next, look: look)]
     }
 
-    init(archive: DailyRoutineArchive, input: HistoricalAnalytics3DEngine.Input) {
+    init(archive: DailyRoutineArchive, input: HistoricalAnalytics3DEngine.Input, look: SkyLook = .day) {
         let calendar = input.calendar
         let now = input.referenceDate
         let wellness = input.wellnessSnapshot
@@ -40,14 +40,10 @@ public extension TodayGlance {
             steps: isPaused ? [] : routine.items.filter(\.status.isDueNow).map {
                 Step($0, supplements: wellness.supplements)
             },
-            goals: day.bands.map { Goal(pillar: $0.pillar, progress: $0.progress, reading: $0.reading) },
-            water: Water(
-                loggedMillilitres: wellness.waterLogs
-                    .filter { calendar.isDate($0.loggedAt, inSameDayAs: now) }
-                    .reduce(0) { $0 + $1.effectiveHydrationMillilitres },
-                routine: wellness.waterRoutine
-            ),
-            slotStarts: Self.slotStarts(archive.config, on: now, calendar: calendar)
+            goals: day.bands.map(Goal.init),
+            water: Water(wellness, on: now, calendar: calendar),
+            slotStarts: Self.slotStarts(archive.config, on: now, calendar: calendar),
+            look: look
         )
     }
 
@@ -75,6 +71,22 @@ public extension TodayGlance.Step {
             slot: item.item.slot,
             finishesWithTap: kind.needsNoInput
                 && (slots.isEmpty || supplements.contains { slots.contains($0.timingSlot) })
+        )
+    }
+}
+
+extension TodayGlance.Goal {
+    init(_ band: SpindleBand) {
+        self.init(pillar: band.pillar, progress: band.progress, reading: band.reading)
+    }
+}
+
+extension TodayGlance.Water {
+    init(_ wellness: WellnessRoutineSnapshot, on day: Date, calendar: Calendar) {
+        self.init(
+            loggedMillilitres: wellness.waterLogs.filter { calendar.isDate($0.loggedAt, inSameDayAs: day) }
+                .reduce(0) { $0 + $1.effectiveHydrationMillilitres },
+            routine: wellness.waterRoutine
         )
     }
 }

@@ -88,9 +88,17 @@ public struct TodayGlance: Codable, Equatable, Sendable {
     public let water: Water
     /// In order, the first at the start of the day.
     public let slotStarts: [SlotStart]
+    /// So widgets keep the same colours as the app.
+    public let look: SkyLook
 
     public init(
-        dayID: String, isPaused: Bool, steps: [Step], goals: [Goal], water: Water, slotStarts: [SlotStart]
+        dayID: String,
+        isPaused: Bool,
+        steps: [Step],
+        goals: [Goal],
+        water: Water,
+        slotStarts: [SlotStart],
+        look: SkyLook = .day
     ) {
         self.dayID = dayID
         self.isPaused = isPaused
@@ -98,6 +106,7 @@ public struct TodayGlance: Codable, Equatable, Sendable {
         self.goals = goals
         self.water = water
         self.slotStarts = slotStarts
+        self.look = look
     }
 
     public var goalsMet: Int {
@@ -152,7 +161,8 @@ public struct TodayGlance: Codable, Equatable, Sendable {
             steps: steps,
             goals: goals,
             water: water,
-            slotStarts: slotStarts
+            slotStarts: slotStarts,
+            look: look
         )
     }
 }

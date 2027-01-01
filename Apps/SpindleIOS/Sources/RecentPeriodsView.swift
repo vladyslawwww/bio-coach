@@ -39,7 +39,7 @@ struct RecentPeriodsView: View {
 
     private func segment(_ hit: Bool, stepsBack: Int) -> some View {
         Capsule()
-            .fill(hit ? SpindlePalette.ink : SpindlePalette.surfaceSunken)
+            .fill(hit ? SpindleTone.ink : SpindlePalette.surfaceSunken)
             .frame(height: 22)
             .overlay {
                 if hit {

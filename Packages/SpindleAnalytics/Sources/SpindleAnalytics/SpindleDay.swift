@@ -24,8 +24,7 @@ public struct SpindleDay: Equatable, Sendable {
     static let knownWindowDays = 28
 
     public let bands: [SpindleBand]
-    public let headline: String
-    public let detail: String
+    public let next: NextStep
     public let nextItem: EvaluatedRoutineItem?
 
     /// Every goal in use is met, so anything still open is an offer and not a duty.
@@ -49,8 +48,11 @@ public struct SpindleDay: Equatable, Sendable {
     ) -> Self {
         let bands = bands(input: input, thresholds: thresholds)
         let due = routine.dueItems(for: routine.activeSlot)
-        let copy = copy(bands: bands, due: due, slot: routine.activeSlot, input: input)
-        return Self(bands: bands, headline: copy.0, detail: copy.1, nextItem: due.first)
+        return Self(
+            bands: bands,
+            next: next(bands: bands, due: due.first, slot: routine.activeSlot, input: input),
+            nextItem: due.first
+        )
     }
 
     private static func bands(
@@ -79,30 +81,35 @@ public struct SpindleDay: Equatable, Sendable {
         }
     }
 
-    private static func copy(
+    private static func next(
         bands: [SpindleBand],
-        due: [EvaluatedRoutineItem],
+        due: EvaluatedRoutineItem?,
         slot: RoutineSlot,
         input: HistoricalAnalytics3DEngine.Input
-    ) -> (String, String) {
+    ) -> NextStep {
+        let wellness = input.wellnessSnapshot
+        let next = NextStep(
+            due: due.map { TodayGlance.Step($0, supplements: wellness.supplements) },
+            goals: bands.map(TodayGlance.Goal.init),
+            water: TodayGlance.Water(wellness, on: input.referenceDate, calendar: input.calendar),
+            slot: slot
+        )
         guard bands.contains(where: { $0.progress != nil }) else {
-            return ("Start with one thing.", "Whatever you log shows up here.")
+            return NextStep(
+                action: next.action,
+                headline: "Start with one thing.",
+                detail: "Whatever you log shows up here.",
+                pillar: nil
+            )
         }
-        if isCovered(bands) {
-            let open = due.first.map { "\($0.item.title) is still there if you want it." }
-            return ("Today is covered.", open ?? "Nothing else needs you today.")
-        }
-        if let night = shortNight(input: input) {
-            let trained = bands.first { $0.pillar == .strength }?.isWound ?? false
-            return (trained ? "Short night." : "Short night. Keep it light.", night)
-        }
-        guard let first = due.first else {
-            let wound = bands.count { $0.isWound }
-            let inUse = bands.count { $0.progress != nil }
-            return ("Nothing left \(slot.moment).", "\(wound) of \(inUse) goals met.")
-        }
-        let count = due.count == 1 ? "One thing" : "\(due.count) things"
-        return ("\(count) left \(slot.moment).", "First up: \(first.item.title).")
+        guard !isCovered(bands), let night = shortNight(input: input) else { return next }
+        let trained = bands.first { $0.pillar == .strength }?.isWound ?? false
+        return NextStep(
+            action: next.action,
+            headline: trained ? "Short night." : "Short night. Keep it light.",
+            detail: night,
+            pillar: .sleep
+        )
     }
 
     /// Reports last night only when it is well under the reader's own usual, never against a general norm.

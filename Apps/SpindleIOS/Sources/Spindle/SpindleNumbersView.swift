@@ -1,4 +1,5 @@
 import SpindleAnalytics
+import SpindleDomain
 import SwiftUI
 
 /// Today's readings in one plain list. Each opens what it is made of.
@@ -13,6 +14,8 @@ struct SpindleNumbersView: View {
         let title: String
         let value: String
         let detail: String
+        /// The goal it counts toward, whose colour its number gets.
+        let pillar: PillarKind?
         let action: @MainActor () -> Void
     }
 
@@ -74,7 +77,8 @@ struct SpindleNumbersView: View {
 
     private func value(_ reading: Reading) -> some View {
         let isMissing = reading.value == "No data"
-        return Text(isMissing ? "None yet" : reading.value)
+        let color = reading.pillar.map { SpindlePillar(kind: $0).color } ?? SpindlePalette.ink
+        return Text(isMissing ? "None yet" : reading.value, number: color)
             .font(isMissing ? .body : SpindleType.display(.title2))
             .foregroundStyle(isMissing ? SpindlePalette.inkMuted : SpindlePalette.ink)
     }
@@ -82,8 +86,8 @@ struct SpindleNumbersView: View {
     private var measured: [Reading] {
         let history: @MainActor () -> Void = { navigator.present(.analytics(.recovery)) }
         return [
-            insight("sleep", action: { navigator.open(.strand(.sleep)) }),
-            insight("steps", action: { navigator.open(.strand(.movement)) }),
+            insight("sleep", .sleep, action: { navigator.open(.strand(.sleep)) }),
+            insight("steps", .movement, action: { navigator.open(.strand(.movement)) }),
             insight("hrv", action: history),
             insight("rhr", action: history),
             insight("activeEnergy", action: history),
@@ -96,12 +100,13 @@ struct SpindleNumbersView: View {
         let taken = wellness.takenSupplementIDs().intersection(Set(stack.map(\.id))).count
         let bottles = wellness.bottlesCompleted().formatted(.number.precision(.fractionLength(0 ... 1)))
         return [
-            insight("nutrition", action: { navigator.present(.food) }),
+            insight("nutrition", .food, action: { navigator.present(.food) }),
             Reading(
                 id: "water",
                 title: "Water",
                 value: "\(wellness.effectiveWaterMl().formatted()) mL",
                 detail: "\(bottles) of \(wellness.snapshot.waterRoutine.dailyBottleGoal) bottles",
+                pillar: .food,
                 action: { navigator.present(.water) }
             ),
             insight("caffeine", action: { navigator.present(.caffeine) }),
@@ -110,6 +115,7 @@ struct SpindleNumbersView: View {
                 title: "Supplements",
                 value: stack.isEmpty ? "None" : "\(taken) of \(stack.count)",
                 detail: stack.isEmpty ? "Add what you take" : "Taken today",
+                pillar: nil,
                 action: { navigator.present(.supplements) }
             ),
         ].compactMap(\.self)
@@ -117,6 +123,7 @@ struct SpindleNumbersView: View {
 
     private func insight(
         _ id: String,
+        _ pillar: PillarKind? = nil,
         action: @escaping @MainActor () -> Void
     ) -> Reading? {
         numbers[id].map {
@@ -125,6 +132,7 @@ struct SpindleNumbersView: View {
                 title: $0.title,
                 value: $0.value,
                 detail: [$0.context, $0.change].compactMap(\.self).joined(separator: ", "),
+                pillar: pillar,
                 action: action
             )
         }

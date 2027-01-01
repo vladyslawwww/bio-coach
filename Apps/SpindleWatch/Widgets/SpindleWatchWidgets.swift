@@ -33,16 +33,11 @@ private struct NextStepView: View {
     let entry: GlanceEntry
 
     private var title: String {
-        entry.steps.first?.title ?? entry.headline
+        entry.next.headline
     }
 
-    private var more: String {
-        switch entry.steps.count {
-        case 0: entry.day?.goalText ?? ""
-        case _ where entry.day?.isCovered == true: "Optional. \(entry.headline)"
-        case 1: "The only thing left"
-        default: "and \(entry.steps.count - 1) more"
-        }
+    private var number: Color {
+        entry.next.pillar.flatMap(PillarKind.allCases.firstIndex).map { SpindleColor.dyes[$0] } ?? .primary
     }
 
     var body: some View {
@@ -56,9 +51,7 @@ private struct NextStepView: View {
         default:
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.headline).lineLimit(2).widgetAccentable()
-                if !more.isEmpty {
-                    Text(more).font(.footnote).foregroundStyle(.secondary)
-                }
+                Text(entry.next.detail, number: number).font(.footnote).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)

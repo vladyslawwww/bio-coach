@@ -18,21 +18,20 @@ extension SpindleToolCatalog {
         ),
         tool(
             "get_progress",
-            "Read goals, training days, lifetime awards and streaks at the current target.",
+            "Read the wanted result, pillar goals, their limits, training days and lifetime awards.",
             props: [:]
         ),
         tool(
-            "set_progress_goals",
-            "Set goals the user has chosen. Send null to clear a goal. Omitted values stay as they are.",
+            "set_goals",
+            "Set the goals the user agreed to. Omitted values stay as they are. Food follows the result.",
             props: [
-                "workout_days_per_week": nullableGoal(
-                    type: "integer",
-                    description: "Strength training days, 1 to 7"
-                ),
-                "weight_change_kg_per_week": nullableGoal(
-                    type: "number",
-                    description: "Signed kg change per week"
-                ),
+                "result_measure": prop("string", "weight, waist, or none to remove the result"),
+                "target": prop("number", "Wanted value in kg, or cm for waist. The current value holds it"),
+                "pace_per_week": prop("number", "Kg or cm a week, always positive. Needed with a target"),
+                "daily_steps": prop("integer", "1000 to 50000"),
+                "workouts_per_week": prop("integer", "1 to 7"),
+                "check_ins_per_week": prop("integer", "1 to 7"),
+                "sleep_hours": prop("number", "4 to 12"),
             ]
         ),
     ]
@@ -43,20 +42,8 @@ extension SpindleToolCatalog {
 }
 
 extension SpindleAppToolExecutor {
-    private struct GoalsUndo: Codable {
-        let previous: ProgressGoals
-        let applied: ProgressGoals
-    }
-
     func progressMilestones() -> ProgressMilestones {
-        ProgressMilestones(input: HistoricalAnalytics3DEngine.Input(
-            workouts: trainingStore.state.history,
-            healthSnapshots: health.snapshots,
-            wellnessSnapshot: wellness.snapshot,
-            measurements: measurements.snapshot,
-            referenceDate: Date(),
-            calendar: health.calendar
-        ))
+        ProgressMilestones(input: routineInput(at: Date()))
     }
 
     func executeProgressTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
@@ -64,7 +51,7 @@ extension SpindleAppToolExecutor {
         case "set_competition_result": await saveCompetitionResult(call.arguments)
         case "get_competition_result": await readCompetitionResult(call.arguments)
         case "get_progress": await readProgress()
-        case "set_progress_goals": await writeProgressGoals(call.arguments)
+        case "set_goals": await writeGoals(call)
         default: nil
         }
     }
@@ -72,10 +59,10 @@ extension SpindleAppToolExecutor {
     private func readProgress() async -> BYOKToolExecutionOutcome {
         await goals.refresh()
         let milestones = progressMilestones()
-        var report = progressGoalsJSON(goals.current)
+        var report = goalsJSON()
         report["training_days_this_week"] = .number(Double(milestones.trainingDaysThisWeek))
         report["milestones"] = .array(milestones.tracks.map { track in
-            let streak = track.streak(workoutDaysPerWeek: goals.current.workoutDaysPerWeek)
+            let streak = track.streak(workoutDaysPerWeek: goals.settings.pillars.weeklyWorkoutTarget)
             return .object([
                 "streak": .object([
                     "unit": .string(track.weekly ? "week" : "day"),
@@ -100,44 +87,6 @@ extension SpindleAppToolExecutor {
         )
     }
 
-    private func writeProgressGoals(_ args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
-        let tool = "set_progress_goals"
-        let days = args["workout_days_per_week"]
-        let weight = args["weight_change_kg_per_week"]
-        guard
-            days != nil || weight != nil,
-            days == nil || days == .null || days?.intValue != nil,
-            weight == nil || weight == .null || weight?.doubleValue != nil
-        else {
-            return errorOutcome(tool: tool, message: "Provide at least one valid goal or null to clear it.")
-        }
-        await goals.refresh()
-        let previous = goals.current
-        let next = ProgressGoals(
-            workoutDaysPerWeek: days == nil ? previous.workoutDaysPerWeek : days?.intValue,
-            weightChangeKgPerWeek: weight == nil ? previous.weightChangeKgPerWeek : weight?.doubleValue
-        )
-        guard next.isValid else { return errorOutcome(
-            tool: tool,
-            message: "Goal is outside the supported range."
-        ) }
-        guard await goals.replace(next, ifCurrent: previous) else {
-            return errorOutcome(tool: tool, message: goals.status ?? "Could not save goals.")
-        }
-        return BYOKToolExecutionOutcome(
-            output: .object(progressGoalsJSON(next)),
-            actionRecord: ClewToolActionRecord(
-                toolName: tool,
-                title: "Saved progress goals",
-                detail: "Weight change or workout days updated.",
-                isMutation: true,
-                undoPayload: encodeUndoPayload(prefix: "restore_progress_goals", value: GoalsUndo(
-                    previous: previous, applied: next
-                ))
-            )
-        )
-    }
-
     func undoProgressPayload(kind: String, value: String) async -> Bool? {
         if let routineResult = await undoDailyRoutinePayload(kind: kind, value: value) {
             return routineResult
@@ -145,20 +94,8 @@ extension SpindleAppToolExecutor {
         return switch kind {
         case "undo_routine": await undoRoutineChange(value)
         case "restore_competition": undoCompetitionResult(value)
-        case "restore_progress_goals": await undoProgressGoals(base64: value)
+        case "restore_goals": await undoGoals(value)
         default: nil
         }
-    }
-
-    func undoProgressGoals(base64: String) async -> Bool {
-        guard let snapshot: GoalsUndo = decodeUndoPayload(base64: base64) else { return false }
-        return await goals.replace(snapshot.previous, ifCurrent: snapshot.applied)
-    }
-
-    private func progressGoalsJSON(_ goals: ProgressGoals) -> [String: BYOKJSONValue] {
-        [
-            "workout_days_per_week": goals.workoutDaysPerWeek.map { .number(Double($0)) } ?? .null,
-            "weight_change_kg_per_week": goals.weightChangeKgPerWeek.map { .number($0) } ?? .null,
-        ]
     }
 }

@@ -20,10 +20,12 @@ public actor MeasurementCheckInRepository: MeasurementCheckInStoring {
     }
 
     private let file: URL?
-    private var memory = MeasurementCheckInSnapshot()
+    private var memory: MeasurementCheckInSnapshot
 
-    public init(file: URL?) {
+    /// - Parameter initial: What an archive without a file starts with.
+    public init(file: URL?, initial: MeasurementCheckInSnapshot = MeasurementCheckInSnapshot()) {
         self.file = file
+        memory = initial
     }
 
     public static var local: MeasurementCheckInRepository {

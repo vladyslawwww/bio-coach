@@ -52,6 +52,13 @@ public struct ConditioningSession: Identifiable, Codable, Equatable, Sendable {
         self.notes = notes
     }
 
+    /// Mobility and rehab are worth logging, but they do not raise the heart rate like cardio does.
+    public var isCardio: Bool {
+        let name = activity.lowercased()
+        return !["mobility", "stretch", "flexibility", "rehab", "physio", "foam roll"]
+            .contains { name.contains($0) }
+    }
+
     public var paceSecondsPerKilometer: Double? {
         guard let distanceMeters, distanceMeters > 0 else { return nil }
         let pace = Double(durationSeconds) * 1000 / distanceMeters

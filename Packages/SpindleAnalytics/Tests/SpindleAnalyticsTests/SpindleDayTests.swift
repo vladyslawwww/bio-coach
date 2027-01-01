@@ -72,6 +72,7 @@ struct SpindleDayTests {
             healthSnapshots: snapshots,
             wellnessSnapshot: WellnessRoutineSnapshot(),
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: now,
             calendar: calendar
         )
@@ -125,6 +126,14 @@ struct SpindleDayTests {
         #expect(day.isCovered)
         #expect(day.listTitle(open: 7) == "Today's list, 7 optional")
         #expect(day.listTitle(open: 0) == "Today's list")
+    }
+
+    @Test func yourUsualReachesBackExactlyTwoWeeks() {
+        let tonight = snapshot(0, sleep: 6)
+        let inReach = (-14 ... -10).map { snapshot($0, sleep: 7.5) }
+        #expect(build(input(inReach + [tonight])).headline.contains("Short night"))
+        let tooOld = (-15 ... -11).map { snapshot($0, sleep: 7.5) }
+        #expect(!build(input(tooOld + [tonight])).headline.contains("Short night"))
     }
 
     @Test func aGoalThatWasNeverUsedDoesNotHoldUpTheDay() {

@@ -71,12 +71,11 @@ struct PillarRulesTests {
         workouts: [WorkoutSession] = [],
         water: [WaterIntakeLog] = []
     ) throws -> PillarDayDetail {
-        let input = HistoricalAnalytics3DEngine.Input(
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             workouts: workouts,
-            healthSnapshots: snapshots,
-            wellnessSnapshot: WellnessRoutineSnapshot(waterLogs: water),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: now,
+            days: snapshots,
+            wellness: WellnessRoutineSnapshot(waterLogs: water),
+            now: now,
             calendar: calendar
         )
         return try #require(
@@ -155,7 +154,7 @@ struct PillarRulesTests {
         #expect(try today(.mind, [snapshot(0, mood: low)]).status == .met)
         let night = SleepRecord(durationHours: 8, bedtimeHour24: 23)
         #expect(try today(.mind, [snapshot(0, sleep: night)]).parts.isEmpty)
-        #expect(try today(.mind, [snapshot(-3, mood: low)]).actualSummary == "No check-in")
+        #expect(try today(.mind, [snapshot(-3, mood: low)]).actualSummary == "No check-in, 1 of 5 this week")
     }
 
     @Test("Bedtime is compared with the user's own usual, across midnight", arguments: [
@@ -181,12 +180,9 @@ struct PillarRulesTests {
 
     @Test("Averages leave out days and pillars with nothing to go by")
     func averages() {
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [snapshot(-2, steps: 7000), snapshot(0, steps: 3500)],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: now,
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            days: [snapshot(-2, steps: 7000), snapshot(0, steps: 3500)],
+            now: now,
             calendar: calendar
         )
         let days = PillarCalendarEngine.range(from: day(-6), to: now, input: input)
@@ -220,12 +216,10 @@ struct PillarRulesTests {
         _ snapshots: [DailyHealthSnapshot],
         pauses: [RoutinePause] = []
     ) -> [PillarCalendarDay] {
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: snapshots,
-            wellnessSnapshot: WellnessRoutineSnapshot(routinePauses: pauses),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: now,
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            days: snapshots,
+            wellness: WellnessRoutineSnapshot(routinePauses: pauses),
+            now: now,
             calendar: calendar
         )
         return PillarCalendarEngine.range(from: day(-6), to: now, input: input)

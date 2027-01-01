@@ -19,12 +19,12 @@ struct ProgressRuleBoundaryTests {
         wellness: WellnessRoutineSnapshot = WellnessRoutineSnapshot(),
         checkIns: [MeasurementCheckIn] = []
     ) -> HistoricalAnalytics3DEngine.Input {
-        HistoricalAnalytics3DEngine.Input(
+        HistoricalAnalytics3DEngine.Input.fixture(
             workouts: workouts,
-            healthSnapshots: health,
-            wellnessSnapshot: wellness,
+            days: health,
+            wellness: wellness,
             measurements: MeasurementCheckInSnapshot(checkIns: checkIns),
-            referenceDate: noon,
+            now: noon,
             calendar: calendar
         )
     }

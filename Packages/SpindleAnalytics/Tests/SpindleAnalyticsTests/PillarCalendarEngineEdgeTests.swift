@@ -40,12 +40,10 @@ struct PillarCalendarEngineEdgeTests {
             ),
             mood: MoodCheckIn(moodScore: 4, energyScore: 4, stressScore: 2)
         )
-        let input = HistoricalAnalytics3DEngine.Input(
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             workouts: [WorkoutSession(startedAt: evening, durationMinutes: 45, sets: [set])],
-            healthSnapshots: [extremeSnap],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: morning,
+            days: [extremeSnap],
+            now: morning,
             calendar: cal
         )
         let day = PillarCalendarEngine.range(from: morning, to: morning, input: input)[0]
@@ -80,12 +78,9 @@ struct PillarCalendarEngineEdgeTests {
             durationMinutes: 45,
             sets: [chestSet, chestSet, chestSet, chestSet, backSet, backSet]
         )
-        let input = HistoricalAnalytics3DEngine.Input(
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             workouts: [session],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: now,
+            now: now,
             calendar: cal
         )
         let report = HistoricalAnalytics3DEngine.buildReport(lens: .training, range: .week, input: input)
@@ -100,12 +95,9 @@ struct PillarCalendarEngineEdgeTests {
         let start = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 10, hour: 0)))
         let end = try #require(cal.date(from: DateComponents(year: 2026, month: 5, day: 12, hour: 0)))
         let pause = try RoutinePause(firstDay: start, lastDay: end)
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(routinePauses: [pause]),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: end,
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            wellness: WellnessRoutineSnapshot(routinePauses: [pause]),
+            now: end,
             calendar: cal
         )
         let days = PillarCalendarEngine.range(from: start, to: end, input: input)
@@ -131,6 +123,7 @@ struct PillarCalendarEngineEdgeTests {
             healthSnapshots: [],
             wellnessSnapshot: WellnessRoutineSnapshot(),
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: thursday,
             calendar: cal
         )
@@ -159,12 +152,9 @@ struct PillarCalendarEngineEdgeTests {
                 targetProteinGrams: 200
             )
         )
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [halfProteinSnap],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: dayDate,
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            days: [halfProteinSnap],
+            now: dayDate,
             calendar: cal
         )
         let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
@@ -183,12 +173,9 @@ struct PillarCalendarEngineEdgeTests {
             mindMuscleConnection: 4,
             perceivedTension: 4
         )
-        let input = HistoricalAnalytics3DEngine.Input(
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             workouts: [WorkoutSession(startedAt: day, durationMinutes: 20, sets: [set])],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: day,
+            now: day,
             calendar: cal
         )
         let days = PillarCalendarEngine.range(from: day, to: day, input: input)

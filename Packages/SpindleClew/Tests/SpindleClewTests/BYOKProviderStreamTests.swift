@@ -46,6 +46,23 @@ struct BYOKProviderStreamTests {
         #expect(await executor.executed.isEmpty)
     }
 
+    @Test("Calls run in the order the provider numbered them")
+    func keepsCallOrder() async throws {
+        let calls = (0 ..< 6).map { index in
+            #"{"id":"tool-\#(index)","index":\#(index),"function":{"name":"save","#
+                + #""arguments":"{\"value\":\"\#(index)\"}"}}"#
+        }
+        let round = [
+            #"{"choices":[{"delta":{"tool_calls":[\#(calls.reversed().joined(separator: ","))]}}]}"#,
+            #"{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#,
+            "[DONE]",
+        ]
+        let executor = FixtureTool()
+        _ = try await BYOKHarnessAgent(transport: FixtureStream(rounds: [round, Self.openAI.answer]))
+            .runTurn(input(for: .openAI), executor: executor)
+        #expect(await executor.executed == ["0", "1", "2", "3", "4", "5"])
+    }
+
     private func input(for platform: BYOKPlatform) -> BYOKHarnessTurnInput {
         BYOKHarnessTurnInput(
             config: BYOKHarnessConfig(platform: platform, apiKey: "test"),

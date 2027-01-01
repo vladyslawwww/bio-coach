@@ -45,7 +45,7 @@ Edit calories and macros in **Everything → Settings → Nutrition goals**. Set
 
 Use **Log Alcohol or Medication** in Health Settings for a dated entry. Swipe a recent entry to delete it. Add a brand and ingredients per serving when configuring supplements. Clew can read the labels and intake records.
 
-Run **Reassess Goals & Approach** after a change in work, health, schedule, or goals. The survey saves the updated workout target and measurement cadence and keeps a local history.
+Open **Everything → Goals** to choose a target weight or waist and one goal for each pillar. Calories and protein follow from the result. Clew can change the same goals, within the same limits.
 
 Enable **Routine & measurement reminders** in Today's schedule. You can start a morning or evening Live Activity from the routine card. Home Screen widgets support quick water, supplements, and routine actions.
 

@@ -54,7 +54,7 @@ extension GymMachineKind {
             "Cable Station",
             .pull,
             exercises: [
-                "Cable Tricep Pushdown", "Cable Face Pull", "Cable Lateral Raise", "Seated Cable Fly",
+                "Cable Face Pull", "Cable Tricep Pushdown", "Cable Lateral Raise", "Seated Cable Fly",
                 "Straight-Arm Cable Pulldown", "Single-Arm Cable Lat Row", "Bayesian Cable Curl",
                 "Overhead Cable Tricep Extension", "Cross-Body Cable Rear Delt Fly", "Cable Front Raise",
                 "Cable Wrist Curl", "Kneeling Cable Crunch", "Cable Glute Kickback",

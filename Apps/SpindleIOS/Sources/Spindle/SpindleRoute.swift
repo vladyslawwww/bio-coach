@@ -5,6 +5,7 @@ import SwiftUI
 /// A place reached by going deeper from the day.
 enum SpindleRoute: Hashable {
     case strand(PillarKind)
+    case goals
     case training
     case clew
     case numbers

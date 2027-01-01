@@ -69,7 +69,7 @@ struct ClewChatView: View {
                     Button("Clew settings") { showSettings = true }
                         .accessibilityIdentifier(AccessibilityID.clewSettingsButton)
                     Button("What Clew knows about you") { showSurvey = true }
-                    Button("Setup and reassessment", action: onOpenSetup)
+                    Button("Setup", action: onOpenSetup)
                 }
                 .accessibilityIdentifier(AccessibilityID.clewMoreMenu)
             }

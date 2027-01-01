@@ -64,6 +64,9 @@ struct DailyRoutineModelsTests {
             _ = try PillarGoalThresholds(weeklyWorkoutTarget: 8)
         }
         #expect(throws: DomainValidationError.self) {
+            _ = try PillarGoalThresholds(weeklyCheckInTarget: 0)
+        }
+        #expect(throws: DomainValidationError.self) {
             _ = try PillarGoalThresholds(sleepHoursGoal: 1e30)
         }
         #expect(throws: DomainValidationError.self) {
@@ -75,7 +78,7 @@ struct DailyRoutineModelsTests {
         }
         let invalidPayload = """
         {"dailyStepGoal":8000,"sleepHoursGoal":12.04,"proteinTargetRatio":0.85,\
-        "hydrationTargetRatio":0.85,"weeklyWorkoutTarget":4}
+        "hydrationTargetRatio":0.85,"weeklyWorkoutTarget":4,"weeklyCheckInTarget":5}
         """
         #expect(throws: DomainValidationError.self) {
             _ = try JSONDecoder().decode(PillarGoalThresholds.self, from: Data(invalidPayload.utf8))

@@ -90,6 +90,7 @@ struct ProgressStreakTests {
             },
             wellnessSnapshot: WellnessRoutineSnapshot(routinePauses: pauses ?? []),
             measurements: MeasurementCheckInSnapshot(),
+            cardio: [],
             referenceDate: now,
             calendar: calendar
         ))
@@ -119,12 +120,9 @@ struct ProgressStreakTests {
                 )
             )
         }
-        let report = ProgressMilestones(input: HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: snapshots,
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: now,
+        let report = ProgressMilestones(input: HistoricalAnalytics3DEngine.Input.fixture(
+            days: snapshots,
+            now: now,
             calendar: calendar
         ))
         #expect(report.tracks.first { $0.id == "nutrition" }?.count == 2)

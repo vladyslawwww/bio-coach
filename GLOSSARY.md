@@ -13,6 +13,7 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Daily Snapshot** | `DailyHealthSnapshot` | Canonical merged record for a single local calendar day (`yyyy-MM-dd` id) across HealthKit, Watch, Fitatu, and manual inputs. |
 | **Gym ROI** | `GymMembershipROI` | Financial return on gym membership: `monthlyFee / visitsInPeriod` (`costPerVisit`). |
 | **Pillar** | `PillarKind` | One of five things Spindle helps with: Food, Movement, Strength, Mind, Sleep. |
+| **Result** | `BodyGoal` | The change someone wants in weight or waist, with a target and a weekly pace. `GoalPlan` holds its limits. |
 | **Part** | `PillarPart` | One thing that fills a pillar, such as protein or hours of sleep. Parts of a pillar count the same, and only tracked parts count. |
 | **Streak** | `ProgressMilestones.Streak` | Counts completed periods. One missed period preserves the run without credit. Two consecutive misses end it. Training uses the current weekly target (default one day), body check-ins count weekly, and other tracks count daily. |
 | **Correlation Finding** | `CorrelationFinding` | Deterministic lagged behavioral relationship (e.g., bedtime > 23:00 -> next-day gym skip rate delta) with explicit `sampleSize` and `actionableNudge`. |
@@ -28,3 +29,5 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Glance** | `TodayGlance` | Today or tomorrow in the few facts a widget, notification or watch face needs: steps left, five goals, and water. |
 | **Surface Action** | `SurfaceAction` | What a tap outside the app asks for: finish a step or log a bottle. |
 | **Handoff** | `WatchHandoff` | What the iPhone tells the Watch: the coming days, recent exercises, rest length, and which Watch taps are already counted. |
+| **Food** | `Food` | A product, loose food or cooked dish with facts per 100 g, 100 ml or serving. |
+| **Food Entry** | `FoodEntry` | An amount of food eaten, with the numbers it had when logged. |

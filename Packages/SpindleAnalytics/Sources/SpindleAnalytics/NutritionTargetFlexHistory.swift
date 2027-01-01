@@ -4,7 +4,6 @@ import SpindleDomain
 func nutritionTargetFlexHistoryInputs(
     agreement: NutritionTargetAgreement,
     snapshots: [DailyHealthSnapshot],
-    reviewState: NutritionFlexReviewState,
     today: Date,
     calendar: Calendar
 ) -> NutritionTargetFlexWeekInputs {
@@ -18,14 +17,11 @@ func nutritionTargetFlexHistoryInputs(
         if day >= todayStart {
             inputs.futureIDs.append(id)
         } else if let nutrition = byID[id]?.nutrition {
-            inputs.targets[id] = reviewState.lockedTargets[id] ?? NutritionDailyTarget(
+            inputs.targets[id] = NutritionDailyTarget(
                 caloriesKcal: nutrition.targetCaloriesKcal,
                 proteinGrams: nutrition.targetProteinGrams
             )
-            if
-                (nutrition.isComplete && nutrition.isPartialDay != true) || reviewState.reviewedDayIDs
-                    .contains(id)
-            {
+            if nutrition.isComplete, nutrition.isPartialDay != true {
                 if nutrition.reportedFields.contains(.calories) {
                     inputs.spentCalories += nutrition.caloriesKcal
                 }
@@ -36,11 +32,6 @@ func nutritionTargetFlexHistoryInputs(
         }
     }
     return inputs
-}
-
-struct NutritionFlexReviewState {
-    let reviewedDayIDs: Set<String>
-    let lockedTargets: [String: NutritionDailyTarget]
 }
 
 struct NutritionTargetFlexWeekInputs {

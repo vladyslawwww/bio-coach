@@ -15,6 +15,13 @@ extension SpindleAppToolExecutor {
             "timezone": .string(health.calendar.timeZone.identifier),
             "locale": .string(Locale.current.identifier),
             "overall_score": .number(Double(scores.overall)),
+            "pillar_scores": .object([
+                "physique": .number(Double(scores.physique)),
+                "longevity": .number(Double(scores.longevity)),
+                "strength": .number(Double(scores.strength)),
+                "consistency": .number(Double(scores.consistency)),
+                "readiness": .number(Double(scores.readiness)),
+            ]),
             "workout_sessions_total": .number(Double(trainingStore.state.history.count)),
             "routines": .array(fitNotes.routines.map { .string($0.name) }),
             "today_steps": todaySnap?.measuredSteps.map { .number(Double($0)) } ?? .null,

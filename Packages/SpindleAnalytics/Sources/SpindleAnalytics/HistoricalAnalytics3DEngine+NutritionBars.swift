@@ -70,7 +70,6 @@ extension HistoricalAnalytics3DEngine {
                 rowIndex: 3,
                 columnIndex: colIdx,
                 rowLabel: "Stack",
-                columnLabel: row.dayID,
                 normalizedHeight: adh,
                 intensity: adh,
                 headline: "Supplements · \(row.dayID)",
@@ -85,7 +84,6 @@ extension HistoricalAnalytics3DEngine {
                 rowIndex: 4,
                 columnIndex: colIdx,
                 rowLabel: "Caffeine",
-                columnLabel: row.dayID,
                 normalizedHeight: ratio,
                 intensity: ratio,
                 headline: "Caffeine · \(row.dayID)",
@@ -110,7 +108,6 @@ extension HistoricalAnalytics3DEngine {
                 title: "Avg Hydration",
                 value: hydration.map { "\($0) mL" } ?? "No data",
                 subtitle: "Goal \(Int(goalMl)) mL",
-                pillarTag: "longevity",
                 numericValue: hydration.map(Double.init),
                 unit: "mL"
             ),
@@ -118,7 +115,6 @@ extension HistoricalAnalytics3DEngine {
                 id: "nut-pro",
                 title: "Avg Protein",
                 value: protein.map { String(format: "%.0f g", $0) } ?? "No data",
-                pillarTag: "physique",
                 numericValue: protein,
                 unit: "g"
             ),
@@ -126,7 +122,6 @@ extension HistoricalAnalytics3DEngine {
                 id: "nut-stack",
                 title: "Stack Rate",
                 value: stack.map { "\(Int($0.rounded()))%" } ?? "No data",
-                pillarTag: "consistency",
                 numericValue: stack,
                 unit: "percent"
             ),

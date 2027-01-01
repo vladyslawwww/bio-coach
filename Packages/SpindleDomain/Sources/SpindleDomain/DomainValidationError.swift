@@ -4,6 +4,7 @@ import Foundation
 public enum DomainValidationError: Error, Equatable, Sendable {
     case emptyExerciseName
     case emptyRoutineItemTitle
+    case emptyRoutineItemID
     case negativeLoad(Double)
     case nonPositiveReps(Int)
     case outOfRange(field: String, value: Int, min: Int, max: Int)
@@ -12,17 +13,11 @@ public enum DomainValidationError: Error, Equatable, Sendable {
     case invalidNutritionTargetAgreement
     case nonPositiveAmount(Int)
     case invalidCaffeineServingVolume(Int)
-    case emptyRoutineAnchorID
     case emptySupplementName
     case emptySupplementAmount
     case invalidScheduledMinute(Int)
-    case incompleteSupplementProposal
-    case waterRoutineNotConfigured
     case supplementScheduleNotConfigured
-    case supplementProposalNotFound
-    case staleSupplementProposal
     case invalidRoutinePauseRange
     case invalidMeasurementSchedule
     case invalidBodyMeasurement
-    case invalidMeasurementSelection
 }

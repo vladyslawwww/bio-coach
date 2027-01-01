@@ -23,16 +23,6 @@ public enum SetTechnique: String, Codable, Equatable, Sendable, CaseIterable, Id
         case .restPause: "Rest-Pause"
         }
     }
-
-    /// Relative hypertrophic effective-set multiplier for weekly volume accounting.
-    public var effectiveSetMultiplier: Double {
-        switch self {
-        case .straight: 1.0
-        case .lengthenedPartial: 1.05
-        case .myoRep, .dropSet, .restPause: 1.25
-        case .myoRepMatch: 1.3
-        }
-    }
 }
 
 /// Equipment category driving load increment size and gym substitution filtering.

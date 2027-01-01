@@ -32,31 +32,13 @@ extension HealthStore {
     }
 
     func reload() async {
-        await loadWorkoutDeletionTombstones()
         await loadPersistedManualRecords()
         await loadPersistedImportedRecords()
         if authStatus.canQueryHealthData, sourceConnections.shouldFetchAppleHealth {
             await fetchImportedSnapshots()
         }
-        await loadWorkoutDeletionTombstones()
         rebuildSnapshots()
-        if !isEditingCheckIn {
-            syncDraftFromPersistedManual()
-        }
-    }
-
-    private func loadWorkoutDeletionTombstones() async {
-        guard let workoutDeletionTombstones else {
-            hasLoadedWorkoutDeletionTombstones = true
-            return
-        }
-        do {
-            deletedWorkoutIDs = try await Set(workoutDeletionTombstones.fetchAll().map(\.id))
-            hasLoadedWorkoutDeletionTombstones = true
-        } catch {
-            hasLoadedWorkoutDeletionTombstones = false
-            bannerMessage = "Could not check which workouts you deleted."
-        }
+        syncDraftFromPersistedManual()
     }
 
     func retrySync() async {

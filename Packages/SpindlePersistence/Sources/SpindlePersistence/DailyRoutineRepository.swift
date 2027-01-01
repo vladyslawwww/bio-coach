@@ -26,10 +26,6 @@ public protocol DailyRoutineRepositoryProtocol: Sendable {
         to next: RoutineOverrideState,
         ifCurrent expected: RoutineOverrideState
     ) async throws -> Bool
-    @discardableResult
-    func deleteDayOverride(dayID: String) async throws -> DailyRoutineArchive
-    @discardableResult
-    func restoreArchive(_ archive: DailyRoutineArchive) async throws -> DailyRoutineArchive
 }
 
 /// Actor-backed local archive for `DailyRoutineArchive`. Pass `file: nil` for in-memory tests.
@@ -117,26 +113,6 @@ public actor DailyRoutineRepository: DailyRoutineRepositoryProtocol {
             overrides[dayID] = nextOverride.isEmpty ? nil : nextOverride
             try persistUnlocked(DailyRoutineArchive(config: current.config, dayOverrides: overrides))
             return true
-        }
-    }
-
-    @discardableResult
-    public func deleteDayOverride(dayID: String) throws -> DailyRoutineArchive {
-        try withFileLock {
-            let current = try readUnlocked()
-            var overrides = current.dayOverrides
-            overrides.removeValue(forKey: dayID)
-            let updated = DailyRoutineArchive(config: current.config, dayOverrides: overrides)
-            try persistUnlocked(updated)
-            return updated
-        }
-    }
-
-    @discardableResult
-    public func restoreArchive(_ archive: DailyRoutineArchive) throws -> DailyRoutineArchive {
-        try withFileLock {
-            try persistUnlocked(archive)
-            return archive
         }
     }
 

@@ -5,7 +5,7 @@ import SpindleDomain
 extension SpindleAppToolExecutor {
     func saveGymExercise(
         _ args: [String: BYOKJSONValue],
-        in prefs: inout TrainingVenuePreferences
+        in prefs: inout GymSettings
     ) -> String? {
         guard
             let name = gymText(args["name"]), let primary = gymText(args["primary_muscle"]),
@@ -15,7 +15,7 @@ extension SpindleAppToolExecutor {
             let secondary = gymList(args["secondary_muscles"])
         else { return nil }
         let id = args["id"]?.stringValue ?? TrainingExerciseIdentity.id(for: name)
-        let old = prefs.exerciseLibrary?.first { $0.id == id }
+        let old = prefs.exerciseLibrary.first { $0.id == id }
         let increment = args["load_increment_kg"]?.doubleValue
             ?? old?.loadIncrementKg ?? (category == .bodyweight ? 0 : 2.5)
         guard !id.isEmpty, id.count <= 120, increment.isFinite, increment >= 0 else { return nil }
@@ -33,7 +33,7 @@ extension SpindleAppToolExecutor {
             verifiedDemoURL: old?.name == name ? old?.verifiedDemoURL : nil,
             category: category
         )
-        var library = TrainingExerciseLibrary(exercises: prefs.exerciseLibrary ?? [])
+        var library = TrainingExerciseLibrary(exercises: prefs.exerciseLibrary)
         library.save(exercise)
         guard library.exercises.contains(exercise) else { return nil }
         prefs.exerciseLibrary = library.exercises
@@ -41,7 +41,7 @@ extension SpindleAppToolExecutor {
     }
 
     func gymSubstitutions(
-        _ call: BYOKToolCall, preferences: TrainingVenuePreferences
+        _ call: BYOKToolCall, preferences: GymSettings
     ) -> BYOKToolExecutionOutcome {
         let args = call.arguments
         let gymID = args["gym_id"]?.stringValue ?? preferences.defaultVenueID
@@ -53,7 +53,7 @@ extension SpindleAppToolExecutor {
             movement: movement,
             exercise: args["exercise"]?.stringValue ?? "",
             excludingMachineID: args["unavailable_machine_id"]?.stringValue,
-            library: preferences.exerciseLibrary ?? []
+            library: preferences.exerciseLibrary
         )
         return gymResult(call, value: results, title: "Found equipment-matched substitutes")
     }

@@ -72,9 +72,9 @@ struct WatchCaptureTests {
     func formState() {
         var form = WatchSetFormState(loadKg: 61)
         #expect(form.loadKg == 60)
-        form.adjustLoad(steps: 3)
+        form.setLoad(68)
         #expect(form.loadKg == 67.5)
-        form.adjustLoad(steps: -100)
+        form.setLoad(-190)
         #expect(form.loadKg == 0)
         form.setReps(999)
         form.setRIR(-4)

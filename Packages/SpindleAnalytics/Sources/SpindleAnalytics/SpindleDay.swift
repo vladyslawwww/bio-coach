@@ -27,10 +27,6 @@ public struct SpindleDay: Equatable, Sendable {
     public let detail: String
     public let nextItem: EvaluatedRoutineItem?
 
-    public var knownBands: [SpindleBand] {
-        bands.filter { $0.progress != nil }
-    }
-
     public static func build(
         input: HistoricalAnalytics3DEngine.Input,
         routine: DailyRoutineEvaluation,

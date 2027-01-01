@@ -48,6 +48,6 @@ struct FitNotesGymCostSection: View {
 
     private func save() {
         guard (fee ?? 0) != cost.monthlyFee else { return }
-        Task { couldNotSave = await !store.coordinator.updateMonthlyFee(fee ?? 0) }
+        Task { couldNotSave = await !store.saveGymFee(fee ?? 0) }
     }
 }

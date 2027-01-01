@@ -35,10 +35,6 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         fixtureCalendar.startOfDay(for: fixtureDate)
     }
 
-    static var fixtureDayId: String {
-        DailyHealthSnapshot.dayIdentifier(for: fixtureDayStart, calendar: fixtureCalendar)
-    }
-
     static func current(arguments: [String] = ProcessInfo.processInfo.arguments) -> Self? {
         #if DEBUG
             guard

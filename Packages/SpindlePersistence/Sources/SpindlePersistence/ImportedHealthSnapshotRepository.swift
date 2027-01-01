@@ -31,14 +31,6 @@ public actor ImportedHealthSnapshotRepository {
         try JSONFileStorage.write(History(current: updated), to: file)
     }
 
-    public func removeAll(for source: DataSourceKind) throws {
-        let history = try JSONFileStorage.read(History.self, from: file, default: History())
-        guard history.current[source] != nil else { return }
-        var updated = history.current
-        updated.removeValue(forKey: source)
-        try JSONFileStorage.write(History(current: updated), to: file)
-    }
-
     private func sorted(_ records: [String: DailyHealthSnapshot]) -> [DailyHealthSnapshot] {
         records.values.sorted { $0.id < $1.id }
     }

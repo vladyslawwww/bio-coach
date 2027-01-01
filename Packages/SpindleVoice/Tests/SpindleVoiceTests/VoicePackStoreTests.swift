@@ -211,7 +211,7 @@ struct VoiceModelTests {
     @Test("Resampling keeps the clip duration")
     func resampling() throws {
         let clip = try VoiceResampler.clip(from: [Float](repeating: 0.1, count: 48000), rate: 48000)
-        #expect(abs(clip.duration - 1) < 0.02)
+        #expect(abs(Double(clip.samples.count) / 16000 - 1) < 0.02)
         #expect(throws: VoiceInputError.noSpeech) { try VoiceResampler.clip(from: [], rate: 48000) }
     }
 

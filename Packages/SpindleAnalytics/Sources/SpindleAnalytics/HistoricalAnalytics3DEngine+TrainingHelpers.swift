@@ -74,7 +74,6 @@ extension HistoricalAnalytics3DEngine {
                 title: "Working Sets",
                 value: "\(working.count)",
                 subtitle: sessions.count == 1 ? "1 session" : "\(sessions.count) sessions",
-                pillarTag: "strength",
                 numericValue: Double(working.count),
                 unit: "sets"
             ),
@@ -83,7 +82,6 @@ extension HistoricalAnalytics3DEngine {
                 title: "Tonnage",
                 value: formatTonnes(tonnage),
                 subtitle: "Avg RIR \(avgRIR)",
-                pillarTag: "physique",
                 numericValue: tonnage,
                 unit: "kg"
             ),
@@ -92,7 +90,6 @@ extension HistoricalAnalytics3DEngine {
                 title: "Peak e1RM",
                 value: topE1RM.map { String(format: "%.0f kg", $0.1) } ?? "No data",
                 subtitle: topE1RM?.0,
-                pillarTag: "consistency",
                 numericValue: topE1RM?.1,
                 unit: "kg"
             ),

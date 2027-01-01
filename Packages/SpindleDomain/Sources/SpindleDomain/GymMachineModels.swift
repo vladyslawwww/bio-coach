@@ -61,33 +61,6 @@ public struct GymMachineProfile: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-/// Per-venue history of a repeated equipment swap and its reversible learned default.
-public struct GymMachineSwapPreference: Codable, Equatable, Identifiable, Sendable {
-    public var id: String {
-        "\(exerciseID):\(originalMachineID)"
-    }
-
-    public let exerciseID: String
-    public let originalMachineID: String
-    public var replacementMachineID: String
-    public var selectionCount: Int
-    public var isDefault: Bool
-
-    public init(
-        exerciseID: String,
-        originalMachineID: String,
-        replacementMachineID: String,
-        selectionCount: Int = 0,
-        isDefault: Bool = false
-    ) {
-        self.exerciseID = exerciseID
-        self.originalMachineID = originalMachineID
-        self.replacementMachineID = replacementMachineID
-        self.selectionCount = max(0, selectionCount)
-        self.isDefault = isDefault
-    }
-}
-
 /// One alternative ranked by movement fit, with stable machine identity.
 public struct RankedGymMachineAlternative: Codable, Equatable, Identifiable, Sendable {
     public let machine: GymMachineProfile

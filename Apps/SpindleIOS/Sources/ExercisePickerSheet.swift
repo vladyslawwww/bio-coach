@@ -4,26 +4,12 @@ import SwiftUI
 /// Searchable SFR-ranked exercise catalog and joint-safe substitution picker.
 struct ExercisePickerSheet: View {
     let currentExerciseName: String
-    let jointPainFlagged: Bool
     let onSelect: (ExerciseDefinition) -> Void
     let onCancel: () -> Void
 
     @State private var query = ""
     @State private var selectedMuscle: MuscleGroup?
-    @State private var lowJointStressOnly: Bool
-
-    init(
-        currentExerciseName: String,
-        jointPainFlagged: Bool = false,
-        onSelect: @escaping (ExerciseDefinition) -> Void,
-        onCancel: @escaping () -> Void
-    ) {
-        self.currentExerciseName = currentExerciseName
-        self.jointPainFlagged = jointPainFlagged
-        self.onSelect = onSelect
-        self.onCancel = onCancel
-        _lowJointStressOnly = State(initialValue: jointPainFlagged)
-    }
+    @State private var lowJointStressOnly = false
 
     private var swaps: [ExerciseDefinition] {
         ExerciseCatalog.substitutions(
@@ -45,16 +31,13 @@ struct ExercisePickerSheet: View {
                 if !swaps.isEmpty, query.isEmpty, selectedMuscle == nil {
                     Section("Easier to recover from") {
                         ForEach(swaps.prefix(5)) { item in
-                            exerciseRow(item, isPrimaryButton: item.id == swaps.first?.id)
+                            exerciseRow(item)
                         }
                     }
                 }
                 Section("Exercise library (\(filteredCatalog.count))") {
                     ForEach(filteredCatalog) { item in
-                        exerciseRow(
-                            item,
-                            isPrimaryButton: swaps.isEmpty && item.id == filteredCatalog.first?.id
-                        )
+                        exerciseRow(item)
                     }
                 }
             }
@@ -80,9 +63,8 @@ struct ExercisePickerSheet: View {
         }
     }
 
-    @ViewBuilder
-    private func exerciseRow(_ item: ExerciseDefinition, isPrimaryButton: Bool) -> some View {
-        let button = Button {
+    private func exerciseRow(_ item: ExerciseDefinition) -> some View {
+        Button {
             onSelect(item)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
@@ -104,7 +86,6 @@ struct ExercisePickerSheet: View {
             }
         }
         .buttonStyle(.plain)
-        button
     }
 
     private func exerciseSubtitle(_ item: ExerciseDefinition) -> String {

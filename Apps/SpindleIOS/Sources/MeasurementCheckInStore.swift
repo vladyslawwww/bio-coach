@@ -22,15 +22,12 @@ final class MeasurementCheckInStore {
     var status: String?
     let repository: any MeasurementCheckInStoring
     let photoStore: LocalProgressPhotoStore
-    let healthSource: (any HealthDataSourceProtocol)?
 
     init(
         repository: any MeasurementCheckInStoring = MeasurementCheckInRepository.local,
-        photoStore: LocalProgressPhotoStore = .local,
-        healthSource: (any HealthDataSourceProtocol)? = nil
+        photoStore: LocalProgressPhotoStore = .local
     ) {
         self.repository = repository
         self.photoStore = photoStore
-        self.healthSource = healthSource
     }
 }

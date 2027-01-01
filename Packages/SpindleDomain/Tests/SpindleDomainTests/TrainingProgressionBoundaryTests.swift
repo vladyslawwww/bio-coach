@@ -39,6 +39,7 @@ struct TrainingProgressionBoundaryTests {
 
         let severeSorenessOnly = TrainingProgressionEngine.recommend(
             history: history,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 5, energy: 4)
         )
         #expect(severeSorenessOnly.action == .deload)
@@ -47,6 +48,7 @@ struct TrainingProgressionBoundaryTests {
 
         let severeEnergyOnly = TrainingProgressionEngine.recommend(
             history: history,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 2, energy: 1)
         )
         #expect(severeEnergyOnly.action == .deload)
@@ -55,6 +57,7 @@ struct TrainingProgressionBoundaryTests {
 
         let mildSorenessOnly = TrainingProgressionEngine.recommend(
             history: history,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 4, energy: 4)
         )
         #expect(mildSorenessOnly.action == .reduceVolume)
@@ -63,6 +66,7 @@ struct TrainingProgressionBoundaryTests {
 
         let mildEnergyOnly = TrainingProgressionEngine.recommend(
             history: history,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 2, energy: 2)
         )
         #expect(mildEnergyOnly.action == .reduceVolume)
@@ -71,6 +75,7 @@ struct TrainingProgressionBoundaryTests {
 
         let normalBoundary = TrainingProgressionEngine.recommend(
             history: history,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 3, energy: 3)
         )
         #expect(normalBoundary.action == .addReps)
@@ -84,18 +89,22 @@ struct TrainingProgressionBoundaryTests {
         let oneSetHistory = try [session(day: 1_760_000_000, loadKg: 100, reps: 10, rir: 2, setCount: 1)]
         let mildSoreness = TrainingProgressionEngine.recommend(
             history: oneSetHistory,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 4, energy: 4)
         )
         let mildEnergy = TrainingProgressionEngine.recommend(
             history: oneSetHistory,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 2, energy: 2)
         )
         let severeSoreness = TrainingProgressionEngine.recommend(
             history: oneSetHistory,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 5, energy: 4)
         )
         let severeEnergy = TrainingProgressionEngine.recommend(
             history: oneSetHistory,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 2, energy: 1)
         )
 
@@ -114,10 +123,12 @@ struct TrainingProgressionBoundaryTests {
         let twoSetHistory = try [session(day: 1_760_000_000, loadKg: 100, reps: 10, rir: 2, setCount: 2)]
         let mildTwoSets = TrainingProgressionEngine.recommend(
             history: twoSetHistory,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 4, energy: 4)
         )
         let severeTwoSets = TrainingProgressionEngine.recommend(
             history: twoSetHistory,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 2, energy: 1)
         )
         #expect(mildTwoSets.target.sets == 1)
@@ -126,6 +137,7 @@ struct TrainingProgressionBoundaryTests {
         let fourSetHistory = try [session(day: 1_760_000_000, loadKg: 100, reps: 10, rir: 2, setCount: 4)]
         let mildFourSets = TrainingProgressionEngine.recommend(
             history: fourSetHistory,
+            exerciseName: "Back Squat",
             feedback: TrainingRecoveryFeedback(soreness: 4, energy: 4)
         )
         #expect(mildFourSets.target.sets == 2)
@@ -172,39 +184,6 @@ struct TrainingProgressionBoundaryTests {
         #expect(squatRecovery.explanation.contains("drop to 2 set(s)"))
     }
 
-    @Test("AC-3: MVS caps volume at two sets on every path")
-    func minimumViableCapsVolume() throws {
-        let history = try [session(day: 1_760_000_000, loadKg: 100, reps: 12, rir: 1)]
-        let progressed = TrainingProgressionEngine.recommend(history: history, isMinimumViableSession: true)
-        let calibrated = TrainingProgressionEngine.recommend(history: [], isMinimumViableSession: true)
-        let deloaded = TrainingProgressionEngine.recommend(
-            history: history,
-            feedback: TrainingRecoveryFeedback(soreness: 5, energy: 4),
-            isMinimumViableSession: true
-        )
-
-        #expect(progressed.target.sets == 2)
-        #expect(calibrated.target.sets == 2)
-        #expect(deloaded.target.sets == 1)
-    }
-
-    @Test("AC-3: user override keeps deterministic reasoning visible without duplicating notes")
-    func overrideKeepsReasoning() throws {
-        let history = try [session(day: 1_760_000_000, loadKg: 100, reps: 12, rir: 1)]
-        let recommendation = TrainingProgressionEngine.recommend(history: history)
-        let first = recommendation.overridden(loadKg: 95, reps: 10, sets: 4)
-        let second = first.overridden(loadKg: 90, reps: 12, sets: 5)
-
-        #expect(first.isOverridden)
-        #expect(first.target.loadKg == 95)
-        #expect(first.target.reps == 10)
-        #expect(first.target.sets == 4)
-        #expect(first.explanation.contains("override"))
-        #expect(first.action == recommendation.action)
-        #expect(second.explanation == first.explanation)
-        #expect(second.target.sets == 5)
-    }
-
     @Test("AC-3: recommendations match decision thresholds for every RIR and recovery pair")
     func recommendationInvariants() throws {
         for rir in 0 ... 10 {
@@ -214,6 +193,7 @@ struct TrainingProgressionBoundaryTests {
                     let feedback = TrainingRecoveryFeedback(soreness: soreness, energy: energy)
                     let recommendation = TrainingProgressionEngine.recommend(
                         history: history,
+                        exerciseName: "Back Squat",
                         feedback: feedback
                     )
 
@@ -246,7 +226,10 @@ struct TrainingProgressionBoundaryTests {
     func sortsHistoryChronologicallyAndBreaksTies() throws {
         let earlier = try session(day: 1_760_000_000, loadKg: 80, reps: 8, rir: 2)
         let later = try session(day: 1_760_100_000, loadKg: 100, reps: 12, rir: 1)
-        let recommendation = TrainingProgressionEngine.recommend(history: [later, earlier])
+        let recommendation = TrainingProgressionEngine.recommend(
+            history: [later, earlier],
+            exerciseName: "Back Squat"
+        )
 
         #expect(recommendation.action == .progressLoad)
         #expect(recommendation.target.loadKg == 102.5)
@@ -258,8 +241,14 @@ struct TrainingProgressionBoundaryTests {
         let firstTie = try session(id: lowID, day: 1_760_200_000, loadKg: 60, reps: 8, rir: 2)
         let secondTie = try session(id: highID, day: 1_760_200_000, loadKg: 100, reps: 12, rir: 1)
 
-        let forward = TrainingProgressionEngine.recommend(history: [firstTie, secondTie])
-        let reversed = TrainingProgressionEngine.recommend(history: [secondTie, firstTie])
+        let forward = TrainingProgressionEngine.recommend(
+            history: [firstTie, secondTie],
+            exerciseName: "Back Squat"
+        )
+        let reversed = TrainingProgressionEngine.recommend(
+            history: [secondTie, firstTie],
+            exerciseName: "Back Squat"
+        )
 
         #expect(forward.target.loadKg == 102.5)
         #expect(reversed.target.loadKg == 102.5)

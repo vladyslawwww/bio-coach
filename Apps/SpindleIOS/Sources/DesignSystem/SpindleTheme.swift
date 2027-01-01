@@ -11,16 +11,6 @@ extension SpindlePillar {
         case .readiness: self = .readiness
         }
     }
-
-    var kind: PillarKind {
-        switch self {
-        case .physique: .physique
-        case .longevity: .longevity
-        case .strength: .strength
-        case .consistency: .consistency
-        case .readiness: .readiness
-        }
-    }
 }
 
 /// Spindle tokens for app screens. The five dyes mean their pillar and nothing else, so actions, selection
@@ -67,7 +57,6 @@ enum SpindleSpacing {
     static let sm: CGFloat = 10
     static let md: CGFloat = 16
     static let lg: CGFloat = 24
-    static let xl: CGFloat = 36
 }
 
 enum SpindleRadius {

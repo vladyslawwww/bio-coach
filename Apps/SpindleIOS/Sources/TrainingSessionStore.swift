@@ -1,7 +1,5 @@
-import Foundation
 import SpindleDomain
 import SpindlePersistence
-import SpindleSync
 import SwiftUI
 
 /// Thin SwiftUI ObservableObject adapter over `TrainingSessionCoordinator`.
@@ -10,51 +8,14 @@ final class TrainingSessionStore: ObservableObject {
     static let localRepository = FileWorkoutSessionRepository(
         file: URL.applicationSupportDirectory.appending(path: "Spindle/workouts.json")
     )
-    static let localPlanRepository = FileTrainingPlanRepository(
-        file: URL.applicationSupportDirectory.appending(path: "Spindle/training-plan.json")
-    )
-    static let localDraftRepository = FileTrainingDraftRepository(
-        file: URL.applicationSupportDirectory.appending(path: "Spindle/active-training-draft.json")
-    )
-    static let localDeletionTombstones = FileWorkoutDeletionTombstoneRepository(
-        file: URL.applicationSupportDirectory.appending(path: "Spindle/deleted-workouts.json")
-    )
 
     let coordinator: TrainingSessionCoordinator
-    private let deletionCoordinator: WorkoutHistoryDeletionCoordinator
-    private let healthWorkoutDeleter: any HealthWorkoutDeletionSourceProtocol
-    @Published private(set) var pendingWorkoutDeletionIDs: Set<UUID> = []
-    /// FAC-47: labeled fallback when configured official public sources cannot be reached; saved evidence
-    /// unchanged.
-    @Published var venuePublicEvidenceNotice: String?
 
-    init(
-        scenario: AppLaunchScenario = .empty,
-        repository: (any WorkoutSessionRepositoryProtocol)? = nil,
-        planRepository: (any TrainingPlanRepositoryProtocol)? = nil,
-        draftRepository: (any TrainingDraftRepositoryProtocol)? = nil,
-        deletionTombstones: (any WorkoutDeletionTombstoneStoreProtocol)? = nil,
-        healthWorkoutDeleter: (any HealthWorkoutDeletionSourceProtocol)? = nil
-    ) {
-        let resolvedRepo = Self.resolveWorkoutRepository(scenario: scenario, override: repository)
-        let resolvedPlanRepo = Self.resolvePlanRepository(scenario: scenario, override: planRepository)
-        let resolvedDraftRepo = Self.resolveDraftRepository(scenario: scenario, override: draftRepository)
-        let resolvedTombstones = Self.resolveTombstoneStore(scenario: scenario, override: deletionTombstones)
-        let resolvedHealthDeleter = Self.resolveHealthWorkoutDeleter(
-            scenario: scenario,
-            override: healthWorkoutDeleter
-        )
+    init(scenario: AppLaunchScenario?) {
         coordinator = TrainingSessionCoordinator(
-            mode: Self.initialMode(for: scenario),
-            repository: resolvedRepo,
-            planRepository: resolvedPlanRepo,
-            draftRepository: resolvedDraftRepo,
-            now: Self.currentTime(for: scenario)
-        )
-        self.healthWorkoutDeleter = resolvedHealthDeleter
-        deletionCoordinator = WorkoutHistoryDeletionCoordinator(
-            sessions: resolvedRepo,
-            tombstones: resolvedTombstones
+            mode: Self.mode(for: scenario),
+            repository: Self.repository(for: scenario),
+            gymRepository: scenario == nil ? .local : GymSettingsRepository(file: nil)
         )
         coordinator.onStateWillChange = { [weak self] in
             self?.objectWillChange.send()
@@ -62,8 +23,7 @@ final class TrainingSessionStore: ObservableObject {
     }
 
     var state: TrainingSessionState {
-        get { coordinator.state }
-        set { coordinator.state = newValue }
+        coordinator.state
     }
 
     var currencyCode: String {
@@ -76,81 +36,31 @@ final class TrainingSessionStore: ObservableObject {
 
     func loadHistory() async {
         await coordinator.loadHistory()
-        await retryPendingWorkoutDeletions()
     }
 
-    func deleteHistoricalWorkout(id: UUID) async {
-        guard !state.isSaving, state.history.contains(where: { $0.id == id }) else { return }
-        state.isSaving = true
-        defer { state.isSaving = false }
-        let deleter = healthWorkoutDeleter
-        do {
-            let progress = try await deletionCoordinator.delete(id: id) { workoutID in
-                try await deleter.deleteSpindleWorkout(id: workoutID)
-            }
-            if !progress.localDeletionPending {
-                state.history.removeAll { $0.id == id }
-            }
-            if progress.isPending {
-                pendingWorkoutDeletionIDs.insert(id)
-                state.refreshNotice = "Workout deletion is pending. Spindle will retry the remaining copy."
-            } else {
-                pendingWorkoutDeletionIDs.remove(id)
-                state.refreshNotice = "Workout deleted from Spindle. "
-                    + "Any Spindle-created Apple Health copy was removed."
-            }
-        } catch {
-            state.refreshNotice = "Workout deletion could not be recorded. Your history is unchanged."
+    func saveGymFee(_ monthlyFee: Double) async -> Bool {
+        var gyms = state.gyms
+        gyms.setMonthlyFee(monthlyFee)
+        return await coordinator.updateGyms(gyms)
+    }
+
+    private static func mode(for scenario: AppLaunchScenario?) -> TrainingScreenMode {
+        switch scenario {
+        case .offline: .offline
+        case .error: .error
+        default: .live
         }
     }
 
-    func retryPendingWorkoutDeletions() async {
-        let deleter = healthWorkoutDeleter
-        do {
-            let progress = try await deletionCoordinator.retryPending { workoutID in
-                try await deleter.deleteSpindleWorkout(id: workoutID)
-            }
-            for item in progress where !item.localDeletionPending {
-                state.history.removeAll { $0.id == item.id }
-            }
-            pendingWorkoutDeletionIDs = Set(progress.filter(\.isPending).map(\.id))
-            if !pendingWorkoutDeletionIDs.isEmpty {
-                state.refreshNotice = "Workout deletion is pending. Spindle will retry the remaining copy."
-            } else if !progress.isEmpty {
-                state.refreshNotice = "Pending workout deletions are complete."
-            }
-        } catch {
-            state.refreshNotice = "Pending workout deletions could not be checked."
+    private static func repository(
+        for scenario: AppLaunchScenario?
+    ) -> any WorkoutSessionRepositoryProtocol {
+        switch scenario {
+        case nil: localRepository
+        case .populated: InMemoryWorkoutSessionRepository(initial: AppLaunchScenario.fixtureWorkouts)
+        case .todayPopulated:
+            InMemoryWorkoutSessionRepository(initial: AppLaunchScenario.todayFixtureWorkouts)
+        default: InMemoryWorkoutSessionRepository()
         }
-    }
-
-    func retry() async {
-        await coordinator.retry()
-    }
-}
-
-extension TrainingSessionStore {
-    func startPlannedWorkout(
-        day: MesocycleDay,
-        context: PlannedMesocycleSession,
-        isMinimumViableSession: Bool,
-        weeklyCompletedSets: [MuscleGroup: Double] = [:],
-        remainingDays: [MesocycleDay] = []
-    ) {
-        coordinator.startPlannedWorkout(
-            day: day,
-            context: context,
-            isMinimumViableSession: isMinimumViableSession,
-            weeklyCompletedSets: weeklyCompletedSets,
-            remainingDays: remainingDays
-        )
-    }
-
-    func selectCatalogExercise(_ definition: ExerciseDefinition) {
-        coordinator.selectCatalogExercise(definition)
-    }
-
-    func applyPlannedSlot(_ slot: PlannedExerciseSlot) {
-        coordinator.applyPlannedSlot(slot)
     }
 }

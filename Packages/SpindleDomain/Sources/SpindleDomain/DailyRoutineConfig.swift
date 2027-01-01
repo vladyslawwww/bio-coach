@@ -80,7 +80,7 @@ public struct DailyRoutineConfig: Codable, Equatable, Sendable {
             )
         }
         guard Set(items.map(\.id)).count == items.count else {
-            throw DomainValidationError.emptyRoutineAnchorID
+            throw DomainValidationError.emptyRoutineItemID
         }
         self.morningStartHour = morningStartHour
         self.daytimeStartHour = daytimeStartHour
@@ -111,10 +111,6 @@ public struct DailyRoutineConfig: Codable, Equatable, Sendable {
             return .daytime
         }
         return .morning
-    }
-
-    public func items(for slot: RoutineSlot, includeDisabled: Bool = false) -> [RoutineItem] {
-        items.filter { $0.slot == slot && (includeDisabled || $0.isEnabled) }
     }
 
     public func item(kind: RoutineItemKind) -> RoutineItem? {

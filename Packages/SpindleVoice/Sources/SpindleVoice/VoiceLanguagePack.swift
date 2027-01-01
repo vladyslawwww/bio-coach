@@ -5,8 +5,6 @@ public struct VoiceModelFile: Sendable, Equatable {
     /// Pinned so a changed upstream file can never replace the audited one.
     public static let revision = "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239"
 
-    static let repository = "https://huggingface.co/TelegramMessenger/TinyASR"
-
     public let name: String
     public let compressedBytes: Int
     /// Base64 digest of the compressed file.

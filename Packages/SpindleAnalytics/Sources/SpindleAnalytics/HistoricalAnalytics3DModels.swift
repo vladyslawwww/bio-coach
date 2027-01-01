@@ -72,17 +72,11 @@ public struct HistoricalAnalyticsLensReport: Equatable, Sendable {
     public let range: AnalyticsTimeRange
     public let sceneTitle: String
     public let sceneSubtitle: String
-    public let xAxisLabel: String
-    public let yAxisLabel: String
-    public let zAxisLabel: String
-    public let rowLabels: [String]
     public let columnLabels: [String]
     public let bars: [SurfaceBarPoint]
     public let scatterPoints: [ScatterPoint3D]
     public let kpis: [AnalyticsKPI]
     public let trendSeries: [AnalyticsSeriesPoint]
-    public let primarySeriesName: String
-    public let secondarySeriesName: String?
     public let summaryInsight: String
 
     public var isEmpty: Bool {
@@ -94,34 +88,22 @@ public struct HistoricalAnalyticsLensReport: Equatable, Sendable {
         range: AnalyticsTimeRange,
         sceneTitle: String,
         sceneSubtitle: String,
-        xAxisLabel: String,
-        yAxisLabel: String,
-        zAxisLabel: String,
-        rowLabels: [String],
         columnLabels: [String],
         bars: [SurfaceBarPoint],
         scatterPoints: [ScatterPoint3D],
         kpis: [AnalyticsKPI],
         trendSeries: [AnalyticsSeriesPoint],
-        primarySeriesName: String,
-        secondarySeriesName: String?,
         summaryInsight: String
     ) {
         self.lens = lens
         self.range = range
         self.sceneTitle = sceneTitle
         self.sceneSubtitle = sceneSubtitle
-        self.xAxisLabel = xAxisLabel
-        self.yAxisLabel = yAxisLabel
-        self.zAxisLabel = zAxisLabel
-        self.rowLabels = rowLabels
         self.columnLabels = columnLabels
         self.bars = bars
         self.scatterPoints = scatterPoints
         self.kpis = kpis
         self.trendSeries = trendSeries
-        self.primarySeriesName = primarySeriesName
-        self.secondarySeriesName = secondarySeriesName
         self.summaryInsight = summaryInsight
     }
 }

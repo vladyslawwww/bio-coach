@@ -6,8 +6,8 @@ import Testing
 struct MesocycleProgressionTests {
     private let fixedDate = Date(timeIntervalSince1970: 1_760_000_000)
 
-    @Test("FAC-2 & FAC-3: Shortening into deload slashes sets and positive delta never overshoots")
-    func shortenIntoDeloadAndExactPositiveDelta() {
+    @Test("FAC-2 & FAC-3: Reaching the deload week slashes sets and positive delta never overshoots")
+    func deloadAndExactPositiveDelta() {
         let fb = MesocycleEngine.buildPlan(template: .fullBody3x, totalWeeks: 5, createdAt: fixedDate)
         let calfDelta = [MesocycleWeekAdjustment(
             muscleGroup: .calves,
@@ -24,13 +24,7 @@ struct MesocycleProgressionTests {
 
         let wk3 = MesocycleEngine.advanceWeek(plan: wk2, adjustments: [])
         let wk4 = MesocycleEngine.advanceWeek(plan: wk3, adjustments: [])
-        let shortened = MesocycleEngine.updateSettings(
-            plan: wk4,
-            template: .fullBody3x,
-            totalWeeks: 4,
-            focusMuscles: [],
-            createdAt: fixedDate
-        )
+        let shortened = MesocycleEngine.advanceWeek(plan: wk4, adjustments: [])
         #expect(shortened.isDeloadWeek)
         #expect(shortened.targetRIR == 4)
         #expect(shortened.nextDayIndex == 0)
@@ -40,7 +34,7 @@ struct MesocycleProgressionTests {
 
     @Test("FAC-2 & FAC-3: Weekly delta distributes once, early deload restores, final deload completes")
     func advanceWeekDistributionAndLifecycle() {
-        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, totalWeeks: 4, createdAt: fixedDate)
+        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, totalWeeks: 5, createdAt: fixedDate)
         let chestBefore = plan.days.flatMap(\.slots)
             .filter { $0.primaryMuscle == .chest }
             .reduce(0) { $0 + $1.targetSets }
@@ -59,18 +53,11 @@ struct MesocycleProgressionTests {
         #expect(chestAfter == chestBefore + 2)
 
         let progressedDay = MesocycleEngine.advanceDay(in: weekTwo)
-        let edited = MesocycleEngine.updateSettings(
-            plan: progressedDay,
-            template: .upperLower4x,
-            totalWeeks: 5,
-            focusMuscles: [.sideDelts],
-            createdAt: fixedDate
-        )
-        #expect(edited.currentWeek == 2)
-        #expect(edited.nextDayIndex == 1)
+        #expect(progressedDay.currentWeek == 2)
+        #expect(progressedDay.nextDayIndex == 1)
 
         let earlyDeload = MesocycleEngine.advanceWeek(
-            plan: edited,
+            plan: progressedDay,
             adjustments: [],
             triggerEarlyDeload: true
         )
@@ -119,26 +106,15 @@ struct MesocycleProgressionTests {
         let swapped = MesocycleEngine.swapExercise(
             in: plan,
             dayIndex: 0,
-            slotID: original.id,
+            exerciseID: original.exerciseID,
             replacement: replacement
         )
         #expect(swapped.days[0].slots[0].exerciseID == "incline_db_press")
         #expect(swapped.days[0].slots[0].targetSets == original.targetSets)
-    }
-
-    @Test func editingAnEarlyDeloadKeepsItsReducedVolume() {
-        let block = MesocycleEngine.buildPlan(template: .fullBody3x, totalWeeks: 5, createdAt: fixedDate)
-        let earlyDeload = MesocycleEngine.advanceWeek(plan: block, adjustments: [], triggerEarlyDeload: true)
-        let edited = MesocycleEngine.updateSettings(
-            plan: earlyDeload,
-            template: earlyDeload.template,
-            totalWeeks: earlyDeload.totalWeeks,
-            focusMuscles: earlyDeload.focusMuscles,
-            createdAt: earlyDeload.createdAt
-        )
-        #expect(edited.isDeloadWeek)
-        #expect(edited.days.map(\.totalTargetSets) == earlyDeload.days.map(\.totalTargetSets))
-        #expect(edited.preDeloadDays == earlyDeload.preDeloadDays)
+        #expect(swapped.days[0].slots[0].targetRIR == original.targetRIR)
+        #expect(swapped.days[0].slots[0].minReps == replacement.minReps)
+        #expect(Array(swapped.days[0].slots.dropFirst()) == Array(plan.days[0].slots.dropFirst()))
+        #expect(Array(swapped.days.dropFirst()) == Array(plan.days.dropFirst()))
     }
 
     @Test func fiveDaySplitNamesTheAdditionalArmsDay() {
@@ -167,26 +143,6 @@ struct MesocycleProgressionTests {
         #expect(MesocycleAutoregulationEngine.shouldTriggerEarlyDeload(adjustments: adjustments))
         #expect(MesocycleAutoregulationEngine
             .shouldTriggerEarlyDeload(adjustments: Array(adjustments.prefix(1))))
-    }
-
-    @Test("FAC-6: muscles exactly at maintenance cannot displace a muscle below maintenance")
-    func mvsDoesNotPrioritizeMetMaintenance() throws {
-        let plan = MesocycleEngine.buildPlan(template: .upperLower4x, createdAt: fixedDate)
-        let day = try #require(plan.nextDay)
-        let priority = try #require(day.slots.first { $0.primaryMuscle == .upperBack })
-        let futureDay = MesocycleDay(id: "future", dayIndex: 1, title: "Future", slots: [priority])
-        let completed = day.slots.reduce(into: [MuscleGroup: Double]()) { counts, slot in
-            if slot.primaryMuscle != priority.primaryMuscle {
-                counts[slot.primaryMuscle] = Double(slot.primaryMuscle.defaultLandmarks.mv)
-            }
-        }
-        let compressed = MesocycleEngine.compressForMVS(
-            day: day,
-            weeklyCompletedSets: completed,
-            remainingDays: [day, futureDay],
-            maxExercises: 1
-        )
-        #expect(compressed.slots.map(\.id) == [priority.id])
     }
 
     @Test func advanceDayCyclesForwardThroughEveryDayInPlan() {
@@ -252,5 +208,21 @@ struct MesocycleProgressionTests {
         let adjustedChest = adjusted.days.flatMap(\.slots).filter { $0.primaryMuscle == .chest }
         #expect(adjustedChest.allSatisfy { $0.targetSets <= 6 })
         #expect(adjustedChest.allSatisfy { $0.targetSets >= 1 })
+    }
+
+    @Test("A swap made during an early deload stays after normal training resumes")
+    func swapDuringEarlyDeload() throws {
+        let plan = MesocycleEngine.buildPlan(template: .adhdMVS3x, totalWeeks: 5, createdAt: fixedDate)
+        let deload = MesocycleEngine.advanceWeek(plan: plan, adjustments: [], triggerEarlyDeload: true)
+        let replacement = try #require(ExerciseCatalog.find(id: "incline_db_press"))
+        let swapped = MesocycleEngine.swapExercise(
+            in: deload,
+            dayIndex: 0,
+            exerciseID: plan.days[0].slots[0].exerciseID,
+            replacement: replacement
+        )
+        let resumed = MesocycleEngine.advanceWeek(plan: swapped, adjustments: [])
+        #expect(resumed.days[0].slots[0].exerciseID == "incline_db_press")
+        #expect(resumed.days[0].slots[0].targetSets == plan.days[0].slots[0].targetSets)
     }
 }

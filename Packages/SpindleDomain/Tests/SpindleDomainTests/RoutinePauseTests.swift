@@ -129,4 +129,10 @@ struct RoutinePauseTests {
             event("Trip planning", from: 1, hours: 2),
         ], after: now) == nil)
     }
+
+    @Test("A trip that ends this moment is over")
+    func tripEndingNow() {
+        let ended = event("Vacation", from: -24, hours: 24, allDay: true)
+        #expect(TripDetector.trip(in: [ended], after: now) == nil)
+    }
 }

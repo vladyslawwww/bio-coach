@@ -8,8 +8,7 @@ extension HistoricalAnalytics3DEngine {
     ) -> HistoricalAnalyticsLensReport {
         let cutoff = range.cutoffDate(from: input.referenceDate, calendar: input.calendar)
         let goalMl = Double(
-            input.wellnessSnapshot.waterRoutine?.dailyGoalMillilitres
-                ?? WaterRoutine.defaultDailyGoalMillilitres
+            input.wellnessSnapshot.waterRoutine.dailyGoalMillilitres
         )
         let dailyRows = collectNutritionDays(cutoff: cutoff, input: input)
         let sampled = downsample(dailyRows, maxCount: 10)
@@ -29,17 +28,11 @@ extension HistoricalAnalytics3DEngine {
             range: range,
             sceneTitle: "Hydration, Macros & Stack Adherence",
             sceneSubtitle: "Daily Targets Reached (% of Goal)",
-            xAxisLabel: "Date",
-            yAxisLabel: "% Goal",
-            zAxisLabel: "Metric",
-            rowLabels: ["Hydration", "Protein", "Calories", "Stack", "Caffeine"],
             columnLabels: sampled.map { shortDateLabel($0.date, calendar: input.calendar) },
             bars: buildNutritionBars(days: sampled, goalMl: goalMl),
             scatterPoints: [],
             kpis: buildNutritionKPIs(days: dailyRows, proteinDays: pastDays, goalMl: goalMl),
             trendSeries: series,
-            primarySeriesName: "Hydration (mL)",
-            secondarySeriesName: "Protein (g)",
             summaryInsight: nutritionInsight(days: dailyRows, range: range, input: input)
         )
     }
@@ -49,8 +42,8 @@ extension HistoricalAnalytics3DEngine {
         input: Input
     ) -> [NutritionDaySummary] {
         let acc = accumulateNutritionDays(cutoff: cutoff, input: input)
-        let stackCount = max(input.wellnessSnapshot.allSupplements.count, 1)
-        let cafLimit = input.wellnessSnapshot.effectiveCaffeinePolicy.dailyLimitMg
+        let stackCount = max(input.wellnessSnapshot.supplements.count, 1)
+        let cafLimit = input.wellnessSnapshot.caffeinePolicy.dailyLimitMg
         return acc.dates.keys.sorted().map { dayID in
             let record = acc.nutrition[dayID]
             let nutrition = record?.isPartialDay == true ? nil : record

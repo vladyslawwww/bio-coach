@@ -98,7 +98,7 @@ extension AppRootView {
             )
         case .numbers:
             SpindleNumbersView(
-                health: health, wellness: wellness, motivation: dailyMotivation, navigator: navigator
+                health: health, wellness: wellness, numbers: dailyNumbers, navigator: navigator
             )
         case .pastDays:
             SpindlePastDaysView(input: analyticsInput, thresholds: thresholds)

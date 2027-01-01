@@ -16,8 +16,8 @@ extension AppRootView {
         )
     }
 
-    var dailyMotivation: DailyMotivationSnapshot {
-        .build(input: analyticsInput, goals: goals.current)
+    var dailyNumbers: DailyNumbers {
+        DailyNumbers(input: analyticsInput)
     }
 
     var routineEvaluation: DailyRoutineEvaluation {
@@ -74,7 +74,8 @@ extension AppRootView {
                 .init(id: $0.id, title: $0.item.kind.defaultTitle)
             },
             pillarStatuses: pillars,
-            streakWeeks: dailyMotivation.trainingStreakWeeks
+            streakWeeks: ProgressMilestones(input: input).tracks.first { $0.id == "training" }?
+                .streak(workoutDaysPerWeek: goals.current.workoutDaysPerWeek ?? 4).current ?? 0
         )
         TodayWidgetSync.publish(snapshot)
     }

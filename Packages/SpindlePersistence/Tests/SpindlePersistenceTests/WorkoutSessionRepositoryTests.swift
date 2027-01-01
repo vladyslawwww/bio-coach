@@ -85,41 +85,6 @@ struct WorkoutSessionRepositoryTests {
         )
     }
 
-    @Test("AC-3: Disk training plan repository persists and clears saved snapshots")
-    func persistsTrainingPlanAcrossInstances() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        defer {
-            if FileManager.default.fileExists(atPath: directory.path) {
-                try? FileManager.default.removeItem(at: directory)
-            }
-        }
-        let file = directory.appending(path: "training-plan.json")
-        let sessionID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000099"))
-        let snapshot = TrainingPlanSnapshot(
-            lastSessionID: sessionID,
-            feedback: TrainingRecoveryFeedback(soreness: 5, energy: 1),
-            recommendation: TrainingRecommendation(
-                exerciseName: "Back Squat",
-                action: .deload,
-                target: TrainingSetTarget(loadKg: 90, reps: 8, sets: 1),
-                explanation: "Deload for recovery.",
-                basedOnSessionCount: 1
-            ),
-            isSuggestionKept: true,
-            monthlyFee: 140
-        )
-
-        let writer = FileTrainingPlanRepository(file: file)
-        try await writer.save(snapshot)
-        let reopened = FileTrainingPlanRepository(file: file)
-        let loaded = try #require(await reopened.load())
-        #expect(loaded.lastSessionID == snapshot.lastSessionID)
-        #expect(loaded.monthlyFee == snapshot.monthlyFee)
-
-        try await reopened.save(nil)
-        #expect(try await FileTrainingPlanRepository(file: file).load() == nil)
-    }
-
     @Test("initial sessions are available without a write")
     func seedsInitialSessions() async throws {
         let seeded = try makeSession(day: 1_760_000_000)

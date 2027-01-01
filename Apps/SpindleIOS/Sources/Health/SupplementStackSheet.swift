@@ -16,8 +16,8 @@ struct SupplementStackSheet: View {
     @State var newNotes = ""
 
     var body: some View {
-        let stack = wellness.snapshot.allSupplements
-        let takenIDs = wellness.todayTakenSupplementIDs()
+        let stack = wellness.snapshot.supplements
+        let takenIDs = wellness.takenSupplementIDs()
         let dueCount = stack.filter { !takenIDs.contains($0.id) }.count
 
         NavigationStack {
@@ -73,7 +73,7 @@ struct SupplementStackSheet: View {
                 }
                 Spacer()
                 if dueCount > 0 {
-                    Button("Take all") { Task { _ = await wellness.logAllDueSupplements() } }
+                    Button("Take all") { Task { _ = await wellness.logDueSupplements() } }
                         .buttonStyle(SpindleSecondaryButtonStyle())
                 }
             }

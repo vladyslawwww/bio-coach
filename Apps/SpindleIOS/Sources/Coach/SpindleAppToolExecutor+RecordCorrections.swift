@@ -18,7 +18,7 @@ extension SpindleAppToolExecutor {
     private func deleteCaffeine(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         guard
             let id = call.arguments["id"]?.stringValue.flatMap(UUID.init(uuidString:)),
-            let prior = wellness.snapshot.allCaffeineLogs.first(where: { $0.id == id }),
+            let prior = wellness.snapshot.caffeineLogs.first(where: { $0.id == id }),
             await wellness.deleteCaffeineLog(id: id)
         else { return errorOutcome(tool: call.name, message: "Could not delete the caffeine entry.") }
         return settingChange(call, title: "Removed caffeine entry", undo: encodeUndoPayload(
@@ -85,8 +85,7 @@ extension SpindleAppToolExecutor {
                 return await undoBodyReading(payload)
             case "restore_caffeine_entry":
                 guard let prior: CaffeineIntakeLog = decodeUndoPayload(base64: payload) else { return false }
-                try await wellness.repository.restoreCaffeineLog(prior)
-                await wellness.refresh()
+                return await wellness.saveCaffeine(prior)
             case "restore_coach_memory":
                 guard
                     let undo: GuardedUndo<CoachMemoryNote> = decodeUndoPayload(base64: payload),

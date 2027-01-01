@@ -5,7 +5,6 @@ public struct SurfaceBarPoint: Identifiable, Equatable, Sendable {
     public let rowIndex: Int
     public let columnIndex: Int
     public let rowLabel: String
-    public let columnLabel: String
     public let normalizedHeight: Double
     public let intensity: Double
     public let headline: String
@@ -17,7 +16,6 @@ public struct SurfaceBarPoint: Identifiable, Equatable, Sendable {
         rowIndex: Int,
         columnIndex: Int,
         rowLabel: String,
-        columnLabel: String,
         normalizedHeight: Double,
         intensity: Double,
         headline: String,
@@ -28,7 +26,6 @@ public struct SurfaceBarPoint: Identifiable, Equatable, Sendable {
         self.rowIndex = rowIndex
         self.columnIndex = columnIndex
         self.rowLabel = rowLabel
-        self.columnLabel = columnLabel
         self.normalizedHeight = min(max(normalizedHeight, 0), 1)
         self.intensity = min(max(intensity, 0), 1)
         self.headline = headline
@@ -70,7 +67,6 @@ public struct AnalyticsKPI: Identifiable, Equatable, Sendable {
     public let title: String
     public let value: String
     public let subtitle: String?
-    public let pillarTag: String
     public let numericValue: Double?
     public let unit: String?
 
@@ -79,7 +75,6 @@ public struct AnalyticsKPI: Identifiable, Equatable, Sendable {
         title: String,
         value: String,
         subtitle: String? = nil,
-        pillarTag: String,
         numericValue: Double? = nil,
         unit: String? = nil
     ) {
@@ -87,7 +82,6 @@ public struct AnalyticsKPI: Identifiable, Equatable, Sendable {
         self.title = title
         self.value = value
         self.subtitle = subtitle
-        self.pillarTag = pillarTag
         self.numericValue = numericValue
         self.unit = unit
     }

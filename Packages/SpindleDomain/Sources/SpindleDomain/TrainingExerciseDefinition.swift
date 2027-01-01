@@ -64,35 +64,6 @@ public struct TrainingExerciseDefinition: Codable, Equatable, Identifiable, Send
         return .freeWeight
     }
 
-    public func editing(
-        name: String? = nil,
-        primaryMuscle: String? = nil,
-        secondaryMuscles: [String]? = nil,
-        equipment: [String]? = nil,
-        cues: [String]? = nil,
-        loadType: TrainingExerciseLoadType? = nil,
-        loadEntry: TrainingExerciseLoadEntry? = nil,
-        loadIncrementKg: Double? = nil,
-        verifiedDemoURL: String? = nil,
-        category: TrainingExerciseCategory? = nil
-    ) -> Self {
-        let resolvedName = name ?? self.name
-        return Self(
-            id: id,
-            name: resolvedName,
-            primaryMuscle: primaryMuscle ?? self.primaryMuscle,
-            secondaryMuscles: secondaryMuscles ?? self.secondaryMuscles,
-            equipment: equipment ?? self.equipment,
-            cues: cues ?? self.cues,
-            stimulus: stimulus,
-            loadType: loadType ?? self.loadType,
-            loadEntry: loadEntry ?? self.loadEntry,
-            loadIncrementKg: loadIncrementKg ?? self.loadIncrementKg,
-            verifiedDemoURL: resolvedName == self.name ? (verifiedDemoURL ?? self.verifiedDemoURL) : nil,
-            category: category ?? self.category
-        )
-    }
-
     static func normalized(_ value: String) -> String {
         value.folding(
             options: [.diacriticInsensitive, .caseInsensitive],

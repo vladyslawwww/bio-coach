@@ -8,8 +8,11 @@ extension SupplementStackSheet {
                 Image(systemName: taken ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(taken ? SpindlePalette.ink : .secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(taken ? "\(item.name) taken, undo" : "Take \(item.name)")
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
@@ -30,7 +33,7 @@ extension SupplementStackSheet {
         }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) {
-                Task { _ = await wellness.deleteSupplementStackItem(id: item.id) }
+                Task { _ = await wellness.deleteSupplement(id: item.id) }
             } label: {
                 Label("Remove", systemImage: "trash")
             }

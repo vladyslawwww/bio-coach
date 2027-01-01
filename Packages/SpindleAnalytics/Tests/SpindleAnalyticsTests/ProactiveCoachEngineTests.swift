@@ -90,7 +90,6 @@ struct ProactiveCoachEngineTests {
         let report = ProactiveCoachEngine.analyzeProgress(sessions: sessions, now: now)
         #expect(report.sessionsLast14Days == 3)
         #expect(report.workingSetsLast7Days == 2)
-        #expect(report.setsByMuscleLast7Days["Chest"] == 2)
         #expect(report.stalledExercises == ["Bench Press"])
     }
 
@@ -263,5 +262,30 @@ struct ProactiveCoachEngineTests {
         return [-9.0, -5.0, -2.0].map {
             WorkoutSession(startedAt: now.addingTimeInterval($0 * 86400), durationMinutes: 45, sets: [flat])
         }
+    }
+}
+
+extension ProactiveCoachEngineTests {
+    @Test("Includes a workout exactly fourteen days old")
+    func boundaryProactiveCheck() throws {
+        let now = Date(timeIntervalSince1970: 1_765_411_200)
+        let exact14DaysAgo = now.addingTimeInterval(-14 * 86400)
+        let set = try ExerciseSetLog(
+            exerciseName: "Squat",
+            loadKg: 100,
+            reps: 5,
+            rir: 2,
+            mindMuscleConnection: 4,
+            perceivedTension: 4,
+            muscleGroup: .quads
+        )
+        let session = WorkoutSession(
+            startedAt: exact14DaysAgo,
+            durationMinutes: 45,
+            sets: [set]
+        )
+        let nowSession = WorkoutSession(startedAt: now, durationMinutes: 30, sets: [set])
+        let report = ProactiveCoachEngine.analyzeProgress(sessions: [session, nowSession], now: now)
+        #expect(report.sessionsLast14Days == 2)
     }
 }

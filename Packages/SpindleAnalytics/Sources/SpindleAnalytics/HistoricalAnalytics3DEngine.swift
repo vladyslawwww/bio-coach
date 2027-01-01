@@ -100,7 +100,6 @@ public enum HistoricalAnalytics3DEngine {
             rowIndex: row.0,
             columnIndex: col.0,
             rowLabel: row.1,
-            columnLabel: col.1,
             normalizedHeight: value,
             intensity: value,
             headline: "\(row.1) · \(col.1)",

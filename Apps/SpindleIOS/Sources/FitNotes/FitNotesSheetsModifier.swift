@@ -18,7 +18,7 @@ struct FitNotesSheetsModifier: ViewModifier {
             .sheet(isPresented: $showAddExercise) {
                 FitNotesAddExerciseSheet(
                     history: trainingStore.state.history,
-                    gymPreferences: trainingStore.state.venuePreferences,
+                    gymPreferences: trainingStore.state.gyms,
                     onSelect: handleSelection
                 )
             }

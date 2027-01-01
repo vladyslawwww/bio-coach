@@ -12,7 +12,7 @@ extension AppRootView {
                 config: dailyRoutine.archive.config,
                 measurements: measurements.snapshot,
                 finishedSlots: evaluation.finishedSlots,
-                pauses: wellness.snapshot.routinePauses ?? []
+                pauses: wellness.snapshot.routinePauses
             )
         )
     }

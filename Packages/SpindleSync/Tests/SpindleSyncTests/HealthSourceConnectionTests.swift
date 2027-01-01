@@ -21,12 +21,9 @@ struct HealthSourceConnectionTests {
         let appleDisconnected = try await store.setDisconnected(.appleHealth, true)
         #expect(!appleDisconnected.shouldFetchAppleHealth)
         #expect(appleDisconnected.shouldSyncFitatu)
-        #expect(!HealthSourceSyncPolicy.shouldFetchAppleHealth(appleDisconnected))
 
         let fitatuDisconnected = try await store.setDisconnected(.fitatu, true)
         #expect(!fitatuDisconnected.shouldSyncFitatu)
-        #expect(!HealthSourceSyncPolicy.shouldLoadFitatu(fitatuDisconnected))
-        #expect(!HealthSourceSyncPolicy.allowsFitatuImport(fitatuDisconnected))
 
         // Retained snapshots are unchanged value types; provenance preserved.
         #expect(retained.workouts.first?.source == .appleHealth)
@@ -37,7 +34,6 @@ struct HealthSourceConnectionTests {
         #expect(appleReconnected.shouldFetchAppleHealth)
         let fitatuReconnected = try await store.setDisconnected(.fitatu, false)
         #expect(fitatuReconnected.shouldSyncFitatu)
-        #expect(HealthSourceSyncPolicy.allowsFitatuImport(fitatuReconnected))
     }
 
     @Test("AC-1 disconnected Fitatu stops new Fitatu sync but keeps past Fitatu records with provenance")
@@ -142,7 +138,7 @@ struct HealthSourceConnectionTests {
         let store = InMemoryHealthSourceConnectionStore(initialState: .connected)
         #expect(try await store.loadState() == .connected)
         _ = try await store.setDisconnected(.fitatu, true)
-        #expect(try await store.loadState().isDisconnected(.fitatu))
+        #expect(try await !store.loadState().isConnected(.fitatu))
         #expect(try await store.loadState().isConnected(.appleHealth))
         _ = try await store.setDisconnected(.fitatu, false)
         #expect(try await store.loadState() == .connected)
@@ -172,8 +168,8 @@ struct HealthSourceConnectionTests {
 
         let reopened = FileHealthSourceConnectionStore(file: file)
         let state = try await reopened.loadState()
-        #expect(state.isDisconnected(.appleHealth))
-        #expect(state.isDisconnected(.fitatu))
+        #expect(!state.isConnected(.appleHealth))
+        #expect(!state.isConnected(.fitatu))
         _ = try await reopened.setDisconnected(.appleHealth, false)
         #expect(try await reopened.loadState().isConnected(.appleHealth))
     }

@@ -172,7 +172,7 @@ struct HistoricalAnalytics3DBoundaryTests {
         #expect(recovery.scatterPoints.isEmpty)
 
         let body = HistoricalAnalytics3DEngine.buildReport(lens: .body, range: .week, input: input)
-        #expect(body.rowLabels.contains("Hip"))
+        #expect(body.bars.contains { $0.rowLabel == "Hip" })
         #expect(body.bars.contains { $0.rowLabel == "Hip" && $0.detail.contains("98.5") })
     }
 

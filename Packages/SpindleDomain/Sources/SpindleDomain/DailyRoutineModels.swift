@@ -101,7 +101,7 @@ public struct RoutineItem: Identifiable, Codable, Equatable, Sendable {
     ) throws {
         let resolvedID = (id ?? kind.rawValue).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !resolvedID.isEmpty else {
-            throw DomainValidationError.emptyRoutineAnchorID
+            throw DomainValidationError.emptyRoutineItemID
         }
         let resolvedTitle = (title ?? kind.defaultTitle).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !resolvedTitle.isEmpty else {

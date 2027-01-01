@@ -1,7 +1,7 @@
 import Foundation
 
 /// Subjective recovery feedback captured before a strength session.
-public struct TrainingRecoveryFeedback: Codable, Equatable, Sendable {
+public struct TrainingRecoveryFeedback: Equatable, Sendable {
     /// Soreness rating from 1 (fresh) to 5 (very sore).
     public let soreness: Int
     /// Energy rating from 1 (drained) to 5 (charged).
@@ -24,16 +24,10 @@ public struct TrainingRecoveryFeedback: Codable, Equatable, Sendable {
     public var isSevereRecoveryDeficit: Bool {
         soreness >= 5 || energy <= 1
     }
-
-    /// Shows one focused readiness question only when low energy could affect planned training.
-    public static func shouldAskPlanQuestion(energyScore: Int?, hasPlannedTraining: Bool) -> Bool {
-        guard hasPlannedTraining, let energyScore else { return false }
-        return energyScore <= 2
-    }
 }
 
 /// Transparent reason behind a next-session suggestion.
-public enum TrainingProgressionAction: String, Codable, Equatable, Sendable, CaseIterable {
+public enum TrainingProgressionAction: String, Equatable, Sendable, CaseIterable {
     case calibrate
     case progressLoad
     case addReps
@@ -42,21 +36,8 @@ public enum TrainingProgressionAction: String, Codable, Equatable, Sendable, Cas
     case deload
 }
 
-/// User-reported concern that pauses proactive changes to the saved training plan.
-public enum TrainingConcern: String, Codable, Equatable, Sendable {
-    case pain
-    case illness
-}
-
-/// Explicit user choice after reviewing a reported training concern.
-public enum TrainingConcernDecision: String, Codable, Equatable, Sendable {
-    case pause
-    case skip
-    case alternative
-}
-
 /// Concrete load, rep, and set target for the next session.
-public struct TrainingSetTarget: Codable, Equatable, Sendable {
+public struct TrainingSetTarget: Equatable, Sendable {
     /// Suggested load in kilograms. Nil means the user has no baseline yet.
     public let loadKg: Double?
     public let reps: Int
@@ -69,42 +50,25 @@ public struct TrainingSetTarget: Codable, Equatable, Sendable {
     }
 }
 
-/// Explainable next-session suggestion that the user may keep or override.
-public struct TrainingRecommendation: Codable, Equatable, Sendable {
+/// Explainable next-session suggestion.
+public struct TrainingRecommendation: Equatable, Sendable {
     public let exerciseName: String
     public let action: TrainingProgressionAction
     public let target: TrainingSetTarget
     public let explanation: String
     public let basedOnSessionCount: Int
-    public let isOverridden: Bool
 
     public init(
         exerciseName: String,
         action: TrainingProgressionAction,
         target: TrainingSetTarget,
         explanation: String,
-        basedOnSessionCount: Int,
-        isOverridden: Bool = false
+        basedOnSessionCount: Int
     ) {
         self.exerciseName = exerciseName
         self.action = action
         self.target = target
         self.explanation = explanation
         self.basedOnSessionCount = basedOnSessionCount
-        self.isOverridden = isOverridden
-    }
-
-    /// Applies the user's own target while keeping the original deterministic reasoning visible.
-    public func overridden(loadKg: Double?, reps: Int, sets: Int) -> Self {
-        let note = "You set your own target for this session, so this override is kept as chosen."
-        let combinedExplanation = explanation.contains(note) ? explanation : "\(explanation) \(note)"
-        return Self(
-            exerciseName: exerciseName,
-            action: action,
-            target: TrainingSetTarget(loadKg: loadKg, reps: reps, sets: sets),
-            explanation: combinedExplanation,
-            basedOnSessionCount: basedOnSessionCount,
-            isOverridden: true
-        )
     }
 }

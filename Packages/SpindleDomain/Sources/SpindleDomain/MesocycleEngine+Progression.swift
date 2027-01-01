@@ -1,5 +1,3 @@
-public import Foundation
-
 public extension MesocycleEngine {
     /// Advances the active day cursor after finishing one planned session.
     static func advanceDay(in plan: MesocyclePlan) -> MesocyclePlan {
@@ -20,60 +18,6 @@ public extension MesocycleEngine {
             earlyDeloadTriggered: plan.earlyDeloadTriggered,
             preDeloadDays: plan.preDeloadDays,
             isCompleted: plan.isCompleted
-        )
-    }
-
-    /// Updates block settings while preserving week and day progress when keeping the same split.
-    static func updateSettings(
-        plan: MesocyclePlan,
-        template: MesocycleSplitTemplate,
-        totalWeeks: Int,
-        focusMuscles: [MuscleGroup],
-        createdAt: Date
-    ) -> MesocyclePlan {
-        guard plan.template == template else {
-            return buildPlan(
-                template: template,
-                totalWeeks: totalWeeks,
-                focusMuscles: focusMuscles,
-                createdAt: createdAt,
-                id: plan.id
-            )
-        }
-        let clampedTotal = min(max(totalWeeks, 4), 8)
-        let preservedWeek = min(plan.currentWeek, clampedTotal)
-        let enteringScheduledDeload = preservedWeek >= clampedTotal
-        let wasDeloading = plan.isDeloadWeek
-        let nextRIR = targetRIR(
-            week: preservedWeek,
-            totalWeeks: clampedTotal,
-            isEarlyDeload: !enteringScheduledDeload && plan.earlyDeloadTriggered
-        )
-        let keepsDeload = enteringScheduledDeload || plan.earlyDeloadTriggered
-        let baseDays = wasDeloading && !keepsDeload ? (plan.preDeloadDays ?? plan.days) : plan.days
-        let updatedDays: [MesocycleDay] = if enteringScheduledDeload, !wasDeloading {
-            slashedForDeload(days: plan.days, targetRIR: nextRIR)
-        } else {
-            applyTargetRIR(nextRIR, to: baseDays, isDeload: keepsDeload)
-        }
-        let savedPreDeload: [MesocycleDay]? = if enteringScheduledDeload {
-            wasDeloading ? plan.preDeloadDays : plan.days
-        } else {
-            plan.earlyDeloadTriggered ? plan.preDeloadDays : nil
-        }
-        return MesocyclePlan(
-            id: plan.id,
-            name: plan.name,
-            template: plan.template,
-            totalWeeks: clampedTotal,
-            currentWeek: preservedWeek,
-            nextDayIndex: (enteringScheduledDeload && !wasDeloading) ? 0 : plan.nextDayIndex,
-            focusMuscles: focusMuscles,
-            days: updatedDays,
-            createdAt: plan.createdAt,
-            earlyDeloadTriggered: !enteringScheduledDeload && plan.earlyDeloadTriggered,
-            preDeloadDays: savedPreDeload,
-            isCompleted: false
         )
     }
 
@@ -131,15 +75,15 @@ public extension MesocycleEngine {
     static func swapExercise(
         in plan: MesocyclePlan,
         dayIndex: Int,
-        slotID: String,
+        exerciseID: String,
         replacement: ExerciseDefinition
     ) -> MesocyclePlan {
-        let updatedDays = plan.days.map { day in
+        let swapped: (MesocycleDay) -> MesocycleDay = { day in
             guard day.dayIndex == dayIndex else {
                 return day
             }
             let newSlots = day.slots.map { slot in
-                guard slot.id == slotID else {
+                guard slot.exerciseID == exerciseID else {
                     return slot
                 }
                 return PlannedExerciseSlot(
@@ -165,10 +109,10 @@ public extension MesocycleEngine {
             currentWeek: plan.currentWeek,
             nextDayIndex: plan.nextDayIndex,
             focusMuscles: plan.focusMuscles,
-            days: updatedDays,
+            days: plan.days.map(swapped),
             createdAt: plan.createdAt,
             earlyDeloadTriggered: plan.earlyDeloadTriggered,
-            preDeloadDays: plan.preDeloadDays,
+            preDeloadDays: plan.preDeloadDays?.map(swapped),
             isCompleted: plan.isCompleted
         )
     }

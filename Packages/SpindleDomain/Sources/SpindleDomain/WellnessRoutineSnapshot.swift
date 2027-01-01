@@ -1,90 +1,114 @@
 public import Foundation
 
-/// A durable Coach message receipt keeps local retry and undo identities together.
-public struct WellnessCoachMessageReceipt: Codable, Equatable, Sendable {
-    public let messageID: UUID
-    public let waterLogIDs: [UUID]
-    public let supplementLogIDs: [UUID]
-
-    public init(messageID: UUID, waterLogIDs: [UUID], supplementLogIDs: [UUID]) {
-        self.messageID = messageID
-        self.waterLogIDs = waterLogIDs
-        self.supplementLogIDs = supplementLogIDs
-    }
-}
-
-/// Persisted user settings and history for water, caffeine, and supplement routines.
+/// Everything saved about water, caffeine, supplements and routine pauses.
 public struct WellnessRoutineSnapshot: Codable, Equatable, Sendable {
-    public let waterRoutine: WaterRoutine?
-    public let activeSupplementSchedule: SupplementSchedule?
-    /// Multi-supplement timed stack (Morning, With Meal, Pre-Workout, Evening).
-    public let supplementStack: [SupplementSchedule]?
-    public let pendingProposal: SupplementChangeProposal?
-    public let waterLogs: [WaterIntakeLog]
-    public let supplementLogs: [SupplementIntakeLog]
-    public let caffeineLogs: [CaffeineIntakeLog]?
-    public let caffeinePolicy: CaffeinePolicy?
-    public let routinePauses: [RoutinePause]?
-    /// Durable chat receipts prevent replaying local intake commands and retain their undo links.
-    public let coachMessageReceipts: [WellnessCoachMessageReceipt]?
-    /// Evidence signatures for routine proposals the user has declined.
-    public let dismissedSupplementProposalKeys: [String]?
+    public var waterRoutine: WaterRoutine
+    public var waterLogs: [WaterIntakeLog]
+    /// In the order they are taken through the day.
+    public private(set) var supplements: [SupplementSchedule]
+    public var supplementLogs: [SupplementIntakeLog]
+    /// Oldest first.
+    public private(set) var caffeineLogs: [CaffeineIntakeLog]
+    public var caffeinePolicy: CaffeinePolicy
+    public var routinePauses: [RoutinePause]
 
-    public var allCaffeineLogs: [CaffeineIntakeLog] {
-        (caffeineLogs ?? []).sorted { $0.loggedAt < $1.loggedAt }
-    }
-
-    public var effectiveCaffeinePolicy: CaffeinePolicy {
-        caffeinePolicy ?? .defaultPolicy
+    public init(
+        waterRoutine: WaterRoutine = .standard,
+        waterLogs: [WaterIntakeLog] = [],
+        supplements: [SupplementSchedule] = [],
+        supplementLogs: [SupplementIntakeLog] = [],
+        caffeineLogs: [CaffeineIntakeLog] = [],
+        caffeinePolicy: CaffeinePolicy = .defaultPolicy,
+        routinePauses: [RoutinePause] = []
+    ) {
+        self.waterRoutine = waterRoutine
+        self.waterLogs = waterLogs
+        self.supplements = supplements.sorted(by: SupplementSchedule.dayOrder)
+        self.supplementLogs = supplementLogs
+        self.caffeineLogs = caffeineLogs.sorted { $0.loggedAt < $1.loggedAt }
+        self.caffeinePolicy = caffeinePolicy
+        self.routinePauses = routinePauses
     }
 
     public func pause(on date: Date, calendar: Calendar) -> RoutinePause? {
-        routinePauses?.last { $0.covers(date, calendar: calendar) }
+        routinePauses.last { $0.covers(date, calendar: calendar) }
+    }
+}
+
+public extension WellnessRoutineSnapshot {
+    mutating func logBottle(at date: Date) throws -> WaterIntakeLog {
+        try logDrink(millilitres: waterRoutine.bottleAmountMillilitres, kind: .water, at: date)
     }
 
-    /// Unified sorted view of all configured supplements with one authoritative schedule per ID.
-    public var allSupplements: [SupplementSchedule] {
-        var byID: [UUID: SupplementSchedule] = [:]
-        for item in supplementStack ?? [] {
-            byID[item.id] = item
-        }
-        if let active = activeSupplementSchedule {
-            byID[active.id] = active
-        }
-        return byID.values.sorted {
-            if $0.timingSlot.sortOrder != $1.timingSlot.sortOrder {
-                return $0.timingSlot.sortOrder < $1.timingSlot.sortOrder
-            }
-            if $0.scheduledMinuteOfDay != $1.scheduledMinuteOfDay {
-                return $0.scheduledMinuteOfDay < $1.scheduledMinuteOfDay
-            }
-            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-        }
+    mutating func logDrink(millilitres: Int, kind: BeverageKind, at date: Date) throws -> WaterIntakeLog {
+        let log = try WaterIntakeLog(amountMillilitres: millilitres, beverageKind: kind, loggedAt: date)
+        waterLogs.append(log)
+        return log
     }
 
-    public init(
-        waterRoutine: WaterRoutine? = nil,
-        activeSupplementSchedule: SupplementSchedule? = nil,
-        supplementStack: [SupplementSchedule]? = nil,
-        pendingProposal: SupplementChangeProposal? = nil,
-        waterLogs: [WaterIntakeLog] = [],
-        supplementLogs: [SupplementIntakeLog] = [],
-        caffeineLogs: [CaffeineIntakeLog]? = nil,
-        caffeinePolicy: CaffeinePolicy? = nil,
-        routinePauses: [RoutinePause]? = nil,
-        coachMessageReceipts: [WellnessCoachMessageReceipt]? = nil,
-        dismissedSupplementProposalKeys: [String]? = nil
-    ) {
-        self.waterRoutine = waterRoutine
-        self.activeSupplementSchedule = activeSupplementSchedule
-        self.supplementStack = supplementStack
-        self.pendingProposal = pendingProposal
-        self.waterLogs = waterLogs
-        self.supplementLogs = supplementLogs
-        self.caffeineLogs = caffeineLogs
-        self.caffeinePolicy = caffeinePolicy
-        self.routinePauses = routinePauses
-        self.coachMessageReceipts = coachMessageReceipts
-        self.dismissedSupplementProposalKeys = dismissedSupplementProposalKeys
+    /// Adds a serving. Adding the same one again changes nothing.
+    mutating func saveCaffeine(_ log: CaffeineIntakeLog) {
+        caffeineLogs.removeAll { $0.id == log.id }
+        caffeineLogs.append(log)
+        caffeineLogs.sort { $0.loggedAt < $1.loggedAt }
+    }
+
+    mutating func removeCaffeine(id: UUID) {
+        caffeineLogs.removeAll { $0.id == id }
+    }
+
+    mutating func saveSupplement(_ schedule: SupplementSchedule) {
+        supplements.removeAll { $0.id == schedule.id }
+        supplements.append(schedule)
+        supplements.sort(by: SupplementSchedule.dayOrder)
+    }
+
+    mutating func removeSupplement(id: UUID) {
+        supplements.removeAll { $0.id == id }
+    }
+
+    mutating func logSupplement(id: UUID, at date: Date) throws -> SupplementIntakeLog {
+        guard let schedule = supplements.first(where: { $0.id == id }) else {
+            throw DomainValidationError.supplementScheduleNotConfigured
+        }
+        let log = try SupplementIntakeLog(taking: schedule, at: date)
+        supplementLogs.append(log)
+        return log
+    }
+
+    /// Logs every supplement in these slots that has no log yet on that day.
+    mutating func logDueSupplements(
+        in slots: Set<SupplementTimingSlot>,
+        on date: Date,
+        calendar: Calendar
+    ) throws -> [SupplementIntakeLog] {
+        let taken = Set(supplementLogs.filter { calendar.isDate($0.loggedAt, inSameDayAs: date) }
+            .map(\.scheduleID))
+        let created = try supplements
+            .filter { slots.contains($0.timingSlot) && !taken.contains($0.id) }
+            .map { try SupplementIntakeLog(taking: $0, at: date) }
+        supplementLogs += created
+        return created
+    }
+
+    /// The minute of the day a supplement is usually taken, when that is steady over the last 30 days
+    /// and at least an hour away from its planned time.
+    func usualMinute(for supplement: SupplementSchedule, asOf now: Date, calendar: Calendar) -> Int? {
+        let recent = supplementLogs.filter {
+            $0.scheduleID == supplement.id && $0.loggedAt <= now && $0.loggedAt >= now - 30 * 86400
+        }
+        let minutes = Dictionary(grouping: recent) { calendar.startOfDay(for: $0.loggedAt) }
+            .values
+            .compactMap { $0.map(\.loggedAt).max() }
+            .map { calendar.component(.hour, from: $0) * 60 + calendar.component(.minute, from: $0) }
+            .sorted()
+        guard minutes.count >= 3 else { return nil }
+        let typical = minutes[minutes.count / 2]
+        let steadyDays = minutes.count { abs($0 - typical) <= 30 }
+        guard
+            steadyDays * 4 >= minutes.count * 3,
+            abs(typical - supplement.scheduledMinuteOfDay) >= 60
+        else { return nil }
+        return typical
     }
 }

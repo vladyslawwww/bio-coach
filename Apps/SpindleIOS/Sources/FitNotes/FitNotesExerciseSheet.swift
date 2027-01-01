@@ -55,11 +55,7 @@ struct FitNotesExerciseSheet: View {
         fitNotes.dayGroups(for: fitNotes.selectedDate, history: trainingStore.state.history)
             .first { group in
                 if let firstSet = group.entries.first?.loggedSet {
-                    return ExerciseProgressAnalytics.matches(
-                        set: firstSet,
-                        exerciseName: exerciseName,
-                        exerciseID: exerciseID
-                    )
+                    return firstSet.isExercise(named: exerciseName, id: exerciseID)
                 }
                 return group.exerciseName.lowercased() == exerciseName.lowercased()
             }

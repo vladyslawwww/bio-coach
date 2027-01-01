@@ -7,7 +7,7 @@ extension SpindleAppToolExecutor {
     func readDeepAnalytics(args: [String: BYOKJSONValue]) -> BYOKToolExecutionOutcome {
         let lens = args["lens"]?.stringValue.flatMap(AnalyticsLens.init(rawValue:)) ?? .training
         let range = args["range"]?.stringValue.flatMap(AnalyticsTimeRange.init(rawValue:)) ?? .month
-        let muscle = requestedMuscle(named: args["muscle"]?.stringValue)
+        let muscle = args["muscle"]?.stringValue.flatMap(MuscleGroup.init(named:))
         if lens == .training, args["muscle"] != nil, muscle == nil {
             return errorOutcome(
                 tool: "get_deep_analytics",
@@ -73,13 +73,5 @@ extension SpindleAppToolExecutor {
             "unit": metric.unit.map(BYOKJSONValue.string) ?? .null,
             "display": .string(metric.value),
         ])
-    }
-
-    private func requestedMuscle(named name: String?) -> MuscleGroup? {
-        guard let name else { return nil }
-        return MuscleGroup.allCases.first {
-            $0.rawValue.caseInsensitiveCompare(name) == .orderedSame
-                || $0.displayName.caseInsensitiveCompare(name) == .orderedSame
-        }
     }
 }

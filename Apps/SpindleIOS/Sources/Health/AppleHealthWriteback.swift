@@ -13,7 +13,7 @@ final class AppleHealthWriteback {
 
     func reconcile(
         source: AppleHealthKitDataSource,
-        wellness: any WellnessRoutineRepositoryProtocol,
+        wellness: WellnessRoutineRepository,
         measurements: any MeasurementCheckInStoring,
         isEnabled: @escaping @MainActor () -> Bool
     ) async -> Bool {
@@ -25,7 +25,7 @@ final class AppleHealthWriteback {
     }
 
     private func localRecords(
-        wellness: any WellnessRoutineRepositoryProtocol,
+        wellness: WellnessRoutineRepository,
         measurements: any MeasurementCheckInStoring
     ) async throws -> [HealthWriteRecord] {
         async let workouts = TrainingSessionStore.localRepository.fetchAll()
@@ -42,7 +42,7 @@ final class AppleHealthWriteback {
                 id: log.id, kind: .water, start: log.loggedAt, value: Double(log.amountMillilitres)
             )
         })
-        records.append(contentsOf: logs.allCaffeineLogs.map { log in
+        records.append(contentsOf: logs.caffeineLogs.map { log in
             HealthWriteRecord(id: log.id, kind: .caffeine, start: log.loggedAt, value: Double(log.milligrams))
         })
         return records

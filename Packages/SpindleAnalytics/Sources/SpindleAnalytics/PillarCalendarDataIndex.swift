@@ -45,8 +45,7 @@ struct PillarCalendarDataIndex {
         }
         waterGoalMl = max(
             1,
-            input.wellnessSnapshot.waterRoutine?.dailyGoalMillilitres
-                ?? WaterRoutine.defaultDailyGoalMillilitres
+            input.wellnessSnapshot.waterRoutine.dailyGoalMillilitres
         )
         supplementDays = Set(input.wellnessSnapshot.supplementLogs.map {
             DailyHealthSnapshot.dayIdentifier(for: $0.loggedAt, calendar: cal)
@@ -54,7 +53,7 @@ struct PillarCalendarDataIndex {
         bodyDays = Set(input.measurements.checkIns.filter {
             !$0.readings.isEmpty || !$0.progressPhotoIDs.isEmpty
         }.map { DailyHealthSnapshot.dayIdentifier(for: $0.scheduledAt, calendar: cal) })
-        routinePauses = input.wellnessSnapshot.routinePauses ?? []
+        routinePauses = input.wellnessSnapshot.routinePauses
     }
 
     func hydrationRatio(for dayID: String) -> Double {

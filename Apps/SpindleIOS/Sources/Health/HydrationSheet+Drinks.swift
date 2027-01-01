@@ -57,7 +57,7 @@ extension HydrationSheet {
     }
 
     var todayLogsSection: some View {
-        let logs = wellness.todayWaterLogs()
+        let logs = wellness.waterLogs()
         return Section("Today's drinks (\(logs.count))") {
             if logs.isEmpty {
                 Text("No drinks logged yet today.")
@@ -80,7 +80,7 @@ extension HydrationSheet {
                     }
                     .swipeActions(edge: .trailing) {
                         Button(role: .destructive) {
-                            Task { await wellness.deleteWaterLog(log) }
+                            Task { await wellness.deleteWaterLog(id: log.id) }
                         } label: {
                             Label("Delete", systemImage: "trash")
                         }

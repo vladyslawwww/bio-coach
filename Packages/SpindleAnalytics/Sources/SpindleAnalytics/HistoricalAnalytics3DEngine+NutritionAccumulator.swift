@@ -37,7 +37,7 @@ extension HistoricalAnalytics3DEngine {
                 let id = acc.recordDay(log.loggedAt, calendar: cal)
                 acc.supps[id, default: []].insert(log.scheduleID)
             }
-        input.wellnessSnapshot.allCaffeineLogs
+        input.wellnessSnapshot.caffeineLogs
             .filter { isInWindow($0.loggedAt, cutoff: cutoff, input: input) }
             .forEach { log in
                 let id = acc.recordDay(log.loggedAt, calendar: cal)

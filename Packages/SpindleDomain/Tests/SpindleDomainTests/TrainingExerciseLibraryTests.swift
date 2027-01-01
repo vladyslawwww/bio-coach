@@ -1,16 +1,14 @@
-import Foundation
 import SpindleDomain
 import Testing
 
-@Suite("Training exercise library AC-1")
+@Suite("Exercises the user added")
 struct TrainingExerciseLibraryTests {
-    @Test("AC-1 edits keep the stable exercise identity and duplicate names resolve to one entry")
-    func editsAndDuplicatesKeepIdentity() {
-        let original = TrainingExerciseDefinition(
-            id: "custom-row-1",
-            name: "Single-arm band row",
+    private func row(_ id: String, name: String) -> TrainingExerciseDefinition {
+        TrainingExerciseDefinition(
+            id: id,
+            name: name,
             primaryMuscle: "Back",
-            secondaryMuscles: [],
+            secondaryMuscles: [" Biceps ", " "],
             equipment: ["Resistance band"],
             cues: ["Pull elbow toward hip"],
             stimulus: .pull,
@@ -18,124 +16,34 @@ struct TrainingExerciseLibraryTests {
             loadEntry: .perSide,
             loadIncrementKg: 1
         )
-        let edited = original.editing(name: "One arm band row", primaryMuscle: "Lats")
-        var library = TrainingExerciseLibrary(exercises: [original])
-
-        library.save(edited)
-        library.save(TrainingExerciseDefinition(
-            id: "another-id",
-            name: "ONE ARM BAND ROW",
-            primaryMuscle: "Lats",
-            secondaryMuscles: [],
-            equipment: ["Resistance band"],
-            cues: ["Pull elbow toward hip"],
-            stimulus: .pull,
-            loadType: .externalLoad,
-            loadEntry: .perSide,
-            loadIncrementKg: 1
-        ))
-
-        #expect(edited.id == original.id)
-        #expect(library.exercises.count == 1)
-        #expect(library.exercises[0].id == original.id)
-        #expect(library.exercises[0].name == "One arm band row")
     }
 
-    @Test("AC-1 editing an exercise cannot rename it onto another exercise's name")
-    func editingCannotCreateDuplicateName() {
-        let first = TrainingExerciseDefinition(
-            id: "custom-row-1",
-            name: "One arm band row",
-            primaryMuscle: "Back",
-            secondaryMuscles: [],
-            equipment: ["Resistance band"],
-            cues: ["Pull elbow toward hip"],
-            stimulus: .pull,
-            loadType: .externalLoad,
-            loadEntry: .perSide,
-            loadIncrementKg: 1
-        )
-        let second = TrainingExerciseDefinition(
-            id: "custom-row-2",
-            name: "Seated cable row",
-            primaryMuscle: "Back",
-            secondaryMuscles: [],
-            equipment: ["Cable"],
-            cues: ["Keep chest tall"],
-            stimulus: .pull,
-            loadType: .externalLoad,
-            loadEntry: .total,
-            loadIncrementKg: 2.5
-        )
-        var library = TrainingExerciseLibrary(exercises: [first, second])
-
-        library.save(second.editing(name: "one arm band row"))
-
-        #expect(library.exercises.count == 2)
-        #expect(library.exercises.first(where: { $0.id == second.id })?.name == "Seated cable row")
+    @Test("Saving the same exercise again replaces it in place")
+    func savingReplaces() {
+        var library = TrainingExerciseLibrary(exercises: [
+            row("one", name: "Band row"), row("two", name: "Cable row"),
+        ])
+        library.save(row("one", name: "One arm band row"))
+        #expect(library.exercises.map(\.id) == ["one", "two"])
+        #expect(library.exercises.map(\.name) == ["One arm band row", "Cable row"])
     }
 
-    @Test("AC-1 renaming a saved exercise leaves its logged history available by stable ID")
-    func renamedExerciseRetainsHistory() throws {
-        let exercise = TrainingExerciseDefinition(
-            id: "custom-row-1",
-            name: "Single-arm band row",
-            primaryMuscle: "Back",
-            secondaryMuscles: ["Biceps"],
-            equipment: ["Resistance band"],
-            cues: ["Pull elbow toward hip"],
-            stimulus: .pull,
-            loadType: .externalLoad,
-            loadEntry: .perSide,
-            loadIncrementKg: 1.25
-        )
-        let loggedSet = try ExerciseSetLog(
-            exerciseName: exercise.name,
-            exerciseID: exercise.id,
-            loadKg: 12.5,
-            reps: 12,
-            rir: 2,
-            mindMuscleConnection: 4,
-            perceivedTension: 4
-        )
-        let history = [WorkoutSession(
-            startedAt: Date(timeIntervalSince1970: 1_760_000_000),
-            durationMinutes: 30,
-            sets: [loggedSet],
-            isGymVisit: false
-        )]
-        let edited = exercise.editing(name: "One arm band row")
-        let recommendation = TrainingProgressionEngine.recommend(
-            history: history,
-            exerciseName: edited.name,
-            exerciseID: edited.id
-        )
-
-        #expect(edited.id == exercise.id)
-        #expect(edited.verifiedDemoURL == nil)
-        #expect(recommendation.basedOnSessionCount == 1)
-        #expect(recommendation.target.loadKg == 12.5)
+    @Test("Another exercise cannot take a name that is in use, whatever its spelling")
+    func duplicateNames() {
+        var library = TrainingExerciseLibrary(exercises: [
+            row("one", name: "Band row"), row("two", name: "Cable row"),
+        ])
+        library.save(row("three", name: "BAND-ROW"))
+        library.save(row("two", name: "bänd row"))
+        #expect(library.exercises.map(\.name) == ["Band row", "Cable row"])
     }
 
-    @Test func editingCuesWithoutRenamingPreservesVerifiedDemoURL() {
-        let demoURL = "https://example.com/row-demo"
-        let exercise = TrainingExerciseDefinition(
-            id: "custom-row-demo",
-            name: "Single-arm band row",
-            primaryMuscle: "Back",
-            secondaryMuscles: [],
-            equipment: ["Resistance band"],
-            cues: ["Pull elbow toward hip"],
-            stimulus: .pull,
-            loadType: .externalLoad,
-            loadEntry: .perSide,
-            loadIncrementKg: 1,
-            verifiedDemoURL: demoURL
-        )
-        let editedCues = exercise.editing(cues: ["Pause at ribcage"])
-        let renamed = exercise.editing(name: "One arm band row")
-
-        #expect(editedCues.verifiedDemoURL == demoURL)
-        #expect(renamed.verifiedDemoURL == nil)
+    @Test("An exercise needs an ID and a name, and blank details are dropped")
+    func blankDetails() {
+        let library = TrainingExerciseLibrary(exercises: [
+            row(" ", name: "Band row"), row("two", name: "  "), row("three", name: " Cable row "),
+        ])
+        #expect(library.exercises.map(\.name) == ["Cable row"])
+        #expect(library.exercises.first?.secondaryMuscles == ["Biceps"])
     }
 }

@@ -9,47 +9,25 @@ public enum TrainingProgressionEngine {
     public static let maxTargetReps = 50
     public static let repStep = 2
     public static let workingSetCount = 3
-    public static let minimumViableSetCount = 2
     public static let severeDeloadFactor = 0.9
 
     /// Suggests the next session target for one exercise.
     public static func recommend(
         history: [WorkoutSession],
-        exerciseName: String? = nil,
-        exerciseID: String? = nil,
-        venueID: String? = nil,
-        machineID: String? = nil,
-        feedback: TrainingRecoveryFeedback = .neutral,
-        isMinimumViableSession: Bool = false
+        exerciseName name: String,
+        feedback: TrainingRecoveryFeedback = .neutral
     ) -> TrainingRecommendation {
-        let sessions = history.sorted(by: WorkoutSession.chronologicalOrder)
-        let name = resolvedExerciseName(sessions: sessions, preferred: exerciseName)
-        let resolvedExerciseID = exerciseID ?? TrainingExerciseIdentity.id(for: name)
-        let matches: (ExerciseSetLog, String?) -> Bool = { set, sessionVenueID in
-            let matchesExercise = set.exerciseID.map { $0 == resolvedExerciseID }
-                ??
-                (TrainingExerciseIdentity.id(for: set.exerciseName) == TrainingExerciseIdentity
-                    .id(for: name))
-            return matchesExercise
-                && (venueID == nil || (set.venueID ?? sessionVenueID) == venueID)
-                && (machineID == nil || set.machineID == machineID)
-        }
-        let matching = sessions.filter { session in
-            session.sets.contains { matches($0, session.venueID) }
-        }
-        let baseSets = isMinimumViableSession ? minimumViableSetCount : workingSetCount
-        guard let latestSession = matching.last else {
-            return calibrationRecommendation(exerciseName: name, sets: baseSets)
-        }
-        let matchingSets = latestSession.sets.filter { matches($0, latestSession.venueID) }
-        guard let lastSet = matchingSets.last else {
-            return calibrationRecommendation(exerciseName: name, sets: baseSets)
+        let matching = history.sorted(by: WorkoutSession.chronologicalOrder)
+            .map { $0.sets.filter { !$0.isWarmup && $0.isExercise(named: name) } }
+            .filter { !$0.isEmpty }
+        guard let latestSets = matching.last, let lastSet = latestSets.last else {
+            return calibrationRecommendation(exerciseName: name)
         }
         let context = Context(
             lastSet: lastSet,
             exerciseName: name,
-            sets: baseSets,
-            loggedSetCount: matchingSets.count,
+            sets: workingSetCount,
+            loggedSetCount: latestSets.count,
             sessionCount: matching.count
         )
         return recoveryRecommendation(context: context, feedback: feedback)
@@ -73,23 +51,13 @@ public enum TrainingProgressionEngine {
         }
     }
 
-    private static func resolvedExerciseName(sessions: [WorkoutSession], preferred: String?) -> String {
-        if let preferred, !preferred.isEmpty {
-            return preferred
-        }
-        return sessions.last?.sets.last?.exerciseName ?? "First exercise"
-    }
-
-    private static func calibrationRecommendation(
-        exerciseName: String,
-        sets: Int
-    ) -> TrainingRecommendation {
+    private static func calibrationRecommendation(exerciseName: String) -> TrainingRecommendation {
         let explanation = "No logged sets for this exercise yet. Pick a load that allows 8 to 12 reps "
             + "with 2 to 3 reps in reserve."
         return TrainingRecommendation(
             exerciseName: exerciseName,
             action: .calibrate,
-            target: TrainingSetTarget(loadKg: nil, reps: 10, sets: sets),
+            target: TrainingSetTarget(loadKg: nil, reps: 10, sets: workingSetCount),
             explanation: explanation,
             basedOnSessionCount: 0
         )

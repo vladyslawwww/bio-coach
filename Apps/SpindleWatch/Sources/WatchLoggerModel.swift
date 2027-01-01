@@ -151,22 +151,14 @@ final class WatchLoggerModel {
         }
     }
 
+    /// Only the errors a set can cause. Anything else is a bug the user cannot fix by typing.
     private static func describe(_ error: DomainValidationError) -> String {
         switch error {
         case .emptyExerciseName: "Pick an exercise."
-        case .emptyRoutineItemTitle: "Add a title."
         case .negativeLoad: "Load can't be negative."
         case .nonPositiveReps: "Reps must be 1 or more."
         case let .outOfRange(field, _, min, max): "\(field) must be \(min)-\(max)."
-        case .invalidConditioningSession, .invalidCoachHealthRecord: "Check the conditioning session values."
-        case .invalidNutritionTargetAgreement: "Nutrition targets must be positive and consistent."
-        case .nonPositiveAmount, .emptyRoutineAnchorID, .emptySupplementName, .emptySupplementAmount,
-             .invalidScheduledMinute, .incompleteSupplementProposal, .waterRoutineNotConfigured,
-             .supplementScheduleNotConfigured, .supplementProposalNotFound, .staleSupplementProposal,
-             .invalidRoutinePauseRange,
-             .invalidMeasurementSchedule, .invalidBodyMeasurement, .invalidMeasurementSelection:
-            "Check the routine details and try again."
-        case .invalidCaffeineServingVolume: "Choose a valid serving size."
+        default: "Could not save. Try again."
         }
     }
 }

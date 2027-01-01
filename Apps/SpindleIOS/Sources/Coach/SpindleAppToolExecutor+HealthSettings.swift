@@ -9,11 +9,6 @@ extension SpindleAppToolExecutor {
         let connected: Bool
     }
 
-    /// Payload saved in chats before undo checked for later edits.
-    private struct MeasurementScheduleUndo: Codable {
-        let schedule: MeasurementCheckInSchedule?
-    }
-
     func writeHealthSource(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome {
         guard
             let source = call.arguments["source"]?.stringValue.flatMap(HealthSource.init(rawValue:)),
@@ -100,17 +95,11 @@ extension SpindleAppToolExecutor {
 
     private func undoMeasurementSchedule(_ payload: String) async -> Bool {
         do {
-            let schedule: MeasurementCheckInSchedule?
-            if let undo: GuardedUndo<MeasurementCheckInSchedule> = decodeUndoPayload(base64: payload) {
-                guard try await undo.applies(to: measurements.repository.snapshot().schedule)
-                else { return false }
-                schedule = undo.previous
-            } else {
-                guard let undo: MeasurementScheduleUndo = decodeUndoPayload(base64: payload)
-                else { return false }
-                schedule = undo.schedule
-            }
-            try await measurements.repository.saveSchedule(schedule)
+            guard
+                let undo: GuardedUndo<MeasurementCheckInSchedule> = decodeUndoPayload(base64: payload),
+                try await undo.applies(to: measurements.repository.snapshot().schedule)
+            else { return false }
+            try await measurements.repository.saveSchedule(undo.previous)
             await measurements.refresh()
             return true
         } catch {

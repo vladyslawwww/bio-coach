@@ -3,8 +3,6 @@ public import Foundation
 /// Pure deterministic generator and progression controller for hypertrophy mesocycles.
 public enum MesocycleEngine {
     public static let deloadTargetRIR = 4
-    public static let defaultMVSMaxExercises = 3
-    public static let defaultMVSSetsPerExercise = 2
 
     /// Computes target RIR for a week (ramps 3 down to 0 across accumulation, 4 on deload).
     public static func targetRIR(

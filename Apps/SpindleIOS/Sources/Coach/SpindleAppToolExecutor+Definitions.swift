@@ -36,13 +36,18 @@ enum SpindleToolCatalog {
         ),
         tool(
             "get_exercise_progress",
-            "Get chronological history, Est. 1RM progression, and all-time PRs for one exercise.",
-            props: ["exercise": prop("string", "Exercise name")],
+            "Get history, Est. 1RM, PRs and a next_target (load, reps, sets, why) for one exercise. "
+                + "next_target uses today's logged energy.",
+            props: [
+                "exercise": prop("string", "Exercise name"),
+                "soreness": prop("integer", "How sore the user says they are, 1 (fresh) to 5 (very sore)"),
+            ],
             required: ["exercise"]
         ),
         tool(
             "analyze_training_progress",
-            "Analyze 14-day frequency, 7-day muscle sets, progressing vs stalled lifts, and style.",
+            "Analyze 14-day frequency, weekly_volume (hard sets and volume zone for each muscle), "
+                + "progressing vs stalled lifts, and style.",
             props: [:]
         ),
         tool(

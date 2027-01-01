@@ -50,8 +50,4 @@ public struct VoiceClip: Sendable, Equatable {
     public init(samples: [Float]) {
         self.samples = samples
     }
-
-    public var duration: TimeInterval {
-        Double(samples.count) / Self.sampleRate
-    }
 }

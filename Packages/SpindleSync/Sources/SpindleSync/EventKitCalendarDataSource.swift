@@ -15,8 +15,6 @@
             self.eventStore = eventStore
         }
 
-        private static let markerSearchMargin: TimeInterval = 30 * 24 * 60 * 60
-
         public func saveOwnedEvent(
             for plan: PlannedActivityBlock,
             inCalendarId calendarId: String

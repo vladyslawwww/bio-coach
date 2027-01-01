@@ -1,30 +1,6 @@
 import Foundation
 
 extension MesocycleEngine {
-    static func applyTargetRIR(
-        _ targetRIR: Int,
-        to days: [MesocycleDay],
-        isDeload: Bool
-    ) -> [MesocycleDay] {
-        days.map { day in
-            let slots = day.slots.map { slot in
-                PlannedExerciseSlot(
-                    id: slot.id,
-                    exerciseID: slot.exerciseID,
-                    exerciseName: slot.exerciseName,
-                    primaryMuscle: slot.primaryMuscle,
-                    targetSets: slot.targetSets,
-                    minReps: slot.minReps,
-                    maxReps: slot.maxReps,
-                    targetRIR: targetRIR,
-                    priority: slot.priority,
-                    preferredTechnique: isDeload ? .straight : slot.preferredTechnique
-                )
-            }
-            return MesocycleDay(id: day.id, dayIndex: day.dayIndex, title: day.title, slots: slots)
-        }
-    }
-
     static func slashedForDeload(days: [MesocycleDay], targetRIR: Int) -> [MesocycleDay] {
         days.map { day in
             let slots = day.slots.map { slot in

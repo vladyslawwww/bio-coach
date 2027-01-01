@@ -41,17 +41,6 @@ public enum ExerciseCatalog {
         }
     }
 
-    /// Filters exercises by primary muscle and optional equipment.
-    public static func exercises(
-        for muscle: MuscleGroup,
-        equipment: EquipmentKind? = nil
-    ) -> [ExerciseDefinition] {
-        all.filter { item in
-            item.primaryMuscle == muscle && (equipment == nil || item.equipment == equipment)
-        }
-        .sorted(by: preferredOrder)
-    }
-
     /// Searches the catalog by text query across name, primary muscle, and equipment.
     public static func search(
         query: String,

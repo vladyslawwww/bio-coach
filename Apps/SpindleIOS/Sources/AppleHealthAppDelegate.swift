@@ -17,8 +17,7 @@ final class AppleHealthAppDelegate: NSObject, UIApplicationDelegate, UNUserNotif
     }()
 
     lazy var measurements = MeasurementCheckInStore(
-        repository: scenario == nil ? .local : MeasurementCheckInRepository(file: nil),
-        healthSource: health.dataSource
+        repository: scenario == nil ? .local : MeasurementCheckInRepository(file: nil)
     )
 
     private var stopObservingHealth: (@Sendable () -> Void)?

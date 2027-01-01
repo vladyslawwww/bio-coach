@@ -3,11 +3,6 @@ import SpindleCoach
 import SpindleDomain
 
 extension SpindleAppToolExecutor {
-    /// Payload saved in chats before undo checked for later edits.
-    private struct NutritionAgreementUndo: Codable {
-        let agreement: NutritionTargetAgreement?
-    }
-
     func readNutritionGoals(_ call: BYOKToolCall) -> BYOKToolExecutionOutcome {
         BYOKToolExecutionOutcome(
             output: .object(nutritionGoalJSON()),
@@ -33,6 +28,11 @@ extension SpindleAppToolExecutor {
             "daily": encode(health.configuredNutritionTarget),
             "today": encode(health.todayNutritionTarget),
             "custom_daily_goals": .bool(health.nutritionDailyGoals != nil),
+            // What the weekly plan cannot fit into the days left. Negative means over.
+            "week_unallocated_kcal": health.nutritionFlex
+                .map { .number(Double($0.unallocatedCaloriesKcal)) } ?? .null,
+            "week_unallocated_protein_g": health.nutritionFlex
+                .map { .number($0.unallocatedProteinGrams.rounded()) } ?? .null,
         ]
     }
 
@@ -94,12 +94,11 @@ extension SpindleAppToolExecutor {
     }
 
     func undoNutritionTargets(_ payload: String) async -> Bool {
-        if let undo: GuardedUndo<NutritionTargetAgreement> = decodeUndoPayload(base64: payload) {
-            guard undo.applies(to: health.nutritionAgreement) else { return false }
-            return await health.saveNutritionAgreement(undo.previous)
-        }
-        guard let undo: NutritionAgreementUndo = decodeUndoPayload(base64: payload) else { return false }
-        return await health.saveNutritionAgreement(undo.agreement)
+        guard
+            let undo: GuardedUndo<NutritionTargetAgreement> = decodeUndoPayload(base64: payload),
+            undo.applies(to: health.nutritionAgreement)
+        else { return false }
+        return await health.saveNutritionAgreement(undo.previous)
     }
 
     private func nutritionAgreement(_ args: [String: BYOKJSONValue]) throws -> NutritionTargetAgreement {

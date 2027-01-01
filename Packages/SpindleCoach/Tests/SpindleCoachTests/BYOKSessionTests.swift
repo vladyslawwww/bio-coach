@@ -23,9 +23,9 @@ struct BYOKSessionTests {
         let executor = SessionTool()
         let (events, sink) = AsyncStream<BYOKTurnEvent>.makeStream()
         await #expect(throws: BYOKCoachError.invalidResponse) {
-            try await BYOKHarnessAgent(transport: transport).runTurn(input, executor: executor) { event in
-                sink.yield(event)
-            }
+            try await BYOKHarnessAgent(transport: transport).runTurn(
+                input, executor: executor, onEvent: { _ = sink.yield($0) }
+            )
         }
         sink.finish()
         var visible = ""

@@ -2,8 +2,8 @@ import SpindleDomain
 import SwiftUI
 
 extension FitNotesExerciseSheet {
-    var gymPreferences: TrainingVenuePreferences {
-        trainingStore.state.venuePreferences
+    var gymPreferences: GymSettings {
+        trainingStore.state.gyms
     }
 
     var selectedGym: TrainingVenueProfile? {
@@ -11,7 +11,7 @@ extension FitNotesExerciseSheet {
     }
 
     var selectedMachine: GymMachineProfile? {
-        selectedGym?.machines?.first { $0.id == machineID }
+        selectedGym?.machines.first { $0.id == machineID }
     }
 
     var matchingMachines: [GymMachineProfile] {
@@ -53,7 +53,7 @@ extension FitNotesExerciseSheet {
     }
 
     func seedEquipment(from set: ExerciseSetLog?) {
-        let saved = gymPreferences.exerciseLibrary?.first { $0.id == exerciseID }
+        let saved = gymPreferences.exerciseLibrary.first { $0.id == exerciseID }
         if let set {
             gymID = set.venueID
             machineID = set.machineID

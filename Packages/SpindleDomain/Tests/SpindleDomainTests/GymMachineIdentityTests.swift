@@ -4,57 +4,6 @@ import Testing
 
 @Suite("Gym machine identity and history")
 struct GymMachineIdentityTests {
-    @Test("Progression keeps loads separate for two machines and restores the selected machine")
-    func progressionIsScopedToVenueAndMachine() throws {
-        let first = try ExerciseSetLog(
-            exerciseName: "Chest Press",
-            exerciseID: "chest-press",
-            machineID: "machine-a",
-            venueID: "gym-a",
-            loadKg: 40,
-            reps: 12,
-            rir: 2,
-            mindMuscleConnection: 4,
-            perceivedTension: 4
-        )
-        let second = try ExerciseSetLog(
-            exerciseName: "Chest Press",
-            exerciseID: "chest-press",
-            machineID: "machine-b",
-            venueID: "gym-a",
-            loadKg: 70,
-            reps: 12,
-            rir: 2,
-            mindMuscleConnection: 4,
-            perceivedTension: 4
-        )
-        let firstSession = WorkoutSession(
-            startedAt: Date(timeIntervalSince1970: 1_760_000_000),
-            durationMinutes: 30,
-            sets: [first],
-            venueID: "gym-a"
-        )
-        let secondSession = WorkoutSession(
-            startedAt: Date(timeIntervalSince1970: 1_760_100_000),
-            durationMinutes: 30,
-            sets: [second],
-            venueID: "gym-a"
-        )
-        let history = [firstSession, secondSession]
-
-        let firstMachineTarget = TrainingProgressionEngine.recommend(
-            history: history, exerciseName: "Chest Press", venueID: "gym-a", machineID: "machine-a"
-        )
-        let secondMachineTarget = TrainingProgressionEngine.recommend(
-            history: history, exerciseName: "Chest Press", venueID: "gym-a", machineID: "machine-b"
-        )
-
-        #expect(firstMachineTarget.target.loadKg == 42.5)
-        #expect(firstMachineTarget.target.reps == 8)
-        #expect(secondMachineTarget.target.loadKg == 72.5)
-        #expect(secondMachineTarget.target.reps == 8)
-    }
-
     @Test("Alternative ranking returns every suitable machine and puts exact exercise matches first")
     func alternativesAreRankedWithoutFixedCap() {
         let machines = (0 ..< 8).map { index in
@@ -146,50 +95,5 @@ struct GymMachineIdentityTests {
         #expect(edited.exerciseName == "Plate-loaded press")
         #expect(edited.photoData == Data([4, 5, 6]))
         #expect(TrainingExerciseIdentity.id(for: "Chest Press") == "chest-press")
-    }
-
-    @Test("Progression keeps loads separate across different venues")
-    func progressionIsScopedToVenue() throws {
-        let homeSet = try ExerciseSetLog(
-            exerciseName: "Lat Pulldown",
-            exerciseID: "lat-pulldown",
-            venueID: "home-gym",
-            loadKg: 45,
-            reps: 10,
-            rir: 2,
-            mindMuscleConnection: 4,
-            perceivedTension: 4
-        )
-        let commercialSet = try ExerciseSetLog(
-            exerciseName: "Lat Pulldown",
-            exerciseID: "lat-pulldown",
-            venueID: "commercial-gym",
-            loadKg: 80,
-            reps: 12,
-            rir: 1,
-            mindMuscleConnection: 4,
-            perceivedTension: 4
-        )
-        let history = [
-            WorkoutSession(
-                startedAt: Date(timeIntervalSince1970: 1_760_000_000),
-                durationMinutes: 30,
-                sets: [homeSet],
-                venueID: "home-gym"
-            ),
-            WorkoutSession(
-                startedAt: Date(timeIntervalSince1970: 1_760_100_000),
-                durationMinutes: 30,
-                sets: [commercialSet],
-                venueID: "commercial-gym"
-            ),
-        ]
-        let recommendation = TrainingProgressionEngine.recommend(
-            history: history,
-            exerciseName: "Lat Pulldown",
-            venueID: "home-gym"
-        )
-        #expect(recommendation.target.loadKg == 45)
-        #expect(recommendation.action == .addReps)
     }
 }

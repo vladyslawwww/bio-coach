@@ -77,10 +77,6 @@ public struct HealthSourceConnectionState: Codable, Equatable, Sendable {
         !disconnectedSources.contains(source)
     }
 
-    public func isDisconnected(_ source: HealthSource) -> Bool {
-        disconnectedSources.contains(source)
-    }
-
     /// Whether new sync should fetch Apple Health data.
     public var shouldFetchAppleHealth: Bool {
         isConnected(.appleHealth)
@@ -106,21 +102,6 @@ public struct HealthSourceConnectionState: Codable, Equatable, Sendable {
 
 /// Pure filtering + retention policy for disconnected sources.
 public enum HealthSourceSyncPolicy {
-    /// Whether new Apple Health snapshots should be fetched.
-    public static func shouldFetchAppleHealth(_ state: HealthSourceConnectionState) -> Bool {
-        state.shouldFetchAppleHealth
-    }
-
-    /// Whether retained Fitatu history should load.
-    public static func shouldLoadFitatu(_ state: HealthSourceConnectionState) -> Bool {
-        state.shouldSyncFitatu
-    }
-
-    /// Whether new Fitatu CSV imports are allowed.
-    public static func allowsFitatuImport(_ state: HealthSourceConnectionState) -> Bool {
-        state.shouldSyncFitatu
-    }
-
     /// Removes Fitatu-sourced nutrition + workouts from newly fetched snapshots when Fitatu is disconnected.
     /// Non-Fitatu metrics are preserved; retained records are untouched. Never invents data.
     public static func filterIncomingFitatu(
@@ -148,11 +129,6 @@ public enum HealthSourceSyncPolicy {
             hasMeasuredSteps: snapshot.hasMeasuredSteps,
             hasMeasuredActiveEnergy: snapshot.hasMeasuredActiveEnergy
         )
-    }
-
-    /// Removes Fitatu provenance from an Apple Health snapshot, preserving appleHealth metrics.
-    public static func stripFitatuFromAppleHealth(_ snapshot: DailyHealthSnapshot) -> DailyHealthSnapshot {
-        stripFitatu(snapshot)
     }
 
     public static func isFitatu(_ kind: DataSourceKind) -> Bool {

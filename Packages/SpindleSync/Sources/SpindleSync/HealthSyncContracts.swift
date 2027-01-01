@@ -23,14 +23,8 @@ public enum HealthSyncError: Error, Equatable, Sendable {
     case queryFailed(String)
 }
 
-/// Deletes an exact Apple Health workout only when it was created by Spindle.
-public protocol HealthWorkoutDeletionSourceProtocol: Sendable {
-    func deleteSpindleWorkout(id: UUID) async throws -> Bool
-}
-
 /// Protocol boundary for Apple HealthKit / Fitatu / manual adapters so tests never hit live HealthKit.
 public protocol HealthDataSourceProtocol: Sendable {
-    var sourceKind: DataSourceKind { get }
     func authorizationStatus() async -> HealthAuthorizationStatus
     func requestAuthorization() async throws -> HealthAuthorizationStatus
     func fetchSnapshots(from startDate: Date, to endDate: Date) async throws -> [DailyHealthSnapshot]

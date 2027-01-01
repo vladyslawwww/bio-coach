@@ -73,7 +73,6 @@ struct PillarCalendarEngineEdgeTests {
             calendar: cal
         )
         let day = PillarCalendarEngine.range(from: dayDate, to: dayDate, input: input)[0]
-        #expect(day.habitHits["steps"] == true)
         #expect(day.detail(for: .longevity)?.status == .partial)
         #expect(day.detail(for: .longevity)?.progress == 0.5)
         #expect(day.detail(for: .consistency)?.status == .partial)

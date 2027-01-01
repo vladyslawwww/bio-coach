@@ -10,11 +10,10 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
     public let scheduledMinuteOfDay: Int
     public let timingSlot: SupplementTimingSlot
     public let notes: String?
-    public let cue: RoutineCue?
     public let productLabel: SupplementProductLabel?
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, amount, unit, scheduledMinuteOfDay, timingSlot, notes, cue, productLabel
+        case id, name, amount, unit, scheduledMinuteOfDay, timingSlot, notes, productLabel
     }
 
     public init(
@@ -25,8 +24,7 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
         scheduledMinuteOfDay: Int,
         timingSlot: SupplementTimingSlot? = nil,
         notes: String? = nil,
-        productLabel: SupplementProductLabel? = nil,
-        cue: RoutineCue? = nil
+        productLabel: SupplementProductLabel? = nil
     ) throws {
         let normalizedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedAmount = amount.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -46,7 +44,6 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
         self.scheduledMinuteOfDay = scheduledMinuteOfDay
         self.timingSlot = timingSlot ?? SupplementTimingSlot.inferred(fromMinute: scheduledMinuteOfDay)
         self.notes = trimmedNotes?.isEmpty == true ? nil : trimmedNotes
-        self.cue = cue
         self.productLabel = productLabel
     }
 
@@ -59,7 +56,6 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
         let minute = try container.decode(Int.self, forKey: .scheduledMinuteOfDay)
         let slot = try container.decode(SupplementTimingSlot.self, forKey: .timingSlot)
         let notes = try container.decodeIfPresent(String.self, forKey: .notes)
-        let cue = try container.decodeIfPresent(RoutineCue.self, forKey: .cue)
         try self.init(
             id: id,
             name: name,
@@ -68,52 +64,18 @@ public struct SupplementSchedule: Identifiable, Codable, Equatable, Sendable {
             scheduledMinuteOfDay: minute,
             timingSlot: slot,
             notes: notes,
-            productLabel: container.decodeIfPresent(SupplementProductLabel.self, forKey: .productLabel),
-            cue: cue
+            productLabel: container.decodeIfPresent(SupplementProductLabel.self, forKey: .productLabel)
         )
     }
-}
 
-/// A user-reviewed proposal. It becomes active only after explicit approval.
-public struct SupplementChangeProposal: Identifiable, Codable, Equatable, Sendable {
-    public let id: UUID
-    public let currentScheduleID: UUID?
-    public let proposedSchedule: SupplementSchedule
-    public let reason: String
-    public let evidence: String
-    /// Local log identifiers used to derive this proposal.
-    public let evidenceLogIDs: [UUID]
-    public let uncertainty: String
-    public let createdAt: Date
-
-    public var evidenceKey: String {
-        guard !evidenceLogIDs.isEmpty else { return id.uuidString }
-        return evidenceLogIDs.map(\.uuidString).sorted().joined(separator: ":")
-    }
-
-    public init(
-        id: UUID = UUID(),
-        currentScheduleID: UUID?,
-        proposedSchedule: SupplementSchedule,
-        reason: String,
-        evidence: String,
-        evidenceLogIDs: [UUID] = [],
-        uncertainty: String,
-        createdAt: Date
-    ) throws {
-        let normalizedReason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedEvidence = evidence.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedUncertainty = uncertainty.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalizedReason.isEmpty, !normalizedEvidence.isEmpty, !normalizedUncertainty.isEmpty else {
-            throw DomainValidationError.incompleteSupplementProposal
+    /// Slot, then time, then name.
+    static func dayOrder(_ lhs: Self, _ rhs: Self) -> Bool {
+        if lhs.timingSlot != rhs.timingSlot {
+            return lhs.timingSlot.sortOrder < rhs.timingSlot.sortOrder
         }
-        self.id = id
-        self.currentScheduleID = currentScheduleID
-        self.proposedSchedule = proposedSchedule
-        self.reason = normalizedReason
-        self.evidence = normalizedEvidence
-        self.evidenceLogIDs = evidenceLogIDs
-        self.uncertainty = normalizedUncertainty
-        self.createdAt = createdAt
+        if lhs.scheduledMinuteOfDay != rhs.scheduledMinuteOfDay {
+            return lhs.scheduledMinuteOfDay < rhs.scheduledMinuteOfDay
+        }
+        return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
     }
 }

@@ -52,19 +52,16 @@ struct IntakeDraftStoreTests {
         try removeTemporaryDirectory(for: file)
     }
 
-    @Test("AC-1: Blank answers remain unanswered and deleting a draft is profile-scoped")
-    func blankAnswerAndScopedDelete() async throws {
+    @Test("AC-1: Blank answers remain unanswered and other profiles keep theirs")
+    func blankAnswer() async throws {
         let store = IntakeDraftStore(file: nil)
         try await store.save("   ", for: .goals, profileID: "synthetic-profile-a")
         try await store.save("Sleep better", for: .goals, profileID: "synthetic-profile-b")
 
         let blank = try await store.load(profileID: "synthetic-profile-a")
-        #expect(blank.nextUnansweredQuestion == .goals)
-        try await store.delete(profileID: "synthetic-profile-a")
 
-        let deleted = try await store.load(profileID: "synthetic-profile-a")
         let retained = try await store.load(profileID: "synthetic-profile-b")
-        #expect(deleted.answer(for: .goals) == nil)
+        #expect(blank.nextUnansweredQuestion == .goals)
         #expect(retained.answer(for: .goals) == "Sleep better")
     }
 

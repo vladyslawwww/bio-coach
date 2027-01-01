@@ -221,10 +221,6 @@ public struct WatchSetFormState: Equatable, Sendable {
         loadKg = Self.clampLoad(value)
     }
 
-    public mutating func adjustLoad(steps: Int) {
-        setLoad(loadKg + Double(steps) * Self.loadStepKg)
-    }
-
     public mutating func setReps(_ value: Int) {
         reps = min(max(value, 1), Self.maxReps)
     }

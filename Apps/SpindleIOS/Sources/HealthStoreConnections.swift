@@ -49,24 +49,6 @@ extension HealthStore {
         }
     }
 
-    /// Removes only records owned by `source`, leaving manual and other imported records untouched.
-    func removeRetainedRecords(for source: HealthSource) async throws {
-        invalidateHealthFetches()
-        removingHealthSources.insert(source)
-        defer { removingHealthSources.remove(source) }
-        switch source {
-        case .appleHealth:
-            try await importedHealthRepository?.removeAll(for: .appleHealth)
-            importedByDayId.removeAll()
-        case .fitatu:
-            try await importedHealthRepository?.removeAll(for: .fitatuViaHealthKit)
-            _ = try await nutritionRepository?.removeAll()
-            fitatuHealthKitByDayId.removeAll()
-            csvSnapshots.removeAll()
-        }
-        rebuildSnapshots()
-    }
-
     func invalidateHealthFetches() {
         healthFetchGeneration.invalidate()
     }

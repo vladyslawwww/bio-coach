@@ -8,24 +8,6 @@ public actor ImportedNutritionRepository {
         var previous: [String: DailyHealthSnapshot]?
         var agreement: NutritionTargetAgreement?
         var dailyGoals: NutritionDailyTarget?
-        var reviewedDayIDs: Set<String> = []
-        var lockedTargets: [String: NutritionDailyTarget] = [:]
-
-        init(
-            current: [String: DailyHealthSnapshot] = [:],
-            previous: [String: DailyHealthSnapshot]? = nil,
-            agreement: NutritionTargetAgreement? = nil,
-            dailyGoals: NutritionDailyTarget? = nil,
-            reviewedDayIDs: Set<String> = [],
-            lockedTargets: [String: NutritionDailyTarget] = [:]
-        ) {
-            self.current = current
-            self.previous = previous
-            self.agreement = agreement
-            self.dailyGoals = dailyGoals
-            self.reviewedDayIDs = reviewedDayIDs
-            self.lockedTargets = lockedTargets
-        }
     }
 
     private let file: URL?
@@ -41,53 +23,27 @@ public actor ImportedNutritionRepository {
     }
 
     public func replace(with snapshots: [DailyHealthSnapshot]) throws -> [DailyHealthSnapshot] {
-        let history = try readHistory()
+        var history = try readHistory()
         var updated = history.current
         for snapshot in snapshots where snapshot.nutrition?.source == .fitatuImport {
             updated[snapshot.id] = preservingPriorTarget(for: snapshot, prior: updated[snapshot.id])
         }
         if updated != history.current {
-            try writeHistory(History(
-                current: updated,
-                previous: history.current,
-                agreement: history.agreement,
-                dailyGoals: history.dailyGoals,
-                reviewedDayIDs: history.reviewedDayIDs,
-                lockedTargets: history.lockedTargets
-            ))
+            history.previous = history.current
+            history.current = updated
+            try writeHistory(history)
         }
         return sorted(updated)
     }
 
-    /// Removes all retained Fitatu imports. Separate from disconnecting Fitatu; never removes other sources.
-    public func removeAll() throws -> [DailyHealthSnapshot] {
-        let history = try readHistory()
-        if history.current.isEmpty {
-            return []
-        }
-        try writeHistory(History(
-            current: [:],
-            previous: history.current,
-            agreement: history.agreement,
-            dailyGoals: history.dailyGoals,
-            reviewedDayIDs: history.reviewedDayIDs,
-            lockedTargets: history.lockedTargets
-        ))
-        return []
-    }
-
     public func undo() throws -> [DailyHealthSnapshot] {
-        let history = try readHistory()
+        var history = try readHistory()
         guard let previous = history.previous else {
             return sorted(history.current)
         }
-        try writeHistory(History(
-            current: previous,
-            agreement: history.agreement,
-            dailyGoals: history.dailyGoals,
-            reviewedDayIDs: history.reviewedDayIDs,
-            lockedTargets: history.lockedTargets
-        ))
+        history.current = previous
+        history.previous = nil
+        try writeHistory(history)
         return sorted(previous)
     }
 
@@ -96,15 +52,9 @@ public actor ImportedNutritionRepository {
     }
 
     public func saveTargetAgreement(_ agreement: NutritionTargetAgreement?) throws {
-        let history = try readHistory()
-        try writeHistory(History(
-            current: history.current,
-            previous: history.previous,
-            agreement: agreement,
-            dailyGoals: history.dailyGoals,
-            reviewedDayIDs: history.reviewedDayIDs,
-            lockedTargets: history.lockedTargets
-        ))
+        var history = try readHistory()
+        history.agreement = agreement
+        try writeHistory(history)
     }
 
     public func loadDailyGoals() throws -> NutritionDailyTarget? {
@@ -115,33 +65,6 @@ public actor ImportedNutritionRepository {
         var history = try readHistory()
         history.dailyGoals = goals
         try writeHistory(history)
-    }
-
-    public func reviewedDayIDs() throws -> Set<String> {
-        try readHistory().reviewedDayIDs
-    }
-
-    public func reviewDay(id: String, target: NutritionDailyTarget? = nil) throws -> Set<String> {
-        let history = try readHistory()
-        var reviewed = history.reviewedDayIDs
-        reviewed.insert(id)
-        var lockedTargets = history.lockedTargets
-        if let target {
-            lockedTargets[id] = target
-        }
-        try writeHistory(History(
-            current: history.current,
-            previous: history.previous,
-            agreement: history.agreement,
-            dailyGoals: history.dailyGoals,
-            reviewedDayIDs: reviewed,
-            lockedTargets: lockedTargets
-        ))
-        return reviewed
-    }
-
-    public func lockedTargets() throws -> [String: NutritionDailyTarget] {
-        try readHistory().lockedTargets
     }
 
     private func readHistory() throws -> History {

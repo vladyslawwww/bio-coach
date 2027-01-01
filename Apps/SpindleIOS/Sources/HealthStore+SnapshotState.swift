@@ -5,9 +5,7 @@ extension HealthStore {
     func rebuildSnapshots() {
         let combined = Array(importedByDayId.values) + Array(manualByDayId.values)
         snapshots = HealthSnapshotMerger().merge(
-            combined + Array(fitatuHealthKitByDayId.values) + csvSnapshots,
-            excludingWorkoutIDs: deletedWorkoutIDs,
-            excludingAppleHealthWorkouts: !hasLoadedWorkoutDeletionTombstones
+            combined + Array(fitatuHealthKitByDayId.values) + csvSnapshots
         )
         let today = currentDayId
         if let index = snapshots.firstIndex(where: { $0.id == today }) {

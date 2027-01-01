@@ -5,7 +5,7 @@ import Testing
 
 @Suite("Local measurement check-ins")
 struct MeasurementCheckInRepositoryTests {
-    @Test("AC-1: measurements and source choices persist; photos remain separate local bytes")
+    @Test("AC-1: measurements persist; photos remain separate local bytes")
     func localMeasurementAndPhotoPersistence() async throws {
         let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let metadataFile = base.appending(path: "check-ins.json")
@@ -41,11 +41,9 @@ struct MeasurementCheckInRepositoryTests {
             completedAt: date + 20
         ))
         try await photos.save(Data([0x53, 0x59, 0x4E, 0x54, 0x48, 0x45, 0x54, 0x49, 0x43]), as: photo)
-        try await repository.select(appleHealth.id, for: checkInID, kind: .weight)
 
         let reopened = try await MeasurementCheckInRepository(file: metadataFile).snapshot()
         #expect(reopened.schedule == schedule)
-        #expect(reopened.selectedTrend(for: .weight).map(\.id) == [appleHealth.id])
         #expect(reopened.checkIns.first?.readings.count == 2)
         #expect(try await photos.load(photo.id).count == 9)
 

@@ -121,7 +121,6 @@ struct ExerciseProgressAnalyticsTests {
 
         let dayOneSessions = ExerciseProgressAnalytics.sessions(on: dayOne, in: [s1, s2], calendar: utc)
         #expect(dayOneSessions.map(\.id) == [s1.id])
-        #expect(ExerciseProgressAnalytics.loggedDayIDs(in: [s1, s2], calendar: utc).count == 2)
     }
 
     @Test("Set volume at exact prior tolerance boundary does not trigger a Volume PR")
@@ -242,15 +241,7 @@ struct ExerciseProgressAnalyticsTests {
             mindMuscleConnection: 4,
             perceivedTension: 4
         )
-        #expect(ExerciseProgressAnalytics.matches(
-            set: bench,
-            exerciseName: "Barbell Bench Press",
-            exerciseID: "barbell_bench_press"
-        ))
-        #expect(!ExerciseProgressAnalytics.matches(
-            set: bench,
-            exerciseName: "Barbell Squat",
-            exerciseID: "barbell_squat"
-        ))
+        #expect(bench.isExercise(named: "Barbell Bench Press", id: "barbell_bench_press"))
+        #expect(!bench.isExercise(named: "Barbell Squat", id: "barbell_squat"))
     }
 }

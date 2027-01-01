@@ -3,7 +3,6 @@ public import SpindleDomain
 
 /// Deterministic in-memory fake HealthKit data source for tests and explicit DEBUG launch scenarios.
 public actor FakeHealthKitDataSource: HealthDataSourceProtocol {
-    public let sourceKind: DataSourceKind
     private var currentStatus: HealthAuthorizationStatus
     private var stagedSnapshots: [DailyHealthSnapshot]
     private var stagedBodyMass: [BodyMassSample]
@@ -11,14 +10,12 @@ public actor FakeHealthKitDataSource: HealthDataSourceProtocol {
     private let clearErrorAfterFailure: Bool
 
     public init(
-        sourceKind: DataSourceKind = .appleHealth,
         initialStatus: HealthAuthorizationStatus = .notDetermined,
         snapshots: [DailyHealthSnapshot] = [],
         bodyMass: [BodyMassSample] = [],
         simulatedError: HealthSyncError? = nil,
         clearErrorAfterFailure: Bool = false
     ) {
-        self.sourceKind = sourceKind
         currentStatus = initialStatus
         stagedSnapshots = snapshots
         stagedBodyMass = bodyMass

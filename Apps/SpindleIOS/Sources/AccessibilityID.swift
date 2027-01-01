@@ -22,6 +22,7 @@ enum AccessibilityID {
     static let strandSources = "spindle.strand.sources"
     static let strandHistory = "spindle.strand.history"
     static let strandAsk = "spindle.strand.ask"
+    static let strandGoal = "spindle.strand.goal"
     static let everythingList = "spindle.everything.list"
     static let pastDaysPreviousMonth = "spindle.pastDays.previousMonth"
     static let pastDaysNextMonth = "spindle.pastDays.nextMonth"
@@ -58,6 +59,14 @@ enum AccessibilityID {
     static let foodDishName = "spindle.food.dishName"
     static let foodDishWeight = "spindle.food.dishWeight"
     static let foodDishSave = "spindle.food.dishSave"
+
+    // Goals
+    static let goalMeasure = "spindle.goals.measure"
+    static let goalTarget = "spindle.goals.target"
+    static let goalPace = "spindle.goals.pace"
+    static let goalStepper = "spindle.goals.stepper"
+    static let goalSave = "spindle.goals.save"
+    static let goalUndo = "spindle.goals.undo"
 
     // Body numbers
     static let numbersReading = "spindle.numbers.reading"

@@ -8,7 +8,8 @@ struct AnalyticsExplorerView: View {
     @Bindable var health: HealthStore
     @Bindable var wellness: WellnessRoutineStore
     @Bindable var measurements: MeasurementCheckInStore
-    let goals: ProgressGoalStore
+    let cardio: CardioStore
+    let goal: BodyGoal?
     let onAskClew: ((String) -> Void)?
 
     @Environment(\.dismiss) var dismiss
@@ -31,7 +32,8 @@ struct AnalyticsExplorerView: View {
         health: HealthStore,
         wellness: WellnessRoutineStore,
         measurements: MeasurementCheckInStore,
-        goals: ProgressGoalStore,
+        cardio: CardioStore,
+        goal: BodyGoal?,
         onAskClew: ((String) -> Void)? = nil
     ) {
         _selectedLens = State(initialValue: initialLens)
@@ -39,7 +41,8 @@ struct AnalyticsExplorerView: View {
         self.health = health
         self.wellness = wellness
         self.measurements = measurements
-        self.goals = goals
+        self.cardio = cardio
+        self.goal = goal
         self.onAskClew = onAskClew
     }
 
@@ -57,6 +60,7 @@ struct AnalyticsExplorerView: View {
             healthSnapshots: health.snapshots,
             wellnessSnapshot: wellness.snapshot,
             measurements: measurements.snapshot,
+            cardio: cardio.sessions,
             referenceDate: selectedLens == .training ? Date() : health.now(),
             calendar: health.calendar,
             trainingMuscle: selectedMuscle
@@ -93,7 +97,7 @@ struct AnalyticsExplorerView: View {
                     if selectedLens == .training || selectedLens == .body {
                         AnatomyCard(
                             input: analyticsInput,
-                            goals: goals.current,
+                            goal: goal,
                             range: selectedRange,
                             selection: $selectedMuscle
                         )

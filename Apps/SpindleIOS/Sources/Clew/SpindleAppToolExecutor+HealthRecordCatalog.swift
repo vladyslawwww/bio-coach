@@ -9,9 +9,9 @@ extension SpindleToolCatalog {
     static let healthRecordTools = [
         tool(
             "get_clew_health_records",
-            "Read dated biomarkers, injuries, lifestyle factors, outcomes, and reassessments.",
+            "Read dated biomarkers, injuries, lifestyle factors, and outcomes.",
             props: [
-                "category": prop("string", "biomarker, injury, lifestyle, outcome, or reassessment"),
+                "category": prop("string", "biomarker, injury, lifestyle, or outcome"),
                 "name": prop("string", "Optional name search"),
                 "limit": prop("integer", "Maximum records, default 30"),
             ]
@@ -22,7 +22,7 @@ extension SpindleToolCatalog {
                 + "Record exactly the values, units and optional lab range provided by the user.",
             props: [
                 "id": prop("string", "Existing record UUID for updates"),
-                "category": prop("string", "biomarker, injury, lifestyle, outcome, or reassessment"),
+                "category": prop("string", "biomarker, injury, lifestyle, or outcome"),
                 "name": prop("string", "Marker, injury, lifestyle factor, or recommended change"),
                 "at": prop("string", "ISO timestamp or local date"),
                 "value": prop(

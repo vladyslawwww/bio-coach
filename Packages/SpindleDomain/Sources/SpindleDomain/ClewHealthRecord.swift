@@ -7,7 +7,6 @@ public struct ClewHealthRecord: Codable, Equatable, Identifiable, Sendable {
         case injury
         case lifestyle
         case outcome
-        case reassessment
     }
 
     public struct Quantity: Codable, Equatable, Sendable {

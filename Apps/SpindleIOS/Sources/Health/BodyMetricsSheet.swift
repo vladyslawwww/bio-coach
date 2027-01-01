@@ -7,7 +7,7 @@ import SwiftUI
 struct BodyMetricsSheet: View {
     @Bindable var measurements: MeasurementCheckInStore
     @Bindable var health: HealthStore
-    let goals: ProgressGoalStore
+    let goal: BodyGoal?
     let onSaved: (String) -> Void
     @Environment(\.dismiss) var dismiss
 
@@ -73,7 +73,7 @@ struct BodyMetricsSheet: View {
                     nutrition: health.snapshots,
                     referenceDate: health.now(),
                     calendar: health.calendar
-                ), goals: goals)
+                ), goal: goal)
                 photoGallerySection
             }
             .navigationTitle("Body")

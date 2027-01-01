@@ -91,12 +91,15 @@ struct SpindleEverythingView: View {
             },
         ]),
         Group(title: "Plan", entries: [
+            Entry(title: "Goals", detail: "The result you want, and a goal for each pillar") {
+                $0.open(.goals)
+            },
             Entry(title: "Daily list", detail: "What each day asks for, and when") { $0.present(.routine) },
             Entry(title: "Workout routines", detail: "Saved sessions to start from") {
                 $0.present(.routines)
             },
             Entry(title: "Gyms", detail: "Machines and equipment you have") { $0.present(.gyms) },
-            Entry(title: "Setup", detail: "Goals, schedule and reassessment") { $0.openSetup() },
+            Entry(title: "Setup", detail: "Goals, schedule, health and Clew") { $0.openSetup() },
         ]),
         Group(title: "Clew and app", entries: [
             Entry(title: "Clew", detail: "Ask about or change anything") { $0.open(.clew) },

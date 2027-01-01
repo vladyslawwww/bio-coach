@@ -53,12 +53,9 @@ struct HistoricalAnalytics3DEngineTests {
                 isGymVisit: true
             ),
         ]
-        let input = HistoricalAnalytics3DEngine.Input(
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             workouts: workouts,
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: Self.fixedNow,
+            now: Self.fixedNow,
             calendar: cal
         )
         let report = HistoricalAnalytics3DEngine.buildReport(lens: .training, range: .month, input: input)
@@ -81,12 +78,9 @@ struct HistoricalAnalytics3DEngineTests {
             ],
             isGymVisit: true
         )
-        let input = HistoricalAnalytics3DEngine.Input(
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             workouts: [workout],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: Self.fixedNow,
+            now: Self.fixedNow,
             calendar: cal
         )
 
@@ -105,12 +99,10 @@ struct HistoricalAnalytics3DEngineTests {
             Self.makeHealthDay(day1, steps: 9400, sleep: 7.8, hrv: 68, cal: cal),
             Self.makeHealthDay(day2, steps: 11200, sleep: 8.2, hrv: 74, cal: cal),
         ]
-        let input = try HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: snaps,
-            wellnessSnapshot: Self.makeWellnessFixture(day: day1),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: Self.fixedNow,
+        let input = try HistoricalAnalytics3DEngine.Input.fixture(
+            days: snaps,
+            wellness: Self.makeWellnessFixture(day: day1),
+            now: Self.fixedNow,
             calendar: cal
         )
         let recovery = HistoricalAnalytics3DEngine.buildReport(lens: .recovery, range: .week, input: input)
@@ -118,12 +110,8 @@ struct HistoricalAnalytics3DEngineTests {
         #expect(recovery.kpis[0].value == "8.0 h")
         #expect(recovery.summaryInsight.contains("8.0 h"))
 
-        let emptyInput = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
-            measurements: MeasurementCheckInSnapshot(),
-            referenceDate: Self.fixedNow,
+        let emptyInput = HistoricalAnalytics3DEngine.Input.fixture(
+            now: Self.fixedNow,
             calendar: cal
         )
         let emptyRecovery = HistoricalAnalytics3DEngine.buildReport(
@@ -186,12 +174,9 @@ struct HistoricalAnalytics3DEngineTests {
             Self.makeCheckIn(daysAgo: 7, weight: 81.2, bodyFat: nil, waist: nil),
             Self.makeCheckIn(daysAgo: 0, weight: 80.6, bodyFat: nil, waist: 83.5),
         ]
-        let input = HistoricalAnalytics3DEngine.Input(
-            workouts: [],
-            healthSnapshots: [],
-            wellnessSnapshot: WellnessRoutineSnapshot(),
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
             measurements: MeasurementCheckInSnapshot(checkIns: checkIns),
-            referenceDate: Self.fixedNow,
+            now: Self.fixedNow,
             calendar: cal
         )
         let report = HistoricalAnalytics3DEngine.buildReport(lens: .body, range: .month, input: input)

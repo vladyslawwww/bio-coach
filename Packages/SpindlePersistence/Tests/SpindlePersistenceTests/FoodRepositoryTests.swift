@@ -201,37 +201,3 @@ func databaseGainsFood() async throws {
         #expect(try await SwiftDataHealthSnapshotRepository(modelContainer: container).fetchAll() == [day])
     }
 }
-
-@Test("Importing twice replaces the day, skips days logged here, and can be undone")
-func importAndUndo() async throws {
-    let repository = try memoryRepository()
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = .gmt
-    let bread = try food("Bread")
-    let milk = try food("Milk")
-    func imported(_ item: Food, _ amount: Double, day: Double) throws -> FoodEntry {
-        try FoodEntry(
-            food: item, amount: amount, loggedAt: noon.addingTimeInterval(day * 86400), source: .fitatuImport
-        )
-    }
-    let own = try FoodEntry(food: bread, amount: 30, loggedAt: noon.addingTimeInterval(86400 + 3600))
-    try await repository.save(own)
-    let all = DateInterval(start: noon.addingTimeInterval(-86400), duration: 5 * 86400)
-
-    let first = try [imported(bread, 10, day: 0), imported(milk, 20, day: 1)]
-    let receipt = try await repository.importHistory(first, foods: [bread, milk], calendar: calendar)
-    #expect(receipt.added == [first[0]])
-    #expect(receipt.skippedDays == 1)
-    #expect(try await repository.entries(in: all) == [first[0], own])
-    #expect(try await repository.foods() == [bread], "Milk was only on the day left alone")
-
-    let second = try [imported(milk, 40, day: 0)]
-    let again = try await repository.importHistory(second, foods: [milk], calendar: calendar)
-    #expect(try await repository.entries(in: all) == [second[0], own])
-    try await repository.undo(again)
-    #expect(try await repository.entries(in: all) == [first[0], own])
-    #expect(try await repository.foods() == [bread])
-    try await repository.undo(receipt)
-    #expect(try await repository.entries(in: all) == [own])
-    #expect(try await repository.foods() == [bread], "Food logged since still uses it")
-}

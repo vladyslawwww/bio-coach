@@ -20,7 +20,7 @@ public struct OpenFoodFactsClient: Sendable {
     public typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
     private static let fields = [
-        "product_name_pl", "product_name", "brands", "quantity", "product_quantity",
+        "product_name_pl", "product_name", "brands", "product_quantity",
         "product_quantity_unit", "serving_quantity", "serving_quantity_unit", "nutriments",
     ]
     private static let maxBytes = 1_048_576
@@ -34,8 +34,17 @@ public struct OpenFoodFactsClient: Sendable {
     public static var live: Self {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 8
+        configuration.timeoutIntervalForResource = 15
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
         let session = URLSession(configuration: configuration)
-        return Self { try await session.data(for: $0) }
+        return Self { request in
+            let (bytes, response) = try await session.bytes(for: request)
+            defer { bytes.task.cancel() }
+            // One byte too many is enough to refuse a reply, so the rest never loads.
+            let data = try await bytes.prefix(maxBytes + 1).reduce(into: Data()) { $0.append($1) }
+            return (data, response)
+        }
     }
 
     public func product(barcode: String) async throws -> FoodLookup {

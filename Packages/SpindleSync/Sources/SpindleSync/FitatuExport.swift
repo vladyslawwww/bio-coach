@@ -42,7 +42,8 @@ public struct FitatuExport: Equatable, Sendable {
                     food: item.food(id: collector.id(for: item)),
                     amount: item.amount,
                     loggedAt: loggedAt,
-                    source: .fitatuImport
+                    source: .fitatuImport,
+                    diaryDay: clock.diaryDay
                 ))
             } catch is DomainValidationError {
                 skipped += 1
@@ -62,9 +63,9 @@ public struct FitatuExport: Equatable, Sendable {
     public static let empty = Self()
 
     /// Adds a later file. Days in both files count once, from the later one.
-    public mutating func append(_ other: Self, calendar: Calendar) {
-        let days = Set(other.entries.map { calendar.startOfDay(for: $0.loggedAt) })
-        entries.removeAll { days.contains(calendar.startOfDay(for: $0.loggedAt)) }
+    public mutating func append(_ other: Self) {
+        let days = Set(other.entries.map(\.diaryDay))
+        entries.removeAll { days.contains($0.diaryDay) }
         entries += other.entries
         foods += other.foods
         skippedItems += other.skippedItems

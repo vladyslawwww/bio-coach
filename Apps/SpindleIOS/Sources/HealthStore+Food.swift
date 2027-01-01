@@ -35,11 +35,18 @@ extension HealthStore {
         await loadFoodLog()
     }
 
-    func undoFoodImport() async throws {
+    /// Returns what to tell the user when corrected days stayed.
+    func undoFoodImport() async throws -> String? {
         guard let foodRepository, let lastFoodImport else { throw FoodLogError.unavailable }
-        try await foodRepository.undo(lastFoodImport)
+        let keptDays = try await foodRepository.undo(lastFoodImport)
         self.lastFoodImport = nil
         await loadFoodLog()
+        return keptDays == 0
+            ? nil : "Import undone. Days you corrected were kept: \(keptDays.formatted())."
+    }
+
+    func dayCount(_ entries: [FoodEntry]) -> Int {
+        Set(entries.map { calendar.startOfDay(for: $0.loggedAt) }).count
     }
 }
 

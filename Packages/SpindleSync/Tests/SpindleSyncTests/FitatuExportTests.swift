@@ -39,6 +39,7 @@ func readsItems() throws {
     )
     #expect(bread.loggedAt == date(2, 2, 8))
     #expect(bread.source == .fitatuImport)
+    #expect(bread.diaryDay == "2026-02-02")
 
     let eggs = export.entries[1]
     #expect(eggs.amount == 120)
@@ -87,10 +88,8 @@ func keepsKnownFoods() throws {
 func overlappingFiles() throws {
     let first = try FitatuExport(workbook: sample(), known: [], calendar: warsaw)
     var merged = FitatuExport.empty
-    merged.append(first, calendar: warsaw)
-    try merged.append(
-        FitatuExport(workbook: sample(), known: first.foods, calendar: warsaw), calendar: warsaw
-    )
+    merged.append(first)
+    try merged.append(FitatuExport(workbook: sample(), known: first.foods, calendar: warsaw))
     #expect(merged.entries.count == first.entries.count)
     #expect(merged.foods == first.foods)
 }
@@ -120,6 +119,35 @@ func refusesCutSheet() throws {
     #expect(throws: FitatuExportError.unreadable) {
         try FitatuExport(workbook: data, known: [], calendar: warsaw)
     }
+}
+
+@Test("A date that does not exist is left out, not moved to another day")
+func skipsImpossibleDate() throws {
+    func text(_ value: String) throws -> Data {
+        try #require(value.data(using: .utf16LittleEndian))
+    }
+    let whole = try FitatuExport(workbook: sample(), known: [], calendar: warsaw)
+    let onFirstDay = whole.entries.count { $0.diaryDay == "2026-02-02" }
+    var data = try sample()
+    try data.replaceSubrange(#require(data.range(of: text("k 2 lut 2026"))), with: text(" 31 lut 2026"))
+    let export = try FitatuExport(workbook: data, known: [], calendar: warsaw)
+    #expect(onFirstDay > 0)
+    #expect(export.entries.count == whole.entries.count - onFirstDay)
+    #expect(export.skippedItems == whole.skippedItems + onFirstDay)
+}
+
+@Test("A phone with another calendar or time zone reads the same diary days", arguments: [
+    Calendar.Identifier.buddhist, .japanese, .gregorian,
+])
+func readsGregorianDates(identifier: Calendar.Identifier) throws {
+    var phone = Calendar(identifier: identifier)
+    phone.timeZone = try #require(TimeZone(identifier: "Europe/Warsaw"))
+    let expected = try FitatuExport(workbook: sample(), known: [], calendar: warsaw)
+    let here = try FitatuExport(workbook: sample(), known: [], calendar: phone)
+    #expect(here.entries.map(\.loggedAt) == expected.entries.map(\.loggedAt))
+    phone.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+    let away = try FitatuExport(workbook: sample(), known: [], calendar: phone)
+    #expect(away.entries.map(\.diaryDay) == expected.entries.map(\.diaryDay))
 }
 
 @Test("An item whose numbers cannot be true is left out, and the rest is read", arguments: [

@@ -28,20 +28,11 @@ final class FoodEntryEntity {
     }
 }
 
-/// What an import changed, so it can be taken back.
-public struct FoodImportReceipt: Equatable, Sendable {
-    public let added: [FoodEntry]
-    let replaced: [FoodEntry]
-    let addedFoods: [UUID]
-    /// Days left alone because food was already logged in Spindle.
-    public let skippedDays: Int
-}
-
 /// Keeps the user's foods and what they ate on this device. Every call saves completely or not at all.
 @ModelActor
 public actor FoodRepository {
     private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
+    let decoder = JSONDecoder()
     private var saveOperation: @Sendable (ModelContext) throws -> Void = { try $0.save() }
 
     func setSaveOperation(_ operation: @escaping @Sendable (ModelContext) throws -> Void) {
@@ -99,60 +90,7 @@ public actor FoodRepository {
         }
     }
 
-    /// Adds past days from another app. A day imported before is replaced, and a day with food logged in
-    /// Spindle is left alone.
-    public func importHistory(
-        _ entries: [FoodEntry],
-        foods: [Food],
-        calendar: Calendar
-    ) throws -> FoodImportReceipt {
-        var added: [FoodEntry] = []
-        var replaced: [FoodEntry] = []
-        var skippedDays = 0
-        try commit {
-            for (day, incoming) in Dictionary(
-                grouping: entries,
-                by: { calendar.startOfDay(for: $0.loggedAt) }
-            ) {
-                let interval = calendar.dateInterval(of: .day, for: day) ?? DateInterval(
-                    start: day,
-                    duration: 0
-                )
-                let present = try self.entries(in: interval)
-                guard present.allSatisfy({ $0.source != .manualEntry }) else {
-                    skippedDays += 1
-                    continue
-                }
-                try present.forEach { try entryEntity($0.id).map(modelContext.delete) }
-                try incoming.forEach(store)
-                replaced += present
-                added += incoming
-            }
-            let used = Set(added.map(\.foodID))
-            try foods.filter { used.contains($0.id) }.forEach(store)
-        }
-        return FoodImportReceipt(
-            added: added,
-            replaced: replaced,
-            addedFoods: foods.map(\.id),
-            skippedDays: skippedDays
-        )
-    }
-
-    /// Takes an import back. A food it added stays if something logged since uses it.
-    public func undo(_ receipt: FoodImportReceipt) throws {
-        try commit {
-            try receipt.added.forEach { try entryEntity($0.id).map(modelContext.delete) }
-            try receipt.replaced.forEach(store)
-            let everything = DateInterval(start: .distantPast, end: .distantFuture)
-            let used = try Set(entries(in: everything).map(\.foodID))
-            for id in receipt.addedFoods where !used.contains(id) {
-                try entity(id).map(modelContext.delete)
-            }
-        }
-    }
-
-    private func store(_ entry: FoodEntry) throws {
+    func store(_ entry: FoodEntry) throws {
         let payload = try encoder.encode(entry)
         if let stored = try entryEntity(entry.id) {
             stored.loggedAt = entry.loggedAt
@@ -162,7 +100,7 @@ public actor FoodRepository {
         }
     }
 
-    private func store(_ food: Food) throws {
+    func store(_ food: Food) throws {
         let payload = try encoder.encode(food)
         if let stored = try entity(food.id) {
             stored.payload = payload
@@ -171,15 +109,15 @@ public actor FoodRepository {
         }
     }
 
-    private func entity(_ id: UUID) throws -> FoodEntity? {
+    func entity(_ id: UUID) throws -> FoodEntity? {
         try modelContext.fetch(FetchDescriptor<FoodEntity>(predicate: #Predicate { $0.id == id })).first
     }
 
-    private func entryEntity(_ id: UUID) throws -> FoodEntryEntity? {
+    func entryEntity(_ id: UUID) throws -> FoodEntryEntity? {
         try modelContext.fetch(FetchDescriptor<FoodEntryEntity>(predicate: #Predicate { $0.id == id })).first
     }
 
-    private func commit(_ change: () throws -> Void) throws {
+    func commit(_ change: () throws -> Void) throws {
         do {
             try change()
             try saveOperation(modelContext)

@@ -9,128 +9,53 @@ extension BYOKHarnessWireCodec {
         messages: [BYOKHarnessMessage],
         tools: [BYOKToolDefinition]
     ) -> BYOKJSONValue {
-        let thinkingBudget: Int? = switch reasoningEffort {
-        case .auto: nil
-        case .low: 1024
-        case .medium: 4096
-        case .high: 8192
-        }
-        let maxTokens = thinkingBudget.map { $0 + 2048 } ?? 2048
+        // Each marked part is cached on its own: a new memory changes the system prompt but not the tools.
         var body: [String: BYOKJSONValue] = [
             "model": .string(model),
-            "max_tokens": .number(Double(maxTokens)),
-            "system": .string(system),
+            "max_tokens": .number(anthropicMaxTokens),
+            "cache_control": anthropicCacheMarker,
+            "system": .array([.object([
+                "type": .string("text"),
+                "text": .string(system),
+                "cache_control": anthropicCacheMarker,
+            ])]),
             "messages": .array(anthropicMessages(messages)),
         ]
-        if let thinkingBudget {
-            body["thinking"] = .object([
-                "type": .string("enabled"),
-                "budget_tokens": .number(Double(thinkingBudget)),
-            ])
+        if reasoningEffort != .auto, anthropicAcceptsEffort(model) {
+            body["output_config"] = .object(["effort": .string(reasoningEffort.rawValue)])
+            // The 4.6 to 4.8 models only think when asked to. Opus 4.5 has effort but no adaptive thinking.
+            if !model.hasPrefix("claude-opus-4-5") {
+                body["thinking"] = .object(["type": .string("adaptive")])
+            }
         }
         if !tools.isEmpty {
-            body["tools"] = .array(tools.map { tool in
-                .object([
+            body["tools"] = .array(tools.enumerated().map { index, tool in
+                var encoded: [String: BYOKJSONValue] = [
                     "name": .string(tool.name),
                     "description": .string(tool.description),
                     "input_schema": tool.parameters,
-                ])
+                ]
+                if index == tools.count - 1 {
+                    encoded["cache_control"] = anthropicCacheMarker
+                }
+                return .object(encoded)
             })
         }
         return .object(body)
     }
 
-    private static func anthropicMessages(_ messages: [BYOKHarnessMessage]) -> [BYOKJSONValue] {
-        var encoded: [BYOKJSONValue] = []
-        var pendingBlocks: [BYOKJSONValue] = []
-        var pendingPlainText: String?
+    /// Thinking counts toward this limit, so a low one cuts the answer off.
+    private static let anthropicMaxTokens = 16000.0
+    private static let anthropicCacheMarker = BYOKJSONValue.object(["type": .string("ephemeral")])
 
-        func flushUser() {
-            if let text = pendingPlainText {
-                encoded.append(.object(["role": .string("user"), "content": .string(text)]))
-                pendingPlainText = nil
-                return
-            }
-            guard !pendingBlocks.isEmpty else { return }
-            encoded.append(.object(["role": .string("user"), "content": .array(pendingBlocks)]))
-            pendingBlocks.removeAll()
-        }
-
-        func promotePendingText() {
-            if let text = pendingPlainText {
-                pendingBlocks.append(.object(["type": .string("text"), "text": .string(text)]))
-                pendingPlainText = nil
-            }
-        }
-
-        for msg in messages {
-            switch msg {
-            case let .toolResult(callID, _, _, output):
-                promotePendingText()
-                pendingBlocks.append(anthropicToolResult(callID: callID, output: output))
-            case let .user(text, attachments):
-                if pendingPlainText == nil, pendingBlocks.isEmpty, attachments.isEmpty {
-                    pendingPlainText = text
-                } else {
-                    promotePendingText()
-                    pendingBlocks.append(contentsOf: anthropicUserBlocks(
-                        text: text,
-                        attachments: attachments
-                    ))
-                }
-            case let .assistant(text, calls, _):
-                flushUser()
-                encoded.append(anthropicAssistantMessage(text: text, calls: calls))
-            }
-        }
-        flushUser()
-        return encoded
-    }
-
-    private static func anthropicToolResult(callID: String, output: BYOKJSONValue) -> BYOKJSONValue {
-        .object([
-            "type": .string("tool_result"),
-            "tool_use_id": .string(callID),
-            "content": .string(output.jsonString()),
-        ])
-    }
-
-    private static func anthropicUserBlocks(
-        text: String,
-        attachments: [ClewChatAttachment]
-    ) -> [BYOKJSONValue] {
-        var blocks: [BYOKJSONValue] = attachments.map { item in
-            .object([
-                "type": .string("image"),
-                "source": .object([
-                    "type": .string("base64"),
-                    "media_type": .string(item.mimeType),
-                    "data": .string(item.base64Data),
-                ]),
-            ])
-        }
-        if !text.isEmpty || blocks.isEmpty {
-            blocks.append(.object(["type": .string("text"), "text": .string(text)]))
-        }
-        return blocks
-    }
-
-    private static func anthropicAssistantMessage(
-        text: String,
-        calls: [BYOKToolCall]
-    ) -> BYOKJSONValue {
-        var blocks: [BYOKJSONValue] = []
-        if !text.isEmpty {
-            blocks.append(.object(["type": .string("text"), "text": .string(text)]))
-        }
-        for call in calls {
-            blocks.append(.object([
-                "type": .string("tool_use"),
-                "id": .string(call.id),
-                "name": .string(call.name),
-                "input": .object(call.arguments),
-            ]))
-        }
-        return .object(["role": .string("assistant"), "content": .array(blocks)])
+    private static func anthropicAcceptsEffort(_ model: String) -> Bool {
+        ![
+            "claude-3",
+            "claude-sonnet-4-2",
+            "claude-opus-4-2",
+            "claude-opus-4-1",
+            "claude-sonnet-4-5",
+            "claude-haiku-4-5",
+        ].contains(where: model.hasPrefix)
     }
 }

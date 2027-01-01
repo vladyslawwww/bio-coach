@@ -5,7 +5,7 @@ import SwiftUI
 /// Takes a photo of a label and hands back its text. The photo is read on this device and then dropped.
 struct LabelScanButton: View {
     let title: LocalizedStringKey
-    /// Runs when reading starts, before the user can change anything.
+    /// Runs when a photo is taken or chosen, before it loads, so later edits can be told apart.
     var onStart: () -> Void = {}
     /// Returns what the user should check or do next.
     let onScan: (LabelScan) -> String
@@ -49,6 +49,7 @@ struct LabelScanButton: View {
             CameraCapture { data in
                 showCamera = false
                 outcome = nil
+                onStart()
                 photo = data
             }
             .ignoresSafeArea()
@@ -62,6 +63,7 @@ struct LabelScanButton: View {
     private func loadPicked() async {
         guard let item = picked else { return }
         outcome = nil
+        onStart()
         let data: Data?
         do {
             data = try await item.loadTransferable(type: Data.self)
@@ -80,7 +82,6 @@ struct LabelScanButton: View {
 
     private func readPhoto() async {
         guard let taken = photo else { return }
-        onStart()
         let message: String
         do {
             let scan = try await LabelReader().read(taken)

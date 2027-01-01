@@ -56,6 +56,20 @@ let strictConcurrencySettings: [SwiftSetting] = [
             swiftSettings: strictConcurrencySettings
         ),
 
+        // MARK: - Barcode and label reading (Apple Vision)
+
+        .target(
+            name: "SpindleVision",
+            path: "Packages/SpindleVision/Sources/SpindleVision",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "SpindleVisionTests",
+            dependencies: ["SpindleVision"],
+            path: "Packages/SpindleVision/Tests/SpindleVisionTests",
+            swiftSettings: strictConcurrencySettings
+        ),
+
         // MARK: - Spindle brand drawing, shared by the app, widget and Watch
 
         .target(
@@ -70,7 +84,10 @@ let strictConcurrencySettings: [SwiftSetting] = [
             swiftSettings: strictConcurrencySettings
         ),
     ]
-    let macOSProducts: [Product] = [.library(name: "SpindleVoice", targets: ["SpindleVoice"])]
+    let macOSProducts: [Product] = [
+        .library(name: "SpindleVision", targets: ["SpindleVision"]),
+        .library(name: "SpindleVoice", targets: ["SpindleVoice"]),
+    ]
 #else
     let macOSTargets: [Target] = []
     let macOSProducts: [Product] = []

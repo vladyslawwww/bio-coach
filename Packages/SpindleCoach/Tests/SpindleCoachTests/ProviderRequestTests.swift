@@ -73,7 +73,10 @@ struct ProviderRequestTests {
     func effort(_ effort: BYOKReasoningEffort) async throws {
         let body = try await object(send(effort: effort).data)
         #expect(body["output_config"]?.objectValue?["effort"]?.stringValue == effort.rawValue)
-        #expect(body["thinking"] == nil)
+        #expect(
+            body["thinking"] == .object(["type": .string("adaptive")]),
+            "4.6 to 4.8 think only when asked"
+        )
     }
 
     @Test("Leaves effort out on Auto and on models that reject it")
@@ -81,6 +84,7 @@ struct ProviderRequestTests {
         #expect(try await object(send().data)["output_config"] == nil)
         let old = try await send(model: "claude-haiku-4-5", effort: .high)
         #expect(try object(old.data)["output_config"] == nil)
+        #expect(try object(old.data)["thinking"] == nil)
     }
 
     @Test("Reports cached, written and new input as the whole prompt")

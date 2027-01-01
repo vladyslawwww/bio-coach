@@ -44,7 +44,8 @@ extension ChatCompletionStreamState {
             return .object(fields)
         }
         var body: [String: BYOKJSONValue] = ["content": .array(content)]
-        body["usage"] = usage
+        body["usage"] = .object(usage)
+        body["stop_reason"] = stopReason.map(BYOKJSONValue.string)
         return .object(body)
     }
 }

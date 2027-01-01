@@ -21,7 +21,9 @@ extension BYOKHarnessWireCodec {
             ])]),
             "messages": .array(anthropicMessages(messages)),
         ]
-        if reasoningEffort != .auto, anthropicSupportsEffort(model) {
+        if reasoningEffort != .auto, anthropicThinksAdaptively(model) {
+            // The 4.6 to 4.8 models only think when asked to.
+            body["thinking"] = .object(["type": .string("adaptive")])
             body["output_config"] = .object(["effort": .string(reasoningEffort.rawValue)])
         }
         if !tools.isEmpty {
@@ -44,102 +46,16 @@ extension BYOKHarnessWireCodec {
     private static let anthropicMaxTokens = 16000.0
     private static let anthropicCacheMarker = BYOKJSONValue.object(["type": .string("ephemeral")])
 
-    /// The 4.5 Sonnet and Haiku models reject the effort setting.
-    private static func anthropicSupportsEffort(_ model: String) -> Bool {
-        !["claude-sonnet-4-5", "claude-haiku-4-5"].contains(where: model.hasPrefix)
-    }
-
-    private static func anthropicMessages(_ messages: [BYOKHarnessMessage]) -> [BYOKJSONValue] {
-        var encoded: [BYOKJSONValue] = []
-        var pendingBlocks: [BYOKJSONValue] = []
-        var pendingPlainText: String?
-
-        func flushUser() {
-            if let text = pendingPlainText {
-                encoded.append(.object(["role": .string("user"), "content": .string(text)]))
-                pendingPlainText = nil
-                return
-            }
-            guard !pendingBlocks.isEmpty else { return }
-            encoded.append(.object(["role": .string("user"), "content": .array(pendingBlocks)]))
-            pendingBlocks.removeAll()
-        }
-
-        func promotePendingText() {
-            if let text = pendingPlainText {
-                pendingBlocks.append(.object(["type": .string("text"), "text": .string(text)]))
-                pendingPlainText = nil
-            }
-        }
-
-        for msg in messages {
-            switch msg {
-            case let .toolResult(callID, _, _, output):
-                promotePendingText()
-                pendingBlocks.append(anthropicToolResult(callID: callID, output: output))
-            case let .user(text, attachments):
-                if pendingPlainText == nil, pendingBlocks.isEmpty, attachments.isEmpty {
-                    pendingPlainText = text
-                } else {
-                    promotePendingText()
-                    pendingBlocks.append(contentsOf: anthropicUserBlocks(
-                        text: text,
-                        attachments: attachments
-                    ))
-                }
-            case let .assistant(text, calls, _):
-                flushUser()
-                encoded.append(anthropicAssistantMessage(text: text, calls: calls))
-            }
-        }
-        flushUser()
-        return encoded
-    }
-
-    private static func anthropicToolResult(callID: String, output: BYOKJSONValue) -> BYOKJSONValue {
-        .object([
-            "type": .string("tool_result"),
-            "tool_use_id": .string(callID),
-            "content": .string(output.jsonString()),
-        ])
-    }
-
-    private static func anthropicUserBlocks(
-        text: String,
-        attachments: [CoachChatAttachment]
-    ) -> [BYOKJSONValue] {
-        var blocks: [BYOKJSONValue] = attachments.map { item in
-            .object([
-                "type": .string("image"),
-                "source": .object([
-                    "type": .string("base64"),
-                    "media_type": .string(item.mimeType),
-                    "data": .string(item.base64Data),
-                ]),
-            ])
-        }
-        if !text.isEmpty || blocks.isEmpty {
-            blocks.append(.object(["type": .string("text"), "text": .string(text)]))
-        }
-        return blocks
-    }
-
-    private static func anthropicAssistantMessage(
-        text: String,
-        calls: [BYOKToolCall]
-    ) -> BYOKJSONValue {
-        var blocks: [BYOKJSONValue] = []
-        if !text.isEmpty {
-            blocks.append(.object(["type": .string("text"), "text": .string(text)]))
-        }
-        for call in calls {
-            blocks.append(.object([
-                "type": .string("tool_use"),
-                "id": .string(call.id),
-                "name": .string(call.name),
-                "input": .object(call.arguments),
-            ]))
-        }
-        return .object(["role": .string("assistant"), "content": .array(blocks)])
+    /// Models up to 4.5 reject adaptive thinking, and most of them the effort setting too.
+    private static func anthropicThinksAdaptively(_ model: String) -> Bool {
+        ![
+            "claude-3",
+            "claude-sonnet-4-2",
+            "claude-opus-4-2",
+            "claude-opus-4-1",
+            "claude-opus-4-5",
+            "claude-sonnet-4-5",
+            "claude-haiku-4-5",
+        ].contains(where: model.hasPrefix)
     }
 }

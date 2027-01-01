@@ -114,6 +114,7 @@ final class CoachHarnessStore: ObservableObject {
 
     func selectPlatform(_ next: BYOKPlatform) async {
         connectionCheckID = nil
+        lastCacheUsage = nil
         platform = next
         model = BYOKHarnessConfig.defaultModel(for: next)
         discoveredModels = BYOKProviderDiagnostics.curatedCatalog(for: next)

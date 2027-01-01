@@ -36,6 +36,14 @@ extension BYOKHarnessAgent {
         history.dropFirst(max(0, history.count - 24) / 12 * 12)
     }
 
+    /// Claude ties signed thinking to the exact request it came from. By the next message the system prompt
+    /// and
+    /// history have moved on, and it would reject the whole request.
+    private static func withoutSignedThinking(_ frame: BYOKHarnessMessage) -> BYOKHarnessMessage {
+        guard case let .assistant(text, calls, _) = frame else { return frame }
+        return .assistant(text: text, toolCalls: calls)
+    }
+
     private static func historicalFrames(
         _ message: CoachChatMessage,
         for config: BYOKHarnessConfig
@@ -60,7 +68,9 @@ extension BYOKHarnessAgent {
                     }
                 })
             else { return plain }
-            return transcript.frames
+            return config.platform == .anthropic
+                ? transcript.frames.map(withoutSignedThinking)
+                : transcript.frames
         } catch {
             return plain
         }

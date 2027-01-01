@@ -54,37 +54,6 @@ extension BYOKHarnessWireCodec {
         return object
     }
 
-    private static func decodeAnthropic(_ root: BYOKJSONValue) throws -> BYOKTurnResponse {
-        guard let blocks = root.objectValue?["content"]?.arrayValue else {
-            throw BYOKCoachError.invalidResponse
-        }
-        var textParts: [String] = []
-        var calls: [BYOKToolCall] = []
-        for block in blocks {
-            guard let obj = block.objectValue, let kind = obj["type"]?.stringValue else { continue }
-            if kind == "text", let value = obj["text"]?.stringValue {
-                textParts.append(value)
-            } else if
-                kind == "tool_use",
-                let id = obj["id"]?.stringValue,
-                let name = obj["name"]?.stringValue
-            {
-                calls.append(BYOKToolCall(id: id, name: name, arguments: obj["input"]?.objectValue ?? [:]))
-            }
-        }
-        let usage = root.objectValue?["usage"]?.objectValue
-        let cached = usage?["cache_read_input_tokens"]?.intValue ?? 0
-        let written = usage?["cache_creation_input_tokens"]?.intValue ?? 0
-        return BYOKTurnResponse(
-            text: textParts.joined(separator: "\n"),
-            toolCalls: calls,
-            rawParts: nil,
-            // Anthropic reports uncached input on its own, unlike Gemini's total.
-            promptTokens: usage?["input_tokens"]?.intValue.map { $0 + cached + written },
-            cachedTokens: cached
-        )
-    }
-
     private static func decodeGemini(_ root: BYOKJSONValue) throws -> BYOKTurnResponse {
         guard
             let parts = root.objectValue?["candidates"]?.arrayValue?.first?.objectValue?["content"]?

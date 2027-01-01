@@ -17,6 +17,9 @@ extension BYOKHarnessAgent.Checkpoint {
         messages.append(.assistant(text: turn.text, toolCalls: turn.toolCalls, rawParts: turn.rawParts))
     }
 
+    /// Only ever adds to the turn. Taking photos out of earlier messages here would invalidate Claude's
+    /// signed
+    /// thinking and the provider's cache, so the photo limit applies when the next turn starts.
     mutating func steer(_ updates: [CoachChatMessage]) -> Bool {
         let new = updates.filter { appliedSteering.insert($0.id).inserted }
         guard !new.isEmpty else { return false }

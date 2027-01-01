@@ -94,9 +94,11 @@ private extension FoodRepository {
                 try entity(id).map(modelContext.delete)
             }
         }
-        for (id, undo) in changes {
-            guard let previous = undo.previous, try undo.applies(to: food(id)) else { continue }
-            let taken = try foods().filter { $0.id != id }.reduce(into: Set()) { $0.formUnion($1.barcodes) }
+        let reverted = try changes.filter { try $1.previous != nil && $1.applies(to: food($0)) }
+        // Foods in the change get their own barcodes back. Any other food keeps what it has.
+        let taken = try foods().filter { reverted[$0.id] == nil }
+            .reduce(into: Set()) { $0.formUnion($1.barcodes) }
+        for previous in reverted.values.compactMap(\.previous) {
             try store(previous.removing(barcodes: taken))
         }
     }

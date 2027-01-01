@@ -51,6 +51,18 @@ struct NutritionLabelTests {
         ])
     }
 
+    @Test("Finds the heading for 100 g however it is worded", arguments: [
+        ["100 g", "Energia 358 kcal"],
+        ["Masa netto 500 g", "w 100 g:", "Energia 358 kcal"],
+        ["Nutrition", "Typical values 100 g", "Energy 358 kcal"],
+        ["Wartość odżywcza w przeliczeniu na 100 g", "Energia 358 kcal"],
+        ["Energia 358 kcal", "Wartości podano w 100 g produktu"],
+        ["w 100 g", "%RWS", "Energia 358 kcal"],
+    ])
+    func findsHeading(rows: [String]) throws {
+        #expect(try #require(label(rows)).values == [.energyKcal: 358])
+    }
+
     @Test("Takes the column for 100 g, wherever it stands", arguments: [
         ["w 100 g porcja 30 g %RWS*", "Energia 1500 kJ 358 kcal 450 kJ 107 kcal 5%", "Białko 12 g 3,6 g 7%"],
         ["Serving (30 g) 100 g", "Energy 450 kJ/107 kcal 1500 kJ/358 kcal", "Protein 3.6 g 12 g"],
@@ -74,6 +86,17 @@ struct NutritionLabelTests {
         ["Wartość odżywcza w porcji 25 g", "Energia 540 kJ / 130 kcal", "Tłuszcz 7 g", "Masa netto 100 g"],
         ["Nutrition per bar", "Energy 130 kcal", "Fat 7 g", "Net weight 100 g"],
         ["Zawiera 30 g orzechów w 100 g", "Na porcję", "Energia 130 kcal"],
+        ["Nutrition per bar (40 g)", "Energy 200 kcal", "Fat 10 g", "Protein 8 g", "100 g ℮"],
+        ["100 g ℮", "Nutrition per bar (40 g)", "Energy 200 kcal", "Fat 10 g"],
+        ["Nutrition per bar", "Energy 130 kcal", "Fat 7 g", "100 g"],
+        ["100 g", "Nutrition information", "Energy 200 kcal", "Fat 10 g"],
+        ["Mleczna czekolada 100 g", "Wartość odżywcza w 1 batonie (40 g)", "Energia 200 kcal"],
+        ["Mleczna czekolada 100 g", "Energia 200 kcal", "Tłuszcz 10 g"],
+        ["Nettofüllmenge 100 g", "Nährwerte pro Riegel (40 g)", "Energie 200 kcal", "Fett 10 g"],
+        ["Nettofüllmenge 100 g", "Energie 200 kcal", "Fett 10 g"],
+        ["Inhalt 100 g", "pro Riegel (40 g)", "Energie 200 kcal"],
+        ["Per biscuit (12 g)", "Energy 60 kcal", "Fat 3 g", "Pack contains 100 g"],
+        ["Na 1 ciastko", "Energia 60 kcal", "Tłuszcz 3 g", "Zawartość 100 g"],
         [],
     ])
     func refusesOtherText(rows: [String]) {

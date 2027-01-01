@@ -106,6 +106,10 @@ public struct Food: Identifiable, Codable, Hashable, Sendable {
             throw DomainValidationError.invalidFoodAmount
         }
         let total = try ingredients.dropFirst().reduce(first.facts) { try $0.adding($1.facts) }
+        // Only water can cook away. Rounding on packs may add a little.
+        guard total.proteinGrams + total.carbsGrams + total.fatGrams <= 1.05 * cookedWeightGrams else {
+            throw DomainValidationError.invalidFoodAmount
+        }
         let uncertain = FoodTotals(ingredients).energyMarginKcal
         try self.init(
             id: id,

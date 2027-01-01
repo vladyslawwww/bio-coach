@@ -40,10 +40,10 @@ public extension FoodRepository {
     /// Takes a change back. Returns false, and changes nothing, when one of its entries changed again since.
     /// A food stays when it changed since or when something else in the log uses it.
     func undo(_ change: FoodLogChange) throws -> Bool {
-        for (id, undo) in change.entries where try !undo.applies(to: entry(id)) {
-            return false
-        }
         try commit {
+            for (id, undo) in change.entries where try !undo.applies(to: entry(id)) {
+                return false
+            }
             for (id, undo) in change.entries {
                 if let previous = undo.previous {
                     try store(previous)
@@ -52,8 +52,8 @@ public extension FoodRepository {
                 }
             }
             try revertFoods(change.foods)
+            return true
         }
-        return true
     }
 }
 

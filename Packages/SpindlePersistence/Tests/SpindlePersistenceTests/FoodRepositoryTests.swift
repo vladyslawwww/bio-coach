@@ -64,14 +64,16 @@ func concurrentWriters() async throws {
             for index in 0 ..< 40 {
                 group.addTask {
                     let writer = FoodRepository(modelContainer: container)
-                    try await writer.save(food("Food \(index)"))
+                    try await writer.save(food("Food \(index)", barcodes: ["111"]))
                     try await writer.log([FoodEntry(food: item, amount: 10, loggedAt: noon)])
                 }
             }
             try await group.waitForAll()
         }
         let reopened = try open(store)
-        #expect(try await reopened.foods().count == 40)
+        let saved = try await reopened.foods()
+        #expect(saved.count == 40)
+        #expect(saved.filter { $0.barcodes.contains("111") }.count == 1)
         #expect(try await reopened.entries(in: DateInterval(start: noon, duration: 1)).count == 40)
     }
 }

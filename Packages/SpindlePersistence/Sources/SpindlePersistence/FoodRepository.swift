@@ -61,10 +61,17 @@ public actor FoodRepository {
         try modelContext.fetch(FetchDescriptor<FoodEntryEntity>(predicate: #Predicate { $0.id == id })).first
     }
 
-    func commit(_ change: () throws -> Void) throws {
+    /// Separate repository actors can share the app database. Keep the barcode ownership
+    /// check and the save in one critical section, including undo and import.
+    private static let writeLock = NSLock()
+
+    func commit<Result>(_ change: () throws -> Result) throws -> Result {
+        Self.writeLock.lock()
+        defer { Self.writeLock.unlock() }
         do {
-            try change()
+            let result = try change()
             try saveOperation(modelContext)
+            return result
         } catch {
             modelContext.rollback()
             throw error

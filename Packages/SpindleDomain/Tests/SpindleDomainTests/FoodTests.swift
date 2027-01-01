@@ -231,7 +231,8 @@ func correctedEntry() throws {
         amount: 250,
         loggedAt: noon,
         estimateMargin: 0.2,
-        source: .fitatuImport
+        source: .fitatuImport,
+        diaryDay: "2026-02-02"
     )
     let later = noon.addingTimeInterval(60)
     let half = try entry.changing(amount: 125, loggedAt: later)
@@ -243,6 +244,7 @@ func correctedEntry() throws {
     #expect(half.estimateMargin == 0.2)
     #expect(half.source == .fitatuImport)
     #expect(half.unit == .milliliters)
+    #expect(half.diaryDay == nil, "No longer a copy of the diary")
 }
 
 @Test("A cooked dish can be eaten whole")

@@ -35,23 +35,6 @@
         private let decoder = JSONDecoder()
         private var saveOperation: @Sendable (ModelContext) throws -> Void = { try $0.save() }
 
-        public static func makeDefaultContainer(inMemoryOnly: Bool = false) throws -> ModelContainer {
-            let schema = Schema([HealthSnapshotEntity.self])
-            let configuration = ModelConfiguration(
-                schema: schema,
-                isStoredInMemoryOnly: inMemoryOnly,
-                groupContainer: .none,
-                cloudKitDatabase: .none
-            )
-            return try ModelContainer(for: schema, configurations: [configuration])
-        }
-
-        public static func makeFileContainer(at url: URL) throws -> ModelContainer {
-            let schema = Schema([HealthSnapshotEntity.self])
-            let configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
-            return try ModelContainer(for: schema, configurations: [configuration])
-        }
-
         func setSaveOperation(_ operation: @escaping @Sendable (ModelContext) throws -> Void) {
             saveOperation = operation
         }

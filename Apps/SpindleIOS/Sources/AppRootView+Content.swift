@@ -80,6 +80,8 @@ extension AppRootView {
                 calendar: health.calendar,
                 navigator: navigator
             )
+        case .goals:
+            GoalsView(goals: goals, health: health, input: analyticsInput) { sheet = .body }
         case .training:
             FitNotesTrainView(
                 trainingStore: trainingStore,

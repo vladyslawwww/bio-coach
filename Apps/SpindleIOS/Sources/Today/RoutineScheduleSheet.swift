@@ -1,7 +1,7 @@
 import SpindleDomain
 import SwiftUI
 
-/// Compact offline sheet to edit Morning/Daytime/Evening routine windows, item cadences, and pillar goals.
+/// Compact offline sheet to edit Morning/Daytime/Evening routine windows and item cadences.
 struct RoutineScheduleSheet: View {
     @Bindable var dailyRoutine: DailyRoutineStore
     @AppStorage(RoutineReminderScheduler.enabledKey) private var notificationsEnabled = false
@@ -12,9 +12,6 @@ struct RoutineScheduleSheet: View {
     @State private var eveningHour: Int = 18
     @State private var measurementCadenceDays: Int = 14
     @State private var preferredMVSMinutes: Int = 30
-    @State private var dailyStepGoal: Int = 7000
-    @State private var sleepHoursTenths: Int = 70
-    @State private var weeklyWorkoutTarget: Int = 4
     @State private var itemEnabled: [String: Bool] = [:]
     @State private var itemSlot: [String: RoutineSlot] = [:]
     @State private var itemCadenceDays: [String: Int] = [:]
@@ -32,7 +29,6 @@ struct RoutineScheduleSheet: View {
                 windowsSection
                 cadenceSection
                 itemsSection
-                pillarGoalsSection
                 resetSection
             }
             .navigationTitle("Daily list")
@@ -111,19 +107,6 @@ struct RoutineScheduleSheet: View {
         }
     }
 
-    private var pillarGoalsSection: some View {
-        Section("Goals") {
-            Stepper("Daily steps: \(dailyStepGoal)", value: $dailyStepGoal, in: 2000 ... 25000, step: 500)
-            Stepper(
-                String(format: "Sleep goal: %.1f h", Double(sleepHoursTenths) / 10.0),
-                value: $sleepHoursTenths,
-                in: 50 ... 105,
-                step: 5
-            )
-            Stepper("Weekly workouts: \(weeklyWorkoutTarget)", value: $weeklyWorkoutTarget, in: 1 ... 7)
-        }
-    }
-
     private var remindersSection: some View {
         Section {
             Toggle("Remind me", isOn: Binding(
@@ -160,9 +143,6 @@ struct RoutineScheduleSheet: View {
         eveningHour = cfg.eveningStartHour
         measurementCadenceDays = cfg.measurementCadenceDays
         preferredMVSMinutes = cfg.preferredMVSMinutes
-        dailyStepGoal = cfg.pillarThresholds.dailyStepGoal
-        sleepHoursTenths = Int((cfg.pillarThresholds.sleepHoursGoal * 10).rounded())
-        weeklyWorkoutTarget = cfg.pillarThresholds.weeklyWorkoutTarget
         itemEnabled = Dictionary(
             cfg.items.map { ($0.id, $0.isEnabled) },
             uniquingKeysWith: { first, _ in first }
@@ -180,13 +160,6 @@ struct RoutineScheduleSheet: View {
     private func saveAndDismiss() {
         let cfg = dailyRoutine.archive.config
         do {
-            let thresholds = try PillarGoalThresholds(
-                dailyStepGoal: dailyStepGoal,
-                sleepHoursGoal: Double(sleepHoursTenths) / 10.0,
-                proteinTargetRatio: cfg.pillarThresholds.proteinTargetRatio,
-                hydrationTargetRatio: cfg.pillarThresholds.hydrationTargetRatio,
-                weeklyWorkoutTarget: weeklyWorkoutTarget
-            )
             let updatedItems = try cfg.items.map { item -> RoutineItem in
                 let cadence = item.kind == .bodyMeasurements
                     ? measurementCadenceDays
@@ -205,7 +178,7 @@ struct RoutineScheduleSheet: View {
                 daytimeStartHour: daytimeHour,
                 eveningStartHour: eveningHour,
                 items: updatedItems,
-                pillarThresholds: thresholds,
+                pillarThresholds: cfg.pillarThresholds,
                 preferredMVSMinutes: preferredMVSMinutes
             )
             Task {
@@ -216,7 +189,7 @@ struct RoutineScheduleSheet: View {
                 }
             }
         } catch {
-            errorNotice = "Check that Morning < Daytime < Evening hours and targets are valid."
+            errorNotice = "Check that Morning < Daytime < Evening."
         }
     }
 }

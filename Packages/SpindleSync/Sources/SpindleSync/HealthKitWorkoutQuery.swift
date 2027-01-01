@@ -27,7 +27,7 @@
                 switch workout.workoutActivityType {
                 case .walking: kind = .walk
                 case .traditionalStrengthTraining, .functionalStrengthTraining: kind = .gym
-                case .running, .cycling, .swimming, .rowing, .flexibility, .mixedCardio,
+                case .running, .cycling, .swimming, .rowing, .mixedCardio,
                      .highIntensityIntervalTraining, .elliptical, .stairClimbing: kind = .conditioning
                 default: return nil
                 }

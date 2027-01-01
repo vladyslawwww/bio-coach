@@ -22,18 +22,6 @@ public extension DailyRoutineConfigPatch {
             daytimeStartHour: .diff(previous.daytimeStartHour, applied.daytimeStartHour),
             eveningStartHour: .diff(previous.eveningStartHour, applied.eveningStartHour),
             preferredMVSMinutes: .diff(previous.preferredMVSMinutes, applied.preferredMVSMinutes),
-            dailyStepGoal: .diff(
-                previous.pillarThresholds.dailyStepGoal,
-                applied.pillarThresholds.dailyStepGoal
-            ),
-            sleepHoursGoal: .diff(
-                previous.pillarThresholds.sleepHoursGoal,
-                applied.pillarThresholds.sleepHoursGoal
-            ),
-            weeklyWorkoutTarget: .diff(
-                previous.pillarThresholds.weeklyWorkoutTarget,
-                applied.pillarThresholds.weeklyWorkoutTarget
-            ),
             itemPatches: patches
         )
     }
@@ -44,7 +32,6 @@ public extension DailyRoutineConfigPatch {
             let daytime = resolve(daytimeStartHour, current: current.daytimeStartHour),
             let evening = resolve(eveningStartHour, current: current.eveningStartHour),
             let mvs = resolve(preferredMVSMinutes, current: current.preferredMVSMinutes),
-            let thresholds = revertThresholds(current.pillarThresholds),
             let items = revertItems(current.items)
         else { return nil }
         do {
@@ -53,7 +40,7 @@ public extension DailyRoutineConfigPatch {
                 daytimeStartHour: daytime,
                 eveningStartHour: evening,
                 items: items,
-                pillarThresholds: thresholds,
+                pillarThresholds: current.pillarThresholds,
                 preferredMVSMinutes: mvs
             )
         } catch {
@@ -64,25 +51,6 @@ public extension DailyRoutineConfigPatch {
     private func resolve<T: Equatable>(_ change: RoutineFieldChange<T>?, current: T) -> T? {
         guard let change else { return current }
         return change.revert(current: current)
-    }
-
-    private func revertThresholds(_ current: PillarGoalThresholds) -> PillarGoalThresholds? {
-        guard
-            let steps = resolve(dailyStepGoal, current: current.dailyStepGoal),
-            let sleep = resolve(sleepHoursGoal, current: current.sleepHoursGoal),
-            let workouts = resolve(weeklyWorkoutTarget, current: current.weeklyWorkoutTarget)
-        else { return nil }
-        do {
-            return try PillarGoalThresholds(
-                dailyStepGoal: steps,
-                sleepHoursGoal: sleep,
-                proteinTargetRatio: current.proteinTargetRatio,
-                hydrationTargetRatio: current.hydrationTargetRatio,
-                weeklyWorkoutTarget: workouts
-            )
-        } catch {
-            return nil
-        }
     }
 
     private func revertItems(_ current: [RoutineItem]) -> [RoutineItem]? {

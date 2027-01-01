@@ -1,6 +1,11 @@
 import Foundation
 
 extension Double {
+    /// "63", "1.5". Never more digits than a kitchen scale shows.
+    var foodAmount: String {
+        formatted(.number.precision(.fractionLength(0 ... 1)))
+    }
+
     /// For a text field that `foodNumber` reads back.
     var foodInput: String {
         formatted(.number.grouping(.never).precision(.fractionLength(0 ... 2)))

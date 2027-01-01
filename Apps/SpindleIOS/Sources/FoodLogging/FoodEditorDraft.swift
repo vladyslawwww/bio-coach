@@ -67,8 +67,9 @@ struct FoodEditorDraft: Equatable {
         let old = start.food
         // Renaming a food must not turn an estimate into a fact, or round its numbers.
         let kept = nutrition == Self(start).nutrition ? old : nil
-        // 100 g of food cannot hold more than itself, except by rounding.
-        guard kept != nil || unit == .servings || protein + carbs + fat <= 105 else {
+        // Food cannot hold more than its own weight, except by rounding. 100 ml of honey weighs 142 g.
+        let heaviest = [FoodUnit.grams: 105, .milliliters: 150][unit] ?? .infinity
+        guard kept != nil || protein + carbs + fat <= heaviest else {
             throw DomainValidationError.invalidFoodFacts
         }
         var facts = old?.unit == unit ? old?.facts.nutrients ?? [:] : [:]

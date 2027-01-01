@@ -11,11 +11,6 @@ extension DynamicTypeSize {
 }
 
 extension Double {
-    /// "63", "1.5". Never more digits than a kitchen scale shows.
-    var foodAmount: String {
-        formatted(.number.precision(.fractionLength(0 ... 1)))
-    }
-
     var kcal: String {
         "\(formatted(.number.precision(.fractionLength(0)))) kcal"
     }

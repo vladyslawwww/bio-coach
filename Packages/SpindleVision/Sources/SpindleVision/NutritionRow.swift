@@ -8,7 +8,7 @@ struct NutritionRow {
         let range: Range<String.Index>
     }
 
-    private let text: String
+    let text: String
     private let mentions: [Mention]
 
     /// Words after `LabelText.folded`, which also turns "й" into "и".
@@ -44,6 +44,10 @@ struct NutritionRow {
 
     /// Where a table or a list names its columns.
     var heading: String {
+        // Running text can state energy last, after the amounts of everything else.
+        if LabelText.contains(#"(?<!\d)100 ?(?:g|ml|г|мл)(?!\p{L})"#, in: beforeFirstMention) {
+            return beforeFirstMention
+        }
         let energy = mentions.first { $0.field == .energyKcal } ?? mentions.first
         return energy.map { String(text[..<$0.range.lowerBound]) } ?? text
     }

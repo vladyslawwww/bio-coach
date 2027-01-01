@@ -27,7 +27,7 @@ struct FoodDishView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             if !finder.isSearching, !ingredients.isEmpty {
-                FoodButton(title: "Save dish", isDisabled: isSaving || dish == nil, action: save)
+                FoodButton(title: "Save dish", isDisabled: isSaving || draft.dish == nil, action: save)
                     .accessibilityIdentifier(AccessibilityID.foodDishSave)
             }
         }
@@ -52,21 +52,23 @@ struct FoodDishView: View {
 
     private var cookedSection: some View {
         Section {
-            TextField(suggestedName, text: $name)
+            TextField(draft.suggestedName, text: $name)
                 .accessibilityLabel("Name of the dish")
                 .accessibilityIdentifier(AccessibilityID.foodDishName)
             SpindleDecimalInputRow(
-                label: "Cooked weight (g)", placeholder: rawWeight?.foodInput ?? "Needed", text: $cookedWeight
+                label: "Cooked weight (g)",
+                placeholder: draft.rawWeight?.foodInput ?? "Needed",
+                text: $cookedWeight
             )
             .accessibilityIdentifier(AccessibilityID.foodDishWeight)
-            if let dish {
+            if let dish = draft.dish {
                 Text("\(dish.facts.energyKcal.kcal) per 100 g. \(dish.facts.macros).")
                     .font(.footnote)
                     .foregroundStyle(SpindlePalette.inkMuted)
-            } else if doubt == nil {
+            } else if draft.doubt == nil {
                 Text("Type the cooked weight in grams to save it.").foregroundStyle(SpindlePalette.ink)
             }
-            if let doubt {
+            if let doubt = draft.doubt {
                 Text(doubt).foregroundStyle(SpindlePalette.ink)
             }
             if let problem {
@@ -82,44 +84,12 @@ struct FoodDishView: View {
         }
     }
 
-    /// "Potato, Butter" from the start of each ingredient's name, so that a name is optional.
-    private var suggestedName: String {
-        ingredients.prefix(3)
-            .compactMap { $0.foodName.split(separator: ",").first.map(String.init) }
-            .joined(separator: ", ")
-    }
-
-    /// What went in, for a dish that keeps its weight, such as a salad. Needs everything in grams.
-    private var rawWeight: Double? {
-        ingredients.allSatisfy { $0.unit == .grams } ? ingredients.map(\.amount).reduce(0, +) : nil
-    }
-
-    private var weight: Double? {
-        cookedWeight.isEmpty ? rawWeight : cookedWeight.foodNumber
-    }
-
-    /// A lost or extra digit changes every later plate tenfold.
-    private var doubt: String? {
-        guard let weight, let rawWeight, !(0.3 ... 4).contains(weight / rawWeight) else { return nil }
-        return "\(rawWeight.foodAmount) g went in. Check the cooked weight."
-    }
-
-    private var dish: Food? {
-        guard let weight else { return nil }
-        do {
-            let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            return try Food(
-                cooking: typed.isEmpty ? suggestedName : typed,
-                from: ingredients,
-                cookedWeightGrams: weight
-            )
-        } catch {
-            return nil
-        }
+    private var draft: FoodDishDraft {
+        FoodDishDraft(ingredients: ingredients, name: name, cookedWeight: cookedWeight)
     }
 
     private func save() {
-        guard let dish, !isSaving else { return }
+        guard let dish = draft.dish, !isSaving else { return }
         isSaving = true
         problem = nil
         Task {

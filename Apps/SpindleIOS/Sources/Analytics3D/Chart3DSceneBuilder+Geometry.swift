@@ -2,7 +2,7 @@ import SceneKit
 import SpindleAnalytics
 import SwiftUI
 
-extension Bio3DSceneBuilder {
+extension Chart3DSceneBuilder {
     static func addTerrainBars(
         report: HistoricalAnalyticsLensReport,
         isolatedRow: Int?,

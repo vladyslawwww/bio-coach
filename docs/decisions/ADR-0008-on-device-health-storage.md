@@ -1,6 +1,6 @@
 # ADR-0008: On-device health storage
 
-- **Status:** Accepted, supersedes [ADR-0002](ADR-0002-local-first-swiftdata-cloudkit.md)
+- **Status:** Accepted
 - **Date:** 2026-11-29
 - **Decided by:** Spindle owner
 

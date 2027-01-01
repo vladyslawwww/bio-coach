@@ -27,8 +27,8 @@ Run after ALL child slices have merged into the feature integration branch `feat
      - Offline mode without AI key
      - Reload/relaunch persistence where applicable
      - Sensory Safe Mode and Reduce Motion exercised independently across all affected surfaces, including root flows outside `ContentView` (such as `IntakeGateView`): verify spring suppression with live observation or screen recording for each setting independently, and verify Sensory Safe Mode haptic gating with an instrumented assertion or physical-device observation
-   - Inspect every captured screenshot directly (never accept "look, it opens" captures) against the **Visual design review gate** ([ADR-0010](../../../docs/decisions/ADR-0010-calm-kinetic-editorial-design-system.md)):
-     - Spindle primitives and `SpindleTokens.xcassets` colours ([guide](../../../docs/design/spindle.md)) (no cluttered text-dense gray card dumps or ad-hoc card stacks outside `DesignSystem/`).
+   - Inspect every captured screenshot directly (never accept "look, it opens" captures) against the **Visual design review gate** ([design guide](../../../docs/design/spindle.md)):
+     - Spindle primitives and `SpindleTokens.xcassets` colours (no cluttered text-dense gray card dumps or ad-hoc card stacks outside `DesignSystem/`).
      - Light, Dark, and High Contrast legibility across primary CTAs, badges, and pillar accents.
      - Progressive disclosure keeping default screens uncluttered and core actions within <=2 taps.
 4. **Verdict:**

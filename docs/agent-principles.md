@@ -5,7 +5,7 @@ Every agent and human contributor works by these non-negotiable principles. Neve
 1. **Prove it works, never assume it works.** A green compile is not proof. Write a failing behavioral test first, watch it fail, implement the minimal fix, run `./scripts/check.sh --changed`, and for UI work click through the running app on the iOS Simulator (`docs/app-verification.md`).
 2. **Care about maintainability over time (no lazy shortcuts).**
    - Fix root causes instead of adding bandaid wrappers or silent fallbacks.
-   - Subtract before adding: delete dead code, collapse one-caller pass-through wrappers, and migrate callers then delete legacy APIs.
+   - Subtract before adding: delete dead code, collapse one-caller pass-through wrappers, and when something is rebuilt, switch every caller and delete the old version in the same PR.
    - Never silence SwiftLint with `swiftlint:disable:all` or unreasoned disables, and never leave bare `TODO` comments without a linked GitHub Issue (`// TODO(#N): ...`).
    - Keep cognitive complexity, coupling, Maintainability Index, and copy-paste duplication inside `./scripts/code-metrics.sh` budgets.
 3. **Keep pure logic pure and acyclic.** All scoring, correlation, ROI, validation, and deduplication logic belongs in pure SwiftPM packages declared in `monorepo.json` with zero circular imports (`./scripts/arch-check.sh`).

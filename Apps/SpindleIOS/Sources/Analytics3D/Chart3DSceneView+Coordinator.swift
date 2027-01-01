@@ -1,17 +1,17 @@
 import SceneKit
 import SpindleAnalytics
 
-extension Bio3DSceneView {
+extension Chart3DSceneView {
     @MainActor
     final class Coordinator: NSObject {
-        var parent: Bio3DSceneView
+        var parent: Chart3DSceneView
         var lastSignature: SceneSignature?
         var lastSelectedID: String?
         var lastResetToken = 0
         var barLookup: [String: SurfaceBarPoint] = [:]
         var scatterLookup: [String: ScatterPoint3D] = [:]
 
-        init(parent: Bio3DSceneView) {
+        init(parent: Chart3DSceneView) {
             self.parent = parent
         }
 
@@ -28,14 +28,14 @@ extension Bio3DSceneView {
                 return
             }
             if let bar = barLookup[hitName] {
-                parent.inspected = Bio3DInspectedPoint(
+                parent.inspected = Chart3DInspectedPoint(
                     id: bar.id,
                     headline: bar.headline,
                     detail: bar.detail,
                     pillarTag: bar.pillarTag
                 )
             } else if let pt = scatterLookup[hitName] {
-                parent.inspected = Bio3DInspectedPoint(
+                parent.inspected = Chart3DInspectedPoint(
                     id: pt.id,
                     headline: pt.headline,
                     detail: pt.detail,

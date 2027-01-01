@@ -90,6 +90,22 @@ public struct RecognizedPiece: Equatable, Sendable {
         self.height = height
     }
 
+    /// From the top and bottom corners of its left and right edge.
+    public init(
+        text: String,
+        confidence: Double,
+        left: (top: CGPoint, bottom: CGPoint),
+        right: (top: CGPoint, bottom: CGPoint)
+    ) {
+        self.init(
+            text: text,
+            confidence: confidence,
+            start: CGPoint(x: (left.top.x + left.bottom.x) / 2, y: (left.top.y + left.bottom.y) / 2),
+            end: CGPoint(x: (right.top.x + right.bottom.x) / 2, y: (right.top.y + right.bottom.y) / 2),
+            height: hypot(left.top.x - left.bottom.x, left.top.y - left.bottom.y)
+        )
+    }
+
     var width: Double {
         hypot(end.x - start.x, end.y - start.y)
     }

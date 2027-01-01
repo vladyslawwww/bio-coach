@@ -10,14 +10,15 @@ struct LabelScanTests {
         x: Double,
         y: Double,
         width: Double = 100,
-        rise: Double = 0
+        rise: Double = 0,
+        height: Double = 20
     ) -> RecognizedPiece {
         RecognizedPiece(
             text: text,
             confidence: 1,
             start: CGPoint(x: x, y: y),
             end: CGPoint(x: x + width, y: y + rise),
-            height: 20
+            height: height
         )
     }
 
@@ -68,6 +69,51 @@ struct LabelScanTests {
             ),
         ])
         #expect(scan.rows.map(\.text) == ["Energy per serving 90 kcal", "Fat per serving 2 g"])
+    }
+
+    @Test("Each piece keeps its own slope up to the next one")
+    func followsSlopes() {
+        let level = piece("Level", x: 0, y: 500)
+        #expect(LabelScan(pieces: [
+            level, piece("Salt", x: 0, y: 100), piece("1 g", x: 200, y: 110, rise: 10),
+        ]).rows.map(\.text) == ["Salt 1 g", "Level"])
+        #expect(LabelScan(pieces: [
+            level, piece("Salt", x: 0, y: 90, rise: 10), piece("1 g", x: 200, y: 110),
+            piece("Flat", x: 0, y: 600),
+        ]).rows.map(\.text) == ["Salt 1 g", "Level", "Flat"])
+    }
+
+    @Test("A piece joins the one it touches, not text hidden behind it")
+    func nearestNeighbour() {
+        let scan = LabelScan(pieces: [
+            piece("Hidden", x: 0, y: 100), piece("Near", x: 100, y: 111), piece("1 g", x: 220, y: 104),
+        ])
+        #expect(Set(scan.rows.map(\.text)) == ["Hidden", "Near 1 g"])
+    }
+
+    @Test("Overlapping pieces are not one line")
+    func overlap() {
+        #expect(LabelScan(pieces: [piece("Salt", x: 0, y: 0), piece("1 g", x: 80, y: 0)]).rows.count == 2)
+        #expect(LabelScan(pieces: [piece("Salt", x: 0, y: 0), piece("1 g", x: 81, y: 0)]).rows.count == 1)
+    }
+
+    @Test("Much smaller print beside a title is another row", arguments: [(36.0, 1), (37, 2)])
+    func smallPrint(height: Double, rows: Int) {
+        let scan = LabelScan(pieces: [piece("Zinc", x: 0, y: 0, height: height), piece("new", x: 110, y: 0)])
+        #expect(scan.rows.count == rows)
+    }
+
+    @Test("A piece is placed by the middle of its edges")
+    func corners() {
+        let piece = RecognizedPiece(
+            text: "Zinc",
+            confidence: 1,
+            left: (CGPoint(x: 10, y: 20), CGPoint(x: 16, y: 28)),
+            right: (CGPoint(x: 110, y: 40), CGPoint(x: 116, y: 48))
+        )
+        #expect(piece.start == CGPoint(x: 13, y: 24))
+        #expect(piece.end == CGPoint(x: 113, y: 44))
+        #expect(piece.height == 10)
     }
 
     @Test("A second panel beside the first is another row")

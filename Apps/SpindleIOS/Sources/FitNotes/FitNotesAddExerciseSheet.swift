@@ -79,46 +79,8 @@ struct FitNotesAddExerciseSheet: View {
                         createSection(listing: items)
                     }
 
-                    if !customHistoryNames.isEmpty, selectedMuscle == nil, category == nil {
-                        Section("Your custom exercises") {
-                            ForEach(customHistoryNames, id: \.self) { name in
-                                Button {
-                                    onSelect(FitNotesExerciseSelection(
-                                        name: name,
-                                        exerciseID: nil,
-                                        loadKg: nil,
-                                        reps: nil,
-                                        restSeconds: nil
-                                    ))
-                                    dismiss()
-                                } label: {
-                                    Text(name).font(.headline).foregroundStyle(SpindlePalette.ink)
-                                }
-                            }
-                        }
-                    }
-
-                    Section("Exercises (\(items.count))") {
-                        ForEach(items) { item in
-                            Button {
-                                onSelect(FitNotesExerciseSelection(
-                                    name: item.name,
-                                    exerciseID: item.id,
-                                    loadKg: nil,
-                                    reps: nil,
-                                    restSeconds: nil
-                                ))
-                                dismiss()
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.name).font(.headline).foregroundStyle(SpindlePalette.ink)
-                                    Text("\(item.primaryMuscle.displayName) · \(item.equipment.displayName)")
-                                        .font(.footnote)
-                                        .foregroundStyle(SpindlePalette.inkMuted)
-                                }
-                            }
-                        }
-                    }
+                    customSection
+                    catalogSection(items)
                     if isKnown {
                         createSection(listing: items)
                     }
@@ -138,21 +100,47 @@ struct FitNotesAddExerciseSheet: View {
         }
     }
 
+    private func select(_ name: String, id: String? = nil, category: TrainingExerciseCategory? = nil) {
+        onSelect(FitNotesExerciseSelection(
+            name: name, exerciseID: id, loadKg: nil, reps: nil, restSeconds: nil, category: category
+        ))
+        dismiss()
+    }
+
+    @ViewBuilder
+    private var customSection: some View {
+        let names = customHistoryNames
+        if !names.isEmpty, selectedMuscle == nil, category == nil {
+            Section("Your custom exercises") {
+                ForEach(names, id: \.self) { name in
+                    Button { select(name) } label: {
+                        Text(name).font(.headline).foregroundStyle(SpindlePalette.ink)
+                    }
+                }
+            }
+        }
+    }
+
+    private func catalogSection(_ items: [ExerciseDefinition]) -> some View {
+        Section("Exercises (\(items.count))") {
+            ForEach(items) { item in
+                Button { select(item.name, id: item.id) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name).font(.headline).foregroundStyle(SpindlePalette.ink)
+                        Text("\(item.primaryMuscle.displayName) · \(item.equipment.displayName)")
+                            .font(.footnote)
+                            .foregroundStyle(SpindlePalette.inkMuted)
+                    }
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private func createSection(listing items: [ExerciseDefinition]) -> some View {
         if !trimmedQuery.isEmpty, !hasExactMatch(in: items) {
             Section {
-                Button {
-                    onSelect(FitNotesExerciseSelection(
-                        name: trimmedQuery,
-                        exerciseID: nil,
-                        loadKg: nil,
-                        reps: nil,
-                        restSeconds: nil,
-                        category: category
-                    ))
-                    dismiss()
-                } label: {
+                Button { select(trimmedQuery, category: category) } label: {
                     Label("Create \"\(trimmedQuery)\"", systemImage: "plus.circle.fill")
                         .font(.headline)
                         .foregroundStyle(SpindlePalette.ink)
@@ -200,15 +188,7 @@ struct FitNotesAddExerciseSheet: View {
             Section("Saved exercises") {
                 ForEach(custom) { exercise in
                     Button(exercise.name) {
-                        onSelect(FitNotesExerciseSelection(
-                            name: exercise.name,
-                            exerciseID: exercise.id,
-                            loadKg: nil,
-                            reps: nil,
-                            restSeconds: nil,
-                            category: exercise.exerciseCategory
-                        ))
-                        dismiss()
+                        select(exercise.name, id: exercise.id, category: exercise.exerciseCategory)
                     }
                 }
             }

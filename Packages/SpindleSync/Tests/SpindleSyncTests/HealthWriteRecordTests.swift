@@ -49,7 +49,7 @@ struct HealthWriteRecordTests {
         let day = try workout.replacingMetadata(start: time, end: time + 86400, rpe: nil, notes: nil)
         #expect(day.durationMinutes == 1440)
         for end in [time + 86401, time] {
-            #expect(throws: DomainValidationError.invalidCoachHealthRecord) {
+            #expect(throws: DomainValidationError.invalidClewHealthRecord) {
                 try workout.replacingMetadata(start: time, end: end, rpe: nil, notes: nil)
             }
         }

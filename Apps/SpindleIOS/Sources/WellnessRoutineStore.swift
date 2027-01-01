@@ -3,7 +3,7 @@ import SpindleDomain
 import SpindlePersistence
 import SwiftUI
 
-/// Water, caffeine, supplements and pauses as the screens and Coach see them.
+/// Water, caffeine, supplements and pauses as the screens and Clew see them.
 @MainActor
 @Observable
 final class WellnessRoutineStore {

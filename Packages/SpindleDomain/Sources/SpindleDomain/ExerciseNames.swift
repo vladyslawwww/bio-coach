@@ -77,10 +77,17 @@ enum ExerciseNames {
         if edits <= allowed {
             return edits * 2
         }
-        // Polish and Ukrainian endings: przysiadu, przysiadów.
-        let shared = typed.commonPrefix(with: word).count
-        return shared >= 4 && longest - shared <= 2 ? 5 : nil
+        let stem = typed.commonPrefix(with: word)
+        let isSameStem = stem.count >= 4
+            && [typed, word].allSatisfy { endings.contains(String($0.dropFirst(stem.count))) }
+        return isSameStem ? 5 : nil
     }
+
+    /// Plurals and cases, as in przysiadu, przysiadów and присідань. Accents are already folded.
+    private static let endings: Set = [
+        "", "s", "es", "a", "e", "i", "o", "u", "y", "ow", "om", "em", "ie", "ia", "iu",
+        "а", "е", "и", "і", "о", "у", "ю", "я", "ь", "ів", "ам", "ом", "ою", "ею", "ах",
+    ]
 
     /// Insertions, deletions, replacements and swaps of neighbouring letters.
     private static func editDistance(_ left: [Character], _ right: [Character]) -> Int {

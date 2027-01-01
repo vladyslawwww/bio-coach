@@ -62,7 +62,7 @@ struct AnatomyComparisonDetails: View {
     @ViewBuilder
     private var referenceCohortPickers: some View {
         Picker("Age group", selection: $comparisonAgeBand) {
-            Text(surveyAgeBand.map { "From Coach Survey (\($0.displayName))" } ?? "Not set").tag("")
+            Text(surveyAgeBand.map { "From Clew Survey (\($0.displayName))" } ?? "Not set").tag("")
             ForEach(ReferenceAgeBand.allCases, id: \.rawValue) { band in
                 Text(band.displayName).tag(band.rawValue)
             }

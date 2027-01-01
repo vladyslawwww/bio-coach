@@ -3,23 +3,23 @@
     import HealthKit
 
     public extension AppleHealthKitDataSource {
-        static var coachSeriesIdentifiers: [String] {
+        static var clewSeriesIdentifiers: [String] {
             [HKSeriesType.heartbeat(), HKSeriesType.workoutRoute(), HKObjectType.electrocardiogramType()]
                 .map(\.identifier)
         }
 
-        func fetchCoachSeries(
+        func fetchClewSeries(
             type identifier: String,
             id: UUID,
             offset: Int
         ) async throws -> (points: [[String: Double]], nextOffset: Int?) {
             guard
-                Self.coachSeriesIdentifiers.contains(identifier),
-                let type = HealthKitCoachCatalog.samples.first(where: { $0.identifier == identifier }),
+                Self.clewSeriesIdentifiers.contains(identifier),
+                let type = HealthKitClewCatalog.samples.first(where: { $0.identifier == identifier }),
                 let store = (backend as? LiveHealthKitBackend)?.healthStore,
                 offset >= 0
             else { throw HealthSyncError.queryFailed("Invalid Apple Health series request.") }
-            let sample = try await Self.coachSeriesSample(store: store, type: type, id: id)
+            let sample = try await Self.clewSeriesSample(store: store, type: type, id: id)
             return switch sample {
             case let route as HKWorkoutRoute:
                 try await Self.seriesPage(
@@ -55,7 +55,7 @@
             }
         }
 
-        private static func coachSeriesSample(store: HKHealthStore, type: HKSampleType, id: UUID) async throws
+        private static func clewSeriesSample(store: HKHealthStore, type: HKSampleType, id: UUID) async throws
             -> HKSample
         {
             let descriptor = HKSampleQueryDescriptor(

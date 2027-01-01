@@ -5,8 +5,8 @@ import SwiftUI
 /// Recent alcohol, medication, nicotine, and other entries with delete and undo.
 struct LifestyleHistorySection: View {
     let refreshID: Int
-    @State private var entries: [CoachHealthRecord] = []
-    @State private var removed: CoachHealthRecord?
+    @State private var entries: [ClewHealthRecord] = []
+    @State private var removed: ClewHealthRecord?
     @State private var error: String?
 
     var body: some View {
@@ -28,7 +28,7 @@ struct LifestyleHistorySection: View {
         .task(id: refreshID) { await reload() }
     }
 
-    private func row(_ entry: CoachHealthRecord) -> some View {
+    private func row(_ entry: ClewHealthRecord) -> some View {
         VStack(alignment: .leading) {
             Text([entry.name, entry.notes].compactMap(\.self).joined(separator: " · "))
             HStack {
@@ -45,14 +45,14 @@ struct LifestyleHistorySection: View {
 
     private func reload() async {
         do {
-            entries = try await CoachHealthRecordRepository.local.records()
+            entries = try await ClewHealthRecordRepository.local.records()
                 .filter { $0.category == .lifestyle }
                 .sorted { $0.recordedAt > $1.recordedAt }
             error = nil
         } catch { self.error = "Could not read your saved entries." }
     }
 
-    private func delete(_ entry: CoachHealthRecord) async {
+    private func delete(_ entry: ClewHealthRecord) async {
         if await replace(entry.id, expected: entry, with: nil) {
             removed = entry
         }
@@ -65,10 +65,10 @@ struct LifestyleHistorySection: View {
     }
 
     private func replace(
-        _ id: UUID, expected: CoachHealthRecord?, with next: CoachHealthRecord?
+        _ id: UUID, expected: ClewHealthRecord?, with next: ClewHealthRecord?
     ) async -> Bool {
         do {
-            let changed = try await CoachHealthRecordRepository.local.replace(
+            let changed = try await ClewHealthRecordRepository.local.replace(
                 id: id, expected: expected, with: next
             )
             await reload()

@@ -97,7 +97,7 @@ final class SpindleAppDelegate: NSObject, UIApplicationDelegate {
             if refreshSnapshots, health.canRefreshAppleHealth {
                 await health.fetchImportedSnapshots()
                 if scenario == nil {
-                    await CoachProactiveNotifications.evaluate(health: health)
+                    await ClewProactiveNotifications.evaluate(health: health)
                 }
             }
             if refreshWeighIns, health.canRefreshAppleHealth {

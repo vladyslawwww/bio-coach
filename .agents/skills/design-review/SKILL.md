@@ -26,7 +26,7 @@ Score each 0 to 4 with one piece of evidence (screenshot or `file:line`). A dime
 | Identity | Passes the swap test in the signature guide |
 | Performance | Work in `body`, unbounded lists, layout that jumps. Measure before claiming |
 
-`./scripts/ui-slop-scan.sh` gives extra leads. Each hit is a question to check in context, not a finding: a sparkle is fine as Coach's icon and a finding when it decorates anything else, and a status dot is fine when a word or shape goes with it.
+`./scripts/ui-slop-scan.sh` gives extra leads. Each hit is a question to check in context, not a finding: a sparkle is fine as Clew's icon and a finding when it decorates anything else, and a status dot is fine when a word or shape goes with it.
 
 ## 3. Report
 

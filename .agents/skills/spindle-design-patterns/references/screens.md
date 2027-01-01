@@ -19,7 +19,7 @@ One sentence, one chart, one action, then "How do you know?" with sources and ga
 
 ## Everything (find)
 
-Every screen in four groups with a plain description of each, and search. A search with no match offers Coach.
+Every screen in four groups with a plain description of each, and search. A search with no match offers Clew.
 
 ## Log something (capture)
 
@@ -41,25 +41,25 @@ Label, value with unit, direction in words or a signed change, small sparkline. 
 3. Selected point: exact value, date and source.
 4. Context: usual range, goal line, comparison with the previous period.
 5. "How this is calculated": weights, sample size, missing days, source.
-6. "Ask Coach about this", prefilled.
+6. "Ask Clew about this", prefilled.
 
 Use bars for amounts per period, lines for a continuous measure, points for sparse readings. Use monotone curves so the line never invents a peak. Break the line at gaps. Start bars at zero. Keep one chart form per metric across the app. Follow the `swift-charts` skill for implementation.
 
 Correlations say "tends to go with", show the number of days, and are withheld when data is thin.
 
-## Coach (command)
+## Clew (command)
 
-- Anchor to the newest message. The user's text gets a bubble; Coach's answer is plain full-width text.
+- Anchor to the newest message. The user's text gets a bubble; Clew's answer is plain full-width text.
 - Tool activity collapses into one quiet line ("Read 14 days of sleep") that opens the detail.
 - An approval sits in the conversation, shows the exact change, offers Approve and Decline, and survives leaving the app.
 - The send button names its real effect: Send, Queue or Stop.
 - A proposal ends in one action. After it runs, show the changed record and Undo.
-- Coach is visibly AI, and every feature that logs or shows data works without it.
+- Clew is visibly AI, and every feature that logs or shows data works without it.
 - Empty state: three prompts drawn from the user's own data, not a greeting.
 
 ## Settings and long lists
 
-Native `Form` and grouped `List`. Show the current value on the row. Sections follow the user's nouns, not the code's modules. Anything rarely changed belongs to Coach or an "Advanced" row.
+Native `Form` and grouped `List`. Show the current value on the row. Sections follow the user's nouns, not the code's modules. Anything rarely changed belongs to Clew or an "Advanced" row.
 
 ## State table
 

@@ -62,7 +62,7 @@ public enum ExerciseCatalog {
             [$0.primaryMuscle.displayName, $0.equipment.displayName].contains { $0.lowercased() == typed }
         }
         guard !isMuscleOrEquipment else { return labelled }
-        let named = named(ExerciseNames.words(typed)).filter { item in allowed.contains { $0.id == item.id } }
+        let named = named(ExerciseNames.words(typed), in: allowed)
         return named + labelled.filter { item in !named.contains { $0.id == item.id } }
     }
 
@@ -74,13 +74,17 @@ public enum ExerciseCatalog {
     }
 
     /// Typos are considered only when no name contains what was typed.
-    private static func named(_ words: [String]) -> [ExerciseDefinition] {
-        let literal = ranked(words, loosely: false)
-        return literal.isEmpty ? ranked(words, loosely: true) : literal
+    private static func named(_ words: [String], in items: [ExerciseDefinition]) -> [ExerciseDefinition] {
+        let literal = ranked(items, by: words, loosely: false)
+        return literal.isEmpty ? ranked(items, by: words, loosely: true) : literal
     }
 
-    private static func ranked(_ words: [String], loosely: Bool) -> [ExerciseDefinition] {
-        all.compactMap { item in
+    private static func ranked(
+        _ items: [ExerciseDefinition],
+        by words: [String],
+        loosely: Bool
+    ) -> [ExerciseDefinition] {
+        items.compactMap { item in
             ExerciseNames.fit(words, to: item, loosely: loosely).map { (item: item, fit: $0) }
         }
         .sorted { $0.fit == $1.fit ? preferredOrder($0.item, $1.item) : $0.fit < $1.fit }

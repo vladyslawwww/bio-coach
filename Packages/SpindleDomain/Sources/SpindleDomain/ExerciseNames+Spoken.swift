@@ -143,7 +143,13 @@ extension ExerciseNames {
             "Присідання", "Присід",
         ],
         "hack_squat": ["Hack Squat", "Hack przysiad", "Hack maszyna", "Гак-присідання", "Гакк"],
-        "pendulum_squat": ["Pendulum", "Przysiad pendulum", "Przysiady wahadłowe", "Маятник присідання"],
+        "pendulum_squat": [
+            "Pendulum",
+            "Przysiad pendulum",
+            "Przysiady wahadłowe",
+            "Маятник присідання",
+            "Маятникові присідання",
+        ],
         "leg_press": ["Leg Press", "Suwnica", "Wyciskanie na suwnicy", "Wypychanie nogami", "Жим ногами"],
         "leg_extension": [
             "Leg Extension", "Quad Extension", "Prostowanie nóg", "Wyprost nóg siedząc", "Розгинання ніг",
@@ -177,7 +183,7 @@ extension ExerciseNames {
             "Glute Kickback", "Kickback", "Odwodzenie nogi w tył na wyciągu", "Відведення ноги назад",
         ],
         "standing_calf_raise": [
-            "Calf Raise", "Calves", "Wspięcia na palce", "Łydki stojąc", "Підйом на носки", "Литки стоячи",
+            "Calf Raise", "Wspięcia na palce", "Łydki stojąc", "Підйом на носки", "Литки стоячи",
         ],
         "leg_press_calf_raise": ["Calf Press", "Łydki na suwnicy", "Литки у жимі ногами"],
         "cable_crunch": [

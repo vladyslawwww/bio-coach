@@ -20,7 +20,7 @@ Agent-Harness:
 ## Proof it works (verification pyramid)
 
 - [ ] `./scripts/check.sh --changed` passed locally (same checks as CI, including security scan)
-- [ ] `./scripts/mutation-test.sh` passed (>= 80% kill score) for domain/analytics/sync/coach changes
+- [ ] `./scripts/mutation-test.sh` passed (>= 80% kill score) for domain/analytics/sync/clew changes
 - [ ] Every commit is atomic, unslopped, points to an issue (`Refs #N`), and signed with `Agent-Model` + `Agent-Harness`
 - [ ] Reviewer is a different model than `Agent-Model` above, or a declared fresh-context fallback (ADR-0006)
 - [ ] No `.xcodeproj` files committed
@@ -33,6 +33,6 @@ Mark every surface as handled or explicitly `N/A (reason)`:
 - [ ] **iOS (`Apps/SpindleIOS`, Apple HIG components, Dynamic Type, Dark Mode, AuDHD <=2-tap):**
 - [ ] **Apple Watch (`Apps/SpindleWatch`):**
 - [ ] **Sync and deduplication (`SpindleSync`, HealthKit / Fitatu):**
-- [ ] **BYOK and privacy (`SpindleCoach`, offline fallback + PII redaction):**
+- [ ] **BYOK and privacy (`SpindleClew`, offline fallback + PII redaction):**
 - [ ] **Reverse states (edit / undo / delete):**
 - [ ] **Docs, briefs, and glossary (`docs/briefs/`, `GLOSSARY.md`):**

@@ -8,7 +8,7 @@ extension AppRootView {
         case .checkIn, .body, .food, .water, .caffeine, .supplements, .lifestyle: logSheet(item)
         case .routine: RoutineScheduleSheet(dailyRoutine: dailyRoutine)
         case .routines: routinesSheet
-        case .gyms: FitNotesGymProfilesSheet(store: trainingStore, askCoach: { askCoach($0) })
+        case .gyms: FitNotesGymProfilesSheet(store: trainingStore, askClew: { askClew($0) })
         case .awards:
             ProgressMilestonesSheet(milestones: executor.progressMilestones(), goals: goals)
         case .settings:
@@ -19,10 +19,10 @@ extension AppRootView {
                 sensorySafeMode: $sensorySafeMode,
                 onOpenSetup: {
                     sheet = nil
-                    showsCoachSetup = true
+                    showsClewSetup = true
                 }
             )
-        case .coachSettings: CoachSettingsSheet(store: coachStore, voice: voice)
+        case .clewSettings: ClewSettingsSheet(store: clewStore, voice: voice)
         case let .analytics(lens): analyticsSheet(lens)
         }
     }
@@ -69,7 +69,7 @@ extension AppRootView {
             wellness: wellness,
             measurements: measurements,
             goals: goals,
-            onAskCoach: { askCoach($0) }
+            onAskClew: { askClew($0) }
         )
     }
 }

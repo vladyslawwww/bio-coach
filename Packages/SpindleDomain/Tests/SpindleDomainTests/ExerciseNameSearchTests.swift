@@ -35,7 +35,9 @@ struct ExerciseNameSearchTests {
         ("RLD", "romanian_deadlift"),
         ("OPH", "seated_db_ohp"),
         ("przysiady wahadłowe", "pendulum_squat"),
+        ("маятникові присідання", "pendulum_squat"),
         ("pressure", nil),
+        ("pulley", nil),
         ("military press", nil),
         ("glute bridge", nil),
         ("лат пулдаун", nil),
@@ -58,6 +60,8 @@ struct ExerciseNameSearchTests {
         #expect(!ExerciseCatalog.search(query: "chest").isEmpty)
         let filtered = ExerciseCatalog.search(query: "жим", muscle: .quads)
         #expect(filtered.map(\.id) == ["leg_press"])
+        let barbell = ExerciseCatalog.search(query: "sztanga", muscle: .chest, equipment: .barbell)
+        #expect(barbell.contains { $0.id == "flat_bb_bench" })
         #expect(ExerciseCatalog.search(query: " ").count == ExerciseCatalog.all.count)
     }
 

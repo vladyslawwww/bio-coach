@@ -8,7 +8,7 @@ Spindle targets the Apple ecosystem (iPhone, Apple Watch, macOS) and requires de
 
 ## Decision
 1. Build natively with **Swift 6 + SwiftUI** across iOS 18+, watchOS 11+, and macOS 15+.
-2. Isolate all business logic in **5 root SwiftPM packages** (`SpindleDomain`, `SpindleAnalytics`, `SpindleSync`, `SpindleCoach`, `SpindlePersistence`) with `-warnings-as-errors` and strict concurrency enabled.
+2. Isolate all business logic in **5 root SwiftPM packages** (`SpindleDomain`, `SpindleAnalytics`, `SpindleSync`, `SpindleClew`, `SpindlePersistence`) with `-warnings-as-errors` and strict concurrency enabled.
 3. Generate `Spindle.xcodeproj` declaratively from `project.yml` via **XcodeGen** and gitignore `.xcodeproj`.
 
 ## Consequences

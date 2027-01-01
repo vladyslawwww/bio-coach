@@ -11,6 +11,7 @@ enum ExerciseNames {
         let unmatchedNameWords: Int
 
         static func < (lhs: Self, rhs: Self) -> Bool {
+            // mutant-equivalent: equal fits are interchangeable, and sorting compares them with == first.
             (lhs.cost, lhs.unmatchedNameWords) < (rhs.cost, rhs.unmatchedNameWords)
         }
     }
@@ -112,8 +113,8 @@ enum ExerciseNames {
         if typed.count >= 2, word.hasPrefix(typed) {
             return 1
         }
-        // "Ups" and "rows" are too short for the rules below.
-        if loosely, typed.count >= 3, typed == word + "s" {
+        // "Ups", "rows" and "flyes" are too short for the rules below.
+        if loosely, typed.count >= 3, [word + "s", word + "es"].contains(typed) {
             return 2
         }
         if loosely, !query.isKnown, let edits = typos(in: typed, of: word) {

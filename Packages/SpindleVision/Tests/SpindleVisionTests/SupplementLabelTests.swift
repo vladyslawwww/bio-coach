@@ -37,7 +37,8 @@ struct SupplementLabelTests {
         Example(["Магній", "Дієтична добавка", "200 мг в 1 таблетці"], "Magnesium", "200 mg"),
         Example(["MAGNEZ + B6", "Magnez 100 mg", "Witamina B6 1,4 mg"], "Magnesium", "100 mg"),
         Example(["Vitamin B12 500 mcg"], "Vitamin B12", "500 µg"),
-        Example(["Omega 3 500 mg"], "Omega-3", "500 mg"),
+        // On the front this is often the weight of the oil.
+        Example(["Omega 3 500 mg"], "Omega-3", nil),
         Example(["Vitamin D3 4,000 IU"], "Vitamin D3", "4000 IU"),
         Example(["Vitamin C 90 mg"], "Vitamin C", "90 mg"),
         Example(["Witamina C 80 mg"], "Vitamin C", "80 mg"),
@@ -149,7 +150,14 @@ struct SupplementLabelTests {
             "Melatonin",
             "4 mg"
         ),
-        Example(["Dr. Nature's Prozis® Vitamin C"], "Vitamin C", nil),
+        Example(["Liposomal Vitamin C 500 mg"], "Vitamin C", nil),
+        Example(["Omega-3 250 mg", "DHA 250 mg"], "Omega-3", "250 mg"),
+        Example(["Omega-3 320 mg", "180 mg EPA / 120 mg DHA"], "Omega-3", "320 mg"),
+        Example(["Вітамін C", "500 мг в 1 таблетці", "60 порцій"], "Vitamin C", "500 mg"),
+        Example(
+            ["Creatine", "Serving size: 1 scoop (5 g)", "Per 5 grams", "Creatine 4.5 g"], "Creatine", "4.5 g"
+        ),
+        Example(["Magnez", "Porcja: 2 łyżeczki", "W 2 łyżeczkach", "Magnez 200 mg"], "Magnesium", "200 mg"),
         Example(["Omega-3 600 mg", "EPA 330 mg DHA 220 mg"], "Omega-3", "600 mg"),
         Example(["Food supplement with Vitamin C 80 mg"], "Vitamin C", "80 mg"),
     ]

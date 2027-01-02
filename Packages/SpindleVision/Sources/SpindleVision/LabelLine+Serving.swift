@@ -58,8 +58,8 @@ extension LabelLine {
             raw.replaceSubrange(mention.range, with: " ; ")
         }
         let times = #"(?:x|times|razy|раз[иі]?)(?!\p{L})"#
-        let packs = #"\#(Self.count) (?:servings|porcji|porcje|порці[ій])(?!\p{L})"#
-            + #"|(?:servings per container|(?:ilosc|liczba) porcji|кількість порці[ій])[^\d]{0,25}\d+"#
+        let packs = #"\#(Self.count) (?:servings|porcji|porcje|порці[іи])(?!\p{L})"#
+            + #"|(?:servings per container|(?:ilosc|liczba) porcji|кількість порці[іи])[^\d]{0,25}\d+"#
         let known = [
             LabelVocabulary.dailyShare, packs, #"\#(Self.count) ?(?:ml|мл)(?!\p{L})"#,
             // "30 minutes before bed", "for 12 weeks", "powyżej 18 lat".

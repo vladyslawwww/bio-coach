@@ -4,13 +4,14 @@ enum LabelVocabulary {
     /// One thing to swallow or measure.
     static let units = swallowed
         + "|drop|krop(?:l|el)|крап(?:л|ел)|scoop|miark|мірн"
+        + "|teaspoon|tablespoon|tsp|tbsp|lyzecz|lyzk|lyzek|чаин|столов|ложк|ложок"
         + "|sachet|saszet|саше|стік|stick|ampul|ампул|spray|спре"
 
     /// Units that weigh more than what they hold.
     static let swallowed = [
         "(?<!\\p{L})tab(?:let|[ls]?(?!\\p{L}))|(?<!\\p{L})таб(?:лет|л?(?!\\p{L}))",
         "kaps|caps|капс|softgel|pill|pigul|пігул|lozenge|pastyl|пастил",
-        "gumm|zelk|zuj|chew|жуи|желе|szt|шт|piece",
+        "gumm|zelk|zelek|zuj|chew|жуи|желе|szt|шт|piece",
     ].joined(separator: "|")
 
     static let severalInWords = countsInWords.map(\.words).joined(separator: "|")
@@ -61,6 +62,23 @@ enum LabelVocabulary {
     static func unknownWords(in text: String) -> [Range<String.Index>] {
         LabelText.ranges(#"(?<!\p{L})(?!(?:\#(words))(?!\p{L}))\p{L}+"#, in: text).compactMap(\.[0])
     }
+
+    /// Words that join another thing to a product.
+    static let links = "with|and|plus|contains|provides|z|ze|i|o|oraz|zawiera|з|із|зі|та|і|містить"
+
+    /// A name without the words for a kind of the same substance, such as "liposomal" or "marine".
+    static func withoutKinds(_ text: String) -> String {
+        text.replacingOccurrences(
+            of: #"(?<!\p{L})(?:\#(kinds))(?!\p{L})"#, with: " ", options: .regularExpression
+        )
+    }
+
+    private static let kinds = [
+        "max|plus|pro|sport|gold|basic|kids|junior|advanced|essential|organic|bio|liquid|plyn",
+        "slow|sustained|timed|fast|rapid|release|acting|gentle|buffered|hydroly[sz]ed|isolate|concentrate",
+        #"liposom\p{L}*|chelat\p{L}*|hydrolizat\p{L}*|hydrolizowan\p{L}*|buforowan\p{L}*|morsk\p{L}*"#,
+        #"marine|bovine|beef|wolow\p{L}*|naturaln\p{L}*|ліпосом\p{L}*|хелат\p{L}*|морськ\p{L}*|рідк\p{L}*"#,
+    ].joined(separator: "|")
 
     private static let saltNames = [
         "citrat|cytrynian|цитрат|oxide|tlen|оксид|glycinat|glicynian|гліцинат|chlor|хлорид",

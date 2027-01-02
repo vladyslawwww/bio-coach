@@ -203,4 +203,31 @@ struct ProgressMilestonesTests {
         #expect(report.next == nil)
         #expect(report.trainingDaysThisWeek == 0)
     }
+
+    @Test("Zero step and walk days do not dilute pace")
+    func zeroDaysIgnoredInPace() throws {
+        let snaps = [(-40, 0), (-7, 3000), (-3, 3000), (0, 2000)].map { offset, steps in
+            let date = Self.day(offset)
+            return DailyHealthSnapshot(
+                id: DailyHealthSnapshot.dayIdentifier(for: date, calendar: Self.calendar),
+                day: date,
+                steps: steps,
+                activeEnergyKcal: steps > 0 ? 200 : 0,
+                hasMeasuredSteps: true
+            )
+        }
+        let walks = try [
+            Self.walk("Walk", offset: -40, meters: 0),
+            Self.walk("Walk", offset: -7, meters: 2000),
+            Self.walk("Walk", offset: 0, meters: 2000),
+        ]
+        let report = ProgressMilestones(input: .fixture(
+            days: snaps, cardio: walks, now: Self.now, calendar: Self.calendar
+        ))
+        let today = Self.calendar.startOfDay(for: Self.now)
+        let stepDates = try #require(report.items.first { $0.kind == .steps }?.expectedDates)
+        let walkDates = try #require(report.items.first { $0.kind == .distanceOnFoot }?.expectedDates)
+        #expect(Self.calendar.dateComponents([.day], from: today, to: stepDates.lowerBound).day == 1)
+        #expect(Self.calendar.dateComponents([.day], from: today, to: walkDates.lowerBound).day == 2)
+    }
 }

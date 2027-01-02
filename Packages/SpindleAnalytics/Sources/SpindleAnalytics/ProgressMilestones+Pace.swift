@@ -18,17 +18,17 @@ extension ProgressMilestones {
         highMultiplier: Double,
         input: HistoricalAnalytics3DEngine.Input
     ) -> ClosedRange<Date>? {
-        guard
-            remaining > 0, dailyRate.isFinite,
-            dailyRate > 0
-        else { // mutant-equivalent: zero rate gives non-finite division caught below
+        guard remaining > 0 else { // mutant-equivalent: callers guard remaining > 0
+            return nil
+        }
+        guard dailyRate.isFinite, dailyRate > 0 else { // mutant-equivalent: zero rate gives infinity
             return nil
         }
         let expectedDays = remaining / dailyRate
         let highBound = max(1.15, min(1.4, highMultiplier))
         guard expectedDays.isFinite, expectedDays * highBound <= maxForecastDays else { return nil }
         let lowDays = max(0, Int((expectedDays * 0.85).rounded(.down)))
-        let highDays = max(lowDays + 1, Int((expectedDays * highBound).rounded(.up)))
+        let highDays = Int((expectedDays * highBound).rounded(.up))
         let calendar = input.calendar
         let today = calendar.startOfDay(for: input.referenceDate)
         guard
@@ -65,13 +65,10 @@ extension ProgressMilestones {
         guard span >= window.minSpanDays else { return nil }
 
         let historySpan = (calendar.dateComponents([.day], from: earliestEver, to: today).day ?? 0) + 1
-        let activeDays = Double(min(window.windowDays, max(window.minSpanDays, historySpan)))
-        let dailyRate = weightedDailyRate(
-            recent: recent, activeDays: activeDays, today: today, calendar: calendar
-        )
-        let variation = weeklyVariation(
-            recent: recent, activeDays: Int(activeDays), today: today, calendar: calendar
-        )
+        let activeDays = min(window.windowDays, max(window.minSpanDays, historySpan))
+        let buckets = weeklyBuckets(recent: recent, activeDays: activeDays, today: today, calendar: calendar)
+        let dailyRate = weightedDailyRate(buckets: buckets, activeDays: activeDays)
+        let variation = weeklyVariation(buckets: buckets)
         return dateRange(
             remaining: remaining,
             dailyRate: dailyRate,
@@ -149,33 +146,19 @@ extension ProgressMilestones {
         let meanX = coords.reduce(0) { $0 + $1.x } / count
         let numerator = coords.reduce(0) { $0 + ($1.x - meanX) * $1.y }
         let denominator = coords.reduce(0) { $0 + ($1.x - meanX) * ($1.x - meanX) }
-        guard denominator > 0 else { return nil }
+        guard denominator > 0 else { // mutant-equivalent: minSpanDays >= 7 ensures distinct x values
+            return nil
+        }
         return numerator / denominator
     }
 
-    /// Weights the latest four weeks more heavily than the prior four so slowdowns move dates out even when
-    /// the eight-week total is unchanged.
-    private static func weightedDailyRate(
-        recent: [Date: Double],
-        activeDays: Double,
-        today: Date,
-        calendar: Calendar
-    ) -> Double {
-        let fullRate = recent.values.reduce(0, +) / activeDays
-        guard activeDays >= 28, let recentStart = calendar.date(byAdding: .day, value: -27, to: today)
-        else { return fullRate }
-        let recentTotal = recent.filter { $0.key >= recentStart }.values.reduce(0, +)
-        return 0.65 * (recentTotal / 28) + 0.35 * fullRate
-    }
-
-    private static func weeklyVariation(
+    private static func weeklyBuckets(
         recent: [Date: Double],
         activeDays: Int,
         today: Date,
         calendar: Calendar
-    ) -> Double {
+    ) -> [Double] {
         let weeks = max(1, (activeDays + 6) / 7)
-        guard weeks >= 2 else { return 0 }
         var buckets = Array(repeating: 0.0, count: weeks)
         for (day, value) in recent {
             let offset = calendar.dateComponents([.day], from: day, to: today).day ?? 0
@@ -184,9 +167,34 @@ extension ProgressMilestones {
                 buckets[index] += value
             }
         }
-        let mean = buckets.reduce(0, +) / Double(weeks)
-        guard mean > 0 else { return 0 }
-        let variance = buckets.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(weeks)
+        return buckets
+    }
+
+    /// Linearly decaying weekly weights so any recent slowdown moves dates out, even within one month.
+    private static func weightedDailyRate(buckets: [Double], activeDays: Int) -> Double {
+        let weeks = buckets.count
+        guard weeks >= 2 else { return buckets.reduce(0, +) / Double(activeDays) }
+        var weightedSum = 0.0
+        var weightDays = 0.0
+        for index in 0 ..< weeks {
+            let daysInBucket = index == weeks - 1 ? Double(activeDays - index * 7) : 7.0
+            let weight = Double(weeks - index)
+            weightedSum += buckets[index] * weight
+            weightDays += daysInBucket * weight
+        }
+        return weightedSum / weightDays
+    }
+
+    private static func weeklyVariation(buckets: [Double]) -> Double {
+        guard buckets.count >= 2 else { // mutant-equivalent: activeDays >= 8 gives at least 2 week buckets
+            return 0
+        }
+        let weeks = Double(buckets.count)
+        let mean = buckets.reduce(0, +) / weeks
+        guard mean > 0 else { // mutant-equivalent: recent entries have positive totals so mean > 0
+            return 0
+        }
+        let variance = buckets.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / weeks
         return sqrt(variance) / mean
     }
 }

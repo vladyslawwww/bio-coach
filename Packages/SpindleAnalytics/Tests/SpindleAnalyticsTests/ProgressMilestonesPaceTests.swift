@@ -216,4 +216,49 @@ struct ProgressMilestonesPaceTests {
         ))
         #expect(bunchedReport.items.first { $0.kind == .workouts }?.expectedDates == nil)
     }
+
+    @Test("AC-3: within-month 4-3-2-1 slowdown moves dates out and 5-week idle lift stays open")
+    func withinMonthSlowdownAndIdleLift() throws {
+        let work = try Self.set("Row", kg: 60)
+        let slowing = [-27, -26, -25, -24, -20, -19, -18, -13, -12, 0].map {
+            WorkoutSession(startedAt: Self.day($0), durationMinutes: 30, sets: [work])
+        }
+        let speeding = [-27, -20, -19, -13, -12, -11, -5, -3, -1, 0].map {
+            WorkoutSession(startedAt: Self.day($0), durationMinutes: 30, sets: [work])
+        }
+        let slowDates = try #require(ProgressMilestones(input: .fixture(
+            workouts: slowing, now: Self.now, calendar: Self.calendar
+        )).items.first { $0.kind == .workouts }?.expectedDates)
+        let fastDates = try #require(ProgressMilestones(input: .fixture(
+            workouts: speeding, now: Self.now, calendar: Self.calendar
+        )).items.first { $0.kind == .workouts }?.expectedDates)
+        #expect(slowDates.lowerBound > fastDates.lowerBound && slowDates.upperBound > fastDates.upperBound)
+
+        let idleLift = try [
+            WorkoutSession(
+                startedAt: Self.day(-55), durationMinutes: 30, sets: [Self.set("Bench Press", kg: 75)]
+            ),
+            WorkoutSession(
+                startedAt: Self.day(-35), durationMinutes: 30, sets: [Self.set("Bench Press", kg: 85)]
+            ),
+        ]
+        let idleReport = ProgressMilestones(input: .fixture(
+            workouts: idleLift, now: Self.now, calendar: Self.calendar
+        ))
+        #expect(idleReport.items.first { $0.kind == .lift }?.expectedDates == nil)
+
+        let exactCapGoal = try BodyGoal(
+            measure: .weight, start: 87.3, startedOn: Self.day(-40), target: 80.0, pacePerWeek: 0.1
+        )
+        let exactCapWeights = try [Self.weighIn(87.5, offset: -40), Self.weighIn(87.3, offset: 0)]
+        let exactCapReport = ProgressMilestones(
+            input: .fixture(
+                measurements: MeasurementCheckInSnapshot(checkIns: exactCapWeights),
+                now: Self.now,
+                calendar: Self.calendar
+            ),
+            bodyGoal: exactCapGoal
+        )
+        #expect(exactCapReport.items.first { $0.kind == .bodyGoal }?.expectedDates != nil)
+    }
 }

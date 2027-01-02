@@ -68,11 +68,13 @@ extension ProgressMilestones {
 
     static func bodyTrack(goal: BodyGoal, input: HistoricalAnalytics3DEngine.Input) -> TrackBuild? {
         guard goal.pacePerWeek > 0 else { return nil }
+        let startDay = input.calendar.startOfDay(for: goal.startedOn)
         let dailyValues = bodyDailyAverages(measure: goal.measure.kind, input: input)
+            .filter { $0.day >= startDay }
         guard let current = currentBodyAverage(dailyValues, calendar: input.calendar) else { return nil }
         let unit: Unit = goal.measure == .weight ? .kilograms : .centimeters
         let title = "\(formatNumber(goal.target)) \(unit.symbol)"
-        if hasEarnedBodyGoal(goal: goal, dailyValues: dailyValues, calendar: input.calendar) {
+        if hasEarnedBodyGoal(goal: goal, inGoalValues: dailyValues, calendar: input.calendar) {
             return TrackBuild(
                 item: nil,
                 earned: [Earned(
@@ -86,7 +88,7 @@ extension ProgressMilestones {
             )
         }
         let losing = goal.target < goal
-            .start // mutant-equivalent: BodyGoal guarantees start != target when pacePerWeek > 0
+            .start // mutant-equivalent: BodyGoal guarantees start != target when pace > 0
         let remaining = losing ? max(0, current - goal.target) : max(0, goal.target - current)
         let dates = trendDateRange(
             dailyValues: dailyValues,
@@ -108,7 +110,7 @@ extension ProgressMilestones {
         dates: ClosedRange<Date>?
     ) -> Item {
         let losing = goal.target < goal
-            .start // mutant-equivalent: BodyGoal guarantees start != target when pacePerWeek > 0
+            .start // mutant-equivalent: BodyGoal guarantees start != target when pace > 0
         let total = abs(goal.target - goal.start)
         let completed = losing ? max(0, goal.start - current) : max(0, current - goal.start)
         let remaining = losing ? max(0, current - goal.target) : max(0, goal.target - current)
@@ -173,18 +175,13 @@ extension ProgressMilestones {
 
     private static func hasEarnedBodyGoal(
         goal: BodyGoal,
-        dailyValues: [(day: Date, value: Double)],
+        inGoalValues: [(day: Date, value: Double)],
         calendar: Calendar
     ) -> Bool {
-        let startDay = calendar.startOfDay(for: goal.startedOn)
-        let inGoal = dailyValues.filter { $0.day >= startDay }
-        return inGoal.contains { entry in
+        inGoalValues.contains { entry in
             guard let average = sevenDayAverage(
-                endingAt: entry.day,
-                in: inGoal,
-                calendar: calendar
-            )
-            else { return false }
+                endingAt: entry.day, in: inGoalValues, calendar: calendar
+            ) else { return false }
             return goal.hasArrived(at: average)
         }
     }
@@ -198,11 +195,12 @@ extension ProgressMilestones {
             var dailyBest: [Date: Double]
         }
 
+        let explicitIDs = unambiguousExplicitIDs(in: input)
         var histories: [String: LiftHistory] = [:]
         for session in input.workouts where session.startedAt <= input.referenceDate {
             let day = input.calendar.startOfDay(for: session.startedAt)
             for set in session.sets where !set.isWarmup && set.loadKg > 0 && set.loadKg.isFinite {
-                let key = canonicalLiftKey(for: set)
+                let key = canonicalLiftKey(for: set, explicitIDs: explicitIDs)
                 guard !key.isEmpty else { continue }
                 var entry = histories[key] ?? LiftHistory(
                     key: key, displayName: set.exerciseName, dailyBest: [:]
@@ -221,7 +219,6 @@ extension ProgressMilestones {
             return lhsMax != rhsMax ? lhsMax > rhsMax : lhs.displayName < rhs.displayName
         }
 
-        // Keep earned milestones for ALL lifts; show upcoming targets for the top two most-logged lifts.
         return ranked.enumerated().compactMap { index, entry in
             buildLiftTrack(
                 key: entry.key,
@@ -233,17 +230,43 @@ extension ProgressMilestones {
         }
     }
 
-    private static func canonicalLiftKey(for set: ExerciseSetLog) -> String {
+    private static func unambiguousExplicitIDs(in input: HistoricalAnalytics3DEngine
+        .Input) -> [String: String]
+    {
+        var idsByName: [String: Set<String>] = [:]
+        for session in input.workouts where session.startedAt <= input.referenceDate {
+            for set in session.sets where !set.isWarmup && set.loadKg > 0 {
+                guard
+                    let rawID = set.exerciseID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                    !rawID.isEmpty
+                else { continue }
+                let name = set.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if !name.isEmpty {
+                    idsByName[name, default: []].insert(rawID)
+                }
+            }
+        }
+        return idsByName.compactMapValues { $0.count == 1 ? $0.first : nil }
+    }
+
+    private static func canonicalLiftKey(
+        for set: ExerciseSetLog,
+        explicitIDs: [String: String]
+    ) -> String {
         if
             let id = set.exerciseID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
             !id.isEmpty
         {
             return id
         }
-        if let matched = ExerciseCatalog.match(name: set.exerciseName)?.id.lowercased(), !matched.isEmpty {
-            return matched
+        let normalized = set.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let exact = ExerciseCatalog.all.first(where: { $0.name.lowercased() == normalized }) {
+            return exact.id.lowercased()
         }
-        return set.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let sharedID = explicitIDs[normalized] {
+            return sharedID
+        }
+        return normalized
     }
 
     private static func buildLiftTrack(
@@ -301,13 +324,14 @@ extension ProgressMilestones {
     ) -> ClosedRange<Date>? {
         let today = input.calendar.startOfDay(for: input.referenceDate)
         let windowStart = input.calendar.date(byAdding: .day, value: -83, to: today) ?? today
+        // mutant-equivalent: an -83d-only peak has non-positive slope
         let recentMax = sortedDays.filter { $0.day >= windowStart }.map(\.value).max() ?? 0
         guard recentMax >= best else { return nil }
         return trendDateRange(
             dailyValues: sortedDays,
             distanceToTarget: remaining,
             increasing: true,
-            window: PaceWindow(windowDays: 84, minDays: 2, minSpanDays: 7, maxRecencyDays: 56),
+            window: PaceWindow(windowDays: 84, minDays: 2, minSpanDays: 7, maxRecencyDays: 28),
             input: input
         )
     }

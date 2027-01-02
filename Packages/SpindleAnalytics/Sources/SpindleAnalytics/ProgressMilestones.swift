@@ -129,10 +129,10 @@ public struct ProgressMilestones: Equatable, Sendable {
         switch (lhs.expectedDates, rhs.expectedDates) {
         case let (left?, right?):
             if left.lowerBound != right.lowerBound {
-                return left.lowerBound < right.lowerBound
+                return left.lowerBound < right.lowerBound // mutant-equivalent: equality excluded by != guard
             }
             if left.upperBound != right.upperBound {
-                return left.upperBound < right.upperBound
+                return left.upperBound < right.upperBound // mutant-equivalent: equality excluded by != guard
             }
         case (.some, .none):
             return true

@@ -140,7 +140,9 @@ struct ProgressMilestonesHardeningTests {
             ),
             bodyGoal: goal
         )
-        #expect(bodyReport.earned.isEmpty && bodyReport.items.contains { $0.kind == .bodyGoal })
+        #expect(bodyReport.earned.isEmpty)
+        let bodyItem = try #require(bodyReport.items.first { $0.kind == .bodyGoal })
+        #expect(bodyItem.current == 85.0 && bodyItem.remaining == 7.0 && bodyItem.progress == 0)
 
         let baseMinute = Self.day(-7)
         let walks = try [
@@ -172,10 +174,6 @@ struct ProgressMilestonesHardeningTests {
                 Self.set("Squat", kg: 100),
                 Self.set("Overhead Press", kg: 50),
             ]),
-            WorkoutSession(startedAt: Self.day(-7), durationMinutes: 40, sets: [
-                Self.set("Bench Press", id: "flat_bb_bench", kg: 95),
-                Self.set("Squat", kg: 105),
-            ]),
             WorkoutSession(startedAt: Self.day(0), durationMinutes: 40, sets: [
                 Self.set("Bench Press", id: "flat_bb_bench", kg: 97.5),
                 Self.set("Squat", kg: 110),
@@ -192,18 +190,47 @@ struct ProgressMilestonesHardeningTests {
         let report = ProgressMilestones(input: .fixture(
             workouts: workouts, cardio: walks, now: Self.now, calendar: Self.calendar
         ))
-        // Bench merged into a single lift track with forecast
+        // Bench merged into a single lift track with forecast; only top 2 lifts appear in items
+        #expect(report.items.filter { $0.kind == .lift }.count == 2)
         let benchTracks = report.items.filter { $0.id == "lift-flat_bb_bench" }
-        #expect(benchTracks.count == 1)
-        #expect(benchTracks.first?.expectedDates != nil)
+        #expect(benchTracks.count == 1 && benchTracks.first?.expectedDates != nil)
         // 3rd lift (Overhead Press) keeps its earned 50 kg award even though only top 2 lifts are active
         #expect(report.earned.contains { $0.kind == .lift && $0.title == "50 kg Overhead Press" })
-        // 4,950 m does NOT earn 5 km, and Trail ride is excluded
+        // 4,951 m does NOT earn 5 km and preserves positive remaining display; 9 walks summing to 5,000 m
+        // earn 5 km
         let dist = try #require(report.items.first { $0.kind == .distanceOnFoot })
-        #expect(dist.earned.isEmpty && dist.target == 5)
+        #expect(dist.earned.isEmpty && dist.target == 5 && dist.remaining > 0 && dist.current < 5)
     }
 
-    @Test("Extreme Int.max steps and 1e20 kg load do not trap or hang")
+    @Test("Exact integer-meter walks earn 5 km and Deadlift stays separate from Romanian Deadlift")
+    func exactFiveKmAndSeparateDeadlifts() throws {
+        let nineWalks = try (0 ..< 9).map { idx in
+            try ConditioningSession(
+                activity: "Walk",
+                startedAt: Self.day(-idx - 1),
+                durationSeconds: 400,
+                distanceMeters: idx < 8 ? 555 : 560
+            )
+        }
+        let exact5k = ProgressMilestones(input: .fixture(
+            cardio: nineWalks, now: Self.now, calendar: Self.calendar
+        ))
+        #expect(exact5k.earned.contains { $0.kind == .distanceOnFoot && $0.value == 5 })
+
+        let pulls = try [
+            WorkoutSession(startedAt: Self.day(-7), durationMinutes: 40, sets: [
+                Self.set("Deadlift", id: nil, kg: 150),
+                Self.set("Romanian Deadlift", id: nil, kg: 70),
+            ]),
+        ]
+        let pullReport = ProgressMilestones(input: .fixture(
+            workouts: pulls, now: Self.now, calendar: Self.calendar
+        ))
+        let liftTitles = Set(pullReport.items.filter { $0.kind == .lift }.map(\.title))
+        #expect(liftTitles == ["160 kg Deadlift", "80 kg Romanian Deadlift"])
+    }
+
+    @Test("Extreme Int.max steps, 1e19 m walk, and 1e20 kg load do not trap or hang")
     func extremeValuesDoNotTrapOrHang() throws {
         let extremeSnap = DailyHealthSnapshot(
             id: DailyHealthSnapshot.dayIdentifier(for: Self.day(0), calendar: Self.calendar),
@@ -211,53 +238,21 @@ struct ProgressMilestonesHardeningTests {
             steps: Int.max,
             activeEnergyKcal: 100
         )
+        let extremeWalk = try ConditioningSession(
+            activity: "Walk", startedAt: Self.day(0), durationSeconds: 3600, distanceMeters: 1e19
+        )
         let extremeLift = try WorkoutSession(
             startedAt: Self.day(0), durationMinutes: 10, sets: [Self.set("Extreme", kg: 1e20)]
         )
         let extreme = ProgressMilestones(input: .fixture(
-            workouts: [extremeLift], days: [extremeSnap], now: Self.now, calendar: Self.calendar
+            workouts: [extremeLift],
+            days: [extremeSnap],
+            cardio: [extremeWalk],
+            now: Self.now,
+            calendar: Self.calendar
         ))
         #expect(extreme.items.contains { $0.kind == .steps })
+        #expect(extreme.items.contains { $0.kind == .distanceOnFoot })
         #expect(extreme.earned.contains { $0.kind == .steps && $0.value == 15_000_000 })
-    }
-
-    @Test("Zero step and walk days do not dilute pace")
-    func zeroDaysIgnoredInPace() throws {
-        let snaps = [
-            Self.stepSnap(offset: -40, steps: 0),
-            Self.stepSnap(offset: -7, steps: 3000),
-            Self.stepSnap(offset: -3, steps: 3000),
-            Self.stepSnap(offset: 0, steps: 2000),
-        ]
-        let walks = try [
-            ConditioningSession(
-                activity: "Walk", startedAt: Self.day(-40), durationSeconds: 600, distanceMeters: 0
-            ),
-            ConditioningSession(
-                activity: "Walk", startedAt: Self.day(-7), durationSeconds: 1800, distanceMeters: 2000
-            ),
-            ConditioningSession(
-                activity: "Walk", startedAt: Self.day(0), durationSeconds: 1800, distanceMeters: 2000
-            ),
-        ]
-        let report = ProgressMilestones(input: .fixture(
-            days: snaps, cardio: walks, now: Self.now, calendar: Self.calendar
-        ))
-        let today = Self.calendar.startOfDay(for: Self.now)
-        let stepDates = try #require(report.items.first { $0.kind == .steps }?.expectedDates)
-        let walkDates = try #require(report.items.first { $0.kind == .distanceOnFoot }?.expectedDates)
-        #expect(Self.calendar.dateComponents([.day], from: today, to: stepDates.lowerBound).day == 1)
-        #expect(Self.calendar.dateComponents([.day], from: today, to: walkDates.lowerBound).day == 1)
-    }
-
-    private static func stepSnap(offset: Int, steps: Int) -> DailyHealthSnapshot {
-        let date = day(offset)
-        return DailyHealthSnapshot(
-            id: DailyHealthSnapshot.dayIdentifier(for: date, calendar: calendar),
-            day: date,
-            steps: steps,
-            activeEnergyKcal: steps > 0 ? 200 : 0,
-            hasMeasuredSteps: true
-        )
     }
 }

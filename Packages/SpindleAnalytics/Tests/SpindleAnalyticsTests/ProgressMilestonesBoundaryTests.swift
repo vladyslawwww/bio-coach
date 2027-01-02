@@ -61,12 +61,13 @@ struct ProgressMilestonesBoundaryTests {
         ))
         let twoDates = try #require(twoReport.items.first { $0.kind == .workouts }?.expectedDates)
         let today = Self.calendar.startOfDay(for: Self.now)
-        #expect(Self.calendar.dateComponents([.day], from: today, to: twoDates.lowerBound).day == 10)
+        #expect(Self.calendar.dateComponents([.day], from: today, to: twoDates.lowerBound).day == 12)
 
-        let uneven = [-13, -5, -4, -3, -1, 0].map {
+        // Symmetric [4, 0, 0, 4] vs [2, 2, 2, 2] have the exact same weighted rate but different variance
+        let uneven = [-27, -26, -25, -24, -4, -3, -1, 0].map {
             WorkoutSession(startedAt: Self.day($0), durationMinutes: 30, sets: [work])
         }
-        let even = [-13, -11, -9, -5, -3, 0].map {
+        let even = [-27, -24, -20, -17, -13, -10, -4, 0].map {
             WorkoutSession(startedAt: Self.day($0), durationMinutes: 30, sets: [work])
         }
         let unevenDates = try #require(ProgressMilestones(input: .fixture(
@@ -159,7 +160,7 @@ struct ProgressMilestonesBoundaryTests {
             workouts: [twoLifts], now: Self.now, calendar: Self.calendar
         ))
         let liftIDs = tied.items.filter { $0.kind == .lift }.map(\.id)
-        #expect(liftIDs == ["lift-back_squat", "lift-flat_bb_bench"])
+        #expect(liftIDs == ["lift-bench", "lift-squat"])
     }
 
     @Test("Identical same-minute walks with different IDs count once and multi-year upper bounds stay open")
@@ -204,5 +205,75 @@ struct ProgressMilestonesBoundaryTests {
             bodyGoal: goal
         )
         #expect(slowBody.items.first { $0.kind == .bodyGoal }?.expectedDates == nil)
+    }
+
+    @Test("Exact boundaries for hold goal, 28d recency, 21d stall span, and 27d recent window")
+    func exactPaceAndHoldBoundaries() throws {
+        let holdGoal = try BodyGoal(
+            measure: .weight, start: 80.0, startedOn: Self.day(-30), target: 80.0, pacePerWeek: 0
+        )
+        let holdReading = try Self.weighIn(80.0, offset: 0)
+        let holdReport = ProgressMilestones(
+            input: .fixture(
+                measurements: MeasurementCheckInSnapshot(checkIns: [holdReading]),
+                now: Self.now,
+                calendar: Self.calendar
+            ),
+            bodyGoal: holdGoal
+        )
+        #expect(holdReport.items.isEmpty && holdReport.earned.isEmpty)
+
+        let loseGoal = try BodyGoal(
+            measure: .weight, start: 85.0, startedOn: Self.day(-55), target: 78.0, pacePerWeek: 0.5
+        )
+        let edgeRecency = try [Self.weighIn(85.0, offset: -50), Self.weighIn(82.0, offset: -28)]
+        let recencyReport = ProgressMilestones(
+            input: .fixture(
+                measurements: MeasurementCheckInSnapshot(checkIns: edgeRecency),
+                now: Self.now,
+                calendar: Self.calendar
+            ),
+            bodyGoal: loseGoal
+        )
+        #expect(recencyReport.items.first { $0.kind == .bodyGoal }?.expectedDates != nil)
+    }
+
+    @Test("Exact boundaries for 21d stall span, 28d workout recency, and 7d trend span")
+    func exactStallAndSpanBoundaries() throws {
+        let loseGoal = try BodyGoal(
+            measure: .weight, start: 85.0, startedOn: Self.day(-55), target: 78.0, pacePerWeek: 0.5
+        )
+        let edgeStall = try [(-50, 85.0), (-21, 81.0), (0, 81.0)].map { try Self.weighIn($1, offset: $0) }
+        let stallReport = ProgressMilestones(
+            input: .fixture(
+                measurements: MeasurementCheckInSnapshot(checkIns: edgeStall),
+                now: Self.now,
+                calendar: Self.calendar
+            ),
+            bodyGoal: loseGoal
+        )
+        #expect(stallReport.items.first { $0.kind == .bodyGoal }?.expectedDates == nil)
+
+        // Workout on exact day -28 recency boundary still forecasts; workout at exact -28 stall boundary
+        // stalls
+        let work = try Self.set("Row", kg: 50)
+        let recencyEdge = [-42, -28].map {
+            WorkoutSession(startedAt: Self.day($0), durationMinutes: 30, sets: [work])
+        }
+        #expect(ProgressMilestones(input: .fixture(
+            workouts: recencyEdge, now: Self.now, calendar: Self.calendar
+        )).items.first { $0.kind == .workouts }?.expectedDates != nil)
+
+        // Exact 7-day trend span on body goal produces a date range
+        let sevenDayWeights = try [Self.weighIn(84.0, offset: -7), Self.weighIn(83.0, offset: 0)]
+        let sevenDayBody = ProgressMilestones(
+            input: .fixture(
+                measurements: MeasurementCheckInSnapshot(checkIns: sevenDayWeights),
+                now: Self.now,
+                calendar: Self.calendar
+            ),
+            bodyGoal: loseGoal
+        )
+        #expect(sevenDayBody.items.first { $0.kind == .bodyGoal }?.expectedDates != nil)
     }
 }

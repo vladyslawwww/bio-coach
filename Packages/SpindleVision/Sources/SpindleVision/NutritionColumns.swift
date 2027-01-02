@@ -61,8 +61,8 @@ struct NutritionColumns {
         }
     }
 
-    /// The rest of a number that came apart: "kcal 35 8", but not "kcal 358 18%".
-    private static let split = #" \d{1,2}(?![\d/]| ?%)"#
+    /// The rest of a number that came apart: "kcal 35 8", but not "kcal 358 18%" or a next column.
+    private static let split = #" \d{1,2}(?:[.,]\d{1,2})?(?![\d.,]| \d{3}| ?[/%])"#
 
     private static func statedEnergies(in text: String) -> ([Double?], [Double?]) {
         if statesUnitsFirst(text) {

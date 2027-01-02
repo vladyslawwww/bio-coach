@@ -1,20 +1,31 @@
 /// What the amounts of a row are measured against, and what the named substance is a part of.
 extension LabelLine {
-    /// The quantities an amount is stated for.
-    var bases: [LabelQuantity] {
-        describesPack || describesPer100 ? [] : LabelQuantity.bases(in: withoutMentions)
+    /// How much of the product the row talks about, without the pack.
+    var quantities: Set<LabelQuantity> {
+        describesPack ? [] : Set(LabelQuantity.all(in: withoutDoses, isIntake: describesIntake))
     }
 
-    /// The quantities taken at once.
-    var servings: [LabelQuantity] {
-        describesIntake && bases.isEmpty ? LabelQuantity.all(in: withoutMentions) : []
+    /// Whether the quantities are taken at once, and not what an amount is stated for.
+    var statesServing: Bool {
+        describesIntake && !LabelQuantity.statesBasis(in: withoutDoses)
     }
 
-    /// "Omega 3 capsules" are not three capsules.
-    private var withoutMentions: String {
-        SupplementSubstance.mentions(in: text).reversed().reduce(into: text) { text, mention in
+    /// Whether the row is one quantity alone, such as the value of "Serving size" read as its own row.
+    var isOnlyAQuantity: Bool {
+        LabelQuantity.isBare(withoutDoses)
+    }
+
+    /// "Omega 3 capsules" are not three capsules, "5 mg tablets" are not five, and "Creatine 3 g" is a dose.
+    private var withoutDoses: String {
+        let named = SupplementSubstance.mentions(in: text).reversed().reduce(into: text) { text, mention in
             text.replaceSubrange(mention.range, with: ";")
         }
+        let isPer = #"(?:per|for|na|dla|w|в|у|на|для)"#
+        let doses = #";(?: (?!\#(isPer) )\p{L}+){0,3} ?\(?\d+(?:[.,]\d+)? ?(?:g|г)(?!\p{L})"#
+            + #"|\d+(?:[.,]\d+)? ?(?:g|г) ;"#
+        return LabelAmount.removingSmall(
+            from: named.replacingOccurrences(of: doses, with: ";", options: .regularExpression)
+        )
     }
 
     // MARK: - The product
@@ -41,8 +52,9 @@ extension LabelLine {
 
     /// "Ostropest" is the product of "Ekstrakt z ostropestu 200 mg". A brand has no amount of its own.
     func states(amountOf words: [String]) -> Bool {
-        guard mentions.isEmpty, !LabelAmount.all(in: text).isEmpty else { return false }
-        return unknownWords.contains { own in
+        guard !LabelAmount.all(in: text).isEmpty else { return false }
+        let rest = Self.withoutBrandsAndAmounts(text)
+        return LabelVocabulary.unknownWords(in: rest).map { String(rest[$0]) }.contains { own in
             words.contains { $0 == own || $0.commonPrefix(with: own).count >= 4 }
         }
     }
@@ -67,11 +79,12 @@ extension LabelLine {
         namesOil ? LabelAmount.all(in: text).compactMap(\.micrograms).max() : nil
     }
 
-    /// The weights of EPA and DHA in the row, whichever side of the name they stand on.
+    /// The weights of EPA and DHA in the row, whichever side of the name they stand on. Two weights for one
+    /// name are two columns, whose sum means nothing, so they count as more than any oil holds.
     var acidMicrograms: [Double] {
-        guard
-            mentions.isEmpty,
-            contains(#"(?<!\p{L})(?:epa|dha|епк|епа|дгк|дга)(?!\p{L})"#) else { return [] }
-        return LabelAmount.all(in: text).compactMap(\.micrograms)
+        let names = LabelText.matches(#"(?<!\p{L})(?:epa|dha|епк|епа|дгк|дга)(?!\p{L})"#, in: text).count
+        guard mentions.isEmpty, names > 0 else { return [] }
+        let weights = LabelAmount.all(in: text).compactMap(\.micrograms)
+        return weights.count > names ? [.infinity] : weights
     }
 }

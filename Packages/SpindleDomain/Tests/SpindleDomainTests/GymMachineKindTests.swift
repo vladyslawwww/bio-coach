@@ -22,7 +22,15 @@ struct GymMachineKindTests {
         (["CALF RAISE", "SEATED"], "Seated Calf Raise"),
         (["Uginanie nóg", "siedząc"], "Seated Leg Curl"),
         (["LAT PULL DOWN"], "Lat Pulldown"),
-        (["LAT PULL-DOWN", "Lower Back"], "Lat Pulldown"),
+        (["LAT PULL-DOWN", "Latissimus dorsi", "Biceps"], "Lat Pulldown"),
+        (["LEG EXTENSION", "START", "FINISH", "Quadriceps"], "Leg Extension"),
+        (["LEG EXTENSION", "SEATED"], "Leg Extension"),
+        (["BACK EXTENSION", "Lower Back", "Gluteus maximus"], "Back Extension"),
+        (["CHEST PRESS", "Muscles trained", "Chest", "Triceps"], "Chest Press"),
+        (["CHEST PRESS", "ISO-LATERAL"], "Chest Press"),
+        (["LOW ROW", "ISO-LATERAL"], "Iso-Lateral Low Row"),
+        (["LOW", "ROW", "ISO-LATERAL"], "Iso-Lateral Low Row"),
+        (["CHEST PRESS", "Lower the weight slowly until your elbows reach 90 degrees"], "Chest Press"),
         (["ISO-LATERAL BENCH PRESS", "Pectorals", "Triceps"], "Chest Press"),
         (["Chest Press", "Pectoral"], "Chest Press"),
         (["ABDOMINAL"], "Abdominal Crunch"),
@@ -53,7 +61,7 @@ struct GymMachineKindTests {
         ["Leg Press", "Quadriceps", "Leg Extension"],
         // The title is not a machine we know. What follows it is not the title.
         ["TORSO ROTATION", "Abdominals"], ["POWER RACK", "Overhead Press"], ["Pectorals", "Triceps"],
-        ["LOWER", "BACK", "Pectorals"],
+        ["LOWER", "BACK", "Pectorals"], ["30° CHEST PRESS"], ["CHEST PRESS 30°"],
         // One letter from both opposites.
         ["HIP ADUCTION"], ["HIP AODUCTION"],
         // "Seated press" is a chest or a shoulder press.
@@ -71,6 +79,18 @@ struct GymMachineKindTests {
         ["Rozpiętki", "na tył barków"], ["Метелик", "задня дельта"],
         ["LEG PRESS", "PL-204", "SEATED"],
         ["LEG", "PRESS", "SEATED"], ["CHEST", "PRESS", "DECLINE"], ["Rear", "Delt", "Row"],
+        // Any word that is not accounted for, in any form and on any short line.
+        ["Rozpiętki", "odwrócone"], ["Метелик", "на задню дельту"], ["Гіперекстензія", "зворотня"],
+        ["Wyciskanie skos", "w dół"], ["Жим під кутом", "вниз"], ["Жим під кутом", "вниз головою"],
+        ["Wyciskanie na klatkę", "głową w dół"], ["Wyciskanie na klatkę", "ławka skośna"],
+        ["Жим від грудей", "вниз головою"], ["Жим від грудей", "на похилій лаві"],
+        ["CALF RAISE", "DONKEY"], ["Wspięcia na palce", "ośle"], ["Uginanie nóg", "klęcząc"],
+        ["Згинання ніг", "на колінах"], ["SEATED ROW", "CABLE"], ["CHEST PRESS", "Triceps", "DECLINE"],
+        ["Prostowanie ramion", "nad głową"], ["Розгинання рук", "над головою"], ["CHEST PRESS", "30°"],
+        ["CHEST PRESS", "Extra deep decline angle"], ["CHEST PRESS", "Adjust bench angle 30 degrees"],
+        // A second station.
+        ["BACK EXTENSION", "ABDOMINAL"], ["ABDOMINAL CRUNCH", "LOWER BACK"], ["ARM CURL", "TRICEPS"],
+        ["Тяга верхнього блоку", "та нижнього"], ["LEG CURL", "QUADRICEPS"], ["LEG PRESS", "CALF RAISE"],
         ["Wypychanie nogami", "poziome"], ["Жим від грудей", "під кутом"], ["Жим ногами", "горизонтальна"],
     ])
     func unknownVariant(lines: [String]) {

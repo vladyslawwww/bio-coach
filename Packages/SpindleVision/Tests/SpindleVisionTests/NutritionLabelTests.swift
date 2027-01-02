@@ -3,7 +3,7 @@ import Testing
 
 @Suite("Nutrition labels")
 struct NutritionLabelTests {
-    private func read(_ rows: [String]) -> NutritionLabel? {
+    func read(_ rows: [String]) -> NutritionLabel? {
         NutritionLabel(LabelScan(rows: rows.map { LabelScan.Row(text: $0) }))
     }
 
@@ -94,6 +94,9 @@ struct NutritionLabelTests {
         ["As prepared per 100 g", "Fibre 2 g"],
         ["Salt", "per 100 g", "Fibre 2 g"],
         ["Salt", "100 g"],
+        ["100 g", "Fibre 2 g"],
+        ["100 ml", "Fibre 2 g"],
+        ["100 g Fibre 2 g"],
         ["Salt", "30 g drink"],
         ["Sól 1 g. Na porcję: błonnik 2 g"],
         ["Per 30 g", "Fibre 2 g"],
@@ -126,7 +129,9 @@ struct NutritionLabelTests {
         ]))
         #expect(label.values == [.energyKcal: 1, .carbs: 5, .sugars: 3, .fiber: 4])
     }
+}
 
+extension NutritionLabelTests {
     @Test("Takes the column for 100 g, wherever it stands", arguments: [
         ["w 100 g porcja 30 g %RWS*", "Energia 1500 kJ 358 kcal 450 kJ 107 kcal 5%", "Białko 12 g 3,6 g 7%"],
         ["Serving (30 g) 100 g", "Energy 450 kJ/107 kcal 1500 kJ/358 kcal", "Protein 3.6 g 12 g"],
@@ -244,6 +249,14 @@ struct NutritionLabelTests {
         (["100 g", "Energy 1500 kJ / 332 kcal", "Białko 12 g"], [.energyKcal: 332, .protein: 12]),
         (["100 g", "Energy 1500 kJ / 331 kcal", "Białko 12 g"], [.protein: 12]),
         (["100 g", "Energy 12 kJ / 1 kcal"], [.energyKcal: 1]),
+        (["100 g", "Energy 1,498 kJ / 35 8 kcal", "Białko 12 g"], [.protein: 12]),
+        (["100 g", "Energy 1,498 kJ / 358 kcal"], [.energyKcal: 358]),
+        (["100 g", "Energy 1.498 kJ"], [.energyKcal: 358]),
+        (["100 g", "Energy kJ 1,498 kcal 358"], [.energyKcal: 358]),
+        (["100 g", "Energy (kJ/kcal) 1,498/358"], [.energyKcal: 358]),
+        (["100 g", "Energy 35 8 kcal", "Białko 12 g"], [.protein: 12]),
+        (["100 g", "Energy 14?8 k) kJ / 358 kcal", "Białko 12 g"], [.protein: 12]),
+        (["per 100 g", "100 g", "Energy 358 kcal"], [.energyKcal: 358]),
         (["100 ml", "Energy 440 kcal", "Carbohydrate 110 g"], [.energyKcal: 440, .carbs: 110]),
         (["100 ml", "Energy 440 kcal", "Carbohydrate 146 g"], [.energyKcal: 440]),
         (["100 g", "Energy (kJ/kcal) 8/1.9", "Fat 0 g <1%"], [.energyKcal: 1.9, .fat: 0]),

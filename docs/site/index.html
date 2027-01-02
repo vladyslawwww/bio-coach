@@ -34,6 +34,7 @@ video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:22px;
 section{padding:76px 0 0}
 .shots{display:grid;gap:34px 26px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:28px}
 figure{margin:0}figure img{display:block;width:100%;max-width:320px;height:auto;border-radius:34px;border:1px solid var(--line)}
+figure img.watch{max-width:240px;border-radius:52px;border:8px solid #05071a}
 figcaption{margin-top:16px;max-width:320px}figcaption p{color:var(--mute);margin:0}
 .rows{list-style:none;margin:26px 0 0;padding:0}
 .rows li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-weight:600;font-size:1.15rem;padding-bottom:26px}
@@ -52,19 +53,19 @@ footer{padding-top:80px;padding-bottom:60px;color:var(--mute)}footer a{display:i
 </header>
 <div class="film">
 <video controls playsinline preload="metadata" width="1920" height="1080" poster="media/spindle-demo-poster.jpg" aria-describedby="film-text"><source src="media/spindle-demo.mp4" type="video/mp4"><a href="media/spindle-demo.mp4">Download the film</a></video>
-<p id="film-text">35 seconds, music only. Someone opens Spindle, weighs in, logs three sets, asks Clew how a cut is going, checks where the numbers come from, and sees the day covered. Recorded in the simulator with demo data; the last scene is redrawn larger so you can read it.</p>
+<p id="film-text">41 seconds, music only. Someone opens Spindle, weighs in, logs three sets, asks Clew how a cut is going, checks where the numbers come from, looks at the next milestones and a yearly recap, and sees the day covered. Recorded in the simulator with demo data; the last scene is redrawn larger so you can read it.</p>
 </div>
 <section>
 <h2>Small things, done</h2>
 <div class="shots">
 <figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="media/weigh-in.jpg"><img loading="lazy" width="420" height="914" src="media/weigh-in.webp" alt="Tapping Weigh in, entering 82.4 kg and seeing the day update"></picture><figcaption><h3>Do one thing</h3><p>The day says what to do next. Do it, and its row fills in.</p></figcaption></figure>
 <figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="media/log-a-set.jpg"><img loading="lazy" width="420" height="914" src="media/log-a-set.webp" alt="Raising the weight to 24 kg and logging three sets"></picture><figcaption><h3>Log a set</h3><p>Weight and reps are already filled in. One tap logs it and starts your rest.</p></figcaption></figure>
-<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="media/clew.jpg"><img loading="lazy" width="420" height="914" src="media/clew.jpg" alt="Clew answering with two numbers, a weight chart and a next step"></picture><figcaption><h3>Ask Clew</h3><p>Get a chart and a next step, using your own AI key.</p></figcaption></figure>
+<figure><img loading="lazy" width="600" height="1304" src="media/clew.jpg" alt="Clew answering with two numbers, a weight chart and a next step"><figcaption><h3>Ask Clew</h3><p>Get a chart and a next step, using your own AI key.</p></figcaption></figure>
 </div>
 </section>
 <section>
 <h2>Your day in five rows</h2>
-<p>When they are full, the day is covered. There are no streaks to lose.</p>
+<p>When they are full, the day is covered. Each goal fits the result you want, and the app says why.</p>
 <ul class="rows">
 <li>Food<span>175 of 170 g protein</span><i style="--c:var(--ph)"></i></li>
 <li>Movement<span>9,420 steps</span><i style="--c:var(--lo)"></i></li>
@@ -72,6 +73,22 @@ footer{padding-top:80px;padding-bottom:60px;color:var(--mute)}footer a{display:i
 <li>Mind<span>Mood 4, energy 4 of 5</span><i style="--c:var(--co)"></i></li>
 <li>Sleep<span>7.6 h sleep</span><i style="--c:var(--re)"></i></li>
 </ul>
+</section>
+<section>
+<h2>See how far you came</h2>
+<p>There are no streaks to lose. Milestones move with your pace, and recaps only show a page when it has something to tell you.</p>
+<div class="shots">
+<figure><img loading="lazy" width="600" height="1304" src="media/suggestion.jpg" alt="A card offering to take the weigh-in off the list, with Try it and Not for me"><figcaption><h3>It learns what fits</h3><p>Skip something often and Spindle offers a change. You decide, and you can undo it.</p></figcaption></figure>
+<figure><img loading="lazy" width="600" height="1304" src="media/milestones.jpg" alt="The next milestone, 250,000 steps, with a range of dates and the distance left"><figcaption><h3>Milestones</h3><p>See what is close and when it could come. The dates adjust with you.</p></figcaption></figure>
+<figure><img loading="lazy" width="600" height="1304" src="media/recap.jpg" alt="A yearly recap page reading Mind led at 100%, with a bar for each pillar"><figcaption><h3>Recaps</h3><p>Your week, month, quarter or year, one finding at a time.</p></figcaption></figure>
+</div>
+</section>
+<section>
+<h2>On your wrist too</h2>
+<p>The Watch, the widgets and the Lock Screen show the same next step. Most steps can be finished right there.</p>
+<div class="shots">
+<figure><img class="watch" loading="lazy" width="416" height="496" src="media/watch.jpg" alt="Apple Watch reading Time for a drink, 750 mL to go today, with a Log one bottle button"></figure>
+</div>
 </section>
 <section>
 <h2>Yours, on your phone</h2>

@@ -18,6 +18,11 @@ extension ClewChatView {
 
                 if let signal = store.proactiveSignals.first {
                     proactiveBanner(signal)
+                    if let pattern = signal.patternID {
+                        Button("Don’t show this again") { store.hidePattern(pattern) }
+                            .buttonStyle(SpindleTextButtonStyle())
+                            .accessibilityIdentifier(AccessibilityID.clewHidePattern)
+                    }
                 }
 
                 if store.hasAPIKey {

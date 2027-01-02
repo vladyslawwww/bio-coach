@@ -10,7 +10,15 @@ public struct LabelScan: Equatable, Sendable {
         /// Text height in pixels. Product names are usually the tallest text.
         public let height: Double
 
+        /// Horizontal span after straightening the photo. Text-only input has no geometry.
+        let span: ClosedRange<Double>?
+
         public init(text: String, confidence: Double = 1, height: Double = 1) {
+            self.init(text: text, confidence: confidence, height: height, span: nil)
+        }
+
+        fileprivate init(text: String, confidence: Double, height: Double, span: ClosedRange<Double>?) {
+            self.span = span
             self.text = text
             self.confidence = confidence
             self.height = height
@@ -48,10 +56,12 @@ public struct LabelScan: Equatable, Sendable {
             }
         }
         rows = lines.sorted { Self.top(of: $0) < Self.top(of: $1) }.map { line in
-            Row(
+            let edges = line.flatMap { [Double($0.start.x), Double($0.end.x)] }
+            return Row(
                 text: line.map(\.piece.text).joined(separator: " "),
                 confidence: line.map(\.piece.confidence).min() ?? 0,
-                height: line.map(\.piece.height).max() ?? 0
+                height: line.map(\.piece.height).max() ?? 0,
+                span: (edges.min() ?? 0) ... (edges.max() ?? 0)
             )
         }
     }
@@ -88,6 +98,22 @@ public struct RecognizedPiece: Equatable, Sendable {
         self.start = start
         self.end = end
         self.height = height
+    }
+
+    /// From the top and bottom corners of its left and right edge.
+    public init(
+        text: String,
+        confidence: Double,
+        left: (top: CGPoint, bottom: CGPoint),
+        right: (top: CGPoint, bottom: CGPoint)
+    ) {
+        self.init(
+            text: text,
+            confidence: confidence,
+            start: CGPoint(x: (left.top.x + left.bottom.x) / 2, y: (left.top.y + left.bottom.y) / 2),
+            end: CGPoint(x: (right.top.x + right.bottom.x) / 2, y: (right.top.y + right.bottom.y) / 2),
+            height: hypot(left.top.x - left.bottom.x, left.top.y - left.bottom.y)
+        )
     }
 
     var width: Double {
@@ -132,8 +158,10 @@ private struct Placed {
     /// and starts with a number.
     func startsAnotherPanel(_ next: Self) -> Bool {
         let (small, large) = (min(piece.height, next.piece.height), max(piece.height, next.piece.height))
+        let gap = next.start.x - end.x
         return large > small * 1.8
-            || (next.start.x - end.x > large * 6 && next.piece.text.first?.isLetter == true)
+            || gap > large * 20
+            || (gap > large * 6 && next.piece.text.first?.isLetter == true)
     }
 
     private static func rotate(_ point: CGPoint, by angle: Double) -> CGPoint {

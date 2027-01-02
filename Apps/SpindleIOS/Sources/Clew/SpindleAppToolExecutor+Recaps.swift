@@ -22,18 +22,20 @@ extension SpindleToolCatalog {
 }
 
 extension SpindleAppToolExecutor {
-    func personalRecaps() -> [PersonalRecap] {
-        PersonalRecap.available(
+    /// The same pages as on the screen. `get_deep_analytics` also lists the patterns the user hid.
+    func personalRecaps() async -> [PersonalRecap] {
+        await RecapSource(
             input: routineInput(at: health.now()),
             thresholds: dailyRoutine.archive.config.pillarThresholds,
-            bodyGoal: goals.result
-        )
+            bodyGoal: goals.result,
+            hiddenPatterns: Set(HiddenPatterns.ids)
+        ).recaps()
     }
 
     func executeRecapTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
         guard call.name == "get_recaps" else { return nil }
         await goals.refresh()
-        var recaps = personalRecaps()
+        var recaps = await personalRecaps()
         if let filter = call.arguments["period"]?.stringValue?.lowercased(), !filter.isEmpty {
             guard let kind = PersonalRecap.Kind(rawValue: filter) else {
                 return BYOKToolExecutionOutcome(

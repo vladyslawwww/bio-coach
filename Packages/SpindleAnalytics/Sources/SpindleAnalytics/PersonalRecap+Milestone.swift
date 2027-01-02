@@ -38,15 +38,13 @@ extension PersonalRecap {
         .Earned?
     {
         func best(of kind: ProgressMilestones.Kind) -> ProgressMilestones.Earned? {
-            earned.filter { $0.kind == kind }.max { lhs, rhs in
-                lhs.value != rhs.value ? lhs.value < rhs.value : lhs.id > rhs.id
-            }
+            earned.filter { $0.kind == kind }.max { $0.value < $1.value }
         }
+        // No lifts here: the workout they were done in has always earned a milestone too.
         return best(of: .bodyGoal)
             ?? best(of: .workouts)
             ?? best(of: .distanceOnFoot)
             ?? best(of: .steps)
-            ?? best(of: .lift)
     }
 
     private static func headlinePage(

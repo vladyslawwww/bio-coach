@@ -5,17 +5,23 @@ extension LabelLine {
         describesPack ? [] : Set(LabelQuantity.all(in: withoutDoses, isIntake: describesIntake))
     }
 
-    /// A weight or volume alone can be the pack or the dose, so it need not be the serving. A few millilitres
-    /// are neither.
+    /// What is taken by weight: "Take 200 mg daily" does not go with "Per 1 g".
+    var gramsTaken: Set<Double> {
+        guard describesIntake, !statesContent else { return [] }
+        return Set(LabelAmount.all(in: text).compactMap(\.micrograms).map { $0 / 1_000_000 })
+    }
+
+    /// A volume alone can be the bottle, so it need not be the serving. A few millilitres are not. A weight
+    /// small enough to be a serving is no pack.
     var mayBePack: Bool {
         LabelQuantity.isBare(withoutDoses) && !LabelQuantity.statesBasis(in: withoutDoses)
             && !text.contains("%")
-            && quantities.allSatisfy { $0.unit == "g" || $0.unit == "ml" && $0.count > 5 }
+            && quantities.allSatisfy { $0.unit == "ml" && $0.count > 5 }
     }
 
-    /// "% DV" alone above a column of a table.
+    /// "% DV", "% Daily Value" or "RWS*" alone above a column of a table.
     var isShareHeading: Bool {
-        contains(#"^%\W*(?:\p{L}+\W*)?$"#)
+        contains(#"^%\D*$|^(?:dv|nrv|rws|rda|ri|днс|daily value)\W*$"#)
     }
 
     /// "Omega 3 capsules" are not three capsules, "5 mg tablets" are not five, and "Creatine 3 g" is a dose.
@@ -25,9 +31,9 @@ extension LabelLine {
         }
         // "Take 10 g creatine daily" is a serving, and so is "Serving size: 500 mg".
         let isPer = #"(?:per|for|na|dla|w|в|у|на|для)"#
-        let doses = #";(?: (?!\#(isPer) )\p{L}+){0,3} ?\(?\d+(?:[.,]\d+)? ?(?:g|г)(?!\p{L})"#
+        let doses = #";:?(?: (?!\#(isPer) )\p{L}+){0,3} ?\(?\d+(?:[.,]\d+)? ?(?:g|г)(?!\p{L})"#
             + #"|\d+(?:[.,]\d+)? ?(?:g|г) ;"#
-        let stated = describesTaking
+        let stated = describesTaking || describesIntake && !statesContent
             ? named : named.replacingOccurrences(of: doses, with: ";", options: .regularExpression)
         let weighed = LabelText.ranges(
             #"(?:serving size|porcja|порція|\#(isPer)):? ?(\d+(?:[.,]\d+)?) ?(?:mg|мг)(?!\p{L})"#, in: stated
@@ -97,6 +103,12 @@ extension LabelLine {
         guard mentions.isEmpty, !names.isEmpty, !weights.isEmpty else { return [] }
         if weights.count < names.count {
             return [("both", weights.reduce(0, +))]
+        }
+        // "EPA + DHA 300 mg 600 mg" has two columns for their sum.
+        if contains(
+            #"(?:epa|епк|епа|dha|дгк|дга) ?(?:[+&/]|and|i|та|і) ?(?:epa|епк|епа|dha|дгк|дга)[^\d]*\d"#
+        ) {
+            return weights.map { ("both", $0) }
         }
         // More weights than names are columns. They end up as two weights of one name.
         return weights.enumerated().map { (names[$0.offset * names.count / weights.count], $0.element) }

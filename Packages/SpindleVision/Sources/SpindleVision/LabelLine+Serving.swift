@@ -5,7 +5,7 @@ extension LabelLine {
     private static let intake = serving + "|" + taking
     private static let taking = #"(?<!\p{L})(?:take|use|day)(?!\p{L})|daily|adult"#
         + "|morning|evening|dzien|dobe|rano|wiecz"
-        + "|przyjm|stosow|zazyw|spozyw|dorosl|день|добу|доросл|ранк|вранці|веч|вжива|прийма|спожива"
+        + "|przyjm|stosow|zazy[wc]|spozy[wc]|dorosl|день|добу|доросл|ранк|вранці|веч|вжива|прийма|спожива"
     private static let count = #"(?<![\p{L}\d.,])\d{1,4}(?:[.,]\d+)?"#
 
     private static func parseCount(_ match: [String?]) -> Double? {
@@ -122,7 +122,7 @@ extension LabelLine {
         let pack = #"\#(Self.count) ?(?:\p{L}+ ){0,2}?(?:\#(LabelVocabulary.units))\p{L}*( ?\()?"#
         let packs = LabelText.matches(pack, in: text).filter { groups in
             let isSachet = LabelText.contains("sachet|saszet|саше|стік|stick|ampul|ампул", in: groups[0])
-            return (Double(groups[0].prefix { $0.isNumber }) ?? 0) > (isSachet ? 3 : 12)
+            return (Double(groups[0].prefix { $0.isNumber }) ?? 0) > (isSachet ? 1 : 12)
         }
         guard !packs.isEmpty, !contains(Self.intake) else { return false }
         return packs.contains { $0.last?.isEmpty == false }
@@ -131,7 +131,8 @@ extension LabelLine {
 
     /// "1 sachet (5 g)" weighs the sachet, which is the dose only of a product dosed by weight.
     var weighsContainer: Bool {
-        contains("(?:" + LabelVocabulary.units + #")\p{L}* ?\([^)]*\d ?(?:g|г)(?!\p{L})"#)
+        contains("(?:" + LabelVocabulary.units + #")\p{L}* ?[(,][^)]*\d ?(?:g|г)(?!\p{L})"#)
+            || contains(#"(?:sachet|saszet|саше|стік|stick)\p{L}* ?[(,][^)]*\d ?(?:mg|мг)(?!\p{L})"#)
     }
 
     /// "200 mg in 1 tablet", "600 mg per serving", "1 kapsułka zawiera 300 mg". Two capsules hold a dose only

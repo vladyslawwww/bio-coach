@@ -6,7 +6,7 @@ extension ProgressMilestones {
         10000, 25000, 50000, 100_000, 250_000, 500_000, 1_000_000, 2_500_000, 5_000_000, 10_000_000,
     ]
     static let distanceThresholdsKm = [5.0, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000]
-    private static let maxSafeMeters = Double(Int.max / 4)
+    private static let maxSafeMeters = Double(Int.max / 4000)
 
     static func stepsTrack(input: HistoricalAnalytics3DEngine.Input) -> TrackBuild? {
         let dailySteps = measuredDailySteps(input: input)
@@ -56,7 +56,7 @@ extension ProgressMilestones {
             start: 0,
             target: Double(target),
             remaining: Double(remaining),
-            progress: target > 0 ? Double(total) / Double(target) : 1,
+            progress: Double(total) / Double(target),
             expectedDates: dates,
             earned: earned.map(Double.init),
             remainingText: "\(remaining.formatted()) steps to go",
@@ -75,23 +75,23 @@ extension ProgressMilestones {
     }
 
     static func distanceTrack(input: HistoricalAnalytics3DEngine.Input) -> TrackBuild? {
-        let dailyMeters = onFootDailyMeters(input: input)
-        let totalMeters = dailyMeters.values.reduce(0) { sum, meters in
-            let (next, overflow) = sum.addingReportingOverflow(meters)
+        let dailyMillimeters = onFootDailyMillimeters(input: input)
+        let totalMillimeters = dailyMillimeters.values.reduce(0) { sum, mm in
+            let (next, overflow) = sum.addingReportingOverflow(mm)
             return overflow ? Int.max : next
         }
-        guard totalMeters > 0 else { return nil }
+        guard totalMillimeters > 0 else { return nil }
 
-        // Evaluate thresholds from exact integer meters so 9 walks totaling 5,000 m earn 5 km,
-        // while 4,951 m stays below 5 km.
-        let rawTotalKm = Double(totalMeters) / 1000.0
+        // Evaluate thresholds from exact floored millimeters so 4,999.6 m never rounds up to 5 km,
+        // while exact 5,000.0 m across multiple walks equals 5,000,000 mm -> 5.0 km.
+        let rawTotalKm = Double(totalMillimeters) / 1_000_000.0
         let earnedValues = earnedDoubleThresholds(
             upTo: rawTotalKm, in: distanceThresholdsKm, stepAboveMax: 2500, maxExtra: 50
         )
         let target = nextDoubleThreshold(after: rawTotalKm, in: distanceThresholdsKm, stepAboveMax: 2500)
         let remaining = max(0, target - rawTotalKm)
         let dates = cumulativeDateRange(
-            dailyTotals: dailyMeters.mapValues { Double($0) / 1000.0 },
+            dailyTotals: dailyMillimeters.mapValues { Double($0) / 1_000_000.0 },
             remaining: remaining,
             window: PaceWindow(windowDays: 56, minDays: 2, minSpanDays: 7, maxRecencyDays: 28),
             input: input
@@ -119,9 +119,7 @@ extension ProgressMilestones {
         earned: [Double]
     ) -> Item {
         let rawRemaining = max(0, target - totalKm)
-        let displayRemaining = rawRemaining > 0
-            ? max(0.01, (rawRemaining * 100).rounded() / 100)
-            : 0
+        let displayRemaining = max(0.01, (rawRemaining * 100).rounded() / 100)
         let displayTotal = min(target - displayRemaining, (totalKm * 100).rounded() / 100)
         return Item(
             id: "distance-on-foot",
@@ -141,15 +139,15 @@ extension ProgressMilestones {
         )
     }
 
-    private static func onFootDailyMeters(input: HistoricalAnalytics3DEngine.Input) -> [Date: Int] {
+    private static func onFootDailyMillimeters(input: HistoricalAnalytics3DEngine.Input) -> [Date: Int] {
         struct SessionKey: Hashable {
             let activity: String
             let minute: Int
-            let meters: Int
+            let millimeters: Int
         }
         var seenIDs: Set<UUID> = []
         var seenEntries: Set<SessionKey> = []
-        var dailyMeters: [Date: Int] = [:]
+        var dailyMillimeters: [Date: Int] = [:]
         for session in input.cardio where session.startedAt <= input.referenceDate {
             guard
                 seenIDs.insert(session.id).inserted,
@@ -158,19 +156,19 @@ extension ProgressMilestones {
                 rawMeters.isFinite,
                 rawMeters > 0
             else { continue }
-            // mutant-equivalent: maxSafeMeters equals Int.max / 4 so both branches match at equality
-            let clamped = rawMeters >= maxSafeMeters ? Int.max / 4 : max(1, Int(rawMeters.rounded()))
+            // mutant-equivalent: maxSafeMeters equals Int.max / 4000 so both branches yield Int.max / 4
+            let mm = rawMeters >= maxSafeMeters ? Int.max / 4 : max(1, Int(floor(rawMeters * 1000)))
             let key = SessionKey(
                 activity: session.activity.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
                 minute: Int(floor(session.startedAt.timeIntervalSince1970 / 60)),
-                meters: clamped
+                millimeters: mm
             )
             guard seenEntries.insert(key).inserted else { continue }
             let day = input.calendar.startOfDay(for: session.startedAt)
-            let (next, overflow) = (dailyMeters[day] ?? 0).addingReportingOverflow(clamped)
-            dailyMeters[day] = overflow ? Int.max : next
+            let (next, overflow) = (dailyMillimeters[day] ?? 0).addingReportingOverflow(mm)
+            dailyMillimeters[day] = overflow ? Int.max : next
         }
-        return dailyMeters
+        return dailyMillimeters
     }
 
     static func isOnFoot(activity: String) -> Bool {

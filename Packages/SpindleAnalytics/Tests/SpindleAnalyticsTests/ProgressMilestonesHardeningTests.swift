@@ -128,10 +128,22 @@ struct ProgressMilestonesHardeningTests {
 
     @Test("Pre-goal reading never leaks into in-goal average and same-minute walks count once")
     func preGoalIsolationAndMinuteBucketDedup() throws {
+        // Same-day pre-goal weigh-in (1 hour before startedOn) must NOT earn a new goal
         let goal = try BodyGoal(
-            measure: .weight, start: 85.0, startedOn: Self.day(-3), target: 78.0, pacePerWeek: 0.5
+            measure: .weight, start: 85.0, startedOn: Self.day(0, hour: 10), target: 78.0, pacePerWeek: 0.5
         )
-        let mixed = try [Self.weighIn(70.0, offset: -5), Self.weighIn(85.0, offset: 0)]
+        let earlyID = UUID()
+        let earlyReading = try BodyMeasurementReading(
+            checkInID: earlyID,
+            kind: .weight,
+            value: 70.0,
+            recordedAt: Self.day(0, hour: 9),
+            source: .manualEntry
+        )
+        let mixed = try [
+            MeasurementCheckIn(id: earlyID, scheduledAt: Self.day(0, hour: 9), readings: [earlyReading]),
+            Self.weighIn(85.0, offset: 0),
+        ]
         let bodyReport = ProgressMilestones(
             input: .fixture(
                 measurements: MeasurementCheckInSnapshot(checkIns: mixed),
@@ -181,7 +193,10 @@ struct ProgressMilestonesHardeningTests {
         ]
         let walks = try [
             ConditioningSession(
-                activity: "Morning walk", startedAt: Self.day(-7), durationSeconds: 3000, distanceMeters: 4950
+                activity: "Morning walk",
+                startedAt: Self.day(-7),
+                durationSeconds: 3000,
+                distanceMeters: 4999.6
             ),
             ConditioningSession(
                 activity: "Trail ride", startedAt: Self.day(-2), durationSeconds: 3600, distanceMeters: 20000
@@ -221,6 +236,8 @@ struct ProgressMilestonesHardeningTests {
             WorkoutSession(startedAt: Self.day(-7), durationMinutes: 40, sets: [
                 Self.set("Deadlift", id: nil, kg: 150),
                 Self.set("Romanian Deadlift", id: nil, kg: 70),
+                Self.set("My Press", id: nil, kg: 40),
+                Self.set("My Press", id: "unrelated_custom", kg: 50),
             ]),
         ]
         let pullReport = ProgressMilestones(input: .fixture(
@@ -228,6 +245,8 @@ struct ProgressMilestonesHardeningTests {
         ))
         let liftTitles = Set(pullReport.items.filter { $0.kind == .lift }.map(\.title))
         #expect(liftTitles == ["160 kg Deadlift", "80 kg Romanian Deadlift"])
+        #expect(pullReport.earned.contains { $0.id == "lift-my press-40" })
+        #expect(pullReport.earned.contains { $0.id == "lift-unrelated_custom-50" })
     }
 
     @Test("Extreme Int.max steps, 1e19 m walk, and 1e20 kg load do not trap or hang")

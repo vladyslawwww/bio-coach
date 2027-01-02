@@ -68,9 +68,9 @@ extension ProgressMilestones {
 
     static func bodyTrack(goal: BodyGoal, input: HistoricalAnalytics3DEngine.Input) -> TrackBuild? {
         guard goal.pacePerWeek > 0 else { return nil }
-        let startDay = input.calendar.startOfDay(for: goal.startedOn)
-        let dailyValues = bodyDailyAverages(measure: goal.measure.kind, input: input)
-            .filter { $0.day >= startDay }
+        let dailyValues = bodyDailyAverages(
+            measure: goal.measure.kind, since: goal.startedOn, input: input
+        )
         guard let current = currentBodyAverage(dailyValues, calendar: input.calendar) else { return nil }
         let unit: Unit = goal.measure == .weight ? .kilograms : .centimeters
         let title = "\(formatNumber(goal.target)) \(unit.symbol)"
@@ -139,11 +139,15 @@ extension ProgressMilestones {
     /// never hides a valid past Apple Health reading.
     private static func bodyDailyAverages(
         measure: BodyMeasurementKind,
+        since startDate: Date,
         input: HistoricalAnalytics3DEngine.Input
     ) -> [(day: Date, value: Double)] {
         let selected: [BodyMeasurementReading] = input.measurements.checkIns.compactMap { checkIn in
             let valid = checkIn.readings.filter {
-                $0.kind == measure && $0.recordedAt <= input.referenceDate && measure.accepts($0.value)
+                $0.kind == measure
+                    && $0.recordedAt >= startDate
+                    && $0.recordedAt <= input.referenceDate
+                    && measure.accepts($0.value)
             }
             let manual = valid.filter { $0.source == .manualEntry }
             let pool = manual.isEmpty ? valid : manual
@@ -216,7 +220,10 @@ extension ProgressMilestones {
             }
             let lhsMax = lhs.dailyBest.values.max() ?? 0
             let rhsMax = rhs.dailyBest.values.max() ?? 0
-            return lhsMax != rhsMax ? lhsMax > rhsMax : lhs.displayName < rhs.displayName
+            if lhsMax != rhsMax {
+                return lhsMax > rhsMax // mutant-equivalent: equality excluded by != guard
+            }
+            return lhs.displayName < rhs.displayName
         }
 
         return ranked.enumerated().compactMap { index, entry in
@@ -235,10 +242,12 @@ extension ProgressMilestones {
     {
         var idsByName: [String: Set<String>] = [:]
         for session in input.workouts where session.startedAt <= input.referenceDate {
-            for set in session.sets where !set.isWarmup && set.loadKg > 0 {
+            for set in session.sets where !set.isWarmup {
                 guard
                     let rawID = set.exerciseID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-                    !rawID.isEmpty
+                    !rawID.isEmpty,
+                    ExerciseCatalog.find(id: rawID) != nil,
+                    ExerciseCatalog.match(name: set.exerciseName)?.id.lowercased() == rawID
                 else { continue }
                 let name = set.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 if !name.isEmpty {

@@ -247,10 +247,11 @@ struct ProgressMilestonesPaceTests {
         ))
         #expect(idleReport.items.first { $0.kind == .lift }?.expectedDates == nil)
 
+        // Exact 1825-day upper bound (binary-exact: 18.25 / 0.0125 == 1460.0 -> 1460 * 1.25 == 1825.0)
         let exactCapGoal = try BodyGoal(
-            measure: .weight, start: 87.3, startedOn: Self.day(-40), target: 80.0, pacePerWeek: 0.1
+            measure: .weight, start: 88.0, startedOn: Self.day(-40), target: 69.25, pacePerWeek: 0.1
         )
-        let exactCapWeights = try [Self.weighIn(87.5, offset: -40), Self.weighIn(87.3, offset: 0)]
+        let exactCapWeights = try [Self.weighIn(88.0, offset: -40), Self.weighIn(87.5, offset: 0)]
         let exactCapReport = ProgressMilestones(
             input: .fixture(
                 measurements: MeasurementCheckInSnapshot(checkIns: exactCapWeights),

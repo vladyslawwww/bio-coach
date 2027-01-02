@@ -125,7 +125,7 @@ extension ProgressMilestones {
     ) -> Bool {
         guard let stallStart = calendar.date(byAdding: .day, value: -28, to: today) else { return false }
         let tail = recent.filter { $0.day >= stallStart }
-        guard tail.count >= 2, let first = tail.first, let last = tail.last else { return false }
+        guard let first = tail.first, let last = tail.last else { return false }
         let tailSpan = calendar.dateComponents([.day], from: first.day, to: last.day).day ?? 0
         guard tailSpan >= 21, let tailSlope = linearSlope(points: tail, origin: first.day, calendar: calendar)
         else { return false }

@@ -206,6 +206,21 @@ struct FoodEditorDraftTests {
         #expect(draft.protein == "12")
     }
 
+    @Test("A photo for 100 g fills nothing in when the unit was changed to something else meanwhile")
+    func unitChangedMeanwhile() {
+        let before = FoodEditorDraft()
+        var draft = before
+        draft.unit = .servings
+        let changed = draft
+        #expect(draft.fill(from: Self.label(Self.full), unlessChangedSince: before).contains("100 g"))
+        #expect(draft == changed)
+        var agreeing = before
+        agreeing.unit = .milliliters
+        let drink = Self.label(["100 ml", "Energia 45 kcal"])
+        _ = agreeing.fill(from: drink, unlessChangedSince: before)
+        #expect(agreeing.energy == "45")
+    }
+
     @Test("A photo without a readable table changes nothing") func unreadablePhoto() {
         var draft = FoodEditorDraft()
         draft.energy = "360"

@@ -91,6 +91,10 @@ struct NutritionLabelTests {
         ["(25 g)", "Błonnik 2 g"],
         ["w 100 ml", "Błonnik 2 g"],
         ["Each 1 / 2 pack", "Fibre 2 g"],
+        ["As prepared per 100 g", "Fibre 2 g"],
+        ["Salt", "per 100 g", "Fibre 2 g"],
+        ["Salt", "100 g"],
+        ["Salt", "30 g drink"],
         ["Sól 1 g. Na porcję: błonnik 2 g"],
         ["Per 30 g", "Fibre 2 g"],
         ["w 30 g", "Błonnik 2 g"],
@@ -116,10 +120,9 @@ struct NutritionLabelTests {
         #expect(label.values == [.energyKcal: 358, .protein: 12])
     }
 
-    @Test("Goes on past a repeated heading and what is part of a nutrient") func goesOn() throws {
+    @Test("Goes on past what is part of a nutrient") func goesOn() throws {
         let label = try #require(read([
-            "w 100 g", "Energia 4 kJ / 1 kcal", "Węglowodany 5 g", "w tym cukry 3 g", "per 100 g",
-            "Fibre 4 g",
+            "w 100 g", "Energia 4 kJ / 1 kcal", "Węglowodany 5 g", "w tym cukry 3 g", "Fibre 4 g",
         ]))
         #expect(label.values == [.energyKcal: 1, .carbs: 5, .sugars: 3, .fiber: 4])
     }
@@ -234,6 +237,15 @@ struct NutritionLabelTests {
         (["Portion 30 g 100 g", "Energie 107 kcal 358 kcal", "Fett (g) 4–8"], [.energyKcal: 358]),
         (["100 g", "Energia kJ 250 kcal 60"], [.energyKcal: 60]),
         (["100 g", "Energia (kJ) 1498"], [.energyKcal: 358]),
+        (["100 g", "Energy 80 kJ / 191 kcal", "Białko 12 g"], [.protein: 12]),
+        (["100 g", "Energy (kJ/kcal) 80/191", "Białko 12 g"], [.protein: 12]),
+        (["100 g", "Energy 1498 kJ / 35 8 kcal", "Białko 12 g"], [.protein: 12]),
+        (["100 g", "Energia kJ 80 kcal 191", "Białko 12 g"], [.protein: 12]),
+        (["100 g", "Energy 1500 kJ / 332 kcal", "Białko 12 g"], [.energyKcal: 332, .protein: 12]),
+        (["100 g", "Energy 1500 kJ / 331 kcal", "Białko 12 g"], [.protein: 12]),
+        (["100 g", "Energy 12 kJ / 1 kcal"], [.energyKcal: 1]),
+        (["100 ml", "Energy 440 kcal", "Carbohydrate 110 g"], [.energyKcal: 440, .carbs: 110]),
+        (["100 ml", "Energy 440 kcal", "Carbohydrate 146 g"], [.energyKcal: 440]),
         (["100 g", "Energy (kJ/kcal) 8/1.9", "Fat 0 g <1%"], [.energyKcal: 1.9, .fat: 0]),
         (["100 g", "Energy −57 kcal", "Białko - 12 g"], [.protein: 12]),
         (["100 g", "Energie 350-380 kcal", "Eiweiß 12 g", "Fett 4 – 8 g"], [.protein: 12]),

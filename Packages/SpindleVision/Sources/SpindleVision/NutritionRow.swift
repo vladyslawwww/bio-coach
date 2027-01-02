@@ -72,6 +72,19 @@ struct NutritionRow {
         mentions.first.map { String(text[..<$0.range.lowerBound]) } ?? text
     }
 
+    /// What the line before can go on with: "1,2 g" or "1,2 g, w tym", but not "per 100 g" or a lone "100 g",
+    /// which is a heading.
+    var numbersOnly: String {
+        let unit = #"(?:kj|kcal|mg|g|кдж|ккал|мг|г)(?!\p{L})"#
+        let ofWhich = "(?:w tym|of which|davon|з них|[ву] тому числі)"
+        let numbers = #"^(?:[^\p{L}]|\#(unit))*(?:\#(ofWhich)[^\p{L}\d]*)?$"#
+        let isHeading = LabelText.contains(
+            #"^[^\p{L}\d]*\#(NutritionHeading.hundred)[^\p{L}\d]*$"#,
+            in: beforeFirstMention
+        )
+        return !isHeading && LabelText.contains(numbers, in: beforeFirstMention) ? beforeFirstMention : ""
+    }
+
     /// Each nutrient with the text up to the next one. The last may state its numbers on the following line.
     func statements(continuedBy next: String) -> [(NutritionLabel.Field, String)] {
         // Ingredients can share a line with the heading of a list.

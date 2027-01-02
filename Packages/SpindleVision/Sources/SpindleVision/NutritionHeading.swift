@@ -91,7 +91,7 @@ struct NutritionHeading {
 /// The rows that state the numbers of one table, and which column of it is for 100 g.
 struct NutritionTable {
     let columns: NutritionColumns
-    /// From the heading to the next one that is for something else.
+    /// From the heading to the next one, which can be for a bar, or for the same food once prepared.
     let rows: ArraySlice<NutritionRow>
 
     /// Finds the heading over the row at `energy`. A heading under the numbers is never used: it can just as
@@ -100,10 +100,8 @@ struct NutritionTable {
         guard let (start, columns) = Self.heading(over: energy, in: rows) else { return nil }
         let end = rows.indices.dropFirst(start + 1).first { index in
             let heading = NutritionHeading(rows[index])
-            if heading.namesTable, let other = NutritionColumns(rows[index]) {
-                return other != columns
-            }
-            return heading.namesAnItem || heading.endsAtPackWeight
+            return heading.namesTable && NutritionColumns(rows[index]) != nil
+                || heading.namesAnItem || heading.endsAtPackWeight
         }
         self.columns = columns
         self.rows = rows[start ..< (end ?? rows.endIndex)]
@@ -133,7 +131,7 @@ struct NutritionTable {
     var statements: [(NutritionLabel.Field, String)] {
         var found: [(NutritionLabel.Field, String)] = []
         for index in rows.indices {
-            let next = index + 1 < rows.endIndex ? rows[index + 1].beforeFirstMention : ""
+            let next = index + 1 < rows.endIndex ? rows[index + 1].numbersOnly : ""
             for statement in rows[index].statements(continuedBy: next) {
                 // "Salt 0.1 g. Per bar: energy 200 kcal" goes on with numbers for something else.
                 if NutritionHeading.mentionsAnItem(statement.1) {

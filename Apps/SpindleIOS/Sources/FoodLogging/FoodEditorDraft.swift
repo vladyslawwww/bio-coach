@@ -136,7 +136,12 @@ struct FoodEditorDraft: Equatable {
         guard let label else {
             return "No column for 100 g or 100 ml could be read. Fill the photo with the table and try again."
         }
-        unit = unit == before.unit ? (label.basis == .grams ? .grams : .milliliters) : unit
+        let scanned = label.basis == .grams ? FoodUnit.grams : .milliliters
+        guard unit == before.unit || unit == scanned else {
+            let hundred = scanned == .grams ? "100 g" : "100 ml"
+            return "The photo has numbers for \(hundred). Choose \(hundred) and scan it again."
+        }
+        unit = scanned
         let main: [(NutritionLabel.Field, WritableKeyPath<Self, String>)] = [
             (.energyKcal, \.energy), (.protein, \.protein), (.carbs, \.carbs), (.fat, \.fat),
         ]

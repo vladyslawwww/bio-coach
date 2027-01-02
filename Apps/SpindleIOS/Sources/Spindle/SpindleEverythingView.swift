@@ -89,6 +89,9 @@ struct SpindleEverythingView: View {
             Entry(title: "Milestones", detail: "What is next, your pace, and what you reached") {
                 $0.open(.milestones)
             },
+            Entry(title: "Recaps", detail: "Your week, month, quarter, year and milestones") {
+                $0.open(.recaps)
+            },
         ]),
         Group(title: "Plan", entries: [
             Entry(title: "Goals", detail: "The result you want, and a goal for each pillar") {

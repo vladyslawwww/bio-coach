@@ -192,29 +192,42 @@ extension ProgressMilestones {
 
     // MARK: - Lifts
 
-    static func liftTracks(input: HistoricalAnalytics3DEngine.Input) -> [TrackBuild] {
-        struct LiftHistory {
-            let key: String
-            var displayName: String
-            var dailyBest: [Date: Double]
-        }
+    struct CanonicalLiftHistory {
+        let key: String
+        var displayName: String
+        var dailyBest: [Date: Double]
+    }
 
+    static func canonicalLiftHistories(
+        in input: HistoricalAnalytics3DEngine.Input,
+        from start: Date? = nil,
+        before exclusiveEnd: Date? = nil
+    ) -> [CanonicalLiftHistory] {
         let explicitIDs = unambiguousExplicitIDs(in: input)
-        var histories: [String: LiftHistory] = [:]
+        var histories: [String: CanonicalLiftHistory] = [:]
         for session in input.workouts where session.startedAt <= input.referenceDate {
+            if let start, session.startedAt < start {
+                continue
+            }
+            if let exclusiveEnd, session.startedAt >= exclusiveEnd {
+                continue
+            }
             let day = input.calendar.startOfDay(for: session.startedAt)
             for set in session.sets where !set.isWarmup && set.loadKg > 0 && set.loadKg.isFinite {
                 let key = canonicalLiftKey(for: set, explicitIDs: explicitIDs)
                 guard !key.isEmpty else { continue }
-                var entry = histories[key] ?? LiftHistory(
+                var entry = histories[key] ?? CanonicalLiftHistory(
                     key: key, displayName: set.exerciseName, dailyBest: [:]
                 )
                 entry.dailyBest[day] = max(entry.dailyBest[day] ?? 0, set.loadKg)
                 histories[key] = entry
             }
         }
+        return Array(histories.values)
+    }
 
-        let ranked = histories.values.sorted { lhs, rhs in
+    static func liftTracks(input: HistoricalAnalytics3DEngine.Input) -> [TrackBuild] {
+        let ranked = canonicalLiftHistories(in: input).sorted { lhs, rhs in
             if lhs.dailyBest.count != rhs.dailyBest.count {
                 return lhs.dailyBest.count > rhs.dailyBest.count
             }
@@ -237,9 +250,7 @@ extension ProgressMilestones {
         }
     }
 
-    private static func unambiguousExplicitIDs(in input: HistoricalAnalytics3DEngine
-        .Input) -> [String: String]
-    {
+    static func unambiguousExplicitIDs(in input: HistoricalAnalytics3DEngine.Input) -> [String: String] {
         var idsByName: [String: Set<String>] = [:]
         for session in input.workouts where session.startedAt <= input.referenceDate {
             for set in session.sets where !set.isWarmup {
@@ -258,7 +269,7 @@ extension ProgressMilestones {
         return idsByName.compactMapValues { $0.count == 1 ? $0.first : nil }
     }
 
-    private static func canonicalLiftKey(
+    static func canonicalLiftKey(
         for set: ExerciseSetLog,
         explicitIDs: [String: String]
     ) -> String {

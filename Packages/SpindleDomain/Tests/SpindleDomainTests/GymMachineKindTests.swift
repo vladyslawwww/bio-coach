@@ -83,6 +83,8 @@ struct GymMachineKindTests {
     }
 
     @Test("A variant below the name is not taken for the plain machine", arguments: [
+        // Two words can name another machine, so they are no instruction.
+        ["Chest Press", "Push handles"],
         ["LEG PRESS", "SEATED"], ["LEG PRESS", "HORIZONTAL"], ["CHEST PRESS", "DECLINE"],
         ["ЖИМ НОГАМИ", "ГОРИЗОНТАЛЬНИЙ"], ["Rear Delt", "Row"],
         ["Rozpiętki", "odwrotne"], ["Гіперекстензія", "зворотна"],

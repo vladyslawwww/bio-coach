@@ -185,6 +185,15 @@ stillborn = 0
 
 test_script = os.path.join(repo_root, "scripts", "test.sh")
 
+# The unchanged code has to pass, or a broken test would count as a killed mutant. This also builds everything
+# once, so that no mutant spends its time limit on a cold build.
+baseline = subprocess.run(
+    [test_script], cwd=repo_root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace"
+)
+if baseline.returncode != 0:
+    sys.stderr.write(baseline.stdout[-4000:] + "\nERROR: The tests fail without any mutation.\n")
+    sys.exit(1)
+
 try:
     for abs_path, line_idx, old_op, new_op, mutated_line in selected:
         with open(abs_path, "r", encoding="utf-8") as fh:

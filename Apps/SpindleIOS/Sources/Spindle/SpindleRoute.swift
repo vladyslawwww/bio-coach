@@ -6,6 +6,9 @@ import SwiftUI
 enum SpindleRoute: Hashable {
     case strand(PillarKind)
     case goals
+    case suggestions
+    case milestones
+    case recaps
     case training
     case clew
     case numbers
@@ -25,7 +28,6 @@ enum SpindleSheet: Hashable, Identifiable {
     case routine
     case routines
     case gyms
-    case awards
     case settings
     case clewSettings
     case analytics(AnalyticsLens)

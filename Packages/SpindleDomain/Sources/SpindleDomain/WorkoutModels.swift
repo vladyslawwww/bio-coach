@@ -82,6 +82,20 @@ public struct WorkoutSession: Identifiable, Codable, Equatable, Sendable {
         recordedEndAt ?? startedAt.addingTimeInterval(Double(durationMinutes) * 60)
     }
 
+    /// Measured duration in minutes, or `nil` when `durationMinutes` is only an unmeasured estimate
+    /// (such as hand-logged sets saved without a recorded end time).
+    public var measuredDurationMinutes: Int? {
+        if let recordedEndAt, recordedEndAt > startedAt {
+            return max(1, Int(recordedEndAt.timeIntervalSince(startedAt) / 60))
+        }
+        switch source {
+        case .appleWatch, .appleHealth:
+            return durationMinutes
+        case .manualEntry, .fitatuViaHealthKit, .fitatuImport:
+            return nil
+        }
+    }
+
     public func replacingMetadata(
         start: Date, end: Date?, rpe: Int?, notes: String?
     ) throws -> Self {

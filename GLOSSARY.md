@@ -15,9 +15,11 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Pillar** | `PillarKind` | One of five things Spindle helps with: Food, Movement, Strength, Mind, Sleep. |
 | **Result** | `BodyGoal` | The change someone wants in weight or waist, with a target and a weekly pace. `GoalPlan` holds its limits. |
 | **Next Step** | `NextStep`, `NextAction` | The one thing the day asks for now, in the same words on iPhone, widgets and Watch. |
+| **Suggestion** | `Suggestion`, `SuggestionMemory` | One change to a setting, with the numbers behind it. It is tried, refused or undone by the person, never applied on its own. |
 | **Scene** | `SpindleScene` | The picture of a next action, drawn with five threads and one light on the sky of that minute (`SpindleSky`). |
 | **Part** | `PillarPart` | One thing that fills a pillar, such as protein or hours of sleep. Parts of a pillar count the same, and only tracked parts count. |
-| **Streak** | `ProgressMilestones.Streak` | Counts completed periods. One missed period preserves the run without credit. Two consecutive misses end it. Training uses the current weekly target (default one day), body check-ins count weekly, and other tracks count daily. |
+| **Milestone** | `ProgressMilestones` | Cumulative progress for workouts, body goals, lifts, steps, and recorded on-foot distance, with pace-based date ranges and permanent earned milestones replacing streaks. |
+| **Personal Recap** | `PersonalRecap` | Evidence-backed calendar week, month, quarter, year, and earned milestone summaries with no fixed page count; patterns are distinguished from causes. |
 | **Correlation Finding** | `CorrelationFinding` | Deterministic lagged behavioral relationship (e.g., bedtime > 23:00 -> next-day gym skip rate delta) with explicit `sampleSize` and `actionableNudge`. |
 | **Clew** | `SpindleClew`, `ClewHarnessStore` | The AI chat in Spindle, which can read and change everything in the app. An old word for a ball of thread, and the origin of "clue". It is said the same way. |
 | **BYOK** | `BYOKPlatform` | Bring Your Own API Key. Provider keys are stored in Keychain. |

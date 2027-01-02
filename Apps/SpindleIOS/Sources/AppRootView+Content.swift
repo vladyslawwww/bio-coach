@@ -59,6 +59,7 @@ extension AppRootView {
                     ? { Task { await health.retrySync() } } : nil,
                 toDo: toDoActions,
                 navigator: navigator,
+                suggestions: suggestions,
                 isInFront: path.isEmpty && sheet == nil && !showsClewSetup,
                 showsList: $showsList
             )
@@ -84,6 +85,9 @@ extension AppRootView {
             )
         case .goals:
             GoalsView(goals: goals, health: health, input: analyticsInput) { sheet = .body }
+        case .suggestions: SuggestionsView(store: suggestions)
+        case .milestones: milestonesDestination
+        case .recaps: recapsDestination
         case .training:
             FitNotesTrainView(
                 trainingStore: trainingStore,
@@ -109,6 +113,28 @@ extension AppRootView {
         case .everything:
             SpindleEverythingView(navigator: navigator)
         }
+    }
+
+    private var milestonesDestination: some View {
+        MilestonesView(
+            milestones: ProgressMilestones(input: analyticsInput, bodyGoal: goals.result),
+            now: health.now(),
+            calendar: health.calendar,
+            isInFront: path.last == .milestones && sheet == nil && !showsClewSetup,
+            onAskClew: { askClew($0) }
+        )
+    }
+
+    private var recapsDestination: some View {
+        RecapsView(
+            recaps: PersonalRecap.available(
+                input: analyticsInput,
+                thresholds: dailyRoutine.archive.config.pillarThresholds,
+                bodyGoal: goals.result
+            ),
+            isInFront: path.last == .recaps && sheet == nil && !showsClewSetup,
+            onAskClew: { askClew($0) }
+        )
     }
 
     private func workoutSaved() {

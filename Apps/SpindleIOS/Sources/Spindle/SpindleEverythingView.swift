@@ -86,13 +86,19 @@ struct SpindleEverythingView: View {
             Entry(title: "Analytics", detail: "Charts, 3D history and muscles") {
                 $0.present(.analytics(.training))
             },
-            Entry(title: "Days logged", detail: "Your week and what you have reached") {
-                $0.present(.awards)
+            Entry(title: "Milestones", detail: "What is next, your pace, and what you reached") {
+                $0.open(.milestones)
+            },
+            Entry(title: "Recaps", detail: "Your week, month, quarter, year and milestones") {
+                $0.open(.recaps)
             },
         ]),
         Group(title: "Plan", entries: [
             Entry(title: "Goals", detail: "The result you want, and a goal for each pillar") {
                 $0.open(.goals)
+            },
+            Entry(title: "Suggestions", detail: "What fits your goals and habits, and what you tried") {
+                $0.open(.suggestions)
             },
             Entry(title: "Daily list", detail: "What each day asks for, and when") { $0.present(.routine) },
             Entry(title: "Workout routines", detail: "Saved sessions to start from") {

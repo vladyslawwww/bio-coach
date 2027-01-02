@@ -75,6 +75,15 @@ struct ExerciseNameSearchTests {
         ("розгинання ніг лежачи", nil),
         ("розгинань ніг лежачи", nil),
         ("згинання ніг лежачи", "lying_leg_curl"),
+        // Inflected Ukrainian and Polish plurals and cases, plus Ukrainian "зі".
+        ("жим гантелями під кутом", "incline_db_press"),
+        ("жим гантелями сидячи", "seated_db_ohp"),
+        ("підйом гантелями на біцепс", "incline_db_curl"),
+        ("wiosłowanie sztangami", "barbell_bent_row"),
+        ("przysiad ze sztangami", "back_squat"),
+        ("присідань", "back_squat"),
+        ("тяга зі штангою", "barbell_bent_row"),
+        ("cable flies", "cable_chest_fly"),
         ("hip adduction", nil),
         ("pressure", nil),
         ("pulley", nil),
@@ -117,6 +126,8 @@ struct ExerciseNameSearchTests {
     func shortStarts() {
         #expect(ExerciseCatalog.search(query: "pu").contains { $0.id == "pull_up" })
         #expect(ExerciseCatalog.search(query: "flyes").first?.name.contains("Fly") == true)
+        #expect(ExerciseCatalog.search(query: "flies").first?.name.contains("Fly") == true)
+        #expect(ExerciseCatalog.search(query: "жим зі штангою").contains { $0.id == "flat_bb_bench" })
     }
 
     @Test("A short word is not taken for another one letter away")

@@ -5,7 +5,11 @@ extension LabelLine {
     private static let intake = serving
         + #"|(?<!\p{L})(?:take|use|day)(?!\p{L})|daily|adult|morning|evening|dzien|dobe|rano|wiecz"#
         + "|przyjm|stosow|zazyw|spozyw|dorosl|день|добу|доросл|ранк|вранці|веч|вжива|прийма|спожива"
-    private static let count = #"(?<![\p{L}\d.,])\d{1,4}"#
+    private static let count = #"(?<![\p{L}\d.,])\d{1,4}(?:[.,]\d+)?"#
+
+    private static func parseCount(_ match: [String?]) -> Double? {
+        match[0].flatMap { Double($0.replacingOccurrences(of: ",", with: ".")) }
+    }
 
     /// "100 g", "na 100 gr", "per 100ml". After "per", a 100 of anything but a dose unit is such a column
     /// too.
@@ -34,7 +38,7 @@ extension LabelLine {
             return true
         }
         let isDrops = contains("drop|krop(?:l|el)|крап(?:л|ел)")
-        return LabelText.matches(Self.count, in: rest).compactMap { Int($0[0]) }.contains { number in
+        return LabelText.matches(Self.count, in: rest).compactMap(Self.parseCount).contains { number in
             // "120 capsules" alone is the pack.
             number != 1 && (isIntake || number <= (isDrops ? 99 : 12))
         }
@@ -42,6 +46,10 @@ extension LabelLine {
 
     /// The row without numbers that do not say how many to take.
     private var withoutKnownNumbers: String {
+        var raw = text
+        for mention in SupplementSubstance.mentions(in: text).reversed() {
+            raw.replaceSubrange(mention.range, with: " ; ")
+        }
         let times = #"(?:x|times|razy|раз[иі]?)(?!\p{L})"#
         let packs = #"\#(Self.count) (?:servings|porcji|porcje|порці[ій])(?!\p{L})"#
             + #"|(?:servings per container|(?:ilosc|liczba) porcji|кількість порці[ій])[^\d]{0,25}\d+"#
@@ -51,7 +59,7 @@ extension LabelLine {
             #"\#(Self.count)\+? ?(?:min|hour|godz|week|tyg|month|mies|year|lat|хв|год|тиж|міс|рок)"#,
             #"(?:\#(Self.count)|(?<!\p{L})(?:\#(LabelVocabulary.severalInWords))) ?\#(times)"#,
         ]
-        return known.reduce(LabelAmount.removingAll(from: withoutNames)) { text, pattern in
+        return known.reduce(LabelAmount.removingAll(from: raw)) { text, pattern in
             text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
         }
     }
@@ -59,6 +67,16 @@ extension LabelLine {
     /// "100 mg per capsule", "w 1 tabletce", "500 mg each".
     var describesOneUnit: Bool {
         contains(LabelVocabulary.units + #"|(?<!\p{L})(?:each|kazd|кожн)"#) && !describesSeveralUnits
+    }
+
+    /// A separate single-unit column heading such as "Per tablet", "1 kapsułka | % RWS", or "1 крапля".
+    var isOneUnitHeading: Bool {
+        guard amounts.isEmpty, describesOneUnit else { return false }
+        if statesContent {
+            return true
+        }
+        let counts = LabelText.matches(Self.count, in: withoutKnownNumbers).compactMap(Self.parseCount)
+        return !counts.isEmpty && counts.allSatisfy { $0 == 1 }
     }
 
     /// The weight of the serving itself, such as "serving size 0.6 g".
@@ -77,7 +95,7 @@ extension LabelLine {
     /// number of capsules is their weight unless the row says it is inside them.
     var describesCapsuleWeight: Bool {
         guard describesSwallowing, !statesContent else { return false }
-        let isPack = LabelText.matches(Self.count, in: withoutKnownNumbers).compactMap { Int($0[0]) }
+        let isPack = LabelText.matches(Self.count, in: withoutKnownNumbers).compactMap(Self.parseCount)
             .contains { $0 > 12 }
         return !isPack || contains(Self.intake)
     }
@@ -99,7 +117,18 @@ extension LabelLine {
     /// "Glucosamine & Chondroitin" are not named by the substance this app knows.
     var isTitle: Bool {
         mentions.count == 1 && holdsWholeDose
-            && !contains(#"^(?:[+&]|(?:with|and|plus|z|ze|i|oraz|з|із|зі|та|і)(?!\p{L}))"#)
+            && !contains(
+                #"^(?:[+&]|(?:with|and|plus|contains|provides|z|ze|i|oraz|zawiera"#
+                    + #"|з|із|зі|та|і|містить)(?!\p{L}))"#
+            )
+    }
+
+    /// Whether the row holds nothing beyond a known brand name.
+    var isBrandOnly: Bool {
+        let rest = SupplementSubstance.brands.map(\.pattern).reduce(text) { current, pattern in
+            current.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        }
+        return !text.isEmpty && !rest.contains(where: \.isLetter)
     }
 
     /// "2000 IU" under the name on the front of a pack. Grams there are the pack.

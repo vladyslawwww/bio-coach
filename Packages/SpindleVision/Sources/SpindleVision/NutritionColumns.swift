@@ -61,13 +61,19 @@ struct NutritionColumns {
         }
     }
 
+    /// The rest of a number that came apart: "kcal 35 8", but not "kcal 358 18%".
+    private static let split = #" \d{1,2}(?![\d/]| ?%)"#
+
     private static func statedEnergies(in text: String) -> ([Double?], [Double?]) {
         if statesUnitsFirst(text) {
             return (numbers(after: "kcal|ккал", in: text), numbers(after: "kj|кдж", in: text))
         }
         // "1500 kJ / 358 kcal", or "(kJ/kcal) 1500/358" with the units in front.
         let printed = #"(?<![\p{L}\d.,])(\d{1,2}[ .,]\d{3}(?!\d)|\d+(?:[.,]\d{1,2})?)"#
-        let pairs = LabelText.matches(#"\#(printed) ?/ ?(\d+(?:[.,]\d{1,2})?)(?![\p{L}\d]|[.,]\d)"#, in: text)
+        let pairs = LabelText.matches(
+            #"\#(printed) ?/ ?(\d+(?:[.,]\d{1,2})?)(?![\p{L}\d]|[.,]\d|\#(split))"#,
+            in: text
+        )
         if !pairs.isEmpty, LabelText.contains("k[jJ] ?/ ?kcal|кдж ?/ ?ккал", in: text) {
             return (pairs.map { energy($0[2]) }, pairs.map { energy($0[1]) })
         }
@@ -86,14 +92,15 @@ struct NutritionColumns {
 
     private static func numbers(after unit: String, in text: String) -> [Double?] {
         LabelText.matches(
-            #"(?:\#(unit))[^\p{L}\d]{0,3}(\d{1,2}[ .,]\d{3}|\d+(?:[.,]\d{1,2})?)(?![\d.,])"#, in: text
+            #"(?:\#(unit))[^\p{L}\d]{0,3}(\d{1,2}[ .,]\d{3}|\d+(?:[.,]\d{1,2})?)(?![\d.,]|\#(split))"#,
+            in: text
         )
         .map { energy($0[1]) }
     }
 
     /// "1,498" is over a thousand, as no pack states energy to three decimals.
     private static func energy(_ text: String) -> Double? {
-        let isGrouped = LabelText.contains(#"^\d{1,2}[.,]\d{3}$"#, in: text)
+        let isGrouped = LabelText.contains(#"^[1-9]\d?[.,]\d{3}$"#, in: text)
         return number(isGrouped ? text.filter(\.isNumber) : text)
     }
 

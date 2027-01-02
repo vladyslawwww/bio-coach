@@ -86,7 +86,7 @@ struct NutritionRow {
     }
 
     /// Each nutrient with the text up to the next one. The last may state its numbers on the following line.
-    func statements(continuedBy next: String) -> [(NutritionLabel.Field, String)] {
+    func statements(continuedBy next: [String]) -> [(NutritionLabel.Field, String)] {
         // Ingredients can share a line with the heading of a list.
         let title = LabelText.ranges(NutritionHeading.hundred, in: heading).last?[0]?.upperBound
         let first = title.flatMap { end in mentions.firstIndex { $0.range.lowerBound >= end } } ?? 0
@@ -95,7 +95,23 @@ struct NutritionRow {
             let isLast = index == mentions.count - 1
             let end = isLast ? text.endIndex : mentions[index + 1].range.lowerBound
             let own = String(text[mentions[index].range.upperBound ..< end])
-            return (field, isLast && !own.contains(where: \.isNumber) ? own + " " + next : own)
+            return (field, isLast ? Self.statement(of: field, own, continuedBy: next) : own)
         }
+    }
+
+    private static func statement(
+        of field: NutritionLabel.Field, _ own: String, continuedBy next: [String]
+    ) -> String {
+        let isStated = own.contains(where: \.isNumber)
+        let statement = isStated ? own : own + " " + (next.first ?? "")
+        guard
+            field == .energyKcal, let other = next.dropFirst(isStated ? 0 : 1).first,
+            other.contains(where: \.isNumber)
+        else { return statement }
+        // Kilojoules and kilocalories on two lines are one pair, which has to agree.
+        let units = ["kj|кдж", "kcal|ккал"]
+        let missing = units.filter { !LabelText.contains($0, in: statement) }
+        return missing.count == 1 && LabelText.contains(missing[0], in: other)
+            ? statement + " " + other : statement
     }
 }

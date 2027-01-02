@@ -133,7 +133,7 @@ struct NutritionTable {
     var statements: [(NutritionLabel.Field, String)] {
         var found: [(NutritionLabel.Field, String)] = []
         for index in rows.indices {
-            let next = index + 1 < rows.endIndex ? rows[index + 1].numbersOnly : ""
+            let next = rows[(index + 1)...].prefix(2).map(\.numbersOnly)
             for statement in rows[index].statements(continuedBy: next) {
                 // "Salt 0.1 g. Per bar: energy 200 kcal" goes on with numbers for something else.
                 if NutritionHeading.mentionsAnItem(statement.1) {

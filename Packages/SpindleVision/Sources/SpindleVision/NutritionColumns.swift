@@ -49,11 +49,14 @@ struct NutritionColumns {
         guard !LabelText.contains(#"\d \d{1,2}(?:[.,]\d+)? ?(?:kj|kcal|кдж|ккал)"#, in: text)
         else { return [] }
         let (kilocalories, kilojoules) = statedEnergies(in: text)
-        guard !kilocalories.isEmpty else { return kilojoules.map { $0.map { ($0 / 4.184).rounded() } } }
-        guard kilocalories.count == kilojoules.count else {
-            // Kilojoules that cannot be read cannot confirm the kilocalories.
-            return LabelText.contains(#"(?:kj|кдж)"#, in: text) ? [] : kilocalories
+        // One that is printed but cannot be read cannot confirm the other.
+        if !LabelText.contains("kcal|ккал", in: text) {
+            return kilojoules.map { $0.map { ($0 / 4.184).rounded() } }
         }
+        if !LabelText.contains("kj|кдж", in: text) {
+            return kilocalories
+        }
+        guard kilocalories.count == kilojoules.count else { return [] }
         return zip(kilocalories, kilojoules).map { stated, joules in
             guard let stated, let joules else { return nil }
             // Packs work out the two apart, from rounded factors.

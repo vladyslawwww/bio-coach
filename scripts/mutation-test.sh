@@ -76,11 +76,24 @@ def restore_backup():
             fh.write(original)
         active_backup = None
 
+def descendants(root: int) -> list[int]:
+    """SwiftPM runs the tests in a process group of their own, which killpg on swift does not reach."""
+    children: dict[int, list[int]] = {}
+    for line in subprocess.check_output(["ps", "-Ao", "pid=,ppid="], text=True).splitlines():
+        pid, parent = map(int, line.split())
+        children.setdefault(parent, []).append(pid)
+    found, queue = [], [root]
+    while queue:
+        queue += (below := children.get(queue.pop(), []))
+        found += below
+    return found
+
 def stop_test(proc: subprocess.Popen[str]) -> None:
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+    for pid in [*descendants(proc.pid), proc.pid]:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
 def handle_signal(signum, _frame):
     if active_test is not None:

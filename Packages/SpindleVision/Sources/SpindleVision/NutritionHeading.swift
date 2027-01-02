@@ -139,6 +139,10 @@ struct NutritionTable {
                 if NutritionHeading.mentionsAnItem(statement.1) {
                     return found
                 }
+                // "Energy 1500 kJ", "Energy 360 kcal": the second was compared with the first already.
+                if let last = found.last, last.1.hasSuffix("\n" + statement.1) {
+                    continue
+                }
                 found.append(statement)
             }
         }

@@ -85,6 +85,13 @@ struct NutritionRow {
         return !isHeading && LabelText.contains(numbers, in: beforeFirstMention) ? beforeFirstMention : ""
     }
 
+    /// What the line says about energy, with the word in front or without it.
+    private var energyPart: String {
+        guard let first = mentions.first, first.field == .energyKcal else { return beforeFirstMention }
+        let end = mentions.dropFirst().first?.range.lowerBound ?? text.endIndex
+        return String(text[first.range.upperBound ..< end])
+    }
+
     /// Each nutrient with the text up to the next one. The last may state its numbers on the following line.
     func statements(continuedBy next: [Self]) -> [(NutritionLabel.Field, String)] {
         // Ingredients can share a line with the heading of a list.
@@ -104,7 +111,7 @@ struct NutritionRow {
     ) -> String {
         let isStated = own.contains(where: \.isNumber)
         let statement = isStated ? own : own + " " + (next.first?.numbersOnly ?? "")
-        let other = next.dropFirst(isStated ? 0 : 1).first?.beforeFirstMention
+        let other = next.dropFirst(isStated ? 0 : 1).first?.energyPart
         guard field == .energyKcal, let other else { return statement }
         // Kilojoules and kilocalories on two lines are one pair, which has to agree. A line with both is
         // about

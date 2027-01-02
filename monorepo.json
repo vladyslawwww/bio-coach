@@ -64,7 +64,7 @@
       "kind": "package",
       "layer": "engine",
       "allowedInternalDeps": [],
-      "allowedExternalImports": ["Foundation", "AVFoundation", "QuartzCore"],
+      "allowedExternalImports": ["Foundation", "AVFoundation", "CoreGraphics", "ImageIO", "QuartzCore", "Synchronization", "Vision"],
       "requiresUnitTests": true
     },
     "SpindleVoice": {

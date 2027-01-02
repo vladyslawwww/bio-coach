@@ -23,11 +23,14 @@ extension PersonalRecap {
             thresholds: context.thresholds
         ).filter { !$0.isFuture }
         let activeCount = days.count { day in
-            day.pillars.contains { $0.status == .met || $0.status == .partial }
+            day.pillars.contains { !$0.parts.isEmpty }
         }
         guard activeCount >= 2 else { return nil }
         let stats = pillarStats(in: days)
-        guard stats.count >= 2, let best = stats.max(by: { $0.percent < $1.percent }) else { return nil }
+        guard
+            stats.count >= 2,
+            let best = stats.max(by: { $0.percent < $1.percent })
+        else { return nil }
         let lowest = stats.min(by: { $0.percent < $1.percent })
         let bars = stats.map {
             Bar(
@@ -57,12 +60,13 @@ extension PersonalRecap {
         let tracked: Int
     }
 
+    /// Counts only days with recorded evidence (`!parts.isEmpty`), matching `PillarCalendarEngine.averages`.
+    /// Real pauses clear `parts` and stay excluded; automatic rest days keep their `parts` and count
+    /// honestly.
     private static func pillarStats(in days: [PillarCalendarDay]) -> [PillarStat] {
         PillarKind.allCases.compactMap { pillar -> PillarStat? in
-            let tracked = days.compactMap { $0.detail(for: pillar) }.filter { $0.status != .protected }
-            let hasEvidence = tracked
-                .contains { $0.progress > 0 || $0.status == .met || $0.status == .partial }
-            guard hasEvidence, !tracked.isEmpty else { return nil }
+            let tracked = days.compactMap { $0.detail(for: pillar) }.filter { !$0.parts.isEmpty }
+            guard !tracked.isEmpty else { return nil }
             let met = tracked.count { $0.status == .met }
             let percent = Int((Double(met) / Double(tracked.count) * 100).rounded())
             return PillarStat(pillar: pillar, percent: percent, met: met, tracked: tracked.count)
@@ -85,10 +89,12 @@ extension PersonalRecap {
 
     private static func distanceMovementPage(context: PeriodContext) -> Page? {
         let current = periodDistanceKm(
-            from: context.bounds.start, through: context.effectiveEnd, input: context.input
+            from: context.bounds.start,
+            before: context.bounds.nextStart,
+            input: context.input
         )
         guard current.km >= 5 else { return nil }
-        let prior = priorDistanceComparison(context: context, currentKm: current.km)
+        let prior = priorDistanceComparison(context: context, current: current)
         let kmText = formatMetric(current.km)
         let detail = prior?.text
             ?? "Across \(current.days) recorded \(current.days == 1 ? "day" : "days")."
@@ -106,11 +112,13 @@ extension PersonalRecap {
 
     private static func stepsMovementPage(context: PeriodContext) -> Page? {
         let current = periodSteps(
-            from: context.bounds.start, through: context.effectiveEnd, input: context.input
+            from: context.bounds.start,
+            before: context.bounds.nextStart,
+            input: context.input
         )
         guard current.total >= 10000, current.days >= 2 else { return nil }
         let average = current.total / current.days
-        let prior = priorStepsComparison(context: context, currentTotal: current.total)
+        let prior = priorStepsComparison(context: context, current: current)
         let detail = prior?.text
             ?? "Averaging \(average.formatted()) steps across \(current.days) days."
         return Page(
@@ -128,7 +136,7 @@ extension PersonalRecap {
         )
     }
 
-    // MARK: - 3. Best strength lift / PR (reuses ExerciseProgressAnalytics)
+    // MARK: - 3. Best strength lift / PR (reuses ExerciseProgressAnalytics + ProgressMilestones lift identity)
 
     private static func bestLiftPage(context: PeriodContext) -> Page? {
         let inPeriod = context.input.workouts.filter {
@@ -139,10 +147,14 @@ extension PersonalRecap {
             session.sets.filter { !$0.isWarmup && $0.loadKg > 0 && $0.loadKg.isFinite }
         }
         guard !workingSets.isEmpty else { return nil }
-        if let pr = bestNewPR(in: workingSets, priorWorkouts: prior) {
+        if let pr = bestNewPR(in: workingSets, priorWorkouts: prior, input: context.input) {
             return liftPRPage(name: pr.name, load: pr.load, previous: pr.previous)
         }
-        guard inPeriod.count >= 2, let heaviest = workingSets.max(by: { $0.loadKg < $1.loadKg })
+        guard
+            inPeriod.count >= 2,
+            let heaviest = workingSets.max(by: { lhs, rhs in
+                lhs.loadKg != rhs.loadKg ? lhs.loadKg < rhs.loadKg : lhs.exerciseName > rhs.exerciseName
+            })
         else { return nil }
         let loadText = formatMetric(heaviest.loadKg)
         return Page(
@@ -201,76 +213,84 @@ extension PersonalRecap {
 
     private static func bestNewPR(
         in workingSets: [ExerciseSetLog],
-        priorWorkouts: [WorkoutSession]
+        priorWorkouts: [WorkoutSession],
+        input: HistoricalAnalytics3DEngine.Input
     ) -> LiftPRCandidate? {
-        var bestByName: [String: LiftBest] = [:]
+        let explicitIDs = ProgressMilestones.unambiguousExplicitIDs(in: input)
+        var bestByKey: [String: LiftBest] = [:]
         for set in workingSets {
-            let key = (set.exerciseID ?? set.exerciseName).lowercased()
-            if set.loadKg > (bestByName[key]?.load ?? 0) {
-                bestByName[key] = LiftBest(
+            let key = ProgressMilestones.canonicalLiftKey(for: set, explicitIDs: explicitIDs)
+            guard !key.isEmpty else { continue }
+            if set.loadKg > (bestByKey[key]?.load ?? 0) {
+                bestByKey[key] = LiftBest(
                     name: set.exerciseName,
                     load: set.loadKg,
                     exerciseID: set.exerciseID
                 )
             }
         }
-        let prs = bestByName.values.compactMap { entry -> LiftPRCandidate? in
+        let prs = bestByKey.values.compactMap { entry -> LiftPRCandidate? in
             let priorPR = ExerciseProgressAnalytics.personalRecords(
                 forExerciseName: entry.name,
                 exerciseID: entry.exerciseID,
                 in: priorWorkouts
             ).maxWeightKg
-            guard let previous = priorPR, entry.load > previous else { return nil }
+            guard let previous = priorPR, previous > 0, entry.load > previous else { return nil }
             return LiftPRCandidate(name: entry.name, load: entry.load, previous: previous)
         }
-        return prs.max { ($0.load - $0.previous) < ($1.load - $1.previous) }
+        return prs.max { lhs, rhs in
+            let lhsGain = lhs.load - lhs.previous
+            let rhsGain = rhs.load - rhs.previous
+            if lhsGain != rhsGain {
+                return lhsGain < rhsGain
+            }
+            if lhs.load != rhs.load {
+                return lhs.load < rhs.load
+            }
+            return lhs.name > rhs.name
+        }
     }
 
     // MARK: - 4. Training volume & short sessions
 
     private static func trainingSummaryPage(context: PeriodContext) -> Page? {
-        let cal = context.input.calendar
         let sessions = context.input.workouts.filter {
             context.contains($0.startedAt) && $0.sets.contains { !$0.isWarmup }
         }
-        let uniqueDays = Set(sessions.map { cal.startOfDay(for: $0.startedAt) })
         let minimum = context.kind == .week ? 2 : 3
-        guard uniqueDays.count >= minimum else { return nil }
+        guard sessions.count >= minimum else { return nil }
 
-        let shortDays = Set(
-            sessions.filter { $0.isMinimumViableSession || $0.durationMinutes <= 25 }
-                .map { cal.startOfDay(for: $0.startedAt) }
-        ).count
-        let longerDays = uniqueDays.count - shortDays
-        let bars: [Bar] = shortDays >= 2 ? [
+        let shortCount = sessions.count { $0.durationMinutes > 0 && $0.durationMinutes <= 25 }
+        let longerCount = sessions.count - shortCount
+        let bars: [Bar] = shortCount >= 2 ? [
             Bar(
                 id: "short-sessions",
                 label: "Under 25 min",
-                valueText: "\(shortDays)",
-                fill: Double(shortDays) / Double(uniqueDays.count),
+                valueText: "\(shortCount)",
+                fill: Double(shortCount) / Double(sessions.count),
                 pillar: .strength
             ),
             Bar(
                 id: "longer-sessions",
                 label: "Longer",
-                valueText: "\(longerDays)",
-                fill: Double(longerDays) / Double(uniqueDays.count),
+                valueText: "\(longerCount)",
+                fill: Double(longerCount) / Double(sessions.count),
                 pillar: .strength,
                 isMuted: true
             ),
         ] : []
-        let detail = shortDays >= 2
-            ? "\(shortDays) of \(uniqueDays.count) took 25 minutes or less."
-            : "Logged across \(uniqueDays.count) training days."
+        let detail = shortCount >= 2
+            ? "\(shortCount) of \(sessions.count) took 25 minutes or less."
+            : "Logged across \(sessions.count) sessions."
         return Page(
             id: "training-summary",
             eyebrow: context.label,
-            headline: "\(uniqueDays.count) workouts.",
+            headline: "\(sessions.count) workouts.",
             detail: detail,
             pillar: .strength,
             scene: .train,
             bars: bars,
-            facts: ["Completed training days: \(uniqueDays.count)", "Short sessions: \(shortDays)"]
+            facts: ["Completed sessions: \(sessions.count)", "Sessions 25 min or less: \(shortCount)"]
         )
     }
 }

@@ -64,20 +64,38 @@ struct PersonalRecapBoundaryTests {
         #expect(page.detail.contains("5 km more"))
         #expect(page.bars.count == 2)
 
-        // Mid-month with fewer km than full prior month must NOT emit a misleading "less than" comparison.
         let earlyAug = try Self.date(year: 2026, month: 8, day: 5)
         let earlyInput = HistoricalAnalytics3DEngine.Input.fixture(
             cardio: walks, now: earlyAug, calendar: Self.calendar
         )
-        let partialAug = try #require(PersonalRecap.build(
-            kind: .month,
-            containing: earlyAug,
-            input: earlyInput
-        ))
+        let partialAug = try #require(
+            PersonalRecap.build(kind: .month, containing: earlyAug, input: earlyInput)
+        )
         let partialPage = try #require(partialAug.pages.first { $0.id == "movement-distance" })
-        #expect(partialPage.headline == "8 km on foot.")
-        #expect(!partialPage.detail.contains("less"))
+        #expect(partialPage.headline == "8 km on foot." && !partialPage.detail.contains("less"))
         #expect(partialPage.bars.isEmpty)
+    }
+
+    @Test("AC-2: exact 0.5 km boundary at completed month end is included")
+    func exactHalfKmBoundaryAtMonthEnd() throws {
+        let augEnd = try #require(Self.calendar.date(
+            from: DateComponents(year: 2026, month: 8, day: 31, hour: 23, minute: 59, second: 59)
+        ))
+        let tightWalks = try [
+            Self.walk(month: 7, day: 5, meters: 4000),
+            Self.walk(month: 7, day: 12, meters: 4000),
+            Self.walk(month: 7, day: 19, meters: 4000),
+            Self.walk(month: 8, day: 3, meters: 4000),
+            Self.walk(month: 8, day: 10, meters: 4000),
+            Self.walk(month: 8, day: 17, meters: 3500),
+        ]
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            cardio: tightWalks, now: augEnd, calendar: Self.calendar
+        )
+        let aug = try #require(PersonalRecap.build(kind: .month, containing: augEnd, input: input))
+        let page = try #require(aug.pages.first { $0.id == "movement-distance" })
+        let halfKm = 0.5.formatted(.number.precision(.fractionLength(0 ... 1)))
+        #expect(page.detail.contains("\(halfKm) km less"))
     }
 
     @Test("AC-2: body page requires 7-day span and meaningful delta, supporting weight and waist")
@@ -113,7 +131,7 @@ struct PersonalRecapBoundaryTests {
 
     @Test("AC-1/4: milestone recap celebrates earned milestone, short sessions, and next milestone")
     func milestoneRecapIncludesShortSessionsAndNext() throws {
-        let now = try Self.date(year: 2026, month: 10, day: 20)
+        let now = try Self.date(year: 2026, month: 10, day: 15)
         let workouts = try [
             (1, 20, 60.0), (4, 22, 62.5), (7, 45, 65.0), (11, 20, 67.5), (15, 45, 70.0),
         ].map { day, mins, kg in
@@ -128,9 +146,12 @@ struct PersonalRecapBoundaryTests {
         )
         let recap = try #require(PersonalRecap.build(kind: .milestone, containing: now, input: input))
         #expect(recap.periodLabel == "5 workouts")
-        #expect(recap.pages.contains { $0.id == "milestone-headline" })
+        let headline = try #require(recap.pages.first { $0.id == "milestone-headline" })
+        #expect(headline.detail.contains("other earned milestones."))
         #expect(recap.pages.contains { $0.id == "milestone-then-and-now" })
-        #expect(recap.pages.contains { $0.id == "milestone-short-sessions" })
+        let shortPage = try #require(recap.pages.first { $0.id == "milestone-short-sessions" })
+        #expect(abs((shortPage.bars.first { $0.id == "ms-short" }?.fill ?? 0) - 0.6) < 0.001)
+        #expect(abs((shortPage.bars.first { $0.id == "ms-long" }?.fill ?? 0) - 0.4) < 0.001)
         #expect(recap.pages.contains { $0.id == "milestone-next" })
     }
 

@@ -63,12 +63,12 @@ struct PersonalRecapCoverageTests {
             WorkoutSession(
                 startedAt: Self.date(11, 2),
                 durationMinutes: 50,
-                sets: [Self.set("Squat", kg: 200, isWarmup: true), Self.set("Squat", kg: 100)]
+                sets: [Self.set("Squat", kg: 200, isWarmup: true), Self.set("Squat", kg: 110)]
             ),
             WorkoutSession(
                 startedAt: Self.date(11, 8),
                 durationMinutes: 50,
-                sets: [Self.set("Squat", kg: 110)]
+                sets: [Self.set("Bench Press", kg: 110)]
             ),
             WorkoutSession(
                 startedAt: Self.date(11, 15),
@@ -92,31 +92,37 @@ struct PersonalRecapCoverageTests {
         let month = try #require(
             PersonalRecap.build(kind: .month, containing: now, input: input, bodyGoal: waistGoal)
         )
-        #expect(month.pages.first { $0.id == "best-lift" }?.headline == "110 kg Squat.")
+        #expect(month.pages.first { $0.id == "best-lift" }?.headline == "110 kg Bench Press.")
         let summary = try #require(month.pages.first { $0.id == "training-summary" })
         #expect(summary.headline == "3 workouts." && summary.bars.isEmpty)
         #expect(month.pages.first { $0.id == "body-change" }?.headline.contains("cm smaller.") == true)
     }
 
-    @Test("AC-2/4: completed month steps comparison allows fewer and rest-day hydration pattern triggers")
+    @Test("AC-2/4: completed month steps comparison uses daily average and rest-day hydration works")
     func completedStepsComparisonAndRestHydrationPattern() throws {
         let now = try Self.date(12, 5)
-        let octSnaps = try (1 ... 6).map { day in
+        let octSnaps = try (1 ... 10).map { day in
             try DailyHealthSnapshot(
-                id: "2026-10-0\(day)", day: Self.date(10, day), steps: 9000, activeEnergyKcal: 400
+                id: String(format: "2026-10-%02d", day),
+                day: Self.date(10, day),
+                steps: 9000,
+                activeEnergyKcal: 400
             )
         }
-        let novSnaps = try (1 ... 6).map { day in
+        let novSnaps = try (1 ... 10).map { day in
             try DailyHealthSnapshot(
-                id: "2026-11-0\(day)", day: Self.date(11, day), steps: 6000, activeEnergyKcal: 300
+                id: String(format: "2026-11-%02d", day),
+                day: Self.date(11, day),
+                steps: 8500,
+                activeEnergyKcal: 300
             )
         }
-        let workouts = try [2, 4, 6].map { day in
+        let workouts = try [2, 4].map { day in
             try WorkoutSession(
                 startedAt: Self.date(11, day), durationMinutes: 40, sets: [Self.set("Row", kg: 60)]
             )
         }
-        let waterLogs = try ([(2, 1200), (4, 1200), (6, 1200), (1, 2100), (3, 2100), (5, 2100)]).map {
+        let waterLogs = try ([(2, 1000), (4, 1000), (1, 2000), (3, 2000), (5, 2000), (6, 2000)]).map {
             try WaterIntakeLog(
                 amountMillilitres: $0.1, beverageKind: .water, loggedAt: Self.date(11, $0.0)
             )
@@ -132,9 +138,13 @@ struct PersonalRecapCoverageTests {
             PersonalRecap.build(kind: .month, containing: Self.date(11, 15), input: input)
         )
         let steps = try #require(nov.pages.first { $0.id == "movement-steps" })
-        #expect(steps.detail.contains("fewer") && steps.bars.count == 2)
+        #expect(steps.detail.contains("\(500.formatted()) fewer steps a day") && steps.bars.count == 2)
+        #expect(abs(steps.bars[1].fill - (8500.0 / 9000.0)) < 0.001)
         let pattern = try #require(nov.pages.first { $0.id == "pattern-hydration" })
         #expect(pattern.headline == "You drink more on rest days." && pattern.isPattern)
+        #expect(pattern.bars.first { $0.id == "water-train" }?.valueText == "\(1000.formatted()) mL")
+        #expect(pattern.bars.first { $0.id == "water-rest" }?.valueText == "\(2000.formatted()) mL")
+        #expect(abs((pattern.bars.first { $0.id == "water-train" }?.fill ?? 0) - 0.5) < 0.001)
     }
 
     @Test("AC-1: milestone recap prioritizes body goal and requires multiple days for then-and-now")
@@ -160,5 +170,61 @@ struct PersonalRecapCoverageTests {
         #expect(recap.periodLabel == "80 kg")
         #expect(recap.pages.first?.detail.contains("Reached today.") == true)
         #expect(!recap.pages.contains { $0.id == "milestone-then-and-now" })
+    }
+
+    @Test("AC-1/2: PR picks largest gain, midnight boundary stays in month, week min is 2")
+    func prGainRankingMidnightBoundaryAndWeekMinimum() throws {
+        let monthStart = try #require(
+            Self.calendar.date(from: DateComponents(year: 2026, month: 5, day: 1, hour: 0, minute: 0))
+        )
+        let now = try Self.date(5, 8)
+        let workouts = try [
+            WorkoutSession(
+                startedAt: Self.date(4, 20),
+                durationMinutes: 40,
+                sets: [Self.set("Row", kg: 40), Self.set("Deadlift", kg: 120)]
+            ),
+            WorkoutSession(
+                startedAt: monthStart,
+                durationMinutes: 40,
+                sets: [Self.set("Row", kg: 60), Self.set("Deadlift", kg: 125)]
+            ),
+            WorkoutSession(
+                startedAt: Self.date(5, 3),
+                durationMinutes: 40,
+                sets: [Self.set("Row", kg: 70)]
+            ),
+        ]
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            workouts: workouts, now: now, calendar: Self.calendar
+        )
+        let may = try #require(PersonalRecap.build(kind: .month, containing: now, input: input))
+        let prPage = try #require(may.pages.first { $0.id == "best-lift-pr" })
+        // Row gained +30 kg (40 -> 70) vs Deadlift +5 kg (120 -> 125); prior best is April's 40 kg, not May
+        // 1's 60 kg
+        #expect(prPage.headline == "70 kg Row." && prPage.detail.contains("previous best of 40 kg"))
+        #expect(!may.pages.contains { $0.id == "training-summary" })
+        let weekIn = HistoricalAnalytics3DEngine.Input.fixture(
+            workouts: Array(workouts.dropFirst()), now: now, calendar: Self.calendar
+        )
+        let week = try #require(PersonalRecap.build(kind: .week, containing: Self.date(5, 3), input: weekIn))
+        #expect(week.pages.contains { $0.id == "training-summary" })
+        let milestone = try #require(PersonalRecap.build(kind: .milestone, containing: now, input: input))
+        let thenNow = milestone.pages.first { $0.id == "milestone-then-and-now" }
+        #expect(thenNow?.headline == "Your first Row was 40 kg.")
+    }
+
+    @Test("AC-1: walk-only milestone at exact referenceDate sets startDate and singular extra count")
+    func walkMilestoneAtExactReferenceDate() throws {
+        let now = try Self.date(5, 8)
+        let walk = try ConditioningSession(
+            activity: "Walk", startedAt: now, durationSeconds: 5000, distanceMeters: 10000
+        )
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            cardio: [walk], now: now, calendar: Self.calendar
+        )
+        let recap = try #require(PersonalRecap.build(kind: .milestone, containing: now, input: input))
+        #expect(recap.startDate == now)
+        #expect(recap.pages.first?.detail.contains("Plus 1 other earned milestone.") == true)
     }
 }

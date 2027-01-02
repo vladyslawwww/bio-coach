@@ -11,7 +11,8 @@ extension PersonalRecap {
         let daily = periodBodyAverages(kind: kind, context: context)
         guard let first = daily.first, let last = daily.last else { return nil }
         let spanDays = cal.dateComponents([.day], from: first.day, to: last.day).day ?? 0
-        guard spanDays >= 7 else { return nil }
+        let minSpan = context.kind == .week ? 4 : 7
+        guard spanDays >= minSpan else { return nil }
         let delta = ((last.value - first.value) * 10).rounded() / 10
         guard abs(delta) >= 0.3 else { return nil }
 
@@ -60,8 +61,9 @@ extension PersonalRecap {
     // MARK: - 6. Observed patterns (distinguishes pattern from cause)
 
     static func patternPage(context: PeriodContext) -> Page? {
-        let snapshots = context.input.healthSnapshots.filter { context.contains($0.day) }
-        if let finding = CausalityCorrelationEngine().analyzeHealthPatterns(snapshots: snapshots).first {
+        let merged = snapshotsWithLoggedWorkouts(context: context)
+        let engine = CausalityCorrelationEngine(calendar: context.input.calendar)
+        if let finding = engine.analyzeHealthPatterns(snapshots: merged).first {
             return Page(
                 id: "pattern-\(finding.id)",
                 eyebrow: "You may not know",
@@ -79,6 +81,38 @@ extension PersonalRecap {
             )
         }
         return hydrationPatternPage(context: context)
+    }
+
+    /// Merges Spindle-logged workouts into period snapshots so correlation analysis sees every session.
+    private static func snapshotsWithLoggedWorkouts(context: PeriodContext) -> [DailyHealthSnapshot] {
+        let cal = context.input.calendar
+        let workoutsByDay = Dictionary(
+            grouping: context.input.workouts.filter {
+                context.contains($0.startedAt) && $0.sets.contains { !$0.isWarmup }
+            }
+        ) { cal.startOfDay(for: $0.startedAt) }
+        return context.input.healthSnapshots
+            .filter { context.contains($0.day) }
+            .map { snap in
+                let day = cal.startOfDay(for: snap.day)
+                guard let extra = workoutsByDay[day], !extra.isEmpty else { return snap }
+                var seen = Set(snap.workouts.map(\.id))
+                let combined = snap.workouts + extra.filter { seen.insert($0.id).inserted }
+                return DailyHealthSnapshot(
+                    id: snap.id,
+                    day: snap.day,
+                    steps: snap.steps,
+                    activeEnergyKcal: snap.activeEnergyKcal,
+                    sleep: snap.sleep,
+                    nutrition: snap.nutrition,
+                    mood: snap.mood,
+                    workouts: combined,
+                    importedActivities: snap.importedActivities,
+                    heart: snap.heart,
+                    hasMeasuredSteps: snap.hasMeasuredSteps,
+                    hasMeasuredActiveEnergy: snap.hasMeasuredActiveEnergy
+                )
+            }
     }
 
     private static func hydrationPatternPage(context: PeriodContext) -> Page? {
@@ -171,7 +205,30 @@ extension PersonalRecap {
         let facts: [String]
     }
 
-    static func priorDistanceComparison(context: PeriodContext, currentKm: Double) -> Comparison? {
+    private static func minimumDistanceDays(for kind: Kind) -> Int {
+        switch kind {
+        case .week: 2
+        case .month: 3
+        case .quarter: 8
+        case .year: 24
+        case .milestone: 0
+        }
+    }
+
+    private static func minimumStepDays(for kind: Kind) -> Int {
+        switch kind {
+        case .week: 4
+        case .month: 10
+        case .quarter: 30
+        case .year: 120
+        case .milestone: 0
+        }
+    }
+
+    static func priorDistanceComparison(
+        context: PeriodContext,
+        current: (km: Double, days: Int)
+    ) -> Comparison? {
         guard
             let prevAnchor = previousPeriodAnchor(
                 kind: context.kind, from: context.bounds.start, calendar: context.input.calendar
@@ -180,15 +237,18 @@ extension PersonalRecap {
                 kind: context.kind, containing: prevAnchor, calendar: context.input.calendar
             )
         else { return nil }
-        let prior = periodDistanceKm(from: prevBounds.start, through: prevBounds.end, input: context.input)
-        let minDays = context.kind == .week ? 2 : 3
+        let prior = periodDistanceKm(
+            from: prevBounds.start, before: prevBounds.nextStart, input: context.input
+        )
+        let minDays = minimumDistanceDays(for: context.kind)
         guard prior.days >= minDays, prior.km > 0 else { return nil }
-        let delta = ((currentKm - prior.km) * 10).rounded() / 10
-        guard abs(delta) >= 0.5, context.isComplete || delta > 0 else { return nil }
+        let delta = ((current.km - prior.km) * 10).rounded() / 10
+        let supported = context.isComplete ? current.days >= minDays : delta > 0
+        guard abs(delta) >= 0.5, supported else { return nil }
         let prevLabel = formatPeriodLabel(
             kind: context.kind, bounds: prevBounds, calendar: context.input.calendar
         )
-        let peak = max(currentKm, prior.km)
+        let peak = max(current.km, prior.km)
         return Comparison(
             text: "\(formatMetric(abs(delta))) km \(delta > 0 ? "more" : "less") than in \(prevLabel).",
             bars: [
@@ -203,8 +263,8 @@ extension PersonalRecap {
                 Bar(
                     id: "dist-now",
                     label: context.kind.shortTitle,
-                    valueText: "\(formatMetric(currentKm)) km",
-                    fill: currentKm / peak,
+                    valueText: "\(formatMetric(current.km)) km",
+                    fill: current.km / peak,
                     pillar: .movement
                 ),
             ],
@@ -212,8 +272,14 @@ extension PersonalRecap {
         )
     }
 
-    static func priorStepsComparison(context: PeriodContext, currentTotal: Int) -> Comparison? {
+    /// Compares daily step averages only when both periods meet minimum day coverage.
+    static func priorStepsComparison(
+        context: PeriodContext,
+        current: (total: Int, days: Int)
+    ) -> Comparison? {
+        let minDays = minimumStepDays(for: context.kind)
         guard
+            current.days >= minDays,
             let prevAnchor = previousPeriodAnchor(
                 kind: context.kind, from: context.bounds.start, calendar: context.input.calendar
             ),
@@ -221,44 +287,50 @@ extension PersonalRecap {
                 kind: context.kind, containing: prevAnchor, calendar: context.input.calendar
             )
         else { return nil }
-        let prior = periodSteps(from: prevBounds.start, through: prevBounds.end, input: context.input)
-        let minDays = context.kind == .week ? 2 : 5
+        let prior = periodSteps(
+            from: prevBounds.start, before: prevBounds.nextStart, input: context.input
+        )
         guard prior.days >= minDays, prior.total > 0 else { return nil }
-        let delta = currentTotal - prior.total
-        guard abs(delta) >= 1000, context.isComplete || delta > 0 else { return nil }
-        let peak = Double(max(currentTotal, prior.total))
+        let currentAvg = current.total / current.days
+        let priorAvg = prior.total / prior.days
+        let delta = currentAvg - priorAvg
+        guard abs(delta) >= 500 else { return nil }
+        let peak = Double(max(currentAvg, priorAvg))
         return Comparison(
+            // mutant-equivalent: abs(delta) >= 500 excludes delta == 0
             text: "\(abs(delta).formatted()) \(delta > 0 ? "more" : "fewer") "
-                + "than the previous \(context.kind.rawValue).",
+                + "steps a day than the previous \(context.kind.rawValue).",
             bars: [
                 Bar(
                     id: "steps-prev",
                     label: "Before",
-                    valueText: prior.total.formatted(),
-                    fill: Double(prior.total) / peak,
+                    valueText: "\(priorAvg.formatted())/day",
+                    fill: Double(priorAvg) / peak,
                     pillar: .movement,
                     isMuted: true
                 ),
                 Bar(
                     id: "steps-now",
                     label: context.kind.shortTitle,
-                    valueText: currentTotal.formatted(),
-                    fill: Double(currentTotal) / peak,
+                    valueText: "\(currentAvg.formatted())/day",
+                    fill: Double(currentAvg) / peak,
                     pillar: .movement
                 ),
             ],
-            facts: ["Previous \(context.kind.rawValue) steps: \(prior.total.formatted())"]
+            facts: ["Previous \(context.kind.rawValue) daily average: \(priorAvg.formatted()) steps"]
         )
     }
 
     static func periodSteps(
         from start: Date,
-        through end: Date,
+        before exclusiveEnd: Date,
         input: HistoricalAnalytics3DEngine.Input
     ) -> (total: Int, days: Int) {
         let cal = input.calendar
         var byDay: [Date: Int] = [:]
-        for snapshot in input.healthSnapshots where snapshot.day >= start && snapshot.day <= end {
+        for snapshot in input.healthSnapshots
+            where snapshot.day >= start && snapshot.day < exclusiveEnd && snapshot.day <= input.referenceDate
+        {
             guard let steps = snapshot.measuredSteps, steps > 0 else { continue }
             let day = cal.startOfDay(for: snapshot.day)
             byDay[day] = max(byDay[day] ?? 0, steps)
@@ -272,10 +344,12 @@ extension PersonalRecap {
 
     static func periodDistanceKm(
         from start: Date,
-        through end: Date,
+        before exclusiveEnd: Date,
         input: HistoricalAnalytics3DEngine.Input
     ) -> (km: Double, days: Int) {
-        let dailyMm = ProgressMilestones.onFootDailyMillimeters(input: input, from: start, through: end)
+        let dailyMm = ProgressMilestones.onFootDailyMillimeters(
+            input: input, from: start, before: exclusiveEnd
+        )
         let totalMm = dailyMm.values.reduce(0) { sum, mm in
             let (next, overflow) = sum.addingReportingOverflow(mm)
             return overflow ? Int.max : next

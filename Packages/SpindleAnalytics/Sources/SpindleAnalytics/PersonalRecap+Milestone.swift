@@ -12,7 +12,12 @@ extension PersonalRecap {
         guard let featured = pickFeaturedEarned(from: milestones.earned) else { return nil }
         let start = earliestActivityDate(input: input) ?? input.referenceDate
         let pages = [
-            headlinePage(featured: featured, startedAt: start, input: input),
+            headlinePage(
+                featured: featured,
+                allEarned: milestones.earned,
+                startedAt: start,
+                input: input
+            ),
             thenAndNowLiftPage(input: input),
             shortSessionsMilestonePage(input: input),
             whatIsNextPage(milestones: milestones, input: input),
@@ -32,54 +37,55 @@ extension PersonalRecap {
     private static func pickFeaturedEarned(from earned: [ProgressMilestones.Earned]) -> ProgressMilestones
         .Earned?
     {
-        if let body = earned.first(where: { $0.kind == .bodyGoal }) {
-            return body
+        func best(of kind: ProgressMilestones.Kind) -> ProgressMilestones.Earned? {
+            earned.filter { $0.kind == kind }.max { lhs, rhs in
+                lhs.value != rhs.value ? lhs.value < rhs.value : lhs.id > rhs.id
+            }
         }
-        if let workout = earned.filter({ $0.kind == .workouts }).max(by: { $0.value < $1.value }) {
-            return workout
-        }
-        if let distance = earned.filter({ $0.kind == .distanceOnFoot }).max(by: { $0.value < $1.value }) {
-            return distance
-        }
-        if let steps = earned.filter({ $0.kind == .steps }).max(by: { $0.value < $1.value }) {
-            return steps
-        }
-        return earned.max(by: { $0.value < $1.value })
+        return best(of: .bodyGoal)
+            ?? best(of: .workouts)
+            ?? best(of: .distanceOnFoot)
+            ?? best(of: .steps)
+            ?? best(of: .lift)
     }
 
     private static func headlinePage(
         featured: ProgressMilestones.Earned,
+        allEarned: [ProgressMilestones.Earned],
         startedAt: Date,
         input: HistoricalAnalytics3DEngine.Input
     ) -> Page {
         let cal = input.calendar
         let style = Date.FormatStyle(calendar: cal, timeZone: cal.timeZone).day().month(.wide)
-        let detail = cal.isDate(startedAt, inSameDayAs: input.referenceDate)
-            ? "Reached today. Earned milestones stay, even after a break."
-            : "Started on \(startedAt.formatted(style)). Earned milestones stay, even after a break."
+        let prefix = cal.isDate(startedAt, inSameDayAs: input.referenceDate)
+            ? "Reached today."
+            : "Started on \(startedAt.formatted(style))."
+        let extraCount = max(0, allEarned.count - 1)
+        let suffix = extraCount > 0
+            ? " Plus \(extraCount) other earned \(extraCount == 1 ? "milestone" : "milestones")."
+            : " Earned milestones stay, even after a break."
         return Page(
             id: "milestone-headline",
             eyebrow: "Milestone",
             headline: "\(featured.title).",
-            detail: detail,
+            detail: prefix + suffix,
             pillar: featured.pillar,
             scene: scene(for: featured.pillar),
-            facts: ["Earned milestone: \(featured.title)"]
+            facts: ["Earned milestones: \(allEarned.map(\.title).joined(separator: ", "))"]
         )
     }
 
-    private struct LiftProgression {
+    private struct LiftGain {
         let name: String
-        let first: Double
-        var best: Double
-        var days: Set<Date>
+        let firstBest: Double
+        let laterBest: Double
     }
 
+    /// Compares first-day working best against best on any later day using canonical lift identity.
     private static func thenAndNowLiftPage(input: HistoricalAnalytics3DEngine.Input) -> Page? {
-        let improved = liftProgressions(in: input).filter { $0.days.count >= 2 && $0.best > $0.first }
-        guard let top = improved.max(by: { ($0.best - $0.first) < ($1.best - $1.first) }) else { return nil }
-        let firstText = "\(formatMetric(top.first)) kg"
-        let bestText = "\(formatMetric(top.best)) kg"
+        guard let top = bestLiftGain(in: input) else { return nil }
+        let firstText = "\(formatMetric(top.firstBest)) kg"
+        let bestText = "\(formatMetric(top.laterBest)) kg"
         return Page(
             id: "milestone-then-and-now",
             eyebrow: "Then and now",
@@ -92,7 +98,7 @@ extension PersonalRecap {
                     id: "then",
                     label: "First",
                     valueText: firstText,
-                    fill: top.first / top.best,
+                    fill: top.firstBest / top.laterBest,
                     pillar: .strength,
                     isMuted: true
                 ),
@@ -108,70 +114,64 @@ extension PersonalRecap {
         )
     }
 
-    private static func liftProgressions(in input: HistoricalAnalytics3DEngine.Input) -> [LiftProgression] {
-        let cal = input.calendar
-        let validWorkouts = input.workouts
-            .filter { $0.startedAt <= input.referenceDate }
-            .sorted(by: WorkoutSession.chronologicalOrder)
-        var byExercise: [String: LiftProgression] = [:]
-        for session in validWorkouts {
-            let day = cal.startOfDay(for: session.startedAt)
-            for set in session.sets where !set.isWarmup && set.loadKg > 0 && set.loadKg.isFinite {
-                let key = (set.exerciseID ?? set.exerciseName).lowercased()
-                if var entry = byExercise[key] {
-                    entry.best = max(entry.best, set.loadKg)
-                    entry.days.insert(day)
-                    byExercise[key] = entry
-                } else {
-                    byExercise[key] = LiftProgression(
-                        name: set.exerciseName,
-                        first: set.loadKg,
-                        best: set.loadKg,
-                        days: [day]
-                    )
+    private static func bestLiftGain(in input: HistoricalAnalytics3DEngine.Input) -> LiftGain? {
+        let candidates = ProgressMilestones.canonicalLiftHistories(in: input)
+            .compactMap { history -> LiftGain? in
+                let sorted = history.dailyBest.sorted { $0.key < $1.key }
+                guard
+                    let first = sorted.first, let laterBest = sorted.dropFirst().map(\.value).max(),
+                    laterBest > first.value
+                else {
+                    return nil
                 }
+                return LiftGain(name: history.displayName, firstBest: first.value, laterBest: laterBest)
             }
+        return candidates.max { lhs, rhs in
+            let lhsGain = lhs.laterBest - lhs.firstBest
+            let rhsGain = rhs.laterBest - rhs.firstBest
+            if lhsGain != rhsGain {
+                return lhsGain < rhsGain
+            }
+            if lhs.laterBest != rhs.laterBest {
+                return lhs.laterBest < rhs.laterBest
+            }
+            return lhs.name > rhs.name // mutant-equivalent: canonical keys have distinct names
         }
-        return Array(byExercise.values)
     }
 
+    /// Included only when a majority of completed sessions took 25 minutes or less.
     private static func shortSessionsMilestonePage(input: HistoricalAnalytics3DEngine.Input) -> Page? {
-        let cal = input.calendar
         let sessions = input.workouts.filter {
             $0.startedAt <= input.referenceDate && $0.sets.contains { !$0.isWarmup }
         }
-        let uniqueDays = Set(sessions.map { cal.startOfDay(for: $0.startedAt) })
-        let shortDays = Set(
-            sessions.filter { $0.isMinimumViableSession || $0.durationMinutes <= 25 }
-                .map { cal.startOfDay(for: $0.startedAt) }
-        ).count
-        guard uniqueDays.count >= 5, shortDays >= 2 else { return nil }
-        let longerDays = uniqueDays.count - shortDays
+        let shortCount = sessions.count { $0.durationMinutes > 0 && $0.durationMinutes <= 25 }
+        guard sessions.count >= 5, shortCount * 2 > sessions.count else { return nil }
+        let longerCount = sessions.count - shortCount
         return Page(
             id: "milestone-short-sessions",
             eyebrow: "What got you here",
             headline: "Short sessions carried you.",
-            detail: "\(shortDays) of \(uniqueDays.count) sessions took 25 minutes or less.",
+            detail: "\(shortCount) of \(sessions.count) sessions took 25 minutes or less.",
             pillar: .strength,
             scene: .checkIn,
             bars: [
                 Bar(
                     id: "ms-short",
                     label: "Under 25 min",
-                    valueText: "\(shortDays)",
-                    fill: Double(shortDays) / Double(uniqueDays.count),
+                    valueText: "\(shortCount)",
+                    fill: Double(shortCount) / Double(sessions.count),
                     pillar: .strength
                 ),
                 Bar(
                     id: "ms-long",
                     label: "Longer",
-                    valueText: "\(longerDays)",
-                    fill: Double(longerDays) / Double(uniqueDays.count),
+                    valueText: "\(longerCount)",
+                    fill: Double(longerCount) / Double(sessions.count),
                     pillar: .strength,
                     isMuted: true
                 ),
             ],
-            facts: ["Short sessions: \(shortDays) of \(uniqueDays.count) total workout days"]
+            facts: ["Short sessions: \(shortCount) of \(sessions.count) total workouts"]
         )
     }
 
@@ -210,7 +210,7 @@ extension PersonalRecap {
             .min()
         let walkMin = input.cardio
             .filter {
-                $0.startedAt <= input.referenceDate
+                $0.startedAt <= input.referenceDate // mutant-equivalent: nil fallback is input.referenceDate
                     && ProgressMilestones.isOnFoot(activity: $0.activity)
                     && ($0.distanceMeters ?? 0) > 0
             }

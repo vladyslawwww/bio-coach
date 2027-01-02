@@ -77,7 +77,7 @@ struct RecapsView: View {
         if typeSize >= .xxLarge {
             Menu {
                 ForEach(recaps) { recap in
-                    Button("\(recap.title) — \(recap.periodLabel)") {
+                    Button("\(recap.title): \(recap.periodLabel)") {
                         selectedRecapID = recap.id
                     }
                 }

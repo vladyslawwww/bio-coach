@@ -28,13 +28,7 @@ extension FitNotesTrainView {
 
     func exerciseRow(_ group: FitNotesExerciseGroup) -> some View {
         Button {
-            activeExercise = FitNotesExerciseSelection(
-                name: group.exerciseName,
-                exerciseID: group.exerciseID,
-                loadKg: group.defaultLoadKg,
-                reps: group.defaultReps,
-                restSeconds: group.restSeconds
-            )
+            activeExercise = FitNotesExerciseSelection(group: group)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {

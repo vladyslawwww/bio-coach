@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Voice input error with a way to fix or dismiss it.
-struct ClewVoiceErrorBanner: View {
+struct VoiceErrorBanner: View {
     let voice: VoiceInputStore
     @Environment(\.openURL) private var openURL
 

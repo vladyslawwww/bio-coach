@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// Composer microphone: tap to record, tap again to turn speech into draft text.
-struct ClewVoiceButton: View {
+/// Microphone: tap to record, tap again to turn speech into text.
+struct VoiceButton: View {
+    @Environment(\.spindleSensorySafe) private var sensorySafe
     let voice: VoiceInputStore
+    /// What a tap starts, for VoiceOver.
+    let purpose: String
     let action: () -> Void
 
     var body: some View {
@@ -12,8 +15,7 @@ struct ClewVoiceButton: View {
         }
         .disabled(voice.phase == .transcribing)
         .accessibilityLabel(accessibilityLabel)
-        .accessibilityIdentifier(AccessibilityID.clewVoiceButton)
-        .sensoryFeedback(.impact, trigger: isRecording)
+        .sensoryFeedback(.impact, trigger: isRecording) { _, _ in !sensorySafe }
     }
 
     @ViewBuilder
@@ -42,7 +44,7 @@ struct ClewVoiceButton: View {
 
     private var accessibilityLabel: String {
         switch voice.phase {
-        case .idle: "Dictate message"
+        case .idle: purpose
         case .starting: "Cancel dictation"
         case .recording: "Stop and transcribe"
         case .transcribing: "Transcribing"
@@ -50,12 +52,26 @@ struct ClewVoiceButton: View {
     }
 }
 
-/// Ends a recording as soon as the chat it belongs to is out of sight.
-struct ClewVoiceLifecycle: ViewModifier {
+/// What was understood so far, while speaking.
+struct LiveVoiceText: View {
+    let voice: VoiceInputStore
+
+    var body: some View {
+        if !voice.liveText.isEmpty {
+            Text(voice.liveText)
+                .foregroundStyle(SpindlePalette.inkMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding([.horizontal, .top], 8)
+        }
+    }
+}
+
+/// Ends a recording as soon as the screen it belongs to is out of sight.
+struct VoiceLifecycle: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     let voice: VoiceInputStore
     let isCovered: Bool
-    let threadID: UUID?
+    var threadID: UUID?
 
     func body(content: Content) -> some View {
         content

@@ -7,6 +7,8 @@ import Synchronization
 public protocol VoiceRecording: AnyObject {
     /// Calls `onInterruption` when a call or audio route change ends capture early.
     func start(onInterruption: @escaping @MainActor () -> Void) async throws
+    /// What was recorded so far, while capture goes on.
+    func snapshot() throws -> VoiceClip
     /// Ends capture and returns what was recorded.
     func stop() throws -> VoiceClip
 }
@@ -47,6 +49,11 @@ public final class VoiceRecorder: VoiceRecording {
         self.engine = engine
         self.capture = capture
         observeInterruptions(of: engine, handler: onInterruption)
+    }
+
+    public func snapshot() throws -> VoiceClip {
+        guard let capture else { throw VoiceInputError.noSpeech }
+        return try VoiceResampler.clip(from: capture.samples(), rate: capture.rate)
     }
 
     public func stop() throws -> VoiceClip {

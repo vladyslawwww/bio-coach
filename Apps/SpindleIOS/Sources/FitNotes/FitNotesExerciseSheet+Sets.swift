@@ -148,7 +148,7 @@ extension FitNotesExerciseSheet {
     private var optionalControls: some View {
         Menu("\(rir) in reserve") {
             Picker("Reps in reserve", selection: $rir) {
-                ForEach(0 ... 5, id: \.self) { Text("\($0) in reserve").tag($0) }
+                ForEach(0 ... 10, id: \.self) { Text("\($0) in reserve").tag($0) }
             }
         }
         .buttonStyle(SpindleSecondaryButtonStyle())

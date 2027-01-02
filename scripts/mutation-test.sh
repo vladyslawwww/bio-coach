@@ -76,11 +76,26 @@ def restore_backup():
             fh.write(original)
         active_backup = None
 
+def descendants(pid: int) -> list[int]:
+    """Every process started below `pid`. SwiftPM runs the tests in a process group of their own."""
+    children: dict[int, list[int]] = {}
+    for row in subprocess.check_output(["ps", "-axo", "pid=,ppid="], text=True).splitlines():
+        child, parent = map(int, row.split())
+        children.setdefault(parent, []).append(child)
+    found: list[int] = []
+    waiting = [pid]
+    while waiting:
+        below = children.get(waiting.pop(), [])
+        found += below
+        waiting += below
+    return found
+
 def stop_test(proc: subprocess.Popen[str]) -> None:
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+    for pid in [*descendants(proc.pid), proc.pid]:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
 def handle_signal(signum, _frame):
     if active_test is not None:

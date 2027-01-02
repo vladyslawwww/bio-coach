@@ -806,11 +806,13 @@
         "spindle.train.datePicker",
         "spindle.train.nextDay",
         "spindle.train.addExerciseButton",
+        "spindle.train.voiceButton",
         "spindle.train.moreMenu",
         "spindle.train.emptyState",
         "spindle.train.emptyRoutinesButton",
         "spindle.train.emptyAddButton",
         "spindle.train.statusBanner",
+        "spindle.exercise.voiceButton",
         "spindle.exercise.saveSet",
         "spindle.train.routinesButton",
         "spindle.train.analyticsButton",
@@ -828,9 +830,11 @@
         "spindle.train.datePicker",
         "spindle.train.nextDay",
         "spindle.train.addExerciseButton",
+        "spindle.train.voiceButton",
         "spindle.train.moreMenu",
         "spindle.train.emptyRoutinesButton",
         "spindle.train.emptyAddButton",
+        "spindle.exercise.voiceButton",
         "spindle.exercise.saveSet",
         "spindle.train.routinesButton",
         "spindle.train.analyticsButton",
@@ -851,6 +855,7 @@
             "spindle.train.datePicker",
             "spindle.train.nextDay",
             "spindle.train.addExerciseButton",
+            "spindle.train.voiceButton",
             "spindle.train.moreMenu",
             "spindle.train.emptyState",
             "spindle.train.emptyRoutinesButton",
@@ -866,6 +871,7 @@
             "spindle.train.datePicker",
             "spindle.train.nextDay",
             "spindle.train.addExerciseButton",
+            "spindle.train.voiceButton",
             "spindle.train.moreMenu"
           ]
         },
@@ -879,6 +885,7 @@
             "spindle.train.datePicker",
             "spindle.train.nextDay",
             "spindle.train.addExerciseButton",
+            "spindle.train.voiceButton",
             "spindle.train.moreMenu",
             "spindle.train.emptyState",
             "spindle.train.emptyRoutinesButton",
@@ -895,6 +902,7 @@
             "spindle.train.datePicker",
             "spindle.train.nextDay",
             "spindle.train.addExerciseButton",
+            "spindle.train.voiceButton",
             "spindle.train.moreMenu",
             "spindle.train.emptyState",
             "spindle.train.emptyRoutinesButton",
@@ -905,6 +913,7 @@
           "id": "exercise",
           "expectation": "Sets done, weight and reps, and one button that logs the set.",
           "expectedVisible": [
+            "spindle.exercise.voiceButton",
             "spindle.exercise.saveSet"
           ]
         },
@@ -985,6 +994,12 @@
           "action": "tap:spindle.train.addExerciseButton"
         },
         {
+          "id": "train-empty-voiceButton",
+          "from": "empty",
+          "to": "exercise",
+          "action": "tap:spindle.train.voiceButton"
+        },
+        {
           "id": "train-empty-moreMenu",
           "from": "empty",
           "to": "more",
@@ -1028,6 +1043,12 @@
           "action": "tap:spindle.train.addExerciseButton"
         },
         {
+          "id": "train-populated-voiceButton",
+          "from": "populated",
+          "to": "exercise",
+          "action": "tap:spindle.train.voiceButton"
+        },
+        {
           "id": "train-populated-moreMenu",
           "from": "populated",
           "to": "more",
@@ -1057,6 +1078,12 @@
           "from": "offline",
           "to": "exercise",
           "action": "tap:spindle.train.addExerciseButton"
+        },
+        {
+          "id": "train-offline-voiceButton",
+          "from": "offline",
+          "to": "exercise",
+          "action": "tap:spindle.train.voiceButton"
         },
         {
           "id": "train-offline-moreMenu",
@@ -1102,6 +1129,12 @@
           "action": "tap:spindle.train.addExerciseButton"
         },
         {
+          "id": "train-error-voiceButton",
+          "from": "error",
+          "to": "exercise",
+          "action": "tap:spindle.train.voiceButton"
+        },
+        {
           "id": "train-error-moreMenu",
           "from": "error",
           "to": "more",
@@ -1118,6 +1151,12 @@
           "from": "error",
           "to": "exercise",
           "action": "tap:spindle.train.emptyAddButton"
+        },
+        {
+          "id": "train-exercise-voiceButton",
+          "from": "exercise",
+          "to": "exercise",
+          "action": "tap:spindle.exercise.voiceButton"
         },
         {
           "id": "train-exercise-saveSet",

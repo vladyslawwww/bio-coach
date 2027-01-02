@@ -21,10 +21,20 @@ enum ExerciseNames {
         let text: String
         /// Spelled like a word of some name or like its opposite, so it is not a typo of another word.
         let isKnown: Bool
+        /// Still being typed, so it may be the start of a word. A spoken "ham" is not "hammer".
+        let mayBeUnfinished: Bool
 
         init(_ text: String) {
             self.text = text
+            mayBeUnfinished = true
             isKnown = knownWords.contains(text) || knownWords.contains { isSameWord(text, $0) }
+        }
+
+        /// A recogniser spells every word right, so "external" is never a typo of "internal".
+        init(spoken text: String) {
+            self.text = text
+            mayBeUnfinished = false
+            isKnown = true
         }
     }
 
@@ -50,11 +60,17 @@ enum ExerciseNames {
         names(of: exercise).contains(query)
     }
 
+    /// Whether the query covers every word of one of the exercise's own names, not one of a similar exercise.
+    static func fullyNames(_ exercise: ExerciseDefinition, _ query: [Typed], loosely: Bool) -> Bool {
+        let own = ([exercise.name] + (spoken[exercise.id] ?? [])).map(words)
+        return own.contains { fit(query, to: $0, loosely: loosely)?.unmatchedNameWords == 0 }
+    }
+
     private static func names(of exercise: ExerciseDefinition) -> [[String]] {
         wordsByID[exercise.id, default: [words(exercise.name)]]
     }
 
-    private static func fit(_ query: [Typed], to name: [String], loosely: Bool) -> Fit? {
+    static func fit(_ query: [Typed], to name: [String], loosely: Bool) -> Fit? {
         var remaining = name
         var total = 0
         for word in query {
@@ -109,7 +125,7 @@ enum ExerciseNames {
         if typed == word {
             return 0
         }
-        if typed.count >= 2, word.hasPrefix(typed) {
+        if query.mayBeUnfinished, typed.count >= 2, word.hasPrefix(typed) {
             return 1
         }
         // "Ups", "rows", "flyes" and "flies" are too short for the rules below.
@@ -181,7 +197,11 @@ enum ExerciseNames {
     }
 
     private static let wordsByID: [String: [[String]]] = Dictionary(
-        ExerciseCatalog.all.map { ($0.id, ([$0.name] + (spoken[$0.id] ?? [])).map(words)) },
+        ExerciseCatalog.all.map { ($0.id, allNames(of: $0).map(words)) },
         uniquingKeysWith: { first, _ in first }
     )
+
+    private static func allNames(of exercise: ExerciseDefinition) -> [String] {
+        [exercise.name] + (spoken[exercise.id] ?? []) + (nearest[exercise.id] ?? [])
+    }
 }

@@ -11,10 +11,16 @@ final class WatchDayStore {
     private(set) var day = WatchDay()
     var couldNotSave = false
     private let file: URL
+    private let glances: TodayGlanceFile
     private let send: @Sendable (WatchAction) async throws -> Void
 
-    init(file: URL, send: @escaping @Sendable (WatchAction) async throws -> Void) {
+    init(
+        file: URL,
+        glances: TodayGlanceFile,
+        send: @escaping @Sendable (WatchAction) async throws -> Void
+    ) {
         self.file = file
+        self.glances = glances
         self.send = send
         do {
             day = try PropertyListDecoder().decode(WatchDay.self, from: Data(contentsOf: file))
@@ -62,7 +68,7 @@ final class WatchDayStore {
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true
             )
             try PropertyListEncoder().encode(day).write(to: file, options: .atomic)
-            if try TodayGlanceFile.shared.save(day.days) {
+            if try glances.save(day.days) {
                 WidgetCenter.shared.reloadAllTimelines()
             }
             couldNotSave = false

@@ -181,6 +181,12 @@ struct SpindleDayTests {
         #expect(facts.contains(.init(label: "Missing", value: "25 days, left out")))
     }
 
+    @Test func foodGoalComesFromTheLastDayWithFood() {
+        let days = [snapshot(-2, protein: 120), snapshot(-1, steps: 4000), snapshot(0, steps: 500)]
+        #expect(PillarStrand.build(.food, input: input(days)).goal == 127.5)
+        #expect(PillarStrand.build(.food, input: input([snapshot(-1, steps: 4000)])).goal == nil)
+    }
+
     @Test(arguments: PillarKind.allCases)
     func emptyStrandsSayNothing(pillar: PillarKind) {
         let strand = PillarStrand.build(pillar, input: input([]))

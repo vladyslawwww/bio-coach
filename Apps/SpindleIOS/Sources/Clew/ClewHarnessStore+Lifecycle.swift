@@ -8,6 +8,15 @@ extension ClewHarnessStore {
         threads.insert(fresh, at: 0)
         activeThreadID = fresh.id
         errorMessage = nil
+        openedPatternID = nil
+    }
+
+    /// Shows the pattern a notification was about, in an empty chat.
+    func showPattern(_ id: String) {
+        if activeThread?.messages.isEmpty != true {
+            startNewThread()
+        }
+        openedPatternID = id
     }
 
     func deleteThread(id: UUID) async {
@@ -37,7 +46,7 @@ extension ClewHarnessStore {
     }
 
     func refreshProactiveSignals(executor: SpindleAppToolExecutor) async {
-        proactiveSignals = await executor.computeProactiveSignals()
+        proactiveSignals = await executor.computeProactiveSignals(opened: openedPatternID)
         if let due = ClewFollowUp.due, due <= Date(), !isThinking {
             let topic = ClewFollowUp.topic ?? "my recent training and progress toward my goals"
             ClewFollowUp.consume()
@@ -69,13 +78,18 @@ extension ClewHarnessStore {
         await send(topSignal.prompt, attachments: [], executor: executor)
     }
 
+    func hidePattern(_ id: String) {
+        HiddenPatterns.ids.append(id)
+        proactiveSignals.removeAll { $0.patternID == id }
+    }
+
     func syncPostTurnState(executor: SpindleAppToolExecutor) async {
         do {
             memories = try await memoryRepo.loadMemories()
             trainingStyle = try await styleRepo.load() ?? .standard
             executor.fitNotes.applyTrainingStyle(trainingStyle)
         } catch {}
-        proactiveSignals = await executor.computeProactiveSignals()
+        proactiveSignals = await executor.computeProactiveSignals(opened: openedPatternID)
     }
 
     func persist(_ thread: ClewChatThread) async {

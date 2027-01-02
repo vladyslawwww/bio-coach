@@ -4,14 +4,22 @@ import Foundation
 struct LabelLine {
     let text: String
     let height: Double
+    private let span: ClosedRange<Double>?
+
+    func sharesPanel(with other: Self) -> Bool {
+        guard let span, let otherSpan = other.span else { return true }
+        return span.overlaps(otherSpan)
+    }
+
     let mentions: [SupplementSubstance.Mention]
     /// The row without "(as magnesium citrate)", which names the source and not another ingredient.
     let statement: String
-    private let holdsWholeDose: Bool
+    let holdsWholeDose: Bool
 
     init(_ row: LabelScan.Row) {
         text = LabelText.folded(row.text)
         height = row.height
+        span = row.span
         statement = Self.statement(in: text)
         mentions = SupplementSubstance.mentions(in: statement)
         holdsWholeDose = Self.isUnderstood(statement, mentions: mentions)
@@ -19,12 +27,26 @@ struct LabelLine {
 
     /// "Magnesium citrate 1200 mg, including magnesium 200 mg" states the 200 mg.
     private static func statement(in text: String) -> String {
-        var statement = text.replacingOccurrences(
-            of: #"\([^()]*(?:"# + LabelVocabulary.sources + #")[^()]*(?:\)|$)"#,
-            with: " ",
-            options: .regularExpression
-        )
-        if let part = statement.range(of: LabelVocabulary.including, options: .regularExpression) {
+        var statement = [LabelVocabulary.fillers, LabelVocabulary.forms].reduce(text) { text, pattern in
+            text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        }
+        // Keep brackets that carry elemental doses, salt-weight qualifiers, or serving counts.
+        let keep = "(?:" + LabelVocabulary.including + "|" + LabelVocabulary.units
+            + "|elemental|weight|waga|вага|total|calkowit|загальн)"
+        for groups in LabelText.ranges(
+            #"\([^()]*(?:"# + LabelVocabulary.sources + #")[^()]*(?:\)|$)"#,
+            in: statement
+        ).reversed() {
+            guard let range = groups[0], !LabelText.contains(keep, in: String(statement[range])) else {
+                continue
+            }
+            statement.replaceSubrange(range, with: " ")
+        }
+        if
+            let part = statement.range(of: LabelVocabulary.including, options: .regularExpression),
+            LabelText.contains(LabelVocabulary.salts, in: String(statement[..<part.lowerBound]))
+            || SupplementSubstance.mentions(in: String(statement[..<part.lowerBound])).isEmpty
+        {
             statement = String(statement[part.upperBound...])
         }
         return statement
@@ -52,6 +74,15 @@ struct LabelLine {
     }
 
     // MARK: - What the row is about
+
+    /// Words that are no substance, brand or label wording this app knows, such as the name of a herb.
+    var namesUnknownThing: Bool {
+        guard mentions.isEmpty, contains(#"\p{L}{3}"#) else { return false }
+        let rest = SupplementSubstance.brands.map(\.pattern).reduce(text) { text, brand in
+            text.replacingOccurrences(of: brand, with: " ", options: .regularExpression)
+        }
+        return !LabelVocabulary.knowsAllWords(in: LabelAmount.removingAll(from: rest))
+    }
 
     /// Net weight is not a dose.
     var describesPack: Bool {
@@ -91,6 +122,7 @@ struct LabelLine {
             holdsWholeDose, !describesCapsuleWeight, let first = mentions.first,
             mentions.contains(where: { $0.substance == substance }),
             // "Magnesium citrate 1200 mg" weighs the salt.
+            substance.isDosedByWeight || !weighsContainer,
             !(substance.isMineral && LabelText.contains(LabelVocabulary.salts, in: statement))
         else { return [] }
         if mentions.count == 1 {

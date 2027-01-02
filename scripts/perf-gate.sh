@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deterministic Performance Budget Gate (inspired by t3code performance regression guards).
-# Runs PerformanceBudgetTests and verifies release-mode compilation speed & runtime latency budgets.
+# Times a year of varied data in PerformanceBudgetTests, built with optimisation as the app is.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
@@ -9,7 +9,7 @@ mkdir -p "$REPO_ROOT/.build/reports"
 
 start_ms="$(python3 -c 'import time; print(int(time.time()*1000))')"
 # The suite skips itself without this. A skipped run must not count as a pass.
-test_log="$(SPINDLE_PERF_GATE=1 "$REPO_ROOT/scripts/test.sh" "PerformanceBudgetTests" 2>&1)" || {
+test_log="$(SPINDLE_PERF_GATE=1 SPINDLE_TEST_CONFIGURATION=release "$REPO_ROOT/scripts/test.sh" "PerformanceBudgetTests" 2>&1)" || {
     echo "$test_log" >&2
     exit 1
 }

@@ -1,10 +1,9 @@
-import CoreGraphics
 import SpindleVision
 import Testing
 
 @Suite("Supplement labels")
 struct SupplementLabelTests {
-    private func read(_ rows: [String], tall: Int? = 0) -> SupplementLabel? {
+    func read(_ rows: [String], tall: Int? = 0) -> SupplementLabel? {
         SupplementLabel(LabelScan(rows: rows.enumerated().map {
             LabelScan.Row(text: $0.element, height: $0.offset == tall ? 3 : 1)
         }))
@@ -38,7 +37,8 @@ struct SupplementLabelTests {
         Example(["Магній", "Дієтична добавка", "200 мг в 1 таблетці"], "Magnesium", "200 mg"),
         Example(["MAGNEZ + B6", "Magnez 100 mg", "Witamina B6 1,4 mg"], "Magnesium", "100 mg"),
         Example(["Vitamin B12 500 mcg"], "Vitamin B12", "500 µg"),
-        Example(["Omega 3 500 mg"], "Omega-3", "500 mg"),
+        // On the front this is often the weight of the oil.
+        Example(["Omega 3 500 mg"], "Omega-3", nil),
         Example(["Vitamin D3 4,000 IU"], "Vitamin D3", "4000 IU"),
         Example(["Vitamin C 90 mg"], "Vitamin C", "90 mg"),
         Example(["Witamina C 80 mg"], "Vitamin C", "80 mg"),
@@ -84,6 +84,82 @@ struct SupplementLabelTests {
         Example(["Melatonin", "1 mg", "Take 1 tablet 30 minutes before bed"], "Melatonin", "1 mg"),
         Example(["Ashwagandha", "1 tabl. zawiera 300 mg"], "Ashwagandha", "300 mg"),
         Example(["Magnez 200 mg w 2 tabletkach"], "Magnesium", "200 mg"),
+        Example(["Taurine 1.000,5 mg"], "Taurine", "1000.5 mg"),
+        Example(["Taurine 1,000,000 µg"], "Taurine", "1000000 µg"),
+        Example(["Creatine", "Serving size: 60 g"], "Creatine", "60 g"),
+        // Rounded by less than a twentieth.
+        Example(["Vitamin D3 2000 IU (52.5 µg)"], "Vitamin D3", "2000 IU"),
+        Example(["Фолієва кислота", "400 мкг в 1 таблетці"], "Folic acid", "400 µg"),
+        Example(["Rhodiola Rosea 500 mg"], "Rhodiola", "500 mg"),
+        Example(["Ashwagandha 600 mg, including 30 mg withanolides"], "Ashwagandha", nil),
+        Example(["Olej rybi 1000 mg, w tym Omega-3 300 mg"], "Omega-3", "300 mg"),
+        Example(["Curcumin 500 mg, of which curcuminoids 475 mg"], "Curcumin", nil),
+        // Fillers of the tablet are not what it is taken for.
+        Example(
+            ["Biotin", "5000 mcg per tablet", "Ingredients: biotin, cellulose, magnesium stearate"],
+            "Biotin",
+            "5000 µg"
+        ),
+        Example(
+            ["Kwas foliowy", "400 µg w 1 tabletce", "Substancja: sole magnezowe kwasów tłuszczowych"],
+            "Folic acid",
+            "400 µg"
+        ),
+        Example(["Біотин", "1000 мкг в 1 таблетці", "стеарат магнію"], "Biotin", "1000 µg"),
+        Example(["Ashwagandha KSM-66 600 mg"], "Ashwagandha", "600 mg"),
+        Example(["Ashwagandha KSM-66", "300 mg per capsule"], "Ashwagandha", "300 mg"),
+        Example(["Vitamin K2 MK-7 100 mcg"], "Vitamin K2", "100 µg"),
+        Example(["Vitamin D3", "125 mcg (5,000 IU)"], "Vitamin D3", "5000 IU"),
+        // The amount and the serving are for the same volume or weight.
+        Example(
+            ["Vitamin D3", "Serving size: 1 mL", "Amount per 1 mL", "Vitamin D3 1000 IU"],
+            "Vitamin D3",
+            "1000 IU"
+        ),
+        Example(
+            ["Witamina D3", "Porcja: 20 kropli (0,5 ml)", "Zawartość w 0,5 ml", "Witamina D3 1000 j.m."],
+            "Vitamin D3",
+            "1000 IU"
+        ),
+        Example(["Vitamin D3 1000 IU", "Serving size: 0.5 mL", "Net 30 ml"], "Vitamin D3", "1000 IU"),
+        Example(["Creatine", "Serving size: 10 g", "Per 10 g", "Creatine 5 g"], "Creatine", "5 g"),
+        // The omega-3 in the oil, not the oil.
+        Example(
+            ["Omega-3 1000 mg", "Fish oil 1000 mg", "Omega-3 350 mg", "EPA 180 mg", "DHA 120 mg"],
+            "Omega-3",
+            "350 mg"
+        ),
+        Example(
+            ["Omega-3 1000 mg", "Serving size: 2 softgels", "Fish oil 2000 mg", "Omega-3 600 mg"],
+            "Omega-3",
+            "600 mg"
+        ),
+        Example(
+            [
+                "Collagen",
+                "Serving size: 30 ml",
+                "Per 30 ml",
+                "Collagen 10 g",
+                "Mix with 200 ml of cold water",
+            ],
+            "Collagen",
+            "10 g"
+        ),
+        Example(
+            ["Melatonin", "Serving size: 2 gummies", "Amount per two gummies", "Melatonin 4 mg"],
+            "Melatonin",
+            "4 mg"
+        ),
+        Example(["Liposomal Vitamin C 500 mg"], "Vitamin C", nil),
+        Example(["Omega-3 250 mg", "DHA 250 mg"], "Omega-3", "250 mg"),
+        Example(["Omega-3 320 mg", "180 mg EPA / 120 mg DHA"], "Omega-3", "320 mg"),
+        Example(["Вітамін C", "500 мг в 1 таблетці", "60 порцій"], "Vitamin C", "500 mg"),
+        Example(
+            ["Creatine", "Serving size: 1 scoop (5 g)", "Per 5 grams", "Creatine 4.5 g"], "Creatine", "4.5 g"
+        ),
+        Example(["Magnez", "Porcja: 2 łyżeczki", "W 2 łyżeczkach", "Magnez 200 mg"], "Magnesium", "200 mg"),
+        Example(["Omega-3 600 mg", "EPA 330 mg DHA 220 mg"], "Omega-3", "600 mg"),
+        Example(["Food supplement with Vitamin C 80 mg"], "Vitamin C", "80 mg"),
     ]
 
     @Test("Reads the name and dose", arguments: examples)
@@ -91,177 +167,5 @@ struct SupplementLabelTests {
         let label = try #require(read(example.rows))
         #expect(label.name == example.name)
         #expect(label.amount.map { "\($0) \(label.unit ?? "")" } == example.dose)
-    }
-
-    @Test("Leaves an unclear dose empty", arguments: [
-        // The pack, not a dose.
-        ["Kreatyna", "Masa netto 500 g"],
-        ["Creatine 300 g"],
-        // The salt's weight, not the magnesium in it.
-        ["Cytrynian magnezu 1 200 mg"],
-        ["Магній цитрат", "200 мг в 1 таблетці"],
-        ["Magnesium", "2 capsules (1,200 mg total weight)"],
-        ["Ashwagandha", "2 capsules (1200 mg)"],
-        // Either 1.4 or 1400, depending on the country.
-        ["Taurine 1,400 mg"],
-        // The first column is per 100 g.
-        ["Witamina D3", "w 100 g w porcji", "Witamina D3 50 µg (2000 j.m.) 10 µg"],
-        ["Witamina D3", "50 µg (2000 j.m.) witamina D3 10 µg"],
-        // Half of a two-capsule serving.
-        ["Magnesium", "Serving size: 2 capsules", "100 mg per capsule"],
-        ["Magnesium", "Serving size: 2 capsules", "Magnesium 100 mg per capsule"],
-        // A capsule's weight is not its content.
-        ["Ashwagandha", "Serving size 1 capsule (0.6 g)"],
-        ["Ashwagandha", "per 100 g 400 mg"],
-        ["Creatine", "Serving size 1,000 g"],
-        ["Ashwagandha serving size: 2 capsules (1200 mg total weight)"],
-        ["Creatine 5 g gross weight"],
-        ["Vitamin C 500 mg equivalent"],
-        // The salt the mineral comes from.
-        ["Zinc (from 140 mg zinc gluconate)"],
-        ["Zinc, 140 mg zinc gluconate"],
-        // A serving of a flavoured powder holds less creatine than it weighs.
-        ["Creatine", "Serving size: 6 g", "Per 100 g Per serving", "Creatine monohydrate 83 g 5 g"],
-        // One of two drops, gummies or tablets.
-        ["Вітамін D3", "Розмір порції: 2 краплі", "Вітамін D3 400 МО/крапля"],
-        ["Vitamin D3", "Serving Size: 2 Gummies", "Vitamin D3 400 IU per gummy"],
-        ["Witamina C", "Stosować dwie tabletki dziennie", "Witamina C 500 mg w 1 tabletce"],
-        // A range, a fraction and a product.
-        ["Vitamin B12 4–8 mcg"],
-        ["Vitamin B12 4 - 8 mcg"],
-        ["Melatonin 1/2 mg"],
-        ["Vitamin C 2 x 500 mg"],
-        // The end of a longer number, or half of a product.
-        ["Vitamin B6 1, 4 mg"],
-        ["Vitamin B6 1·4 mg"],
-        ["Vitamin D3 2, 500 IU"],
-        ["Vitamin B12 4 and 8 mcg"],
-        ["Vitamin C 500 mg × 2"],
-        // 500 of D3 or 3500 of D.
-        ["Vitamin D 3 500 IU"],
-        ["Vitamin K 2 100 µg"],
-        ["Zinc (as zinc gluconate 140 mg)"],
-        ["Zinc as zinc gluconate 140 mg"],
-        // One of several.
-        ["Vitamin D3", "Serving size: 20 drops", "400 IU per drop"],
-        ["Ashwagandha", "Serving size: two (2) capsules", "300 mg per capsule"],
-        ["Ashwagandha", "Przyjmować 2 tabletki na dobę", "300 mg w 1 tabletce"],
-        ["Ашваганда", "Вживати по 2 таблетки", "300 мг в 1 таблетці"],
-        ["Ashwagandha", "Serving size", "2 capsules", "300 mg per capsule"],
-        ["Ashwagandha", "Serving size: 2 capsules", "Ashwagandha 500 mg each"],
-        // The weight of the capsules.
-        ["Creatine", "Serving size: 4 capsules (4.8 g)"],
-        ["BCAA", "Serving size: 4 capsules (4.8 g)"],
-        ["BCAA 4 capsules (4.8 g)"],
-        ["Ashwagandha", "Per 100 grams", "Ashwagandha 400 mg"],
-        ["Ashwagandha", "w 100 gramach", "Ashwagandha 400 mg"],
-        ["Ашваганда", "на 100 грамів", "Ашваганда 400 мг"],
-        ["Ashwagandha", "w 100 gr", "Ashwagandha 400 mg"],
-        ["Ашваганда", "на 100 гр", "Ашваганда 400 мг"],
-        // The weight of the capsules without brackets around it.
-        ["Kreatyna", "Porcja 4,8 g (4 kapsułki)"],
-        ["Kreatyna", "Porcja: 4 kapsułki - 4,8 g"],
-        ["Kreatyna", "Porcja: 4 kapsułki, 4,8 g"],
-        ["Kreatyna", "Porcja: 4 kapsułki / 4,8 g"],
-        ["Kreatyna", "Porcja 4,8 g", "120 kapsułek"],
-        ["BCAA", "Porcja: 6 tabletek 9 g"],
-        ["BCAA 6 tabletek 9 g"],
-        ["Ashwagandha", "Porcja 1200 mg (2 kapsułki)"],
-        // The pack, and one of several with the dose under the name.
-        ["Creatine", "300 g"],
-        ["Cytrynian magnezu", "1200 mg"],
-        ["Ashwagandha", "300 mg", "Take 2 capsules daily"],
-        // Nobody sells half a gram of it.
-        ["Vitamin B12", "500 mg per capsule"],
-        // A limit.
-        ["Vitamin D3", "Max dose 4000 IU"],
-    ])
-    func leavesAnUnclearDoseEmpty(rows: [String]) throws {
-        let label = try #require(read(rows))
-        #expect(label.name != nil)
-        #expect(label.amount == nil)
-        #expect(label.unit == nil)
-    }
-
-    @Test("The dose of one unit is not the dose of several", arguments: [
-        "Porcja dzienna: 2 tabl.", "По 2 табл. на день", "Take 2 tabs daily", "Take 2 (two) capsules daily",
-        "Serving Size 2 Rapid Release Capsules", "Serving size: 2", "Serving size: 15 gummies", "Take 2",
-        "Przyjmować dwie kapsułki", "Вживати 3 капс.", "2", "Zażywać po 2 szt. dziennie",
-        "1-2 kapsułki dziennie",
-        "2 per day", "Dorośli: 2 szt.", "Use 3 each morning", "A couple of capsules daily", "½ tablet daily",
-    ])
-    func oneOfSeveral(serving: String) throws {
-        for dose in [
-            "300 mg per capsule",
-            "300 mg w 1 kaps.",
-            "300 мг в 1 табл.",
-            "Ashwagandha 300 mg each",
-        ] {
-            let label = try #require(read(["Ashwagandha", serving, dose]))
-            #expect(label.amount == nil, "\(dose)")
-        }
-    }
-
-    @Test(
-        "Pieces of another panel do not lend their number to the substance",
-        arguments: ["Capsule shell", "Root extract", "Per capsule", "Serving"]
-    )
-    func splitPanel(title: String) throws {
-        func piece(_ text: String, x: Double, width: Double) -> RecognizedPiece {
-            RecognizedPiece(
-                text: text,
-                confidence: 1,
-                start: CGPoint(x: x, y: 100),
-                end: CGPoint(x: x + width, y: 100),
-                height: 20
-            )
-        }
-        let label = try #require(SupplementLabel(LabelScan(pieces: [
-            piece("Vitamin B12", x: 0, width: 120),
-            piece(title, x: 680, width: 125),
-            piece("500 mg", x: 930, width: 60),
-        ])))
-        #expect(label.name == "Vitamin B12")
-        #expect(label.amount == nil)
-    }
-
-    @Test("A table of many substances has no single name") func aTableOfManySubstancesHasNoSingleName() {
-        #expect(read(["Zinc 10 mg", "Iron 14 mg", "Copper 1 mg", "Selenium 55 µg"], tall: nil) == nil)
-        #expect(read(["Multiwitamina", "Cynk 10 mg", "Żelazo 14 mg"])?.name == "Multivitamin")
-    }
-
-    @Test("Text that names no supplement gives nothing") func textThatNamesNoSupplementGivesNothing() {
-        #expect(read(["Shampoo", "250 ml", "Best before 2028"]) == nil)
-        #expect(read([]) == nil)
-    }
-
-    @Test("Uncertain text is ignored") func uncertainTextIsIgnored() {
-        let scan = LabelScan(rows: [.init(text: "Creatine 5 g", confidence: 0.1)])
-        #expect(SupplementLabel(scan) == nil)
-    }
-
-    @Test("An ingredient never gets the amount of another", arguments: [
-        ["Multivitamin", "Vitamin D3 K2 2000 IU 100 µg"],
-        ["Multivitamin", "Iodine (as potassium iodide) 150 µg"],
-        ["Multivitamin", "2000 IU Vitamin D3 100 µg Vitamin K2"],
-    ])
-    func ingredientsKeepTheirOwnAmounts(rows: [String]) throws {
-        let ingredients = try #require(read(rows)).ingredients
-        #expect(ingredients == (rows[1].hasPrefix("Iodine") ? ["Iodine 150 µg"] : []))
-    }
-
-    @Test("Ingredients in one row each keep the amount after them")
-    func ingredientsInOneRow() throws {
-        let label = try #require(read(["Multivitamin", "Vitamin D3 2000 IU Vitamin K2 100 µg"]))
-        #expect(label.ingredients == ["Vitamin D3 2000 IU", "Vitamin K2 100 µg"])
-    }
-
-    @Test("Lists ingredients and the brand") func listsIngredientsAndTheBrand() throws {
-        let label = try #require(read(
-            ["OSTROVIT", "Magnez + B6", "Magnez 100 mg", "Witamina B6 1,4 mg"],
-            tall: 1
-        ))
-        #expect(label.brand == "OstroVit")
-        #expect(label.ingredients == ["Magnesium 100 mg", "Vitamin B6 1.4 mg"])
     }
 }

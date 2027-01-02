@@ -103,6 +103,7 @@ struct SpindleSkyTests {
         ("1,750 mL to go today.", "1,750 mL"), ("7 h 30 min sleep", "7 h 30 min"),
         ("7.6 h sleep", "7.6 h"), ("175 of 170 g protein", "175"), ("Mood 4, energy 4 of 5", "4"),
         ("3 working sets", "3"), ("It is 5.", "5"),
+        ("Mind led at 100%.", "100%"), ("In bed by 23:00.", "23:00"),
     ])
     func number(words: String, marked: String) throws {
         let range = try #require(SpindleAccent.number(in: words))

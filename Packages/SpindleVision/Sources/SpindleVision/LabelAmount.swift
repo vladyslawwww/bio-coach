@@ -54,6 +54,16 @@ struct LabelAmount: Equatable, Sendable {
         text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
     }
 
+    /// The text without amounts smaller than a gram, which are never the weight of a serving.
+    static func removingSmall(from text: String) -> String {
+        LabelText.ranges(pattern, in: text).reversed().reduce(into: text) { result, groups in
+            guard
+                let whole = groups[0], let unit = groups[2],
+                !["g", "г"].contains(text[unit]) else { return }
+            result.replaceSubrange(whole, with: ";")
+        }
+    }
+
     /// "4,000 IU" is four thousand and "0,125 mg" is an eighth. "1,400 mg" is either, depending on the
     /// country.
     private static func value(_ printed: String, unit: Unit) -> Double? {

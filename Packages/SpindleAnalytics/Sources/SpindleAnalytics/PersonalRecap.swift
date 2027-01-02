@@ -112,7 +112,8 @@ public struct PersonalRecap: Equatable, Identifiable, Sendable {
     public static func available(
         input: HistoricalAnalytics3DEngine.Input,
         thresholds: PillarGoalThresholds = .standard,
-        bodyGoal: BodyGoal? = nil
+        bodyGoal: BodyGoal? = nil,
+        hiddenPatterns: Set<String> = []
     ) -> [Self] {
         var result: [Self] = []
         for kind in [Kind.week, .month, .quarter, .year] {
@@ -121,7 +122,8 @@ public struct PersonalRecap: Equatable, Identifiable, Sendable {
                 containing: input.referenceDate,
                 input: input,
                 thresholds: thresholds,
-                bodyGoal: bodyGoal
+                bodyGoal: bodyGoal,
+                hiddenPatterns: hiddenPatterns
             ) {
                 result.append(current)
             } else if
@@ -135,7 +137,8 @@ public struct PersonalRecap: Equatable, Identifiable, Sendable {
                     containing: previousAnchor,
                     input: input,
                     thresholds: thresholds,
-                    bodyGoal: bodyGoal
+                    bodyGoal: bodyGoal,
+                    hiddenPatterns: hiddenPatterns
                 )
             {
                 result.append(previous)
@@ -154,7 +157,8 @@ public struct PersonalRecap: Equatable, Identifiable, Sendable {
         containing date: Date,
         input: HistoricalAnalytics3DEngine.Input,
         thresholds: PillarGoalThresholds = .standard,
-        bodyGoal: BodyGoal? = nil
+        bodyGoal: BodyGoal? = nil,
+        hiddenPatterns: Set<String> = []
     ) -> Self? {
         if kind == .milestone {
             return milestoneRecap(input: input, bodyGoal: bodyGoal)
@@ -171,7 +175,8 @@ public struct PersonalRecap: Equatable, Identifiable, Sendable {
             label: label,
             input: input,
             thresholds: thresholds,
-            bodyGoal: bodyGoal
+            bodyGoal: bodyGoal,
+            hiddenPatterns: hiddenPatterns
         )
         let pages = buildCalendarPages(context: context)
         guard !pages.isEmpty else { return nil }
@@ -205,6 +210,8 @@ extension PersonalRecap {
         let input: HistoricalAnalytics3DEngine.Input
         let thresholds: PillarGoalThresholds
         let bodyGoal: BodyGoal?
+        /// Links the user asked not to see again.
+        let hiddenPatterns: Set<String>
 
         func contains(_ date: Date) -> Bool {
             date >= bounds.start && date < bounds.nextStart && date <= input.referenceDate

@@ -15,6 +15,17 @@ struct ConditioningSessionKindTests {
         #expect(session.isCardio == expected)
     }
 
+    @Test("A run or a ride makes a training day, a walk does not", arguments: [
+        ("Running", true), ("Zone 2 ride", true), ("Hip Mobility", false), ("Dog walk", false),
+        ("Spacer", false), ("Ходьба", false), ("Прогулянка", false),
+    ])
+    func isTraining(activity: String, expected: Bool) throws {
+        let session = try ConditioningSession(
+            activity: activity, startedAt: Date(timeIntervalSince1970: 0), durationSeconds: 600
+        )
+        #expect(session.isTraining == expected)
+    }
+
     @Test("There is a pace only when some distance was covered")
     func pace() throws {
         func pace(_ meters: Double?) throws -> Double? {

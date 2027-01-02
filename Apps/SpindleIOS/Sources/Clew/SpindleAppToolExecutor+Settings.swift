@@ -40,6 +40,7 @@ extension SpindleAppToolExecutor {
             "waist_protocol_reading_id": .string(defaults
                 .string(forKey: WaistComparisonPreference.readingIDKey) ?? ""),
         ]
+        settings["hidden_patterns"] = .string(HiddenPatterns.ids.joined(separator: ","))
         settings["voice_engine"] = .string(voice.engine.rawValue)
         settings["voice_apple_language"] = .string(voice.appleLanguage)
         settings["voice_languages"] = .string(voice.spokenLanguages.joined(separator: ","))
@@ -108,6 +109,10 @@ extension SpindleAppToolExecutor {
 
     private func applyDefaultPreferences(_ values: [String: BYOKJSONValue]) {
         let defaults = UserDefaults.standard
+        if let hidden = values["hidden_patterns"]?.stringValue {
+            HiddenPatterns.ids = hidden.split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        }
         if let sensory = values["sensory_safe_mode"]?.boolValue {
             defaults.set(sensory, forKey: SensorySafePreference.storageKey)
         }

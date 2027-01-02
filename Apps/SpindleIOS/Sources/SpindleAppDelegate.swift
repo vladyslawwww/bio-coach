@@ -50,7 +50,11 @@ final class SpindleAppDelegate: NSObject, UIApplicationDelegate {
         WatchLink.shared.retry()
     }
 
-    static func open(_ link: SpindleLink) {
+    /// The pattern a tapped notification was about, until the window shows it.
+    static var openedPatternID: String?
+
+    static func open(_ link: SpindleLink, patternID: String? = nil) {
+        openedPatternID = patternID
         UserDefaults.standard.set(link.rawValue, forKey: linkKey)
     }
 

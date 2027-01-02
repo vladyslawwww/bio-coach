@@ -12,11 +12,10 @@ struct PatternSignalTests {
         func finding(_ id: String) -> CorrelationFinding {
             CorrelationFinding(
                 id: id,
-                triggerSummary: "Bedtime after 23:00",
-                outcomeSummary: "You trained less",
-                effectDelta: 0.4,
-                sampleSize: 12,
-                actionableNudge: "Wind down earlier."
+                title: "Sleep and energy",
+                detail: "Energy averaged 3.9 of 5 after nights over 7 h.",
+                daysCompared: 40,
+                difference: 0.8
             )
         }
         let signals = ProactiveClewEngine.signals(
@@ -28,7 +27,8 @@ struct PatternSignalTests {
             now: now
         )
         #expect(signals.map(\.id) == ["pattern-late"])
-        #expect(signals.first?.detail == "You trained less over 12 days.")
+        #expect(signals.first?.detail == "Energy averaged 3.9 of 5 after nights over 7 h. "
+            + "40 days compared. It is a link, not proof of a cause.")
         #expect(signals.allSatisfy { $0.priority < 80 })
         #expect(ProactiveClewEngine.signals(
             sessions: [], snapshots: [], plans: [], busyWindows: [], now: now

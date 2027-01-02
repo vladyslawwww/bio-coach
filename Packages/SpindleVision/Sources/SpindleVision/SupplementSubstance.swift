@@ -45,7 +45,7 @@ struct SupplementSubstance: Equatable, Sendable {
         // IU".
         let form = #"([dдkк])(?:-?([123])(?!\d)| ([123])(?! ?[\d.,\p{L}μ]))"#
         let plain = #"([acdekадекс])(?!\p{L})"#
-        let code = #"([bdkвдк])-?(12|1|2|3|5|6|7|9)(?![\p{L}\d])"#
+        let code = #"(?:([bв])-?(12|1|2|3|5|6|7|9)|([dд])-?([23])|([kк])-?([12]))(?![\p{L}\d])"#
         let pattern = "\(word)(?:\(numbered)|\(form)|\(plain))|(?<![\\p{L}\\d])\(code))"
         return LabelText.ranges(pattern, in: text).compactMap { groups in
             let captured = groups.dropFirst().compactMap { $0.map { String(text[$0]) } }
@@ -80,7 +80,7 @@ struct SupplementSubstance: Equatable, Sendable {
         ("Potassium", false, "potassium|potas|калі"),
         ("Iodine", false, "iodine|jod(?!\\p{L})|йод"),
         ("Selenium", false, "selenium|selen|селен"),
-        ("Copper", false, "copper|miedz|мідь"),
+        ("Copper", false, "copper|miedz(?!\\p{L})|miedzi|мідь"),
         ("Ashwagandha", false, "ashwagandh|ашваганд"),
         ("Rhodiola", false, "rhodiol|rozeniec|родіол"),
         ("Lion's mane", false, "lion.?s mane|soplowk|їжовик"),
@@ -91,9 +91,21 @@ struct SupplementSubstance: Equatable, Sendable {
         ("L-tyrosine", false, "l-tyrosin|tyrosin|tyrozyn|l-tyrozyn|тирозин"),
         ("L-carnitine", false, "l-carnitin|carnitin|karnityn|l-karnityn|карнітин"),
         ("Taurine", false, "taurin|tauryn|таурин"),
+        ("Biotin", false, "biotin|biotyn|біотин"),
+        ("Folic acid", false, "folic acid|folat|kwas foliow|folian|фолієв|фолат"),
+        ("Quercetin", false, "quercetin|kwercetyn|кверцетин"),
+        ("Chondroitin", false, "chondroitin|chondroityn|хондроїтин"),
+        ("MSM", false, "msm(?!\\p{L})|мсм(?!\\p{L})"),
+        ("Hyaluronic acid", false, "hyaluron|hialuron|гіалурон"),
+        ("Berberine", false, "berberin|berberyn|берберин"),
+        ("Resveratrol", false, "resveratrol|resweratrol|ресвератрол"),
+        ("Lutein", false, "lutein|лютеїн"),
+        ("Inositol", false, "inositol|inozytol|інозитол"),
+        ("Choline", false, "cholin(?!e?calcif)|холін"),
+        ("Chromium", false, "chromium|chrom(?!\\p{L})|хром(?!\\p{L})"),
         ("Glucosamine", false, "glucosamin|glukozamin|глюкозамін"),
         ("Coenzyme Q10", false, "(?:co-?enzyme |koenzym |коензим )?q10|coq10"),
-        ("NAC", false, "nac(?!\\p{L})|n-acetyl"),
+        ("NAC", false, "nac(?!\\p{L})|n-acetyl[oe]?[- ]*(?:l-)?c[iy]st|n-ацетил[- ]*(?:l-)?цист"),
         ("Probiotic", false, "probioti|probioty|пробіот"),
         ("Multivitamin", false, "multi-?vitamin|multi-?witamin|мультивітамін"),
     ].map { name, byWeight, pattern in

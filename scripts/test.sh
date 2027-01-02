@@ -23,6 +23,11 @@ if [[ "$active_dev_dir" == *CommandLineTools* ]]; then
     fi
 fi
 
+# The app ships optimised, so its speed is measured optimised too.
+if [[ "${SPINDLE_TEST_CONFIGURATION:-debug}" == "release" ]]; then
+    extra_args+=(-c release -Xswiftc -enable-testing)
+fi
+
 if [[ $# -gt 0 ]]; then
     swift test ${extra_args[@]+"${extra_args[@]}"} --filter "$1"
 else

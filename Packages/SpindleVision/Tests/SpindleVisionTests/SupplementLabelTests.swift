@@ -89,6 +89,11 @@ struct SupplementLabelTests {
         Example(["Creatine", "Serving size: 60 g"], "Creatine", "60 g"),
         // Rounded by less than a twentieth.
         Example(["Vitamin D3 2000 IU (52.5 µg)"], "Vitamin D3", "2000 IU"),
+        Example(["Фолієва кислота", "400 мкг в 1 таблетці"], "Folic acid", "400 µg"),
+        Example(["Rhodiola Rosea 500 mg"], "Rhodiola", "500 mg"),
+        Example(["Ashwagandha 600 mg, including 30 mg withanolides"], "Ashwagandha", nil),
+        Example(["Olej rybi 1000 mg, w tym Omega-3 300 mg"], "Omega-3", "300 mg"),
+        Example(["Curcumin 500 mg, of which curcuminoids 475 mg"], "Curcumin", nil),
         // Fillers of the tablet are not what it is taken for.
         Example(
             ["Biotin", "5000 mcg per tablet", "Ingredients: biotin, cellulose, magnesium stearate"],
@@ -181,9 +186,6 @@ struct SupplementLabelTests {
         ["Vitamin C", "Vitamin C 1000 mg (ascorbic acid, 2 tablets)", "500 mg per tablet"],
         ["Magnesium 1200 mg (as magnesium citrate, 200 mg elemental)"],
         ["Magnesium 1200 mg (total weight of magnesium citrate)"],
-        ["Ginkgo Biloba", "500 mg per capsule", "Contains Zinc"],
-        ["Turmeric", "500 mg per capsule", "Zinc"],
-        ["B-Complex", "100 mg per tablet", "Vitamin B6"],
         ["Vitamin E 400 IU 1000 mg"],
         ["Vitamin A 5000 IU 100 mg"],
         ["Ashwagandha", "Serving size: two (2) capsules", "300 mg per capsule"],
@@ -217,7 +219,6 @@ struct SupplementLabelTests {
         ["Vitamin B12", "500 mg per capsule"],
         // Another product, which only contains or resembles the named substance.
         ["Quercetin", "with Vitamin C", "500 mg"],
-        ["Moringa", "with Vitamin C", "500 mg"],
         ["Glucosamine & Chondroitin", "1500 mg"],
         ["Glucosamine & Boswellia", "1500 mg"],
         ["Magnesium Orotate", "500 mg"],
@@ -325,6 +326,31 @@ extension SupplementLabelTests {
     ])
     func fillerIsNoProduct(rows: [String]) {
         #expect(read(rows) == nil)
+    }
+
+    @Test("A small ingredient is not the product of an unknown title", arguments: [
+        ["Ginseng", "300 mg per capsule", "Vitamin C 80 mg"],
+        ["Milk Thistle", "Serving size 1 capsule", "Calcium 100 mg 8%", "Milk Thistle Extract 300 mg"],
+        ["Spirulina", "Serving size: 6 tablets", "Iron 2 mg 11%"],
+        ["Skrzyp polny", "Cynk 10 mg"],
+        ["Tran", "Witamina A 800 µg", "Witamina D 5 µg"],
+        ["Ginkgo Biloba", "500 mg per capsule", "Contains Zinc"],
+        ["Turmeric", "500 mg per capsule", "Zinc"],
+        ["B-Complex", "100 mg per tablet", "Vitamin B6"],
+        ["Moringa", "with Vitamin C", "500 mg"],
+        ["Женьшень", "1 капсула містить", "Вітамін C 80 мг"],
+    ])
+    func unknownTitle(rows: [String]) {
+        #expect(read(rows) == nil)
+    }
+
+    @Test("A product under a larger unknown brand is still read", arguments: [(2.1, "1000"), (2, nil)])
+    func unknownBrand(height: Double, amount: String?) {
+        let scan = LabelScan(rows: [
+            .init(text: "PROZIS", height: 3), .init(text: "Vitamin C 1000 mg", height: height),
+            .init(text: "60 tablets"),
+        ])
+        #expect(SupplementLabel(scan)?.amount == amount)
     }
 
     @Test("Text that names no supplement gives nothing") func textThatNamesNoSupplementGivesNothing() {

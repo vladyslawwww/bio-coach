@@ -58,6 +58,10 @@ public struct GymMachineKind: Equatable, Sendable {
     /// Delt" or "na barki" under "Wyciskanie".
     private static func continuesName(_ line: [String]) -> Bool {
         guard !line.isEmpty, !muscles.contains(line) else { return false }
+        // "Odwrotne" below "Rozpiętki" trains the opposite muscle.
+        if line.count <= 3, line.contains(where: reversals.contains) {
+            return true
+        }
         return line.allSatisfy(variants.contains) || line.count <= 2 && line
             .contains(where: movements.contains)
     }
@@ -122,6 +126,11 @@ public struct GymMachineKind: Equatable, Sendable {
     private static let muscles: Set<[String]> = Set([
         "Pectoral", "Pectorals", "Abdominal", "Abdominals", "Lower Back", "Calf", "Calves", "Brzuch", "Прес",
     ].map(ExerciseNames.words))
+
+    private static let reversals = Set([
+        "reverse rear odwrotny odwrotna odwrotne odwrotnie tyl tylny tylna tylne",
+        "зворотнии зворотна зворотне задніи задня задне",
+    ].flatMap { $0.split(separator: " ").map(String.init) })
 
     /// Words that turn a machine into a variant of it.
     private static let variants = Set([

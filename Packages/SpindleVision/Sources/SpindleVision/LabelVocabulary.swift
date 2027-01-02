@@ -73,6 +73,7 @@ enum LabelVocabulary {
         "postaci|formie|form|в|у|на|та|і|з|із|зі|як|одн(?:а|іи|ому)|кожн(?:а|іи)|містить|кількість|день|добу",
         "вигляді|формі|active|elemental|aktywn(?:y|a|ego)",
         #"su(?:p)?plement\p{L}*|diet\p{L}*|дієт\p{L}*|добавк\p{L}*|food"#,
+        #"кислот\p{L}*|rosea"#,
         #"extract|ekstrakt\p{L}*|екстракт\p{L}*"#,
         #"monohydrat\p{L}*|моногідрат\p{L}*|hcl|root|korze\p{L}*|корен\p{L}*|powder|prosz\p{L}*|порош\p{L}*"#,
         "high|extra|super|ultra|mega|forte|strong|strength|premium|pure|micronized|natural|vegan|complex",

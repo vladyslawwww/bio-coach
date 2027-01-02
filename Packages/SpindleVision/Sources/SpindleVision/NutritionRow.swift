@@ -105,13 +105,12 @@ struct NutritionRow {
         let isStated = own.contains(where: \.isNumber)
         let statement = isStated ? own : own + " " + (next.first ?? "")
         guard
-            field == .energyKcal, let other = next.dropFirst(isStated ? 0 : 1).first,
-            other.contains(where: \.isNumber)
-        else { return statement }
+            field == .energyKcal,
+            let other = next.dropFirst(isStated ? 0 : 1).first else { return statement }
         // Kilojoules and kilocalories on two lines are one pair, which has to agree.
         let units = ["kj|кдж", "kcal|ккал"]
         let missing = units.filter { !LabelText.contains($0, in: statement) }
         return missing.count == 1 && LabelText.contains(missing[0], in: other)
-            ? statement + " " + other : statement
+            ? statement + "\n" + other : statement
     }
 }

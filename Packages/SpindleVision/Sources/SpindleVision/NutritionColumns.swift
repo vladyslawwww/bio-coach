@@ -48,7 +48,9 @@ struct NutritionColumns {
         // "35 8 kcal" lost a digit or its comma.
         guard !LabelText.contains(#"\d \d{1,2}(?:[.,]\d+)? ?(?:kj|kcal|кдж|ккал)"#, in: text)
         else { return [] }
-        let (kilocalories, kilojoules) = statedEnergies(in: text)
+        // Each line can put its unit before or after the number.
+        let stated = text.split(separator: "\n").map { statedEnergies(in: String($0)) }
+        let (kilocalories, kilojoules) = (stated.flatMap(\.0), stated.flatMap(\.1))
         // One that is printed but cannot be read cannot confirm the other.
         if !LabelText.contains("kcal|ккал", in: text) {
             return kilojoules.map { $0.map { ($0 / 4.184).rounded() } }

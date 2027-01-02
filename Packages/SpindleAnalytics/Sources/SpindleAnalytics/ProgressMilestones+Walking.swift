@@ -116,7 +116,13 @@ extension ProgressMilestones {
     }
 
     private static func onFootDailyKilometers(input: HistoricalAnalytics3DEngine.Input) -> [Date: Double] {
+        struct SessionKey: Hashable {
+            let activity: String
+            let minute: Int
+            let meters: Int
+        }
         var seenIDs: Set<UUID> = []
+        var seenEntries: Set<SessionKey> = []
         var dailyKm: [Date: Double] = [:]
         for session in input.cardio where session.startedAt <= input.referenceDate {
             guard
@@ -125,6 +131,12 @@ extension ProgressMilestones {
                 let meters = session.distanceMeters,
                 meters > 0
             else { continue }
+            let key = SessionKey(
+                activity: session.activity.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                minute: Int((session.startedAt.timeIntervalSince1970 / 60).rounded()),
+                meters: Int(meters.rounded())
+            )
+            guard seenEntries.insert(key).inserted else { continue }
             let day = input.calendar.startOfDay(for: session.startedAt)
             dailyKm[day, default: 0] += meters / 1000
         }

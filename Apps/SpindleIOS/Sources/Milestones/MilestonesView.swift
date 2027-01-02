@@ -51,6 +51,15 @@ struct MilestonesView: View {
                     .accessibilityIdentifier(AccessibilityID.milestonesHeadline)
                 heroSubtitle(for: next)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if !milestones.earned.isEmpty {
+                Text("Everything you aimed for is reached.")
+                    .font(SpindleType.display(.largeTitle))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier(AccessibilityID.milestonesHeadline)
+                Text("Set a new goal or log your next session to start the next milestone.")
+                    .foregroundStyle(SpindlePalette.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("No milestones yet.")
                     .font(SpindleType.display(.largeTitle))

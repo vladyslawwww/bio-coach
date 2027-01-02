@@ -18,7 +18,7 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Suggestion** | `Suggestion`, `SuggestionMemory` | One change to a setting, with the numbers behind it. It is tried, refused or undone by the person, never applied on its own. |
 | **Scene** | `SpindleScene` | The picture of a next action, drawn with five threads and one light on the sky of that minute (`SpindleSky`). |
 | **Part** | `PillarPart` | One thing that fills a pillar, such as protein or hours of sleep. Parts of a pillar count the same, and only tracked parts count. |
-| **Streak** | `ProgressMilestones.Streak` | Counts completed periods. One missed period preserves the run without credit. Two consecutive misses end it. Training uses the current weekly target (default one day), body check-ins count weekly, and other tracks count daily. |
+| **Milestone** | `ProgressMilestones` | Cumulative progress for workouts, body goals, lifts, steps, and recorded on-foot distance, with pace-based date ranges and permanent earned milestones replacing streaks. |
 | **Correlation Finding** | `CorrelationFinding` | Deterministic lagged behavioral relationship (e.g., bedtime > 23:00 -> next-day gym skip rate delta) with explicit `sampleSize` and `actionableNudge`. |
 | **Clew** | `SpindleClew`, `ClewHarnessStore` | The AI chat in Spindle, which can read and change everything in the app. An old word for a ball of thread, and the origin of "clue". It is said the same way. |
 | **BYOK** | `BYOKPlatform` | Bring Your Own API Key. Provider keys are stored in Keychain. |

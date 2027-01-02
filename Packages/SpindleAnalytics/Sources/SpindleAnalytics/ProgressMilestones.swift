@@ -107,7 +107,7 @@ public struct ProgressMilestones: Equatable, Sendable {
     public let earned: [Earned]
     public let trainingDaysThisWeek: Int
 
-    /// The milestone expected soonest, or the furthest along when no date range can be estimated yet.
+    /// The milestone with the soonest estimated date, or the furthest along when none has an estimate.
     public var next: Item? {
         items.first
     }

@@ -94,6 +94,7 @@ extension SpindleAppToolExecutor {
             "pillar": .string(item.pillar.rawValue),
             "title": .string(item.title),
             "unit": .string(item.unit.symbol),
+            "start": .number(item.start),
             "current": .number(item.current),
             "target": .number(item.target),
             "remaining": .number(item.remaining),

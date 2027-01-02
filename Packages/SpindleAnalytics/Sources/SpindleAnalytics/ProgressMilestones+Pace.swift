@@ -20,9 +20,9 @@ extension ProgressMilestones {
     ) -> ClosedRange<Date>? {
         guard remaining > 0, dailyRate.isFinite, dailyRate > 0 else { return nil }
         let expectedDays = remaining / dailyRate
-        guard expectedDays.isFinite, expectedDays <= maxForecastDays else { return nil }
-        let lowDays = max(0, Int((expectedDays * 0.85).rounded(.down)))
         let highBound = max(1.15, min(1.4, highMultiplier))
+        guard expectedDays.isFinite, expectedDays * highBound <= maxForecastDays else { return nil }
+        let lowDays = max(0, Int((expectedDays * 0.85).rounded(.down)))
         let highDays = max(lowDays + 1, Int((expectedDays * highBound).rounded(.up)))
         let calendar = input.calendar
         let today = calendar.startOfDay(for: input.referenceDate)
@@ -126,7 +126,7 @@ extension ProgressMilestones {
         today: Date,
         calendar: Calendar
     ) -> Double {
-        let weeks = max(1, activeDays / 7)
+        let weeks = max(1, (activeDays + 6) / 7)
         guard weeks >= 2 else { return 0 }
         var buckets = Array(repeating: 0.0, count: weeks)
         for (day, value) in recent {

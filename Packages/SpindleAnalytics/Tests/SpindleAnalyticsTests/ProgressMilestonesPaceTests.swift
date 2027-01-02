@@ -49,7 +49,8 @@ struct ProgressMilestonesPaceTests {
         let steady = Array(offsets.suffix(20)).map {
             WorkoutSession(startedAt: Self.day($0), durationMinutes: 40, sets: [work])
         }
-        let slower = ([-90, -88, -86, -84, -82, -80] + Array(offsets.prefix(14))).map {
+        let slower = ([-90, -88, -86, -84, -82, -80, -78, -76, -74, -72]
+            + [-55, -48, -41, -34, -27, -20, -14, -9, -4, 0]).map {
             WorkoutSession(startedAt: Self.day($0), durationMinutes: 40, sets: [work])
         }
         let steadyReport = ProgressMilestones(input: HistoricalAnalytics3DEngine.Input.fixture(
@@ -149,5 +150,44 @@ struct ProgressMilestonesPaceTests {
         #expect(lift.remaining == 15)
         #expect(lift.earned.last == 320)
         #expect(lift.expectedDates == nil)
+    }
+
+    @Test("MF-1: old lift PR with lower recent sessions uses one baseline and keeps estimate open")
+    func oldLiftPRWithLowerRecentLiftsLeavesEstimateOpen() throws {
+        let workouts = try [(-120, 100.0), (-28, 80.0), (-21, 82.0), (-14, 85.0), (-7, 88.0)]
+            .map { offset, kg in
+                try WorkoutSession(
+                    startedAt: Self.day(offset), durationMinutes: 40, sets: [Self.set("Bench Press", kg: kg)]
+                )
+            }
+        let report = ProgressMilestones(input: .fixture(
+            workouts: workouts, now: Self.now, calendar: Self.calendar
+        ))
+        let lift = try #require(report.items.first { $0.kind == .lift })
+        #expect(lift.start == 0)
+        #expect(lift.current == 100)
+        #expect(lift.target == 120)
+        #expect(lift.remaining == 20)
+        #expect(abs(lift.progress - 100.0 / 120.0) < 0.0001)
+        #expect(lift.expectedDates == nil)
+    }
+
+    @Test("MF-2: earned body goal stays earned after a later weight rebound")
+    func earnedBodyGoalSurvivesRebound() throws {
+        let goal = try BodyGoal(
+            measure: .weight, start: 85.0, startedOn: Self.day(-30), target: 78.0, pacePerWeek: 0.5
+        )
+        let checkIns = try [(-6, 78.5), (-3, 77.5), (-1, 77.5), (0, 80.0)]
+            .map { try Self.weighIn($1, offset: $0) }
+        let report = ProgressMilestones(
+            input: .fixture(
+                measurements: MeasurementCheckInSnapshot(checkIns: checkIns),
+                now: Self.now,
+                calendar: Self.calendar
+            ),
+            bodyGoal: goal
+        )
+        #expect(report.items.contains { $0.kind == .bodyGoal } == false)
+        #expect(report.earned.contains { $0.kind == .bodyGoal && $0.title == "78 kg" })
     }
 }

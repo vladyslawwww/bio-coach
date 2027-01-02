@@ -68,10 +68,10 @@ extension ProgressMilestones {
     static func bodyTrack(goal: BodyGoal, input: HistoricalAnalytics3DEngine.Input) -> TrackBuild? {
         guard goal.pacePerWeek > 0 else { return nil }
         let dailyValues = bodyDailyAverages(measure: goal.measure.kind, input: input)
-        guard let current = currentBodyAverage(dailyValues) else { return nil }
+        guard let current = currentBodyAverage(dailyValues, calendar: input.calendar) else { return nil }
         let unit: Unit = goal.measure == .weight ? .kilograms : .centimeters
         let title = "\(formatNumber(goal.target)) \(unit.symbol)"
-        if goal.hasArrived(at: current) {
+        if hasEarnedBodyGoal(goal: goal, dailyValues: dailyValues, calendar: input.calendar) {
             return TrackBuild(
                 item: nil,
                 earned: [Earned(
@@ -142,10 +142,39 @@ extension ProgressMilestones {
         }.sorted { $0.day < $1.day }
     }
 
-    private static func currentBodyAverage(_ dailyValues: [(day: Date, value: Double)]) -> Double? {
+    private static func currentBodyAverage(
+        _ dailyValues: [(day: Date, value: Double)],
+        calendar: Calendar
+    ) -> Double? {
         guard let latestDay = dailyValues.last?.day else { return nil }
-        let week = dailyValues.filter { latestDay.timeIntervalSince($0.day) < 7 * 86400 }
+        return sevenDayAverage(endingAt: latestDay, in: dailyValues, calendar: calendar)
+    }
+
+    private static func sevenDayAverage(
+        endingAt anchor: Date,
+        in dailyValues: [(day: Date, value: Double)],
+        calendar: Calendar
+    ) -> Double? {
+        let weekStart = calendar.date(byAdding: .day, value: -6, to: anchor) ?? anchor
+        let week = dailyValues.filter { $0.day >= weekStart && $0.day <= anchor }
         return BodyWeightReview.average(week.map(\.value)).map { ($0 * 10).rounded() / 10 }
+    }
+
+    private static func hasEarnedBodyGoal(
+        goal: BodyGoal,
+        dailyValues: [(day: Date, value: Double)],
+        calendar: Calendar
+    ) -> Bool {
+        let startDay = calendar.startOfDay(for: goal.startedOn)
+        return dailyValues.contains { entry in
+            guard entry.day >= startDay, let average = sevenDayAverage(
+                endingAt: entry.day,
+                in: dailyValues,
+                calendar: calendar
+            )
+            else { return false }
+            return goal.hasArrived(at: average)
+        }
     }
 
     // MARK: - Lifts
@@ -196,12 +225,11 @@ extension ProgressMilestones {
     ) -> TrackBuild? {
         guard let best = dailyBest.values.max() else { return nil }
         let earnedValues = liftThresholds(upTo: best)
-        let previous = earnedValues.last ?? 0
         let target = nextLiftThreshold(after: best)
         let remaining = target - best
         let sortedDays = dailyBest.map { (day: $0.key, value: $0.value) }.sorted { $0.day < $1.day }
         let dates = liftDateRange(
-            sortedDays: sortedDays, best: best, target: target, remaining: remaining, input: input
+            sortedDays: sortedDays, best: best, remaining: remaining, input: input
         )
         let earnedItems = earnedValues.reversed().map { value in
             Earned(
@@ -221,10 +249,10 @@ extension ProgressMilestones {
                 title: "\(formatNumber(target)) kg \(name)",
                 unit: .kilograms,
                 current: best,
-                start: previous,
+                start: 0,
                 target: target,
                 remaining: remaining,
-                progress: target > previous ? (best - previous) / (target - previous) : 0,
+                progress: target > 0 ? best / target : 0,
                 expectedDates: dates,
                 earned: earnedValues,
                 remainingText: "\(formatNumber(remaining)) kg to go",
@@ -237,16 +265,16 @@ extension ProgressMilestones {
     private static func liftDateRange(
         sortedDays: [(day: Date, value: Double)],
         best: Double,
-        target: Double,
         remaining: Double,
         input: HistoricalAnalytics3DEngine.Input
     ) -> ClosedRange<Date>? {
         let today = input.calendar.startOfDay(for: input.referenceDate)
         let windowStart = input.calendar.date(byAdding: .day, value: -83, to: today) ?? today
-        let recentMax = sortedDays.filter { $0.day >= windowStart }.map(\.value).max() ?? best
+        let recentMax = sortedDays.filter { $0.day >= windowStart }.map(\.value).max() ?? 0
+        guard recentMax >= best else { return nil }
         return trendDateRange(
             dailyValues: sortedDays,
-            distanceToTarget: max(remaining, target - recentMax),
+            distanceToTarget: remaining,
             increasing: true,
             window: PaceWindow(windowDays: 84, minDays: 2, minSpanDays: 7, maxRecencyDays: 56),
             input: input

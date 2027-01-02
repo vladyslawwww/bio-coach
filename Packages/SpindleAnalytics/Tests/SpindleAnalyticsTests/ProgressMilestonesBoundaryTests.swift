@@ -63,10 +63,10 @@ struct ProgressMilestonesBoundaryTests {
         let today = Self.calendar.startOfDay(for: Self.now)
         #expect(Self.calendar.dateComponents([.day], from: today, to: twoDates.lowerBound).day == 10)
 
-        let uneven = [-13, -3, -1, 0].map {
+        let uneven = [-13, -5, -4, -3, -1, 0].map {
             WorkoutSession(startedAt: Self.day($0), durationMinutes: 30, sets: [work])
         }
-        let even = [-13, -10, -3, 0].map {
+        let even = [-13, -11, -9, -5, -3, 0].map {
             WorkoutSession(startedAt: Self.day($0), durationMinutes: 30, sets: [work])
         }
         let unevenDates = try #require(ProgressMilestones(input: .fixture(
@@ -146,9 +146,10 @@ struct ProgressMilestonesBoundaryTests {
             now: Self.now,
             calendar: Self.calendar
         ))
-        #expect(report.items.map(\.kind) == [.steps, .workouts, .lift])
+        // lift (60/70 = 0.86) > steps (0.40) > workouts (0.20)
+        #expect(report.items.map(\.kind) == [.lift, .steps, .workouts])
 
-        // Two lifts with identical 0% progress: tie-break alphabetically by id
+        // Two lifts with identical 60/70 progress: tie-break alphabetically by id
         let twoLifts = try WorkoutSession(
             startedAt: today,
             durationMinutes: 30,
@@ -159,5 +160,49 @@ struct ProgressMilestonesBoundaryTests {
         ))
         let liftIDs = tied.items.filter { $0.kind == .lift }.map(\.id)
         #expect(liftIDs == ["lift-bench", "lift-squat"])
+    }
+
+    @Test("Identical same-minute walks with different IDs count once and multi-year upper bounds stay open")
+    func contentDedupAndUpperBoundCap() throws {
+        let walks = try [
+            ConditioningSession(
+                activity: "Morning walk",
+                startedAt: Self.day(-14),
+                durationSeconds: 3000,
+                distanceMeters: 5000
+            ),
+            ConditioningSession(
+                activity: "morning walk",
+                startedAt: Self.day(-14),
+                durationSeconds: 3000,
+                distanceMeters: 5000
+            ),
+            ConditioningSession(
+                activity: "Evening walk",
+                startedAt: Self.day(0),
+                durationSeconds: 600,
+                distanceMeters: 100
+            ),
+        ]
+        let report = ProgressMilestones(input: .fixture(
+            cardio: walks, now: Self.now, calendar: Self.calendar
+        ))
+        let dist = try #require(report.items.first { $0.kind == .distanceOnFoot })
+        #expect(dist.current == 5.1)
+
+        // Tiny progress whose central estimate is ~1550d (<= 1825) but upper bound * 1.25 > 1825 -> stays nil
+        let goal = try BodyGoal(
+            measure: .weight, start: 100.0, startedOn: Self.day(-56), target: 80.0, pacePerWeek: 0.5
+        )
+        let slowWeights = try [Self.weighIn(100.0, offset: -50), Self.weighIn(99.35, offset: 0)]
+        let slowBody = ProgressMilestones(
+            input: .fixture(
+                measurements: MeasurementCheckInSnapshot(checkIns: slowWeights),
+                now: Self.now,
+                calendar: Self.calendar
+            ),
+            bodyGoal: goal
+        )
+        #expect(slowBody.items.first { $0.kind == .bodyGoal }?.expectedDates == nil)
     }
 }

@@ -57,6 +57,7 @@ struct GymMachineKindTests {
         // One letter from both opposites.
         ["HIP ADUCTION"], ["HIP AODUCTION"],
         // "Seated press" is a chest or a shoulder press.
+        ["Rozpiętki", "Odwrotny", "butterfly"],
         ["Wyciskanie siedząc", "na barki"], ["Wyciskanie siedząc"],
     ])
     func unknown(lines: [String]) {
@@ -65,7 +66,10 @@ struct GymMachineKindTests {
 
     @Test("A variant below the name is not taken for the plain machine", arguments: [
         ["LEG PRESS", "SEATED"], ["LEG PRESS", "HORIZONTAL"], ["CHEST PRESS", "DECLINE"],
-        ["ЖИМ НОГАМИ", "ГОРИЗОНТАЛЬНИЙ"], ["Rear Delt", "Row"], ["LEG PRESS", "PL-204", "SEATED"],
+        ["ЖИМ НОГАМИ", "ГОРИЗОНТАЛЬНИЙ"], ["Rear Delt", "Row"],
+        ["Rozpiętki", "odwrotne"], ["Гіперекстензія", "зворотна"],
+        ["Rozpiętki", "na tył barków"], ["Метелик", "задня дельта"],
+        ["LEG PRESS", "PL-204", "SEATED"],
         ["LEG", "PRESS", "SEATED"], ["CHEST", "PRESS", "DECLINE"], ["Rear", "Delt", "Row"],
         ["Wypychanie nogami", "poziome"], ["Жим від грудей", "під кутом"], ["Жим ногами", "горизонтальна"],
     ])

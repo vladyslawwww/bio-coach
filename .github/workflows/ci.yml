@@ -176,28 +176,18 @@ jobs:
       - name: Install XcodeGen
         run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
 
-      - name: Verify XcodeGen project generation & iOS Simulator build
+      - name: Generate the project, build it and answer real notifications on a simulator
         run: |
           xcodebuild -version
-          ./scripts/gen-xcode.sh
-          xcodebuild \
-            -quiet \
-            -project Spindle.xcodeproj \
-            -scheme SpindleIOS \
-            -destination 'generic/platform=iOS Simulator' \
-            -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
-      - name: Answer real notifications on a simulator
-        run: ./scripts/test-interface.sh
+          ./scripts/test-interface.sh
 
       - name: Upload what the interface tests saw
-        if: failure()
+        # A run that passes after a failed attempt leaves something to look at too.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: interface-tests
-          path: .build/reports/interface-tests.xcresult
+          path: .build/reports/interface-tests
           if-no-files-found: ignore
 
   gate:

@@ -42,7 +42,8 @@ xcode build-for-testing
 xcode -only-testing:SpindleIOSInterfaceTests/NotificationAnswerTests/testPermissionCanBeGiven test-without-building ||
     echo "The permission was not given yet. The tests ask for it again." >&2
 for attempt in 1 2; do
-    xcrun simctl shutdown "$udid"
+    # It fails when the simulator stopped by itself, and the next line starts it in any case.
+    xcrun simctl shutdown "$udid" || true
     xcrun simctl bootstatus "$udid" -b >/dev/null
     rm -rf "$result_bundle"
     if xcode -resultBundlePath "$result_bundle" test-without-building; then

@@ -7,7 +7,7 @@ extension SpindleAppToolExecutor {
         await foodFinder.loadReference()
         let foods: [Food]
         if let barcode = call.arguments["barcode"]?.stringValue {
-            guard (8 ... 14).contains(barcode.count), barcode.allSatisfy(\.isNumber) else {
+            guard (8 ... 14).contains(barcode.count), barcode.allSatisfy({ $0.isASCII && $0.isNumber }) else {
                 throw ClewFood.Problem(message: "A barcode has 8 to 14 digits.")
             }
             foods = try await [food(scanned: barcode)]

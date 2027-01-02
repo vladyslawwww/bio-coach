@@ -67,7 +67,11 @@ struct ClewFoodFacts {
     }
 
     private func nutrients() throws -> [Nutrient: Double] {
-        try (fields["nutrients"]?.arrayValue ?? []).reduce(into: [:]) { known, item in
+        guard let json = fields["nutrients"], json != .null else { return [:] }
+        guard let list = json.arrayValue else {
+            throw problem("needs nutrients as a list of {name, amount} items.")
+        }
+        return try list.reduce(into: [:]) { known, item in
             let name = item.objectValue?["name"]?.stringValue ?? ""
             guard let nutrient = Nutrient(rawValue: name) else {
                 throw problem("has an unknown nutrient, \(name).")

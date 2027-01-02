@@ -94,6 +94,7 @@ struct ClewFoodTests {
         Mistake("alcohol_g", .number(-1), "alcohol_g"), Mistake("unit", .number(1), "unit"),
         Mistake("name", .string(String(repeating: "a", count: 121)), "120"),
         Mistake("amount", .number(5001), "amount"),
+        Mistake("nutrients", .object(["iron": .number(5)]), "nutrients"),
         Mistake("nutrients", nutrient("joy", 1), "joy"),
     ])
     func refuses(mistake: Mistake) throws {
@@ -158,6 +159,29 @@ struct ClewFoodTests {
             "nutrients": .null, "alcohol_g": .number(10.4),
         ])
         #expect(try log(wine).first?.food.facts.energyKcal == 85, "Alcohol has energy of its own")
+        let maxGrams = pizza([
+            "energy_kcal": .number(200), "protein_g": .number(50), "carbs_g": .number(0),
+            "fat_g": .number(0), "nutrients": .null, "amount": .number(5000),
+        ])
+        #expect(try log(maxGrams).first?.entry.facts.energyKcal == 10000)
+        let maxServings = pizza([
+            "unit": .string("serving"), "amount": .number(20), "energy_kcal": .number(500),
+            "protein_g": .number(25), "carbs_g": .number(100), "fat_g": .number(0), "nutrients": .null,
+        ])
+        #expect(try log(maxServings).first?.entry.facts.energyKcal == 10000)
+        let maxServingPack = pizza([
+            "source": .string("pack"), "margin_percent": .null, "unit": .string("serving"),
+            "amount": .number(1), "energy_kcal": .number(5000), "protein_g": .number(0),
+            "carbs_g": .number(2000), "fat_g": .number(0), "nutrients": .null,
+        ])
+        #expect(try log(maxServingPack).first?.food.facts.energyKcal == 5000)
+        let ironLimit = try #require(Nutrient.iron.dailyReference) * 500
+        #expect(try log(pizza(["nutrients": Self.nutrient("iron", ironLimit)])).count == 1)
+        let exactTolerance = pizza([
+            "energy_kcal": .number(25), "protein_g": .number(0), "carbs_g": .number(0),
+            "fat_g": .number(0), "nutrients": .null,
+        ])
+        #expect(try log(exactTolerance).first?.food.facts.energyKcal == 25)
     }
 
     @Test("A serving and an entry have limits that catch a wrong unit") func slips() throws {
@@ -185,7 +209,11 @@ struct ClewFoodTests {
         #expect(halved.id == entry.id)
         #expect(halved.loggedAt == noon)
         #expect(halved.facts.energyKcal == 390)
-        for amount in [BYOKJSONValue.number(0), .number(-5), .string("half"), .number(50000)] {
+        let zeroProblem = try #require(throws: ClewFood.Problem.self) {
+            try ClewFood.correct(entry, amount: .number(0), loggedAt: nil)
+        }
+        #expect(zeroProblem.message.contains("above 0"))
+        for amount in [BYOKJSONValue.number(-5), .string("half"), .number(50000)] {
             #expect(throws: ClewFood.Problem.self) {
                 try ClewFood.correct(entry, amount: amount, loggedAt: nil)
             }
@@ -195,7 +223,9 @@ struct ClewFoodTests {
         #expect(try !ClewFood.isDeletion(nil))
         #expect(throws: ClewFood.Problem.self) { try ClewFood.isDeletion(.string("yes")) }
     }
+}
 
+extension ClewFoodTests {
     @Test("A meal has 1 to 30 items") func count() throws {
         func meal(_ count: Int) throws -> Int {
             let rows = Array(repeating: BYOKJSONValue.object(Self.pizza), count: count)

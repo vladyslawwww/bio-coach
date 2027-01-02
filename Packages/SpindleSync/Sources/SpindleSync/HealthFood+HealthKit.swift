@@ -130,7 +130,9 @@
                     metadata: [Self.foodKey: record.syncID]
                 )
             })
-            guard !samples.isEmpty else { return settled }
+            guard !samples.isEmpty else {
+                return settled.intersection(writable.map(\.nutrientName))
+            }
             try await store.save(HKCorrelation(
                 type: HKCorrelationType(.food),
                 start: record.start,

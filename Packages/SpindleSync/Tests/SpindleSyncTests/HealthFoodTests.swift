@@ -1,3 +1,4 @@
+import Foundation
 import SpindleDomain
 import Testing
 
@@ -39,6 +40,32 @@ import Testing
         @Test("No type is used twice") func distinctTypes() {
             #expect(Set(HealthFood.quantities.map(\.type)).count == HealthFood.quantities.count)
             #expect(HealthFood.quantities.count == 33)
+        }
+
+        @Test("Lists only the nutrients a food record actually states") func recordNutrients() throws {
+            let source = AppleHealthKitDataSource(healthStore: nil)
+            let start = Date(timeIntervalSince1970: 1_800_000_000)
+            let water = HealthWriteRecord(id: UUID(), kind: .water, start: start, value: 250)
+            #expect(source.nutrients(in: water).isEmpty)
+
+            let facts = try FoodFacts(
+                energyKcal: 250,
+                proteinGrams: 10,
+                carbsGrams: 30,
+                fatGrams: 9,
+                nutrients: [.salt: 2.5, .iron: 14, .caffeine: 80]
+            )
+            let food = try Food(name: "Oats", facts: facts, origin: .manual)
+            let entry = try FoodEntry(food: food, amount: 100, loggedAt: start)
+            let record = try #require(HealthWriteRecord(entry))
+            #expect(source.nutrients(in: record) == [
+                "DietaryEnergyConsumed",
+                "DietaryProtein",
+                "DietaryCarbohydrates",
+                "DietaryFatTotal",
+                "DietarySodium",
+                "DietaryIron",
+            ])
         }
     }
 #endif

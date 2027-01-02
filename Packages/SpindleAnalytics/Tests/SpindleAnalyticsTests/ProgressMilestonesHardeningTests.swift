@@ -245,7 +245,7 @@ struct ProgressMilestonesHardeningTests {
         ))
         let liftTitles = Set(pullReport.items.filter { $0.kind == .lift }.map(\.title))
         #expect(liftTitles == ["160 kg Deadlift", "80 kg Romanian Deadlift"])
-        #expect(pullReport.earned.contains { $0.id == "lift-my press-40" })
+        #expect(pullReport.earned.contains { $0.id == "lift-name:my press-40" })
         #expect(pullReport.earned.contains { $0.id == "lift-unrelated_custom-50" })
     }
 

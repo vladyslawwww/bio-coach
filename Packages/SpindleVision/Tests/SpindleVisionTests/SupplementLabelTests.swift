@@ -166,8 +166,26 @@ struct SupplementLabelTests {
         // One of several.
         ["Vitamin D3", "Serving size: 20 drops", "400 IU per drop"],
         ["Serving size: 2 tablets", "Per tablet", "Vitamin C 400 mg"],
+        ["Serving size: 2 tablets", "1 tablet", "Vitamin C 400 mg"],
+        ["Witamina C", "Porcja dzienna: 2 kapsułki", "1 kapsułka | % RWS", "Witamina C 400 mg 500%"],
+        ["Вітамін C", "Розмір порції: 2 таблетки", "1 таблетка | % ДНС", "Вітамін C 400 мг 500%"],
+        ["Vitamin D3", "Serving size: 20 drops", "1 drop", "Vitamin D3 400 IU"],
         ["Vitamin D3 400 IU", "per drop", "Serving size 20 drops"],
         ["Porcja: 2 kapsułki", "W 1 kapsułce", "Cynk 10 mg"],
+        ["Cynk", "Porcja: 2 kapsułki", "1 kaps.", "Cynk 10 mg"],
+        ["Цинк", "Порція: 2 капсули", "1 капс.", "Цинк 10 мг"],
+        ["Vitamin C", "Serving size: 1.5 tablets", "Vitamin C 500 mg per tablet"],
+        ["Witamina C", "Porcja: 1,5 tabletki", "Witamina C 500 mg w 1 tabletce"],
+        ["Вітамін C", "Порція: 1,5 таблетки", "Вітамін C 500 мг в 1 таблетці"],
+        ["Creatine", "Serving size: 1.5 scoops", "5 g per scoop"],
+        ["Vitamin C", "Vitamin C 1000 mg (ascorbic acid, 2 tablets)", "500 mg per tablet"],
+        ["Magnesium 1200 mg (as magnesium citrate, 200 mg elemental)"],
+        ["Magnesium 1200 mg (total weight of magnesium citrate)"],
+        ["Ginkgo Biloba", "500 mg per capsule", "Contains Zinc"],
+        ["Turmeric", "500 mg per capsule", "Zinc"],
+        ["B-Complex", "100 mg per tablet", "Vitamin B6"],
+        ["Vitamin E 400 IU 1000 mg"],
+        ["Vitamin A 5000 IU 100 mg"],
         ["Ashwagandha", "Serving size: two (2) capsules", "300 mg per capsule"],
         ["Ashwagandha", "Przyjmować 2 tabletki na dobę", "300 mg w 1 tabletce"],
         ["Ашваганда", "Вживати по 2 таблетки", "300 мг в 1 таблетці"],
@@ -262,6 +280,36 @@ extension SupplementLabelTests {
         ])))
         #expect(label.name == "Vitamin B12")
         #expect(label.amount == nil)
+    }
+
+    @Test("Distant right-hand panel numbers stay separate and Polish miedzy is not Copper")
+    func panelGapAndFalseSubstanceNames() throws {
+        let piece: (String, Double, Double, Double) -> RecognizedPiece = { text, x, y, width in
+            RecognizedPiece(
+                text: text,
+                confidence: 1,
+                start: CGPoint(x: x, y: y),
+                end: CGPoint(x: x + width, y: y),
+                height: 20
+            )
+        }
+        let split = try #require(SupplementLabel(LabelScan(pieces: [
+            piece("Vitamin B12", 0, 100, 120),
+            piece("PABA", 680, 75, 80),
+            piece("500 µg", 680, 100, 60),
+        ])))
+        #expect(split.name == "Vitamin B12")
+        #expect(split.amount == nil)
+
+        let polish = try #require(read(["Witamina C", "500 mg w 1 kapsułce", "Stosować między posiłkami"]))
+        #expect(polish.name == "Vitamin C")
+        #expect(polish.amount == "500")
+        #expect(read(["LOT D12", "500 mg per capsule"]) == nil)
+        #expect(read(["Batch K9", "100 mg per tablet"]) == nil)
+
+        let elemental = try #require(read(["Magnez 1200 mg (cytrynian magnezu, w tym 200 mg magnezu)"]))
+        #expect(elemental.name == "Magnesium")
+        #expect(elemental.amount == "200")
     }
 
     @Test("A table of many substances has no single name") func aTableOfManySubstancesHasNoSingleName() {

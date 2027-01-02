@@ -158,8 +158,10 @@ private struct Placed {
     /// and starts with a number.
     func startsAnotherPanel(_ next: Self) -> Bool {
         let (small, large) = (min(piece.height, next.piece.height), max(piece.height, next.piece.height))
+        let gap = next.start.x - end.x
         return large > small * 1.8
-            || (next.start.x - end.x > large * 6 && next.piece.text.first?.isLetter == true)
+            || gap > large * 20
+            || (gap > large * 6 && next.piece.text.first?.isLetter == true)
     }
 
     private static func rotate(_ point: CGPoint, by angle: Double) -> CGPoint {

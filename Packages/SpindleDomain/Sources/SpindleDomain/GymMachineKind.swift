@@ -37,14 +37,16 @@ public struct GymMachineKind: Equatable, Sendable {
         guard let first = content.first else { return nil }
         let second = content.count > 1 ? content[1] : []
         // A name may run over two lines, and its variant may be printed below it, as in "Leg Curl, Lying".
-        let whole = match(first + second, alone: true) ?? match(second + first, alone: true)
-        let usesTwo = !second.isEmpty && whole != nil
+        let forward = !second.isEmpty ? match(first + second, alone: true) : nil
+        let whole = forward ?? (!second.isEmpty ? match(second + first, alone: true) : nil)
+        let usesTwo = whole != nil
         guard let title = usesTwo ? whole : match(first, alone: true) else { return nil }
+        let matched = usesTwo ? (forward != nil ? first + second : second + first) : first
         let rest = content.dropFirst(usesTwo ? 2 : 1)
         if let next = rest.first, !title.isStation, match(next, alone: true) != title, continuesName(next) {
             return nil
         }
-        if muscles.contains(first), !rest.isEmpty {
+        if muscles.contains(matched), !rest.isEmpty {
             return nil
         }
         // A station lists its exercises below its name. Otherwise a second machine leaves the choice open.
@@ -125,9 +127,11 @@ public struct GymMachineKind: Equatable, Sendable {
     private static let variants = Set([
         "seated seat lying prone kneeling standing horizontal vertical incline inclined decline overhead",
         "rear front side lateral reverse low high upper lower assisted single leg arm unilateral",
-        "siedzac siedzaca lezac lezaca stojac stojaca klekajac pozioma poziomy pionowa pionowy skos skosna",
-        "dodatni ujemny dolny gorny dolna gorna tylny przedni boczny jednonoz jednorecznie",
-        "сидячи лежачи стоячи горизонтальнии вертикальнии похилии нахилі нижніи верхніи задніи передніи",
+        "siedzac siedzaca lezac lezaca stojac stojaca klekajac pozioma poziomy poziome pionowa pionowy",
+        "pionowe skos skosna skosne dodatni ujemny dolny gorny dolna gorna dolne gorne tylny przedni",
+        "boczny tylne przednie boczne jednonoz jednorecznie",
+        "сидячи лежачи стоячи горизонтальнии горизонтальна горизонтальне вертикальнии вертикальна",
+        "вертикальне похилии похила похиле нахилі нижніи верхніи задніи передніи під кутом",
     ].flatMap { $0.split(separator: " ").map(String.init) })
 
     /// What a machine does, in the words a name can end with.

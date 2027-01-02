@@ -5,7 +5,7 @@ import SpindleDomain
 extension SpindleToolCatalog {
     static let routinePauseTool = tool(
         "set_routine_pause",
-        "Pause the routine for whole days off, such as a holiday or illness. Paused days keep streaks "
+        "Pause the routine for whole days off, such as a holiday or illness. Paused days stay protected "
             + "and send no reminders. Other pauses stay, and overlapping ones are joined. "
             + "Returns every pause. Ask before pausing for a trip found in the calendar.",
         props: [

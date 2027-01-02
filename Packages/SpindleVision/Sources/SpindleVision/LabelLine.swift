@@ -30,11 +30,18 @@ struct LabelLine {
         var statement = [LabelVocabulary.fillers, LabelVocabulary.forms].reduce(text) { text, pattern in
             text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
         }
-        statement = statement.replacingOccurrences(
-            of: #"\([^()]*(?:"# + LabelVocabulary.sources + #")[^()]*(?:\)|$)"#,
-            with: " ",
-            options: .regularExpression
-        )
+        // Keep brackets that carry elemental doses, salt-weight qualifiers, or serving counts.
+        let keep = "(?:" + LabelVocabulary.including + "|" + LabelVocabulary.units
+            + "|elemental|weight|waga|вага|total|calkowit|загальн)"
+        for groups in LabelText.ranges(
+            #"\([^()]*(?:"# + LabelVocabulary.sources + #")[^()]*(?:\)|$)"#,
+            in: statement
+        ).reversed() {
+            guard let range = groups[0], !LabelText.contains(keep, in: String(statement[range])) else {
+                continue
+            }
+            statement.replaceSubrange(range, with: " ")
+        }
         if let part = statement.range(of: LabelVocabulary.including, options: .regularExpression) {
             statement = String(statement[part.upperBound...])
         }

@@ -109,9 +109,8 @@ enum ExerciseNames {
     private static let abbreviations = ["db": "dumbbell", "bb": "barbell"]
 
     private static let joiningWords: Set = [
-        "the", "a", "on", "with", "of", "na", "w", "z", "ze", "do", "za", "у", "в", "з", "із", "на", "до",
-        "за",
-        "і",
+        "the", "a", "on", "with", "of", "na", "w", "z", "ze", "do", "za", "у", "в", "з", "із", "зі", "на",
+        "до", "за", "і",
     ]
 
     /// 0 for the same word, 1 for its start while typing, more for a typo or another ending. Nil for another
@@ -124,8 +123,12 @@ enum ExerciseNames {
         if typed.count >= 2, word.hasPrefix(typed) {
             return 1
         }
-        // "Ups", "rows" and "flyes" are too short for the rules below.
-        if loosely, typed.count >= 3, [word + "s", word + "es"].contains(typed) {
+        // "Ups", "rows", "flyes" and "flies" are too short for the rules below.
+        if
+            loosely, typed.count >= 3,
+            typed == word + "s" || typed == word + "es"
+            || (word.hasSuffix("y") && typed == String(word.dropLast()) + "ies")
+        {
             return 2
         }
         if loosely, !query.isKnown, let edits = typos(in: typed, of: word) {
@@ -146,9 +149,11 @@ enum ExerciseNames {
 
     /// Whether two words differ only in their ending.
     private static func isSameWord(_ one: String, _ other: String) -> Bool {
-        let stem = one.commonPrefix(with: other)
-        return stem.count >= 4
-            && [one, other].allSatisfy { endings.contains(String($0.dropFirst(stem.count))) }
+        let prefix = one.commonPrefix(with: other).count
+        guard prefix >= 4 else { return false }
+        return (4 ... prefix).contains { stem in
+            endings.contains(String(one.dropFirst(stem))) && endings.contains(String(other.dropFirst(stem)))
+        }
     }
 
     /// Every word of a name. Opposite movements differ by a letter or two, as in "згинання" and "розгинання",
@@ -161,8 +166,8 @@ enum ExerciseNames {
     /// Plurals and cases, as in przysiadu, przysiadów and присідань. Accents are already folded.
     private static let endings: Set = [
         "", "s", "es", "a", "e", "i", "o", "u", "y", "ow", "om", "em", "ie", "ia", "iu",
-        "а", "е", "и", "і", "о", "у", "ю", "я", "ь", "ів", "ам", "ом", "ою", "ею", "ах",
-        "ям", "ями", "ами", "ях", "ach", "ami",
+        "а", "е", "и", "і", "о", "у", "ю", "я", "ь", "еи", "ів", "ам", "ом", "ою", "ею", "ах",
+        "ня", "ям", "ями", "ами", "ях", "ach", "ami",
     ]
 
     /// Insertions, deletions, replacements and swaps of neighbouring letters.

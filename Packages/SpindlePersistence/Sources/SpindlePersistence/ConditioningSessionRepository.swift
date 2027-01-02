@@ -9,8 +9,9 @@ public actor ConditioningSessionRepository {
     private let store: AtomicJSONFileStore<[ConditioningSession]>?
     private var memory: [ConditioningSession] = []
 
-    public init(file: URL?) {
+    public init(file: URL?, initial: [ConditioningSession] = []) {
         store = file.map { AtomicJSONFileStore(file: $0) }
+        memory = initial
     }
 
     public func sessions() throws -> [ConditioningSession] {

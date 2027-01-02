@@ -102,6 +102,8 @@ struct NutritionTable {
             let heading = NutritionHeading(rows[index])
             return heading.namesTable && NutritionColumns(rows[index]) != nil
                 || heading.namesAnItem || heading.endsAtPackWeight
+                // Over the energy, a lone "100 g" repeats the heading. Under it, it starts another table.
+                || index > energy && heading.isBare
         }
         self.columns = columns
         self.rows = rows[start ..< (end ?? rows.endIndex)]

@@ -75,7 +75,7 @@ struct NutritionRow {
     /// What the line before can go on with: "1,2 g" or "1,2 g, w tym", but not "per 100 g" or a lone "100 g",
     /// which is a heading.
     var numbersOnly: String {
-        let unit = #"(?:kj|kcal|mg|g|кдж|ккал|мг|г)(?!\p{L})"#
+        let unit = #"(?:kj|kcal|mg|g|кдж|ккал|мг|г|ri|rws|nrv|gda)(?!\p{L})"#
         let ofWhich = "(?:w tym|of which|davon|з них|[ву] тому числі)"
         let numbers = #"^(?:[^\p{L}]|\#(unit))*(?:\#(ofWhich)[^\p{L}\d]*)?$"#
         let isHeading = LabelText.contains(
@@ -85,8 +85,15 @@ struct NutritionRow {
         return !isHeading && LabelText.contains(numbers, in: beforeFirstMention) ? beforeFirstMention : ""
     }
 
+    /// What the line says about energy, with the word in front or without it.
+    private var energyPart: String {
+        guard let first = mentions.first, first.field == .energyKcal else { return beforeFirstMention }
+        let end = mentions.dropFirst().first?.range.lowerBound ?? text.endIndex
+        return String(text[first.range.upperBound ..< end])
+    }
+
     /// Each nutrient with the text up to the next one. The last may state its numbers on the following line.
-    func statements(continuedBy next: String) -> [(NutritionLabel.Field, String)] {
+    func statements(continuedBy next: [Self]) -> [(NutritionLabel.Field, String)] {
         // Ingredients can share a line with the heading of a list.
         let title = LabelText.ranges(NutritionHeading.hundred, in: heading).last?[0]?.upperBound
         let first = title.flatMap { end in mentions.firstIndex { $0.range.lowerBound >= end } } ?? 0
@@ -95,7 +102,23 @@ struct NutritionRow {
             let isLast = index == mentions.count - 1
             let end = isLast ? text.endIndex : mentions[index + 1].range.lowerBound
             let own = String(text[mentions[index].range.upperBound ..< end])
-            return (field, isLast && !own.contains(where: \.isNumber) ? own + " " + next : own)
+            return (field, isLast ? Self.statement(of: field, own, continuedBy: next) : own)
         }
+    }
+
+    private static func statement(
+        of field: NutritionLabel.Field, _ own: String, continuedBy next: [Self]
+    ) -> String {
+        let isStated = own.contains(where: \.isNumber)
+        let statement = isStated ? own : own + " " + (next.first?.numbersOnly ?? "")
+        let other = next.dropFirst(isStated ? 0 : 1).first?.energyPart
+        guard field == .energyKcal, let other else { return statement }
+        // Kilojoules and kilocalories on two lines are one pair, which has to agree. A line with both is
+        // about
+        // something else, such as the needs of an adult.
+        let isPair = ["kj|кдж", "kcal|ккал"].allSatisfy { unit in
+            LabelText.contains(unit, in: statement) != LabelText.contains(unit, in: other)
+        }
+        return isPair ? statement + "\n" + other : statement
     }
 }

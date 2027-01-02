@@ -18,6 +18,11 @@ extension LabelLine {
             || contains(#"(?:(?<!\p{L})(?:per|w|na|za|в|у|на)|/) ?100(?![\d.,]*\d)(?! ?(?:%|[mμuм]|iu|ме))"#)
     }
 
+    /// "Serving size", "Take", "Porcja", "Вживати".
+    var describesIntake: Bool {
+        contains(Self.intake)
+    }
+
     var describesServing: Bool {
         contains(Self.serving + "|" + LabelVocabulary.units)
     }
@@ -71,10 +76,11 @@ extension LabelLine {
 
     /// A separate single-unit column heading such as "Per tablet", "1 kapsułka | % RWS", or "1 крапля".
     var isOneUnitHeading: Bool {
-        guard amounts.isEmpty, describesOneUnit else { return false }
+        guard describesOneUnit else { return false }
         if statesContent {
             return true
         }
+        guard amounts.isEmpty else { return false }
         let counts = LabelText.matches(Self.count, in: withoutKnownNumbers).compactMap(Self.parseCount)
         return !counts.isEmpty && counts.allSatisfy { $0 == 1 }
     }

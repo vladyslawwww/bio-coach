@@ -106,6 +106,13 @@ extension SupplementLabelTests {
         ["Женьшень з вітаміном C", "Вітамін C 80 мг"],
         ["Ginseng + Vitamin C 80 mg"],
         ["with Vitamin C 80 mg", "Ginseng"],
+        ["Ginseng / Vitamin C", "Vitamin C 80 mg"],
+        ["Ginseng, Vitamin C", "Vitamin C 80 mg"],
+        ["Ginseng – Vitamin C", "Vitamin C 80 mg"],
+        ["Ginseng with added Vitamin C", "Vitamin C 80 mg"],
+        ["Ginseng Vitamin C", "Ginseng extract 300 mg", "Vitamin C 80 mg"],
+        ["Cod Liver Oil 500 mg incl. Vitamin A 375 µg"],
+        ["Olej rybi z witaminą D", "Witamina D 5 µg"],
         ["Cod Liver Oil 500 mg, of which Vitamin A 375 µg"],
     ])
     func unknownTitle(rows: [String]) {

@@ -13,18 +13,22 @@ enum LabelVocabulary {
         "gumm|zelk|zuj|chew|жуи|желе|szt|шт|piece",
     ].joined(separator: "|")
 
-    static let severalInWords = [
-        "two|three|four|five|six|seven|eight|nine|ten",
-        "dwie|dwa|dwoch|dwach|trzy|trzech|cztery|czterech|piec|szesc",
-        "couple|pair|few|para|pary|kilka|пара|пари|кілька",
-        "дві|два|двох|три|трьох|чотири|чотирьох|п['’]?ять|шість",
-    ].joined(separator: "|")
+    static let severalInWords = countsInWords.map(\.words).joined(separator: "|")
+
+    /// Zero stands for a number the word does not say.
+    static let countsInWords: [(count: Double, words: String)] = [
+        (2, "two|couple|pair|dwie|dwa|dwoch|dwach|para|pary|дві|два|двох|пара|пари"),
+        (3, "three|trzy|trzech|три|трьох"), (4, "four|cztery|czterech|чотири|чотирьох"),
+        (5, "five|piec|п['’]?ять"), (6, "six|szesc|шість"), (7, "seven"), (8, "eight"), (9, "nine"),
+        (10, "ten"), (0, "few|kilka|кілька"),
+    ]
 
     /// What a substance is made from, as written in brackets after it.
     static let sources = salts + #"|ascorb|askorbin|аскорбін|pantoth|pantoten|пантотен"#
 
     /// Words before the part of a salt that counts.
-    static let including = #"(?<!\p{L})(?:including|of which|w tym|[ув] тому числі|в т\.? ?ч\.?)(?!\p{L})"#
+    static let including = #"(?<!\p{L})(?:including|incl|inc|of which|w tym"#
+        + #"|[ув] тому числі|в т\.? ?ч\.?)(?!\p{L})"#
 
     /// "100% NRV", "RWS: 250 %".
     static let dailyShare = #"(?:(?:\#(references))\*{0,3}:? ?)?"#
@@ -51,7 +55,11 @@ enum LabelVocabulary {
 
     /// Whether every word is a known one. `text` no longer holds the substances and amounts.
     static func knowsAllWords(in text: String) -> Bool {
-        !LabelText.contains(#"(?<!\p{L})(?!(?:\#(words))(?!\p{L}))\p{L}+"#, in: text)
+        unknownWords(in: text).isEmpty
+    }
+
+    static func unknownWords(in text: String) -> [Range<String.Index>] {
+        LabelText.ranges(#"(?<!\p{L})(?!(?:\#(words))(?!\p{L}))\p{L}+"#, in: text).compactMap(\.[0])
     }
 
     private static let saltNames = [

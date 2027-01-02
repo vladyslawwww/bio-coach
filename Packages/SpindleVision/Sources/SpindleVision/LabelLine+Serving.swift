@@ -27,26 +27,28 @@ extension LabelLine {
         contains(Self.serving + "|" + LabelVocabulary.units)
     }
 
-    /// Whether any number but 1 is taken at once: "Serving size: 2", "15 gummies daily", "po 2 tabl.". A row
-    /// about taking the product counts as such unless the number has another known meaning.
+    /// Whether any number but 1 is taken at once: "Serving size: 2", "15 gummies daily", "po 2 tabl.".
     var describesSeveralUnits: Bool {
+        // The value of "Serving size" can be read as a row of its own.
+        !severalUnits.isEmpty || (contains(#"^\d{1,2}$"#) && text != "1")
+    }
+
+    /// The numbers but 1 of things to take or that a column is for. A row about taking the product counts as
+    /// such unless the number has another known meaning.
+    var severalUnits: Set<Double> {
         let rest = withoutKnownNumbers
         let isIntake = contains(Self.intake)
-        guard isIntake || contains(LabelVocabulary.units) else {
-            // The value of "Serving size" can be read as a row of its own.
-            return contains(#"^\d{1,2}$"#) && text != "1"
-        }
-        if LabelText.contains(
-            #"(?<!\p{L})(?:\#(LabelVocabulary.severalInWords))(?!\p{L})|[½¼¾⅓⅔]"#,
-            in: rest
-        ) {
-            return true
-        }
+        guard isIntake || contains(LabelVocabulary.units) else { return [] }
+        let words = LabelVocabulary.countsInWords.filter {
+            LabelText.contains(#"(?<!\p{L})(?:\#($0.words))(?!\p{L})"#, in: rest)
+        }.map(\.count)
+        let fraction: [Double] = LabelText.contains("[½¼¾⅓⅔]", in: rest) ? [0] : []
         let isDrops = contains("drop|krop(?:l|el)|крап(?:л|ел)")
-        return LabelText.matches(Self.count, in: rest).compactMap(Self.parseCount).contains { number in
+        let digits = LabelText.matches(Self.count, in: rest).compactMap(Self.parseCount).filter { number in
             // "120 capsules" alone is the pack.
-            number != 1 && (isIntake || number <= (isDrops ? 99 : 12))
+            number != 1 && (isIntake || statesContent || number <= (isDrops ? 99 : 12))
         }
+        return Set(words + fraction + digits)
     }
 
     /// The row without numbers that do not say how many to take.

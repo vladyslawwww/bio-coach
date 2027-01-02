@@ -14,6 +14,8 @@ final class VoiceInputStore {
     }
 
     private(set) var phase = Phase.idle
+    /// What was understood so far. Apple Speech only: it reads a clip in a fraction of a second.
+    var liveText = ""
     var installedPacks: [VoiceLanguagePack] = []
     var downloads: [VoiceLanguagePack.ID: Double] = [:]
     private(set) var appleLanguages: [String] = []
@@ -36,12 +38,14 @@ final class VoiceInputStore {
 
     @ObservationIgnored private let preferences: VoicePreferences
     @ObservationIgnored let packs: VoicePackStore
-    @ObservationIgnored private let recognition: VoiceRecognition
-    @ObservationIgnored private let recorder: any VoiceRecording
+    @ObservationIgnored let recognition: VoiceRecognition
+    @ObservationIgnored let recorder: any VoiceRecording
     @ObservationIgnored var downloadTasks: [VoiceLanguagePack.ID: Task<Bool, Never>] = [:]
     /// The latest start or transcription.
     @ObservationIgnored private(set) var work: Task<Void, Never>?
     @ObservationIgnored private var limitTask: Task<Void, Never>?
+    @ObservationIgnored private var liveTask: Task<Void, Never>?
+    @ObservationIgnored let liveInterval: Duration
     @ObservationIgnored private var active: VoiceRequest?
     @ObservationIgnored private var deliver: (String) -> Void = { _ in }
 
@@ -49,11 +53,13 @@ final class VoiceInputStore {
         preferences: VoicePreferences = VoicePreferences(),
         packs: VoicePackStore = VoicePackStore(),
         recorder: any VoiceRecording = VoiceRecorder(),
-        recognition: VoiceRecognition? = nil
+        recognition: VoiceRecognition? = nil,
+        liveInterval: Duration = .milliseconds(700)
     ) {
         self.preferences = preferences
         self.packs = packs
         self.recorder = recorder
+        self.liveInterval = liveInterval
         self.recognition = recognition ?? .live(packs: packs)
         engine = preferences.engine
         appleLanguage = preferences.appleLanguage
@@ -91,9 +97,11 @@ final class VoiceInputStore {
         }
         guard case .recording = phase, let request = active else { return }
         limitTask?.cancel()
+        liveTask?.cancel()
         phase = .transcribing
         work = Task {
             await perform { try await deliver(recognition.transcribe(recorder.stop(), request)) }
+            liveText = ""
             phase = .idle
         }
     }
@@ -104,6 +112,9 @@ final class VoiceInputStore {
             try Task.checkCancellation()
             try await recorder.start { [weak self] in self?.finish() }
             phase = .recording(since: .now)
+            if request.engine == .apple {
+                liveTask = Task { await showLiveText(request) }
+            }
             limitTask = Task { [weak self] in
                 do {
                     try await Task.sleep(for: .seconds(VoiceRecorder.maximumDuration))

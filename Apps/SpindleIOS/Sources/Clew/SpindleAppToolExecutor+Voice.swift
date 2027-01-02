@@ -4,23 +4,6 @@ import SpindleDomain
 import SpindleVoice
 
 extension SpindleAppToolExecutor {
-    /// Gym words that bias recognition: shorthand plus the most recently trained exercises.
-    func voiceVocabulary() -> [String] {
-        let recent = trainingStore.state.history
-            .sorted { $0.startedAt > $1.startedAt }
-            .prefix(20)
-            .flatMap(\.sets)
-            .map(\.exerciseName)
-        return (["RIR", "RPE", "MVS"] + recent)
-            .reduce(into: []) {
-                if !$0.contains($1) {
-                    $0.append($1)
-                }
-            }
-            .prefix(30)
-            .map(\.self)
-    }
-
     func isVoicePreferenceValid(_ key: String, text: String) -> Bool {
         switch key {
         case "voice_engine": VoiceEngine(rawValue: text) != nil

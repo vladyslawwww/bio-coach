@@ -22,6 +22,7 @@ struct FitNotesExerciseSheet: View {
     var equipment: FitNotesExerciseSelection?
     @ObservedObject var fitNotes: FitNotesWorkoutStore
     @ObservedObject var trainingStore: TrainingSessionStore
+    let voice: VoiceInputStore
     let onWorkoutSaved: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -42,6 +43,7 @@ struct FitNotesExerciseSheet: View {
     @State var showPlates = false
     @State var saveTick = 0
     @State var didSeedInputs = false
+    @State var voiceNotice: String?
 
     var loadStepKg: Double {
         if let step = selectedMachine?.loadIncrementKg, step > 0 {
@@ -108,7 +110,16 @@ struct FitNotesExerciseSheet: View {
             .navigationTitle(exerciseName)
             .navigationBarTitleDisplayMode(.inline)
             .spindleKeyboardDismiss()
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VoiceSetBar(voice: voice, prompt: "Say the set, such as “80 for 8”.", notice: $voiceNotice)
+            }
+            .modifier(VoiceLifecycle(voice: voice, isCovered: showPlates))
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Say the set", systemImage: "mic", action: sayTheSet)
+                        .disabled(voice.phase != .idle || selectedTab != .track)
+                        .accessibilityIdentifier(AccessibilityID.exerciseVoiceButton)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
@@ -141,6 +152,8 @@ struct FitNotesExerciseSheet: View {
                 todaySetsCard
             }
             .padding(SpindleSpacing.lg)
+            // What is being said fills this form, so nothing is logged or edited until it has arrived.
+            .disabled(voice.phase != .idle)
         }
     }
 

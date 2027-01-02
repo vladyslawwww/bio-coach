@@ -49,20 +49,11 @@ extension HealthStore {
                 initialImportedSnapshots: scenario.initialSnapshots,
                 initialManualSnapshots: [],
                 initialBannerMessage: scenario.bannerMessage,
-                foodRepository: makeScenarioFoodRepository(),
+                foodRepository: scenario.foodRepository,
+                productLookup: scenario.productLookup,
                 sourceConnectionStore: InMemoryHealthSourceConnectionStore(initialState: .connected),
                 initialSourceConnections: .connected
             )
-        }
-
-        private static func makeScenarioFoodRepository() -> FoodRepository? {
-            do {
-                return try FoodRepository(
-                    modelContainer: SpindleDatabase.makeDefaultContainer(inMemoryOnly: true)
-                )
-            } catch {
-                return nil
-            }
         }
     #endif
 

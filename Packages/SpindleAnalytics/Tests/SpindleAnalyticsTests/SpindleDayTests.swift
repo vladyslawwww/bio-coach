@@ -158,6 +158,9 @@ struct SpindleDayTests {
         #expect(last(6.75) == "You slept 6 h 45 min, 45 min under your usual.")
         #expect(last(7) == nil)
         #expect(shortNight(usual.suffix(4) + [snapshot(0, sleep: 5)]) == nil)
+        let unworn = [snapshot(-7, sleep: 0)] + usual + [snapshot(0, sleep: 6.5)]
+        #expect(shortNight(unworn) == last(6.5), "A night without a reading is not a night without sleep")
+        #expect(last(0) == nil)
     }
 
     @Test func strandLeavesTodayOutOfTheSentenceButOnTheChart() throws {

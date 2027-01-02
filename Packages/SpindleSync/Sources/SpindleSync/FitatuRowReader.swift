@@ -80,7 +80,7 @@ struct FitatuRowReader {
         }
         guard
             parts.count == 2, let count = Double(parts[0].replacingOccurrences(of: ",", with: ".")),
-            count > 0,
+            count.isFinite, count > 0,
             let energy = number(Column.energy.rawValue, in: row),
             let protein = number(Column.protein.rawValue, in: row),
             let carbs = number(Column.carbs.rawValue, in: row),

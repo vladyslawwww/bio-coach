@@ -806,11 +806,13 @@
         "spindle.train.datePicker",
         "spindle.train.nextDay",
         "spindle.train.addExerciseButton",
+        "spindle.train.voiceButton",
         "spindle.train.moreMenu",
         "spindle.train.emptyState",
         "spindle.train.emptyRoutinesButton",
         "spindle.train.emptyAddButton",
         "spindle.train.statusBanner",
+        "spindle.exercise.voiceButton",
         "spindle.exercise.saveSet",
         "spindle.train.routinesButton",
         "spindle.train.analyticsButton",
@@ -828,9 +830,11 @@
         "spindle.train.datePicker",
         "spindle.train.nextDay",
         "spindle.train.addExerciseButton",
+        "spindle.train.voiceButton",
         "spindle.train.moreMenu",
         "spindle.train.emptyRoutinesButton",
         "spindle.train.emptyAddButton",
+        "spindle.exercise.voiceButton",
         "spindle.exercise.saveSet",
         "spindle.train.routinesButton",
         "spindle.train.analyticsButton",
@@ -851,6 +855,7 @@
             "spindle.train.datePicker",
             "spindle.train.nextDay",
             "spindle.train.addExerciseButton",
+            "spindle.train.voiceButton",
             "spindle.train.moreMenu",
             "spindle.train.emptyState",
             "spindle.train.emptyRoutinesButton",
@@ -866,6 +871,7 @@
             "spindle.train.datePicker",
             "spindle.train.nextDay",
             "spindle.train.addExerciseButton",
+            "spindle.train.voiceButton",
             "spindle.train.moreMenu"
           ]
         },
@@ -879,6 +885,7 @@
             "spindle.train.datePicker",
             "spindle.train.nextDay",
             "spindle.train.addExerciseButton",
+            "spindle.train.voiceButton",
             "spindle.train.moreMenu",
             "spindle.train.emptyState",
             "spindle.train.emptyRoutinesButton",
@@ -895,6 +902,7 @@
             "spindle.train.datePicker",
             "spindle.train.nextDay",
             "spindle.train.addExerciseButton",
+            "spindle.train.voiceButton",
             "spindle.train.moreMenu",
             "spindle.train.emptyState",
             "spindle.train.emptyRoutinesButton",
@@ -905,6 +913,7 @@
           "id": "exercise",
           "expectation": "Sets done, weight and reps, and one button that logs the set.",
           "expectedVisible": [
+            "spindle.exercise.voiceButton",
             "spindle.exercise.saveSet"
           ]
         },
@@ -985,6 +994,12 @@
           "action": "tap:spindle.train.addExerciseButton"
         },
         {
+          "id": "train-empty-voiceButton",
+          "from": "empty",
+          "to": "exercise",
+          "action": "tap:spindle.train.voiceButton"
+        },
+        {
           "id": "train-empty-moreMenu",
           "from": "empty",
           "to": "more",
@@ -1028,6 +1043,12 @@
           "action": "tap:spindle.train.addExerciseButton"
         },
         {
+          "id": "train-populated-voiceButton",
+          "from": "populated",
+          "to": "exercise",
+          "action": "tap:spindle.train.voiceButton"
+        },
+        {
           "id": "train-populated-moreMenu",
           "from": "populated",
           "to": "more",
@@ -1057,6 +1078,12 @@
           "from": "offline",
           "to": "exercise",
           "action": "tap:spindle.train.addExerciseButton"
+        },
+        {
+          "id": "train-offline-voiceButton",
+          "from": "offline",
+          "to": "exercise",
+          "action": "tap:spindle.train.voiceButton"
         },
         {
           "id": "train-offline-moreMenu",
@@ -1102,6 +1129,12 @@
           "action": "tap:spindle.train.addExerciseButton"
         },
         {
+          "id": "train-error-voiceButton",
+          "from": "error",
+          "to": "exercise",
+          "action": "tap:spindle.train.voiceButton"
+        },
+        {
           "id": "train-error-moreMenu",
           "from": "error",
           "to": "more",
@@ -1118,6 +1151,12 @@
           "from": "error",
           "to": "exercise",
           "action": "tap:spindle.train.emptyAddButton"
+        },
+        {
+          "id": "train-exercise-voiceButton",
+          "from": "exercise",
+          "to": "exercise",
+          "action": "tap:spindle.exercise.voiceButton"
         },
         {
           "id": "train-exercise-saveSet",
@@ -1743,6 +1782,557 @@
           "from": "error",
           "to": "empty",
           "action": "tap:spindle.banner.retry"
+        }
+      ]
+    },
+    {
+      "id": "food",
+      "name": "Food",
+      "featureDoc": ".agents/skills/verify-app/references/features/food.md",
+      "accessibilityIDs": [
+        "spindle.food.add",
+        "spindle.food.addAgain",
+        "spindle.food.addProduct",
+        "spindle.food.amount",
+        "spindle.food.ask",
+        "spindle.food.askEstimate",
+        "spindle.food.camera",
+        "spindle.food.cook",
+        "spindle.food.delete",
+        "spindle.food.deleteFood",
+        "spindle.food.dishName",
+        "spindle.food.dishSave",
+        "spindle.food.dishWeight",
+        "spindle.food.done",
+        "spindle.food.edit",
+        "spindle.food.entry",
+        "spindle.food.guess",
+        "spindle.food.more",
+        "spindle.food.name",
+        "spindle.food.neededNumber",
+        "spindle.food.nextDay",
+        "spindle.food.portion",
+        "spindle.food.previousDay",
+        "spindle.food.result",
+        "spindle.food.resultFacts",
+        "spindle.food.save",
+        "spindle.food.saveFood",
+        "spindle.food.search",
+        "spindle.food.totals",
+        "spindle.food.typeIn",
+        "spindle.food.undo",
+        "spindle.food.unreadable"
+      ],
+      "interactiveIDs": [
+        "spindle.food.add",
+        "spindle.food.addAgain",
+        "spindle.food.addProduct",
+        "spindle.food.amount",
+        "spindle.food.ask",
+        "spindle.food.askEstimate",
+        "spindle.food.cook",
+        "spindle.food.delete",
+        "spindle.food.deleteFood",
+        "spindle.food.dishName",
+        "spindle.food.dishSave",
+        "spindle.food.dishWeight",
+        "spindle.food.done",
+        "spindle.food.edit",
+        "spindle.food.entry",
+        "spindle.food.guess",
+        "spindle.food.more",
+        "spindle.food.name",
+        "spindle.food.neededNumber",
+        "spindle.food.nextDay",
+        "spindle.food.portion",
+        "spindle.food.previousDay",
+        "spindle.food.result",
+        "spindle.food.save",
+        "spindle.food.saveFood",
+        "spindle.food.search",
+        "spindle.food.totals",
+        "spindle.food.typeIn",
+        "spindle.food.undo"
+      ],
+      "states": [
+        {
+          "id": "empty",
+          "scenario": "foodEmpty",
+          "expectation": "Says Nothing logged. Camera, search and other ways to add are ready.",
+          "expectedVisible": [
+            "spindle.food.done",
+            "spindle.food.more",
+            "spindle.food.previousDay",
+            "spindle.food.nextDay",
+            "spindle.food.camera",
+            "spindle.food.search",
+            "spindle.food.cook",
+            "spindle.food.typeIn",
+            "spindle.food.ask"
+          ]
+        },
+        {
+          "id": "populated",
+          "scenario": "foodPopulated",
+          "expectation": "Energy and protein against the goals, recent foods with the last amount, and what was eaten.",
+          "expectedVisible": [
+            "spindle.food.done",
+            "spindle.food.more",
+            "spindle.food.previousDay",
+            "spindle.food.nextDay",
+            "spindle.food.camera",
+            "spindle.food.search",
+            "spindle.food.cook",
+            "spindle.food.typeIn",
+            "spindle.food.ask",
+            "spindle.food.totals",
+            "spindle.food.addAgain",
+            "spindle.food.entry"
+          ]
+        },
+        {
+          "id": "offline",
+          "scenario": "foodOffline",
+          "expectation": "A scan says Open Food Facts cannot be reached. Search and typing still work.",
+          "expectedVisible": [
+            "spindle.food.done",
+            "spindle.food.more",
+            "spindle.food.previousDay",
+            "spindle.food.nextDay",
+            "spindle.food.camera",
+            "spindle.food.search",
+            "spindle.food.cook",
+            "spindle.food.typeIn",
+            "spindle.food.ask"
+          ]
+        },
+        {
+          "id": "error",
+          "scenario": "foodError",
+          "expectation": "Says the food log could not be opened, never that nothing was logged.",
+          "expectedVisible": [
+            "spindle.food.unreadable",
+            "spindle.food.done"
+          ]
+        },
+        {
+          "id": "added",
+          "scenario": "foodPopulated",
+          "expectation": "A bar names what was added, with Undo.",
+          "expectedVisible": [
+            "spindle.food.undo"
+          ]
+        },
+        {
+          "id": "searching",
+          "scenario": "foodPopulated",
+          "expectation": "Matches, then Clew and typing for a food that is not there.",
+          "expectedVisible": [
+            "spindle.food.search",
+            "spindle.food.result",
+            "spindle.food.askEstimate"
+          ]
+        },
+        {
+          "id": "unknownCode",
+          "scenario": "foodPopulated",
+          "expectation": "Offers to add the product once from the pack.",
+          "expectedVisible": [
+            "spindle.food.addProduct"
+          ]
+        },
+        {
+          "id": "amount",
+          "scenario": "foodPopulated",
+          "expectation": "The number pad is open. Energy and macros follow the typed amount.",
+          "expectedVisible": [
+            "spindle.food.amount",
+            "spindle.food.portion",
+            "spindle.food.resultFacts",
+            "spindle.food.guess",
+            "spindle.food.edit",
+            "spindle.food.add"
+          ]
+        },
+        {
+          "id": "correcting",
+          "scenario": "foodPopulated",
+          "expectation": "The logged amount and time, ready to change or delete.",
+          "expectedVisible": [
+            "spindle.food.amount",
+            "spindle.food.portion",
+            "spindle.food.resultFacts",
+            "spindle.food.save",
+            "spindle.food.delete"
+          ]
+        },
+        {
+          "id": "editor",
+          "scenario": "foodPopulated",
+          "expectation": "Name and numbers from the pack. The button leads to the next missing one.",
+          "expectedVisible": [
+            "spindle.food.name",
+            "spindle.food.neededNumber",
+            "spindle.food.saveFood"
+          ]
+        },
+        {
+          "id": "editingSaved",
+          "scenario": "foodPopulated",
+          "expectation": "The saved food's numbers, with a way to delete the food. What was eaten stays.",
+          "expectedVisible": [
+            "spindle.food.name",
+            "spindle.food.neededNumber",
+            "spindle.food.saveFood",
+            "spindle.food.deleteFood"
+          ]
+        },
+        {
+          "id": "cooking",
+          "scenario": "foodPopulated",
+          "expectation": "Ingredients, a suggested name, the cooked weight and energy per 100 g.",
+          "expectedVisible": [
+            "spindle.food.search",
+            "spindle.food.camera",
+            "spindle.food.typeIn",
+            "spindle.food.ask",
+            "spindle.food.dishName",
+            "spindle.food.dishWeight",
+            "spindle.food.dishSave"
+          ]
+        }
+      ],
+      "transitions": [
+        {
+          "id": "food-empty-done",
+          "from": "empty",
+          "to": "empty",
+          "action": "tap:spindle.food.done"
+        },
+        {
+          "id": "food-empty-more",
+          "from": "empty",
+          "to": "empty",
+          "action": "tap:spindle.food.more"
+        },
+        {
+          "id": "food-empty-previousDay",
+          "from": "empty",
+          "to": "empty",
+          "action": "tap:spindle.food.previousDay"
+        },
+        {
+          "id": "food-empty-nextDay",
+          "from": "empty",
+          "to": "empty",
+          "action": "tap:spindle.food.nextDay"
+        },
+        {
+          "id": "food-empty-search",
+          "from": "empty",
+          "to": "searching",
+          "action": "tap:spindle.food.search"
+        },
+        {
+          "id": "food-empty-cook",
+          "from": "empty",
+          "to": "cooking",
+          "action": "tap:spindle.food.cook"
+        },
+        {
+          "id": "food-empty-typeIn",
+          "from": "empty",
+          "to": "editor",
+          "action": "tap:spindle.food.typeIn"
+        },
+        {
+          "id": "food-empty-ask",
+          "from": "empty",
+          "to": "empty",
+          "action": "tap:spindle.food.ask"
+        },
+        {
+          "id": "food-populated-done",
+          "from": "populated",
+          "to": "populated",
+          "action": "tap:spindle.food.done"
+        },
+        {
+          "id": "food-populated-more",
+          "from": "populated",
+          "to": "populated",
+          "action": "tap:spindle.food.more"
+        },
+        {
+          "id": "food-populated-previousDay",
+          "from": "populated",
+          "to": "populated",
+          "action": "tap:spindle.food.previousDay"
+        },
+        {
+          "id": "food-populated-nextDay",
+          "from": "populated",
+          "to": "populated",
+          "action": "tap:spindle.food.nextDay"
+        },
+        {
+          "id": "food-populated-search",
+          "from": "populated",
+          "to": "searching",
+          "action": "tap:spindle.food.search"
+        },
+        {
+          "id": "food-populated-cook",
+          "from": "populated",
+          "to": "cooking",
+          "action": "tap:spindle.food.cook"
+        },
+        {
+          "id": "food-populated-typeIn",
+          "from": "populated",
+          "to": "editor",
+          "action": "tap:spindle.food.typeIn"
+        },
+        {
+          "id": "food-populated-ask",
+          "from": "populated",
+          "to": "populated",
+          "action": "tap:spindle.food.ask"
+        },
+        {
+          "id": "food-populated-totals",
+          "from": "populated",
+          "to": "populated",
+          "action": "tap:spindle.food.totals"
+        },
+        {
+          "id": "food-populated-addAgain",
+          "from": "populated",
+          "to": "added",
+          "action": "tap:spindle.food.addAgain"
+        },
+        {
+          "id": "food-populated-entry",
+          "from": "populated",
+          "to": "correcting",
+          "action": "tap:spindle.food.entry"
+        },
+        {
+          "id": "food-offline-done",
+          "from": "offline",
+          "to": "offline",
+          "action": "tap:spindle.food.done"
+        },
+        {
+          "id": "food-offline-more",
+          "from": "offline",
+          "to": "offline",
+          "action": "tap:spindle.food.more"
+        },
+        {
+          "id": "food-offline-previousDay",
+          "from": "offline",
+          "to": "offline",
+          "action": "tap:spindle.food.previousDay"
+        },
+        {
+          "id": "food-offline-nextDay",
+          "from": "offline",
+          "to": "offline",
+          "action": "tap:spindle.food.nextDay"
+        },
+        {
+          "id": "food-offline-search",
+          "from": "offline",
+          "to": "searching",
+          "action": "tap:spindle.food.search"
+        },
+        {
+          "id": "food-offline-cook",
+          "from": "offline",
+          "to": "cooking",
+          "action": "tap:spindle.food.cook"
+        },
+        {
+          "id": "food-offline-typeIn",
+          "from": "offline",
+          "to": "editor",
+          "action": "tap:spindle.food.typeIn"
+        },
+        {
+          "id": "food-offline-ask",
+          "from": "offline",
+          "to": "offline",
+          "action": "tap:spindle.food.ask"
+        },
+        {
+          "id": "food-error-done",
+          "from": "error",
+          "to": "error",
+          "action": "tap:spindle.food.done"
+        },
+        {
+          "id": "food-added-undo",
+          "from": "added",
+          "to": "populated",
+          "action": "tap:spindle.food.undo",
+          "isReverseState": true
+        },
+        {
+          "id": "food-searching-search",
+          "from": "searching",
+          "to": "searching",
+          "action": "tap:spindle.food.search"
+        },
+        {
+          "id": "food-searching-result",
+          "from": "searching",
+          "to": "amount",
+          "action": "tap:spindle.food.result"
+        },
+        {
+          "id": "food-searching-askEstimate",
+          "from": "searching",
+          "to": "searching",
+          "action": "tap:spindle.food.askEstimate"
+        },
+        {
+          "id": "food-unknownCode-addProduct",
+          "from": "unknownCode",
+          "to": "editor",
+          "action": "tap:spindle.food.addProduct"
+        },
+        {
+          "id": "food-amount-amount",
+          "from": "amount",
+          "to": "amount",
+          "action": "tap:spindle.food.amount"
+        },
+        {
+          "id": "food-amount-portion",
+          "from": "amount",
+          "to": "amount",
+          "action": "tap:spindle.food.portion"
+        },
+        {
+          "id": "food-amount-guess",
+          "from": "amount",
+          "to": "amount",
+          "action": "tap:spindle.food.guess"
+        },
+        {
+          "id": "food-amount-edit",
+          "from": "amount",
+          "to": "editingSaved",
+          "action": "tap:spindle.food.edit"
+        },
+        {
+          "id": "food-editingSaved-name",
+          "from": "editingSaved",
+          "to": "editingSaved",
+          "action": "tap:spindle.food.name"
+        },
+        {
+          "id": "food-editingSaved-neededNumber",
+          "from": "editingSaved",
+          "to": "editingSaved",
+          "action": "tap:spindle.food.neededNumber"
+        },
+        {
+          "id": "food-editingSaved-saveFood",
+          "from": "editingSaved",
+          "to": "amount",
+          "action": "tap:spindle.food.saveFood"
+        },
+        {
+          "id": "food-editingSaved-deleteFood",
+          "from": "editingSaved",
+          "to": "added",
+          "action": "tap:spindle.food.deleteFood"
+        },
+        {
+          "id": "food-amount-add",
+          "from": "amount",
+          "to": "added",
+          "action": "tap:spindle.food.add"
+        },
+        {
+          "id": "food-correcting-amount",
+          "from": "correcting",
+          "to": "correcting",
+          "action": "tap:spindle.food.amount"
+        },
+        {
+          "id": "food-correcting-portion",
+          "from": "correcting",
+          "to": "correcting",
+          "action": "tap:spindle.food.portion"
+        },
+        {
+          "id": "food-correcting-save",
+          "from": "correcting",
+          "to": "added",
+          "action": "tap:spindle.food.save"
+        },
+        {
+          "id": "food-correcting-delete",
+          "from": "correcting",
+          "to": "added",
+          "action": "tap:spindle.food.delete"
+        },
+        {
+          "id": "food-editor-name",
+          "from": "editor",
+          "to": "editor",
+          "action": "tap:spindle.food.name"
+        },
+        {
+          "id": "food-editor-neededNumber",
+          "from": "editor",
+          "to": "editor",
+          "action": "tap:spindle.food.neededNumber"
+        },
+        {
+          "id": "food-editor-saveFood",
+          "from": "editor",
+          "to": "amount",
+          "action": "tap:spindle.food.saveFood"
+        },
+        {
+          "id": "food-cooking-search",
+          "from": "cooking",
+          "to": "searching",
+          "action": "tap:spindle.food.search"
+        },
+        {
+          "id": "food-cooking-typeIn",
+          "from": "cooking",
+          "to": "editor",
+          "action": "tap:spindle.food.typeIn"
+        },
+        {
+          "id": "food-cooking-ask",
+          "from": "cooking",
+          "to": "cooking",
+          "action": "tap:spindle.food.ask"
+        },
+        {
+          "id": "food-cooking-dishName",
+          "from": "cooking",
+          "to": "cooking",
+          "action": "tap:spindle.food.dishName"
+        },
+        {
+          "id": "food-cooking-dishWeight",
+          "from": "cooking",
+          "to": "cooking",
+          "action": "tap:spindle.food.dishWeight"
+        },
+        {
+          "id": "food-cooking-dishSave",
+          "from": "cooking",
+          "to": "amount",
+          "action": "tap:spindle.food.dishSave"
         }
       ]
     }

@@ -45,6 +45,7 @@ struct FoodCorrectionView: View {
         }
         .navigationTitle(entry.foodName)
         .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             FoodButton(title: "Save", isDisabled: isSaving || amount == nil, problem: problem, action: submit)
                 .accessibilityIdentifier(AccessibilityID.foodSave)

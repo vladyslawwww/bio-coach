@@ -15,17 +15,19 @@ struct BarcodeCamera: View {
     @Environment(\.spindleSensorySafe) private var sensorySafe
 
     var body: some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(SpindlePalette.surfaceSunken)
-            .clipShape(.rect(cornerRadius: SpindleRadius.card))
-            .sensoryFeedback(trigger: model.reportCount) { _, _ in sensorySafe ? nil : .success }
-            .task(id: attempt) {
-                model.isPaused = isPaused
-                await model.run(onBarcode: onBarcode)
-            }
-            .onChange(of: isPaused) { model.isPaused = isPaused }
-            .onDisappear { model.stop() }
+        ZStack {
+            content
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(SpindlePalette.surfaceSunken)
+        .clipShape(.rect(cornerRadius: SpindleRadius.card))
+        .sensoryFeedback(trigger: model.reportCount) { _, _ in sensorySafe ? nil : .success }
+        .task(id: attempt) {
+            model.isPaused = isPaused
+            await model.run(onBarcode: onBarcode)
+        }
+        .onChange(of: isPaused) { model.isPaused = isPaused }
+        .onDisappear { model.stop() }
     }
 
     @ViewBuilder private var content: some View {

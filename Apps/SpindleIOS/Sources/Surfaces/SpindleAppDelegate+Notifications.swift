@@ -7,34 +7,30 @@ extension SpindleAppDelegate: UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler done: @escaping @Sendable () -> Void
     ) {
-        // Immutable, and iOS hands it over for good. Apple has not marked it safe to send.
-        nonisolated(unsafe) let response = response
-        Task {
-            await answer(response)
-            // iOS stops the app when this is called off the main thread, as the async form does.
-            await MainActor.run { done() }
+        let action = response.actionIdentifier
+        let reminder = SpindleNotification.Reminder(response.notification)
+        // iOS stops the app when `done` is called off the main thread, as the async form does.
+        Task { @MainActor in
+            await answer(reminder, with: action)
+            done()
         }
     }
 
-    nonisolated func answer(_ response: UNNotificationResponse) async {
-        let request = response.notification.request
-        let link = (request.content.userInfo[SpindleNotification.linkKey] as? String)
-            .flatMap(SpindleLink.init(rawValue:)) ?? .today
+    private func answer(_ reminder: SpindleNotification.Reminder, with action: String) async {
         do {
-            switch response.actionIdentifier {
+            switch action {
             case SpindleNotification.laterAction:
-                try await SpindleNotification.putOff(request)
+                try await SpindleNotification.putOff(reminder)
             case SpindleNotification.finishAction:
-                guard let step = request.content.userInfo[SpindleNotification.stepKey] as? String
-                else { return }
-                try await finish(step, shownAt: response.notification.date)
+                guard let step = reminder.step else { return }
+                try await finish(step, shownAt: reminder.shownAt)
             case UNNotificationDefaultActionIdentifier:
-                await Self.open(link)
+                Self.open(reminder.link, patternID: reminder.info[SpindleNotification.patternKey])
             default: return
             }
         } catch {
             // The app then shows the step as still open instead of losing the tap.
-            await Self.open(link)
+            Self.open(reminder.link, patternID: reminder.info[SpindleNotification.patternKey])
         }
     }
 

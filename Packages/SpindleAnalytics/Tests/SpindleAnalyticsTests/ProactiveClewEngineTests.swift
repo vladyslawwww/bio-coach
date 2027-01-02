@@ -266,6 +266,17 @@ struct ProactiveClewEngineTests {
 }
 
 extension ProactiveClewEngineTests {
+    @Test("A lift that was dropped over four weeks ago is not stalled")
+    func droppedLiftIsNotStalled() throws {
+        let sessions = try makeFlatBenchSessions()
+        func stalled(after days: Double) -> [String] {
+            ProactiveClewEngine.analyzeProgress(sessions: sessions, now: now.addingTimeInterval(days * 86400))
+                .stalledExercises
+        }
+        #expect(stalled(after: 26) == ["Bench Press"])
+        #expect(stalled(after: 26.1).isEmpty)
+    }
+
     @Test("Includes a workout exactly fourteen days old")
     func boundaryProactiveCheck() throws {
         let now = Date(timeIntervalSince1970: 1_765_411_200)

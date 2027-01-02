@@ -402,7 +402,7 @@ lines.extend([
     "flowchart LR",
     '    Inputs["HealthKit, Fitatu, Watch, 2-Tap Capture (planned)"] -.->|planned| PipeSync["SpindleSync (HealthSnapshotMerger)"]',
     '    PipeSync -.-> PipePersist["SpindlePersistence (on-device stores)"]',
-    '    PipePersist -.->|planned| PipeAnalytics["SpindleAnalytics (PillarCalendarEngine + CausalityCorrelationEngine)"]',
+    '    PipePersist -.->|planned| PipeAnalytics["SpindleAnalytics (PillarCalendarEngine + PatternFinder)"]',
     '    PipeAnalytics -.->|planned| PipeClew["SpindleClew (PrivacyRedactor + BYOK)"]',
     '    PipeAnalytics -.->|planned| PipeApps["SpindleIOS / SpindleWatch (scaffolded)"]',
     '    PipeClew -.->|planned| PipeApps',

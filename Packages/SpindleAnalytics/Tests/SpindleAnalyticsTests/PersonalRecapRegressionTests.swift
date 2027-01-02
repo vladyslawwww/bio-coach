@@ -5,13 +5,13 @@ import Testing
 
 @Suite("Personal recap accuracy regressions and mutation boundaries")
 struct PersonalRecapRegressionTests {
-    private static var calendar: Calendar {
+    static var calendar: Calendar {
         var cal = Calendar(identifier: .iso8601)
         cal.timeZone = .gmt
         return cal
     }
 
-    private static func date(
+    static func date(
         year: Int = 2026,
         month: Int,
         day: Int,
@@ -25,7 +25,7 @@ struct PersonalRecapRegressionTests {
         return try #require(calendar.date(from: comps))
     }
 
-    private static func set(_ name: String, kg: Double, id: String? = nil) throws -> ExerciseSetLog {
+    static func set(_ name: String, kg: Double, id: String? = nil) throws -> ExerciseSetLog {
         try ExerciseSetLog(
             exerciseName: name,
             exerciseID: id,
@@ -175,42 +175,6 @@ struct PersonalRecapRegressionTests {
         #expect(page.headline == "Your first Bench Press was 60 kg.")
         #expect(page.detail == "Now your best is 75 kg.")
         #expect(abs((page.bars.first { $0.id == "then" }?.fill ?? 0) - 0.8) < 0.001)
-    }
-
-    @Test("AC-4: correlation pattern merges Spindle-logged workouts into snapshots")
-    func correlationPatternMergesSpindleWorkouts() throws {
-        let now = try Self.date(month: 6, day: 12)
-        // Days 1..8: odd days late bedtime (23.8) + Spindle workout NEXT day; even days early (22.0) + NO
-        // workout next day.
-        // Without merging input.workouts, all snapshots look workout-free -> zero pattern.
-        // If reversed (early bedtimes followed by Spindle workouts, late bedtimes skipped), pattern MUST
-        // trigger!
-        let snaps = try (1 ... 9).map { day -> DailyHealthSnapshot in
-            let bedtime = day.isMultiple(of: 2) ? 23.8 : 22.0
-            return try DailyHealthSnapshot(
-                id: String(format: "2026-06-%02d", day),
-                day: Self.date(month: 6, day: day),
-                steps: 6000,
-                activeEnergyKcal: 300,
-                sleep: SleepRecord(durationHours: 7.5, bedtimeHour24: bedtime)
-            )
-        }
-        // Train on days after early bedtimes (days 2, 4, 6, 8); skip after late bedtimes (days 3, 5, 7, 9).
-        let workouts = try [2, 4, 6, 8].map { day in
-            try WorkoutSession(
-                startedAt: Self.date(month: 6, day: day),
-                durationMinutes: 40,
-                sets: [Self.set("Bench Press", kg: 80)]
-            )
-        }
-        let input = HistoricalAnalytics3DEngine.Input.fixture(
-            workouts: workouts, days: snaps, now: now, calendar: Self.calendar
-        )
-        let month = try #require(PersonalRecap.build(kind: .month, containing: now, input: input))
-        let pattern = try #require(month.pages.first { $0.isPattern })
-        #expect(pattern.id != "pattern-hydration")
-        #expect(pattern.headline == "After late nights you train less often.")
-        #expect(pattern.detail.contains("A pattern, not proof."))
     }
 
     @Test("AC-1/2: final-second walk, deterministic PR tie-breaking, and exact referenceDate")

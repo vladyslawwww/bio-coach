@@ -70,6 +70,31 @@ extension AppLaunchScenario {
         }
     }
 
+    /// Forty days on which energy follows sleep.
+    static var patternSnapshots: [DailyHealthSnapshot] {
+        let sleepTenths = [
+            81, 64, 77, 70, 62, 84, 66, 73, 79, 60, 68, 82, 75, 63, 71, 86, 65, 78, 61, 74,
+            69, 83, 67, 76, 62, 80, 72, 64, 85, 70, 66, 79, 63, 77, 74, 61, 82, 68, 73, 65,
+        ]
+        return sleepTenths.enumerated().compactMap { index, tenths in
+            guard
+                let day = fixtureCalendar.date(byAdding: .day, value: index - 40, to: fixtureDayStart)
+            else { return nil }
+            return DailyHealthSnapshot(
+                id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: fixtureCalendar),
+                day: day,
+                steps: 0,
+                activeEnergyKcal: 0,
+                sleep: SleepRecord(
+                    durationHours: Double(tenths) / 10, bedtimeHour24: 23, attributedToWakeDay: true
+                ),
+                mood: MoodCheckIn(
+                    moodScore: 4, energyScore: (tenths - 45 + index % 3 * 4) / 10 + 1, stressScore: 2
+                )
+            )
+        }
+    }
+
     static var fixtureWorkouts: [WorkoutSession] {
         do {
             let set1 = try ExerciseSetLog(

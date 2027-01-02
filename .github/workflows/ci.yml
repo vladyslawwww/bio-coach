@@ -83,7 +83,7 @@ jobs:
           path: .build/reports/
 
   swift-verify-and-perf:
-    name: Swift 6 Lint, Typecheck, Tests, Perf Gate & Mutation Testing
+    name: Swift 6 Lint, Typecheck, Tests & Perf Gate
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -122,22 +122,13 @@ jobs:
       - name: Performance latency budget gate
         run: ./scripts/perf-gate.sh
 
-      - name: Mutation testing (anti-tautology gate)
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: |
-          # A PR answers for the lines it changes. A push samples every package.
-          ./scripts/mutation-test.sh --min-score 80 --max-mutants 24 \
-            ${BASE_REF:+--changed-since "origin/$BASE_REF"}
-
       - name: Publish Swift & Performance Report to Job Summary
         run: |
           {
-            echo "## Spindle Swift 6, Performance & Mutation Report"
+            echo "## Spindle Swift 6 & Performance Report"
             echo ""
             echo "- SwiftFormat + SwiftLint strict: passed"
             echo "- Swift 6 strict concurrency typecheck + Swift Testing suites: passed"
-            echo "- Mutation testing (>=80% kill score): passed"
             if [ -f .build/reports/perf-report.json ]; then
               echo ""
               echo "### Performance budget report"
@@ -153,6 +144,25 @@ jobs:
         with:
           name: swift-perf-reports
           path: .build/reports/
+
+  mutation:
+    name: Mutation Testing
+    runs-on: macos-15
+    # Every mutant builds and runs the whole suite, about 40 seconds each for up to 24 of them.
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Mutation testing (anti-tautology gate)
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          # A PR answers for the lines it changes. A push samples every package.
+          ./scripts/mutation-test.sh --min-score 80 --max-mutants 24 \
+            ${BASE_REF:+--changed-since "origin/$BASE_REF"}
 
   ios-build:
     name: XcodeGen & iOS Simulator Build
@@ -181,7 +191,7 @@ jobs:
 
   gate:
     name: Required CI Gate
-    needs: [static-and-formal, swift-verify-and-perf, ios-build]
+    needs: [static-and-formal, swift-verify-and-perf, mutation, ios-build]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -189,9 +199,10 @@ jobs:
         env:
           STATIC_RESULT: ${{ needs.static-and-formal.result }}
           SWIFT_RESULT: ${{ needs.swift-verify-and-perf.result }}
+          MUTATION_RESULT: ${{ needs.mutation.result }}
           IOS_RESULT: ${{ needs.ios-build.result }}
         run: |
-          printf 'Static verification: %s\nSwift verification: %s\niOS build: %s\n' \
-            "$STATIC_RESULT" "$SWIFT_RESULT" "$IOS_RESULT"
+          printf 'Static verification: %s\nSwift verification: %s\nMutation testing: %s\niOS build: %s\n' \
+            "$STATIC_RESULT" "$SWIFT_RESULT" "$MUTATION_RESULT" "$IOS_RESULT"
           test "$STATIC_RESULT" = success && test "$SWIFT_RESULT" = success \
-            && test "$IOS_RESULT" = success
+            && test "$MUTATION_RESULT" = success && test "$IOS_RESULT" = success

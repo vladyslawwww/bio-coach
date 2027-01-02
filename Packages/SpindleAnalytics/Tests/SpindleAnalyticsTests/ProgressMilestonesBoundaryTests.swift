@@ -159,7 +159,7 @@ struct ProgressMilestonesBoundaryTests {
             workouts: [twoLifts], now: Self.now, calendar: Self.calendar
         ))
         let liftIDs = tied.items.filter { $0.kind == .lift }.map(\.id)
-        #expect(liftIDs == ["lift-bench", "lift-squat"])
+        #expect(liftIDs == ["lift-back_squat", "lift-flat_bb_bench"])
     }
 
     @Test("Identical same-minute walks with different IDs count once and multi-year upper bounds stay open")

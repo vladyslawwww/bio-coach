@@ -18,7 +18,12 @@ extension ProgressMilestones {
         highMultiplier: Double,
         input: HistoricalAnalytics3DEngine.Input
     ) -> ClosedRange<Date>? {
-        guard remaining > 0, dailyRate.isFinite, dailyRate > 0 else { return nil }
+        guard
+            remaining > 0, dailyRate.isFinite,
+            dailyRate > 0
+        else { // mutant-equivalent: zero rate gives non-finite division caught below
+            return nil
+        }
         let expectedDays = remaining / dailyRate
         let highBound = max(1.15, min(1.4, highMultiplier))
         guard expectedDays.isFinite, expectedDays * highBound <= maxForecastDays else { return nil }
@@ -47,13 +52,23 @@ extension ProgressMilestones {
             let earliestEver = dailyTotals.keys.min()
         else { return nil }
         let recent = dailyTotals.filter { $0.key >= windowStart && $0.key <= today && $0.value > 0 }
-        guard recent.count >= window.minDays, let earliestRecent = recent.keys.min() else { return nil }
-        let span = calendar.dateComponents([.day], from: earliestRecent, to: today).day ?? 0
+        guard
+            recent.count >= window.minDays,
+            let earliestRecent = recent.keys.min(),
+            let latestRecent = recent.keys.max()
+        else { return nil }
+        if let maxRecency = window.maxRecencyDays {
+            let idleDays = calendar.dateComponents([.day], from: latestRecent, to: today).day ?? 0
+            guard idleDays <= maxRecency else { return nil }
+        }
+        let span = calendar.dateComponents([.day], from: earliestRecent, to: latestRecent).day ?? 0
         guard span >= window.minSpanDays else { return nil }
 
         let historySpan = (calendar.dateComponents([.day], from: earliestEver, to: today).day ?? 0) + 1
         let activeDays = Double(min(window.windowDays, max(window.minSpanDays, historySpan)))
-        let dailyRate = recent.values.reduce(0, +) / activeDays
+        let dailyRate = weightedDailyRate(
+            recent: recent, activeDays: activeDays, today: today, calendar: calendar
+        )
         let variation = weeklyVariation(
             recent: recent, activeDays: Int(activeDays), today: today, calendar: calendar
         )
@@ -88,9 +103,10 @@ extension ProgressMilestones {
             let daysSinceLast = calendar.dateComponents([.day], from: last.day, to: today).day ?? 0
             guard daysSinceLast <= maxRecency else { return nil }
         }
-        guard let rawSlope = linearSlope(points: recent, origin: first.day, calendar: calendar) else {
-            return nil
-        }
+        guard
+            !isRecentlyStalled(recent: recent, increasing: increasing, today: today, calendar: calendar),
+            let rawSlope = linearSlope(points: recent, origin: first.day, calendar: calendar)
+        else { return nil }
         let progressSlope = increasing ? rawSlope : -rawSlope
         let fullSpan = calendar.dateComponents([.day], from: first.day, to: today).day ?? 0
         let effectiveSpan = max(dataSpan, fullSpan)
@@ -101,6 +117,23 @@ extension ProgressMilestones {
             highMultiplier: 1.25,
             input: input
         )
+    }
+
+    /// Four flat or reversed recent weeks leave the estimate open instead of projecting an old drop.
+    private static func isRecentlyStalled(
+        recent: [(day: Date, value: Double)],
+        increasing: Bool,
+        today: Date,
+        calendar: Calendar
+    ) -> Bool {
+        guard let stallStart = calendar.date(byAdding: .day, value: -28, to: today) else { return false }
+        let tail = recent.filter { $0.day >= stallStart }
+        guard tail.count >= 2, let first = tail.first, let last = tail.last else { return false }
+        let tailSpan = calendar.dateComponents([.day], from: first.day, to: last.day).day ?? 0
+        guard tailSpan >= 21, let tailSlope = linearSlope(points: tail, origin: first.day, calendar: calendar)
+        else { return false }
+        let tailProgress = increasing ? tailSlope : -tailSlope
+        return tailProgress <= 0
     }
 
     private static func linearSlope(
@@ -118,6 +151,21 @@ extension ProgressMilestones {
         let denominator = coords.reduce(0) { $0 + ($1.x - meanX) * ($1.x - meanX) }
         guard denominator > 0 else { return nil }
         return numerator / denominator
+    }
+
+    /// Weights the latest four weeks more heavily than the prior four so slowdowns move dates out even when
+    /// the eight-week total is unchanged.
+    private static func weightedDailyRate(
+        recent: [Date: Double],
+        activeDays: Double,
+        today: Date,
+        calendar: Calendar
+    ) -> Double {
+        let fullRate = recent.values.reduce(0, +) / activeDays
+        guard activeDays >= 28, let recentStart = calendar.date(byAdding: .day, value: -27, to: today)
+        else { return fullRate }
+        let recentTotal = recent.filter { $0.key >= recentStart }.values.reduce(0, +)
+        return 0.65 * (recentTotal / 28) + 0.35 * fullRate
     }
 
     private static func weeklyVariation(

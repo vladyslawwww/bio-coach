@@ -714,7 +714,7 @@
         {
           "id": "day-milestones-ask",
           "from": "milestones",
-          "to": "populated",
+          "to": "milestones",
           "action": "tap:spindle.milestones.ask"
         },
         {

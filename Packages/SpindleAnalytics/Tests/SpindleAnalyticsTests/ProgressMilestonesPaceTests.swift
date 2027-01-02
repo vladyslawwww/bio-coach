@@ -190,4 +190,30 @@ struct ProgressMilestonesPaceTests {
         #expect(report.items.contains { $0.kind == .bodyGoal } == false)
         #expect(report.earned.contains { $0.kind == .bodyGoal && $0.title == "78 kg" })
     }
+
+    @Test("AC-3: recent slowdown outweighs earlier weeks and bunched logs stay open")
+    func recencyWeightingAndObservationSpan() throws {
+        let work = try Self.set("Squat", kg: 100)
+        let slowing = [-55, -53, -51, -48, -46, -44, -41, -39, -37, -34, -32, -30, -20, -10, -5, 0].map {
+            WorkoutSession(startedAt: Self.day($0), durationMinutes: 30, sets: [work])
+        }
+        let speeding = [-55, -45, -35, -30, -25, -23, -21, -18, -16, -14, -11, -9, -7, -4, -2, 0].map {
+            WorkoutSession(startedAt: Self.day($0), durationMinutes: 30, sets: [work])
+        }
+        let slowDates = try #require(ProgressMilestones(input: .fixture(
+            workouts: slowing, now: Self.now, calendar: Self.calendar
+        )).items.first { $0.kind == .workouts }?.expectedDates)
+        let fastDates = try #require(ProgressMilestones(input: .fixture(
+            workouts: speeding, now: Self.now, calendar: Self.calendar
+        )).items.first { $0.kind == .workouts }?.expectedDates)
+        #expect(slowDates.lowerBound > fastDates.lowerBound && slowDates.upperBound > fastDates.upperBound)
+
+        let bunched = [-7, -6].map {
+            WorkoutSession(startedAt: Self.day($0), durationMinutes: 30, sets: [work])
+        }
+        let bunchedReport = ProgressMilestones(input: .fixture(
+            workouts: bunched, now: Self.now, calendar: Self.calendar
+        ))
+        #expect(bunchedReport.items.first { $0.kind == .workouts }?.expectedDates == nil)
+    }
 }

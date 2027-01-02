@@ -9,15 +9,18 @@ extension ProgressMilestones {
 
     static func stepsTrack(input: HistoricalAnalytics3DEngine.Input) -> TrackBuild? {
         let dailySteps = measuredDailySteps(input: input)
-        let total = Int(dailySteps.values.reduce(0, +).rounded())
+        let total = dailySteps.values.reduce(0) { sum, daySteps in
+            let (next, overflow) = sum.addingReportingOverflow(daySteps)
+            return overflow ? Int.max : next
+        }
         guard total > 0 else { return nil }
-        let earnedValues = stepThresholds.filter { total >= $0 }
+        let earnedValues = earnedIntThresholds(upTo: total, in: stepThresholds, stepAboveMax: 5_000_000)
         let target = nextThreshold(after: total, in: stepThresholds, stepAboveMax: 5_000_000)
-        let remaining = target - total
+        let remaining = max(0, target - total)
         let dates = cumulativeDateRange(
-            dailyTotals: dailySteps,
+            dailyTotals: dailySteps.mapValues(Double.init),
             remaining: Double(remaining),
-            window: PaceWindow(windowDays: 56, minDays: 3, minSpanDays: 7, maxRecencyDays: nil),
+            window: PaceWindow(windowDays: 56, minDays: 3, minSpanDays: 7, maxRecencyDays: 28),
             input: input
         )
         return TrackBuild(
@@ -41,7 +44,7 @@ extension ProgressMilestones {
         dates: ClosedRange<Date>?,
         earned: [Int]
     ) -> Item {
-        let remaining = target - total
+        let remaining = max(0, target - total)
         return Item(
             id: "steps",
             kind: .steps,
@@ -52,7 +55,7 @@ extension ProgressMilestones {
             start: 0,
             target: Double(target),
             remaining: Double(remaining),
-            progress: Double(total) / Double(target),
+            progress: target > 0 ? Double(total) / Double(target) : 1,
             expectedDates: dates,
             earned: earned.map(Double.init),
             remainingText: "\(remaining.formatted()) steps to go",
@@ -60,28 +63,31 @@ extension ProgressMilestones {
         )
     }
 
-    private static func measuredDailySteps(input: HistoricalAnalytics3DEngine.Input) -> [Date: Double] {
-        var dailySteps: [Date: Double] = [:]
+    private static func measuredDailySteps(input: HistoricalAnalytics3DEngine.Input) -> [Date: Int] {
+        var dailySteps: [Date: Int] = [:]
         for snapshot in input.healthSnapshots where snapshot.day <= input.referenceDate {
             guard let steps = snapshot.measuredSteps, steps > 0 else { continue }
             let day = input.calendar.startOfDay(for: snapshot.day)
-            dailySteps[day] = max(dailySteps[day] ?? 0, Double(steps))
+            dailySteps[day] = max(dailySteps[day] ?? 0, steps)
         }
         return dailySteps
     }
 
     static func distanceTrack(input: HistoricalAnalytics3DEngine.Input) -> TrackBuild? {
         let dailyKm = onFootDailyKilometers(input: input)
-        let totalKm = (dailyKm.values.reduce(0, +) * 10).rounded() / 10
-        guard totalKm > 0 else { return nil }
+        let rawTotalKm = dailyKm.values.reduce(0, +)
+        guard rawTotalKm > 0 else { return nil }
 
-        let earnedValues = distanceThresholdsKm.filter { totalKm >= $0 }
-        let target = nextDoubleThreshold(after: totalKm, in: distanceThresholdsKm, stepAboveMax: 2500)
-        let remaining = max(0, ((target - totalKm) * 10).rounded() / 10)
+        // Evaluate thresholds at recorded precision so 4,950 m never earns 5 km by rounding.
+        let earnedValues = earnedDoubleThresholds(
+            upTo: rawTotalKm, in: distanceThresholdsKm, stepAboveMax: 2500, maxExtra: 50
+        )
+        let target = nextDoubleThreshold(after: rawTotalKm, in: distanceThresholdsKm, stepAboveMax: 2500)
+        let remaining = max(0, target - rawTotalKm)
         let dates = cumulativeDateRange(
             dailyTotals: dailyKm,
             remaining: remaining,
-            window: PaceWindow(windowDays: 56, minDays: 2, minSpanDays: 7, maxRecencyDays: nil),
+            window: PaceWindow(windowDays: 56, minDays: 2, minSpanDays: 7, maxRecencyDays: 28),
             input: input
         )
         let earnedItems = earnedValues.reversed().map { value in
@@ -95,23 +101,35 @@ extension ProgressMilestones {
             )
         }
         return TrackBuild(
-            item: Item(
-                id: "distance-on-foot",
-                kind: .distanceOnFoot,
-                pillar: .movement,
-                title: "\(formatNumber(target)) km on foot",
-                unit: .kilometers,
-                current: totalKm,
-                start: 0,
-                target: target,
-                remaining: remaining,
-                progress: totalKm / target,
-                expectedDates: dates,
-                earned: earnedValues,
-                remainingText: "\(formatNumber(remaining)) km to go",
-                doneText: "\(formatNumber(totalKm)) km behind you"
-            ),
+            item: distanceItem(totalKm: rawTotalKm, target: target, dates: dates, earned: earnedValues),
             earned: earnedItems
+        )
+    }
+
+    private static func distanceItem(
+        totalKm: Double,
+        target: Double,
+        dates: ClosedRange<Date>?,
+        earned: [Double]
+    ) -> Item {
+        let displayTotal = (totalKm * 10).rounded() / 10
+        let remaining = max(0, target - totalKm)
+        let displayRemaining = max(0, (remaining * 10).rounded() / 10)
+        return Item(
+            id: "distance-on-foot",
+            kind: .distanceOnFoot,
+            pillar: .movement,
+            title: "\(formatNumber(target)) km on foot",
+            unit: .kilometers,
+            current: displayTotal,
+            start: 0,
+            target: target,
+            remaining: displayRemaining,
+            progress: totalKm / target,
+            expectedDates: dates,
+            earned: earned,
+            remainingText: "\(formatNumber(displayRemaining)) km to go",
+            doneText: "\(formatNumber(displayTotal)) km behind you"
         )
     }
 
@@ -133,7 +151,7 @@ extension ProgressMilestones {
             else { continue }
             let key = SessionKey(
                 activity: session.activity.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-                minute: Int((session.startedAt.timeIntervalSince1970 / 60).rounded()),
+                minute: Int(floor(session.startedAt.timeIntervalSince1970 / 60)),
                 meters: Int(meters.rounded())
             )
             guard seenEntries.insert(key).inserted else { continue }
@@ -145,10 +163,44 @@ extension ProgressMilestones {
 
     static func isOnFoot(activity: String) -> Bool {
         let name = activity.lowercased()
-        let excluded = ["cycl", "bike", "swim", "row", "elliptical", "ski", "kayak", "erg"]
+        let excluded = ["cycl", "bike", "ride", "riding", "swim", "row", "elliptical", "ski", "kayak", "erg"]
         guard !excluded.contains(where: name.contains) else { return false }
-        let included = ["walk", "hike", "hiking", "run", "jog", "trail", "treadmill", "ruck", "on foot"]
+        let included = ["walk", "hike", "hiking", "run", "jog", "treadmill", "ruck", "on foot"]
         return included.contains(where: name.contains)
+    }
+
+    static func earnedIntThresholds(upTo value: Int, in list: [Int], stepAboveMax: Int) -> [Int] {
+        var result = list.filter { value >= $0 }
+        guard let base = list.last, value >= base, stepAboveMax > 0 else { return result }
+        let extraCount = min(50, (value - base) / stepAboveMax)
+        if extraCount > 0 {
+            for index in 1 ... extraCount {
+                let (next, overflow) = base.addingReportingOverflow(index * stepAboveMax)
+                if overflow {
+                    break
+                }
+                result.append(next)
+            }
+        }
+        return result
+    }
+
+    static func earnedDoubleThresholds(
+        upTo value: Double,
+        in list: [Double],
+        stepAboveMax: Double,
+        maxExtra: Int
+    ) -> [Double] {
+        var result = list.filter { value >= $0 }
+        guard let base = list.last, value >= base, stepAboveMax > 0 else { return result }
+        let rawSteps = floor((value - base) / stepAboveMax)
+        let extraCount = min(maxExtra, Int(min(rawSteps, Double(maxExtra))))
+        if extraCount > 0 {
+            for index in 1 ... extraCount {
+                result.append(base + Double(index) * stepAboveMax)
+            }
+        }
+        return result
     }
 
     static func nextThreshold(after value: Int, in list: [Int], stepAboveMax: Int) -> Int {
@@ -157,7 +209,10 @@ extension ProgressMilestones {
         }
         let base = list.last ?? stepAboveMax
         let steps = (value - base) / stepAboveMax + 1
-        return base + steps * stepAboveMax
+        let (delta, mulOverflow) = steps.multipliedReportingOverflow(by: stepAboveMax)
+        guard !mulOverflow else { return Int.max }
+        let (next, addOverflow) = base.addingReportingOverflow(delta)
+        return addOverflow ? Int.max : next
     }
 
     static func nextDoubleThreshold(after value: Double, in list: [Double], stepAboveMax: Double) -> Double {
@@ -166,7 +221,8 @@ extension ProgressMilestones {
         }
         let base = list.last ?? stepAboveMax
         let steps = floor((value - base) / stepAboveMax) + 1
-        return base + steps * stepAboveMax
+        let next = base + steps * stepAboveMax
+        return next.isFinite ? next : value
     }
 
     static func plural(_ count: Int, singular: String, plural: String) -> String {

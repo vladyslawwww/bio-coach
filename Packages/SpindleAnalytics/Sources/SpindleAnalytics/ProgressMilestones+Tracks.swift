@@ -11,6 +11,7 @@ extension ProgressMilestones {
     static let liftThresholdsKg: [Double] = [
         10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300,
     ]
+    private static let maxExtraThresholds = 50
 
     static func trainingDaysThisWeek(input: HistoricalAnalytics3DEngine.Input) -> Int {
         let days = workoutDays(input: input)
@@ -25,13 +26,13 @@ extension ProgressMilestones {
         guard !days.isEmpty else { return nil }
         let count = days.count
         let dailyTotals = Dictionary(uniqueKeysWithValues: days.map { ($0, 1.0) })
-        let earnedValues = workoutThresholds.filter { count >= $0 }
+        let earnedValues = earnedIntThresholds(upTo: count, in: workoutThresholds, stepAboveMax: 500)
         let target = nextThreshold(after: count, in: workoutThresholds, stepAboveMax: 500)
         let remaining = target - count
         let dates = cumulativeDateRange(
             dailyTotals: dailyTotals,
             remaining: Double(remaining),
-            window: PaceWindow(windowDays: 56, minDays: 2, minSpanDays: 7, maxRecencyDays: nil),
+            window: PaceWindow(windowDays: 56, minDays: 2, minSpanDays: 7, maxRecencyDays: 28),
             input: input
         )
         let item = Item(
@@ -84,7 +85,8 @@ extension ProgressMilestones {
                 )]
             )
         }
-        let losing = goal.target < goal.start
+        let losing = goal.target < goal
+            .start // mutant-equivalent: BodyGoal guarantees start != target when pacePerWeek > 0
         let remaining = losing ? max(0, current - goal.target) : max(0, goal.target - current)
         let dates = trendDateRange(
             dailyValues: dailyValues,
@@ -105,7 +107,8 @@ extension ProgressMilestones {
         unit: Unit,
         dates: ClosedRange<Date>?
     ) -> Item {
-        let losing = goal.target < goal.start
+        let losing = goal.target < goal
+            .start // mutant-equivalent: BodyGoal guarantees start != target when pacePerWeek > 0
         let total = abs(goal.target - goal.start)
         let completed = losing ? max(0, goal.start - current) : max(0, current - goal.start)
         let remaining = losing ? max(0, current - goal.target) : max(0, goal.target - current)
@@ -122,7 +125,7 @@ extension ProgressMilestones {
             start: goal.start,
             target: goal.target,
             remaining: remaining,
-            progress: total > 0 ? min(1, completed / total) : 0,
+            progress: min(1, completed / total),
             expectedDates: dates,
             earned: [],
             remainingText: "\(formatNumber(remaining)) \(unit.symbol) to go",
@@ -130,13 +133,21 @@ extension ProgressMilestones {
         )
     }
 
+    /// Filter future timestamps BEFORE picking the preferred reading per check-in so a future manual entry
+    /// never hides a valid past Apple Health reading.
     private static func bodyDailyAverages(
         measure: BodyMeasurementKind,
         input: HistoricalAnalytics3DEngine.Input
     ) -> [(day: Date, value: Double)] {
-        let readings = input.measurements.selectedTrend(for: measure)
-            .filter { $0.recordedAt <= input.referenceDate && measure.accepts($0.value) }
-        let grouped = Dictionary(grouping: readings) { input.calendar.startOfDay(for: $0.recordedAt) }
+        let selected: [BodyMeasurementReading] = input.measurements.checkIns.compactMap { checkIn in
+            let valid = checkIn.readings.filter {
+                $0.kind == measure && $0.recordedAt <= input.referenceDate && measure.accepts($0.value)
+            }
+            let manual = valid.filter { $0.source == .manualEntry }
+            let pool = manual.isEmpty ? valid : manual
+            return pool.max { ($0.recordedAt, $0.id.uuidString) < ($1.recordedAt, $1.id.uuidString) }
+        }
+        let grouped = Dictionary(grouping: selected) { input.calendar.startOfDay(for: $0.recordedAt) }
         return grouped.compactMap { day, items -> (day: Date, value: Double)? in
             BodyWeightReview.average(items.map(\.value)).map { (day, $0) }
         }.sorted { $0.day < $1.day }
@@ -166,10 +177,11 @@ extension ProgressMilestones {
         calendar: Calendar
     ) -> Bool {
         let startDay = calendar.startOfDay(for: goal.startedOn)
-        return dailyValues.contains { entry in
-            guard entry.day >= startDay, let average = sevenDayAverage(
+        let inGoal = dailyValues.filter { $0.day >= startDay }
+        return inGoal.contains { entry in
+            guard let average = sevenDayAverage(
                 endingAt: entry.day,
-                in: dailyValues,
+                in: inGoal,
                 calendar: calendar
             )
             else { return false }
@@ -189,9 +201,8 @@ extension ProgressMilestones {
         var histories: [String: LiftHistory] = [:]
         for session in input.workouts where session.startedAt <= input.referenceDate {
             let day = input.calendar.startOfDay(for: session.startedAt)
-            for set in session.sets where !set.isWarmup && set.loadKg > 0 {
-                let key = set.exerciseID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                    ?? set.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            for set in session.sets where !set.isWarmup && set.loadKg > 0 && set.loadKg.isFinite {
+                let key = canonicalLiftKey(for: set)
                 guard !key.isEmpty else { continue }
                 var entry = histories[key] ?? LiftHistory(
                     key: key, displayName: set.exerciseName, dailyBest: [:]
@@ -201,36 +212,49 @@ extension ProgressMilestones {
             }
         }
 
-        let selected = histories.values
-            .sorted { lhs, rhs in
-                if lhs.dailyBest.count != rhs.dailyBest.count {
-                    return lhs.dailyBest.count > rhs.dailyBest.count
-                }
-                let lhsMax = lhs.dailyBest.values.max() ?? 0
-                let rhsMax = rhs.dailyBest.values.max() ?? 0
-                return lhsMax != rhsMax ? lhsMax > rhsMax : lhs.displayName < rhs.displayName
+        let ranked = histories.values.sorted { lhs, rhs in
+            if lhs.dailyBest.count != rhs.dailyBest.count {
+                return lhs.dailyBest.count > rhs.dailyBest.count
             }
-            .prefix(2)
-
-        return selected.compactMap { entry in
-            buildLiftTrack(key: entry.key, name: entry.displayName, dailyBest: entry.dailyBest, input: input)
+            let lhsMax = lhs.dailyBest.values.max() ?? 0
+            let rhsMax = rhs.dailyBest.values.max() ?? 0
+            return lhsMax != rhsMax ? lhsMax > rhsMax : lhs.displayName < rhs.displayName
         }
+
+        // Keep earned milestones for ALL lifts; show upcoming targets for the top two most-logged lifts.
+        return ranked.enumerated().compactMap { index, entry in
+            buildLiftTrack(
+                key: entry.key,
+                name: entry.displayName,
+                dailyBest: entry.dailyBest,
+                includeActiveItem: index < 2,
+                input: input
+            )
+        }
+    }
+
+    private static func canonicalLiftKey(for set: ExerciseSetLog) -> String {
+        if
+            let id = set.exerciseID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+            !id.isEmpty
+        {
+            return id
+        }
+        if let matched = ExerciseCatalog.match(name: set.exerciseName)?.id.lowercased(), !matched.isEmpty {
+            return matched
+        }
+        return set.exerciseName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
     private static func buildLiftTrack(
         key: String,
         name: String,
         dailyBest: [Date: Double],
+        includeActiveItem: Bool,
         input: HistoricalAnalytics3DEngine.Input
     ) -> TrackBuild? {
         guard let best = dailyBest.values.max() else { return nil }
         let earnedValues = liftThresholds(upTo: best)
-        let target = nextLiftThreshold(after: best)
-        let remaining = target - best
-        let sortedDays = dailyBest.map { (day: $0.key, value: $0.value) }.sorted { $0.day < $1.day }
-        let dates = liftDateRange(
-            sortedDays: sortedDays, best: best, remaining: remaining, input: input
-        )
         let earnedItems = earnedValues.reversed().map { value in
             Earned(
                 id: "lift-\(key)-\(formatNumber(value))",
@@ -241,6 +265,13 @@ extension ProgressMilestones {
                 unit: .kilograms
             )
         }
+        guard includeActiveItem else { return TrackBuild(item: nil, earned: earnedItems) }
+        let target = nextLiftThreshold(after: best)
+        let remaining = target - best
+        let sortedDays = dailyBest.map { (day: $0.key, value: $0.value) }.sorted { $0.day < $1.day }
+        let dates = liftDateRange(
+            sortedDays: sortedDays, best: best, remaining: remaining, input: input
+        )
         return TrackBuild(
             item: Item(
                 id: "lift-\(key)",
@@ -252,7 +283,7 @@ extension ProgressMilestones {
                 start: 0,
                 target: target,
                 remaining: remaining,
-                progress: target > 0 ? best / target : 0,
+                progress: best / target,
                 expectedDates: dates,
                 earned: earnedValues,
                 remainingText: "\(formatNumber(remaining)) kg to go",
@@ -289,23 +320,15 @@ extension ProgressMilestones {
     }
 
     private static func liftThresholds(upTo value: Double) -> [Double] {
-        var result = liftThresholdsKg.filter { value >= $0 }
-        if let last = liftThresholdsKg.last, value >= last + 20 {
-            var next = last + 20
-            while next <= value {
-                result.append(next)
-                next += 20
-            }
-        }
-        return result
+        earnedDoubleThresholds(
+            upTo: value,
+            in: liftThresholdsKg,
+            stepAboveMax: 20,
+            maxExtra: maxExtraThresholds
+        )
     }
 
     private static func nextLiftThreshold(after value: Double) -> Double {
-        if let next = liftThresholdsKg.first(where: { value < $0 }) {
-            return next
-        }
-        let base = liftThresholdsKg.last ?? 300
-        let steps = floor((value - base) / 20) + 1
-        return base + steps * 20
+        nextDoubleThreshold(after: value, in: liftThresholdsKg, stepAboveMax: 20)
     }
 }

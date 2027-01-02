@@ -7,6 +7,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     case todayEmpty
     case todayPopulated
     case todaySuggestions
+    case todayMilestones
+    case todayRecaps
     case todayOffline
     case todayError
     case empty
@@ -63,6 +65,8 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
     var initialPath: [SpindleRoute] {
         switch self {
         case .todayEmpty, .todayPopulated, .todaySuggestions, .todayOffline, .todayError: []
+        case .todayMilestones: [.milestones]
+        case .todayRecaps: [.recaps]
         case .empty, .populated, .offline, .error: [.training]
         case .clewEmpty, .clewPattern, .clewPopulated, .clewResponding, .clewInterrupted, .clewOffline,
              .clewError: [.clew]
@@ -97,10 +101,10 @@ enum AppLaunchScenario: String, CaseIterable, Sendable {
         case .todayPopulated, .populated, .healthPopulated, .clewPopulated, .clewResponding,
              .clewInterrupted:
             Self.populatedSnapshots
-        case .clewPattern:
-            Self.patternSnapshots
-        case .todaySuggestions:
-            Self.habitSnapshots
+        case .clewPattern: Self.patternSnapshots
+        case .todaySuggestions: Self.habitSnapshots
+        case .todayMilestones: Self.milestoneSnapshots
+        case .todayRecaps: Self.recapSnapshots
         default:
             []
         }

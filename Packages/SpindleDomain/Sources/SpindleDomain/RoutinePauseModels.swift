@@ -1,6 +1,6 @@
 public import Foundation
 
-/// Whole days off from the routine. Paused days never break a streak and send no reminders.
+/// Whole days off from the routine. Paused days stay protected and send no reminders.
 public struct RoutinePause: Codable, Equatable, Sendable {
     public let firstDay: Date
     public let lastDay: Date

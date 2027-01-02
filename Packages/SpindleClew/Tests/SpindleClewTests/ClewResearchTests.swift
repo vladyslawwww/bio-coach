@@ -10,6 +10,7 @@ struct ClewResearchTests {
         #expect(ClewCalculation.evaluate("multiply", 60, 8) == 480)
         #expect(ClewCalculation.evaluate("divide", 480, 8) == 60)
         #expect(ClewCalculation.evaluate("percent_change", 80, 90) == 12.5)
+        #expect(ClewCalculation.evaluate("percent_change", 0, 90) == nil)
         #expect(ClewCalculation.evaluate("divide", 10, 0) == nil)
         #expect(ClewCalculation.evaluate("multiply", .greatestFiniteMagnitude, 2) == nil)
         #expect(ClewCalculation.evaluate("add", .nan, 2) == nil)

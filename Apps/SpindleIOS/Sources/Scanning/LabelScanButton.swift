@@ -14,6 +14,9 @@ struct LabelScanButton: View {
     @Environment(\.openURL) private var openURL
     @State private var showCamera = false
     @State private var isDenied = false
+    #if DEBUG
+        @State private var scriptedScans = 0
+    #endif
     @State private var picked: PhotosPickerItem?
     @State private var photo: Data?
     @State private var outcome: String?
@@ -26,6 +29,7 @@ struct LabelScanButton: View {
             actions {
                 Button(title, systemImage: "text.viewfinder") { Task { await openCamera() } }
                     .buttonStyle(SpindleSecondaryButtonStyle())
+                    .accessibilityIdentifier(AccessibilityID.labelScan)
                 PhotosPicker("Choose a photo", selection: $picked, matching: .images)
                     .font(.subheadline)
                     .foregroundStyle(SpindlePalette.ink)
@@ -50,6 +54,7 @@ struct LabelScanButton: View {
                 .foregroundStyle(SpindlePalette.inkMuted)
             } else if let outcome {
                 Text(outcome).font(.footnote).foregroundStyle(SpindlePalette.ink)
+                    .accessibilityIdentifier(AccessibilityID.labelScanResult)
             }
         }
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
@@ -68,6 +73,13 @@ struct LabelScanButton: View {
     }
 
     private func openCamera() async {
+        #if DEBUG
+            if let scan = AppLaunchScenario.fixtureLabel(afterScans: scriptedScans) {
+                scriptedScans += 1
+                onStart()
+                return report(onScan(scan))
+            }
+        #endif
         isDenied = await !CameraAccess.request()
         showCamera = !isDenied
     }

@@ -73,6 +73,14 @@ enum AccessibilityID {
     static let trainEmptyRoutinesButton = "spindle.train.emptyRoutinesButton"
     static let exerciseSaveSet = "spindle.exercise.saveSet"
     static let trainStatusBanner = "spindle.train.statusBanner"
+    static let trainGymsButton = "spindle.train.gymsButton"
+    static let gymsDone = "spindle.gyms.done"
+    static let gymAddMachine = "spindle.gyms.addMachine"
+    static let machineName = "spindle.machine.name"
+    static let machineSave = "spindle.machine.save"
+    static let machineCancel = "spindle.machine.cancel"
+    static let labelScan = "spindle.label.scan"
+    static let labelScanResult = "spindle.label.result"
 
     // Clew
     static let clewThreadsButton = "spindle.clew.threadsButton"

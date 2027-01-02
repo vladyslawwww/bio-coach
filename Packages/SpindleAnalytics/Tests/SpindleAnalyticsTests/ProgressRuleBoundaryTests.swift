@@ -133,14 +133,14 @@ struct ProgressRuleBoundaryTests {
         #expect(report.kpis.first { $0.id == "body-trend" }?.subtitle == "+0.00 kg/wk")
     }
 
-    @Test("Imported weigh-ins do not count as body check-in days")
-    func importedWeighInsDoNotCount() throws {
+    @Test("Weigh-ins without a body goal do not fabricate a body milestone")
+    func weighInsWithoutBodyGoalCreateNoBodyMilestone() throws {
         let progress = try ProgressMilestones(input: Self.input(checkIns: [
             Self.weighIn(80, daysAgo: 0, source: .manualEntry),
             Self.weighIn(80, daysAgo: 1, source: .appleHealth),
             Self.weighIn(80, daysAgo: 2, source: .appleHealth),
         ]))
-        #expect(progress.tracks.first { $0.id == "body" }?.count == 1)
+        #expect(progress.items.contains { $0.kind == .bodyGoal } == false)
     }
 
     @Test("A paused day with nothing done is protected but is not a full sweep")

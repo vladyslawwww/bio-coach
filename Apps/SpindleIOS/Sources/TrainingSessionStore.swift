@@ -60,6 +60,8 @@ final class TrainingSessionStore: ObservableObject {
         case .populated: InMemoryWorkoutSessionRepository(initial: AppLaunchScenario.fixtureWorkouts)
         case .todayPopulated:
             InMemoryWorkoutSessionRepository(initial: AppLaunchScenario.todayFixtureWorkouts)
+        case .todayMilestones:
+            InMemoryWorkoutSessionRepository(initial: AppLaunchScenario.milestoneFixtureWorkouts)
         default: InMemoryWorkoutSessionRepository()
         }
     }

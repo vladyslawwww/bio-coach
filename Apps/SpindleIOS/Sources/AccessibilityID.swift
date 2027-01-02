@@ -76,6 +76,12 @@ enum AccessibilityID {
     static let suggestionUndo = "spindle.suggestions.undo"
     static let suggestionUndoAll = "spindle.suggestions.undoAll"
 
+    // Milestones
+    static let milestonesHeadline = "spindle.milestones.headline"
+    static let milestonesItem = "spindle.milestones.item"
+    static let milestonesReached = "spindle.milestones.reached"
+    static let milestonesAsk = "spindle.milestones.ask"
+
     // Body numbers
     static let numbersReading = "spindle.numbers.reading"
     static let numbersStatusBanner = "spindle.numbers.statusBanner"

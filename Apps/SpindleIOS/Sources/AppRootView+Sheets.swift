@@ -9,11 +9,6 @@ extension AppRootView {
         case .routine: RoutineScheduleSheet(dailyRoutine: dailyRoutine)
         case .routines: routinesSheet
         case .gyms: FitNotesGymProfilesSheet(store: trainingStore, askClew: { askClew($0) })
-        case .awards:
-            ProgressMilestonesSheet(
-                milestones: executor.progressMilestones(),
-                weeklyGoal: dailyRoutine.archive.config.pillarThresholds.weeklyWorkoutTarget
-            )
         case .settings:
             MinimalHealthSettingsSheet(
                 health: health,

@@ -22,13 +22,13 @@ extension SpindleToolCatalog {
 }
 
 extension SpindleAppToolExecutor {
-    /// Hidden patterns stay in, because Clew can still read them.
+    /// The same pages as on the screen. `get_deep_analytics` also lists the patterns the user hid.
     func personalRecaps() async -> [PersonalRecap] {
         await RecapSource(
             input: routineInput(at: health.now()),
             thresholds: dailyRoutine.archive.config.pillarThresholds,
             bodyGoal: goals.result,
-            hiddenPatterns: []
+            hiddenPatterns: Set(HiddenPatterns.ids)
         ).recaps()
     }
 

@@ -59,6 +59,12 @@ public struct ConditioningSession: Identifiable, Codable, Equatable, Sendable {
             .contains { name.contains($0) }
     }
 
+    /// Makes a day no rest day. A walk does not, as with the walks of Apple Health.
+    public var isTraining: Bool {
+        let name = activity.lowercased()
+        return isCardio && !["walk", "spacer", "ходьб", "прогулян"].contains { name.contains($0) }
+    }
+
     public var paceSecondsPerKilometer: Double? {
         guard let distanceMeters, distanceMeters > 0 else { return nil }
         let pace = Double(durationSeconds) * 1000 / distanceMeters

@@ -98,6 +98,7 @@ struct PerformanceBudgetTests {
             let input = PatternFinder.Input(
                 snapshots: yearSnapshots,
                 sessions: yearSnapshots.flatMap(\.workouts),
+                cardio: [],
                 caffeine: caffeine,
                 now: yearSnapshots[364].day,
                 calendar: calendar

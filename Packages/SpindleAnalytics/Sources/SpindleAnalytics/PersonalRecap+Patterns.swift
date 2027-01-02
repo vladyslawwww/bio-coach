@@ -87,6 +87,7 @@ extension PersonalRecap {
             sessions: context.input.workouts.filter {
                 context.contains($0.startedAt) && $0.sets.contains { !$0.isWarmup }
             },
+            cardio: context.input.cardio.filter { context.contains($0.startedAt) },
             caffeine: context.input.wellnessSnapshot.caffeineLogs.filter { context.contains($0.loggedAt) },
             now: min(context.bounds.nextStart, context.input.referenceDate),
             calendar: context.input.calendar
@@ -140,11 +141,10 @@ extension PersonalRecap {
 
     private static func trainingDaySet(context: PeriodContext) -> Set<Date> {
         let cal = context.input.calendar
-        return Set(
-            context.input.workouts
-                .filter { context.contains($0.startedAt) && $0.sets.contains { !$0.isWarmup } }
-                .map { cal.startOfDay(for: $0.startedAt) }
-        )
+        let logged = context.input.workouts.filter { $0.sets.contains { !$0.isWarmup } }.map(\.startedAt)
+            + context.input.cardio.filter(\.isTraining).map(\.startedAt)
+            + context.input.healthSnapshots.filter(PatternDays.isTraining).map(\.day)
+        return Set(logged.filter(context.contains).map(cal.startOfDay))
     }
 
     private static func hydrationBars(

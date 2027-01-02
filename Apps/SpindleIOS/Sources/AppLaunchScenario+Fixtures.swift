@@ -5,7 +5,9 @@ import SpindleVision
 extension AppLaunchScenario {
     /// A slow loss over eight weeks, with the last weigh-in yesterday.
     var initialMeasurements: MeasurementCheckInSnapshot {
-        guard self == .todayPopulated || self == .todaySuggestions
+        guard
+            self == .todayPopulated || self == .todaySuggestions || self == .todayMilestones || self ==
+            .todayRecaps
         else { return MeasurementCheckInSnapshot() }
         let weights = [84.1, 84.0, 83.9, 83.6, 83.3, 83.1, 82.8, 82.4].enumerated()
         var readings = weights
@@ -129,6 +131,108 @@ extension AppLaunchScenario {
             }
         } catch {
             return []
+        }
+    }
+
+    var initialBodyGoal: BodyGoal? {
+        guard self == .todayMilestones || self == .todayRecaps else { return nil }
+        do {
+            return try BodyGoal(
+                measure: .weight,
+                start: 84.1,
+                startedOn: Self.fixtureDate.addingTimeInterval(-50 * 86400),
+                target: 78.0,
+                pacePerWeek: 0.5
+            )
+        } catch {
+            return nil
+        }
+    }
+
+    var initialCardio: [ConditioningSession] {
+        guard self == .todayMilestones || self == .todayRecaps else { return [] }
+        let offsets = [42, 35, 28, 21, 14, 7, 2]
+        return offsets.compactMap { daysAgo in
+            let date = Self.fixtureDate.addingTimeInterval(-Double(daysAgo) * 86400)
+            do {
+                return try ConditioningSession(
+                    activity: "Morning walk",
+                    startedAt: date,
+                    durationSeconds: 3100,
+                    distanceMeters: 5200
+                )
+            } catch {
+                return nil
+            }
+        }
+    }
+
+    static var milestoneSnapshots: [DailyHealthSnapshot] {
+        (0 ..< 28).map { daysAgo in
+            let day = fixtureDayStart.addingTimeInterval(-Double(daysAgo) * 86400)
+            return DailyHealthSnapshot(
+                id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: fixtureCalendar),
+                day: day,
+                steps: 6800 + (daysAgo % 4) * 550,
+                activeEnergyKcal: 420
+            )
+        }
+    }
+
+    static var recapSnapshots: [DailyHealthSnapshot] {
+        (0 ..< 45).map { daysAgo in
+            let day = fixtureDayStart.addingTimeInterval(-Double(daysAgo) * 86400)
+            let isStrongDay = daysAgo % 3 != 0
+            return DailyHealthSnapshot(
+                id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: fixtureCalendar),
+                day: day,
+                steps: isStrongDay ? 8600 : 5400,
+                activeEnergyKcal: isStrongDay ? 480 : 320,
+                sleep: SleepRecord(
+                    durationHours: isStrongDay ? 7.7 : 6.5,
+                    bedtimeHour24: isStrongDay ? 22.7 : 23.6
+                ),
+                nutrition: DailyNutrition(
+                    caloriesKcal: 2300,
+                    proteinGrams: isStrongDay ? 172 : 140,
+                    carbsGrams: 235,
+                    fatGrams: 70,
+                    targetCaloriesKcal: 2400,
+                    targetProteinGrams: 165,
+                    source: .fitatuViaHealthKit
+                ),
+                mood: MoodCheckIn(
+                    moodScore: isStrongDay ? 4 : 3,
+                    energyScore: isStrongDay ? 4 : 3,
+                    stressScore: 2
+                )
+            )
+        }
+    }
+
+    static var milestoneFixtureWorkouts: [WorkoutSession] {
+        let entries: [(daysAgo: Int, benchKg: Double)] = [
+            (49, 82.5), (46, 82.5), (42, 85), (39, 85), (35, 85),
+            (31, 87.5), (27, 87.5), (23, 87.5), (19, 90), (15, 90),
+            (11, 90), (7, 92.5), (3, 92.5),
+        ]
+        return entries.compactMap { entry in
+            do {
+                let set = try ExerciseSetLog(
+                    exerciseName: "Bench Press",
+                    exerciseID: "bench_press",
+                    loadKg: entry.benchKg,
+                    reps: 5,
+                    rir: 2,
+                    mindMuscleConnection: 4,
+                    perceivedTension: 4,
+                    muscleGroup: .chest
+                )
+                let date = fixtureDate.addingTimeInterval(-Double(entry.daysAgo) * 86400)
+                return WorkoutSession(startedAt: date, durationMinutes: 45, sets: [set])
+            } catch {
+                return nil
+            }
         }
     }
 }

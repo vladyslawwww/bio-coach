@@ -5,8 +5,9 @@ public actor BodyGoalRepository {
     private let store: AtomicJSONFileStore<BodyGoal>?
     private var memory: BodyGoal?
 
-    public init(file: URL? = nil) {
+    public init(file: URL? = nil, initial: BodyGoal? = nil) {
         store = file.map { AtomicJSONFileStore(file: $0) }
+        memory = initial
     }
 
     public static var local: BodyGoalRepository {

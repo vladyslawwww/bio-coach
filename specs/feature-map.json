@@ -44,6 +44,15 @@
         "spindle.suggestions.refuse",
         "spindle.suggestions.undo",
         "spindle.suggestions.undoAll",
+        "spindle.milestones.headline",
+        "spindle.milestones.item",
+        "spindle.milestones.reached",
+        "spindle.milestones.ask",
+        "spindle.recaps.picker",
+        "spindle.recaps.headline",
+        "spindle.recaps.back",
+        "spindle.recaps.next",
+        "spindle.recaps.ask",
         "spindle.pastDays.previousMonth",
         "spindle.pastDays.nextMonth",
         "spindle.everything.list",
@@ -83,6 +92,11 @@
         "spindle.suggestions.refuse",
         "spindle.suggestions.undo",
         "spindle.suggestions.undoAll",
+        "spindle.milestones.ask",
+        "spindle.recaps.picker",
+        "spindle.recaps.back",
+        "spindle.recaps.next",
+        "spindle.recaps.ask",
         "spindle.pastDays.previousMonth",
         "spindle.pastDays.nextMonth",
         "spindle.everything.list",
@@ -249,6 +263,29 @@
           "expectedVisible": [
             "spindle.suggestions.undo",
             "spindle.suggestions.undoAll"
+          ]
+        },
+        {
+          "id": "milestones",
+          "scenario": "todayMilestones",
+          "expectation": "Next milestone with a pace-based date range, active milestones with units and remaining work, and earned milestones.",
+          "expectedVisible": [
+            "spindle.milestones.headline",
+            "spindle.milestones.item",
+            "spindle.milestones.reached",
+            "spindle.milestones.ask"
+          ]
+        },
+        {
+          "id": "recaps",
+          "scenario": "todayRecaps",
+          "expectation": "Calendar and milestone recaps with only evidence-backed pages, approved scene, and manual navigation controls.",
+          "expectedVisible": [
+            "spindle.recaps.picker",
+            "spindle.recaps.headline",
+            "spindle.recaps.back",
+            "spindle.recaps.next",
+            "spindle.recaps.ask"
           ]
         },
         {
@@ -688,6 +725,49 @@
           "from": "everything",
           "to": "suggestions",
           "action": "choose:Suggestions in Everything"
+        },
+        {
+          "id": "day-everything-to-milestones",
+          "from": "everything",
+          "to": "milestones",
+          "action": "choose:Milestones in Everything"
+        },
+        {
+          "id": "day-milestones-ask",
+          "from": "milestones",
+          "to": "milestones",
+          "action": "tap:spindle.milestones.ask"
+        },
+        {
+          "id": "day-everything-to-recaps",
+          "from": "everything",
+          "to": "recaps",
+          "action": "choose:Recaps in Everything"
+        },
+        {
+          "id": "day-recaps-picker",
+          "from": "recaps",
+          "to": "recaps",
+          "action": "tap:spindle.recaps.picker"
+        },
+        {
+          "id": "day-recaps-next",
+          "from": "recaps",
+          "to": "recaps",
+          "action": "tap:spindle.recaps.next"
+        },
+        {
+          "id": "day-recaps-back",
+          "from": "recaps",
+          "to": "recaps",
+          "action": "tap:spindle.recaps.back",
+          "isReverseState": true
+        },
+        {
+          "id": "day-recaps-ask",
+          "from": "recaps",
+          "to": "recaps",
+          "action": "tap:spindle.recaps.ask"
         },
         {
           "id": "day-suggestions-try",

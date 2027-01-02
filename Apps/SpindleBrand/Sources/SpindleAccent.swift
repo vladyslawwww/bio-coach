@@ -16,7 +16,7 @@ extension Text {
 enum SpindleAccent {
     /// The first number with its unit: "1,750 mL", "7 h 30 min", "3".
     static func number(in words: String) -> Range<String.Index>? {
-        let units = "(?:[\\s\u{00A0}](?:mL|kcal|kg|cm|mg|min|g|h)\\b(?:\\s\\d+\\smin\\b)?)?"
+        let units = "(?:[\\s\u{00A0}](?:mL|kcal|kg|cm|km|mg|min|g|h)\\b(?:\\s\\d+\\smin\\b)?)?"
         let range = words.range(
             of: "\\d(?:[\\d.,\u{00A0}\u{202F}]*\\d)?" + units, options: .regularExpression
         )

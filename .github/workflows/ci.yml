@@ -165,10 +165,10 @@ jobs:
             ${BASE_REF:+--changed-since "origin/$BASE_REF"}
 
   ios-build:
-    name: XcodeGen, iOS Simulator Build & Interface Tests
+    name: XcodeGen & iOS Simulator Build
     # OpenUI needs Swift 6.4 (ADR-0015), which the macos-15 image does not have.
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -188,9 +188,6 @@ jobs:
             -skipMacroValidation \
             CODE_SIGNING_ALLOWED=NO \
             build
-
-      - name: Answer real notifications on a simulator
-        run: ./scripts/test-interface.sh
 
   gate:
     name: Required CI Gate

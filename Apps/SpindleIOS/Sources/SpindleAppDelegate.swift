@@ -26,7 +26,15 @@ final class SpindleAppDelegate: NSObject, UIApplicationDelegate {
         } ?? .local
     )
 
-    lazy var surfaces = SpindleSurfaces(health: health)
+    lazy var surfaces: SpindleSurfaces = {
+        #if DEBUG
+            if scenario != nil {
+                return SpindleSurfaces(health: health, routine: AppLaunchScenario.reminderRoutine)
+            }
+        #endif
+        return SpindleSurfaces(health: health)
+    }()
+
     private var stopObservingHealth: (@Sendable () -> Void)?
     private var isRefreshing = false
     private var pendingCompletions: [CheckedContinuation<Void, Never>] = []

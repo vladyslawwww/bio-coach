@@ -20,19 +20,32 @@ final class NotificationAnswerTests: XCTestCase {
         _ = reminder()
         app.terminate()
         // Closing the app can take longer than the banner stays.
-        element(timeout: 1).tap()
+        element("Sample reminder", timeout: 1).tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        // iOS starts it without the scenario. On a new simulator the setup comes first and keeps the link.
+        let close = app.buttons["Close"]
+        if close.waitForExistence(timeout: 10) {
+            close.tap()
+        }
+        XCTAssertTrue(app.navigationBars["Training"].waitForExistence(timeout: 20))
         assertKeepsRunning()
     }
 
-    func testAskingAgainLaterKeepsTheAppRunning() {
+    func testAskingAgainLaterComesBackInAnHour() {
         press("In 1 hour")
         assertKeepsRunning()
+        assertOutcome("later 3600, done 0")
     }
 
-    func testFinishingTheStepKeepsTheAppRunning() {
+    func testFinishingTheStepSavesIt() {
         press("Sample done")
         assertKeepsRunning()
+        assertOutcome("later 0, done 1")
+    }
+
+    private func assertOutcome(_ expected: String) {
+        let sent = send("--spindle-reminder-outcome", title: "Outcome:")
+        XCTAssertTrue(sent.label.contains(expected), sent.label)
     }
 
     private func press(_ button: String) {
@@ -42,24 +55,28 @@ final class NotificationAnswerTests: XCTestCase {
         action.tap()
     }
 
-    /// Leaves the app, because iOS shows its banner only while another screen is open.
     private func reminder() -> XCUIElement {
-        app.launchArguments = ["--spindle-scenario", "todayPopulated", "--spindle-reminder"]
+        send("--spindle-reminder", title: "Sample reminder")
+    }
+
+    /// Leaves the app, because iOS shows its banner only while another screen is open.
+    private func send(_ argument: String, title: String) -> XCUIElement {
+        app.launchArguments = ["--spindle-scenario", "todayPopulated", argument]
         app.launch()
         let allow = springboard.buttons["Allow"]
         if allow.waitForExistence(timeout: 5) {
             allow.tap()
         }
         XCUIDevice.shared.press(.home)
-        let sent = element(timeout: 30)
+        let sent = element(title, timeout: 30)
         XCTAssertTrue(sent.exists, "The reminder never came")
         return sent
     }
 
     /// The reminder as a banner, or in Notification Center once a slow runner has missed the banner.
-    private func element(timeout: TimeInterval) -> XCUIElement {
+    private func element(_ title: String, timeout: TimeInterval) -> XCUIElement {
         let sent = springboard.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "Sample reminder")).firstMatch
+            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         if !sent.waitForExistence(timeout: timeout) {
             springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0))
                 .press(

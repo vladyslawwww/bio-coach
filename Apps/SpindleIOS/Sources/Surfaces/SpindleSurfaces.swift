@@ -17,12 +17,13 @@ extension Notification.Name {
 final class SpindleSurfaces {
     private static let logger = Logger(subsystem: "io.github.vladyslawwww.spindle", category: "surfaces")
     private let health: HealthStore
-    private let routine = DailyRoutineRepository.local
+    private let routine: DailyRoutineRepository
     private let wellness = WellnessRoutineRepository.local
     private let calendar = Calendar.current
 
-    init(health: HealthStore) {
+    init(health: HealthStore, routine: DailyRoutineRepository = .local) {
         self.health = health
+        self.routine = routine
     }
 
     func connect() {

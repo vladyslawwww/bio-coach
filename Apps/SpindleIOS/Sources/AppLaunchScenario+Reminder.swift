@@ -1,44 +1,86 @@
 #if DEBUG
     import SpindleDomain
+    import SpindlePersistence
     import UIKit
     import UserNotifications
 
     @MainActor
     extension AppLaunchScenario {
+        /// The routine that a reminder button changes in a scenario, apart from the saved one. The next
+        /// launch
+        /// reads the change from it.
+        static let reminderRoutine = DailyRoutineRepository(
+            file: .temporaryDirectory.appending(path: "spindle.ui-test/routine.json")
+        )
+        private static let reminderID = "spindle.ui-test"
+        private static let outcomeID = "spindle.ui-test.outcome"
+        private static let stepID = "ui-test"
+
         /// Sends one real reminder once the app is left, because iOS shows no banner over an open app. A UI
-        /// test then answers it from outside.
+        /// test then answers it from outside. The next launch reports in the same way what the answer did.
         static func sendRequestedReminder() async throws {
-            guard
-                current() != nil,
-                ProcessInfo.processInfo.arguments.contains("--spindle-reminder")
-            else { return }
+            let arguments = ProcessInfo.processInfo.arguments
+            guard current() != nil else { return }
+            if arguments.contains("--spindle-reminder") {
+                try await send(reminderID, sampleReminder())
+            } else if arguments.contains("--spindle-reminder-outcome") {
+                try await send(outcomeID, outcome())
+            }
+        }
+
+        private static func sampleReminder() async throws -> UNNotificationContent {
             UserDefaults.standard.removeObject(forKey: SpindleAppDelegate.linkKey)
-            // No saved list has this step, so finishing it changes nothing.
+            let item = try RoutineItem(id: stepID, kind: .eveningCloseout, title: "Sample")
+            try await reminderRoutine.saveConfig(DailyRoutineConfig(items: [item]))
+            try await reminderRoutine.clearOverride(itemID: stepID, dayID: today)
             let step = TodayGlance.Step(
-                id: "ui-test",
-                title: "Sample",
+                id: stepID,
+                title: item.title,
                 detail: "",
-                kind: .eveningCloseout,
-                slot: .evening,
+                kind: item.kind,
+                slot: item.slot,
                 finishesWithTap: true
             )
             await SpindleNotification.registerCategories(finishing: [step])
+            return SpindleNotification.content(
+                title: "Sample reminder", body: "Sent by a UI test.", link: .training, about: step
+            )
+        }
+
+        /// Read back from iOS and from the saved routine, not from what the button handler remembers.
+        private static func outcome() async throws -> UNNotificationContent {
+            let later = await UNUserNotificationCenter.current().pendingNotificationRequests()
+                .first { $0.identifier == SpindleNotification.laterID(reminderID) }
+            let wait = (later?.trigger as? UNTimeIntervalNotificationTrigger).map { Int($0.timeInterval) }
+            let isSame = later?.content.userInfo[SpindleNotification.stepKey] as? String == stepID
+            let done = try await reminderRoutine.loadArchive().override(for: today).completedItemIDs
+            return SpindleNotification.content(
+                title: "Outcome: later \(isSame ? wait ?? 0 : 0), done \(done.count)",
+                body: "Sent by a UI test.",
+                link: .today
+            )
+        }
+
+        private static var today: String {
+            DailyHealthSnapshot.dayIdentifier(for: .now, calendar: .current)
+        }
+
+        private static func send(_ id: String, _ content: UNNotificationContent) async throws {
             let center = UNUserNotificationCenter.current()
-            center.removePendingNotificationRequests(withIdentifiers: ["spindle.ui-test"])
-            center.removeDeliveredNotifications(withIdentifiers: ["spindle.ui-test"])
+            let old = [reminderID, SpindleNotification.laterID(reminderID), outcomeID]
+            center.removePendingNotificationRequests(withIdentifiers: old)
+            center.removeDeliveredNotifications(withIdentifiers: old)
             guard try await center.requestAuthorization(options: [.alert]) else { return }
             await BackgroundWaiter().wait()
-            let backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "spindle.ui-test")
+            let backgroundTask = UIApplication.shared.beginBackgroundTask(withName: id)
             defer {
                 if backgroundTask != .invalid {
                     UIApplication.shared.endBackgroundTask(backgroundTask)
                 }
             }
             try await center.add(UNNotificationRequest(
-                identifier: "spindle.ui-test",
-                content: SpindleNotification.content(
-                    title: "Sample reminder", body: "Sent by a UI test.", link: .training, about: step
-                ),
+                identifier: id,
+                content: content,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)
             ))
         }

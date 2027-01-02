@@ -8,6 +8,7 @@ struct ClewReplyLineTests {
         "Total = [see above] shows progress",
         "Protein = 150 g",
         "Don't rush, sleep first,",
+        "Week = great(ish), good job today",
     ])
     func remarksInClosedBlock(remark: String) {
         #expect(ClewReplySegment.split("```openui\nroot = Stack([])\n\(remark)\n```") == [

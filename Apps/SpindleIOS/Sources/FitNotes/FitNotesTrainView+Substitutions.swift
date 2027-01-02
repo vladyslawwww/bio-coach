@@ -6,11 +6,10 @@ extension FitNotesTrainView {
     func substitutionMenu(for group: FitNotesExerciseGroup) -> some View {
         let preferences = trainingStore.state.gyms
         if
-            let gym = preferences.venues.first(where: { $0.id == preferences.defaultVenueID }),
-            let movement = movementGroup(for: group, preferences: preferences, gym: gym)
+            let gym = preferences.venues.first(where: { $0.id == preferences.defaultVenueID })
         {
             let options = gym.substitutions(
-                movement: movement,
+                movement: movementGroup(for: group, preferences: preferences, gym: gym),
                 exercise: group.exerciseName,
                 excludingMachineID: group.entries.last?.loggedSet.machineID,
                 library: preferences.exerciseLibrary
@@ -18,10 +17,10 @@ extension FitNotesTrainView {
             if !options.exercises.isEmpty || !options.machines.isEmpty {
                 Menu("Swap Exercise", systemImage: "arrow.left.arrow.right") {
                     ForEach(options.machines) { option in
-                        Button(option.machine.name) {
+                        Button("\(option.exercise.name), \(option.machine.name)") {
                             swapExercise(group, to: FitNotesExerciseSelection(
-                                name: option.machine.exerciseName,
-                                exerciseID: option.machine.exerciseID,
+                                name: option.exercise.name,
+                                exerciseID: option.exercise.id,
                                 loadKg: nil,
                                 reps: group.defaultReps,
                                 restSeconds: group.restSeconds,
@@ -63,6 +62,7 @@ extension FitNotesTrainView {
         }) {
             return machine.movementGroup
         }
+        // A machine's movement describes its main exercise only, so its other exercises are looked up here.
         switch ExerciseCatalog.match(name: name)?.primaryMuscle {
         case .chest, .frontDelts, .sideDelts, .triceps: return .push
         case .backLats, .upperBack, .rearDelts, .biceps, .forearms: return .pull

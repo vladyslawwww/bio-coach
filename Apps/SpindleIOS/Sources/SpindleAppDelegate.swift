@@ -42,7 +42,16 @@ final class SpindleAppDelegate: NSObject, UIApplicationDelegate {
             surfaces.connect()
         }
         startObservingHealth()
-        Task { await SpindleNotification.registerCategories() }
+        Task {
+            await SpindleNotification.registerCategories()
+            #if DEBUG
+                do {
+                    try await AppLaunchScenario.sendRequestedReminder()
+                } catch {
+                    assertionFailure("Could not send the reminder of a UI test: \(error)")
+                }
+            #endif
+        }
         return true
     }
 
@@ -50,7 +59,11 @@ final class SpindleAppDelegate: NSObject, UIApplicationDelegate {
         WatchLink.shared.retry()
     }
 
-    static func open(_ link: SpindleLink) {
+    /// The pattern a tapped notification was about, until the window shows it.
+    static var openedPatternID: String?
+
+    static func open(_ link: SpindleLink, patternID: String? = nil) {
+        openedPatternID = patternID
         UserDefaults.standard.set(link.rawValue, forKey: linkKey)
     }
 

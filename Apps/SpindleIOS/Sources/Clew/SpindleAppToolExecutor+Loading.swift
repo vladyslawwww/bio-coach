@@ -7,17 +7,21 @@ import SpindleSync
 
 /// Live on-device tool executor connecting the BYOK AI harness to every Spindle store and repository.
 extension SpindleAppToolExecutor {
-    func computeProactiveSignals(now: Date = Date()) async -> [ProactiveClewSignal] {
+    /// A pattern the user opened from a notification comes first.
+    func computeProactiveSignals(opened: String?, now: Date = Date()) async -> [ProactiveClewSignal] {
         let plans = await loadPlansSafe()
         let busy = await loadCalendarBusyWindowsSafe(from: now, days: 7)
-        return ProactiveClewEngine.signals(
+        let patterns = await healthPatterns().filter { !HiddenPatterns.ids.contains($0.id) }
+        let signals = ProactiveClewEngine.signals(
             sessions: trainingStore.state.history,
             snapshots: health.snapshots,
             plans: plans,
             busyWindows: busy,
-            patterns: healthPatterns(),
+            patterns: patterns.filter { $0.id == opened } + patterns,
             now: now
         )
+        guard let opened else { return signals }
+        return signals.filter { $0.patternID == opened } + signals.filter { $0.patternID != opened }
     }
 
     func loadPlansSafe() async -> [PlannedActivityBlock] {

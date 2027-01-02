@@ -119,17 +119,17 @@ struct SpokenSetShape {
 
     private func two(_ shape: String) -> (load: Double?, reps: Double?) {
         let (first, second) = (values[0], values[1])
-        if shape.wholeMatch(of: /a?nk[-wc]*[xs]?nr|a?nk[-c]?[xs]?n/) != nil {
+        if shape.wholeMatch(of: /a?nk[-c]*[xs]?nr|a?nk[-c]?[xs]?n/) != nil {
             return (first, second)
         }
-        if shape.wholeMatch(of: /[xs]?nr[-wc]*a?nk|[xs]n-?a?nk|[xs]?nr?-?ank/) != nil {
+        if shape.wholeMatch(of: /[xs]?nr[-c]*a?nk|[xs]n-?a?nk|[xs]?nr?-?ank/) != nil {
             return (second, first)
         }
         // Without units the order is a guess when "8 po 80" has far more reps than weight.
         let isLikely = { (load: Double, reps: Double) in reps <= 30 || load >= reps }
         if shape.wholeMatch(of: /a?n-?[xs]nr?/) != nil {
-            // "3 by 8" is three sets of eight.
-            if shape.contains("s"), first <= 6 {
+            // "3 by 8" is three sets of eight, and "10 x 10" may be ten.
+            if shape.contains("s"), first <= 6 || first <= 10 && second <= first {
                 return (nil, second)
             }
             // "10 po 20" may also be ten reps of 20 kg.

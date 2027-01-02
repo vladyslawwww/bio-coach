@@ -61,8 +61,11 @@ struct SpokenSetReading {
             } else {
                 continue
             }
-            if let negated = negationStart(before: index) {
-                clear(negated ..< end)
+            // "After the warm-up" is the set that follows it.
+            let lead = word(index - 1) == "the" ? index - 2 : index - 1
+            let after = ["after", "po", "після"].contains(word(lead)) ? lead : nil
+            if let other = after ?? negationStart(before: index) {
+                clear(other ..< end)
                 return false
             }
             clear(index ..< end)
@@ -89,9 +92,22 @@ struct SpokenSetReading {
             clear(start - 1 ..< index + 1)
             return nil
         }
+        // "80 for 8, 2 reps to failure" left two.
+        if Self.isRepetitions(before), number(start - 2) != nil, statesReps(before: start - 2) {
+            clear(start - 2 ..< index + 1)
+            return nil
+        }
         guard before.isEmpty || number(start - 1) != nil || Self.isUnit(before) else { return nil }
         clear(start ..< index + 1)
         return 0
+    }
+
+    /// Whether the reps were said before this number: "for 8", "8 reps", or a second number after the load.
+    private func statesReps(before index: Int) -> Bool {
+        let earlier = (0 ..< index).filter { number($0) != nil }
+        return earlier.count > 1 || earlier.contains {
+            Self.isRepetitions(word($0 + 1)) || Self.beforeReps.contains(word($0 - 1))
+        }
     }
 
     /// RPE 8 is two reps in reserve.
@@ -150,12 +166,13 @@ struct SpokenSetReading {
             let head = negationStart(before: start)
             clear((head ?? start) ..< afterEnd)
             return head == nil ? validRIR(after) : nil
-        case let (before?, .some) where hasUnit(index + 1):
+        // "2 RIR 8 reps", but "8 RIR 2 reps" may have them the other way round.
+        case let (before?, after?) where hasUnit(index + 1) && before < after:
             let head = negationStart(before: start - 1)
             clear((head ?? start - 1) ..< index + 1)
             return head == nil ? validRIR(before) : nil
         case (.some, .some):
-            clear(start - 1 ..< index + 2)
+            clear(start - 1 ..< index + (hasUnit(index + 1) ? 3 : 2))
             return nil
         case (nil, nil):
             clear((negationStart(before: start) ?? start) ..< index + 1)
@@ -163,8 +180,15 @@ struct SpokenSetReading {
         }
     }
 
-    /// "3 sets of 8" logs one set of 8.
+    /// "3 sets of 8" logs one set of 8, and "set 3" is which set it was.
     private mutating func dropSetCount() {
+        let named = tokens.indices.first { index in
+            Self.isSets(word(index)) && number(index - 1) == nil && !Self.isUnit(word(index + 2))
+                && number(index + 1).map { $0 <= 10 } == true
+        }
+        if let named {
+            clear(named ..< named + 2)
+        }
         if let index = tokens.indices.first(where: { number($0) != nil && Self.isSets(word($0 + 1)) }) {
             clear(index ..< index + 2)
         }
@@ -185,8 +209,9 @@ struct SpokenSetReading {
             return false
         }
         clear(index ..< end)
-        // "Bodyweight minus 20" is less than that.
-        return !(["minus", "мінус", "?"].contains(word(end)) && number(end + 1) != nil)
+        // "Bodyweight minus 20" is less than that, also after a pause.
+        let next = word(end).isEmpty ? end + 1 : end
+        return !(["minus", "мінус", "?"].contains(word(next)) && number(next + 1) != nil)
     }
 
     // MARK: - Helpers

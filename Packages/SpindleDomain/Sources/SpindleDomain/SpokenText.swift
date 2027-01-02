@@ -30,7 +30,7 @@ struct SpokenText {
         var found: [Token] = []
         // Numbers, words, punctuation that ends a phrase, and symbols that belong to a number: "80%", "-20".
         let pattern = #"\d+(?:[.,]\d+)?|\p{L}+|[,.;:!?](?=\s|$)"#
-            + #"|[-–−/~+*=<>\p{Sc}#&.,:](?=\d)|[%‰\p{Sc}*/+=<>]"#
+            + #"|[-–—−/~](?=\s?\d)|[+*=<>\p{Sc}#&.,:](?=\d)|[%‰\p{Sc}*/+=<>]"#
         var rest = plain[...]
         while let range = rest.range(of: pattern, options: .regularExpression) {
             let raw = String(rest[range])
@@ -41,7 +41,13 @@ struct SpokenText {
                 let number = Double(raw.replacingOccurrences(of: ",", with: isThousands ? "" : "."))
                 found.append(Token(raw: raw, word: raw, number: number))
             } else {
-                let isPause = ",.;:!?".contains(raw) && (rest[range.upperBound...].first?.isNumber != true)
+                // "Bench - 80 kg" and "80 kg - 8 reps" only pause. "1 - 2" and "pull up - 20 kg" mean more.
+                let isSpaced = rest[range.upperBound...].first?.isWhitespace == true
+                let afterNumber = found.last?.number != nil
+                let isDash = isSpaced && !afterNumber && ("–—".contains(raw)
+                    || "-−".contains(raw) && SpokenSetReading.isUnit(found.last?.word ?? ""))
+                let isPause = isDash
+                    || ",.;:!?".contains(raw) && (rest[range.upperBound...].first?.isNumber != true)
                 found.append(
                     raw.first?.isLetter == true
                         ? Token(raw: raw, word: word, number: nil) : isPause ? .pause : .unknown

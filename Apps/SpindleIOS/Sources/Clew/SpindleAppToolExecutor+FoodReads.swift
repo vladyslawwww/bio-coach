@@ -42,16 +42,18 @@ extension SpindleAppToolExecutor {
     func readFoodLog(_ call: BYOKToolCall) throws -> BYOKToolExecutionOutcome {
         guard !health.isFoodLogUnreadable else { throw FoodLogError.unavailable }
         let calendar = health.calendar
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
         let last = try ClewFood.time(
             call.arguments["date"], now: health.now(), calendar: calendar
         )
         let count = min(max(call.arguments["days"]?.intValue ?? 1, 1), 31)
-        let days = (0 ..< count).compactMap { calendar.date(byAdding: .day, value: -$0, to: last) }
+        let days = (0 ..< count).compactMap { gregorian.date(byAdding: .day, value: -$0, to: last) }
         var output: [String: BYOKJSONValue] = [
             "days": .array(days.map { day in
                 ClewFood.record(
                     of: FoodTotals(health.foodEntries(on: day)),
-                    day: DailyHealthSnapshot.dayIdentifier(for: day, calendar: calendar)
+                    day: DailyHealthSnapshot.dayIdentifier(for: day, calendar: gregorian)
                 )
             }),
             "goals": .object(nutritionGoalJSON()),

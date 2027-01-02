@@ -77,8 +77,8 @@ extension SpindleAppToolExecutor {
                 toolName: call.name,
                 title: title,
                 detail: detail,
-                isMutation: true,
-                undoPayload: encodeUndoPayload(prefix: Self.foodUndoKind, value: undo)
+                isMutation: !undo.isEmpty,
+                undoPayload: undo.isEmpty ? nil : encodeUndoPayload(prefix: Self.foodUndoKind, value: undo)
             )
         )
     }

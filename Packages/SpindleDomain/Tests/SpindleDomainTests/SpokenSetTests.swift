@@ -137,6 +137,7 @@ struct SpokenSetTests {
         Example("bench one oh five for five", "bench", 105, 5),
         Example("bench one oh five kilos for five", "bench", 105, 5),
         Example("bench one oh two point five for five", "bench", 102.5, 5),
+        Example("lateral raise 10, 9 reps", "lateral raise", 10, 9),
         // Joining words inside a name.
         Example("wyciskanie na ławce 80 na 8", "wyciskanie na ławce", 80, 8),
         Example("martwy ciąg z hantlami 40 na 10", "martwy ciąg z hantlami", 40, 10),
@@ -248,5 +249,12 @@ extension SpokenSetTests {
         #expect(ExerciseCatalog.exercise(spoken: "bench", own: own)?.id == "my-bench")
         let twice = own + [NamedExercise(name: "deadlift", id: "other")]
         #expect(ExerciseCatalog.exercise(spoken: "deadlift", own: twice) == nil)
+    }
+
+    @Test("Only silence is empty")
+    func emptySet() {
+        #expect(SpokenSet("").isEmpty)
+        #expect(!SpokenSet("bench").isEmpty)
+        #expect(!SpokenSet("80 kg").isEmpty)
     }
 }

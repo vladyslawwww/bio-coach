@@ -40,7 +40,9 @@ final class BarcodeCameraModel {
     func run(onBarcode: @escaping (ScannedBarcode) -> Void) async {
         self.onBarcode = onBarcode
         #if DEBUG
-            script = Self.scriptedCodes()
+            if script == nil {
+                script = Self.scriptedCodes()
+            }
             if let script {
                 state = .scripted(script.first)
                 return

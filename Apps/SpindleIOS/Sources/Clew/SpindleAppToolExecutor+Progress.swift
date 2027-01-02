@@ -53,6 +53,7 @@ extension SpindleAppToolExecutor {
         case "get_competition_result": await readCompetitionResult(call.arguments)
         case "get_progress": await readProgress()
         case "set_goals": await writeGoals(call)
+        case "get_recaps": await executeRecapTool(call)
         default: await executeSuggestionTool(call)
         }
     }

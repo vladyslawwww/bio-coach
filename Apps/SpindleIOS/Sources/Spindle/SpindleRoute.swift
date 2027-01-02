@@ -8,6 +8,7 @@ enum SpindleRoute: Hashable {
     case goals
     case suggestions
     case milestones
+    case recaps
     case training
     case clew
     case numbers

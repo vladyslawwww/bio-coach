@@ -74,7 +74,7 @@ struct LabelQuantity: Hashable {
 
     private static func quantities(_ pattern: String, in text: String) -> [Self] {
         LabelText.matches(pattern, in: text).compactMap { groups in
-            guard groups.count > 3, let unit = unit(groups[3]) else { return nil }
+            guard let unit = unit(groups[3]) else { return nil }
             if let count = Double(groups[1].replacingOccurrences(of: ",", with: ".")) {
                 return Self(count: count, unit: unit)
             }

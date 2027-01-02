@@ -142,6 +142,7 @@ extension SupplementLabelTests {
         ["Magnesium", "Serving size: 2 pumps", "Amount per 1 pump", "Magnesium 200 mg"],
         ["Collagen", "Serving size: 30 ml liquid", "Amount per 15 ml", "Collagen 5 g"],
         ["Kolagen", "Porcja: 30 ml płynu", "W 15 ml", "Kolagen 5 g"],
+        ["Collagen", "Serving size: 30 ml", "15 ml", "Collagen 5 g"],
         ["Collagen", "Take 30 ml with water", "Amount per 15 ml", "Collagen 5 g"],
         ["Колаген", "Порція: 30 мл з водою", "У 15 мл", "Колаген 5 г"],
         ["Creatine", "Serving size: 5 g", "Per 10 grams", "Creatine 8 g"],

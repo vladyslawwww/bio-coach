@@ -126,15 +126,29 @@ extension SupplementLabelTests {
         #expect(read(rows) == nil)
     }
 
-    @Test("A herb above an equally large vitamin is the product once it has an amount")
-    func herbAboveVitamin() {
+    @Test("A herb above an equally large vitamin is the product once it has an amount", arguments: [
+        ("Ostropest", "Ekstrakt z ostropestu 200 mg"), ("Dynia", "Pestki dyni 200 mg"),
+        ("CLA", "CLA 1000 mg"),
+    ])
+    func herbAboveVitamin(herb: String, extract: String) {
         func label(_ extra: String) -> SupplementLabel? {
             SupplementLabel(LabelScan(rows: [
-                .init(text: "Ostropest", height: 3), .init(text: "Witamina E", height: 3), .init(text: extra),
+                .init(text: herb, height: 17), .init(text: "Witamina E", height: 20),
+                .init(text: extra, height: 5),
             ]))
         }
-        #expect(label("Ekstrakt z ostropestu 200 mg") == nil)
+        #expect(label(extract) == nil)
         #expect(label("60 kapsułek")?.name == "Vitamin E")
+    }
+
+    @Test("Every large omega-3 row is the headline, and the table has the dose")
+    func omegaInTwoLargeRows() {
+        let label = SupplementLabel(LabelScan(rows: [
+            .init(text: "Omega-3", height: 20), .init(text: "Omega-3 1000 mg", height: 17),
+            .init(text: "Fish oil 2000 mg", height: 5), .init(text: "Omega-3 950 mg", height: 5),
+            .init(text: "EPA 550 mg", height: 5), .init(text: "DHA 350 mg", height: 5),
+        ]))
+        #expect(label?.amount == "950")
     }
 
     @Test("A headline after a smaller ingredient is still the headline")

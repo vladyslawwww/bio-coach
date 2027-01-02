@@ -76,16 +76,18 @@ def restore_backup():
             fh.write(original)
         active_backup = None
 
-def descendants(root: int) -> list[int]:
-    """SwiftPM runs the tests in a process group of their own, which killpg on swift does not reach."""
+def descendants(pid: int) -> list[int]:
+    """Every process started below `pid`. SwiftPM runs the tests in a process group of their own."""
     children: dict[int, list[int]] = {}
-    for line in subprocess.check_output(["ps", "-Ao", "pid=,ppid="], text=True).splitlines():
-        pid, parent = map(int, line.split())
-        children.setdefault(parent, []).append(pid)
-    found, queue = [], [root]
-    while queue:
-        queue += (below := children.get(queue.pop(), []))
+    for row in subprocess.check_output(["ps", "-axo", "pid=,ppid="], text=True).splitlines():
+        child, parent = map(int, row.split())
+        children.setdefault(parent, []).append(child)
+    found: list[int] = []
+    waiting = [pid]
+    while waiting:
+        below = children.get(waiting.pop(), [])
         found += below
+        waiting += below
     return found
 
 def stop_test(proc: subprocess.Popen[str]) -> None:

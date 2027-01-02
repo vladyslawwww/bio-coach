@@ -1,0 +1,232 @@
+22000	jajko, jajka surowe	яйце, яйця	medium=44;large=50;extra large=56
+22010	jajko na twardo, gotowane	яйце варене	medium=44;large=50;extra large=56
+22014	jajko na miękko	яйце некруто	medium=44;large=50
+22505	jajko sadzone	яєчня, смажене яйце
+22502	jajecznica	яєчня бовтанка
+22001	białko jajka	яєчний білок	large=33
+22002	żółtko	жовток	large=17
+22050	jajko przepiórcze	перепелине яйце	egg=9
+13005	banan	банан	small=101;medium=118;large=136
+13039	jabłko	яблуко	small=149;medium=182;large=223
+13034	pomarańcza	апельсин	small=96;medium=131;large=184
+13024	mandarynka, klementynka	мандарин	small=76;medium=88
+13037	gruszka	груша	small=148;medium=178
+13043	brzoskwinia	персик	medium=150
+13399	nektarynka	нектарин	medium=142
+13100	śliwka	слива	fruit=66
+13000	morela	абрикос	fruit=35
+13021	kiwi	ківі	fruit=69
+13009	cytryna	лимон	fruit=58
+13067	limonka	лайм
+13040	grejpfrut	грейпфрут	Half=123
+13002	ananas	ананас
+13025	mango	манго	fruit=336
+13036	arbuz	кавун
+13742	melon	диня
+13014	truskawka, truskawki	полуниця	medium=12;cup=144
+13015	malina, maliny	малина
+13028	borówka, borówki, jagody	чорниця, лохина
+13029	jeżyna, jeżyny	ожина
+13008	czereśnia, czereśnie	черешня
+13395	winogrona	виноград
+13007	czarna porzeczka	чорна смородина
+13019	czerwona porzeczka	червона смородина
+13012	figa	інжир
+13018	granat	гранат
+13066	persymona, kaki	хурма
+13011	daktyl, daktyle suszone	фініки	medjool=24
+13046	rodzynki	родзинки
+13042	śliwka suszona	чорнослив	prune=9.5
+13001	morela suszona	курага
+13178	żurawina suszona	журавлина сушена
+13004	awokado	авокадо	fruit=201
+20385	pomidor, pomidory	помідор, томат	small=91;medium=123;large=182
+20172	pomidor koktajlowy, pomidorki	помідори чері	tomato=17
+20019	ogórek	огірок	cucumber=301
+20009	marchew, marchewka	морква	medium=61;large=72
+20353	marchew gotowana	морква варена
+20034	cebula	цибуля	small=70;medium=110;large=150
+20238	czerwona cebula	червона цибуля
+20041	papryka	перець болгарський	medium=119
+20087	papryka czerwona	перець червоний	medium=119
+20057	brokuł, brokuły	броколі
+20351	brokuł gotowany	броколі варена
+20016	kalafior	цвітна капуста
+20017	kalafior gotowany	цвітна капуста варена
+20116	kapusta biała	капуста білокачанна
+20014	kapusta czerwona	капуста червона
+20058	brukselka	брюссельська капуста
+20031	sałata	салат
+20200	sałata lodowa	салат айсберг
+20099	roszponka	корн салат
+20217	rukola	рукола
+20059	szpinak	шпинат
+20027	szpinak gotowany	шпинат варений
+20346	jarmuż	кале
+20020	cukinia	кабачок, цукіні	medium=196
+20053	bakłażan	баклажан
+20044	dynia	гарбуз
+20091	burak, buraki surowe	буряк
+20003	burak gotowany, buraczki	буряк варений
+20045	rzodkiewka, rzodkiewki	редис	medium=4.5
+20039	por	цибуля порей
+20023	seler naciowy	селера стеблова
+20055	seler korzeniowy	селера корінь
+20181	pietruszka korzeń, pasternak	пастернак
+20065	kalarepa	кольрабі
+20056	pieczarka, pieczarki	печериці, шампіньйони	medium=18
+20160	borowik, prawdziwek	білий гриб
+20103	kurka, kurki	лисички
+20072	groszek zielony	зелений горошок
+20037	groszek gotowany	горошок варений
+20049	kukurydza, kolba kukurydzy	кукурудза
+20299	szparagi gotowane	спаржа
+4008	ziemniak, ziemniaki surowe	картопля сира	small=170;medium=213
+4048	ziemniak, ziemniaki gotowane	картопля варена
+4026	ziemniak pieczony	картопля печена
+4040	puree ziemniaczane, tłuczone	картопляне пюре
+4101	batat	батат	medium=130
+4102	batat gotowany	батат варений
+9100	ryż biały suchy	рис сухий
+9104	ryż biały gotowany	рис варений
+9119	ryż basmati suchy	рис басматі сухий
+9125	ryż basmati gotowany	рис басматі варений
+9102	ryż brązowy suchy	рис бурий сухий
+9103	ryż brązowy gotowany	рис бурий варений
+9380	kasza gryczana sucha	гречка суха
+9321	kasza jęczmienna, pęczak suchy	перловка суха
+9322	kasza jęczmienna gotowana, pęczak	перловка варена
+9330	kasza jaglana sucha	пшоно сухе
+9331	kasza jaglana gotowana	пшоно варене
+9690	bulgur suchy, kasza bulgur	булгур сухий
+9691	bulgur gotowany	булгур варений
+9681	kuskus suchy	кускус сухий
+9683	kuskus gotowany	кускус варений
+9340	komosa ryżowa sucha	кіноа суха
+9341	komosa ryżowa gotowana	кіноа варена
+9610	kasza manna	манна крупа
+9810	makaron suchy, spaghetti	макарони сухі
+9811	makaron gotowany, spaghetti	макарони варені
+9870	makaron pełnoziarnisty suchy	макарони цільнозернові сухі
+9871	makaron pełnoziarnisty gotowany	макарони цільнозернові варені
+9313	owsianka na wodzie	вівсянка на воді
+7000	chleb, pieczywo	хліб
+7125	chleb pszenno-żytni	хліб пшенично житній
+7106	chleb żytni pełnoziarnisty	хліб житній
+7255	chleb z ziarnami, wieloziarnisty	хліб із зерном
+7200	chleb tostowy	тостовий хліб
+7111	chleb tostowy pełnoziarnisty	тостовий хліб цільнозерновий
+7259	bułka do burgera, hot doga	булочка для бургера
+7258	bajgiel	бейгл
+7180	pita	піта
+7815	tortilla pszenna, wrap	тортилья
+7500	bułka tarta	панірувальні сухарі
+9436	mąka pszenna	борошно пшеничне
+9533	mąka żytnia	борошно житнє
+9480	mąka orkiszowa	борошно спельтове
+9540	mąka gryczana	борошно гречане
+4090	skrobia ziemniaczana	картопляний крохмаль
+20359	soczewica sucha	сочевиця суха
+20360	soczewica gotowana	сочевиця варена
+20516	ciecierzyca sucha	нут сухий
+20507	ciecierzyca gotowana	нут варений
+20501	fasola sucha	квасоля суха
+20502	fasola gotowana	квасоля варена
+20515	groch suchy	горох сухий
+20506	groch gotowany	горох варений
+20500	bób gotowany	боби варені
+36017	pierś z kurczaka, filet surowy, kurczak	курка, куряче філе, куряча грудка сира
+36018	pierś z kurczaka pieczona, gotowana	куряча грудка готова
+36024	udko z kurczaka bez skóry surowe	куряче стегно без шкіри
+36002	udko z kurczaka ze skórą surowe	куряча ніжка сира
+36004	udko z kurczaka pieczone	куряча ніжка печена
+36022	podudzie z kurczaka, pałka	куряча гомілка
+36023	skrzydełko, skrzydełka z kurczaka	курячі крильця
+36301	indyk surowy	індичка сира
+36304	pierś z indyka surowa	індиче філе сире
+36308	pierś z indyka pieczona	індиче філе печене
+6250	wołowina mielona 5% surowa	яловичий фарш 5%
+6252	wołowina mielona 10% surowa	яловичий фарш 10%
+6256	wołowina mielona 20% surowa	яловичий фарш 20%
+6201	stek wołowy surowy, wołowina	стейк яловичий сирий
+28302	schab surowy	свиняча корейка сира
+28451	schab pieczony	свиняча корейка печена
+28001	łopatka wieprzowa surowa	свиняча лопатка сира
+28002	boczek surowy	свиняча грудинка сира
+40111	wątróbka drobiowa, z kurczaka	куряча печінка
+36206	pierś z kaczki	качина грудка
+28900	szynka gotowana	шинка варена
+28800	szynka dojrzewająca, surowa	шинка сиров'ялена
+28727	bekon, boczek wędzony	бекон
+30350	salami	салямі
+30134	parówka, parówki frankfurterki	сосиски
+30176	pasztetowa, wątrobianka	ліверна ковбаса
+26036	łosoś surowy	лосось сирий
+26230	łosoś pieczony	лосось печений
+26037	łosoś wędzony	лосось копчений
+26043	dorsz surowy	тріска сира
+25997	dorsz gotowany, pieczony	тріска готова
+26006	mintaj surowy	минтай сирий
+26053	tuńczyk surowy	тунець сирий
+27008	pstrąg surowy	форель сира
+26011	śledź surowy	оселедець сирий
+26010	śledź marynowany, rolmops	оселедець маринований
+26087	makrela wędzona	скумбрія копчена
+10021	krewetki surowe	креветки сирі
+19023	mleko 3,2%, mleko pełnotłuste	молоко незбиране
+19041	mleko 1,5%, mleko 2%, mleko półtłuste	молоко напівжирне
+19060	mleko bez laktozy	молоко безлактозне
+19050	mleko 0,5%, mleko odtłuszczone	молоко знежирене
+19593	jogurt naturalny	йогурт натуральний
+19594	jogurt naturalny 0%	йогурт знежирений
+19860	jogurt grecki	йогурт грецький
+19865	kefir	кефір
+19436	śmietana 18%, śmietanka	сметана, вершки нежирні	tablespoon=12
+19417	śmietanka 30%	вершки 30%
+19590	mozzarella	моцарела
+12066	feta	фета
+12736	gouda, ser żółty	гауда, твердий сир
+12729	edam, edamski	едам
+12115	ementaler	емменталь
+12726	cheddar	чедер
+12120	parmezan	пармезан
+12001	camembert	камамбер
+19584	mascarpone	маскарпоне
+16400	masło	масло вершкове	teaspoon=4.7;tablespoon=14.2
+17270	oliwa z oliwek	оливкова олія	teaspoon=4.5;tablespoon=13.5
+17130	olej rzepakowy	ріпакова олія	teaspoon=4.5;tablespoon=13.5
+17440	olej słonecznikowy	соняшникова олія	teaspoon=4.5;tablespoon=13.5
+16040	olej kokosowy	кокосова олія	teaspoon=4.5;tablespoon=13.5
+15000	migdały	мигдаль	almond=1.2;handful=28.35
+15005	orzechy włoskie	волоські горіхи	handful=28.35
+15004	orzechy laskowe	фундук	handful=28.35
+15054	nerkowce	кеш'ю	handful=28.35
+15053	orzeszki ziemne	арахіс	handful=28.35
+15044	pistacje	фісташки	handful=28.35
+15011	pestki słonecznika	насіння соняшнику
+15064	pestki dyni	гарбузове насіння
+15010	sezam	кунжут
+15034	siemię lniane	насіння льону
+15047	chia	насіння чіа
+15202	masło orzechowe	арахісова паста	tablespoon=16
+15203	tahini	тахіні
+32140	płatki owsiane	вівсяні пластівці
+31016	cukier	цукор	teaspoon=4.2
+31008	miód	мед	tablespoon=21
+11000	czosnek	часник	clove=3
+11008	ketchup	кетчуп
+11054	majonez	майонез
+11004	ogórek konserwowy, korniszon	огірок маринований, корнішон
+11104	sos sojowy	соєвий соус
+20904	tofu	тофу
+25621	hummus	хумус
+31074	gorzka czekolada 70%	чорний шоколад 70%
+31004	mleczna czekolada	молочний шоколад
+18004	kawa czarna	кава чорна
+18020	herbata	чай
+2013	sok pomarańczowy świeży	сік апельсиновий
+5001	piwo	пиво
+5214	wino czerwone	вино червоне
+5215	wino białe	вино біле
+1008	wódka	горілка
+36036	kotlet z kurczaka panierowany, sznycel	куряча відбивна в паніровці

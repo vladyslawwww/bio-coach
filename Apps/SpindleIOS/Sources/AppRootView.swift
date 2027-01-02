@@ -65,6 +65,7 @@ struct AppRootView: View {
             ?? .local
         _cardio = State(initialValue: CardioStore(repository: cardioRepo))
         _path = State(initialValue: scenario?.initialPath ?? [])
+        _sheet = State(initialValue: scenario?.initialSheet)
         _health = State(initialValue: health)
         _measurements = State(initialValue: measurements)
         _wellness = State(initialValue: scenario == nil

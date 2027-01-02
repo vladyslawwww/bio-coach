@@ -59,6 +59,8 @@ public struct OpenFoodFactsClient: Sendable {
         guard let url = components.url else { throw FoodLookupError.invalidBarcode }
         var request = URLRequest(url: url)
         request.setValue("Spindle/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
+        // Otherwise the system adds the languages set on the phone.
+        request.setValue("en", forHTTPHeaderField: "Accept-Language")
 
         let data: Data
         let response: URLResponse

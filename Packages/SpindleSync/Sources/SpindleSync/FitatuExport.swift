@@ -62,11 +62,14 @@ public struct FitatuExport: Equatable, Sendable {
 
     public static let empty = Self()
 
-    /// Adds a later file. Days in both files count once, from the later one.
+    /// Adds another file. A day in both counts once, from the file with more of it, because an export made
+    /// at noon lacks that day's dinner.
     public mutating func append(_ other: Self) {
-        let days = Set(other.entries.map(\.diaryDay))
-        entries.removeAll { days.contains($0.diaryDay) }
-        entries += other.entries
+        let here = Dictionary(grouping: entries, by: \.diaryDay)
+        let there = Dictionary(grouping: other.entries, by: \.diaryDay)
+        let fuller = there.filter { $0.value.count >= here[$0.key, default: []].count }
+        entries.removeAll { fuller[$0.diaryDay] != nil }
+        entries += other.entries.filter { fuller[$0.diaryDay] != nil }
         foods += other.foods
         skippedItems += other.skippedItems
     }

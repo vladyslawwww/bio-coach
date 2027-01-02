@@ -209,6 +209,7 @@ struct PersonalRecapRegressionTests {
         let month = try #require(PersonalRecap.build(kind: .month, containing: now, input: input))
         let pattern = try #require(month.pages.first { $0.isPattern })
         #expect(pattern.id != "pattern-hydration")
+        #expect(pattern.headline == "After late nights you train less often.")
         #expect(pattern.detail.contains("A pattern, not proof."))
     }
 

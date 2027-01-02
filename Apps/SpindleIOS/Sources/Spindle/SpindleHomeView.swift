@@ -31,6 +31,8 @@ struct SpindleHomeView: View {
                         .accessibilityIdentifier(AccessibilityID.dayStatusBanner)
                 }
                 summary
+                    // Its sky reaches past the top of the screen, and would cover the message above it.
+                    .zIndex(-1)
                 VStack(spacing: 0) {
                     ForEach(day.bands) { band in
                         SpindleBandRow(band: band) { navigator.open(.strand(band.pillar)) }

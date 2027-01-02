@@ -67,8 +67,8 @@ extension PersonalRecap {
             return Page(
                 id: "pattern-\(finding.id)",
                 eyebrow: "You may not know",
-                headline: "\(finding.triggerSummary).",
-                detail: "\(finding.outcomeSummary) (seen across \(finding.sampleSize) days). "
+                headline: finding.headline,
+                detail: "\(finding.triggerSummary), seen across \(finding.sampleSize) days. "
                     + "A pattern, not proof.",
                 pillar: .sleep,
                 scene: .checkIn,

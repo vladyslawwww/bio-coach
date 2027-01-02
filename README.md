@@ -16,7 +16,7 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
 <a href="https://vladyslawwww.github.io/spindle/">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/spindle-demo-poster.jpg">
-    <img alt="Demo: five things to track become five rows in Spindle. Someone weighs in, logs three sets, asks Clew a question and sees the day covered." src="docs/media/spindle-demo.webp" width="100%">
+    <img alt="Demo: five things to track become five rows in Spindle. Someone weighs in, logs three sets, asks Clew a question, looks at a milestone and a yearly recap, and sees the day covered." src="docs/media/spindle-demo.webp" width="100%">
   </picture>
 </a>
 
@@ -38,10 +38,10 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
     <td width="33%" valign="top">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/weigh-in.jpg">
-        <img alt="Tapping Weigh in, entering 82.4 kg, and seeing the day start to fill" src="docs/media/weigh-in.webp" width="100%">
+        <img alt="Tapping Weigh in, entering 82.4 kg, and seeing the next step appear" src="docs/media/weigh-in.webp" width="100%">
       </picture>
       <h3>Do one thing</h3>
-      The day says what to do next. Do it, and its row fills in.
+      The day says what to do next. Do it, and the next step appears.
     </td>
     <td width="33%" valign="top">
       <picture>
@@ -64,26 +64,49 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
       Every page starts with a sentence. The numbers behind it are one tap away.
     </td>
     <td width="33%" valign="top">
-      <img alt="A finished day in the light look, reading Today is covered" src="docs/media/today-light.jpg" width="100%">
-      <h3>Stop when it is enough</h3>
-      When the day is covered, Spindle says so. No streaks to lose and no blame.
+      <img alt="A card offering to take the weigh-in off the list, with Try it and Not for me" src="docs/media/suggestion.jpg" width="100%">
+      <h3>Let it fit you</h3>
+      Skip something often and Spindle offers a change, with the reason. You decide.
     </td>
     <td width="33%" valign="top">
-      <img alt="The Everything list with search, starting with Training, Food and Water" src="docs/media/everything-light.jpg" width="100%">
+      <img alt="A finished evening reading Today is covered, with five filled rows" src="docs/media/today.jpg" width="100%">
+      <h3>Stop when it is enough</h3>
+      When the day is covered, Spindle says so. The sky in the app follows the one outside.
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <img alt="Milestones: 250,000 steps next, with a range of dates and the distance left" src="docs/media/milestones.jpg" width="100%">
+      <h3>Watch a milestone come closer</h3>
+      No streaks to lose. The dates move with your pace.
+    </td>
+    <td width="33%" valign="top">
+      <img alt="A yearly recap page reading Mind led at 100%, with a bar for each pillar" src="docs/media/recap.jpg" width="100%">
+      <h3>Look back</h3>
+      Recaps of your week, month, quarter or year, one finding at a time.
+    </td>
+    <td width="33%" valign="top">
+      <img alt="The Everything list with search, starting with Training, Food and Water" src="docs/media/everything.jpg" width="100%">
       <h3>Find everything</h3>
       One searchable list holds every screen, in plain words.
     </td>
   </tr>
 </table>
 
-These are recordings of the real app in the iPhone Simulator with demo data. In the film, the closing "Today is covered" scene is redrawn larger so you can read it.
+<img alt="Apple Watch reading Time for a drink, 750 mL to go today, with a Log one bottle button" src="docs/media/watch.jpg" width="200" align="right">
+
+**On your wrist too.** The Watch, the widgets and the Lock Screen show the same next step, and most steps can be finished right there.
+
+These are recordings of the real app in the iPhone and Apple Watch simulators with demo data. In the film, the closing "Today is covered" scene is redrawn larger so you can read it.
+
+<br clear="right">
 
 ## The five rows
 
 | Row | Fills with |
 | --- | --- |
 | **Food** | Protein, calories and water, if you track them |
-| **Movement** | Steps |
+| **Movement** | Steps, or cardio instead |
 | **Strength** | A session, or a rest day once your week is on track |
 | **Mind** | One check-in. A bad day counts as much as a good one |
 | **Sleep** | Hours, and how close bedtime is to your usual |
@@ -95,7 +118,7 @@ Nothing counts twice, and nothing missing is guessed.
 - **Training:** routines, exercise history, rest timer, plate maths, multi-week plans, and short sessions for days with little time
 - **Suggestions:** changes that fit your goals and habits, with their numbers, and a way back
 - **Health:** Apple Health sync, food targets, Fitatu import, water, caffeine, supplements and body measurements
-- **Looking back:** charts for everything you track, in 2D and 3D, with patterns such as late nights and skipped sessions
+- **Looking back:** milestones, recaps and charts for everything you track, in 2D and 3D, with patterns such as late nights and skipped sessions
 - **Around the app:** widgets, Live Activities, reminders you choose, and your day and training on Apple Watch
 - **Clew:** optional chat with your own OpenAI, Anthropic or Gemini key, typed or spoken
 

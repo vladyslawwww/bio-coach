@@ -129,6 +129,23 @@ struct PersonalRecapBoundaryTests {
         #expect(PersonalRecap.build(kind: .month, containing: now, input: flat) == nil)
     }
 
+    @Test("AC-2: a week needs weigh-ins four days apart before it speaks of a change", arguments: [3, 4])
+    func weeklyBodySpan(days: Int) throws {
+        // Monday 7 to Sunday 13 September.
+        let now = try Self.date(year: 2026, month: 9, day: 13)
+        let checkIns = try [
+            Self.weighIn(84.0, at: Self.date(year: 2026, month: 9, day: 8)),
+            Self.weighIn(83.0, at: Self.date(year: 2026, month: 9, day: 8 + days)),
+        ]
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            measurements: MeasurementCheckInSnapshot(checkIns: checkIns),
+            now: now,
+            calendar: Self.calendar
+        )
+        let week = PersonalRecap.build(kind: .week, containing: now, input: input)
+        #expect((week?.pages.contains { $0.id == "body-change" } ?? false) == (days == 4))
+    }
+
     @Test("AC-1/4: milestone recap celebrates earned milestone, short sessions, and next milestone")
     func milestoneRecapIncludesShortSessionsAndNext() throws {
         let now = try Self.date(year: 2026, month: 10, day: 15)

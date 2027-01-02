@@ -30,7 +30,7 @@ extension SpokenText {
             return (whole.value + part.value, whole.end + part.words.count)
         }
         if
-            whole.end + 1 < tokens.count, points.contains(tokens[whole.end].word),
+            whole.end < tokens.count, points.contains(tokens[whole.end].word),
             let (fraction, end) = decimals(at: whole.end + 1, in: tokens)
         {
             return (whole.value + fraction, end)

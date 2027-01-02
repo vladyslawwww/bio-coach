@@ -119,6 +119,7 @@ extension SpokenSetTests {
         Example("bench eighty point five reps", "bench", nil, nil),
         Example("bench eighty point one hundred", "bench eighty point", nil, nil),
         Example("pull up bodyweight with 8 reps", "pull up", 0, nil),
+        Example("bench eighty point", "bench eighty point", nil, nil),
         // Two left, not none.
         Example("bench 80 kg 8 reps 2 to failure", "bench", 80, 8),
         // Out-of-range reserve is dropped, never read as reps.

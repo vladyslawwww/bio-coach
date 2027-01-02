@@ -138,6 +138,10 @@ struct SpokenSetTests {
         Example("bench one oh five kilos for five", "bench", 105, 5),
         Example("bench one oh two point five for five", "bench", 102.5, 5),
         Example("lateral raise 10, 9 reps", "lateral raise", 10, 9),
+        Example("curl twenty ten reps", "curl", 20, 10),
+        Example("bench 0 for 8", "bench", 0, 8),
+        Example("squat 12 x 12", "squat", 12, 12),
+        Example("and reserve 2, bench 80 for 8", "bench", 80, 8, 2),
         // Joining words inside a name.
         Example("wyciskanie na ławce 80 na 8", "wyciskanie na ławce", 80, 8),
         Example("martwy ciąg z hantlami 40 na 10", "martwy ciąg z hantlami", 40, 10),

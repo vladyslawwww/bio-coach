@@ -41,6 +41,7 @@ struct PatternBoundaryTests {
         let input = PatternFinder.Input(
             snapshots: snapshots,
             sessions: [],
+            cardio: [],
             caffeine: [],
             now: Date(timeIntervalSinceReferenceDate: 4.5 * 86400),
             calendar: calendar
@@ -69,6 +70,7 @@ struct PatternBoundaryTests {
         let input = PatternFinder.Input(
             snapshots: snapshots,
             sessions: [],
+            cardio: [],
             caffeine: [],
             now: Date(timeIntervalSinceReferenceDate: 3 * 86400),
             calendar: calendar
@@ -91,10 +93,10 @@ struct PatternBoundaryTests {
         let eventAt24h30 = Date(timeIntervalSinceReferenceDate: 24.5 * 3600)
 
         let dstClock = DayClock(calendar: calendar, snapshots: [snap0, snap1])
-        #expect(dstClock.loggedDay(eventAt24h30) == dstClock.day(of: snap0))
+        #expect(dstClock.loggedDays(eventAt24h30) == [dstClock.day(of: snap0)])
 
         let gapClock = DayClock(calendar: calendar, snapshots: [snap0, snap3])
-        #expect(gapClock.loggedDay(eventAt24h30) == gapClock.day(of: eventAt24h30))
+        #expect(gapClock.loggedDays(eventAt24h30) == [gapClock.day(of: eventAt24h30)])
     }
 
     @Test("Ranks preserve ascending order and evenSplit keeps the median on ties")
@@ -151,6 +153,7 @@ struct PatternBoundaryTests {
         let input = PatternFinder.Input(
             snapshots: snapshots,
             sessions: [],
+            cardio: [],
             caffeine: [],
             now: Date(timeIntervalSinceReferenceDate: 91 * 86400),
             calendar: calendar

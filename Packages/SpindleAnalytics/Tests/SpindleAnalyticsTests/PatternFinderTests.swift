@@ -68,7 +68,12 @@ struct PatternFinderTests {
         today: Int
     ) -> [CorrelationFinding] {
         PatternFinder().patterns(in: .init(
-            snapshots: snapshots, sessions: sessions, caffeine: caffeine, now: day(today), calendar: calendar
+            snapshots: snapshots,
+            sessions: sessions,
+            cardio: [],
+            caffeine: caffeine,
+            now: day(today),
+            calendar: calendar
         ))
     }
 
@@ -283,7 +288,7 @@ extension PatternFinderTests {
         var away = calendar
         away.timeZone = try #require(TimeZone(identifier: zone))
         let found = PatternFinder().patterns(in: .init(
-            snapshots: days, sessions: [], caffeine: [], now: day(121), calendar: away
+            snapshots: days, sessions: [], cardio: [], caffeine: [], now: day(121), calendar: away
         ))
         #expect(found.map(\.id) == ["training-sleep"])
     }

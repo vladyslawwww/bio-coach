@@ -10,6 +10,8 @@ public struct PatternFinder: Sendable {
     public struct Input: Equatable, Sendable {
         public let snapshots: [DailyHealthSnapshot]
         public let sessions: [WorkoutSession]
+        /// Runs and other cardio logged in Spindle. Mobility and walks leave a day a rest day.
+        public let cardio: [ConditioningSession]
         public let caffeine: [CaffeineIntakeLog]
         /// Start of today, which is left out because it is not over yet.
         public let today: Date
@@ -18,6 +20,7 @@ public struct PatternFinder: Sendable {
         public init(
             snapshots: [DailyHealthSnapshot],
             sessions: [WorkoutSession],
+            cardio: [ConditioningSession],
             caffeine: [CaffeineIntakeLog],
             now: Date,
             calendar: Calendar
@@ -26,6 +29,7 @@ public struct PatternFinder: Sendable {
             let clock = DayClock(calendar: calendar)
             self.snapshots = snapshots.filter { clock.day(of: $0) < clock.day(of: today) }
             self.sessions = sessions.filter { $0.startedAt < today }
+            self.cardio = cardio.filter { $0.startedAt < today && $0.isTraining }
             self.caffeine = caffeine.filter { $0.loggedAt < today }
             self.today = today
             self.calendar = calendar

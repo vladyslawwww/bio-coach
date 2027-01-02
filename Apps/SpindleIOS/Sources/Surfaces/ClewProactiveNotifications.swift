@@ -109,9 +109,10 @@ enum ClewProactiveNotifications {
         health: HealthStore, sessions: [WorkoutSession], now: Date
     ) async throws -> [CorrelationFinding] {
         let wellness = try await WellnessRoutineRepository.local.snapshot()
-        return await PatternScan.patterns(in: PatternFinder.Input(
+        return try await PatternScan.patterns(in: PatternFinder.Input(
             snapshots: health.snapshots,
             sessions: sessions,
+            cardio: ConditioningSessionRepository.local.sessions(),
             caffeine: wellness.caffeineLogs,
             now: now,
             calendar: health.calendar

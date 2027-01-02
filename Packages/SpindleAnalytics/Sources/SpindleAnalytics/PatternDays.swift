@@ -17,7 +17,12 @@ struct PatternDays {
         let snapshots = input.snapshots.sorted { ($0.day, $0.id) < ($1.day, $1.id) }
         let dated = Dictionary(snapshots.map { (clock.day(of: $0), $0) }) { $1 }
         let nights = Self.nights(dated)
-        let training = Self.training(dated, sessions: input.sessions, today: today, clock: clock)
+        let training = Self.training(
+            dated,
+            sessions: input.sessions.map(\.startedAt) + input.cardio.map(\.startedAt),
+            today: today,
+            clock: clock
+        )
         let caffeine = Self.caffeine(input.caffeine, clock: clock)
 
         func series(_ value: (DailyHealthSnapshot) -> Double?) -> DailySeries {
@@ -97,34 +102,49 @@ struct PatternDays {
         }
     }
 
-    /// One for a day with training and zero without, from the first training day on.
+    /// One for a day with training and zero without, from the first training day on. Neither for the days
+    /// between which a workout during travel cannot be told apart.
     private static func training(
         _ dated: [Int: DailyHealthSnapshot],
-        sessions: [WorkoutSession],
+        sessions: [Date],
         today: Int,
         clock: DayClock
     ) -> DailySeries {
-        let trained = Set(sessions.map { clock.loggedDay($0.startedAt) })
-            .union(dated
-                .filter { $0.value.didTrain || $0.value.importedActivities.contains(where: isTraining) }
-                .keys)
+        let logged = sessions.map(clock.loggedDays)
+        let trained = Set(logged.filter { $0.count == 1 }.flatMap(\.self))
+            .union(dated.filter { isTraining($0.value) }.keys)
         // mutant-equivalent: Starting today would produce the same empty half-open range.
         guard let first = trained.min(), first < today else { return [:] }
-        return Dictionary(uniqueKeysWithValues: (first ..< today).map { ($0, trained.contains($0) ? 1 : 0) })
+        let unclear = Set(logged.flatMap(\.self)).subtracting(trained)
+        return Dictionary(uniqueKeysWithValues: (first ..< today).filter { !unclear.contains($0) }
+            .map { ($0, trained.contains($0) ? 1 : 0) })
     }
 
     /// A run or a swim makes a day no rest day. A walk does not.
-    private static func isTraining(_ activity: ImportedActivity) -> Bool {
-        activity.activityKind == .gym || activity.activityKind == .conditioning
+    static func isTraining(_ snapshot: DailyHealthSnapshot) -> Bool {
+        snapshot.didTrain || snapshot.importedActivities.contains {
+            $0.activityKind == .gym || $0.activityKind == .conditioning
+        }
     }
 
     /// Milligrams per day. Days without a log stay unknown, because the user may not have been tracking.
     private static func caffeine(_ logs: [CaffeineIntakeLog], clock: DayClock) -> DailySeries {
-        Dictionary(logs.map { (clock.loggedDay($0.loggedAt), Double($0.milligrams)) }, uniquingKeysWith: +)
+        let logged = logs.map { (days: clock.loggedDays($0.loggedAt), milligrams: Double($0.milligrams)) }
+        let unclear = Set(logged.filter { $0.days.count > 1 }.flatMap(\.days))
+        return Dictionary(
+            logged.flatMap { log in log.days.map { ($0, log.milligrams) } },
+            uniquingKeysWith: +
+        )
+        .filter { !unclear.contains($0.key) }
     }
 
     private static func strength(_ sessions: [WorkoutSession], clock: DayClock) -> DailySeries {
-        StrengthTrend.changes(in: Dictionary(grouping: sessions) { clock.loggedDay($0.startedAt) })
+        let dated = sessions.compactMap { session in
+            let days = clock.loggedDays(session.startedAt)
+            return days.count == 1 ? days.first.map { (day: $0, session: session) } : nil
+        }
+        return StrengthTrend
+            .changes(in: Dictionary(grouping: dated, by: \.day).mapValues { $0.map(\.session) })
     }
 }
 
@@ -163,9 +183,9 @@ struct DayClock {
         return day(of: snapshot.day)
     }
 
-    /// Use the saved local day containing the event. The next midnight can be 23 or 25 hours away.
-    /// A gap in tracking gives no evidence about the user's time zone on later days.
-    func loggedDay(_ date: Date) -> Int {
+    /// The days an event may belong to: the saved day containing it, or else the day it was in the time zones
+    /// of the saved days around the gap. Two when those differ. The next midnight can be 23 or 25 hours away.
+    func loggedDays(_ date: Date) -> Set<Int> {
         var low = 0
         var high = midnights.count
         while low < high {
@@ -176,15 +196,26 @@ struct DayClock {
                 high = middle
             }
         }
-        guard low > 0 else { return day(of: date) }
-        let saved = midnights[low - 1]
-        let elapsed = date.timeIntervalSince(saved.day)
-        if elapsed < 86400 || (elapsed < 90000 && low < midnights.count
-            && day(of: midnights[low]) == day(of: saved) + 1)
-        {
-            return day(of: saved)
+        let before = low > 0 ? midnights[low - 1] : nil
+        let after = low < midnights.count ? midnights[low] : nil
+        if let before {
+            let elapsed = date.timeIntervalSince(before.day)
+            let isNextSaved = after.map { day(of: $0) == day(of: before) + 1 } == true
+            if elapsed < 86400 || (elapsed < 90000 && isNextSaved) {
+                return [day(of: before)]
+            }
         }
-        return day(of: date)
+        // After the last saved day the phone may already be in another time zone.
+        let here = after == nil ? [day(of: date)] : []
+        return Set([before, after].compactMap(\.self).map { day(of: date, where: $0) } + here)
+    }
+
+    /// The day in the time zone a snapshot was saved in. Its midnight and its date tell which that was.
+    private func day(of date: Date, where snapshot: DailyHealthSnapshot) -> Int {
+        let offset = Double(day(of: snapshot)) * 86400 - snapshot.day.timeIntervalSinceReferenceDate
+        // The phone's own time zone also knows its clock changes.
+        guard offset != Double(timeZone.secondsFromGMT(for: snapshot.day)) else { return day(of: date) }
+        return Int(((date.timeIntervalSinceReferenceDate + offset) / 86400).rounded(.down))
     }
 
     func day(of date: Date) -> Int {

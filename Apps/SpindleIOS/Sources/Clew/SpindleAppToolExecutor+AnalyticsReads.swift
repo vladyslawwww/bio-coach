@@ -55,6 +55,7 @@ extension SpindleAppToolExecutor {
         await PatternScan.patterns(in: PatternFinder.Input(
             snapshots: health.snapshots,
             sessions: trainingStore.state.history,
+            cardio: cardio.sessions,
             caffeine: wellness.snapshot.caffeineLogs,
             now: health.now(),
             calendar: health.calendar

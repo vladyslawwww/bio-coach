@@ -68,6 +68,22 @@ enum ExerciseNames {
         return query.isEmpty ? nil : Fit(cost: total, unmatchedNameWords: remaining.count)
     }
 
+    /// How many letters were misread where the text contains the label's words in order, side by side. Nil
+    /// when it does not. Words of five letters or more may have one misread letter each.
+    static func misreadLetters(of label: [String], in text: [String]) -> Int? {
+        guard !label.isEmpty, label.count <= text.count else { return nil }
+        return (0 ... text.count - label.count).compactMap { start in
+            var total = 0
+            for (word, found) in zip(label, text[start...]) where word != found {
+                guard min(found.count, word.count) >= 5, editDistance(Array(found), Array(word)) <= 1 else {
+                    return nil
+                }
+                total += 1
+            }
+            return total
+        }.min()
+    }
+
     /// Lower case words without accents or joining words, with DB and BB in full.
     static func words(_ text: String) -> [String] {
         text.lowercased()

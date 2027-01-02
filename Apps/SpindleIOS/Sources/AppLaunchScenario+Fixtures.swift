@@ -1,5 +1,6 @@
 import Foundation
 import SpindleDomain
+import SpindleVision
 
 extension AppLaunchScenario {
     /// A slow loss over eight weeks, with the last weigh-in yesterday.
@@ -68,6 +69,17 @@ extension AppLaunchScenario {
                 workouts: offset == 0 ? Self.fixtureWorkouts : []
             )
         }
+    }
+
+    static let fixtureGyms = GymSettings(
+        venues: [TrainingVenueProfile(id: "fixture-gym", name: "Fixture Gym")],
+        defaultVenueID: "fixture-gym"
+    )
+
+    /// The simulator has no camera. In a scenario the first label has no readable text, the next ones do.
+    static func fixtureLabel(afterScans count: Int) -> LabelScan? {
+        guard current() != nil else { return nil }
+        return LabelScan(rows: count == 0 ? [] : [.init(text: "TECHNOGYM"), .init(text: "Seated Calf Raise")])
     }
 
     /// Forty days on which energy follows sleep.

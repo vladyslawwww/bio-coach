@@ -5,7 +5,7 @@ public struct GymExerciseSubstitutions: Codable, Equatable, Sendable {
 
 public extension TrainingVenueProfile {
     func substitutions(
-        movement: TrainingCoverageGroup,
+        movement: TrainingCoverageGroup?,
         exercise: String,
         excludingMachineID: String?,
         library: [TrainingExerciseDefinition]

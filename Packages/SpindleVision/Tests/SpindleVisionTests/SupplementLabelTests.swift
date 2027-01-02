@@ -92,6 +92,7 @@ struct SupplementLabelTests {
         Example(["Фолієва кислота", "400 мкг в 1 таблетці"], "Folic acid", "400 µg"),
         Example(["Rhodiola Rosea 500 mg"], "Rhodiola", "500 mg"),
         Example(["Ashwagandha 600 mg, including 30 mg withanolides"], "Ashwagandha", nil),
+        Example(["Olej rybi 1000 mg, w tym Omega-3 300 mg"], "Omega-3", "300 mg"),
         Example(["Curcumin 500 mg, of which curcuminoids 475 mg"], "Curcumin", nil),
         // Fillers of the tablet are not what it is taken for.
         Example(

@@ -82,5 +82,19 @@ struct FoodDishDraftTests {
         let mixed = try [ingredient("Sauce", 1, unit: .servings), ingredient("Oil", 50)]
         #expect(draft(mixed, weight: "400").dish != nil)
         #expect(draft(mixed, weight: "400").doubt == nil)
+
+        let brothFacts = try FoodFacts(energyKcal: 2, proteinGrams: 0.2, carbsGrams: 0.2, fatGrams: 0)
+        let brothFood = try Food(name: "Broth", facts: brothFacts, origin: .manual)
+        let broth = try FoodEntry(
+            food: brothFood, amount: 1000, loggedAt: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+        let spiceFacts = try FoodFacts(energyKcal: 0, proteinGrams: 0, carbsGrams: 0, fatGrams: 0)
+        let spiceFood = try Food(name: "Spice", unit: .servings, facts: spiceFacts, origin: .manual)
+        let spice = try FoodEntry(
+            food: spiceFood, amount: 1, loggedAt: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+        let impossibleMixed = draft([broth, spice], weight: "1")
+        #expect(impossibleMixed.dish == nil)
+        #expect(impossibleMixed.doubt?.contains("Check the cooked weight.") == true)
     }
 }

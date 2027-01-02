@@ -1,9 +1,11 @@
 /// What a printed line says the numbers near it are for.
 struct NutritionHeading {
-    private static let hundred = #"100 ?(?:g|ml|г|мл)(?!\p{L})"#
-    private static let otherAmount = #"(?!100 ?(?:g|ml|г|мл)(?!\p{L}))"# + NutritionColumns.amount
+    private static let hundred = #"(?<![\d.,])100 ?(?:g|ml|г|мл)(?!\p{L})"#
+    private static let otherAmount = #"(?<![\d.,])(?!100 ?(?:g|ml|г|мл)(?!\p{L}))"# + NutritionColumns.amount
 
     private static let contains = "(?:zawier|enthalt|contain|міст|мист)"
+    private static let packContains =
+        #"(?<!\p{L})(?:pack|opakowan\p{L}*|packung|упаковк\p{L}*) (?:\p{L}+ ){0,2}"# + contains
     private static let preposition = #"(?<!\p{L})(?:per|pro|je|w|na|in|pour|po|на|в|у|за)(?: ca\.?)? ?:? ?"#
     static let nutrition = "nutri|typical|wartosc|odzywcz|nahrwert|харчов|пожив|енергет"
 
@@ -13,10 +15,11 @@ struct NutritionHeading {
         self.row = row
     }
 
-    /// "Net weight 100 g" says nothing about the table.
+    /// "Net weight 100 g" or "Pack contains 50 g" says nothing about the table.
     var isPackWeight: Bool {
         LabelText.contains(
-            #"(?<!\p{L})(?:net|netto\p{L}*|net weight|fullmenge|inhalt|zawartosc|нетто|вміст)(?!\p{L})|℮"#,
+            #"(?<!\p{L})(?:net|netto\p{L}*|net weight|fullmenge|inhalt|zawartosc|нетто|вміст)(?!\p{L})|℮|"#
+                + Self.packContains,
             in: row.heading
         )
     }
@@ -78,6 +81,7 @@ struct NutritionHeading {
             #"(?<![\p{L}\d.,])\d+ \p{L}{3,} \#(contains)"#,
             preposition + otherAmount,
             otherAmount + #" (?:\p{L}+ ){0,2}"# + contains,
+            packContains,
             #"(?<!\p{L})(?:net|netto\p{L}*|net weight|fullmenge|inhalt|нетто)(?!\p{L})|℮"#,
         ]
         return LabelText.contains(items.joined(separator: "|"), in: text)

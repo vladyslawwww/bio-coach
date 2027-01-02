@@ -104,8 +104,10 @@ struct NutritionLabelTests {
         ["Fibre", "Per 30 g"],
         ["Sól", "Masa netto 80 g"],
         ["Salt", "Net weight 50 g"],
+        ["Salt", "Pack contains 50 g"],
         ["Sól", "Masa netto:", "80 g"],
         ["Sól. Masa netto 80 g"],
+        ["Salt. Pack contains 50 g"],
     ])
     func stopsAtTheNextTable(rows: [String]) throws {
         let label = try #require(read(["w 100 g", "Energia 358 kcal", "Białko", "12 g"] + rows))
@@ -195,6 +197,8 @@ struct NutritionLabelTests {
         ["Energy per half pack 430 kcal", "Fat 20 g", "Typical values per 100 g"],
         ["per 100 g", "Energy per half pack 430 kcal", "Fat 20 g"],
         ["2 biscuits", "Energy 140 kcal", "Fat 6 g", "Typical values per 100 g:", "kJ 2000", "kcal 480"],
+        ["Typical values per 0.100 g", "Energy 358 kcal", "Protein 12 g"],
+        ["w 0,100 g", "Energia 358 kcal"],
         [],
     ])
     func refusesOtherText(rows: [String]) {

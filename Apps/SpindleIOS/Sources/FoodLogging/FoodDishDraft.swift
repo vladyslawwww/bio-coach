@@ -34,18 +34,20 @@ struct FoodDishDraft {
 
     /// A lost or extra digit changes every later plate tenfold.
     static func doubt(cookedWeight: Double, from ingredients: [FoodEntry]) -> String? {
-        guard let weight = rawWeight(of: ingredients) else { return nil }
-        if cookedWeight > mostGain * weight {
-            return "Only about \(weight.foodAmount) g went in. Add what is missing, such as water, or check "
-                + "the cooked weight."
+        let known = knownWeight(of: ingredients)
+        guard known.grams > 0 else { return nil }
+        if known.allKnown, cookedWeight > mostGain * known.grams {
+            return "Only about \(known.grams.foodAmount) g went in. Add what is missing, such as water, or "
+                + "check the cooked weight."
         }
-        return cookedWeight < leastLeft * weight
-            ? "About \(weight.foodAmount) g went in. Check the cooked weight." : nil
+        return cookedWeight < leastLeft * known.grams
+            ? "About \(known.grams.foodAmount) g went in. Check the cooked weight." : nil
     }
 
     /// A millilitre weighs close enough to a gram to notice a wrong digit, while a serving has no weight.
-    private static func rawWeight(of ingredients: [FoodEntry]) -> Double? {
-        ingredients.allSatisfy { $0.unit != .servings } ? ingredients.map(\.amount).reduce(0, +) : nil
+    private static func knownWeight(of ingredients: [FoodEntry]) -> (grams: Double, allKnown: Bool) {
+        let weighed = ingredients.filter { $0.unit != .servings }
+        return (weighed.map(\.amount).reduce(0, +), weighed.count == ingredients.count)
     }
 
     var doubt: String? {
@@ -62,9 +64,11 @@ struct FoodDishDraft {
     /// Nil until there is a weight that can be true.
     var dish: Food? {
         guard let weight else { return nil }
+        let known = Self.knownWeight(of: ingredients)
         if
-            let raw = Self.rawWeight(of: ingredients),
-            weight > Self.mostGain * raw || weight < Self.leastLeft * raw
+            known.grams > 0,
+            (known.allKnown && weight > Self.mostGain * known.grams)
+            || weight < Self.leastLeft * known.grams
         {
             return nil
         }

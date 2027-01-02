@@ -12,7 +12,7 @@ struct NutritionRow {
     private let mentions: [Mention]
 
     /// Words after `LabelText.folded`, which also turns "й" into "и".
-    private static let hundred = #"(?<!\d)100 ?(?:g|ml|г|мл)(?!\p{L})"#
+    private static let hundred = #"(?<![\d.,])100 ?(?:g|ml|г|мл)(?!\p{L})"#
 
     /// "Nutrition and energy value per 100 g:" is a title, unless the energy follows.
     private static let inTitle = #"[^\d]*"# + hundred + #"(?![^\p{L}]*\d ?(?:kj|kcal|кдж|ккал))"#

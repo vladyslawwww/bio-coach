@@ -6,7 +6,8 @@ final class NotificationAnswerTests: XCTestCase {
     private let app = XCUIApplication()
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    override func setUp() async throws {
+    /// Not async: Xcode then never repeats a test that stops at its first failure.
+    override func setUp() {
         continueAfterFailure = false
     }
 

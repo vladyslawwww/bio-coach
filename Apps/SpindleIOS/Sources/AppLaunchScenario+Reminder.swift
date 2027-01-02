@@ -16,7 +16,8 @@
         private static let outcomeID = "spindle.ui-test.outcome"
         private static let stepID = "ui-test"
 
-        /// Sends one real reminder once the app is left, because iOS shows no banner over an open app. A UI
+        /// Sends one real reminder for after the app is left, because iOS shows no banner over an open app. A
+        /// UI
         /// test then answers it from outside. The next launch reports in the same way what the answer did.
         static func sendRequestedReminder() async throws {
             let arguments = ProcessInfo.processInfo.arguments
@@ -69,7 +70,7 @@
             DailyHealthSnapshot.dayIdentifier(for: .now, calendar: .current)
         }
 
-        /// A slow simulator needs half a minute to close the app, and the banner has to come after that.
+        /// The banner has to come after the app is left. A slow simulator needs half a minute to close it.
         private static func send(
             _ id: String, _ content: UNNotificationContent, isForClosedApp: Bool = false
         ) async throws {
@@ -78,29 +79,15 @@
             center.removePendingNotificationRequests(withIdentifiers: old)
             center.removeDeliveredNotifications(withIdentifiers: old)
             guard try await center.requestAuthorization(options: [.alert]) else { return }
-            if isForClosedApp {
-                try await center.add(request(id, content, after: 45))
-                return showThatReminderIsReady()
-            }
-            showThatReminderIsReady()
-            await BackgroundWaiter().wait()
-            let backgroundTask = UIApplication.shared.beginBackgroundTask(withName: id)
-            defer {
-                if backgroundTask != .invalid {
-                    UIApplication.shared.endBackgroundTask(backgroundTask)
-                }
-            }
-            try await center.add(request(id, content, after: 3))
-        }
-
-        private static func request(
-            _ id: String, _ content: UNNotificationContent, after seconds: TimeInterval
-        ) -> UNNotificationRequest {
-            UNNotificationRequest(
+            // Sent before the app is left, because iOS may suspend it before it can do anything more.
+            try await center.add(UNNotificationRequest(
                 identifier: id,
                 content: content,
-                trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
-            )
+                trigger: UNTimeIntervalNotificationTrigger(
+                    timeInterval: isForClosedApp ? 45 : 15, repeats: false
+                )
+            ))
+            showThatReminderIsReady()
         }
 
         /// Tells the test that it can leave the app. A new element, because a test does not see
@@ -112,34 +99,6 @@
                 label.isAccessibilityElement = true
                 scene.windows.first?.addSubview(label)
             }
-        }
-    }
-
-    @MainActor
-    private final class BackgroundWaiter {
-        private var token: (any NSObjectProtocol)?
-
-        func wait() async {
-            guard UIApplication.shared.applicationState != .background else { return }
-            await withCheckedContinuation { continuation in
-                token = NotificationCenter.default.addObserver(
-                    forName: UIApplication.didEnterBackgroundNotification,
-                    object: nil,
-                    queue: .main
-                ) { [weak self] _ in
-                    MainActor.assumeIsolated {
-                        self?.clear()
-                        continuation.resume()
-                    }
-                }
-            }
-        }
-
-        private func clear() {
-            if let token {
-                NotificationCenter.default.removeObserver(token)
-            }
-            token = nil
         }
     }
 #endif

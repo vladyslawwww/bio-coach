@@ -6,8 +6,9 @@ public protocol HealthRecordWriting: Sendable {
     func allowedNutrients() async -> Set<String>
     /// The nutrients a food states, by name.
     func nutrients(in record: HealthWriteRecord) -> Set<String>
+    /// Writes at most the `planned` nutrients, as the ledger must name a nutrient before it can exist.
     /// Both leave alone what the user does not allow, and return the nutrients that were allowed throughout.
-    func writeSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String>
+    func writeSpindleRecord(_ record: HealthWriteRecord, planned: Set<String>) async throws -> Set<String>
     func deleteSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String>
 }
 
@@ -72,7 +73,7 @@ public final class HealthExportReconciler {
             for record in batch where isEnabled() {
                 do {
                     let settled = switch change {
-                    case .write: try await writer.writeSpindleRecord(record)
+                    case .write: try await writer.writeSpindleRecord(record, planned: allowed)
                     case .delete: try await writer.deleteSpindleRecord(record)
                     }
                     ledger.settle(record, allowed: settled, nutrients: writer.nutrients(in: record))

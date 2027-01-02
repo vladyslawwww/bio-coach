@@ -17,6 +17,7 @@ extension SpindleAppToolExecutor {
         }
         for food in foods {
             foundFoods[food.id] = food
+            deletedFoods.remove(food.id)
         }
         guard !foods.isEmpty else {
             throw ClewFood.Problem(message: "Nothing found. Try one plainer name, then estimate it.")

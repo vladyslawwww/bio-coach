@@ -93,7 +93,8 @@ public struct ClewFood: Equatable, Sendable {
             unit: food.unit,
             facts: numbers.facts,
             portions: food.portions,
-            origin: numbers.origin,
+            // A dish stays one, so that cook_dish can still update it.
+            origin: food.origin == .cooked ? .cooked : numbers.origin,
             estimateMargin: numbers.estimateMargin
         )
     }

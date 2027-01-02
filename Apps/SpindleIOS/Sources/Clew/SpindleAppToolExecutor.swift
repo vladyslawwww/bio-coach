@@ -13,6 +13,8 @@ final class SpindleAppToolExecutor: BYOKHarnessToolExecutorProtocol {
     var researchImages: [String: String] = [:]
     /// Foods from the table and Open Food Facts that Clew may log by ID. They are saved once logged.
     var foundFoods: [UUID: Food] = [:]
+    /// Deleted in this turn. Their IDs mean nothing until Clew looks the food up again.
+    var deletedFoods: Set<UUID> = []
     private(set) lazy var foodFinder = FoodFinder(client: health.productLookup)
     let trainingStore: TrainingSessionStore
     let fitNotes: FitNotesWorkoutStore

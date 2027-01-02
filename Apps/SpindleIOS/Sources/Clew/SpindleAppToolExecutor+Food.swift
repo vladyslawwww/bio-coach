@@ -40,8 +40,12 @@ extension SpindleAppToolExecutor {
     func foodItems(_ items: BYOKJSONValue?, eatenAt time: Date) async throws -> [ClewFood] {
         await foodFinder.loadReference()
         return try ClewFood.items(items, loggedAt: time) { id in
-            health.foods.first { $0.id == id } ?? foundFoods[id]
-                ?? foodFinder.reference?.foods.first { $0.id == id }
+            if let saved = health.foods.first(where: { $0.id == id }) {
+                return saved
+            }
+            // Logging a food saves it, which would bring back one that was just deleted.
+            guard !deletedFoods.contains(id) else { return nil }
+            return foundFoods[id] ?? foodFinder.reference?.foods.first { $0.id == id }
         }
     }
 

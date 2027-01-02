@@ -232,6 +232,17 @@ struct HealthExportReconcilerTests {
         #expect(await sync([record]))
         #expect(await writer.log == ["write 250", "write 250"])
     }
+
+    @Test("A nutrient granted during a run is not written before the ledger names it")
+    func accessGrantedBeforeWrite() async throws {
+        let records = try [food(250), food(500)]
+        let access = writer.access
+        await writer.onNextCall { access.allow(["Energy"]) }
+        #expect(await sync(records))
+        #expect(await writer.planned == [[], []])
+        #expect(await sync(records))
+        #expect(await writer.planned == [[], [], ["Energy"], ["Energy"]])
+    }
 }
 
 extension HealthExportReconcilerTests {

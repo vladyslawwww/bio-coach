@@ -18,10 +18,12 @@
             try await store.requestAuthorization(toShare: types, read: [])
         }
 
-        func writeSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
+        func writeSpindleRecord(
+            _ record: HealthWriteRecord, planned: Set<String>
+        ) async throws -> Set<String> {
             let store = try writeStore()
             if let food = record.food {
-                return try await writeFood(food, record: record, store: store)
+                return try await writeFood(food, record: record, planned: planned, store: store)
             }
             let type = record.kind.sampleType
             guard store.authorizationStatus(for: type) == .sharingAuthorized else {

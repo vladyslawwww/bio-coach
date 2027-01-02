@@ -12,6 +12,7 @@ final class NutrientAccess: Sendable {
 
 actor HealthRecordWriterSpy: HealthRecordWriting {
     private(set) var log: [String] = []
+    private(set) var planned: [Set<String>] = []
     private var error: HealthSyncError?
     private var failingValue: Int?
     private var hook: (@Sendable () async -> Void)?
@@ -36,8 +37,11 @@ actor HealthRecordWriterSpy: HealthRecordWriting {
         self.hook = hook
     }
 
-    func writeSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
-        try await run("write", record)
+    func writeSpindleRecord(
+        _ record: HealthWriteRecord, planned: Set<String>
+    ) async throws -> Set<String> {
+        self.planned.append(planned)
+        return try await run("write", record).intersection(planned)
     }
 
     func deleteSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {

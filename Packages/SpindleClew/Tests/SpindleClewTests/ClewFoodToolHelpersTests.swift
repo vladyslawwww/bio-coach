@@ -124,6 +124,12 @@ struct ClewFoodToolHelpersTests {
         #expect(guess.origin == .estimate)
         #expect(guess.estimateMargin == 0.2)
         #expect(guess.barcodes == food.barcodes)
+        let dish = try Food(name: "Stew", facts: food.facts, origin: .cooked)
+        let corrected = try ClewFood.change(dish, [
+            "protein_g": .number(12), "source": .string("estimate"), "margin_percent": .number(20),
+        ])
+        #expect(corrected.estimateMargin == 0.2)
+        #expect(try ClewFood.dishToUpdate(.string(dish.id.uuidString), in: [corrected]) == dish.id)
     }
 
     @Test("A correction that cannot be true is refused", arguments: [

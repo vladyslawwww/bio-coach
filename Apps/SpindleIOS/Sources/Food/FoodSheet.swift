@@ -13,6 +13,9 @@ struct FoodSheet: View {
     /// Nil for today, so that food logged past midnight goes to the new day.
     @State var pastDay: Date?
     @State var notice: FoodNotice?
+    @State var isAddingAgain = false
+    @State var lastAddAgain: (id: UUID, at: ContinuousClock.Instant)?
+    @State var lastClosedAt: ContinuousClock.Instant?
 
     init(health: HealthStore, ask: @escaping (String) -> Void) {
         self.health = health
@@ -120,7 +123,12 @@ struct FoodSheet: View {
     private var entriesSection: some View {
         Section(entries.isEmpty ? "" : "Eaten") {
             ForEach(entries.reversed()) { entry in
-                Button { path.append(.correct(entry, .log)) } label: {
+                Button {
+                    guard lastClosedAt.map({ $0.duration(to: .now) >= .milliseconds(400) }) ?? true else {
+                        return
+                    }
+                    path.append(.correct(entry, .log))
+                } label: {
                     FoodEntryRow(entry: entry, time: entry.loggedAt)
                 }
                 .accessibilityHint("Opens the amount to correct it")

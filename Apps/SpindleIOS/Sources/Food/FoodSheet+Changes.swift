@@ -25,7 +25,17 @@ extension FoodSheet {
     }
 
     func addAgain(_ food: Food, amount: Double) {
-        run { try await add(food, amount: amount, margin: nil, purpose: .log) }
+        let now = ContinuousClock.now
+        guard
+            !isAddingAgain,
+            lastAddAgain.map({ $0.id != food.id || $0.at.duration(to: now) >= .milliseconds(600) }) ?? true
+        else { return }
+        isAddingAgain = true
+        lastAddAgain = (food.id, now)
+        run {
+            defer { isAddingAgain = false }
+            try await add(food, amount: amount, margin: nil, purpose: .log)
+        }
     }
 
     func replace(_ old: FoodEntry, with new: FoodEntry, purpose: FoodPurpose) async throws {
@@ -84,9 +94,12 @@ extension FoodSheet {
 
     func undo(_ change: FoodLogChange) {
         guard notice?.undo == change else { return }
-        notice = nil
+        // Keeping the bar briefly stops a second tap from landing on a row underneath.
+        notice = .undone
         run {
-            if try await !health.undo(change) {
+            if try await health.undo(change) {
+                finder.clear()
+            } else {
                 notice = .changedSince
             }
         }
@@ -97,6 +110,9 @@ extension FoodSheet {
         guard path.last == route else { return }
         path.removeLast()
         next()
+        if path.isEmpty {
+            lastClosedAt = .now
+        }
     }
 
     private func run(_ change: @escaping @MainActor () async throws -> Void) {

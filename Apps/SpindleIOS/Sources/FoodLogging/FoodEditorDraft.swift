@@ -64,7 +64,7 @@ struct FoodEditorDraft: Equatable {
         guard unit != .servings, nutrition != Self(start).nutrition || start.food == nil else { return nil }
         let hundred = unit == .grams ? "100 g" : "100 ml"
         if (energy.foodNumber ?? 0) > 910 {
-            return "\(hundred) cannot have more than 900 kcal. Check that the number is kcal, not kJ."
+            return "\(hundred) cannot have more than 910 kcal. Check that the number is kcal, not kJ."
         }
         let macros = [protein, carbs, fat].compactMap(\.foodNumber).reduce(0, +)
         return macros > (unit == .grams ? 105 : 150)

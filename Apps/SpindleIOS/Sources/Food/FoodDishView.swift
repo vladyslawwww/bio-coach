@@ -31,7 +31,7 @@ struct FoodDishView: View {
                 FoodButton(
                     title: "Save dish",
                     isDisabled: isSaving || draft.dish == nil,
-                    problem: problem,
+                    problem: problem ?? draft.doubt,
                     action: save
                 )
                 .accessibilityIdentifier(AccessibilityID.foodDishSave)
@@ -73,9 +73,6 @@ struct FoodDishView: View {
                     .foregroundStyle(SpindlePalette.inkMuted)
             } else if draft.doubt == nil {
                 Text("Type the cooked weight in grams to save it.").foregroundStyle(SpindlePalette.ink)
-            }
-            if let doubt = draft.doubt {
-                Text(doubt).foregroundStyle(SpindlePalette.ink)
             }
         } header: {
             Text("Cooked")

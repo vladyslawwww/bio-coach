@@ -31,9 +31,10 @@ extension SpindleToolCatalog {
         ),
         tool(
             "cook_dish",
-            "Save a home-cooked dish from its ingredients. Nothing is logged as eaten: log a plate with "
-                + "log_food and its food_id.",
+            "Save or update a home-cooked dish from its ingredients. Nothing is logged as eaten: log a plate "
+                + "with log_food and its food_id.",
             props: [
+                "food_id": prop("string", "Optional existing dish UUID from get_food or cook_dish to update"),
                 "name": prop("string", "Name of the dish"),
                 "ingredients": foodItems("Everything that went in, raw weights"),
                 "cooked_weight_g": prop("number", "Weight of the finished dish without the pan"),
@@ -42,6 +43,17 @@ extension SpindleToolCatalog {
                 ),
             ],
             required: ["name", "ingredients", "cooked_weight_g"]
+        ),
+        tool(
+            "change_food",
+            "Rename or delete a saved food or dish using its food_id. "
+                + "Past entries keep their logged numbers.",
+            props: [
+                "food_id": prop("string", "Saved food or dish UUID"),
+                "name": prop("string", "New name for the saved food or dish"),
+                "delete": prop("boolean", "True to delete the saved food or dish"),
+            ],
+            required: ["food_id"]
         ),
         tool(
             "change_food_entry",

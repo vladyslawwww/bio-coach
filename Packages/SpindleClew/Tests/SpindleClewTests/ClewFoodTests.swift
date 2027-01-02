@@ -248,6 +248,16 @@ extension ClewFoodTests {
         #expect(try time("2027-01-14") == -86400)
         #expect(try time("2027-01-15T12:30") == -1800)
         #expect(try time("2027-01-15 12:30:20") == -1780)
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = try #require(TimeZone(identifier: "UTC"))
+        #expect(try ClewFood.time(.string("2027-01-15T12:00"), now: noon, calendar: buddhist) == noon)
+        let early = try #require(
+            calendar.date(from: DateComponents(year: 2027, month: 1, day: 15, hour: 2, minute: 30))
+        )
+        let dstDay = try ClewFood.time(.string("2026-03-29"), now: early, calendar: calendar)
+        #expect(calendar.dateComponents([.year, .month, .day], from: dstDay) == DateComponents(
+            year: 2026, month: 3, day: 29
+        ))
         #expect(throws: ClewFood.Problem.self) {
             try ClewFood.time(.number(2027), now: noon, calendar: calendar)
         }
@@ -266,6 +276,24 @@ extension ClewFoodTests {
         ] {
             #expect(throws: ClewFood.Problem.self) { try time(text) }
         }
+    }
+
+    @Test("Renaming a saved food keeps its ID, numbers and barcodes") func renameFood() throws {
+        let item = try #require(log(pizza([
+            "source": .string("pack"), "barcode": .string("5901234123457"), "margin_percent": .null,
+        ])).first)
+        let renamed = try ClewFood.rename(item.food, name: .string("  Homemade pizza  "))
+        #expect(renamed.id == item.food.id)
+        #expect(renamed.name == "Homemade pizza")
+        #expect(renamed.facts == item.food.facts)
+        #expect(renamed.barcodes == item.food.barcodes)
+        let exact120 = String(repeating: "a", count: 120)
+        #expect(try ClewFood.rename(item.food, name: .string(exact120)).name == exact120)
+        #expect(throws: ClewFood.Problem.self) { try ClewFood.rename(item.food, name: .string(" ")) }
+        #expect(throws: ClewFood.Problem.self) {
+            try ClewFood.rename(item.food, name: .string(String(repeating: "a", count: 121)))
+        }
+        #expect(throws: ClewFood.Problem.self) { try ClewFood.rename(item.food, name: nil) }
     }
 
     @Test("Unknown nutrients stay unknown, and partly known ones read as at least") func records() throws {

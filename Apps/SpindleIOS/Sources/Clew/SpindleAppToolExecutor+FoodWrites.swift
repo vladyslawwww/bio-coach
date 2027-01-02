@@ -4,6 +4,16 @@ import SpindleDomain
 
 extension SpindleAppToolExecutor {
     func cookDish(_ call: BYOKToolCall) async throws -> BYOKToolExecutionOutcome {
+        let existingID: UUID?
+        if let rawID = call.arguments["food_id"], rawID != .null {
+            guard
+                let id = rawID.stringValue.flatMap(UUID.init(uuidString:)),
+                health.foods.contains(where: { $0.id == id })
+            else { throw ClewFood.Problem(message: "No saved food has that ID. Read get_food first.") }
+            existingID = id
+        } else {
+            existingID = nil
+        }
         let parts = try await foodItems(call.arguments["ingredients"], eatenAt: health.now())
         guard parts.allSatisfy({ $0.food.unit != .servings }) else {
             throw ClewFood.Problem(message: "Give every ingredient in g or ml.")
@@ -12,6 +22,7 @@ extension SpindleAppToolExecutor {
         let dish: Food
         do {
             dish = try Food(
+                id: existingID ?? UUID(),
                 cooking: call.arguments["name"]?.stringValue ?? "",
                 from: parts.map(\.entry),
                 cookedWeightGrams: weight
@@ -31,10 +42,30 @@ extension SpindleAppToolExecutor {
         let change = try await health.save(dish)
         return foodChanged(
             call,
-            title: "Saved a dish",
+            title: existingID == nil ? "Saved a dish" : "Updated a dish",
             detail: dish.name,
             undo: change,
             output: ["dish": ClewFood.record(of: dish)]
+        )
+    }
+
+    func changeFood(_ call: BYOKToolCall) async throws -> BYOKToolExecutionOutcome {
+        guard
+            let id = call.arguments["food_id"]?.stringValue.flatMap(UUID.init(uuidString:)),
+            let old = health.foods.first(where: { $0.id == id })
+        else { throw ClewFood.Problem(message: "No saved food has that ID. Read get_food first.") }
+        if try ClewFood.isDeletion(call.arguments["delete"]) {
+            let change = try await health.deleteFood(id: id)
+            return foodChanged(call, title: "Deleted saved food", detail: old.name, undo: change, output: [:])
+        }
+        let updated = try ClewFood.rename(old, name: call.arguments["name"])
+        let change = try await health.save(updated)
+        return foodChanged(
+            call,
+            title: "Renamed food",
+            detail: updated.name,
+            undo: change,
+            output: ["food": ClewFood.record(of: updated)]
         )
     }
 

@@ -117,7 +117,7 @@
         ) async throws -> Set<String> {
             // Removing first means a crash here leaves a gap that the next run fills, never a duplicate.
             let settled = try await deleteFood(record, store: store)
-            let writable = store.allowedNutrientTypes
+            let writable = store.allowedNutrientTypes.filter { settled.contains($0.nutrientName) }
             let samples = Set(HealthFood.quantities.compactMap { quantity -> HKSample? in
                 guard writable.contains(quantity.type), let amount = quantity.amount(food.facts) else {
                     return nil

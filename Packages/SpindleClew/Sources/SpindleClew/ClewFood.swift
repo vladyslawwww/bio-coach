@@ -58,6 +58,28 @@ public struct ClewFood: Equatable, Sendable {
         }
     }
 
+    /// Renames a saved food or dish, keeping its ID, numbers, portions, barcodes and origin.
+    public static func rename(_ food: Food, name: BYOKJSONValue?) throws -> Food {
+        guard let raw = name?.stringValue else {
+            throw Problem(message: "Send a new name or delete: true.")
+        }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 120 else {
+            throw Problem(message: "Keep a food's name between 1 and 120 characters.")
+        }
+        return try Food(
+            id: food.id,
+            name: trimmed,
+            brand: food.brand,
+            barcodes: food.barcodes,
+            unit: food.unit,
+            facts: food.facts,
+            portions: food.portions,
+            origin: food.origin,
+            estimateMargin: food.estimateMargin
+        )
+    }
+
     /// Whether `delete` asks for it. Anything but true or false is refused, not ignored.
     public static func isDeletion(_ json: BYOKJSONValue?) throws -> Bool {
         guard let json, json != .null else { return false }
@@ -103,20 +125,42 @@ public struct ClewFood: Equatable, Sendable {
     public static func time(_ json: BYOKJSONValue?, now: Date, calendar: Calendar) throws -> Date {
         guard let json, json != .null else { return now }
         guard let text = json.stringValue else { throw unreadable }
+        // ISO dates are always Gregorian in the user's local time zone.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
         // A zone in the text would shift the meal, perhaps to another day.
         let format = /20\d\d-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d)?)?/
         guard text.wholeMatch(of: format.asciiOnlyDigits()) != nil else { throw unreadable }
         let numbers = text.split { !$0.isNumber }.compactMap { Int($0) }
-        let clock = calendar.dateComponents([.hour, .minute], from: now)
+        if numbers.count == 3 {
+            let day = DateComponents(year: numbers[0], month: numbers[1], day: numbers[2])
+            guard day.isValidDate(in: gregorian), let start = gregorian.date(from: day) else {
+                throw unreadable
+            }
+            if gregorian.isDate(start, inSameDayAs: now) {
+                return now
+            }
+            let clock = gregorian.dateComponents([.hour, .minute], from: now)
+            var atClock = day
+            atClock.hour = clock.hour
+            atClock.minute = clock.minute
+            // A date-only lookup must still work when the current clock time fell in a past DST gap.
+            var noon = day
+            noon.hour = 12
+            noon.minute = 0
+            let chosen = atClock.isValidDate(in: gregorian) ? atClock : noon
+            guard let date = gregorian.date(from: chosen), date <= now else { throw unreadable }
+            return date
+        }
         let parts = DateComponents(
             year: numbers[0],
             month: numbers[1],
             day: numbers[2],
-            hour: numbers.count == 3 ? clock.hour : numbers[3],
-            minute: numbers.count == 3 ? clock.minute : numbers[4],
+            hour: numbers[3],
+            minute: numbers[4],
             second: numbers.count == 6 ? numbers[5] : 0
         )
-        guard parts.isValidDate(in: calendar), let date = calendar.date(from: parts), date <= now else {
+        guard parts.isValidDate(in: gregorian), let date = gregorian.date(from: parts), date <= now else {
             throw unreadable
         }
         return date

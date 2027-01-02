@@ -12,14 +12,9 @@ extension SpindleAppToolExecutor {
             switch call.name {
             case "get_food": return try await findFood(call)
             case "get_food_log": return try readFoodLog(call)
-            case "log_food", "cook_dish", "change_food_entry": break
+            case "log_food", "cook_dish", "change_food", "change_food_entry":
+                return try await executeFoodWrite(call)
             default: return nil
-            }
-            guard !health.isFoodLogUnreadable else { throw FoodLogError.unavailable }
-            return switch call.name {
-            case "log_food": try await logFood(call)
-            case "cook_dish": try await cookDish(call)
-            default: try await changeFoodEntry(call)
             }
         } catch let problem as ClewFood.Problem {
             return errorOutcome(tool: call.name, message: problem.message)
@@ -28,6 +23,16 @@ extension SpindleAppToolExecutor {
                 tool: call.name,
                 message: "Could not save or read the food log. Nothing changed."
             )
+        }
+    }
+
+    private func executeFoodWrite(_ call: BYOKToolCall) async throws -> BYOKToolExecutionOutcome {
+        guard !health.isFoodLogUnreadable else { throw FoodLogError.unavailable }
+        return switch call.name {
+        case "log_food": try await logFood(call)
+        case "cook_dish": try await cookDish(call)
+        case "change_food": try await changeFood(call)
+        default: try await changeFoodEntry(call)
         }
     }
 

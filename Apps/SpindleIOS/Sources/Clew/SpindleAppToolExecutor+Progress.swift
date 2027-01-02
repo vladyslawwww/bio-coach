@@ -19,7 +19,7 @@ extension SpindleToolCatalog {
         tool(
             "get_progress",
             "Read the wanted result, pillar goals, their limits, what each pillar means and what fills it, "
-                + "training days and lifetime awards.",
+                + "training days, upcoming milestones with pace-based date ranges, and earned milestones.",
             props: [:]
         ),
         tool(
@@ -44,7 +44,7 @@ extension SpindleToolCatalog {
 
 extension SpindleAppToolExecutor {
     func progressMilestones() -> ProgressMilestones {
-        ProgressMilestones(input: routineInput(at: Date()))
+        ProgressMilestones(input: routineInput(at: health.now()), bodyGoal: goals.result)
     }
 
     func executeProgressTool(_ call: BYOKToolCall) async -> BYOKToolExecutionOutcome? {
@@ -62,30 +62,49 @@ extension SpindleAppToolExecutor {
         let milestones = progressMilestones()
         var report = goalsJSON()
         report["training_days_this_week"] = .number(Double(milestones.trainingDaysThisWeek))
-        report["milestones"] = .array(milestones.tracks.map { track in
-            let streak = track.streak(workoutDaysPerWeek: goals.settings.pillars.weeklyWorkoutTarget)
-            return .object([
-                "streak": .object([
-                    "unit": .string(track.weekly ? "week" : "day"),
-                    "required_days": .number(Double(streak.target)),
-                    "current": .number(Double(streak.current)),
-                    "best": .number(Double(streak.best)),
-                    "protected": .bool(streak.isProtected),
-                    "last_seven_oldest_first": .array(streak.recent.map(BYOKJSONValue.bool)),
-                ]),
-                "track": .string(track.id),
-                "days": .number(Double(track.count)),
-                "earned": .array(track.earned.map { .number(Double($0)) }),
-                "days_to_next": track.remainingDays.map { .number(Double($0)) } ?? .null,
-                "next": track.next.map { .number(Double($0)) } ?? .null,
+        report["next_milestone"] = milestones.next.map(milestoneJSON) ?? .null
+        report["milestones"] = .array(milestones.items.map(milestoneJSON))
+        report["earned_milestones"] = .array(milestones.earned.map { item in
+            .object([
+                "id": .string(item.id),
+                "kind": .string(item.kind.rawValue),
+                "pillar": .string(item.pillar.rawValue),
+                "title": .string(item.title),
+                "value": .number(item.value),
+                "unit": .string(item.unit.symbol),
             ])
         })
         return BYOKToolExecutionOutcome(
             output: .object(report),
             actionRecord: ClewToolActionRecord(
-                toolName: "get_progress", title: "Read progress", detail: "Goals and earned milestones"
+                toolName: "get_progress", title: "Read progress", detail: "Goals and milestones"
             )
         )
+    }
+
+    private func milestoneJSON(_ item: ProgressMilestones.Item) -> BYOKJSONValue {
+        func day(_ date: Date?) -> BYOKJSONValue {
+            date
+                .map { .string(DailyHealthSnapshot.dayIdentifier(for: $0, calendar: health.calendar)) } ??
+                .null
+        }
+        return .object([
+            "id": .string(item.id),
+            "kind": .string(item.kind.rawValue),
+            "pillar": .string(item.pillar.rawValue),
+            "title": .string(item.title),
+            "unit": .string(item.unit.symbol),
+            "start": .number(item.start),
+            "current": .number(item.current),
+            "target": .number(item.target),
+            "remaining": .number(item.remaining),
+            "progress": .number(item.progress),
+            "remaining_text": .string(item.remainingText),
+            "done_text": .string(item.doneText),
+            "expected_from": day(item.expectedDates?.lowerBound),
+            "expected_to": day(item.expectedDates?.upperBound),
+            "earned": .array(item.earned.map(BYOKJSONValue.number)),
+        ])
     }
 
     func undoProgressPayload(kind: String, value: String) async -> Bool? {

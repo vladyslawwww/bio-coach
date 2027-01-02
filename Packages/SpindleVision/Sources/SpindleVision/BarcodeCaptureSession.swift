@@ -44,7 +44,7 @@
         ) async {
             stop()
             let thisStart = currentStart
-            let isAllowed = await AVCaptureDevice.requestAccess(for: .video)
+            let isAllowed = await CameraAccess.request()
             guard thisStart == currentStart, !Task.isCancelled else { return }
             guard isAllowed else { return onState(.denied) }
             let device = await runner.configure(reader: reader)

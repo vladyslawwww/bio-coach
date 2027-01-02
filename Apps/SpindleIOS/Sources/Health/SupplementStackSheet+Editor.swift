@@ -1,4 +1,5 @@
 import SpindleDomain
+import SpindleVision
 import SwiftUI
 
 extension SupplementStackSheet {
@@ -42,6 +43,9 @@ extension SupplementStackSheet {
 
     var customAddSection: some View {
         Section("Add custom supplement") {
+            LabelScanButton(
+                title: "Scan the label", onStart: { formBeforeScan = formText }, onScan: fill
+            )
             TextField("Name (e.g. Multivitamin)", text: $newName)
             TextField("Brand (optional)", text: $newBrand)
             TextField(
@@ -50,9 +54,16 @@ extension SupplementStackSheet {
                 axis: .vertical
             )
             .lineLimit(2 ... 5)
-            HStack {
-                TextField("Dose", text: $newAmount).keyboardType(.decimalPad)
-                TextField("Unit (g, mg, IU)", text: $newUnit)
+            LabeledContent("Dose") {
+                TextField("5", text: $newAmount)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .accessibilityLabel("Dose")
+            }
+            LabeledContent("Unit") {
+                TextField("g, mg, µg or IU", text: $newUnit)
+                    .multilineTextAlignment(.trailing)
+                    .accessibilityLabel("Unit")
             }
             Picker("Timing", selection: $newSlot) {
                 ForEach(SupplementTimingSlot.allCases) { slot in Text(slot.displayName).tag(slot) }
@@ -61,8 +72,33 @@ extension SupplementStackSheet {
             Button("Save to stack") { saveCustom() }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(SpindlePalette.ink)
-                .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled([newName, newAmount, newUnit].contains {
+                    $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                })
         }
+    }
+
+    private var formText: [String] {
+        [newName, newBrand, newIngredients, newAmount, newUnit]
+    }
+
+    /// Replaces the form with what the label says. A dose it does not state stays empty, never the previous
+    /// one.
+    private func fill(from scan: LabelScan) -> String {
+        guard formText == formBeforeScan else {
+            return "You changed the form during the scan, so nothing was filled in. Scan again to replace it."
+        }
+        guard let label = SupplementLabel(scan) else {
+            return "No supplement name found. Photograph the front of the pack, or type it in."
+        }
+        newName = label.name ?? ""
+        newBrand = label.brand ?? ""
+        newIngredients = label.ingredients.joined(separator: "\n")
+        newAmount = label.amount ?? ""
+        newUnit = label.unit ?? ""
+        return label.amount == nil
+            ? "The dose is not clear on this side. Type it in, or scan the back."
+            : "Check the dose against the label before you save."
     }
 
     func toggleSupplement(item: SupplementSchedule, currentlyTaken: Bool) async {

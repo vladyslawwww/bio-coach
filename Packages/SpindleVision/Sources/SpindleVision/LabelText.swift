@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Text matching that forgives what the recogniser and different alphabets do to the same word.
 enum LabelText {
@@ -19,7 +20,7 @@ enum LabelText {
 
     static func ranges(_ pattern: String, in text: String) -> [[Range<String.Index>?]] {
         do {
-            return try NSRegularExpression(pattern: pattern)
+            return try expression(pattern)
                 .matches(in: text, range: NSRange(text.startIndex..., in: text))
                 .map { match in
                     (0 ..< match.numberOfRanges).map { Range(match.range(at: $0), in: text) }
@@ -27,6 +28,20 @@ enum LabelText {
         } catch {
             assertionFailure("Invalid label pattern \(pattern)")
             return []
+        }
+    }
+
+    /// Compiled once, because a label tries the same few hundred patterns on every row.
+    private static let expressions = Mutex<[String: NSRegularExpression]>([:])
+
+    private static func expression(_ pattern: String) throws -> NSRegularExpression {
+        try expressions.withLock { known in
+            if let expression = known[pattern] {
+                return expression
+            }
+            let expression = try NSRegularExpression(pattern: pattern)
+            known[pattern] = expression
+            return expression
         }
     }
 

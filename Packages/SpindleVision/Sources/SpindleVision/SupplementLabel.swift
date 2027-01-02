@@ -87,44 +87,36 @@ public struct SupplementLabel: Equatable, Sendable {
         guard let weight = dose.micrograms else { return false }
         let oil = rows.compactMap(\.oilMicrograms).min()
         guard oil.map({ weight < $0 }) ?? !rows.contains(where: \.namesOil) else { return false }
-        // A row printed twice counts once.
-        let acids = Dictionary(rows.map { ($0.text, $0.acidMicrograms) }) { first, _ in first }.values
-            .joined()
-        return acids.isEmpty ? oil != nil : (weight * 0.75 ... weight * 1.05).contains(acids.reduce(0, +))
+        let acids = Dictionary(grouping: rows.flatMap(\.acids), by: \.name)
+            .mapValues { Set($0.map(\.micrograms)) }
+        // Two weights of one acid are two columns or two servings.
+        guard acids.allSatisfy({ $0.value.count == 1 }) else { return false }
+        let single = acids.filter { $0.key != "both" }
+        let sum = (single.isEmpty ? acids : single).values.joined().reduce(0, +)
+        return acids.isEmpty ? oil != nil : (weight * 0.75 ... weight * 1.05).contains(sum)
     }
 
-    /// Whether the amounts are for what is taken at once, and not for 1 ml of a 0.5 ml serving. Every
-    /// quantity
-    /// on the label has to agree, and what an amount is stated for has to be the serving in the same unit or
-    /// one printed beside it, as in "20 drops (0.5 ml)".
+    /// Whether the amounts are for what is taken at once, and not for 1 ml of a 0.5 ml serving. Labels say
+    /// what
+    /// to take in too many ways to know them all, so every quantity has to agree and be linked to the others
+    /// by
+    /// a row that prints both, as in "20 drops (0.5 ml)".
     private static func measuresOneServing(_ rows: [LabelLine]) -> Bool {
         // "Serving size: 3 gummies" and "Amount per 2 gummies".
         guard Set(rows.flatMap(\.severalUnits)).count <= 1 else { return false }
-        let isHeading = [false] + rows.dropLast().map { $0.statesServing && $0.quantities.isEmpty }
-        let quantities = zip(rows, isHeading).map { row, followsHeading in
-            (
-                row: row,
-                stated: row.quantities,
-                isServing: row.statesServing || followsHeading && row.isOnlyAQuantity
-            )
-        }.filter { !$0.stated.isEmpty }
-        let counts = Dictionary(
-            grouping: quantities.reduce(into: Set()) { $0.formUnion($1.stated) },
-            by: \.unit
-        )
-        guard counts.allSatisfy({ $0.value.count == 1 }) else { return false }
-        var same = quantities.filter(\.isServing)
-            .reduce(into: Set<LabelQuantity>()) { $0.formUnion($1.stated) }
-        guard !same.isEmpty else { return true }
-        // A weight or volume alone can be the pack or the dose, unless it is as small as a serving of drops.
-        var bases = quantities.filter { quantity in
-            !quantity.isServing && !(quantity.row.isOnlyAQuantity
-                && quantity.stated.allSatisfy { $0.unit == "g" || $0.unit == "ml" && $0.count > 15 })
-        }.map(\.stated)
-        while let index = bases.firstIndex(where: { !$0.isDisjoint(with: same) }) {
-            same.formUnion(bases.remove(at: index))
+        let all = rows.reduce(into: Set<LabelQuantity>()) { $0.formUnion($1.quantities) }
+        let grams = rows.reduce(into: Set(all.filter { $0.unit == "g" }.map(\.count))) {
+            $0.formUnion($1.gramsTaken)
         }
-        return bases.isEmpty
+        guard Set(all.map(\.unit)).count == all.count, grams.count <= 1 else { return false }
+        let isColumn = rows.dropFirst().map(\.isShareHeading) + [false]
+        var separate = zip(rows, isColumn).filter { $1 || !$0.mayBePack }.map(\.0.quantities)
+            .filter { !$0.isEmpty }
+        var linked = separate.popLast() ?? []
+        while let index = separate.firstIndex(where: { !$0.isDisjoint(with: linked) }) {
+            linked.formUnion(separate.remove(at: index))
+        }
+        return separate.isEmpty
     }
 
     private static func statedDose(

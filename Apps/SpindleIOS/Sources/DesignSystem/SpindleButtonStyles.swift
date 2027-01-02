@@ -19,6 +19,7 @@ struct SpindlePrimaryButtonStyle: ButtonStyle {
 /// Everything else: outlined, so it never competes with the main action.
 struct SpindleSecondaryButtonStyle: ButtonStyle {
     var isSelected = false
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -37,7 +38,7 @@ struct SpindleSecondaryButtonStyle: ButtonStyle {
                 }
             }
             .contentShape(.rect(cornerRadius: 22))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .opacity(isEnabled ? configuration.isPressed ? 0.7 : 1 : 0.4)
     }
 }
 

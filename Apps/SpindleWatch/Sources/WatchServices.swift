@@ -41,11 +41,11 @@ struct WatchServices {
     let relay: WatchOutboxRelay
 
     static func live(
+        folder: URL,
         onHandoff: @escaping @Sendable (WatchHandoff) -> Void,
         onReachable: @escaping @Sendable () -> Void
     ) -> Self {
-        let base = URL.applicationSupportDirectory.appendingPathComponent("SpindleWatch", isDirectory: true)
-        let store = FileWatchPendingStore(directory: base)
+        let store = FileWatchPendingStore(directory: folder)
         let relay = WatchOutboxRelay()
         let transport = WatchConnectivityTransport(
             onReceipt: { receipt in Task { await relay.receipt(receipt) } },

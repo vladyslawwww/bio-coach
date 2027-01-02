@@ -44,10 +44,14 @@ public enum ProactiveClewEngine {
             found.append(ProactiveClewSignal(
                 id: "pattern-\(pattern.id)",
                 kind: .pattern,
-                title: pattern.triggerSummary,
-                detail: "\(pattern.outcomeSummary) over \(pattern.sampleSize) days.",
-                prompt: "Look at my recovery patterns and suggest one small change for this week.",
-                priority: 60
+                title: pattern.title,
+                detail: "\(pattern.detail) \(pattern.daysCompared) days compared. "
+                    + "It is a link, not proof of a cause.",
+                prompt: "Look at the link you found between \(pattern.title.lowercased()). "
+                    + "What else could explain it, and what small change could I try this week?",
+                // Above a stalled lift, which stays for weeks and cannot be dismissed.
+                priority: 75,
+                patternID: pattern.id
             ))
         }
         return found.sorted { $0.priority > $1.priority }

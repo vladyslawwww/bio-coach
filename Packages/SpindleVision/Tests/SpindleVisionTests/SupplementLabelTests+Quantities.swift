@@ -54,6 +54,32 @@ extension SupplementLabelTests {
         ["Vitamin D3", "Serving size: 1/2 ml", "Amount per 2 ml", "Vitamin D3 1000 IU"],
         ["Collagen", "Serving size: 1 fl oz", "Amount per 15 ml", "Collagen 5 g"],
         ["Creatine", "Serving size: 1 oz", "Per 10 g", "Creatine 8 g"],
+        ["Creatine", "Serving size: 5 g", "Active ingredients 10 g", "Creatine 8 g"],
+        ["Creatine", "Serving size: 5 g", "Active ingredients 10 g % DV", "Creatine 8 g"],
+        ["Creatine", "Serving size: 1 scoop", "Active ingredients 10 g % DV", "Creatine 8 g"],
+        ["Creatine", "Serving size: 5 g", "Nutrition facts 10 g", "Creatine 8 g"],
+        ["Kreatyna", "Porcja: 5 g", "Składniki aktywne 10 g % RWS", "Kreatyna 8 g"],
+        ["Kreatyna", "Porcja: 5 g", "Składniki aktywne 5 g 10 g % RWS", "Kreatyna 8 g"],
+        ["Kreatyna", "Porcja: 5 g", "W porcji dziennej - 10 g", "Kreatyna 8 g"],
+        ["Креатин", "Порція: 5 г", "Харчова цінність 10 г", "Креатин 8 г"],
+        ["Creatine", "Serving size: 1 scoop", "10 g", "% Daily Value", "Creatine 8 g"],
+        ["Collagen", "Serving size: 1 tablespoon", "30 ml", "% Daily Value", "Collagen 10 g"],
+        ["Kreatyna", "Porcja: 1 miarka", "10 g", "RWS*", "Kreatyna 8 g"],
+        ["Creatine", "Recommended serving: 10 g creatine", "Per 5 g", "Creatine 4.5 g"],
+        ["Kreatyna", "Zalecana porcja: 10 g kreatyny", "W 5 g", "Kreatyna 4,5 g"],
+        ["Креатин", "Рекомендована порція: 10 г креатину", "В 5 г", "Креатин 4,5 г"],
+        ["Caffeine", "Take 200 mg daily", "Per 1 g", "Caffeine 1000 mg"],
+        ["L-theanine", "Recommended dose: 200 mg", "Per 1 g", "L-theanine 1000 mg"],
+        ["Ashwagandha", "Zalecane spożycie: 500 mg", "W 1 g", "Ashwagandha 1000 mg"],
+        ["Ashwagandha", "Serving: 500 mg", "Per 1 g", "Ashwagandha 1000 mg"],
+        ["Ашваганда", "Добова доза: 500 мг", "В 1 г", "Ашваганда 1000 мг"],
+        ["Vitamin C", "Take 1-2 tablets daily", "2 tablets", "Vitamin C 1000 mg"],
+        ["Vitamin C", "1-2 tablets", "Vitamin C 500 mg"],
+        ["Omega-3 1000 mg", "EPA + DHA 300 mg 600 mg"],
+        ["Collagen", "3 sachets (30 g)"],
+        ["Vitamin C 1 sachet, 5 g"],
+        ["Vitamin C 1 sachet (5000 mg)"],
+        ["Collagen", "Serving size: 30 ml", "Per 1 L", "Collagen 10 g"],
         // At most 60 g, less than 100 ml and at most 12 pieces may be a serving. More is the pack.
         ["Creatine", "Serving size: 5 g", "60 g", "Creatine 4 g"],
         ["Magnesium", "Serving size: 2 capsules", "12 capsules", "Magnesium 400 mg"],
@@ -83,6 +109,11 @@ extension SupplementLabelTests {
         (["Creatine", "Serving size: 5 g", "61 g", "Creatine 4 g"], "4"),
         (["Collagen", "Serving size: 50 ml", "Collagen 10 g", "500 ml"], "10"),
         (["Magnesium", "Serving size: 2 capsules", "13 capsules", "Magnesium 400 mg"], "400"),
+        (["Creatine", "Serving size: 5 g", "Creatine: 4.5 g"], "4.5"),
+        (["BCAA", "Serving size: 10 g", "BCAA: 8 g", "L-Leucine: 4 g", "of which saturates: 0 g"], "8"),
+        (["Creatine", "Take 1 scoop (5 g) in 1 l of water", "Creatine 4.5 g"], "4.5"),
+        (["Creatine", "5 g creatine per serving"], "5"),
+        (["Caffeine 200 mg", "Take 1 tablet (200 mg) daily"], "200"),
         (["N-Acetyl-L-Cysteine 600 mg"], "600"),
         (["N-acetylo-L-cysteina 600 mg"], "600"),
     ])
@@ -103,5 +134,19 @@ extension SupplementLabelTests {
     @Test("A herb named with its own amount is the product, even beside a vitamin")
     func herbBesideVitamin() {
         #expect(read(["Ginseng", "Vitamin C 80 mg", "Ginseng 300 mg, Vitamin C 80 mg"], tall: nil) == nil)
+    }
+
+    /// Whatever way the label says both, 5 g to take and an amount in 10 g never make a dose.
+    @Test("No wording of the serving goes with another quantity", arguments: [
+        "Serving size 5 g", "Take 5 grams a day", "Mix 5 g with 250 ml water", "1 scoop (5 g)",
+        "Porcja: 1 miarka", "Rozpuścić 5 g w wodzie", "Вживати 5 г на день", "1 мірна ложка (5 г)",
+    ], [
+        "10 g", "Per 10 g", "10 g contains", "Active ingredients 10 g", "Two scoops (10 g)",
+        "W 10 g produktu", "Zawartość 10 g", "2 miarki", "У 10 г", "Склад 10 г",
+    ])
+    func everyWording(serving: String, basis: String) {
+        #expect(read(["Creatine", serving, "Creatine 4.5 g"])?.amount == "4.5")
+        #expect(read(["Creatine", serving, basis, "Creatine 8 g"])?.amount == nil)
+        #expect(read(["Creatine", basis, "Creatine 8 g", serving])?.amount == nil)
     }
 }

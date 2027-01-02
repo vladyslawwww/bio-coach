@@ -13,15 +13,16 @@ struct LabelQuantity: Hashable {
         ("lozenge", "lozenge|pastyl|пастил"),
         ("gummy", "gumm|zelk|zelek|zuj|chew|жуи|желе"),
         ("piece", "szt|шт|piece"),
-        ("drop", "drop|krop(?:l|el)|крап(?:л|ел)"),
+        ("drop", "drop|krop(?:l|el)|kr\\.|крап(?:л|ел)|кр\\."),
         ("scoop", "scoop|miark|мірн"),
         ("sachet", "sachet|saszet|саше|stick|стік"),
         ("ampoule", "ampul|ампул"),
         ("spray", "spray|спре"),
-        ("teaspoon", "teaspoon|tsp|lyzecz|чаин"),
-        ("tablespoon", "tablespoon|tbsp|lyzk|lyzek|столов"),
+        ("teaspoon", #"teaspoon|tsp|lyzecz|чаин|ч\. ?л"#),
+        ("tablespoon", #"tablespoon|tbsp|lyzk|lyzek|столов|ст\. ?л|ложк|ложок"#),
         ("ml", #"(?:ml|мл)(?!\p{L})|mil+ilit|мілілітр"#),
         ("oz", #"(?:fl\.? ?)?oz(?!\p{L})|(?:fluid )?ounce|uncj|унці"#),
+        ("l", #"(?:l|л)(?![\p{L}-])|lit(?:er|re|r)|літр"#),
         ("g", #"(?:g|gr|г|гр)(?!\p{L})|gram|грам"#),
     ]
 
@@ -39,12 +40,11 @@ struct LabelQuantity: Hashable {
         + #"kazd\p{L}+|кожн\p{L}+)"#
         + #"(?!\p{L})|/) ?"#
     private static let serving = #"(?:serving|porcj|порці|dawk|dose|доз)\p{L}*"#
-    private static let content =
-        #"(?<!\p{L})(?:contains?|provides?|zawiera\p{L}*|містить|містять|each|"#
-            + #"kazd\p{L}+|кожн\p{L}+)(?!\p{L})"#
+    private static let content = #"(?<!\p{L})(?:contains?|provides?|zawiera\p{L}*|містить|містять)(?!\p{L})"#
     /// The drink to take it with.
     private static let drink = #"(?<!\p{L})(?:with|in|z|ze|w|з|із|в|у) (?:\p{L}+ )?\d+(?:[.,]\d+)? ?"#
-        + #"(?:ml|мл|mil+ilit\p{L}*|мілілітр\p{L}*) (?:\p{L}+ ){0,2}"#
+        + #"(?:m?l|м?л|(?:fl\.? ?)?oz|lit(?:er|re|r)\p{L}*|літр\p{L}*"#
+        + #"|mil+ilit\p{L}*|мілілітр\p{L}*) (?:\p{L}+ ){0,2}"#
         + #"(?:water|wod|вод|juice|sok|сок|milk|mlek|молок|liquid|plyn|рідин)\p{L}*"#
     /// Numbers of something else than the product.
     private static let others = #"serving|porcj|порці|dawk|dose|доз|times|raz|раз|single|glass|cup"#
@@ -73,34 +73,75 @@ struct LabelQuantity: Hashable {
             + quantities(lead + "(?:" + unknown + ")", in: text)
     }
 
-    /// Every quantity of the product in a folded row without its doses. Only the packs are left out.
+    /// Every quantity of the product in a folded row without its doses. Only packs and nutrients are left
+    /// out.
     static func all(in text: String, isIntake: Bool) -> [Self] {
-        let text = withDecimals(text).replacingOccurrences(of: drink, with: " ", options: .regularExpression)
-        let stated = afterPer(in: text)
+        let text = withBothEnds(withDecimals(text)).replacingOccurrences(
+            of: drink,
+            with: " ",
+            options: .regularExpression
+        )
         let states = statesBasis(in: text)
         // "1 scoop provides 25 g" is not a 25 g scoop.
         let contents = LabelText.ranges(content, in: text).first?[0]?.lowerBound ?? text.endIndex
         let said = String(text[..<contents])
         let found = quantities(known, in: said)
-        let isBare = isBare(text)
-        let isContained = contents < text.endIndex
-        let hasPieces = found.contains { !["g", "ml", "oz"].contains($0.unit) }
+        let hasPieces = found.contains { !["g", "ml", "l", "oz"].contains($0.unit) }
+        let isWeighed = hasPieces || contents < text.endIndex || isIntake && !states
         let others = found.filter { quantity in
             switch quantity.unit {
-            case "g": isBare ? quantity.count <= 60 : hasPieces || isContained || isIntake && !states
+            // "Active ingredients 10 g" heads a column, "Sugars 2 g" does not.
+            case "g": isWeighed || quantity.count <= 60 && !namesNutrient(text)
             case "ml": isIntake || states || quantity.count < 100
-            default: isIntake || states || quantity.count <= 12
+            default: isIntake || states || quantity.count <= mostPieces(of: quantity.unit)
             }
         }
         let unfamiliar = isIntake || states ? quantities(unknown, in: said) : []
-        return (stated + others + unfamiliar).filter { $0.count != 100 || !["g", "ml"].contains($0.unit) }
+        return (afterPer(in: text) + headed(in: text) + others + unfamiliar)
+            .filter { $0.count != 100 || !["g", "ml"].contains($0.unit) }
     }
 
-    /// Whether the row holds one quantity and nothing else, as a column heading or a pack does.
-    static func isBare(_ text: String) -> Bool {
+    /// More than this is a pack, unless the row says to take them.
+    private static func mostPieces(of unit: String) -> Double {
+        ["sachet", "ampoule"].contains(unit) ? 3 : 12
+    }
+
+    /// "Nutrition facts (10 g)" and "Zawartość w porcji dziennej: 10 g", but not "Sugars: 2 g".
+    private static func headed(in text: String) -> [Self] {
+        namesNutrient(text) ? [] : quantities("[(:] ?(?:" + known + ")", in: text)
+    }
+
+    /// Whether the row is about a part of the product: "Sugars 2 g", "L-Leucine: 4 g", or one this app knows.
+    private static func namesNutrient(_ text: String) -> Bool {
         LabelText.contains(
-            #"^[^\p{L}]*\#(known)\p{L}*[^\p{L}]*(?:(?:rws|dv|nrv|днс)\W*)?$"#,
-            in: withDecimals(text)
+            #";|(?<!\p{L})(?:protein|bialk|fat|tluszcz|carb|weglow|sugar|satur|nasyc|fib|blonnik|cuk|salt"#
+                + #"|sol|sod|білк|жир|вугл|цук|сіль|солі|кліт|насич|натрі|(?:iso)?leu[ck]|izoleu|valin|walin"#
+                + #"|ізолеи|леицин|валін|[dl]-)"#,
+            in: text
+        )
+    }
+
+    /// Whether the row holds quantities and no other words, as a column heading or a pack does.
+    static func isBare(_ text: String) -> Bool {
+        let rest = [
+            known + #"\p{L}*"#,
+            LabelVocabulary.dailyShare,
+            per,
+            #"(?<!\p{L})(?:rws|dv|nrv|днс)(?!\p{L})"#,
+        ]
+        .reduce(withDecimals(text)) { text, pattern in
+            text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        }
+        return LabelText.contains(known, in: withDecimals(text)) && !rest.contains(where: \.isLetter)
+    }
+
+    /// "1-2 tablets" is one tablet and two tablets.
+    private static func withBothEnds(_ text: String) -> String {
+        let counts = #"(?<![\p{L}\d.,-])(\#(count)) ?[-−~\x{2013}\x{2014}] ?(\#(count))"#
+        return text.replacingOccurrences(
+            of: counts + #" ?((?:\p{L}+ ){0,2}?(?:\#(unitPattern)))"#,
+            with: "$1 $3, $2 $3",
+            options: .regularExpression
         )
     }
 
@@ -109,12 +150,15 @@ struct LabelQuantity: Hashable {
         let plain = fractions.reduce(text) { text, fraction in
             text.replacingOccurrences(of: fraction.words, with: fraction.digits, options: .regularExpression)
         }
-        return LabelText.ranges(#"(?<![\d.,/])(?:(\d+) (?:and |i |і )?)?([1-9])/([2-9])(?![\d/])"#, in: plain)
-            .reversed().reduce(into: plain) { result, groups in
-                let numbers = groups.map { $0.flatMap { Double(plain[$0]) } }
-                guard let range = groups[0], let top = numbers[2], let bottom = numbers[3] else { return }
-                result.replaceSubrange(range, with: "\((numbers[1] ?? 0) + top / bottom)")
-            }
+        return LabelText.ranges(
+            #"(?<![\d.,/])(?:(\d+) (?:and |i |і )?)?([1-9]) ?/ ?([2-9])(?![\d/])"#,
+            in: plain
+        )
+        .reversed().reduce(into: plain) { result, groups in
+            let numbers = groups.map { $0.flatMap { Double(plain[$0]) } }
+            guard let range = groups[0], let top = numbers[2], let bottom = numbers[3] else { return }
+            result.replaceSubrange(range, with: "\((numbers[1] ?? 0) + top / bottom)")
+        }
     }
 
     private static let fractions: [(words: String, digits: String)] = [
@@ -122,6 +166,7 @@ struct LabelQuantity: Hashable {
         (#"(?<!\p{L})(?:poltor\p{L}*|півтор\p{L}*)"#, "1.5"),
         (#"(?<!\p{L})(?:(?:one|an?)[ -])?half(?: of)?(?: an?)?(?!\p{L})"#, "1/2"),
         (#"(?<!\p{L})(?:pol|polow\p{L}*|пів|половин\p{L}*)(?!\p{L})"#, "1/2"),
+        (#"(?<!\p{L})(?:pol|пів)(?=(?:\#(unitPattern)))"#, "1/2 "),
         (#"(?<!\p{L})three quarters(?: of)?(?: an?)?(?!\p{L})"#, "3/4"),
         (#"(?<!\p{L})(?:(?:one|a) )?quarter(?: of)?(?: an?)?(?!\p{L})"#, "1/4"),
         (#"(?<!\p{L})(?:cwierc|чверт\p{L}*)(?!\p{L})"#, "1/4"),

@@ -122,6 +122,7 @@ struct LabelLine {
             holdsWholeDose, !describesCapsuleWeight, let first = mentions.first,
             mentions.contains(where: { $0.substance == substance }),
             // "Magnesium citrate 1200 mg" weighs the salt.
+            substance.isDosedByWeight || !weighsContainer,
             !(substance.isMineral && LabelText.contains(LabelVocabulary.salts, in: statement))
         else { return [] }
         if mentions.count == 1 {

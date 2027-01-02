@@ -117,6 +117,7 @@ public struct GoalPlan: Equatable, Sendable {
         }
         guard losing ? goal.target >= range.lowerBound : goal.target <= range.upperBound
         else { return false }
+        // mutant-equivalent: the 1e-9 is slack for rounding, so no pace lands exactly on the limit.
         return goal.pacePerWeek <= fastestPace(losing: losing, body: body).pace + 1e-9
     }
 

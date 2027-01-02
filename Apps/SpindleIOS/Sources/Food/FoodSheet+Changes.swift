@@ -18,7 +18,10 @@ extension FoodSheet {
             path = [.dish]
         case .log:
             notice = try await .added(entry, health.log([entry], of: [food]))
-            path = []
+            if !path.isEmpty {
+                path = []
+                shieldList()
+            }
         }
         finder.query = ""
         finder.clear()
@@ -27,6 +30,7 @@ extension FoodSheet {
     func addAgain(_ food: Food, amount: Double) {
         let now = ContinuousClock.now
         guard
+            isListInteractive,
             !isAddingAgain,
             lastAddAgain.map({ $0.duration(to: now) >= .milliseconds(600) }) ?? true
         else { return }
@@ -93,9 +97,10 @@ extension FoodSheet {
     }
 
     func undo(_ change: FoodLogChange) {
-        guard notice?.undo == change else { return }
-        // Keeping the bar briefly stops a second tap from landing on a row underneath.
+        guard isListInteractive, notice?.undo == change else { return }
+        // Keeping the bar briefly and shielding the list stops a second tap from hitting a row underneath.
         notice = .undone
+        shieldList()
         run {
             if try await health.undo(change) {
                 finder.clear()
@@ -111,8 +116,14 @@ extension FoodSheet {
         path.removeLast()
         next()
         if path.isEmpty {
-            lastClosedAt = .now
+            shieldList()
         }
+    }
+
+    /// Blocks taps on the underlying list briefly while a pushed screen pops or an undo bar shrinks.
+    func shieldList() {
+        isListInteractive = false
+        listShield += 1
     }
 
     private func run(_ change: @escaping @MainActor () async throws -> Void) {

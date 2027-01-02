@@ -1,6 +1,6 @@
 /// What a printed line says the numbers near it are for.
 struct NutritionHeading {
-    private static let hundred = #"(?<![\d.,])100 ?(?:g|ml|г|мл)(?!\p{L})"#
+    static let hundred = #"(?<![\d.,])100 ?(?:g|ml|г|мл)(?!\p{L})"#
     private static let otherAmount = #"(?<![\d.,])(?!100 ?(?:g|ml|г|мл)(?!\p{L}))"# + NutritionColumns.amount
 
     private static let contains = "(?:zawier|enthalt|contain|міст|мист)"

@@ -11,11 +11,10 @@ struct NutritionRow {
     let text: String
     private let mentions: [Mention]
 
-    /// Words after `LabelText.folded`, which also turns "й" into "и".
-    private static let hundred = #"(?<![\d.,])100 ?(?:g|ml|г|мл)(?!\p{L})"#
-
     /// "Nutrition and energy value per 100 g:" is a title, unless the energy follows.
-    private static let inTitle = #"[^\d]*"# + hundred + #"(?![^\p{L}]*\d ?(?:kj|kcal|кдж|ккал))"#
+    private static let inTitle = #"[^\d]*"#
+        + NutritionHeading.hundred
+        + #"(?![^\p{L}]*\d ?(?:kj|kcal|кдж|ккал))"#
 
     private static let names: [(field: NutritionLabel.Field?, pattern: String)] = [
         (
@@ -51,11 +50,12 @@ struct NutritionRow {
     /// Where a table or a list names its columns.
     var heading: String {
         // Running text can state energy last, after the amounts of everything else.
-        if LabelText.contains(Self.hundred, in: beforeFirstMention) {
+        if LabelText.contains(NutritionHeading.hundred, in: beforeFirstMention) {
             return beforeFirstMention
         }
         // Ingredients can come before the title.
-        let title = LabelText.ranges("(?:\(NutritionHeading.nutrition))[^\\d]*\(Self.hundred)", in: text)
+        let pattern = "(?:\(NutritionHeading.nutrition))[^\\d]*\(NutritionHeading.hundred)"
+        let title = LabelText.ranges(pattern, in: text)
             .first?[0]
         if
             let end = title?.upperBound,
@@ -75,7 +75,7 @@ struct NutritionRow {
     /// Each nutrient with the text up to the next one. The last may state its numbers on the following line.
     func statements(continuedBy next: String) -> [(NutritionLabel.Field, String)] {
         // Ingredients can share a line with the heading of a list.
-        let title = LabelText.ranges(Self.hundred, in: heading).last?[0]?.upperBound
+        let title = LabelText.ranges(NutritionHeading.hundred, in: heading).last?[0]?.upperBound
         let first = title.flatMap { end in mentions.firstIndex { $0.range.lowerBound >= end } } ?? 0
         return mentions.indices.dropFirst(first).compactMap { index in
             guard let field = mentions[index].field else { return nil }

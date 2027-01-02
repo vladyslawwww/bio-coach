@@ -17,6 +17,8 @@ struct FoodButton: View {
                     .padding(SpindleSpacing.sm)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.regularMaterial, in: .rect(cornerRadius: SpindleRadius.card))
+                    .contentShape(.rect(cornerRadius: SpindleRadius.card))
+                    .onTapGesture {}
                     .onChange(of: problem, initial: true) {
                         AccessibilityNotification.Announcement(problem).post()
                     }

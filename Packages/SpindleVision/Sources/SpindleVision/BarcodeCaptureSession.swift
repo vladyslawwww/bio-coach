@@ -33,7 +33,6 @@
 
         public init() {
             videoLayer.videoGravity = .resizeAspectFill
-            videoLayer.session = runner.session
         }
 
         /// Asks for camera access if needed, then calls `onBarcodes` for every frame that shows a product
@@ -50,6 +49,9 @@
             let device = await runner.configure(reader: reader)
             guard thisStart == currentStart, !Task.isCancelled else { return }
             guard let device else { return onState(.unavailable) }
+            if videoLayer.session == nil {
+                videoLayer.session = runner.session
+            }
             self.onState = onState
             reader.onBarcodes = onBarcodes
             canRecover = true
@@ -66,12 +68,12 @@
             reader.onBarcodes = nil
             rotationObservation = nil
             rotation = nil
-            runner.stop()
+            runner.stop(keeping: self)
         }
 
         private func startRunning() {
             let thisStart = currentStart
-            runner.start { [weak self] state in
+            runner.start(keeping: self) { [weak self] state in
                 guard let self, thisStart == currentStart else { return }
                 onState?(state)
             }

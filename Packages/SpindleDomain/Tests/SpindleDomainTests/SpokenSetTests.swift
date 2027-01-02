@@ -98,6 +98,8 @@ struct SpokenSetTests {
         Example("bench 80 kg - 8 reps", "bench", 80, 8, nil),
         Example("bench next set 80 for 8", "bench", 80, 8, nil),
         Example("po rozgrzewce przysiad 80 na 8", "przysiad", 80, 8, nil),
+        Example("after a warm-up bench 80 for 8", "bench", 80, 8, nil),
+        Example("bench 80 kg 8 reps, set 2 of 3", "bench", 80, 8, nil),
         Example("after the warm-up bench 80 for 8", "bench", 80, 8, nil),
         Example("bench 80 kg 8 reps to failure", "bench", 80, 8, 0),
         Example("bench 80, 5 reps to failure", "bench", 80, 5, 0),

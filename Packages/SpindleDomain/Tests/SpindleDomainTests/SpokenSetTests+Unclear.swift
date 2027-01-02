@@ -108,6 +108,14 @@ extension SpokenSetTests {
         Example("pull up bodyweight, minus 20 for 8", "pull up minus", nil, nil, nil),
         Example("przysiad 80 kilo i pół 8 powtórzeń", "przysiad pół", nil, nil, nil),
         Example("squat 10 x 10", "squat", nil, 10, nil),
+        Example("bench 80 kg, set 1 of 3", "bench", 80, nil, nil),
+        Example("bench, set 1 of 3, 80 kg", "bench", 80, nil, nil),
+        Example("przysiad 100 kg, seria 1 z 3", "przysiad", 100, nil, nil),
+        Example("bench 80 kg 8 set 3", "bench", 80, nil, nil),
+        Example("przysiad 100 kg 8 seria 2", "przysiad", 100, nil, nil),
+        Example("присідання 100 кг 8 підхід 2", "присідання", 100, nil, nil),
+        Example("bench 100 kg 1 RIR 2 reps", "bench", 100, nil, nil),
+        Example("przysiad 100 kg 2 zapas 3 powtórzenia", "przysiad", 100, nil, nil),
         // Two left, not none.
         Example("bench 80 kg 8 reps 2 to failure", "bench", 80, 8),
         // Out-of-range reserve is dropped, never read as reps.

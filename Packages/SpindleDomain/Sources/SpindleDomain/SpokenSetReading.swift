@@ -62,7 +62,7 @@ struct SpokenSetReading {
                 continue
             }
             // "After the warm-up" is the set that follows it.
-            let lead = word(index - 1) == "the" ? index - 2 : index - 1
+            let lead = ["a", "the", "my"].contains(word(index - 1)) ? index - 2 : index - 1
             let after = ["after", "po", "після"].contains(word(lead)) ? lead : nil
             if let other = after ?? negationStart(before: index) {
                 clear(other ..< end)
@@ -166,8 +166,8 @@ struct SpokenSetReading {
             let head = negationStart(before: start)
             clear((head ?? start) ..< afterEnd)
             return head == nil ? validRIR(after) : nil
-        // "2 RIR 8 reps", but "8 RIR 2 reps" may have them the other way round.
-        case let (before?, after?) where hasUnit(index + 1) && before < after:
+        // "2 RIR 8 reps", but "8 RIR 2 reps" and "1 RIR 2 reps" may have them either way round.
+        case let (before?, after?) where hasUnit(index + 1) && before < after && after > 5:
             let head = negationStart(before: start - 1)
             clear((head ?? start - 1) ..< index + 1)
             return head == nil ? validRIR(before) : nil
@@ -187,7 +187,19 @@ struct SpokenSetReading {
                 && number(index + 1).map { $0 <= 10 } == true
         }
         if let named {
-            clear(named ..< named + 2)
+            // "Set 1 of 3" says how many there are.
+            let hasTotal = ["of", "z", "ze", "з", "із"].contains(word(named + 2)) && number(named + 3) != nil
+            clear(named ..< named + (hasTotal ? 4 : 2))
+        }
+        // "8 set 3" is eight in the third set, or one set of three.
+        if
+            let index = tokens.indices.first(where: {
+                number($0 - 1) != nil && number($0 + 1) != nil
+                    && ["set", "seria", "підхід", "сет"].contains(word($0))
+            })
+        {
+            clear(index - 1 ..< index + 2)
+            return
         }
         if let index = tokens.indices.first(where: { number($0) != nil && Self.isSets(word($0 + 1)) }) {
             clear(index ..< index + 2)

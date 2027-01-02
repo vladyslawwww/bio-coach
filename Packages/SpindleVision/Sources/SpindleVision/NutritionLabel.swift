@@ -33,15 +33,17 @@ public struct NutritionLabel: Equatable, Sendable {
         // A label in several languages repeats its numbers. Numbers that differ cannot both be right.
         let agreed = found.compactMapValues { $0.count == 1 ? $0.first : nil }
         basis = table.columns.basis
-        values = Self.plausible(agreed)
+        values = Self.plausible(agreed, for: basis)
         if values.isEmpty {
             return nil
         }
     }
 
-    /// Drops what cannot be true for 100 g, which is usually a lost decimal comma.
-    private static func plausible(_ values: [Field: Double]) -> [Field: Double] {
-        var kept = values.filter { $0.key == .energyKcal ? $0.value <= 910 : $0.value <= 100 }
+    /// Drops what cannot be true for 100 g, which is usually a lost decimal comma. 100 ml of honey weighs 142
+    /// g.
+    private static func plausible(_ values: [Field: Double], for basis: Basis) -> [Field: Double] {
+        let heaviest = basis == .grams ? 100.0 : 145
+        var kept = values.filter { $0.value <= ($0.key == .energyKcal ? 910 : heaviest) }
         for (part, whole) in [(Field.saturates, Field.fat), (.sugars, .carbs)] {
             if let small = kept[part], let large = kept[whole], small > large {
                 kept[part] = nil
@@ -49,7 +51,7 @@ public struct NutritionLabel: Equatable, Sendable {
             }
         }
         let main = [Field.fat, .carbs, .protein]
-        if main.compactMap({ kept[$0] }).reduce(0, +) > 105 {
+        if main.compactMap({ kept[$0] }).reduce(0, +) > heaviest + 5 {
             main.forEach { kept[$0] = nil }
         }
         return kept

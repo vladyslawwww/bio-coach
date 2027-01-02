@@ -54,6 +54,9 @@ extension SupplementLabelTests {
         ["Vitamin D3", "Serving size: 1/2 ml", "Amount per 2 ml", "Vitamin D3 1000 IU"],
         ["Collagen", "Serving size: 1 fl oz", "Amount per 15 ml", "Collagen 5 g"],
         ["Creatine", "Serving size: 1 oz", "Per 10 g", "Creatine 8 g"],
+        // At most 60 g, less than 100 ml and at most 12 pieces may be a serving. More is the pack.
+        ["Creatine", "Serving size: 5 g", "60 g", "Creatine 4 g"],
+        ["Magnesium", "Serving size: 2 capsules", "12 capsules", "Magnesium 400 mg"],
         ["Omega-3 1000 mg", "1 softgel", "2 softgels", "EPA 180 mg 360 mg", "DHA 120 mg 240 mg"],
         ["Omega-3 1000 mg", "EPA 180 mg (360 mg)", "DHA 120 mg (240 mg)"],
     ])
@@ -77,6 +80,9 @@ extension SupplementLabelTests {
         (["Vitamin C 1000 mg, 60 tablets"], "1000"),
         (["Creatine", "5 g", "1 scoop (5 g)", "300 g"], "5"),
         (["Vitamin D3 2000 IU", "30 ml"], "2000"),
+        (["Creatine", "Serving size: 5 g", "61 g", "Creatine 4 g"], "4"),
+        (["Collagen", "Serving size: 50 ml", "Collagen 10 g", "500 ml"], "10"),
+        (["Magnesium", "Serving size: 2 capsules", "13 capsules", "Magnesium 400 mg"], "400"),
         (["N-Acetyl-L-Cysteine 600 mg"], "600"),
         (["N-acetylo-L-cysteina 600 mg"], "600"),
     ])

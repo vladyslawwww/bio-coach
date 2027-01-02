@@ -59,10 +59,10 @@ struct TrainingMuscleProgressTests {
         #expect(report.trendSeries.first?.primaryValue == 1120)
         let progress = ProgressMilestones(input: input)
         #expect(progress.trainingDaysThisWeek == 1)
-        let training = try #require(progress.tracks.first)
-        #expect(training.earned == [1])
-        #expect(training.remainingDays == 4)
-        #expect(progress.tracks.last?.remainingDays == 1)
+        let workouts = try #require(progress.items.first { $0.kind == .workouts })
+        #expect(workouts.earned == [1])
+        #expect(workouts.remaining == 4)
+        #expect(workouts.expectedDates == nil)
     }
 
     @Test("AC-5 selected anatomy history excludes unrelated sessions and orders mixed sessions by date")

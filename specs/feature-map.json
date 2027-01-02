@@ -44,6 +44,10 @@
         "spindle.suggestions.refuse",
         "spindle.suggestions.undo",
         "spindle.suggestions.undoAll",
+        "spindle.milestones.headline",
+        "spindle.milestones.item",
+        "spindle.milestones.reached",
+        "spindle.milestones.ask",
         "spindle.pastDays.previousMonth",
         "spindle.pastDays.nextMonth",
         "spindle.everything.list",
@@ -83,6 +87,7 @@
         "spindle.suggestions.refuse",
         "spindle.suggestions.undo",
         "spindle.suggestions.undoAll",
+        "spindle.milestones.ask",
         "spindle.pastDays.previousMonth",
         "spindle.pastDays.nextMonth",
         "spindle.everything.list",
@@ -249,6 +254,17 @@
           "expectedVisible": [
             "spindle.suggestions.undo",
             "spindle.suggestions.undoAll"
+          ]
+        },
+        {
+          "id": "milestones",
+          "scenario": "todayMilestones",
+          "expectation": "Next milestone with a pace-based date range, active milestones with units and remaining work, and earned milestones.",
+          "expectedVisible": [
+            "spindle.milestones.headline",
+            "spindle.milestones.item",
+            "spindle.milestones.reached",
+            "spindle.milestones.ask"
           ]
         },
         {
@@ -688,6 +704,18 @@
           "from": "everything",
           "to": "suggestions",
           "action": "choose:Suggestions in Everything"
+        },
+        {
+          "id": "day-everything-to-milestones",
+          "from": "everything",
+          "to": "milestones",
+          "action": "choose:Milestones in Everything"
+        },
+        {
+          "id": "day-milestones-ask",
+          "from": "milestones",
+          "to": "milestones",
+          "action": "tap:spindle.milestones.ask"
         },
         {
           "id": "day-suggestions-try",

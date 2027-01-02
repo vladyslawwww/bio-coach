@@ -86,8 +86,8 @@ struct SpindleEverythingView: View {
             Entry(title: "Analytics", detail: "Charts, 3D history and muscles") {
                 $0.present(.analytics(.training))
             },
-            Entry(title: "Days logged", detail: "Your week and what you have reached") {
-                $0.present(.awards)
+            Entry(title: "Milestones", detail: "What is next, your pace, and what you reached") {
+                $0.open(.milestones)
             },
         ]),
         Group(title: "Plan", entries: [

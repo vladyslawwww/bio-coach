@@ -15,10 +15,17 @@ final class AppleHealthWriteback {
         source: AppleHealthKitDataSource,
         wellness: WellnessRoutineRepository,
         measurements: any MeasurementCheckInStoring,
+        food: FoodRepository?,
         isEnabled: @escaping @MainActor () -> Bool
     ) async -> Bool {
         await reconciler.reconcile(
-            records: { try await self.localRecords(wellness: wellness, measurements: measurements) },
+            records: {
+                // Without the log every food would look deleted.
+                guard let food else { throw FoodLogError.unavailable }
+                let eaten = try await food.entries(in: DateInterval(start: .distantPast, end: .distantFuture))
+                return try await self.localRecords(wellness: wellness, measurements: measurements)
+                    + eaten.compactMap(HealthWriteRecord.init)
+            },
             writer: source,
             isEnabled: isEnabled
         )

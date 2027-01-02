@@ -54,20 +54,10 @@ extension SpindleAppToolExecutor {
         }
         guard
             let dayID = call.arguments["id"]?.stringValue, let prior = health.manualByDayId[dayID],
-            let dataset = call.arguments["dataset"]?.stringValue,
-            ["manual_nutrition", "daily_check_in"].contains(dataset)
+            call.arguments["dataset"]?.stringValue == "daily_check_in"
         else { return errorOutcome(tool: call.name, message: "Provide a local date with a manual entry.")
         }
-        let next: DailyHealthSnapshot?
-        if dataset == "manual_nutrition" {
-            guard prior.nutrition != nil else {
-                return errorOutcome(tool: call.name, message: "No manual nutrition is saved on that day.")
-            }
-            next = prior.replacingNutrition(nil)
-        } else {
-            next = nil
-        }
-        guard await health.restoreManualCheckIn(dayID: dayID, previous: next) else {
+        guard await health.restoreManualCheckIn(dayID: dayID, previous: nil) else {
             return errorOutcome(tool: call.name, message: "Could not remove the manual health entry.")
         }
         return settingChange(call, title: "Removed manual health entry", undo: encodeUndoPayload(
@@ -97,7 +87,7 @@ extension SpindleAppToolExecutor {
                 guard let prior: ClewFollowUp.Plan = decodeUndoPayload(base64: payload) else { return false }
                 _ = try await ClewFollowUp.schedule(prior.date, about: prior.topic)
             default:
-                return nil
+                return await undoFood(kind: kind, payload: payload)
             }
             return true
         } catch { return false }

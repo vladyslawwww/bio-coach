@@ -117,7 +117,7 @@ Nothing counts twice, and nothing missing is guessed.
 
 - **Training:** routines, exercise history, rest timer, plate maths, multi-week plans, and short sessions for days with little time
 - **Suggestions:** changes that fit your goals and habits, with their numbers, and a way back
-- **Health:** Apple Health sync, food targets, Fitatu import, water, caffeine, supplements and body measurements
+- **Health:** Apple Health sync, food by barcode, label, search or recipe with micronutrients, Fitatu import, water, caffeine, supplements and body measurements
 - **Looking back:** milestones, recaps and charts for everything you track, in 2D and 3D, with patterns such as sleep and next-day energy, found on the phone
 - **Around the app:** widgets, Live Activities, reminders you choose, and your day and training on Apple Watch
 - **Clew:** optional chat with your own OpenAI, Anthropic or Gemini key, typed or spoken
@@ -127,6 +127,7 @@ Nothing counts twice, and nothing missing is guessed.
 - Your records stay on your iPhone. There is no Spindle account or server.
 - Logging, charts and plans work offline and without an AI key.
 - Your key stays in the Keychain. When you use Clew, it sends your messages and the training, food and health data it needs to the AI provider you chose. Calendar titles, detailed Apple Health records and photos have their own switches.
+- Scanning a new barcode sends only its digits to [Open Food Facts](https://openfoodfacts.org). Labels are read and foods searched on your iPhone.
 - Web research is off until you turn it on. It sends search words to Wikipedia, Europe PMC, Exa and Google.
 
 Spindle is a personal training and habit app. It does not diagnose or treat anything.

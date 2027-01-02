@@ -4,6 +4,8 @@ extension ClewHarnessStore {
     func beginRun(threadID: UUID, executor: SpindleAppToolExecutor) {
         executor.verifiedVideos = [:]
         executor.researchImages = [:]
+        executor.foundFoods = [:]
+        executor.deletedFoods = []
         isThinking = true
         activeTurnThreadID = threadID
         liveActivitySteps = []

@@ -14,20 +14,25 @@
 
         func requestWriteAuthorization() async throws {
             let store = try writeStore()
-            let types = Set(HealthWriteRecord.Kind.allCases.map(\.sampleType))
+            let types = Set(HealthWriteRecord.Kind.allCases.flatMap(\.authorizedTypes))
             try await store.requestAuthorization(toShare: types, read: [])
         }
 
-        func writeSpindleRecord(_ record: HealthWriteRecord) async throws {
+        func writeSpindleRecord(
+            _ record: HealthWriteRecord, planned: Set<String>
+        ) async throws -> Set<String> {
             let store = try writeStore()
+            if let food = record.food {
+                return try await writeFood(food, record: record, planned: planned, store: store)
+            }
             let type = record.kind.sampleType
             guard store.authorizationStatus(for: type) == .sharingAuthorized else {
                 throw HealthSyncError.authorizationDenied
             }
-            let samples = try await ownedSamples(type: type, syncID: record.syncID, store: store)
+            let samples = try await ownedSamples(types: [type], syncID: record.syncID, store: store)
             let signature = writeSignature(record)
             if samples.contains(where: { $0.metadata?["SpindleValue"] as? String == signature }) {
-                return
+                return []
             }
             let lastVersion = samples.compactMap { $0.metadata?[HKMetadataKeySyncVersion] as? Int }.max() ?? 0
             let metadata: [String: Any] = [
@@ -60,6 +65,7 @@
             } else {
                 throw HealthSyncError.queryFailed("Invalid Apple Health quantity.")
             }
+            return []
         }
 
         private func writeSignature(_ record: HealthWriteRecord) -> String {
@@ -71,39 +77,50 @@
             ].joined(separator: ":")
         }
 
-        func deleteSpindleRecord(_ record: HealthWriteRecord) async throws {
+        func deleteSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
             let store = try writeStore()
+            guard record.kind != .food else {
+                return try await deleteFood(record, store: store)
+            }
             let samples = try await ownedSamples(
-                type: record.kind.sampleType,
+                types: [record.kind.sampleType],
                 syncID: record.syncID,
                 store: store
             )
             if !samples.isEmpty {
                 try await store.delete(samples)
             }
+            return []
         }
 
-        private func ownedSamples(
-            type: HKSampleType,
+        internal func ownedSamples(
+            types: [HKSampleType],
+            key: String = HKMetadataKeySyncIdentifier,
             syncID: String,
             store: HKHealthStore
         ) async throws -> [HKSample] {
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForObjects(from: HKSource.default()),
                 HKQuery.predicateForObjects(
-                    withMetadataKey: HKMetadataKeySyncIdentifier, operatorType: .equalTo, value: syncID
+                    withMetadataKey: key, operatorType: .equalTo, value: syncID
                 ),
             ])
             let descriptor = HKSampleQueryDescriptor(
-                predicates: [.sample(type: type, predicate: predicate)], sortDescriptors: []
+                predicates: types.map { .sample(type: $0, predicate: predicate) }, sortDescriptors: []
             )
             return try await descriptor.result(for: store)
         }
     }
 
     private extension HealthWriteRecord.Kind {
+        /// Apple Health asks about the nutrients in a food, not about the food.
+        var authorizedTypes: [HKSampleType] {
+            self == .food ? HealthFood.quantities.map(\.type) : [sampleType]
+        }
+
         var sampleType: HKSampleType {
             switch self {
+            case .food: HKCorrelationType(.food)
             case .weight: HKQuantityType(.bodyMass)
             case .bodyFat: HKQuantityType(.bodyFatPercentage)
             case .height: HKQuantityType(.height)

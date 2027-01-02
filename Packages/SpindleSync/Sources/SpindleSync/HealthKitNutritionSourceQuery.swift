@@ -43,7 +43,7 @@
             end: Date,
             healthStore: HKHealthStore
         ) async -> [NutritionSampleRecord] {
-            let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+            let predicate = HKQuery.predicateForOtherApps(from: start, to: end)
             do {
                 let samples: [HKSample] = try await withCheckedThrowingContinuation { continuation in
                     let query = HKSampleQuery(

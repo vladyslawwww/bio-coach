@@ -17,6 +17,7 @@ extension AppRootView {
             workouts: trainingStore.state.history,
             wellness: wellness.snapshot,
             measurements: measurements.snapshot,
+            food: health.foodEntries,
             conditioningRevision: conditioningRevision
         )
     }
@@ -26,6 +27,7 @@ extension AppRootView {
         let workouts: [WorkoutSession]
         let wellness: WellnessRoutineSnapshot
         let measurements: MeasurementCheckInSnapshot
+        let food: [FoodEntry]
         let conditioningRevision: Int
     }
 
@@ -37,6 +39,7 @@ extension AppRootView {
             source: source,
             wellness: wellness.repository,
             measurements: measurements.repository,
+            food: health.foodRepository,
             isEnabled: { canWriteAppleHealth }
         ) {
             health.bannerMessage = "Spindle will retry logs that could not sync to Apple Health."

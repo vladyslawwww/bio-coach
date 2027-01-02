@@ -1,11 +1,17 @@
 public import Foundation
 public import SpindleDomain
 
+/// A food's name and the energy and nutrients of the amount eaten.
+public struct HealthFood: Codable, Equatable, Sendable {
+    public let name: String
+    public let facts: FoodFacts
+}
+
 /// A Spindle-owned record that has a corresponding Apple Health representation.
 public struct HealthWriteRecord: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Equatable, Sendable, CaseIterable {
         case strength, walking, running, cycling, swimming, rowing, flexibility, conditioning
-        case weight, bodyFat, height, waist, water, caffeine
+        case weight, bodyFat, height, waist, water, caffeine, food
 
         public var isWorkout: Bool {
             switch self {
@@ -21,6 +27,8 @@ public struct HealthWriteRecord: Codable, Equatable, Sendable {
     public let start: Date
     public let end: Date
     public let value: Double?
+    /// What was eaten, for `food`.
+    public let food: HealthFood?
 
     public init(id: UUID, kind: Kind, start: Date, end: Date? = nil, value: Double? = nil) {
         self.id = id
@@ -28,6 +36,18 @@ public struct HealthWriteRecord: Codable, Equatable, Sendable {
         self.start = start
         self.end = end ?? start
         self.value = value
+        food = nil
+    }
+
+    /// Food from another app is already in Apple Health, so only food logged in Spindle is written.
+    public init?(_ entry: FoodEntry) {
+        guard entry.source == .manualEntry else { return nil }
+        id = entry.id
+        kind = .food
+        start = entry.loggedAt
+        end = entry.loggedAt
+        value = nil
+        food = HealthFood(name: entry.foodName, facts: entry.facts)
     }
 
     public init?(_ workout: WorkoutSession) {

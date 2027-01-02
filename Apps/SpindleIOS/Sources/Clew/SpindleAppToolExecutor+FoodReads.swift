@@ -41,26 +41,21 @@ extension SpindleAppToolExecutor {
 
     func readFoodLog(_ call: BYOKToolCall) throws -> BYOKToolExecutionOutcome {
         guard !health.isFoodLogUnreadable else { throw FoodLogError.unavailable }
-        let calendar = health.calendar
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = calendar.timeZone
-        let last = try ClewFood.time(
-            call.arguments["date"], now: health.now(), calendar: calendar
+        let days = try ClewFood.logDays(
+            date: call.arguments["date"],
+            days: call.arguments["days"],
+            now: health.now(),
+            calendar: health.calendar
         )
-        let count = min(max(call.arguments["days"]?.intValue ?? 1, 1), 31)
-        let days = (0 ..< count).compactMap { gregorian.date(byAdding: .day, value: -$0, to: last) }
         var output: [String: BYOKJSONValue] = [
             "days": .array(days.map { day in
-                ClewFood.record(
-                    of: FoodTotals(health.foodEntries(on: day)),
-                    day: DailyHealthSnapshot.dayIdentifier(for: day, calendar: gregorian)
-                )
+                ClewFood.record(of: FoodTotals(health.foodEntries(on: day.date)), day: day.label)
             }),
             "goals": .object(nutritionGoalJSON()),
         ]
-        if count <= 3 {
-            output["entries"] = .array(days.flatMap(health.foodEntries(on:)).map {
-                ClewFood.record(of: $0, timeZone: calendar.timeZone)
+        if days.count <= 3 {
+            output["entries"] = .array(days.flatMap { health.foodEntries(on: $0.date) }.map {
+                ClewFood.record(of: $0, timeZone: health.calendar.timeZone)
             })
         }
         return read(call, title: "Read the food log", output: output)

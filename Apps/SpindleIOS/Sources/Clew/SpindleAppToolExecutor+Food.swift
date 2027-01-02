@@ -73,12 +73,12 @@ extension SpindleAppToolExecutor {
         onDataChanged()
         return BYOKToolExecutionOutcome(
             output: .object(output.merging(["ok": .bool(true)]) { value, _ in value }),
-            actionRecord: ClewToolActionRecord(
+            actionRecord: ClewFood.actionRecord(
                 toolName: call.name,
                 title: title,
                 detail: detail,
-                isMutation: !undo.isEmpty,
-                undoPayload: undo.isEmpty ? nil : encodeUndoPayload(prefix: Self.foodUndoKind, value: undo)
+                isEmptyChange: undo.isEmpty,
+                undoPayload: encodeUndoPayload(prefix: Self.foodUndoKind, value: undo)
             )
         )
     }

@@ -159,4 +159,32 @@ struct FoodLogChangeTests {
         #expect(try await repository.undo(decoded))
         #expect(try await state() == State(foods: [], entries: []))
     }
+
+    @Test("A dish can be created, updated in place, renamed, deleted and undone at every step")
+    func dishLifecycleAndNoOpSave() async throws {
+        let rice = try food("Rice")
+        let dish = try Food(cooking: "Stew", from: [entry(rice, 200)], cookedWeightGrams: 400)
+        let created = try await repository.save(dish)
+        #expect(!created.isEmpty)
+        #expect(try await repository.save(dish).isEmpty)
+
+        let updated = try Food(id: dish.id, cooking: "Stew", from: [entry(rice, 200)], cookedWeightGrams: 300)
+        let edited = try await repository.save(updated)
+        #expect(!edited.isEmpty)
+        #expect(try await repository.foods() == [updated])
+        #expect(try await repository.undo(edited))
+        #expect(try await repository.foods() == [dish])
+
+        let renamed = try Food(id: dish.id, name: "Lunch stew", facts: dish.facts, origin: .cooked)
+        let renameChange = try await repository.save(renamed)
+        #expect(try await repository.foods() == [renamed])
+        let deleted = try await repository.deleteFood(id: dish.id)
+        #expect(try await repository.foods().isEmpty)
+        #expect(try await repository.undo(deleted))
+        #expect(try await repository.foods() == [renamed])
+        #expect(try await repository.undo(renameChange))
+        #expect(try await repository.foods() == [dish])
+        #expect(try await repository.undo(created))
+        #expect(try await repository.foods().isEmpty)
+    }
 }

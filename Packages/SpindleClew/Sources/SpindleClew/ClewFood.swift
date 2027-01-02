@@ -58,6 +58,19 @@ public struct ClewFood: Equatable, Sendable {
         }
     }
 
+    /// Existing home-cooked dish ID for `cook_dish`, or `nil` when saving a new dish.
+    public static func dishToUpdate(_ rawID: BYOKJSONValue?, in foods: [Food]) throws -> UUID? {
+        guard let rawID, rawID != .null else { return nil }
+        guard
+            let id = rawID.stringValue.flatMap(UUID.init(uuidString:)),
+            let existing = foods.first(where: { $0.id == id })
+        else { throw Problem(message: "No saved food has that ID. Read get_food first.") }
+        guard existing.origin == .cooked else {
+            throw Problem(message: "Only a home-cooked dish can be updated with cook_dish.")
+        }
+        return id
+    }
+
     /// Renames a saved food or dish, keeping its ID, numbers, portions, barcodes and origin.
     public static func rename(_ food: Food, name: BYOKJSONValue?) throws -> Food {
         guard let raw = name?.stringValue else {
@@ -121,13 +134,18 @@ public struct ClewFood: Equatable, Sendable {
         return percent / 100
     }
 
+    /// Gregorian calendar in the user's local time zone, for ISO dates and day keys.
+    static func gregorian(in timeZone: TimeZone) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar
+    }
+
     /// When it was eaten: now, a day at the present time of day, or a day and time. Never in the future.
     public static func time(_ json: BYOKJSONValue?, now: Date, calendar: Calendar) throws -> Date {
         guard let json, json != .null else { return now }
         guard let text = json.stringValue else { throw unreadable }
-        // ISO dates are always Gregorian in the user's local time zone.
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = calendar.timeZone
+        let gregorian = gregorian(in: calendar.timeZone)
         // A zone in the text would shift the meal, perhaps to another day.
         let format = /20\d\d-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d)?)?/
         guard text.wholeMatch(of: format.asciiOnlyDigits()) != nil else { throw unreadable }

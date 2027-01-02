@@ -4,7 +4,7 @@ import SpindleDomain
 
 extension SpindleAppToolExecutor {
     func cookDish(_ call: BYOKToolCall) async throws -> BYOKToolExecutionOutcome {
-        let existingID = try existingDishID(call.arguments["food_id"])
+        let existingID = try ClewFood.dishToUpdate(call.arguments["food_id"], in: health.foods)
         let parts = try await foodItems(call.arguments["ingredients"], eatenAt: health.now())
         guard parts.allSatisfy({ $0.food.unit != .servings }) else {
             throw ClewFood.Problem(message: "Give every ingredient in g or ml.")
@@ -38,18 +38,6 @@ extension SpindleAppToolExecutor {
             undo: change,
             output: ["dish": ClewFood.record(of: dish)]
         )
-    }
-
-    private func existingDishID(_ rawID: BYOKJSONValue?) throws -> UUID? {
-        guard let rawID, rawID != .null else { return nil }
-        guard
-            let id = rawID.stringValue.flatMap(UUID.init(uuidString:)),
-            let existing = health.foods.first(where: { $0.id == id })
-        else { throw ClewFood.Problem(message: "No saved food has that ID. Read get_food first.") }
-        guard existing.origin == .cooked else {
-            throw ClewFood.Problem(message: "Only a home-cooked dish can be updated with cook_dish.")
-        }
-        return id
     }
 
     func changeFood(_ call: BYOKToolCall) async throws -> BYOKToolExecutionOutcome {

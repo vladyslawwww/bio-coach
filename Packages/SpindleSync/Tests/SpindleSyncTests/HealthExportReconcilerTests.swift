@@ -220,6 +220,19 @@ struct HealthExportReconcilerTests {
         #expect(await sync([new]))
         #expect(await writer.log == ["write 250", "write 500", "write 500"])
     }
+
+    @Test("A nutrient granted midway through a write is retried on the next run")
+    func accessGrantedDuringRun() async throws {
+        let record = try food(250, nutrients: [.iron: 5])
+        let access = writer.access
+        access.allow(["Energy"])
+        await writer.onNextCall { access.allow(["Energy", "iron"]) }
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250"])
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250", "write 250"])
+    }
 }
 
 extension HealthExportReconcilerTests {
@@ -343,13 +356,14 @@ private actor HealthRecordWriterSpy: HealthRecordWriting {
     }
 
     private func run(_ change: String, _ record: HealthWriteRecord) async throws -> Set<String> {
+        let before = allowedNutrients()
         let marker = Int(record.food?.facts.energyKcal ?? record.value ?? 0)
         log.append("\(change) \(marker)")
         let pending = hook
         hook = nil
         await pending?()
         try failIfAsked(marker)
-        return allowedNutrients()
+        return before.intersection(allowedNutrients())
     }
 
     private func failIfAsked(_ marker: Int) throws {

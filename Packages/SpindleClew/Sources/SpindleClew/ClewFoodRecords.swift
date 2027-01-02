@@ -59,6 +59,39 @@ public extension ClewFood {
         ])
     }
 
+    /// Local days to read for `get_food_log`, newest first, with Gregorian `YYYY-MM-DD` keys.
+    static func logDays(
+        date: BYOKJSONValue?,
+        days: BYOKJSONValue?,
+        now: Date,
+        calendar: Calendar
+    ) throws -> [(date: Date, label: String)] {
+        let last = try time(date, now: now, calendar: calendar)
+        let count = min(max(days?.intValue ?? 1, 1), 31)
+        let iso = gregorian(in: calendar.timeZone)
+        return (0 ..< count).compactMap { offset in
+            guard let day = iso.date(byAdding: .day, value: -offset, to: last) else { return nil }
+            return (day, DailyHealthSnapshot.dayIdentifier(for: day, calendar: iso))
+        }
+    }
+
+    /// Records a food write, omitting undo metadata when the write changed nothing.
+    static func actionRecord(
+        toolName: String,
+        title: String,
+        detail: String,
+        isEmptyChange: Bool,
+        undoPayload: String?
+    ) -> ClewToolActionRecord {
+        ClewToolActionRecord(
+            toolName: toolName,
+            title: title,
+            detail: detail,
+            isMutation: !isEmptyChange,
+            undoPayload: isEmptyChange ? nil : undoPayload
+        )
+    }
+
     private static func numbers(_ facts: FoodFacts) -> [String: BYOKJSONValue] {
         [
             "energy_kcal": rounded(facts.energyKcal),

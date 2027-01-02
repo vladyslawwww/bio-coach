@@ -61,9 +61,9 @@ struct AppRootView: View {
         self.scenario = scenario
         _clewHealthRecords =
             State(initialValue: scenario == nil ? .local : ClewHealthRecordRepository(file: nil))
-        _cardio = State(initialValue: CardioStore(
-            repository: scenario == nil ? .local : ConditioningSessionRepository(file: nil)
-        ))
+        let cardioRepo = scenario.map { ConditioningSessionRepository(file: nil, initial: $0.initialCardio) }
+            ?? .local
+        _cardio = State(initialValue: CardioStore(repository: cardioRepo))
         _path = State(initialValue: scenario?.initialPath ?? [])
         _health = State(initialValue: health)
         _measurements = State(initialValue: measurements)
@@ -74,9 +74,8 @@ struct AppRootView: View {
             ? DailyRoutineStore()
             : DailyRoutineStore(repository: DailyRoutineRepository(file: nil))
         _dailyRoutine = State(initialValue: routine)
-        let goals = GoalStore(
-            repository: scenario == nil ? .local : BodyGoalRepository(), routine: routine, health: health
-        )
+        let goalRepo = scenario.map { BodyGoalRepository(initial: $0.initialBodyGoal) } ?? .local
+        let goals = GoalStore(repository: goalRepo, routine: routine, health: health)
         _goals = State(initialValue: goals)
         _suggestions = State(initialValue: SuggestionStore(
             repository: scenario == nil ? .local : SuggestionRepository(),

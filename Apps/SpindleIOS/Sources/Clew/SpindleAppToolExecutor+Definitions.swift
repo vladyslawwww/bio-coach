@@ -16,7 +16,8 @@ enum SpindleToolCatalog {
         progressPhotoTools + appSettingsTools + nutritionGoalTools + [nutritionSettingsTool] +
         trainingWriteTools +
         healthAndMemoryWriteTools +
-        progressTools + suggestionTools + dailyRoutineTools + coachingTools + recordCorrectionTools +
+        progressTools + recapTools + suggestionTools + dailyRoutineTools + coachingTools +
+        recordCorrectionTools +
         conditioningTools +
         mesocycleTools + gymTools + [gymFeeTool, routinePauseTool] + healthRecordTools + dayPlanningTools
 

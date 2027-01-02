@@ -18,7 +18,7 @@ The film's "Today is covered" scene is redrawn at full width, with the app's own
 The scripts are in [scripts/demo-film](../../scripts/demo-film). Build the app, and boot an iPhone 17 Pro and an Apple Watch Series 11 (46 mm) with it installed. `AGENT_DEVICE` is the path of [agent-device](https://www.npmjs.com/package/agent-device), which taps the screen.
 
 1. **Stills:** `AGENT_DEVICE=... UDID=... WATCH_UDID=... scripts/demo-film/stills.sh`.
-2. **Takes:** run `scripts/demo-film/take.sh` with `day`, `clew`, `pillar`, `milestones` and `recap`. They land in `.build/film/raw`.
+2. **Takes:** run `AGENT_DEVICE=... UDID=... scripts/demo-film/take.sh` with `day`, `clew`, `pillar`, `milestones` and `recap`. They land in `.build/film/raw`.
 3. **Project:** start one with `npx hyperframes@0.10.85 init film`. Copy in `index.html`, `cut.py` and `music.sh`. Add `assets/fonts/FamiljenGrotesk-Bold.ttf`, `assets/watch.png` and `assets/sfx/click-soft.mp3`.
 4. **Cut:** run `python3 cut.py <folder with takes>` and `music.sh <wav> assets/music.mp3` in the project. A new take needs new times in `cut.py`.
 5. **Film:** run `npx hyperframes@0.10.85 check`, then `render --quality delivery -o film.mp4`.

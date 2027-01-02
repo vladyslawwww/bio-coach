@@ -2,7 +2,8 @@
 # Records one take of Spindle in a booted iPhone Simulator with demo data.
 # Usage: AGENT_DEVICE=agent-device UDID=<simulator> scripts/demo-film/take.sh day|clew|pillar|milestones|recap
 # Prints the seconds of every tap, which cut.py needs.
-AD=${AGENT_DEVICE:-agent-device}
+: "${UDID:?the iPhone simulator, from xcrun simctl list}"
+ad() { "${AGENT_DEVICE:-agent-device}" "$@" --platform ios --udid "$UDID"; }
 cd "$(git rev-parse --show-toplevel)" || exit 1
 mkdir -p .build/film/raw
 case $1 in
@@ -14,21 +15,21 @@ recap) scenario=todayRecaps minute=1210 ;;
 *) sed -n '2,4p' "$0"; exit 2 ;;
 esac
 # The clock on the screen says the same as the sky.
-xcrun simctl status_bar "${UDID:-booted}" override --time "$(printf '%d:%02d' $((minute / 60)) $((minute % 60)))" \
+xcrun simctl status_bar "$UDID" override --time "$(printf '%d:%02d' $((minute / 60)) $((minute % 60)))" \
     --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-"$AD" open io.github.vladyslawwww.spindle --relaunch --no-snapshot --launch-args --spindle-scenario \
+ad open io.github.vladyslawwww.spindle --relaunch --no-snapshot --launch-args --spindle-scenario \
     --launch-args "$scenario" --launch-args --spindle-minute --launch-args "$minute" \
     --launch-args -spindle.design.appearance --launch-args day --launch-args -AppleLocale --launch-args en_US \
     --launch-args -AppleLanguages --launch-args "(en)" >/dev/null
 sleep 3
 cd .build/film/raw || exit 1
 rm -f "$1.mp4"
-"$AD" record start "$1.mp4" --scope device --hide-touches >/dev/null 2>&1
+ad record start "$1.mp4" --scope device --hide-touches >/dev/null 2>&1
 start=$(python3 -c 'import time; print(time.time())')
 note() { python3 -c "import time, sys; print(round(time.time() - $start, 2), *sys.argv[1:])" "$@"; }
 press() {
     note "$@"
-    "$AD" press "$@" 2>&1 | grep -iE "error"
+    ad press "$@" 2>&1 | grep -iE "error"
     sleep "${pause:-1.3}"
 }
 sleep 1.5
@@ -36,13 +37,13 @@ case $1 in
 day)
     press 'label="Weigh in"'
     note fill
-    "$AD" fill 360 198 82.4 | grep -i error
+    ad fill 360 198 82.4 | grep -i error
     sleep .5
     pause=3.5 press 'label="Save"'
     press 'label="Start training instead"'
     press 'label="Pick an exercise"'
     note fill
-    "$AD" fill 201 822 "Incline Dumbbell" 2>&1 | grep -i error
+    ad fill 201 822 "Incline Dumbbell" 2>&1 | grep -i error
     sleep .8
     press 200 446
     press 'label="Weight up"'
@@ -62,5 +63,5 @@ recap)
     for _ in 1 2 3 4; do pause=2 press 'label="Next"'; done
     ;;
 esac
-"$AD" record stop --hide-touches 2>&1 | grep -i error
+ad record stop --hide-touches 2>&1 | grep -i error
 ls -l "$1.mp4"

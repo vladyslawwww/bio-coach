@@ -38,10 +38,10 @@ It opens on **one next step**, not a dashboard. Built for busy, ADHD and AuDHD b
     <td width="33%" valign="top">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/weigh-in.jpg">
-        <img alt="Tapping Weigh in, entering 82.4 kg, and seeing the day start to fill" src="docs/media/weigh-in.webp" width="100%">
+        <img alt="Tapping Weigh in, entering 82.4 kg, and seeing the next step appear" src="docs/media/weigh-in.webp" width="100%">
       </picture>
       <h3>Do one thing</h3>
-      The day says what to do next. Do it, and its row fills in.
+      The day says what to do next. Do it, and the next step appears.
     </td>
     <td width="33%" valign="top">
       <picture>

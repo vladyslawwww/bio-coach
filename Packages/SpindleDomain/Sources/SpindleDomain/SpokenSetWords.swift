@@ -18,11 +18,14 @@ extension SpokenSetReading {
         "nie", "bez", "brak", "не", "без", "нема", "немає",
     ]
     static let negationBridges: Set = [
-        "a", "an", "the", "just", "really", "quite", "even", "jest", "to", "na", "це", "any",
+        "a", "an", "the", "just", "really", "quite", "even", "jest", "to", "na", "це", "any", "byla", "bylo",
+        "byl", "була", "було", "був",
     ]
     static let fillers = beforeReps.union(beforeLoad).union(range).union([
         "i", "did", "just", "log", "and", "then", "next", "set", "zrobilem", "zrobilam", "zapisz", "dodaj",
-        "seria", "serie", "w", "зробив", "зробила", "запиши", "додаи", "сет", "підхід", "в", "у", "і", "plus",
+        "seria", "serie", "w", "it", "was", "це", "зробив", "зробила", "запиши", "додаи", "сет", "підхід",
+        "в",
+        "у", "і", "plus",
         "плюс",
     ])
 
@@ -46,7 +49,7 @@ extension SpokenSetReading {
     }
 
     static func isSets(_ word: String) -> Bool {
-        fits(word, ["set", "sets", "seria", "serie", "serii", "підхо", "сет", "сети", "серії"])
+        fits(word, ["set", "sets", "seria", "serie", "serii", "підхо", "підхід", "сет", "сети", "серії"])
     }
 
     /// Short forms must match whole: "rep" is not the start of "reply".

@@ -15,9 +15,9 @@ struct SpokenSetReading {
         self.tokens = tokens
         isWarmup = takeWarmup()
         let isBodyweight = takeBodyweight()
-        rir = takeFailure()
-        let effort = takeEffort(), reserve = takeReserve()
-        rir = rir ?? effort ?? reserve
+        let cues = [takeFailure(), takeEffort(), takeReserve()].compactMap(\.self)
+        // "RPE 9, 3 in reserve" says two different things.
+        rir = Set(cues).count == 1 ? cues.first : nil
         dropSetCount()
         let shape = SpokenSetShape(self.tokens)
         let numbers = shape.numbers(isBodyweight: isBodyweight)
@@ -102,11 +102,11 @@ struct SpokenSetReading {
             tokens[index] = .unknown
             return nil
         }
-        if let negated = negationStart(before: index) {
-            clear(negated ..< index + 2)
-            return nil
-        }
-        clear(index ..< index + 2)
+        // "RPE 8-9" is neither.
+        let isBetween = isRange(from: index + 1)
+        let negated = negationStart(before: index)
+        clear((negated ?? index) ..< index + (isBetween ? 4 : 2))
+        guard negated == nil, !isBetween else { return nil }
         return (5 ... 10).contains(effort) ? Int(exactly: 10 - effort) : nil
     }
 
@@ -126,11 +126,8 @@ struct SpokenSetReading {
         guard let index = tokens.indices.first(where: { Self.reserve.contains(word($0)) }) else { return nil }
         let start = phraseStart(before: index)
         // "1 or 2 in reserve" is neither.
-        if
-            Self.range.contains(word(start - 2)),
-            number(start - 1) != nil, number(start - 3) != nil
-        {
-            clear(start - 3 ..< index + 1)
+        if isRange(from: start - 3) {
+            clear((negationStart(before: start - 3) ?? start - 3) ..< index + 1)
             return nil
         }
         // The number before may be the reps of the set: "for 8 RIR 2".
@@ -139,11 +136,8 @@ struct SpokenSetReading {
         dropJoiningWord(after: index)
         let after = number(index + 1)
         // So is "RIR 1-2".
-        if
-            after != nil, number(index + 3) != nil,
-            word(index + 2) == "?" || Self.range.contains(word(index + 2))
-        {
-            clear(start ..< index + 4)
+        if isRange(from: index + 1) {
+            clear((negationStart(before: start) ?? start) ..< index + 4)
             return nil
         }
         let afterEnd = index + (Self.isRepetitions(word(index + 2)) ? 3 : 2)
@@ -191,10 +185,17 @@ struct SpokenSetReading {
             return false
         }
         clear(index ..< end)
-        return true
+        // "Bodyweight minus 20" is less than that.
+        return !(["minus", "мінус", "?"].contains(word(end)) && number(end + 1) != nil)
     }
 
     // MARK: - Helpers
+
+    /// "1 or 2" or "1-2", where the hyphen is a symbol.
+    private func isRange(from index: Int) -> Bool {
+        number(index) != nil && number(index + 2) != nil
+            && (word(index + 1) == SpokenText.Token.unknown.word || Self.range.contains(word(index + 1)))
+    }
 
     private func word(_ index: Int) -> String {
         tokens.indices.contains(index) ? tokens[index].word : ""

@@ -19,6 +19,48 @@ extension ExerciseNames {
         "rear_delt_cable_fly": [
             "Rear Delt Fly",
         ],
+        "machine_chest_press": [
+            "Wyciskanie na maszynie",
+        ],
+        "cable_lateral_raise": [
+            "Розведення рук у кросовері",
+        ],
+        "seated_cable_row": [
+            "Seated Row",
+            "Low Row",
+            "Wyciąg dolny",
+            "Горизонтальна тяга",
+        ],
+        "preacher_curl": [
+            "Preacher Curl",
+            "Scott Curl",
+            "Modlitewnik",
+            "Uginanie na modlitewniku",
+            "Лава Скотта",
+        ],
+        "overhead_cable_tricep": [
+            "Overhead Extension",
+            "Overhead Tricep Extension",
+            "Prostowanie ramion nad głową",
+            "Розгинання рук над головою",
+        ],
+        "ez_skullcrusher": [
+            "Lying Tricep Extension",
+            "Wyciskanie francuskie",
+            "Francuz",
+            "Французький жим",
+            "Розгинання рук зі штангою",
+        ],
+        "cable_wrist_curl": [
+            "Wrist Curl",
+            "Uginanie nadgarstków",
+            "Згинання зап'ясть",
+        ],
+        "standing_calf_raise": [
+            "Calf Raise",
+            "Wspięcia na palce",
+            "Підйом на носки",
+        ],
         "pull_up": [
             "Chin Up",
         ],
@@ -66,6 +108,8 @@ extension ExerciseNames {
             "Згинання ніг у тренажері",
         ],
         "cable_glute_kickback": [
+            "Glute Kickback",
+            "Відведення ноги назад",
             "Kickback",
         ],
         "cable_crunch": [

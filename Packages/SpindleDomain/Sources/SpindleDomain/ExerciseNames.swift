@@ -21,15 +21,19 @@ enum ExerciseNames {
         let text: String
         /// Spelled like a word of some name or like its opposite, so it is not a typo of another word.
         let isKnown: Bool
+        /// Still being typed, so it may be the start of a word. A spoken "ham" is not "hammer".
+        let mayBeUnfinished: Bool
 
         init(_ text: String) {
             self.text = text
+            mayBeUnfinished = true
             isKnown = knownWords.contains(text) || knownWords.contains { isSameWord(text, $0) }
         }
 
         /// A recogniser spells every word right, so "external" is never a typo of "internal".
         init(spoken text: String) {
             self.text = text
+            mayBeUnfinished = false
             isKnown = true
         }
     }
@@ -121,7 +125,7 @@ enum ExerciseNames {
         if typed == word {
             return 0
         }
-        if typed.count >= 2, word.hasPrefix(typed) {
+        if query.mayBeUnfinished, typed.count >= 2, word.hasPrefix(typed) {
             return 1
         }
         // "Ups", "rows", "flyes" and "flies" are too short for the rules below.

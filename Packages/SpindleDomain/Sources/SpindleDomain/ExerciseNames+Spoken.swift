@@ -18,7 +18,7 @@ extension ExerciseNames {
             "Smith Incline", "Wyciskanie na suwnicy Smitha skos", "Жим у Сміті під кутом",
         ],
         "machine_chest_press": [
-            "Chest Press", "Wyciskanie na maszynie", "Maszyna na klatkę", "Жим у тренажері на груди",
+            "Chest Press", "Maszyna na klatkę", "Жим у тренажері на груди",
             "Жим від грудей у тренажері", "Хаммер на груди",
         ],
         "cable_chest_fly": [
@@ -44,7 +44,7 @@ extension ExerciseNames {
         ],
         "cable_lateral_raise": [
             "Cable Side Raise", "Unoszenie ramion bokiem na wyciągu", "Wznosy bokiem wyciąg",
-            "Махи в сторони на блоці", "Розведення рук у кросовері",
+            "Махи в сторони на блоці",
         ],
         "db_lateral_raise": [
             "Lateral Raise", "Side Raise", "Laterals", "Wznosy bokiem", "Unoszenie hantli bokiem",
@@ -89,9 +89,8 @@ extension ExerciseNames {
             "Тяга штанги в нахилі",
         ],
         "seated_cable_row": [
-            "Cable Row", "Seated Row", "Low Row", "Przyciąganie linki wyciągu dolnego",
-            "Wiosłowanie na wyciągu siedząc",
-            "Wyciąg dolny", "Тяга нижнього блока", "Горизонтальна тяга",
+            "Cable Row", "Przyciąganie linki wyciągu dolnego",
+            "Wiosłowanie na wyciągu siedząc", "Тяга нижнього блока",
         ],
     ]
 
@@ -100,7 +99,6 @@ extension ExerciseNames {
             "Uginanie ramion z hantlami na ławce skośnej",
         ],
         "preacher_curl": [
-            "Preacher Curl", "Scott Curl", "Modlitewnik", "Uginanie na modlitewniku", "Лава Скотта",
             "Біцепс у тренажері",
         ],
         "hammer_curl": [
@@ -112,9 +110,7 @@ extension ExerciseNames {
             "Молоткові згинання",
         ],
         "overhead_cable_tricep": [
-            "Overhead Extension", "Overhead Tricep Extension", "Prostowanie ramion nad głową",
             "Французький жим на блоці",
-            "Розгинання рук над головою",
         ],
         "cable_tricep_pushdown": [
             "Tricep Pushdown", "Triceps Pushdown", "Pushdown", "Prostowanie ramion na wyciągu",
@@ -122,10 +118,8 @@ extension ExerciseNames {
             "Розгинання рук на блоці", "Трицепс на блоці",
         ],
         "ez_skullcrusher": [
-            "Skullcrusher", "Skull Crusher", "Lying Tricep Extension", "Wyciskanie francuskie", "Francuz",
-            "Французький жим", "Розгинання рук зі штангою",
+            "Skullcrusher", "Skull Crusher",
         ],
-        "cable_wrist_curl": ["Wrist Curl", "Uginanie nadgarstków", "Згинання зап'ясть"],
     ]
 
     private static let lowerBody: [String: [String]] = [
@@ -177,10 +171,10 @@ extension ExerciseNames {
             "Підйом таза зі штангою з опорою на лаву",
         ],
         "cable_glute_kickback": [
-            "Glute Kickback", "Odwodzenie nogi w tył na wyciągu", "Відведення ноги назад",
+            "Odwodzenie nogi w tył na wyciągu",
         ],
         "standing_calf_raise": [
-            "Calf Raise", "Wspięcia na palce", "Łydki stojąc", "Підйом на носки", "Литки стоячи",
+            "Łydki stojąc", "Литки стоячи",
         ],
         "leg_press_calf_raise": ["Calf Press", "Łydki na suwnicy", "Литки у жимі ногами"],
         "cable_crunch": [

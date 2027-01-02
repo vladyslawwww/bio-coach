@@ -14,7 +14,7 @@ struct FoodSheet: View {
     @State var pastDay: Date?
     @State var notice: FoodNotice?
     @State var isAddingAgain = false
-    @State var lastAddAgain: (id: UUID, at: ContinuousClock.Instant)?
+    @State var lastAddAgain: ContinuousClock.Instant?
     @State var lastClosedAt: ContinuousClock.Instant?
 
     init(health: HealthStore, ask: @escaping (String) -> Void) {

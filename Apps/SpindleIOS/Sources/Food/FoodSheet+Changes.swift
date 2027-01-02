@@ -28,10 +28,10 @@ extension FoodSheet {
         let now = ContinuousClock.now
         guard
             !isAddingAgain,
-            lastAddAgain.map({ $0.id != food.id || $0.at.duration(to: now) >= .milliseconds(600) }) ?? true
+            lastAddAgain.map({ $0.duration(to: now) >= .milliseconds(600) }) ?? true
         else { return }
         isAddingAgain = true
-        lastAddAgain = (food.id, now)
+        lastAddAgain = now
         run {
             defer { isAddingAgain = false }
             try await add(food, amount: amount, margin: nil, purpose: .log)

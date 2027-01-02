@@ -10,6 +10,7 @@ struct FoodCorrectionView: View {
     let save: (FoodEntry) async throws -> Void
     let remove: () -> Void
 
+    private let initialText: String
     @State private var text: String
     @State private var time: Date
     @State private var problem: String?
@@ -27,7 +28,9 @@ struct FoodCorrectionView: View {
         self.latest = latest
         self.save = save
         self.remove = remove
-        _text = State(initialValue: entry.amount.foodInput)
+        let shown = entry.amount.foodInput
+        initialText = shown
+        _text = State(initialValue: shown)
         _time = State(initialValue: entry.loggedAt)
     }
 
@@ -82,11 +85,12 @@ struct FoodCorrectionView: View {
 
     private func submit() {
         guard let amount, !isSaving else { return }
+        let finalAmount = text == initialText ? entry.amount : amount
         isSaving = true
         problem = nil
         Task {
             do {
-                try await save(entry.changing(amount: amount, loggedAt: time))
+                try await save(entry.changing(amount: finalAmount, loggedAt: time))
             } catch {
                 problem = "Could not save it. Nothing changed."
                 isSaving = false

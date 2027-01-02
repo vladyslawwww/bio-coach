@@ -16,7 +16,7 @@ struct NutritionColumns: Equatable {
         let after = #"\#(Self.servingWord)(?: ?\(?\#(Self.amount))?"#
         let columns = LabelText.matches("\(before)|\(after)|\(Self.amount)", in: row.heading).map { $0[0] }
         let hundreds = columns.indices.filter {
-            LabelText.contains(#"(?<!\d)100 ?(?:g|ml|г|мл)$"#, in: columns[$0])
+            LabelText.contains(#"(?<![\d.,])100 ?(?:g|ml|г|мл)$"#, in: columns[$0])
         }
         guard hundreds.count == 1 else { return nil }
         index = hundreds[0]

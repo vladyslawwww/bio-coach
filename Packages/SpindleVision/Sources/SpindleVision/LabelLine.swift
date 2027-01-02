@@ -45,6 +45,7 @@ struct LabelLine {
         if
             let part = statement.range(of: LabelVocabulary.including, options: .regularExpression),
             LabelText.contains(LabelVocabulary.salts, in: String(statement[..<part.lowerBound]))
+            || SupplementSubstance.mentions(in: String(statement[..<part.lowerBound])).isEmpty
         {
             statement = String(statement[part.upperBound...])
         }

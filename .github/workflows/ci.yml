@@ -165,10 +165,10 @@ jobs:
             ${BASE_REF:+--changed-since "origin/$BASE_REF"}
 
   ios-build:
-    name: XcodeGen & iOS Simulator Build
+    name: XcodeGen, iOS Simulator Build & Interface Tests
     # OpenUI needs Swift 6.4 (ADR-0015), which the macos-15 image does not have.
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -176,18 +176,19 @@ jobs:
       - name: Install XcodeGen
         run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
 
-      - name: Verify XcodeGen project generation & iOS Simulator build
+      - name: Generate the project, build it and answer real notifications on a simulator
         run: |
           xcodebuild -version
-          ./scripts/gen-xcode.sh
-          xcodebuild \
-            -quiet \
-            -project Spindle.xcodeproj \
-            -scheme SpindleIOS \
-            -destination 'generic/platform=iOS Simulator' \
-            -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+          ./scripts/test-interface.sh
+
+      - name: Upload what the interface tests saw
+        # A run that passes after a failed attempt leaves something to look at too.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interface-tests
+          path: .build/reports/interface-tests
+          if-no-files-found: ignore
 
   gate:
     name: Required CI Gate

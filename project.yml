@@ -34,7 +34,8 @@ targets:
   SpindleIOS:
     type: application
     platform: iOS
-    scheme: {}
+    scheme:
+      testTargets: [SpindleIOSInterfaceTests]
     sources:
       - path: Apps/SpindleIOS/Sources
       - path: Apps/SpindleIOS/Resources
@@ -107,6 +108,18 @@ targets:
         embed: true
       - target: SpindleWatch
         embed: true
+
+  SpindleIOSInterfaceTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Apps/SpindleIOS/Tests/Interface
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.vladyslawwww.spindle.interface-tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: SpindleIOS
 
   SpindleWidgets:
     type: app-extension

@@ -26,7 +26,15 @@ final class SpindleAppDelegate: NSObject, UIApplicationDelegate {
         } ?? .local
     )
 
-    lazy var surfaces = SpindleSurfaces(health: health)
+    lazy var surfaces: SpindleSurfaces = {
+        #if DEBUG
+            if scenario != nil {
+                return SpindleSurfaces(health: health, routine: AppLaunchScenario.reminderRoutine)
+            }
+        #endif
+        return SpindleSurfaces(health: health)
+    }()
+
     private var stopObservingHealth: (@Sendable () -> Void)?
     private var isRefreshing = false
     private var pendingCompletions: [CheckedContinuation<Void, Never>] = []
@@ -42,7 +50,16 @@ final class SpindleAppDelegate: NSObject, UIApplicationDelegate {
             surfaces.connect()
         }
         startObservingHealth()
-        Task { await SpindleNotification.registerCategories() }
+        Task {
+            await SpindleNotification.registerCategories()
+            #if DEBUG
+                do {
+                    try await AppLaunchScenario.sendRequestedReminder()
+                } catch {
+                    assertionFailure("Could not send the reminder of a UI test: \(error)")
+                }
+            #endif
+        }
         return true
     }
 

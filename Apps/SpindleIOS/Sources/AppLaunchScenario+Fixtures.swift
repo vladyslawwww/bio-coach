@@ -82,15 +82,15 @@ extension AppLaunchScenario {
         return LabelScan(rows: count == 0 ? [] : [.init(text: "TECHNOGYM"), .init(text: "Seated Calf Raise")])
     }
 
-    /// Forty days on which energy follows sleep.
+    /// Sixty days on which energy follows sleep, enough to still hold in the scan of two weeks ago.
     static var patternSnapshots: [DailyHealthSnapshot] {
         let sleepTenths = [
             81, 64, 77, 70, 62, 84, 66, 73, 79, 60, 68, 82, 75, 63, 71, 86, 65, 78, 61, 74,
             69, 83, 67, 76, 62, 80, 72, 64, 85, 70, 66, 79, 63, 77, 74, 61, 82, 68, 73, 65,
         ]
-        return sleepTenths.enumerated().compactMap { index, tenths in
+        return (sleepTenths + sleepTenths.prefix(20)).enumerated().compactMap { index, tenths in
             guard
-                let day = fixtureCalendar.date(byAdding: .day, value: index - 40, to: fixtureDayStart)
+                let day = fixtureCalendar.date(byAdding: .day, value: index - 60, to: fixtureDayStart)
             else { return nil }
             return DailyHealthSnapshot(
                 id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: fixtureCalendar),

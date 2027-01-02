@@ -19,7 +19,7 @@ struct ExercisePickerSheet: View {
     }
 
     private var filteredCatalog: [ExerciseDefinition] {
-        ExerciseCatalog.search(query: query, muscle: selectedMuscle).filter { item in
+        ExerciseCatalog.search(query: query, muscle: selectedMuscle) { item in
             !lowJointStressOnly || item.jointStress == .low
         }
     }

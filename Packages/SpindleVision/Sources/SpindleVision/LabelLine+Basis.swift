@@ -5,14 +5,17 @@ extension LabelLine {
         describesPack ? [] : Set(LabelQuantity.all(in: withoutDoses, isIntake: describesIntake))
     }
 
-    /// Whether the quantities are taken at once, and not what an amount is stated for.
-    var statesServing: Bool {
-        describesIntake && !LabelQuantity.statesBasis(in: withoutDoses)
+    /// A weight or volume alone can be the pack or the dose, so it need not be the serving. A few millilitres
+    /// are neither.
+    var mayBePack: Bool {
+        LabelQuantity.isBare(withoutDoses) && !LabelQuantity.statesBasis(in: withoutDoses)
+            && !text.contains("%")
+            && quantities.allSatisfy { $0.unit == "g" || $0.unit == "ml" && $0.count > 5 }
     }
 
-    /// Whether the row is one quantity alone, such as the value of "Serving size" read as its own row.
-    var isOnlyAQuantity: Bool {
-        LabelQuantity.isBare(withoutDoses)
+    /// "% DV" alone above a column of a table.
+    var isShareHeading: Bool {
+        contains(#"^%\W*(?:\p{L}+\W*)?$"#)
     }
 
     /// "Omega 3 capsules" are not three capsules, "5 mg tablets" are not five, and "Creatine 3 g" is a dose.
@@ -20,12 +23,18 @@ extension LabelLine {
         let named = SupplementSubstance.mentions(in: text).reversed().reduce(into: text) { text, mention in
             text.replaceSubrange(mention.range, with: ";")
         }
+        // "Take 10 g creatine daily" is a serving, and so is "Serving size: 500 mg".
         let isPer = #"(?:per|for|na|dla|w|в|у|на|для)"#
         let doses = #";(?: (?!\#(isPer) )\p{L}+){0,3} ?\(?\d+(?:[.,]\d+)? ?(?:g|г)(?!\p{L})"#
             + #"|\d+(?:[.,]\d+)? ?(?:g|г) ;"#
-        return LabelAmount.removingSmall(
-            from: named.replacingOccurrences(of: doses, with: ";", options: .regularExpression)
-        )
+        let stated = describesTaking
+            ? named : named.replacingOccurrences(of: doses, with: ";", options: .regularExpression)
+        let weighed = LabelText.ranges(
+            #"(?:serving size|porcja|порція|\#(isPer)):? ?(\d+(?:[.,]\d+)?) ?(?:mg|мг)(?!\p{L})"#, in: stated
+        ).last.flatMap { groups in
+            groups[1].flatMap { Double(stated[$0].replacingOccurrences(of: ",", with: ".")) }
+        }
+        return LabelAmount.removingSmall(from: stated) + (weighed.map { " (\($0 / 1000) g)" } ?? "")
     }
 
     // MARK: - The product
@@ -79,12 +88,17 @@ extension LabelLine {
         namesOil ? LabelAmount.all(in: text).compactMap(\.micrograms).max() : nil
     }
 
-    /// The weights of EPA and DHA in the row, whichever side of the name they stand on. Two weights for one
-    /// name are two columns, whose sum means nothing, so they count as more than any oil holds.
-    var acidMicrograms: [Double] {
-        let names = LabelText.matches(#"(?<!\p{L})(?:epa|dha|епк|епа|дгк|дга)(?!\p{L})"#, in: text).count
-        guard mentions.isEmpty, names > 0 else { return [] }
+    /// The weights of EPA and DHA in the row, whichever side of the name they stand on. Both names with one
+    /// weight are their sum.
+    var acids: [(name: String, micrograms: Double)] {
+        let names = LabelText.matches(#"(?<!\p{L})(?:(epa|епк|епа)|(dha|дгк|дга))(?!\p{L})"#, in: text)
+            .map { $0[1].isEmpty ? "DHA" : "EPA" }
         let weights = LabelAmount.all(in: text).compactMap(\.micrograms)
-        return weights.count > names ? [.infinity] : weights
+        guard mentions.isEmpty, !names.isEmpty, !weights.isEmpty else { return [] }
+        if weights.count < names.count {
+            return [("both", weights.reduce(0, +))]
+        }
+        // More weights than names are columns. They end up as two weights of one name.
+        return weights.enumerated().map { (names[$0.offset * names.count / weights.count], $0.element) }
     }
 }

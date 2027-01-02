@@ -26,23 +26,32 @@ print(max(phones, key=lambda phone: phone[0])[1])
 xcrun simctl bootstatus "$udid" -b >/dev/null
 # CI keeps it when a test fails, because it holds a picture of the screen.
 result_bundle="$REPO_ROOT/.build/reports/interface-tests.xcresult"
-rm -rf "$result_bundle"
 mkdir -p "$(dirname "$result_bundle")"
-# A slow runner can miss a banner once. A crash fails every attempt.
-if ! xcodebuild \
-    -quiet \
-    -project Spindle.xcodeproj \
-    -scheme SpindleIOS \
-    -destination "platform=iOS Simulator,id=$udid" \
-    -resultBundlePath "$result_bundle" \
-    -skipMacroValidation \
-    -retry-tests-on-failure \
-    -test-iterations 2 \
-    CODE_SIGNING_ALLOWED=NO \
-    test; then
-    if [[ -d "$result_bundle" ]]; then
-        xcrun xcresulttool get test-results summary --path "$result_bundle" >&2 || true
+xcode() {
+    xcodebuild \
+        -quiet \
+        -project Spindle.xcodeproj \
+        -scheme SpindleIOS \
+        -destination "platform=iOS Simulator,id=$udid" \
+        -skipMacroValidation \
+        CODE_SIGNING_ALLOWED=NO \
+        "$@"
+}
+xcode build-for-testing
+# iOS 27 refuses every notification until the simulator restarts after the permission was given.
+xcode -only-testing:SpindleIOSInterfaceTests/NotificationAnswerTests/testPermissionCanBeGiven test-without-building ||
+    echo "The permission was not given yet. The tests ask for it again." >&2
+for attempt in 1 2; do
+    xcrun simctl shutdown "$udid"
+    xcrun simctl bootstatus "$udid" -b >/dev/null
+    rm -rf "$result_bundle"
+    if xcode -resultBundlePath "$result_bundle" test-without-building; then
+        echo "Interface tests passed."
+        exit 0
     fi
-    exit 1
+    echo "Interface tests failed in attempt $attempt of 2." >&2
+done
+if [[ -d "$result_bundle" ]]; then
+    xcrun xcresulttool get test-results summary --path "$result_bundle" >&2 || true
 fi
-echo "Interface tests passed."
+exit 1

@@ -6,9 +6,13 @@ final class NotificationAnswerTests: XCTestCase {
     private let app = XCUIApplication()
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    /// Not async: Xcode then never repeats a test that stops at its first failure.
     override func setUp() {
         continueAfterFailure = false
+    }
+
+    /// `scripts/test-interface.sh` runs this one first, by itself.
+    func testPermissionCanBeGiven() {
+        leaveOnceReady("--spindle-reminder-permission")
     }
 
     func testTapOpensTheScreenOfTheReminder() {
@@ -18,9 +22,9 @@ final class NotificationAnswerTests: XCTestCase {
     }
 
     func testTapStartsAClosedApp() {
-        leaveOnceReady(["--spindle-reminder", "--spindle-reminder-closed"])
+        leaveOnceReady("--spindle-reminder")
         app.terminate()
-        element("Sample reminder", timeout: 60).tap()
+        element("Sample reminder", timeout: 75).tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         // iOS starts it without the scenario. On a new simulator the setup comes first and keeps the link.
         let close = app.buttons["Close"]
@@ -61,19 +65,19 @@ final class NotificationAnswerTests: XCTestCase {
 
     /// Leaves the app, because iOS shows its banner only while another screen is open.
     private func send(_ argument: String, title: String) -> XCUIElement {
-        leaveOnceReady([argument])
-        let sent = element(title, timeout: 30)
+        leaveOnceReady(argument)
+        let sent = element(title, timeout: 75)
         XCTAssertTrue(sent.exists, "The reminder never came")
         return sent
     }
 
-    private func leaveOnceReady(_ arguments: [String]) {
-        app.launchArguments = ["--spindle-scenario", "todayPopulated"] + arguments
+    private func leaveOnceReady(_ argument: String) {
+        app.launchArguments = ["--spindle-scenario", "todayPopulated", argument]
         app.launch()
         // A slow simulator asks for permission late, and leaving before that would lose the reminder.
         let ready = app.staticTexts["Reminder ready"]
         let allow = springboard.buttons["Allow"]
-        for _ in 0 ..< 20 {
+        for _ in 0 ..< 30 {
             if ready.waitForExistence(timeout: 3) {
                 break
             }
@@ -81,7 +85,7 @@ final class NotificationAnswerTests: XCTestCase {
                 allow.tap()
             }
         }
-        XCTAssertTrue(ready.exists, "The app never got to send a reminder")
+        XCTAssertTrue(ready.exists, "The app never got its permission or never sent the reminder")
         XCUIDevice.shared.press(.home)
     }
 

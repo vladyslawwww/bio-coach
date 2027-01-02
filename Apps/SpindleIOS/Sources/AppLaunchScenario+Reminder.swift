@@ -7,8 +7,7 @@
     @MainActor
     extension AppLaunchScenario {
         /// The routine that a reminder button changes in a scenario, apart from the saved one. The next
-        /// launch
-        /// reads the change from it.
+        /// launch reads the change from it.
         static let reminderRoutine = DailyRoutineRepository(
             file: .temporaryDirectory.appending(path: "spindle.ui-test/routine.json")
         )
@@ -16,18 +15,18 @@
         private static let outcomeID = "spindle.ui-test.outcome"
         private static let stepID = "ui-test"
 
-        /// Sends one real reminder for after the app is left, because iOS shows no banner over an open app. A
-        /// UI
-        /// test then answers it from outside. The next launch reports in the same way what the answer did.
+        /// Sends one real reminder that comes after the app is left, because iOS shows no banner over an
+        /// open app. A UI test then answers it from outside. The next launch reports in the same way what
+        /// the answer did.
         static func sendRequestedReminder() async throws {
             let arguments = ProcessInfo.processInfo.arguments
             guard current() != nil else { return }
-            if arguments.contains("--spindle-reminder") {
-                try await send(
-                    reminderID,
-                    sampleReminder(),
-                    isForClosedApp: arguments.contains("--spindle-reminder-closed")
-                )
+            if arguments.contains("--spindle-reminder-permission") {
+                if try await isAllowed() {
+                    showThatReminderIsReady()
+                }
+            } else if arguments.contains("--spindle-reminder") {
+                try await send(reminderID, sampleReminder())
             } else if arguments.contains("--spindle-reminder-outcome") {
                 try await send(outcomeID, outcome())
             }
@@ -70,24 +69,24 @@
             DailyHealthSnapshot.dayIdentifier(for: .now, calendar: .current)
         }
 
-        /// The banner has to come after the app is left. A slow simulator needs half a minute to close it.
-        private static func send(
-            _ id: String, _ content: UNNotificationContent, isForClosedApp: Bool = false
-        ) async throws {
+        /// The banner has to come after the app is left. A slow simulator needs half a minute for that.
+        private static func send(_ id: String, _ content: UNNotificationContent) async throws {
             let center = UNUserNotificationCenter.current()
             let old = [reminderID, SpindleNotification.laterID(reminderID), outcomeID]
             center.removePendingNotificationRequests(withIdentifiers: old)
             center.removeDeliveredNotifications(withIdentifiers: old)
-            guard try await center.requestAuthorization(options: [.alert]) else { return }
+            guard try await isAllowed() else { return }
             // Sent before the app is left, because iOS may suspend it before it can do anything more.
             try await center.add(UNNotificationRequest(
                 identifier: id,
                 content: content,
-                trigger: UNTimeIntervalNotificationTrigger(
-                    timeInterval: isForClosedApp ? 45 : 15, repeats: false
-                )
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 45, repeats: false)
             ))
             showThatReminderIsReady()
+        }
+
+        private static func isAllowed() async throws -> Bool {
+            try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
         }
 
         /// Tells the test that it can leave the app. A new element, because a test does not see

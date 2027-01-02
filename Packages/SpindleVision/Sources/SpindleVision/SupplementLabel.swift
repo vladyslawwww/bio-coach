@@ -45,7 +45,13 @@ public struct SupplementLabel: Equatable, Sendable {
         let named = rows.filter { !$0.mentions.isEmpty }
         guard let tallest = named.map(\.height).max() else { return nil }
         let titles = named.filter { $0.height >= tallest * 0.85 }
-        guard titles.first?.namesOnlyAnAddition == false else { return nil }
+        guard let title = titles.first, !title.namesOnlyAnAddition else { return nil }
+        // A brand has no amount of its own, unlike the "Ginseng" of "Ginseng extract 300 mg".
+        let nameRows = rows.prefix { $0.mentions.isEmpty }.filter { $0.height >= tallest * 0.85 } + [title]
+        let unknown = nameRows.reduce(into: Set()) { $0.formUnion($1.unknownWords) }
+        guard !rows.contains(where: {
+            $0.mentions.isEmpty && $0.statesAnyAmount && !unknown.isDisjoint(with: $0.unknownWords)
+        }) else { return nil }
         let prominent = titles.flatMap(\.mentions).map(\.substance)
         if let multi = prominent.first(where: { $0.name == "Multivitamin" }) {
             return multi
@@ -61,18 +67,12 @@ public struct SupplementLabel: Equatable, Sendable {
     /// Nil unless the label ties one active amount to one serving. A wrong dose is worse than an empty field.
     private static func dose(of substance: SupplementSubstance, in rows: [LabelLine]) -> LabelAmount? {
         guard measuresOneServing(rows) else { return nil }
-        guard substance.name == "Omega-3", rows.contains(where: \.namesOmegaOil) else {
-            return statedDose(of: substance, in: rows)
-                .flatMap { isOmega3($0, of: substance, in: rows) ? $0 : nil }
-        }
+        guard substance.name == "Omega-3" else { return statedDose(of: substance, in: rows) }
         // "Omega-3 1000 mg" on the front of 1000 mg of fish oil. Only the table says how much is omega-3.
-        guard let title = rows.firstIndex(where: { !$0.mentions.isEmpty }) else { return nil }
-        let table = rows[title].namesOmegaOil ? rows : Array(rows[(title + 1)...])
-        let dose = table.flatMap { $0.amounts(of: substance) }.isEmpty ? nil : statedDose(
-            of: substance,
-            in: table
-        )
-        return dose.flatMap { isOmega3($0, of: substance, in: rows) ? $0 : nil }
+        let isInOil = rows.contains(where: \.namesOil)
+        let title = rows.firstIndex { !$0.mentions.isEmpty }.flatMap { rows[$0].namesOil ? nil : $0 }
+        let dose = statedDose(of: substance, in: rows, ignoring: isInOil ? title : nil)
+        return dose.flatMap { isOmega3($0, in: rows) ? $0 : nil }
     }
 
     /// Whether the amounts are for what is taken at once, and not for 1 ml of a 0.5 ml serving.
@@ -82,6 +82,8 @@ public struct SupplementLabel: Equatable, Sendable {
         let weights = Set(rows.flatMap(\.gramsOfColumn))
         let servingWeights = Set(servings.flatMap(\.weightsInGrams))
         guard
+            // "Serving size: 3 gummies" and "Amount per 2 gummies".
+            Set(rows.flatMap(\.severalUnits)).count <= 1,
             volumes.count <= 1, weights.count <= 1,
             servingWeights.isEmpty || weights.isSubset(of: servingWeights) else { return false }
         let isTied = volumes.isSubset(of: servings.flatMap(\.volumes)) && weights.isSubset(of: servingWeights)
@@ -89,23 +91,24 @@ public struct SupplementLabel: Equatable, Sendable {
     }
 
     /// Whether the amount can be the omega-3 itself: less than the oil, and mostly EPA and DHA.
-    private static func isOmega3(
-        _ dose: LabelAmount,
-        of substance: SupplementSubstance,
-        in rows: [LabelLine]
-    ) -> Bool {
-        guard substance.name == "Omega-3", let weight = dose.micrograms else { return true }
-        if let oil = rows.compactMap(\.oilMicrograms).min(), weight >= oil {
+    private static func isOmega3(_ dose: LabelAmount, in rows: [LabelLine]) -> Bool {
+        guard let weight = dose.micrograms else { return false }
+        let oil = rows.compactMap(\.oilMicrograms).min()
+        if let oil, weight >= oil {
             return false
         }
         guard
             let epa = rows.compactMap({ $0.micrograms(ofAcid: "epa|епк|епа") }).max(),
             let dha = rows.compactMap({ $0.micrograms(ofAcid: "dha|дгк|дга") }).max()
-        else { return true }
+        else { return oil != nil || !rows.contains(where: \.namesOil) }
         return (weight * 0.5 ... weight * 1.05).contains(epa + dha)
     }
 
-    private static func statedDose(of substance: SupplementSubstance, in rows: [LabelLine]) -> LabelAmount? {
+    private static func statedDose(
+        of substance: SupplementSubstance,
+        in rows: [LabelLine],
+        ignoring title: Int? = nil
+    ) -> LabelAmount? {
         let hasPer100Column = rows.contains(where: \.describesPer100)
         let takesSeveral = rows.contains(where: \.describesSeveralUnits)
         // A separate "per tablet" or "1 tablet" heading can apply to any column, even after the dose in OCR
@@ -113,7 +116,7 @@ public struct SupplementLabel: Equatable, Sendable {
         if takesSeveral, rows.contains(where: \.isOneUnitHeading) {
             return nil
         }
-        let usable = rows.filter { row in
+        let usable = rows.indices.filter { $0 != title }.map { rows[$0] }.filter { row in
             !row.describesPack && !row.describesPer100
                 && !(takesSeveral && row.describesOneUnit)
                 // Without column positions, a bare number beside a per 100 g column could belong to it.
@@ -123,6 +126,7 @@ public struct SupplementLabel: Equatable, Sendable {
         if !beside.isEmpty {
             return agreed(beside, for: substance)
         }
+        guard title == nil else { return nil }
         // One named product: an amount per serving or capsule is its dose, unless the product is a salt.
         let tallest = rows.filter { !$0.isBrandOnly && !$0.isOnlyADose }.map(\.height).max() ?? 0
         let hasEarlierUnknownTitle = rows.prefix(while: { $0.mentions.isEmpty }).contains {

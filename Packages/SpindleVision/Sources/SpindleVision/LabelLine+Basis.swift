@@ -2,19 +2,27 @@
 extension LabelLine {
     private static let number = #"(\d+(?:[.,]\d+)?)"#
     private static let per = #"(?:(?<!\p{L})(?:per|in|each|every|w|na|za|в|у|на|за)(?!\p{L})|/) ?"#
+    private static let millilitre = #"(?:ml|мл|mil+ilit\p{L}*|мілілітр\p{L}*)(?!\p{L})"#
+    private static let drink = #"(?! (?:\p{L}+ ){0,2}"#
+        + #"(?:water|wod|вод|juice|sok|сок|milk|mlek|молок|liquid|plyn|рідин))"#
 
-    /// Millilitres of a serving or a column: "Serving size: 0.5 ml", "Zawartość w 1 ml", "IU/ml". A larger
-    /// volume is the bottle, or the water to drink with it.
+    /// Millilitres of a serving or a column: "Serving size: 0.5 ml", "Zawartość w 1 ml", "IU/ml". A large
+    /// volume with no such words is the bottle.
     var volumes: [Double] {
-        guard !describesPack else { return [] }
-        let stated = Self.numbers(#"(?<![\d.,])\#(Self.number) ?(?:ml|мл)(?!\p{L})"#, in: text)
-            .filter { $0 <= 15 }
-        return contains(Self.per + #"(?:ml|мл)(?!\p{L})"#) ? stated + [1] : stated
+        guard !describesPack, !describesPer100 else { return [] }
+        let volume = #"(?<![\d.,])\#(Self.number) ?\#(Self.millilitre)\#(Self.drink)"#
+        let isMeasure = describesIntake || statesContent || contains(Self.per + volume)
+        let stated = Self.numbers(volume, in: text).filter { isMeasure || $0 <= 15 }
+        return contains(Self.per + Self.millilitre) ? stated + [1] : stated
     }
 
     /// Grams of powder a column is for: "per 10 g", "w 5 g".
     var gramsOfColumn: [Double] {
         Self.numbers(Self.per + Self.number + #" ?(?:g|г)(?!\p{L})"#, in: text)
+    }
+
+    var statesAnyAmount: Bool {
+        !LabelAmount.all(in: text).isEmpty
     }
 
     var weightsInGrams: [Double] {
@@ -29,38 +37,52 @@ extension LabelLine {
 
     /// Whether the first substance only comes with something this app does not know: "Ginseng with Vitamin
     /// C",
-    /// "Cod liver oil 500 mg, of which Vitamin A 375 µg".
+    /// "Cod liver oil 500 mg, of which Vitamin A 375 µg". A plain word before it is taken for a brand.
     var namesOnlyAnAddition: Bool {
         guard let first = SupplementSubstance.mentions(in: text).first else { return false }
-        let before = String(text[..<first.range.lowerBound])
-        guard let link = LabelText.ranges(Self.link, in: before).last?[0] else { return false }
-        let known = SupplementSubstance.brands.map(\.pattern) + [Self.omegaOil]
-        let product = known.reduce(String(before[..<link.lowerBound])) { text, pattern in
-            text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        if first.substance.name == "Omega-3", namesOil {
+            return false
         }
-        // "with Vitamin C" continues a name on another row.
-        return !contains(Self.omegaOil) && !LabelText.contains(#"[\p{L}\d]"#, in: product)
-            || !LabelVocabulary.knowsAllWords(in: LabelAmount.removingAll(from: product))
+        let before = Self.withoutBrandsAndAmounts(String(text[..<first.range.lowerBound]))
+        guard let unknown = LabelVocabulary.unknownWords(in: before).first else {
+            // "with Vitamin C" continues a name on another row.
+            return LabelText.contains("^ *(?:" + Self.link + ")", in: before)
+        }
+        return LabelText.contains(Self.link, in: String(before[unknown.upperBound...]))
     }
 
+    /// Words this app does not know before the first substance, or in a row without one.
+    var unknownWords: Set<String> {
+        let end = mentions.isEmpty ? text.endIndex : SupplementSubstance.mentions(in: text).first?.range
+            .lowerBound
+        let before = Self.withoutBrandsAndAmounts(String(text[..<(end ?? text.endIndex)]))
+        return Set(LabelVocabulary.unknownWords(in: before).map { String(before[$0]) }
+            .filter { $0.count > 3 })
+    }
+
+    private static func withoutBrandsAndAmounts(_ text: String) -> String {
+        LabelAmount
+            .removingAll(from: SupplementSubstance.brands.map(\.pattern).reduce(text) { text, pattern in
+                text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+            })
+    }
+
+    /// Any sign but those inside a name, such as "Nature's", "Dr. Max" and "Prozis®", also links two things.
     private static let link = LabelVocabulary.including
-        + #"|[+&]|(?<!\p{L})(?:with|and|plus|contains|provides|z|ze|i|oraz|zawiera"#
-        + #"|з|із|зі|та|і|містить)(?!\p{L})"#
+        + #"|[^\p{L}\p{N}\s.'’®™-]|(?<!\p{L})-|-(?!\p{L})"#
+        + #"|(?<!\p{L})(?:with|and|plus|contains|provides|z|ze|i|o|oraz"#
+        + #"|zawiera|з|із|зі|та|і|містить)(?!\p{L})"#
 
     // MARK: - Omega-3
 
-    /// Omega-3 is a part of these, and packs often print the weight of the whole oil beside its name.
-    private static let omegaOil = #"(?:fish|krill|algae|algal)(?: liver)? oil"#
-        + #"|olej\p{L}* (?:z )?(?:ryb|kryl|alg)\p{L}*"#
-        + #"|(?:риб\p{L}*|рибʼяч\p{L}*|риб['’]яч\p{L}*) жир\p{L}*|олі\p{L}* (?:з )?(?:криля|водорост)\p{L}*"#
-
-    var namesOmegaOil: Bool {
-        contains(Self.omegaOil)
+    /// Omega-3 is a part of an oil, and packs often print the weight of the whole oil beside its name.
+    var namesOil: Bool {
+        contains(#"(?<!\p{L})(?:oils?|olej\p{L}*|tran(?:u|em)?|олі[яіює]\p{L}*|жир(?:у|ом)?)(?!\p{L})"#)
     }
 
     /// The largest weight in a row about the oil is the oil.
     var oilMicrograms: Double? {
-        namesOmegaOil ? LabelAmount.all(in: text).compactMap(\.micrograms).max() : nil
+        namesOil ? LabelAmount.all(in: text).compactMap(\.micrograms).max() : nil
     }
 
     /// The weight of EPA or DHA.

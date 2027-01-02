@@ -278,24 +278,6 @@ extension ClewFoodTests {
         }
     }
 
-    @Test("Renaming a saved food keeps its ID, numbers and barcodes") func renameFood() throws {
-        let item = try #require(log(pizza([
-            "source": .string("pack"), "barcode": .string("5901234123457"), "margin_percent": .null,
-        ])).first)
-        let renamed = try ClewFood.rename(item.food, name: .string("  Homemade pizza  "))
-        #expect(renamed.id == item.food.id)
-        #expect(renamed.name == "Homemade pizza")
-        #expect(renamed.facts == item.food.facts)
-        #expect(renamed.barcodes == item.food.barcodes)
-        let exact120 = String(repeating: "a", count: 120)
-        #expect(try ClewFood.rename(item.food, name: .string(exact120)).name == exact120)
-        #expect(throws: ClewFood.Problem.self) { try ClewFood.rename(item.food, name: .string(" ")) }
-        #expect(throws: ClewFood.Problem.self) {
-            try ClewFood.rename(item.food, name: .string(String(repeating: "a", count: 121)))
-        }
-        #expect(throws: ClewFood.Problem.self) { try ClewFood.rename(item.food, name: nil) }
-    }
-
     @Test("Unknown nutrients stay unknown, and partly known ones read as at least") func records() throws {
         let items = try log(pizza([:])) + log(pizza(["nutrients": .null, "amount": .number(100)]))
         let food = try #require(ClewFood.record(of: items[1].food).objectValue)

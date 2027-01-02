@@ -14,6 +14,24 @@ struct ClewFoodFacts {
         name = fields["name"]?.stringValue ?? ""
     }
 
+    /// The numbers of a saved food, with those in `sent` in their place.
+    init(changing food: Food, to sent: [String: BYOKJSONValue]) {
+        var fields: [String: BYOKJSONValue] = [
+            "energy_kcal": .number(food.facts.energyKcal), "protein_g": .number(food.facts.proteinGrams),
+            "carbs_g": .number(food.facts.carbsGrams), "fat_g": .number(food.facts.fatGrams),
+        ]
+        fields.merge(sent) { $1 }
+        fields["name"] = .string(String(food.name.prefix(Self.longestName)))
+        fields["unit"] = .string(food.unit.clewName)
+        // Later amounts replace earlier ones. Anything that is not a list is left for the check to refuse.
+        if let list = (sent["nutrients"] ?? .array([])).arrayValue {
+            fields["nutrients"] = .array(food.facts.nutrients.map { nutrient, amount in
+                .object(["name": .string(nutrient.rawValue), "amount": .number(amount)])
+            } + list)
+        }
+        self.init(fields)
+    }
+
     func food() throws -> Food {
         let unitField = fields["unit"] ?? .null
         guard let unit = FoodUnit(clewName: unitField == .null ? "g" : unitField.stringValue ?? "") else {

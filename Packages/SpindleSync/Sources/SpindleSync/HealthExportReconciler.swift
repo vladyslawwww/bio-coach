@@ -66,7 +66,7 @@ public final class HealthExportReconciler {
             _ change: HealthExportLedger.Change,
             _ batch: ArraySlice<HealthWriteRecord>
         ) async throws -> Bool {
-            ledger.intend(to: change, batch, nutrients: writer.nutrients)
+            ledger.intend(to: change, batch, allowed: allowed, nutrients: writer.nutrients)
             try save()
             var succeeded = true
             for record in batch where isEnabled() {
@@ -75,7 +75,7 @@ public final class HealthExportReconciler {
                     case .write: try await writer.writeSpindleRecord(record)
                     case .delete: try await writer.deleteSpindleRecord(record)
                     }
-                    ledger.settle(record, allowed: settled)
+                    ledger.settle(record, allowed: settled, nutrients: writer.nutrients(in: record))
                 } catch HealthSyncError.authorizationDenied {
                     // Neither done nor failed: it is tried again on the next run.
                     continue
@@ -87,6 +87,8 @@ public final class HealthExportReconciler {
             return succeeded
         }
         var succeeded = true
+        ledger.forgetUnwritten(keeping: desired, nutrients: writer.nutrients)
+        try save()
         for batch in ledger.removals(keeping: desired, allowed: allowed) where isEnabled() {
             succeeded = try await run(.delete, batch) && succeeded
         }

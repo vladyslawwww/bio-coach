@@ -46,13 +46,18 @@ extension SpindleToolCatalog {
         ),
         tool(
             "change_food",
-            "Rename or delete a saved food or dish using its food_id. "
-                + "Past entries keep their logged numbers.",
+            "Rename, correct or delete a saved food or dish using its food_id. Send only what changes, and "
+                + "source with new numbers. Past entries keep their logged numbers.",
             props: [
                 "food_id": prop("string", "Saved food or dish UUID"),
                 "name": prop("string", "New name for the saved food or dish"),
                 "delete": prop("boolean", "True to delete the saved food or dish"),
-            ],
+            ]
+            .merging(newFoodFields
+                .filter { !["name", "unit", "brand", "barcode"].contains($0.key) })
+            { own, _ in
+                own
+            },
             required: ["food_id"]
         ),
         tool(
@@ -90,7 +95,10 @@ extension SpindleToolCatalog {
 
     private static let newFoodFields = [
         "name": prop("string", "Name of a food that get_food does not have"),
-        "source": prop("string", "pack for numbers printed on it, estimate for your own"),
+        "source": prop(
+            "string",
+            "pack for numbers printed on it or given by the user, estimate for your own"
+        ),
         "unit": prop("string", "g, ml or serving. Defaults to g."),
         "energy_kcal": prop("number", "For 100 g, 100 ml or one serving, like the next four fields"),
         "protein_g": prop("number", "Protein"),

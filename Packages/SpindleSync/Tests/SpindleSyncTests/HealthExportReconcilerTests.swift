@@ -1,7 +1,6 @@
 import Foundation
 import SpindleDomain
 import SpindleSync
-import Synchronization
 import Testing
 
 @Suite("Apple Health export reconciler")
@@ -236,6 +235,26 @@ struct HealthExportReconcilerTests {
 }
 
 extension HealthExportReconcilerTests {
+    @Test("Nothing of a deleted food stays in the ledger when the rest was never written")
+    func forgetsDeletedFood() async throws {
+        let record = try food(250, nutrients: [.iron: 5])
+        let exports = {
+            try JSONDecoder().decode([String: LedgerRow].self, from: Data(contentsOf: file)).count
+        }
+        writer.access.allow(["Energy"])
+        #expect(await sync([record]))
+        #expect(try exports() == 1)
+        #expect(await sync([]))
+        #expect(try exports() == 0)
+        writer.access.allow([])
+        await writer.fail(with: .authorizationDenied)
+        #expect(await sync([record]))
+        #expect(try exports() == 1)
+        #expect(await sync([]))
+        #expect(try exports() == 0)
+        #expect(await writer.log == ["write 250", "delete 250", "write 250"], "Nothing to delete")
+    }
+
     @Test("Turning export off stops writes and deletions")
     func disabled() async {
         #expect(await sync([water(250)]))
@@ -298,6 +317,9 @@ extension HealthExportReconcilerTests {
     }
 }
 
+/// Only counts what the ledger keeps.
+private struct LedgerRow: Decodable {}
+
 @MainActor
 private final class LocalRecords {
     var records: [HealthWriteRecord]
@@ -310,65 +332,4 @@ private final class LocalRecords {
 @MainActor
 private final class ExportSetting {
     var isOn = true
-}
-
-/// What the user allows during a test run.
-private final class NutrientAccess: Sendable {
-    let allowed = Mutex(Set<String>())
-
-    func allow(_ nutrients: Set<String>) {
-        allowed.withLock { $0 = nutrients }
-    }
-}
-
-private actor HealthRecordWriterSpy: HealthRecordWriting {
-    private(set) var log: [String] = []
-    private var error: HealthSyncError?
-    private var failingValue: Int?
-    private var hook: (@Sendable () async -> Void)?
-    nonisolated let access = NutrientAccess()
-
-    nonisolated func allowedNutrients() -> Set<String> {
-        access.allowed.withLock { $0 }
-    }
-
-    nonisolated func nutrients(in record: HealthWriteRecord) -> Set<String> {
-        guard let facts = record.food?.facts else { return [] }
-        return Set(["Energy"] + facts.nutrients.keys.map(\.rawValue))
-    }
-
-    /// Fails every call, or only those for one value.
-    func fail(with error: HealthSyncError?, for value: Int? = nil) {
-        self.error = error
-        failingValue = value
-    }
-
-    func onNextCall(_ hook: @escaping @Sendable () async -> Void) {
-        self.hook = hook
-    }
-
-    func writeSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
-        try await run("write", record)
-    }
-
-    func deleteSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String> {
-        try await run("delete", record)
-    }
-
-    private func run(_ change: String, _ record: HealthWriteRecord) async throws -> Set<String> {
-        let before = allowedNutrients()
-        let marker = Int(record.food?.facts.energyKcal ?? record.value ?? 0)
-        log.append("\(change) \(marker)")
-        let pending = hook
-        hook = nil
-        await pending?()
-        try failIfAsked(marker)
-        return before.intersection(allowedNutrients())
-    }
-
-    private func failIfAsked(_ marker: Int) throws {
-        if let error, failingValue.map({ $0 == marker }) ?? true {
-            throw error
-        }
-    }
 }

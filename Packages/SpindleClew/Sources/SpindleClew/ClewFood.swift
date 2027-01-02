@@ -71,26 +71,39 @@ public struct ClewFood: Equatable, Sendable {
         return id
     }
 
-    /// Renames a saved food or dish, keeping its ID, numbers, portions, barcodes and origin.
-    public static func rename(_ food: Food, name: BYOKJSONValue?) throws -> Food {
-        guard let raw = name?.stringValue else {
-            throw Problem(message: "Send a new name or delete: true.")
+    private static let numberFields = [
+        "energy_kcal", "protein_g", "carbs_g", "fat_g", "nutrients", "alcohol_g",
+    ]
+
+    /// A saved food with a new name, new numbers, or both. Numbers that were not sent stay as they are.
+    public static func change(_ food: Food, _ fields: [String: BYOKJSONValue]) throws -> Food {
+        let sent = fields.filter { $0.value != .null }
+        let hasNumbers = numberFields.contains { sent[$0] != nil }
+        guard hasNumbers || sent["name"] != nil else {
+            throw Problem(message: "Send a new name, new numbers or delete: true.")
         }
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= 120 else {
-            throw Problem(message: "Keep a food's name between 1 and 120 characters.")
-        }
+        try checkUnit(sent["unit"], of: food)
+        let name = try sent["name"].map(newName) ?? food.name
+        let numbers = try hasNumbers ? ClewFoodFacts(changing: food, to: sent).food() : food
         return try Food(
             id: food.id,
-            name: trimmed,
+            name: name,
             brand: food.brand,
             barcodes: food.barcodes,
             unit: food.unit,
-            facts: food.facts,
+            facts: numbers.facts,
             portions: food.portions,
-            origin: food.origin,
-            estimateMargin: food.estimateMargin
+            origin: numbers.origin,
+            estimateMargin: numbers.estimateMargin
         )
+    }
+
+    private static func newName(_ json: BYOKJSONValue) throws -> String {
+        let name = json.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !name.isEmpty, name.count <= 120 else {
+            throw Problem(message: "Keep a food's name between 1 and 120 characters.")
+        }
+        return name
     }
 
     /// Whether `delete` asks for it. Anything but true or false is refused, not ignored.
@@ -122,7 +135,15 @@ public struct ClewFood: Equatable, Sendable {
         guard let food = UUID(uuidString: text).flatMap(known) else {
             throw Problem(message: "No food has the ID \(text). Use an ID that get_food returned.")
         }
+        try checkUnit(fields["unit"], of: food)
         return food
+    }
+
+    /// 2 g of a food measured in tablespoons is not 2 tablespoons.
+    private static func checkUnit(_ json: BYOKJSONValue?, of food: Food) throws {
+        let unit = food.unit.clewName
+        guard let json, json != .null, json.stringValue != unit else { return }
+        throw Problem(message: "\(food.name) is measured in \(unit). Send its amount in \(unit).")
     }
 
     /// A share from a percentage, or `nil` when none was given.

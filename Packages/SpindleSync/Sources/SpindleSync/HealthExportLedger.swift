@@ -6,9 +6,10 @@ struct HealthExportLedger: Equatable {
         let record: HealthWriteRecord
         /// False while a write or deletion may have stopped halfway.
         var confirmed = false
-        /// Nutrients that Apple Health may still lack or hold an old number for, if any. A nutrient stays
-        /// here until it was allowed during a write or deletion. Apple Health hides a nutrient the user
-        /// stopped allowing, even from the app that wrote it.
+        /// Nutrients that Apple Health may hold. It hides those the user stopped allowing, even from the app
+        /// that wrote them, so they stay here until they were allowed during a deletion.
+        var written: Set<String>?
+        /// Nutrients that Apple Health may lack or hold an old number for.
         var unsettled: Set<String>?
         /// Deleted here and, except for what is unsettled, in Apple Health.
         var deleted: Bool?
@@ -41,23 +42,30 @@ struct HealthExportLedger: Equatable {
         }.map(\.value))
     }
 
+    /// Drops a deleted food of which nothing was ever written, so that no trace of it stays here.
+    mutating func forgetUnwritten(
+        keeping desired: [String: HealthWriteRecord],
+        nutrients: (HealthWriteRecord) -> Set<String>
+    ) {
+        exports = exports.filter { id, export in
+            desired[id] != nil || export.written != nil || nutrients(export.record).isEmpty
+        }
+    }
+
     /// Call before the change, so that one that stops halfway is finished later.
     mutating func intend(
         to change: Change,
         _ records: ArraySlice<HealthWriteRecord>,
+        allowed: Set<String>,
         nutrients: (HealthWriteRecord) -> Set<String>
     ) {
         for record in records {
-            var unsettled = change == .write ? nutrients(record) : []
-            if let old = exports[record.syncID] {
-                unsettled.formUnion(old.unsettled ?? [])
-                if old.deleted != true {
-                    unsettled.formUnion(nutrients(old.record))
-                }
-            }
+            let stated = change == .write ? nutrients(record) : []
+            let written = (exports[record.syncID]?.written ?? []).union(stated.intersection(allowed))
             exports[record.syncID] = Export(
                 record: record,
-                unsettled: unsettled.isEmpty ? nil : unsettled,
+                written: written.nilIfEmpty,
+                unsettled: written.union(stated).nilIfEmpty,
                 deleted: change == .delete ? true : nil
             )
         }
@@ -67,13 +75,16 @@ struct HealthExportLedger: Equatable {
         case write, delete
     }
 
-    /// Takes the nutrients that were allowed during the change. Forgets a record once all of it is deleted.
-    mutating func settle(_ record: HealthWriteRecord, allowed: Set<String>) {
+    /// Takes the nutrients that were allowed during the change, and those the food states. Forgets a record
+    /// once all of it is deleted.
+    mutating func settle(_ record: HealthWriteRecord, allowed: Set<String>, nutrients stated: Set<String>) {
         guard var export = exports[record.syncID] else { return }
-        let left = (export.unsettled ?? []).subtracting(allowed)
+        let isDeleted = export.deleted == true
+        let now = isDeleted ? [] : stated.intersection(allowed)
         export.confirmed = true
-        export.unsettled = left.isEmpty ? nil : left
-        exports[record.syncID] = export.deleted == true && left.isEmpty ? nil : export
+        export.written = (export.written ?? []).subtracting(allowed).union(now).nilIfEmpty
+        export.unsettled = (export.unsettled ?? []).subtracting(allowed).nilIfEmpty
+        exports[record.syncID] = isDeleted && export.unsettled == nil ? nil : export
     }
 
     /// Every save writes the whole ledger, so one save per record would take minutes for years of food.
@@ -103,5 +114,11 @@ extension HealthExportLedger {
                 to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
             )
         }
+    }
+}
+
+private extension Set {
+    var nilIfEmpty: Self? {
+        isEmpty ? nil : self
     }
 }

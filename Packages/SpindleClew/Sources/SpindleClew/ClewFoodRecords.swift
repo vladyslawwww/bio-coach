@@ -115,7 +115,7 @@ public extension ClewFood {
 
     private static func format(_ value: Double) -> String {
         value
-            .formatted(.number.grouping(.never).precision(.fractionLength(0 ... 1))
+            .formatted(.number.grouping(.never).precision(.fractionLength(0 ... 2))
                 .locale(.init(identifier: "en")))
     }
 }

@@ -65,4 +65,95 @@ struct ClewFoodToolHelpersTests {
         #expect(!noop.isMutation)
         #expect(noop.undoPayload == nil)
     }
+
+    private func yogurt() throws -> Food {
+        try Food(
+            name: "Yogurt",
+            brand: "Sample",
+            barcodes: ["5901234123457"],
+            facts: FoodFacts(
+                energyKcal: 100.126,
+                proteinGrams: 14,
+                carbsGrams: 5,
+                fatGrams: 2,
+                nutrients: [.salt: 0.1, .calcium: 120]
+            ),
+            portions: [FoodPortion(name: "Pack", amount: 150)],
+            origin: .openFoodFacts
+        )
+    }
+
+    @Test("A new name changes nothing else about a saved food") func rename() throws {
+        let food = try yogurt()
+        let renamed = try ClewFood.change(food, ["name": .string("  Skyr  "), "protein_g": .null])
+        #expect(renamed.name == "Skyr")
+        #expect(renamed.id == food.id)
+        #expect(renamed.facts == food.facts)
+        #expect(renamed.barcodes == food.barcodes)
+        #expect(renamed.portions == food.portions)
+        #expect(renamed.origin == .openFoodFacts)
+        let longest = String(repeating: "a", count: 120)
+        #expect(try ClewFood.change(food, ["name": .string(longest)]).name == longest)
+        for name in [BYOKJSONValue.string(" "), .string(longest + "a"), .number(1)] {
+            #expect(throws: ClewFood.Problem.self) { try ClewFood.change(food, ["name": name]) }
+        }
+        #expect(throws: ClewFood.Problem.self) { try ClewFood.change(food, ["name": .null]) }
+    }
+
+    @Test("A corrected number leaves the others exact and the food itself the same") func correctNumbers(
+    ) throws {
+        let food = try yogurt()
+        let calcium = BYOKJSONValue.array([
+            .object(["name": .string("calcium"), "amount": .number(150)]),
+        ])
+        let changed = try ClewFood.change(food, [
+            "protein_g": .number(10), "nutrients": calcium, "source": .string("pack"),
+        ])
+        #expect(changed.id == food.id)
+        #expect(changed.name == "Yogurt")
+        #expect(changed.brand == "Sample")
+        #expect(changed.barcodes == food.barcodes)
+        #expect(changed.portions == food.portions)
+        #expect(changed.facts.proteinGrams == 10)
+        #expect(changed.facts.energyKcal == 100.126)
+        #expect(changed.facts.nutrients == [.salt: 0.1, .calcium: 150])
+        #expect(changed.origin == .label)
+        let guess = try ClewFood.change(food, [
+            "protein_g": .number(12), "source": .string("estimate"), "margin_percent": .number(20),
+        ])
+        #expect(guess.origin == .estimate)
+        #expect(guess.estimateMargin == 0.2)
+        #expect(guess.barcodes == food.barcodes)
+    }
+
+    @Test("A correction that cannot be true is refused", arguments: [
+        ["protein_g": .number(10)],
+        ["protein_g": .number(99), "source": .string("pack")],
+        ["nutrients": .string("calcium"), "source": .string("pack")],
+        ["protein_g": .number(10), "source": .string("pack"), "unit": .string("ml")],
+    ] as [[String: BYOKJSONValue]])
+    func impossibleCorrection(fields: [String: BYOKJSONValue]) throws {
+        let food = try yogurt()
+        #expect(throws: ClewFood.Problem.self) { try ClewFood.change(food, fields) }
+    }
+
+    @Test("An amount in another unit than the food's is refused, and quarters are read back whole")
+    func unitOfKnownFood() throws {
+        let facts = try FoodFacts(energyKcal: 100, proteinGrams: 0, carbsGrams: 0, fatGrams: 11)
+        let butter = try Food(name: "Butter, tbsp", unit: .servings, facts: facts, origin: .manual)
+        func log(_ amount: Double, _ unit: BYOKJSONValue) throws -> FoodEntry? {
+            try ClewFood.items(.array([.object([
+                "food_id": .string(butter.id.uuidString), "amount": .number(amount), "unit": unit,
+            ])]), loggedAt: noon) { _ in butter }.first?.entry
+        }
+        let problem = try #require(throws: ClewFood.Problem.self) { try log(2, .string("g")) }
+        #expect(problem.message.contains("serving"))
+        #expect(throws: ClewFood.Problem.self) { try log(2, .number(1)) }
+        #expect(try log(2, .string("serving"))?.amount == 2)
+        let logged = try log(0.25, .null)
+        let quarter = try #require(logged)
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        let read = ClewFood.record(of: quarter, timeZone: utc).objectValue?["amount"]
+        #expect(read == .string("0.25 serving"))
+    }
 }

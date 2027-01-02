@@ -51,11 +51,11 @@ extension SpindleAppToolExecutor {
             foundFoods[id] = nil
             return foodChanged(call, title: "Deleted saved food", detail: old.name, undo: change, output: [:])
         }
-        let updated = try ClewFood.rename(old, name: call.arguments["name"])
+        let updated = try ClewFood.change(old, call.arguments)
         let change = try await health.save(updated)
         return foodChanged(
             call,
-            title: "Renamed food",
+            title: "Changed saved food",
             detail: updated.name,
             undo: change,
             output: ["food": ClewFood.record(of: updated)]

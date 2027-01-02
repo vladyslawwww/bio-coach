@@ -257,6 +257,18 @@ func correctedEntry() throws {
     #expect(half.source == .fitatuImport)
     #expect(half.unit == .milliliters)
     #expect(half.diaryDay == nil, "No longer a copy of the diary")
+
+    let tinyFacts = try FoodFacts(
+        energyKcal: 193.87, proteinGrams: 11, carbsGrams: 8, fatGrams: 6, nutrients: [.salt: 0.03]
+    )
+    let tiny = try FoodEntry(
+        food: Food(name: "Yoghurt", facts: tinyFacts, origin: .manual),
+        amount: 0.01,
+        loggedAt: noon
+    )
+    let moved = try tiny.changing(amount: tiny.amount, loggedAt: later)
+    #expect(moved.facts == tiny.facts)
+    #expect(moved.loggedAt == later)
 }
 
 @Test("A cooked dish can be eaten whole")

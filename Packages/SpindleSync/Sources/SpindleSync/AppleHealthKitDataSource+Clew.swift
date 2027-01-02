@@ -61,7 +61,7 @@
             guard let store = (backend as? LiveHealthKitBackend)?.healthStore else {
                 throw HealthSyncError.healthDataUnavailable
             }
-            let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+            let predicate = HKQuery.predicateForOtherApps(from: start, to: end)
             if #available(iOS 26.0, *), type is HKMedicationDoseEventType {
                 return try await Self.fetchClewDoses(
                     store: store,

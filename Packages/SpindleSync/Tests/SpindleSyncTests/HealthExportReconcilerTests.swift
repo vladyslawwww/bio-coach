@@ -16,8 +16,27 @@ struct HealthExportReconcilerTests {
         )
     }
 
+    private func food(
+        _ energy: Double,
+        nutrients: [Nutrient: Double] = [:],
+        id: UUID = UUID()
+    ) throws -> HealthWriteRecord {
+        let facts = try FoodFacts(
+            energyKcal: energy,
+            proteinGrams: 10,
+            carbsGrams: 20,
+            fatGrams: 5,
+            nutrients: nutrients
+        )
+        let food = try Food(name: "Meal \(Int(energy))", facts: facts, origin: .manual)
+        let entry = try FoodEntry(
+            id: id, food: food, amount: 100, loggedAt: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+        return try #require(HealthWriteRecord(entry))
+    }
+
     /// A new reconciler each time proves that state comes from the ledger, not memory.
-    private func sync(_ records: [HealthWriteRecord], enabled: Bool = true) async -> Bool {
+    func sync(_ records: [HealthWriteRecord], enabled: Bool = true) async -> Bool {
         await HealthExportReconciler(file: file)
             .reconcile(records: { records }, writer: writer, isEnabled: { enabled })
     }
@@ -83,6 +102,170 @@ struct HealthExportReconcilerTests {
         #expect(await writer.log == ["write 250", "write 250"])
     }
 
+    @Test("A food is written again only when a nutrient it misses is allowed")
+    func blockedNutrients() async throws {
+        let record = try food(250, nutrients: [.iron: 5, .zinc: 3])
+        writer.access.allow(["Energy"])
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        writer.access.allow([])
+        #expect(await sync([record]), "Taking a nutrient away leaves what was written")
+        #expect(await writer.log == ["write 250"])
+        writer.access.allow(["Energy", "iron"])
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        writer.access.allow(["Energy", "iron", "zinc"])
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250", "write 250", "write 250"])
+    }
+
+    @Test("A nutrient left behind by an edit or a deletion goes once it is allowed again")
+    func nutrientLeftBehind() async throws {
+        let old = try food(250, nutrients: [.iron: 5])
+        let new = try food(500, id: old.id)
+        writer.access.allow(["Energy", "iron"])
+        #expect(await sync([old]))
+        writer.access.allow(["Energy"])
+        #expect(await sync([new]))
+        #expect(await sync([]))
+        #expect(await sync([]))
+        #expect(await writer.log == ["write 250", "write 500", "delete 500"])
+        writer.access.allow(["Energy", "iron"])
+        #expect(await sync([]))
+        #expect(await sync([]))
+        #expect(await writer.log == ["write 250", "write 500", "delete 500", "delete 500"])
+    }
+
+    @Test("A deleted food that comes back is written again, even with a nutrient still blocked")
+    func restoredFood() async throws {
+        let record = try food(250, nutrients: [.iron: 5])
+        writer.access.allow(["Energy"])
+        #expect(await sync([record]))
+        #expect(await sync([]))
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250", "delete 250", "write 250"])
+    }
+
+    @Test("A food restored after its deletion stopped halfway is written again")
+    func restoredAfterInterruption() async throws {
+        let record = try food(250, nutrients: [.iron: 5])
+        writer.access.allow(["Energy"])
+        #expect(await sync([record]))
+        await writer.fail(with: .queryFailed("offline"))
+        #expect(await sync([]) == false)
+        await writer.fail(with: nil)
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250", "delete 250", "write 250"])
+    }
+
+    @Test("An edit that stopped halfway does not forget a nutrient only the old food stated")
+    func interruptedEdit() async throws {
+        let old = try food(250, nutrients: [.iron: 5])
+        let new = try food(500, id: old.id)
+        writer.access.allow(["Energy", "iron"])
+        #expect(await sync([old]))
+        await writer.fail(with: .queryFailed("offline"))
+        #expect(await sync([new]) == false)
+        await writer.fail(with: nil)
+        writer.access.allow(["Energy"])
+        #expect(await sync([new]))
+        #expect(await sync([new]))
+        #expect(await writer.log == ["write 250", "write 500", "write 500"])
+        writer.access.allow(["Energy", "iron"])
+        #expect(await sync([new]))
+        #expect(await sync([new]))
+        #expect(await writer.log.count == 4)
+    }
+
+    @Test("Only nutrients that were still allowed during a write or deletion count as done")
+    func accessTakenDuringRun() async throws {
+        let record = try food(250, nutrients: [.iron: 5])
+        let access = writer.access
+        let both: Set = ["Energy", "iron"]
+        access.allow(both)
+        await writer.onNextCall { access.allow(["Energy"]) }
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log.count == 1)
+        access.allow(both)
+        #expect(await sync([record]))
+        #expect(await writer.log.count == 2)
+        await writer.onNextCall { access.allow(["Energy"]) }
+        #expect(await sync([]))
+        #expect(await sync([]))
+        #expect(await writer.log.count == 3)
+        access.allow(["iron"])
+        #expect(await sync([]))
+        access.allow(both)
+        #expect(await sync([]), "Each half of the deletion counts, whenever it was allowed")
+        #expect(await writer.log.count == 4)
+    }
+
+    @Test("An edit that drops the only allowed nutrient clears it and waits for the rest")
+    func editDropsOnlyAllowedNutrient() async throws {
+        let old = try food(250, nutrients: [.iron: 5])
+        let new = try food(500, id: old.id)
+        writer.access.allow(["Energy", "iron"])
+        #expect(await sync([old]))
+        writer.access.allow(["iron"])
+        #expect(await sync([new]))
+        #expect(await sync([new]))
+        #expect(await writer.log == ["write 250", "write 500"])
+        writer.access.allow(["Energy", "iron"])
+        #expect(await sync([new]))
+        #expect(await sync([new]))
+        #expect(await writer.log == ["write 250", "write 500", "write 500"])
+    }
+
+    @Test("A nutrient granted midway through a write is retried on the next run")
+    func accessGrantedDuringRun() async throws {
+        let record = try food(250, nutrients: [.iron: 5])
+        let access = writer.access
+        access.allow(["Energy"])
+        await writer.onNextCall { access.allow(["Energy", "iron"]) }
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250"])
+        #expect(await sync([record]))
+        #expect(await sync([record]))
+        #expect(await writer.log == ["write 250", "write 250"])
+    }
+
+    @Test("A nutrient granted during a run is not written before the ledger names it")
+    func accessGrantedBeforeWrite() async throws {
+        let records = try [food(250), food(500)]
+        let access = writer.access
+        await writer.onNextCall { access.allow(["Energy"]) }
+        #expect(await sync(records))
+        #expect(await writer.planned == [[], []])
+        #expect(await sync(records))
+        #expect(await writer.planned == [[], [], ["Energy"], ["Energy"]])
+    }
+}
+
+extension HealthExportReconcilerTests {
+    @Test("Nothing of a deleted food stays in the ledger when the rest was never written")
+    func forgetsDeletedFood() async throws {
+        let record = try food(250, nutrients: [.iron: 5])
+        let exports = {
+            try JSONDecoder().decode([String: LedgerRow].self, from: Data(contentsOf: file)).count
+        }
+        writer.access.allow(["Energy"])
+        #expect(await sync([record]))
+        #expect(try exports() == 1)
+        #expect(await sync([]))
+        #expect(try exports() == 0)
+        writer.access.allow([])
+        await writer.fail(with: .authorizationDenied)
+        #expect(await sync([record]))
+        #expect(try exports() == 1)
+        #expect(await sync([]))
+        #expect(try exports() == 0)
+        #expect(await writer.log == ["write 250", "delete 250", "write 250"], "Nothing to delete")
+    }
+
     @Test("Turning export off stops writes and deletions")
     func disabled() async {
         #expect(await sync([water(250)]))
@@ -102,11 +285,37 @@ struct HealthExportReconcilerTests {
         #expect(await writer.log == ["write 250"])
     }
 
+    @Test("Years of records are written once each, and a failure in the middle is the only one sent again")
+    func manyRecords() async {
+        let records = (1 ... 450).map { water(Double($0)) }
+        await writer.fail(with: .queryFailed("offline"), for: 300)
+        #expect(await sync(records) == false)
+        #expect(await writer.log.count == 450)
+        await writer.fail(with: nil)
+        #expect(await sync(records))
+        #expect(await writer.log.count == 451)
+        #expect(await writer.log.last == "write 300")
+        #expect(await sync([]))
+        #expect(await sync([]))
+        #expect(await writer.log.count == 901)
+    }
+
+    @Test("Turning export off in the middle of a batch keeps what was written") func disabledMidway() async {
+        let records = (1 ... 3).map { water(Double($0)) }
+        let setting = ExportSetting()
+        await writer.onNextCall { await MainActor.run { setting.isOn = false } }
+        _ = await HealthExportReconciler(file: file)
+            .reconcile(records: { records }, writer: writer, isEnabled: { setting.isOn })
+        #expect(await writer.log.count == 1)
+        #expect(await sync(records))
+        #expect(await writer.log.count == 3)
+    }
+
     @Test("A change that arrives during a run is exported by the same run")
     func changeDuringRun() async {
         let reconciler = HealthExportReconciler(file: file)
         let source = LocalRecords([water(250)])
-        await writer.onNextWrite {
+        await writer.onNextCall {
             await MainActor.run { source.records.append(water(500)) }
             _ = await reconciler.reconcile(
                 records: { source.records }, writer: writer, isEnabled: { true }
@@ -119,6 +328,9 @@ struct HealthExportReconcilerTests {
     }
 }
 
+/// Only counts what the ledger keeps.
+private struct LedgerRow: Decodable {}
+
 @MainActor
 private final class LocalRecords {
     var records: [HealthWriteRecord]
@@ -128,33 +340,7 @@ private final class LocalRecords {
     }
 }
 
-private actor HealthRecordWriterSpy: HealthRecordWriting {
-    private(set) var log: [String] = []
-    private var error: HealthSyncError?
-    private var hook: (@Sendable () async -> Void)?
-
-    func fail(with error: HealthSyncError?) {
-        self.error = error
-    }
-
-    func onNextWrite(_ hook: @escaping @Sendable () async -> Void) {
-        self.hook = hook
-    }
-
-    func writeSpindleRecord(_ record: HealthWriteRecord) async throws {
-        log.append("write \(Int(record.value ?? 0))")
-        let pending = hook
-        hook = nil
-        await pending?()
-        if let error {
-            throw error
-        }
-    }
-
-    func deleteSpindleRecord(_ record: HealthWriteRecord) async throws {
-        log.append("delete \(Int(record.value ?? 0))")
-        if let error {
-            throw error
-        }
-    }
+@MainActor
+private final class ExportSetting {
+    var isOn = true
 }

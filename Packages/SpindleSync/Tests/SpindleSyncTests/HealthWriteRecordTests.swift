@@ -28,6 +28,29 @@ struct HealthWriteRecordTests {
         #expect(HealthWriteRecord(measured)?.value == 0.2)
     }
 
+    @Test("Only food logged in Spindle is written, with its own nutrients", arguments: [
+        (DataSourceKind.manualEntry, true), (.fitatuImport, false),
+    ])
+    func food(source: DataSourceKind, isWritten: Bool) throws {
+        let facts = try FoodFacts(
+            energyKcal: 60, proteinGrams: 11, carbsGrams: 4, fatGrams: 0.2, nutrients: [.calcium: 120]
+        )
+        let skyr = try Food(name: "Skyr", facts: facts, origin: .label)
+        let entry = try FoodEntry(food: skyr, amount: 200, loggedAt: time, source: source)
+        let record = HealthWriteRecord(entry)
+        #expect((record != nil) == isWritten)
+        guard let record else { return }
+        #expect(record.syncID == "food:\(entry.id.uuidString)")
+        #expect(record.start == time)
+        #expect(record.end == time)
+        #expect(record.food?.name == "Skyr")
+        #expect(record.food?.facts.energyKcal == 120)
+        #expect(record.food?.facts.nutrients == [.calcium: 240])
+        let edited = try #require(HealthWriteRecord(entry.changing(amount: 100, loggedAt: time)))
+        #expect(edited != record, "An edit must be written again")
+        #expect(edited.syncID == record.syncID)
+    }
+
     @Test("Workout time edits keep the HealthKit sync identity")
     func workoutTimeEdit() throws {
         let set = try ExerciseSetLog(

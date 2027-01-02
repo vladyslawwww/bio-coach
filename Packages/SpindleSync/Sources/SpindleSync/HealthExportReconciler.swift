@@ -2,24 +2,25 @@ public import Foundation
 
 /// Writes and deletes the Apple Health copies of records created in Spindle.
 public protocol HealthRecordWriting: Sendable {
-    func writeSpindleRecord(_ record: HealthWriteRecord) async throws
-    func deleteSpindleRecord(_ record: HealthWriteRecord) async throws
+    /// The nutrients the user allows Spindle to write now, by name.
+    func allowedNutrients() async -> Set<String>
+    /// The nutrients a food states, by name.
+    func nutrients(in record: HealthWriteRecord) -> Set<String>
+    /// Writes at most the `planned` nutrients, as the ledger must name a nutrient before it can exist.
+    /// Both leave alone what the user does not allow, and return the nutrients that were allowed throughout.
+    func writeSpindleRecord(_ record: HealthWriteRecord, planned: Set<String>) async throws -> Set<String>
+    func deleteSpindleRecord(_ record: HealthWriteRecord) async throws -> Set<String>
 }
 
 /// Keeps Apple Health in step with local records, using a ledger that records intent before each write.
 @MainActor
 public final class HealthExportReconciler {
-    private struct Export: Codable {
-        let record: HealthWriteRecord
-        var confirmed: Bool
-    }
-
-    private let file: URL
+    private let ledgerFile: HealthExportLedger.File
     private var running = false
     private var needsRefresh = false
 
     public init(file: URL) {
-        self.file = file
+        ledgerFile = HealthExportLedger.File(url: file)
     }
 
     /// Returns false when some records need another try. A call during a run makes that run repeat.
@@ -52,49 +53,49 @@ public final class HealthExportReconciler {
         to writer: any HealthRecordWriting,
         isEnabled: @MainActor () -> Bool
     ) async throws -> Bool {
-        var ledger = try readLedger()
-        let desired = Dictionary(records.map { ($0.syncID, $0) }, uniquingKeysWith: { _, latest in latest })
-        var succeeded = true
-        for (id, exported) in ledger where desired[id] == nil {
-            guard isEnabled() else { return succeeded }
-            do {
-                try await writer.deleteSpindleRecord(exported.record)
-                ledger.removeValue(forKey: id)
-                try saveLedger(ledger)
-            } catch {
-                succeeded = false
-            }
+        var ledger = try ledgerFile.read()
+        var saved = ledger
+        // A declined type changes nothing, and the ledger can be large.
+        func save() throws {
+            guard ledger != saved else { return }
+            try ledgerFile.save(ledger)
+            saved = ledger
         }
-        for (id, record) in desired where ledger[id]?.record != record || ledger[id]?.confirmed != true {
-            guard isEnabled() else { return succeeded }
-            do {
-                ledger[id] = Export(record: record, confirmed: false)
-                try saveLedger(ledger)
-                try await writer.writeSpindleRecord(record)
-                ledger[id]?.confirmed = true
-                try saveLedger(ledger)
-            } catch HealthSyncError.authorizationDenied {
-                // The user declined this type. It stays unconfirmed until access is granted.
-                continue
-            } catch {
-                succeeded = false
+        let desired = Dictionary(records.map { ($0.syncID, $0) }, uniquingKeysWith: { _, latest in latest })
+        let allowed = await writer.allowedNutrients()
+        func run(
+            _ change: HealthExportLedger.Change,
+            _ batch: ArraySlice<HealthWriteRecord>
+        ) async throws -> Bool {
+            ledger.intend(to: change, batch, allowed: allowed, nutrients: writer.nutrients)
+            try save()
+            var succeeded = true
+            for record in batch where isEnabled() {
+                do {
+                    let settled = switch change {
+                    case .write: try await writer.writeSpindleRecord(record, planned: allowed)
+                    case .delete: try await writer.deleteSpindleRecord(record)
+                    }
+                    ledger.settle(record, allowed: settled, nutrients: writer.nutrients(in: record))
+                } catch HealthSyncError.authorizationDenied {
+                    // Neither done nor failed: it is tried again on the next run.
+                    continue
+                } catch {
+                    succeeded = false
+                }
             }
+            try save()
+            return succeeded
+        }
+        var succeeded = true
+        ledger.forgetUnwritten(keeping: desired, nutrients: writer.nutrients)
+        try save()
+        for batch in ledger.removals(keeping: desired, allowed: allowed) where isEnabled() {
+            succeeded = try await run(.delete, batch) && succeeded
+        }
+        for batch in ledger.writes(for: desired, allowed: allowed) where isEnabled() {
+            succeeded = try await run(.write, batch) && succeeded
         }
         return succeeded
-    }
-
-    private func readLedger() throws -> [String: Export] {
-        guard FileManager.default.fileExists(atPath: file.path) else { return [:] }
-        return try JSONDecoder().decode([String: Export].self, from: Data(contentsOf: file))
-    }
-
-    private func saveLedger(_ ledger: [String: Export]) throws {
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try JSONEncoder().encode(ledger).write(
-            to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-        )
     }
 }

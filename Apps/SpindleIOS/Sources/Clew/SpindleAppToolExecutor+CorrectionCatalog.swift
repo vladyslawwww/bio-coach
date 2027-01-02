@@ -20,9 +20,9 @@ extension SpindleToolCatalog {
         ),
         tool(
             "remove_manual_health_entry",
-            "Remove manual nutrition, daily check-in, or a single body reading. Each change can be undone.",
+            "Remove a daily check-in or a single body reading. Each change can be undone.",
             props: [
-                "dataset": prop("string", "manual_nutrition, daily_check_in, or body_reading"),
+                "dataset": prop("string", "daily_check_in or body_reading"),
                 "id": prop("string", "Local date YYYY-MM-DD or body reading UUID"),
             ],
             required: ["dataset", "id"]

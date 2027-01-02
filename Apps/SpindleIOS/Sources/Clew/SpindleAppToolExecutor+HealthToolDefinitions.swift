@@ -130,21 +130,6 @@ extension SpindleToolCatalog {
             ]) { current, _ in current }
         ),
         tool(
-            "log_nutrition",
-            "Log or update manual calories and macros for a local calendar day.",
-            props: [
-                "date": prop("string", "Local date YYYY-MM-DD. Defaults to today."),
-                "is_partial_day": prop(
-                    "boolean",
-                    "True if the totals are incomplete; excludes the day from averages."
-                ),
-                "calories": prop("integer", "Daily calories in kcal"),
-                "protein_g": prop("number", "Protein in grams"),
-                "carbs_g": prop("number", "Carbohydrates in grams"),
-                "fat_g": prop("number", "Fat in grams"),
-            ]
-        ),
-        tool(
             "save_memory",
             "Save a durable fact (goal, injury, equipment, schedule, preference) across all future chats.",
             props: [

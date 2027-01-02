@@ -35,4 +35,5 @@ Skip ADRs for routine vertical slices, UI polish, bug fixes, test additions, or 
 | [ADR-0020](ADR-0020-the-day-in-the-colours-of-the-sky.md) | One next step, with a scene and the colours of the time of day on every device | Accepted |
 | [ADR-0021](ADR-0021-suggestions-from-goals-and-habits.md) | Offers from goals and four weeks of use, which change nothing without a yes | Accepted |
 | [ADR-0022](ADR-0022-milestones-that-move-with-your-pace.md) | Pace-adjusted milestones replacing streaks across analytics, iPhone, and Clew | Accepted |
+| [ADR-0023](ADR-0023-personal-recaps-from-real-evidence.md) | Evidence-backed week, month, quarter, year, and milestone recaps with no fixed length | Accepted |
 | [ADR-0017](ADR-0017-spindle-brand-and-one-path-navigation.md) | Spindle brand, shared tokens and navigation without a tab bar | Accepted |

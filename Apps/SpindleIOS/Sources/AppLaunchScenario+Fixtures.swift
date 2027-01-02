@@ -4,7 +4,9 @@ import SpindleDomain
 extension AppLaunchScenario {
     /// A slow loss over eight weeks, with the last weigh-in yesterday.
     var initialMeasurements: MeasurementCheckInSnapshot {
-        guard self == .todayPopulated || self == .todaySuggestions || self == .todayMilestones
+        guard
+            self == .todayPopulated || self == .todaySuggestions || self == .todayMilestones || self ==
+            .todayRecaps
         else { return MeasurementCheckInSnapshot() }
         let weights = [84.1, 84.0, 83.9, 83.6, 83.3, 83.1, 82.8, 82.4].enumerated()
         var readings = weights
@@ -121,7 +123,7 @@ extension AppLaunchScenario {
     }
 
     var initialBodyGoal: BodyGoal? {
-        guard self == .todayMilestones else { return nil }
+        guard self == .todayMilestones || self == .todayRecaps else { return nil }
         do {
             return try BodyGoal(
                 measure: .weight,
@@ -136,7 +138,7 @@ extension AppLaunchScenario {
     }
 
     var initialCardio: [ConditioningSession] {
-        guard self == .todayMilestones else { return [] }
+        guard self == .todayMilestones || self == .todayRecaps else { return [] }
         let offsets = [42, 35, 28, 21, 14, 7, 2]
         return offsets.compactMap { daysAgo in
             let date = Self.fixtureDate.addingTimeInterval(-Double(daysAgo) * 86400)
@@ -161,6 +163,37 @@ extension AppLaunchScenario {
                 day: day,
                 steps: 6800 + (daysAgo % 4) * 550,
                 activeEnergyKcal: 420
+            )
+        }
+    }
+
+    static var recapSnapshots: [DailyHealthSnapshot] {
+        (0 ..< 45).map { daysAgo in
+            let day = fixtureDayStart.addingTimeInterval(-Double(daysAgo) * 86400)
+            let isStrongDay = daysAgo % 3 != 0
+            return DailyHealthSnapshot(
+                id: DailyHealthSnapshot.dayIdentifier(for: day, calendar: fixtureCalendar),
+                day: day,
+                steps: isStrongDay ? 8600 : 5400,
+                activeEnergyKcal: isStrongDay ? 480 : 320,
+                sleep: SleepRecord(
+                    durationHours: isStrongDay ? 7.7 : 6.5,
+                    bedtimeHour24: isStrongDay ? 22.7 : 23.6
+                ),
+                nutrition: DailyNutrition(
+                    caloriesKcal: 2300,
+                    proteinGrams: isStrongDay ? 172 : 140,
+                    carbsGrams: 235,
+                    fatGrams: 70,
+                    targetCaloriesKcal: 2400,
+                    targetProteinGrams: 165,
+                    source: .fitatuViaHealthKit
+                ),
+                mood: MoodCheckIn(
+                    moodScore: isStrongDay ? 4 : 3,
+                    energyScore: isStrongDay ? 4 : 3,
+                    stressScore: 2
+                )
             )
         }
     }

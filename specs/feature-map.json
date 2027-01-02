@@ -813,7 +813,15 @@
         "spindle.train.statusBanner",
         "spindle.exercise.saveSet",
         "spindle.train.routinesButton",
-        "spindle.train.analyticsButton"
+        "spindle.train.analyticsButton",
+        "spindle.train.gymsButton",
+        "spindle.gyms.done",
+        "spindle.gyms.addMachine",
+        "spindle.machine.name",
+        "spindle.machine.save",
+        "spindle.machine.cancel",
+        "spindle.label.scan",
+        "spindle.label.result"
       ],
       "interactiveIDs": [
         "spindle.train.prevDay",
@@ -825,7 +833,13 @@
         "spindle.train.emptyAddButton",
         "spindle.exercise.saveSet",
         "spindle.train.routinesButton",
-        "spindle.train.analyticsButton"
+        "spindle.train.analyticsButton",
+        "spindle.train.gymsButton",
+        "spindle.gyms.done",
+        "spindle.gyms.addMachine",
+        "spindle.machine.save",
+        "spindle.machine.cancel",
+        "spindle.label.scan"
       ],
       "states": [
         {
@@ -899,7 +913,48 @@
           "expectation": "Menu with routines, save as routine, gyms and history.",
           "expectedVisible": [
             "spindle.train.routinesButton",
-            "spindle.train.analyticsButton"
+            "spindle.train.analyticsButton",
+            "spindle.train.gymsButton"
+          ]
+        },
+        {
+          "id": "gyms",
+          "expectation": "The gym with its machines, one line of exercises each.",
+          "expectedVisible": [
+            "spindle.gyms.done",
+            "spindle.gyms.addMachine"
+          ]
+        },
+        {
+          "id": "machine",
+          "expectation": "An empty machine form that can be typed or scanned. Save waits for a name and an exercise.",
+          "expectedVisible": [
+            "spindle.label.scan",
+            "spindle.machine.name",
+            "spindle.machine.save",
+            "spindle.machine.cancel"
+          ]
+        },
+        {
+          "id": "machineUnclear",
+          "expectation": "The scan found no machine name. The form is unchanged and says what to do.",
+          "expectedVisible": [
+            "spindle.label.scan",
+            "spindle.machine.name",
+            "spindle.machine.save",
+            "spindle.machine.cancel",
+            "spindle.label.result"
+          ]
+        },
+        {
+          "id": "machineFilled",
+          "expectation": "Name and exercises are filled for review. Nothing is saved yet.",
+          "expectedVisible": [
+            "spindle.label.scan",
+            "spindle.machine.name",
+            "spindle.machine.save",
+            "spindle.machine.cancel",
+            "spindle.label.result"
           ]
         }
       ],
@@ -1081,6 +1136,82 @@
           "from": "more",
           "to": "populated",
           "action": "tap:spindle.train.analyticsButton"
+        },
+        {
+          "id": "train-more-gymsButton",
+          "from": "more",
+          "to": "gyms",
+          "action": "tap:spindle.train.gymsButton"
+        },
+        {
+          "id": "train-gyms-done",
+          "from": "gyms",
+          "to": "empty",
+          "action": "tap:spindle.gyms.done",
+          "isReverseState": true
+        },
+        {
+          "id": "train-gyms-addMachine",
+          "from": "gyms",
+          "to": "machine",
+          "action": "tap:spindle.gyms.addMachine"
+        },
+        {
+          "id": "train-machine-scan",
+          "from": "machine",
+          "to": "machineUnclear",
+          "action": "tap:spindle.label.scan"
+        },
+        {
+          "id": "train-machine-save",
+          "from": "machine",
+          "to": "machine",
+          "action": "tap:spindle.machine.save"
+        },
+        {
+          "id": "train-machine-cancel",
+          "from": "machine",
+          "to": "gyms",
+          "action": "tap:spindle.machine.cancel",
+          "isReverseState": true
+        },
+        {
+          "id": "train-machineUnclear-scan",
+          "from": "machineUnclear",
+          "to": "machineFilled",
+          "action": "tap:spindle.label.scan"
+        },
+        {
+          "id": "train-machineUnclear-save",
+          "from": "machineUnclear",
+          "to": "machineUnclear",
+          "action": "tap:spindle.machine.save"
+        },
+        {
+          "id": "train-machineUnclear-cancel",
+          "from": "machineUnclear",
+          "to": "gyms",
+          "action": "tap:spindle.machine.cancel",
+          "isReverseState": true
+        },
+        {
+          "id": "train-machineFilled-scan",
+          "from": "machineFilled",
+          "to": "machineFilled",
+          "action": "tap:spindle.label.scan"
+        },
+        {
+          "id": "train-machineFilled-save",
+          "from": "machineFilled",
+          "to": "gyms",
+          "action": "tap:spindle.machine.save"
+        },
+        {
+          "id": "train-machineFilled-cancel",
+          "from": "machineFilled",
+          "to": "gyms",
+          "action": "tap:spindle.machine.cancel",
+          "isReverseState": true
         }
       ]
     },

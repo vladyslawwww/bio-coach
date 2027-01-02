@@ -71,7 +71,7 @@ struct FitNotesAddExerciseSheet: View {
                             Text(kind.title).tag(Optional(kind))
                         }
                     }
-                    savedEquipmentSections
+                    savedEquipmentSections(listing: items)
                     // A known name, such as RDL, is offered before making a new exercise of it.
                     let isKnown = ExerciseCatalog.knowsName(trimmedQuery)
                     if !isKnown {
@@ -149,35 +149,16 @@ struct FitNotesAddExerciseSheet: View {
     }
 
     @ViewBuilder
-    private var savedEquipmentSections: some View {
+    private func savedEquipmentSections(listing items: [ExerciseDefinition]) -> some View {
         if
             let gym = gymPreferences.venues.first(where: { $0.id == gymPreferences.defaultVenueID }),
             category == nil || category == .machine
         {
-            let machines = gym.machines.filter { matches($0.name) || matches($0.exerciseName) }
-            if !machines.isEmpty {
-                Section(gym.name) {
-                    ForEach(machines) { machine in
-                        Button {
-                            onSelect(FitNotesExerciseSelection(
-                                name: machine.exerciseName,
-                                exerciseID: machine.exerciseID,
-                                loadKg: nil,
-                                reps: nil,
-                                restSeconds: nil,
-                                gymID: gym.id,
-                                machineID: machine.id,
-                                category: .machine
-                            ))
-                            dismiss()
-                        } label: {
-                            VStack(alignment: .leading) {
-                                Text(machine.exerciseName)
-                                Text(machine.name).font(.footnote).foregroundStyle(SpindlePalette.inkMuted)
-                            }
-                        }
-                    }
-                }
+            FitNotesGymMachineRows(
+                gym: gym, query: trimmedQuery, foundExercises: Set(items.map(\.name))
+            ) { selection in
+                onSelect(selection)
+                dismiss()
             }
         }
         let custom = gymPreferences.exerciseLibrary.filter {

@@ -4,10 +4,12 @@ public import SpindleDomain
 /// Stores the gyms, their machines and the monthly fee in one file. Without a file it keeps them in memory.
 public actor GymSettingsRepository {
     private let file: URL?
-    private var memory = GymSettings()
+    private var memory: GymSettings
 
-    public init(file: URL?) {
+    /// - Parameter initial: What memory starts with when there is no file.
+    public init(file: URL?, initial: GymSettings = GymSettings()) {
         self.file = file
+        memory = initial
     }
 
     public static var local: GymSettingsRepository {

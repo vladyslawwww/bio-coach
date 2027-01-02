@@ -17,8 +17,7 @@ extension FitNotesExerciseSheet {
     var matchingMachines: [GymMachineProfile] {
         let identity = exerciseID ?? TrainingExerciseIdentity.id(for: exerciseName)
         return (selectedGym?.machines ?? []).filter {
-            $0.exerciseID == identity || $0.exerciseName.caseInsensitiveCompare(exerciseName) == .orderedSame
-                || $0.id == machineID
+            $0.exercise(id: identity, named: exerciseName) != nil || $0.id == machineID
         }
     }
 

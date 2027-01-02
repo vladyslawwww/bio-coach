@@ -31,6 +31,20 @@ struct ClewChartReadingTests {
             .count == 1)
     }
 
+    @Test("A chart holds up to 1000 readings")
+    func readingLimit() throws {
+        let calendar = try calendar("Europe/Warsaw")
+        func count(_ readings: Int) -> Int? {
+            ClewChartReading.series(
+                dates: Array(repeating: "2026-03-08", count: readings),
+                values: Array(repeating: 1, count: readings),
+                calendar: calendar
+            )?.count
+        }
+        #expect(count(1000) == 1000)
+        #expect(count(1001) == nil)
+    }
+
     @Test("Readings that do not line up or parse give no chart")
     func rejectsUnusableReadings() throws {
         let calendar = try calendar("Europe/Warsaw")

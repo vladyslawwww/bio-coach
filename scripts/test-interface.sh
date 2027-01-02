@@ -24,8 +24,10 @@ print(max(phones, key=lambda phone: phone[0])[1])
 
 ./scripts/gen-xcode.sh
 xcrun simctl bootstatus "$udid" -b >/dev/null
-result_bundle="$(mktemp -d)/interface-tests.xcresult"
-trap 'rm -rf "$(dirname "$result_bundle")"' EXIT
+# CI keeps it when a test fails, because it holds a picture of the screen.
+result_bundle="$REPO_ROOT/.build/reports/interface-tests.xcresult"
+rm -rf "$result_bundle"
+mkdir -p "$(dirname "$result_bundle")"
 # A slow runner can miss a banner once. A crash fails every attempt.
 if ! xcodebuild \
     -quiet \

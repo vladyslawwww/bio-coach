@@ -71,6 +71,7 @@
             center.removePendingNotificationRequests(withIdentifiers: old)
             center.removeDeliveredNotifications(withIdentifiers: old)
             guard try await center.requestAuthorization(options: [.alert]) else { return }
+            showThatReminderIsReady()
             await BackgroundWaiter().wait()
             let backgroundTask = UIApplication.shared.beginBackgroundTask(withName: id)
             defer {
@@ -83,6 +84,17 @@
                 content: content,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)
             ))
+        }
+
+        /// Tells the test that it can leave the app. A new element, because a test does not see
+        /// a name that an element gets later.
+        private static func showThatReminderIsReady() {
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                let label = UILabel(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+                label.accessibilityLabel = "Reminder ready"
+                label.isAccessibilityElement = true
+                scene.windows.first?.addSubview(label)
+            }
         }
     }
 

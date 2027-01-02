@@ -192,6 +192,14 @@ jobs:
       - name: Answer real notifications on a simulator
         run: ./scripts/test-interface.sh
 
+      - name: Upload what the interface tests saw
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interface-tests
+          path: .build/reports/interface-tests.xcresult
+          if-no-files-found: ignore
+
   gate:
     name: Required CI Gate
     needs: [static-and-formal, swift-verify-and-perf, mutation, ios-build]

@@ -63,10 +63,15 @@ final class NotificationAnswerTests: XCTestCase {
     private func send(_ argument: String, title: String) -> XCUIElement {
         app.launchArguments = ["--spindle-scenario", "todayPopulated", argument]
         app.launch()
+        // A slow simulator asks for permission late, and leaving before that would lose the reminder.
+        let ready = app.staticTexts["Reminder ready"]
         let allow = springboard.buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) {
-            allow.tap()
+        for _ in 0 ..< 20 where !ready.waitForExistence(timeout: 3) {
+            if allow.exists {
+                allow.tap()
+            }
         }
+        XCTAssertTrue(ready.exists, "The app never got to send a reminder")
         XCUIDevice.shared.press(.home)
         let sent = element(title, timeout: 30)
         XCTAssertTrue(sent.exists, "The reminder never came")

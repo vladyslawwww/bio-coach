@@ -53,7 +53,7 @@ targets:
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Spindle reads barcodes and labels on this device, and takes photos you attach to a Clew message."
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Spindle reads selected calendars to find free activity windows."
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Spindle turns your speech into Clew messages on this device. Audio is not saved or sent."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Spindle turns your speech into workout sets and Clew messages on this device. Audio is not saved or sent."
         INFOPLIST_KEY_NSHealthShareUsageDescription: "Spindle reads Apple Health data to update your health and training history. You can also allow Clew to read more types which may be shared with your configured AI provider during coaching."
         INFOPLIST_KEY_NSHealthClinicalHealthRecordsShareUsageDescription: "Spindle reads selected clinical records so Clew can discuss records using your configured AI provider."
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Spindle saves workouts, body measurements, food, water, and caffeine you log to Apple Health."

@@ -11,6 +11,8 @@ struct FitNotesExerciseSelection: Identifiable, Equatable {
     var gymID: String?
     var machineID: String?
     var category: TrainingExerciseCategory?
+    /// What was said about the set when it was opened by voice.
+    var said: SpokenSet?
 }
 
 /// Fast FitNotes-style exercise picker: muscle pills, search, recent/custom exercises, and 1-tap create.
@@ -20,7 +22,7 @@ struct FitNotesAddExerciseSheet: View {
     let onSelect: (FitNotesExerciseSelection) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
+    @State var query = ""
     @State private var category: TrainingExerciseCategory?
     @State var selectedMuscle: MuscleGroup?
 

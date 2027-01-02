@@ -40,7 +40,7 @@ struct ClewChatView: View {
                 .padding(.horizontal, SpindleSpacing.md)
                 .padding(.top, SpindleSpacing.xs)
             }
-            ClewVoiceErrorBanner(voice: voice)
+            VoiceErrorBanner(voice: voice)
             conversationBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -97,7 +97,7 @@ struct ClewChatView: View {
             ClewIntakeView(store: .local) { showSurvey = false }
         }
         .sheet(isPresented: $showThreads) { ClewThreadsSheet(store: store) }
-        .modifier(ClewVoiceLifecycle(
+        .modifier(VoiceLifecycle(
             voice: voice, isCovered: isCovered, threadID: store.activeThread?.id
         ))
         .onAppear { store.chatVisible = true }

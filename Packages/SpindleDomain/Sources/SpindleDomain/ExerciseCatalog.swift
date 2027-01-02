@@ -74,7 +74,7 @@ public enum ExerciseCatalog {
     /// Typos are considered only when no name contains what was typed, and words from several names of one
     /// exercise only when no single name fits.
     private static func named(_ words: [String], in items: [ExerciseDefinition]) -> [ExerciseDefinition] {
-        let typed = words.map(ExerciseNames.Typed.init)
+        let typed = words.map { ExerciseNames.Typed($0) }
         for loosely in [false, true] {
             let found = ranked(items) { ExerciseNames.fit(typed, to: $0, loosely: loosely) }
             if !found.isEmpty {

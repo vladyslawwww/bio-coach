@@ -18,6 +18,9 @@ extension FitNotesExerciseSheet {
                 loadKg = 0
             }
         }
+        if let said = equipment?.said {
+            fill(with: said)
+        }
     }
 
     private func matchesSelectedEquipment(_ set: ExerciseSetLog) -> Bool {

@@ -11,15 +11,19 @@ struct FitNotesSheetsModifier: ViewModifier {
     @Binding var showSaveRoutineAlert: Bool
     @Binding var routineNameDraft: String
     @Binding var activeExercise: FitNotesExerciseSelection?
+    /// A set said for an exercise the user still has to pick.
+    @Binding var saidSet: SpokenSet?
+    let voice: VoiceInputStore
     let onWorkoutSaved: () -> Void
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $showAddExercise) {
+            .sheet(isPresented: $showAddExercise, onDismiss: forgetSaidSet) {
                 FitNotesAddExerciseSheet(
                     history: trainingStore.state.history,
                     gymPreferences: trainingStore.state.gyms,
-                    onSelect: handleSelection
+                    onSelect: handleSelection,
+                    query: saidSet?.exercise ?? ""
                 )
             }
             .sheet(isPresented: $showRoutines) {
@@ -45,6 +49,7 @@ struct FitNotesSheetsModifier: ViewModifier {
                     equipment: item,
                     fitNotes: fitNotes,
                     trainingStore: trainingStore,
+                    voice: voice,
                     onWorkoutSaved: onWorkoutSaved
                 )
             }
@@ -57,31 +62,14 @@ struct FitNotesSheetsModifier: ViewModifier {
             }
     }
 
+    private func forgetSaidSet() {
+        saidSet = nil
+    }
+
     private func handleSelection(_ selection: FitNotesExerciseSelection) {
-        let style = fitNotes.trainingStyle
-        let resolvedReps = selection.reps ?? style.repRangeMax
-        let resolvedRest = selection.restSeconds ?? style.defaultRestSeconds
-        fitNotes.queueExercise(
-            WorkoutRoutineExercise(
-                exerciseName: selection.name,
-                exerciseID: selection.exerciseID,
-                defaultSets: 3,
-                defaultReps: resolvedReps,
-                defaultLoadKg: selection.loadKg,
-                restSeconds: resolvedRest
-            ),
-            on: fitNotes.selectedDate
-        )
-        activeExercise = FitNotesExerciseSelection(
-            name: selection.name,
-            exerciseID: selection.exerciseID,
-            loadKg: selection.loadKg,
-            reps: resolvedReps,
-            restSeconds: resolvedRest,
-            gymID: selection.gymID,
-            machineID: selection.machineID,
-            category: selection.category
-        )
+        var opened = fitNotes.adding(selection)
+        opened.said = saidSet
+        activeExercise = opened
     }
 
     private func saveDraftRoutine() {

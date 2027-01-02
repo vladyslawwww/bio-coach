@@ -17,6 +17,7 @@ extension ClewChatView {
 
     var composerBar: some View {
         VStack(spacing: 6) {
+            LiveVoiceText(voice: voice)
             TextField(
                 "Ask or change anything",
                 text: Binding(get: { draft }, set: { draft = $0 }),
@@ -86,20 +87,6 @@ extension ClewChatView {
         }
         .disabled(store.isThinking || available <= 0 || voice.phase != .idle)
         .accessibilityLabel("Attach photos")
-    }
-
-    private var voiceButton: some View {
-        ClewVoiceButton(voice: voice) {
-            let threadID = store.activeThread?.id
-            composing = false
-            voice.toggle(vocabulary: executor.voiceVocabulary()) { text in
-                // The first chat gets its ID only once it is created, possibly while recording.
-                let threadID = threadID ?? store.activeThread?.id
-                let current = drafts.text[threadID, default: ""]
-                let separator = current.isEmpty || current.last?.isWhitespace == true ? "" : " "
-                drafts.text[threadID] = current + separator + text
-            }
-        }
     }
 
     private var modelMenu: some View {

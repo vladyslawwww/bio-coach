@@ -82,6 +82,7 @@ extension FitNotesExerciseSheet {
     }
 
     func saveOrUpdateSet() async {
+        voiceNotice = nil
         let input = DirectSetInput(
             exerciseName: exerciseName,
             exerciseID: exerciseID,

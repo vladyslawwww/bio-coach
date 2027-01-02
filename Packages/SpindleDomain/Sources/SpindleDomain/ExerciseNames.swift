@@ -56,9 +56,10 @@ enum ExerciseNames {
         names(of: exercise).contains(query)
     }
 
-    /// Whether the query covers every word of one of the exercise's names.
+    /// Whether the query covers every word of one of the exercise's own names, not one of a similar exercise.
     static func fullyNames(_ exercise: ExerciseDefinition, _ query: [Typed], loosely: Bool) -> Bool {
-        names(of: exercise).contains { fit(query, to: $0, loosely: loosely)?.unmatchedNameWords == 0 }
+        let own = ([exercise.name] + (spoken[exercise.id] ?? [])).map(words)
+        return own.contains { fit(query, to: $0, loosely: loosely)?.unmatchedNameWords == 0 }
     }
 
     private static func names(of exercise: ExerciseDefinition) -> [[String]] {
@@ -192,7 +193,11 @@ enum ExerciseNames {
     }
 
     private static let wordsByID: [String: [[String]]] = Dictionary(
-        ExerciseCatalog.all.map { ($0.id, ([$0.name] + (spoken[$0.id] ?? [])).map(words)) },
+        ExerciseCatalog.all.map { ($0.id, allNames(of: $0).map(words)) },
         uniquingKeysWith: { first, _ in first }
     )
+
+    private static func allNames(of exercise: ExerciseDefinition) -> [String] {
+        [exercise.name] + (spoken[exercise.id] ?? []) + (nearest[exercise.id] ?? [])
+    }
 }

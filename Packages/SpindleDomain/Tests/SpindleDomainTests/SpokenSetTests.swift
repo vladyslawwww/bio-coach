@@ -286,6 +286,13 @@ extension SpokenSetTests {
         ("жим лежачи", "flat_bb_bench"),
         ("wyciskania sztanga leżąc", "flat_bb_bench"),
         ("deadlift", nil),
+        // The catalog has only one kind of each, which was not said. The list then offers it.
+        ("dumbbell curl", nil),
+        ("uginanie ramion z hantlami", nil),
+        ("підйом гантелей на біцепс", nil),
+        ("front raise", nil),
+        ("lunges", nil),
+        ("uginanie ramion z hantlami na ławce skośnej", "incline_db_curl"),
         ("press", nil),
         ("helicopter", nil),
         ("", nil),

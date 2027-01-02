@@ -1,27 +1,31 @@
 # Demo media
 
-Every app screen here is a recording of Spindle in the iPhone Simulator, or a still from the Apple Watch Simulator, with demo data. Tap dots were added at the points that were tapped, and waiting time was cut.
+Every app screen here comes from Spindle in the iPhone or Apple Watch Simulator with demo data. In the film and the loops, tap dots were added where the screen was tapped, and waiting time was cut.
 
 The film's "Today is covered" scene is redrawn at full width, with the app's own labels and colours, so the text is readable on a phone.
 
 | File | Used for |
 | --- | --- |
-| `spindle-demo.mp4` | The 35-second film with sound, on the [project site](https://vladyslawwww.github.io/spindle/) |
+| `spindle-demo.mp4` | The 41-second film with sound, on the [project site](https://vladyslawwww.github.io/spindle/) |
 | `spindle-demo.webp` | The same film, silent and looping, in the README |
-| `weigh-in.webp`, `log-a-set.webp` | Short loops of one action |
-| `social-preview.png` | The card shown when someone shares the repository |
+| `spindle-demo-poster.jpg` | The film as a still, for people who ask for less motion |
+| `weigh-in.webp`, `log-a-set.webp` | Short loops of one action, each with a still |
+| `social-preview.png` | The card shown when someone shares the project site or the repository |
+| The other `.jpg` files | One screen each |
 
-## Change the film
+## Make them again
 
-The film is a web page that [HyperFrames](https://github.com/heygen-com/hyperframes) 0.10.85 turns into video. Its source is in [scripts/demo-film](../../scripts/demo-film/index.html).
+The scripts are in [scripts/demo-film](../../scripts/demo-film). Build the app, and boot an iPhone 17 Pro and an Apple Watch Series 11 (46 mm) with it installed. `AGENT_DEVICE` is the path of [agent-device](https://www.npmjs.com/package/agent-device), which taps the screen.
 
-1. Build the app and boot an iPhone 17 Pro simulator. Record the takes with `scripts/demo-film/take.sh a`, `clew`, `every light` and `pillar`.
-2. Start a project with `npx hyperframes@0.10.85 init film`, and copy in `index.html` and `cut.py`.
-3. Run `python3 cut.py <folder with takes>/`. Add `assets/fonts/FamiljenGrotesk-Bold.ttf`, `assets/watch.png`, `assets/music.mp3` and `assets/sfx/click-soft.mp3`.
-4. Run `npx hyperframes@0.10.85 check`, then `render --quality delivery -o out.mp4`.
-5. Make the README loops with `loops.sh`.
+1. **Stills:** `AGENT_DEVICE=... UDID=... WATCH_UDID=... scripts/demo-film/stills.sh`.
+2. **Takes:** run `AGENT_DEVICE=... UDID=... scripts/demo-film/take.sh` with `day`, `clew`, `pillar`, `milestones` and `recap`. They land in `.build/film/raw`.
+3. **Project:** start one with `npx hyperframes@0.10.85 init film`. Copy in `index.html`, `cut.py` and `music.sh`. Add `assets/fonts/FamiljenGrotesk-Bold.ttf`, `assets/watch.png` and `assets/sfx/click-soft.mp3`.
+4. **Cut:** run `python3 cut.py <folder with takes>` and `music.sh <wav> assets/music.mp3` in the project. A new take needs new times in `cut.py`.
+5. **Film:** run `npx hyperframes@0.10.85 check`, then `render --quality delivery -o film.mp4`.
+6. **Loops, poster and web film:** `scripts/demo-film/loops.sh <project> <film.mp4>`.
+7. **Social card:** `scripts/demo-film/social.sh`. GitHub shows its own card until someone uploads this one in the repository settings.
 
-HyperFrames sends usage data unless you set `DO_NOT_TRACK=1`.
+[HyperFrames](https://github.com/heygen-com/hyperframes) turns the web page into video. It sends usage data unless you set `DO_NOT_TRACK=1`.
 
 ## Credits
 

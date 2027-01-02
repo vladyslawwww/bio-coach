@@ -231,18 +231,20 @@ extension AppLaunchScenario {
         ]
         return entries.compactMap { entry in
             do {
-                let set = try ExerciseSetLog(
-                    exerciseName: "Bench Press",
-                    exerciseID: "bench_press",
-                    loadKg: entry.benchKg,
-                    reps: 5,
-                    rir: 2,
-                    mindMuscleConnection: 4,
-                    perceivedTension: 4,
-                    muscleGroup: .chest
-                )
+                let sets = try (0 ..< 3).map { _ in
+                    try ExerciseSetLog(
+                        exerciseName: "Bench Press",
+                        exerciseID: "bench_press",
+                        loadKg: entry.benchKg,
+                        reps: 5,
+                        rir: 2,
+                        mindMuscleConnection: 4,
+                        perceivedTension: 4,
+                        muscleGroup: .chest
+                    )
+                }
                 let date = fixtureDate.addingTimeInterval(-Double(entry.daysAgo) * 86400)
-                return WorkoutSession(startedAt: date, durationMinutes: 45, sets: [set])
+                return WorkoutSession(startedAt: date, durationMinutes: 45, sets: sets)
             } catch {
                 return nil
             }

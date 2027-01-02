@@ -286,7 +286,8 @@ extension ProgressMilestones {
         if let sharedID = explicitIDs[normalized] {
             return sharedID
         }
-        return normalized
+        // Marked as a name, because someone's own lift can be spelled like the ID of another one.
+        return normalized.isEmpty ? "" : "name:\(normalized)"
     }
 
     private static func buildLiftTrack(

@@ -62,7 +62,10 @@ struct FoodDishDraft {
     /// Nil until there is a weight that can be true.
     var dish: Food? {
         guard let weight else { return nil }
-        if let raw = Self.rawWeight(of: ingredients), weight > Self.mostGain * raw {
+        if
+            let raw = Self.rawWeight(of: ingredients),
+            weight > Self.mostGain * raw || weight < Self.leastLeft * raw
+        {
             return nil
         }
         do {

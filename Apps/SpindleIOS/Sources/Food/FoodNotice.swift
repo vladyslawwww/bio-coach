@@ -6,6 +6,7 @@ import SwiftUI
 struct FoodNotice: Equatable {
     static let failed = Self(message: "That could not be saved. Nothing changed.")
     static let changedSince = Self(message: "It changed again since, so it was left as it is.")
+    static let undone = Self(message: "Undone.")
 
     let message: String
     var undo: FoodLogChange?
@@ -63,12 +64,12 @@ struct FoodNoticeBar: View {
         }
         .task(id: notice) {
             do {
-                try await Task.sleep(for: .seconds(10))
+                try await Task.sleep(for: .seconds(notice == .undone ? 2 : 10))
             } catch {
                 return
             }
             // Reaching the button takes longer with VoiceOver.
-            if !usesVoiceOver {
+            if !usesVoiceOver || notice.undo == nil {
                 expire()
             }
         }

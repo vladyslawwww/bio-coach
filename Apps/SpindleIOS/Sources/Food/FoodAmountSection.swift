@@ -9,6 +9,7 @@ struct FoodAmountSection: View {
     let submit: () -> Void
     @State private var selection: TextSelection?
     @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Enough for 9999,99, and short enough for the largest text size.
     private static let longestAmount = 7
@@ -16,6 +17,12 @@ struct FoodAmountSection: View {
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: SpindleSpacing.sm) {
+                if typeSize.isAccessibilitySize {
+                    Text(food.name)
+                        .font(SpindleType.display(.title3))
+                        .foregroundStyle(SpindlePalette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(alignment: .firstTextBaseline, spacing: SpindleSpacing.xs) {
                     TextField("0", text: $text, selection: $selection)
                         .font(SpindleType.hero)

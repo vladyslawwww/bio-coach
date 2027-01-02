@@ -33,9 +33,9 @@ struct ExerciseCatalogTests {
         #expect(ExerciseCatalog.match(name: "Bench Press")?.id == "flat_bb_bench")
         #expect(ExerciseCatalog.match(name: "Squat")?.id == "back_squat")
         #expect(ExerciseCatalog.match(name: "Pull-up")?.id == "pull_up")
-        #expect(ExerciseCatalog.search(query: "hack", muscle: .quads, equipment: .machine).count == 1)
-        #expect(ExerciseCatalog.search(query: "hack", muscle: .quads, equipment: .dumbbell).isEmpty)
-        #expect(ExerciseCatalog.search(query: "hack", muscle: .chest, equipment: .machine).isEmpty)
+        #expect(ExerciseCatalog.search(query: "hack", muscle: .quads) { $0.equipment == .machine }.count == 1)
+        #expect(ExerciseCatalog.search(query: "hack", muscle: .quads) { $0.equipment == .dumbbell }.isEmpty)
+        #expect(ExerciseCatalog.search(query: "hack", muscle: .chest) { $0.equipment == .machine }.isEmpty)
     }
 
     @Test("Property: VolumeLandmarks always enforce monotonic MV <= MEV <= MAV <= MRV")

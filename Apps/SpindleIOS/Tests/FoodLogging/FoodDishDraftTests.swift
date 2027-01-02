@@ -40,6 +40,15 @@ struct FoodDishDraftTests {
         let light = draft(pasta, weight: "400")
         #expect(light.dish == nil)
         #expect(light.doubt?.contains("weigh more") == true)
+
+        let skyrFacts = try FoodFacts(energyKcal: 63, proteinGrams: 12, carbsGrams: 4, fatGrams: 0)
+        let skyr = try Food(name: "Skyr", facts: skyrFacts, origin: .manual)
+        let skyrEntry = try FoodEntry(
+            food: skyr, amount: 300, loggedAt: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+        let tooDry = draft([skyrEntry], weight: "50")
+        #expect(tooDry.doubt == "About 300 g went in. Check the cooked weight.")
+        #expect(tooDry.dish == nil)
     }
 
     @Test("Asks for a name when the ingredients suggest none") func nameless() throws {

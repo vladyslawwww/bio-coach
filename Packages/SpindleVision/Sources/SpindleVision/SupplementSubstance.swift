@@ -105,7 +105,7 @@ struct SupplementSubstance: Equatable, Sendable {
         ("Chromium", false, "chromium|chrom(?!\\p{L})|хром(?!\\p{L})"),
         ("Glucosamine", false, "glucosamin|glukozamin|глюкозамін"),
         ("Coenzyme Q10", false, "(?:co-?enzyme |koenzym |коензим )?q10|coq10"),
-        ("NAC", false, "nac(?!\\p{L})|n-acetyl"),
+        ("NAC", false, "nac(?!\\p{L})|n-acetyl[oe]?[- ]*(?:l-)?c[iy]st|n-ацетил[- ]*(?:l-)?цист"),
         ("Probiotic", false, "probioti|probioty|пробіот"),
         ("Multivitamin", false, "multi-?vitamin|multi-?witamin|мультивітамін"),
     ].map { name, byWeight, pattern in

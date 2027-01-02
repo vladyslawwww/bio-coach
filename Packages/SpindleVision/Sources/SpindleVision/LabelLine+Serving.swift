@@ -102,10 +102,24 @@ extension LabelLine {
     /// a
     /// number of capsules is their weight unless the row says it is inside them.
     var describesCapsuleWeight: Bool {
+        if describesPackWeight {
+            return true
+        }
         guard describesSwallowing, !statesContent else { return false }
         let isPack = LabelText.matches(Self.count, in: withoutKnownNumbers).compactMap(Self.parseCount)
             .contains { $0 > 12 }
         return !isPack || contains(Self.intake)
+    }
+
+    /// The weight of a whole pack beside its count: "60 tablets (18 g)".
+    private var describesPackWeight: Bool {
+        let pack = #"\#(Self.count) ?(?:\p{L}+ ){0,2}?(?:\#(LabelVocabulary.units))\p{L}*( ?\()?"#
+        let packs = LabelText.matches(pack, in: text).filter { groups in
+            (Double(groups[0].prefix { $0.isNumber }) ?? 0) > 12
+        }
+        guard !packs.isEmpty, !contains(Self.intake) else { return false }
+        return packs.contains { $0.last?.isEmpty == false }
+            || LabelAmount.all(in: text).contains { $0.unit == .grams }
     }
 
     /// "200 mg in 1 tablet", "600 mg per serving", "1 kapsułka zawiera 300 mg". Two capsules hold a dose only

@@ -21,56 +21,111 @@ struct LabelQuantity: Hashable {
         ("teaspoon", "teaspoon|tsp|lyzecz|чаин"),
         ("tablespoon", "tablespoon|tbsp|lyzk|lyzek|столов"),
         ("ml", #"(?:ml|мл)(?!\p{L})|mil+ilit|мілілітр"#),
+        ("oz", #"(?:fl\.? ?)?oz(?!\p{L})|(?:fluid )?ounce|uncj|унці"#),
         ("g", #"(?:g|gr|г|гр)(?!\p{L})|gram|грам"#),
     ]
 
-    private static let number: String = #"(?:(\d+(?:[.,]\d+)?)|(one|an?|jedn\p{L}+|одн\p{L}+|"#
-        + LabelVocabulary.severalInWords + #"))(?!\p{L})(?: ?\([\p{L}\d]+\))?"#
-    /// Up to two words may stand between, as in "2 rapid release capsules".
-    private static let known = #"(?<![\p{L}\d.,])\#(number) ?(?:\p{L}+ ){0,2}?(\#(unitPattern))"#
-    private static let unknown = #"(?<![\p{L}\d.,])\#(number) ?(\p{L}{3,})"#
+    private static let count = #"\d+(?:[.,]\d+)?"#
+    private static let word: String = #"one|jedn\p{L}+|одн\p{L}+|"# + LabelVocabulary.severalInWords
+    private static let end = #"(?!\p{L})(?: ?\([\p{L}\d]+\))?"#
+    private static let start = #"(?<![\p{L}\d.,])"#
     private static let unitPattern = units.map(\.pattern).joined(separator: "|")
+    /// Up to two words may stand between, as in "2 rapid release capsules".
+    private static let known = #"\#(start)(?:(\#(count))|(\#(word)|an?))\#(end)"#
+        + #" ?(?:\p{L}+ ){0,2}?(\#(unitPattern))"#
+    private static let unknown = #"\#(start)(?:(\#(count))|(\#(word)))\#(end) ?(\p{L}{3,})"#
 
-    private static let per = #"(?:(?<!\p{L})(?:per|in|each|every|w|we|na|za|в|у|на|за|kazd\p{L}+|кожн\p{L}+)"#
+    private static let per = #"(?:(?<!\p{L})(?:per|in|for|each|every|w|we|na|za|dla|в|у|на|за|для|"#
+        + #"kazd\p{L}+|кожн\p{L}+)"#
         + #"(?!\p{L})|/) ?"#
-    private static let content = #"(?<!\p{L})(?:contains?|provides?|zawiera\p{L}*|містить|містять)(?!\p{L})"#
+    private static let serving = #"(?:serving|porcj|порці|dawk|dose|доз)\p{L}*"#
+    private static let content =
+        #"(?<!\p{L})(?:contains?|provides?|zawiera\p{L}*|містить|містять|each|"#
+            + #"kazd\p{L}+|кожн\p{L}+)(?!\p{L})"#
     /// The drink to take it with.
     private static let drink = #"(?<!\p{L})(?:with|in|z|ze|w|з|із|в|у) (?:\p{L}+ )?\d+(?:[.,]\d+)? ?"#
         + #"(?:ml|мл|mil+ilit\p{L}*|мілілітр\p{L}*) (?:\p{L}+ ){0,2}"#
         + #"(?:water|wod|вод|juice|sok|сок|milk|mlek|молок|liquid|plyn|рідин)\p{L}*"#
     /// Numbers of something else than the product.
-    private static let others = #"serving|porcj|порці|dawk|dose|доз|times|raz|раз"#
-        + "|min|hour|godz|week|tyg|month|mies|year|lat|хвил|годин|тиж|міс|рок|day|dni|днів"
+    private static let others = #"serving|porcj|порці|dawk|dose|доз|times|raz|раз|single|glass|cup"#
+        + "|szklan|склян"
+        + "|pack|opak|упак|bottle|butel|пляш|флак|night|noc|ніч|meal|posil|water|wod|вод"
+        + "|min|hour|godz|week|tyg|month|mies|year|lat|хвил|годин|тиж|міс|рок|day|dni|dzien|днів|день|mcg|мкг"
 
-    /// Every quantity in a folded row.
-    static func all(in text: String) -> [Self] {
-        quantities(known, in: withoutDrink(text)) + quantities(unknown, in: withoutDrink(text))
+    /// Whether the amounts of the row are stated for a quantity: "per 1 ml", "Values for 2 capsules", "1
+    /// żelek
+    /// zawiera", "Amount per serving (1 ml)".
+    static func statesBasis(in text: String) -> Bool {
+        LabelText.contains(
+            per + "(?:" + [serving, unitPattern, known, unknown].joined(separator: "|") + ")",
+            in: text
+        )
+            || LabelText.contains(content, in: text)
     }
 
-    /// The quantities an amount is stated for: "per 1 ml", "w 2 kapsułkach", "IU/drop", "1 żelek zawiera", or
-    /// a heading with nothing but one piece or a small volume.
-    static func bases(in text: String) -> [Self] {
-        let text = withoutDrink(text)
-        let named = quantities(per + "(?:" + known + ")", in: text)
-            + quantities(per + "(?:" + unknown + ")", in: text)
+    /// The quantities an amount is stated for after "per", "in" or "/".
+    private static func afterPer(in text: String) -> [Self] {
+        let lead = per + "(?:" + serving + #" ?\(? ?)?"#
         let single = LabelText.matches(per + "(" + unitPattern + ")", in: text).compactMap { groups in
             unit(groups.last ?? "").map { Self(count: 1, unit: $0) }
         }
-        let all = quantities(known, in: text)
-        if LabelText.contains(content, in: text) {
-            return named + single + all + quantities(unknown, in: text)
-        }
-        let isHeading = LabelText.contains(
-            #"^[^\p{L}]*\#(known)\p{L}*[^\p{L}]*(?:(?:rws|dv|nrv|днс)\W*)?$"#,
-            in: text
-        )
-        let heading = isHeading ? all.filter { $0.unit == "ml" ? $0.count <= 15 : $0.count == 1 } : []
-        return named + single + heading.filter { $0.unit != "g" }
+        return single + quantities(lead + "(?:" + known + ")", in: text)
+            + quantities(lead + "(?:" + unknown + ")", in: text)
     }
 
-    private static func withoutDrink(_ text: String) -> String {
-        text.replacingOccurrences(of: drink, with: " ", options: .regularExpression)
+    /// Every quantity of the product in a folded row without its doses. Only the packs are left out.
+    static func all(in text: String, isIntake: Bool) -> [Self] {
+        let text = withDecimals(text).replacingOccurrences(of: drink, with: " ", options: .regularExpression)
+        let stated = afterPer(in: text)
+        let states = statesBasis(in: text)
+        // "1 scoop provides 25 g" is not a 25 g scoop.
+        let contents = LabelText.ranges(content, in: text).first?[0]?.lowerBound ?? text.endIndex
+        let said = String(text[..<contents])
+        let found = quantities(known, in: said)
+        let isBare = isBare(text)
+        let isContained = contents < text.endIndex
+        let hasPieces = found.contains { !["g", "ml", "oz"].contains($0.unit) }
+        let others = found.filter { quantity in
+            switch quantity.unit {
+            case "g": isBare ? quantity.count <= 60 : hasPieces || isContained || isIntake && !states
+            case "ml": isIntake || states || quantity.count < 100
+            default: isIntake || states || quantity.count <= 12
+            }
+        }
+        let unfamiliar = isIntake || states ? quantities(unknown, in: said) : []
+        return (stated + others + unfamiliar).filter { $0.count != 100 || !["g", "ml"].contains($0.unit) }
     }
+
+    /// Whether the row holds one quantity and nothing else, as a column heading or a pack does.
+    static func isBare(_ text: String) -> Bool {
+        LabelText.contains(
+            #"^[^\p{L}]*\#(known)\p{L}*[^\p{L}]*(?:(?:rws|dv|nrv|днс)\W*)?$"#,
+            in: withDecimals(text)
+        )
+    }
+
+    /// "½", "1 1/2", "half a" and "pół" as decimal numbers.
+    private static func withDecimals(_ text: String) -> String {
+        let plain = fractions.reduce(text) { text, fraction in
+            text.replacingOccurrences(of: fraction.words, with: fraction.digits, options: .regularExpression)
+        }
+        return LabelText.ranges(#"(?<![\d.,/])(?:(\d+) (?:and |i |і )?)?([1-9])/([2-9])(?![\d/])"#, in: plain)
+            .reversed().reduce(into: plain) { result, groups in
+                let numbers = groups.map { $0.flatMap { Double(plain[$0]) } }
+                guard let range = groups[0], let top = numbers[2], let bottom = numbers[3] else { return }
+                result.replaceSubrange(range, with: "\((numbers[1] ?? 0) + top / bottom)")
+            }
+    }
+
+    private static let fractions: [(words: String, digits: String)] = [
+        ("⁄", "/"), (" ?½", " 1/2"), (" ?¼", " 1/4"), (" ?¾", " 3/4"), (" ?⅓", " 1/3"), (" ?⅔", " 2/3"),
+        (#"(?<!\p{L})(?:poltor\p{L}*|півтор\p{L}*)"#, "1.5"),
+        (#"(?<!\p{L})(?:(?:one|an?)[ -])?half(?: of)?(?: an?)?(?!\p{L})"#, "1/2"),
+        (#"(?<!\p{L})(?:pol|polow\p{L}*|пів|половин\p{L}*)(?!\p{L})"#, "1/2"),
+        (#"(?<!\p{L})three quarters(?: of)?(?: an?)?(?!\p{L})"#, "3/4"),
+        (#"(?<!\p{L})(?:(?:one|a) )?quarter(?: of)?(?: an?)?(?!\p{L})"#, "1/4"),
+        (#"(?<!\p{L})(?:cwierc|чверт\p{L}*)(?!\p{L})"#, "1/4"),
+    ]
 
     private static func quantities(_ pattern: String, in text: String) -> [Self] {
         LabelText.matches(pattern, in: text).compactMap { groups in
@@ -89,7 +144,6 @@ struct LabelQuantity: Hashable {
         if let known = units.first(where: { LabelText.contains("^(?:" + $0.pattern + ")", in: word) }) {
             return known.unit
         }
-        let isOther = LabelText.contains("^(?:" + others + "|mcg|мкг)", in: word)
-        return isOther ? nil : String(word.prefix(4))
+        return LabelText.contains("^(?:" + others + ")", in: word) ? nil : String(word.prefix(4))
     }
 }

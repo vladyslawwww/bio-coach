@@ -89,22 +89,27 @@ struct PersonalRecapRegressionTests {
         #expect(!steps.detail.contains("previous year"))
     }
 
-    @Test("AC-2: short sessions count real 25-min duration per session and require majority for milestone")
+    @Test("AC-2: short sessions require measured durations, count per session, and need a majority")
     func shortSessionsDurationMajorityAndExactSessionCount() throws {
         let now = try Self.date(month: 7, day: 20)
-        // 3 days each with one 25-min session and one 70-min MVS-flagged session -> 6 total, 3 short
-        let workouts = try [2, 6, 10].flatMap { day in
-            try [
+        // 3 days with one Watch-timed 25-min session, one end-recorded 70-min MVS session, and one
+        // unmeasured manualEntry direct-log session (18 min default, recordedEndAt: nil -> ignored!).
+        let workouts = try [2, 6, 10].flatMap { day -> [WorkoutSession] in
+            let morning = try Self.date(month: 7, day: day, hour: 9)
+            let noon = try Self.date(month: 7, day: day, hour: 13)
+            let evening = try Self.date(month: 7, day: day, hour: 18)
+            let bench = try [Self.set("Bench Press", kg: 80)]
+            let curl = try [Self.set("Curl", kg: 20)]
+            let squat = try [Self.set("Squat", kg: 100)]
+            return [
+                WorkoutSession(startedAt: morning, durationMinutes: 25, sets: bench, source: .appleWatch),
+                WorkoutSession(startedAt: noon, durationMinutes: 18, sets: curl, source: .manualEntry),
                 WorkoutSession(
-                    startedAt: Self.date(month: 7, day: day, hour: 9),
-                    durationMinutes: 25,
-                    sets: [Self.set("Bench Press", kg: 80)]
-                ),
-                WorkoutSession(
-                    startedAt: Self.date(month: 7, day: day, hour: 18),
+                    startedAt: evening,
                     durationMinutes: 70,
-                    sets: [Self.set("Squat", kg: 100)],
-                    isMinimumViableSession: true
+                    sets: squat,
+                    isMinimumViableSession: true,
+                    recordedEndAt: evening.addingTimeInterval(70 * 60)
                 ),
             ]
         }
@@ -113,11 +118,12 @@ struct PersonalRecapRegressionTests {
         )
         let month = try #require(PersonalRecap.build(kind: .month, containing: now, input: input))
         let summary = try #require(month.pages.first { $0.id == "training-summary" })
-        #expect(summary.headline == "6 workouts.")
-        #expect(summary.detail == "3 of 6 took 25 minutes or less.")
+        #expect(summary.headline == "9 workouts.")
+        #expect(summary.detail == "3 of 6 timed sessions took 25 minutes or less.")
+        #expect(summary.bars.first { $0.id == "short-sessions" }?.label == "25 min or less")
         #expect(abs((summary.bars.first { $0.id == "short-sessions" }?.fill ?? 0) - 0.5) < 0.001)
         #expect(summary.bars.first { $0.id == "longer-sessions" }?.valueText == "3")
-        // 3 of 6 is NOT a strict majority (> 50%), so milestone "Short sessions carried you" is omitted!
+        // 3 of 6 timed is NOT a strict majority; unmeasured manualEntry sessions must NOT tip it!
         let milestone = try #require(PersonalRecap.build(kind: .milestone, containing: now, input: input))
         #expect(!milestone.pages.contains { $0.id == "milestone-short-sessions" })
     }

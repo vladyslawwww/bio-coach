@@ -227,4 +227,30 @@ struct PersonalRecapCoverageTests {
         #expect(recap.startDate == now)
         #expect(recap.pages.first?.detail.contains("Plus 1 other earned milestone.") == true)
     }
+
+    @Test("AC-2: unmeasured direct-log sessions never claim short durations; then-and-now ties sort by name")
+    func unmeasuredDirectLogAndThenAndNowTie() throws {
+        let now = try Self.date(7, 20)
+        let sessions = try (1 ... 6).map { day in
+            try WorkoutSession(
+                startedAt: Self.date(7, day * 2),
+                durationMinutes: 18,
+                sets: [Self.set("Row", kg: day == 1 ? 20 : 30), Self.set("Curl", kg: day == 1 ? 20 : 30)],
+                source: .manualEntry,
+                recordedEndAt: nil
+            )
+        }
+        let input = HistoricalAnalytics3DEngine.Input.fixture(
+            workouts: sessions, now: now, calendar: Self.calendar
+        )
+        let month = try #require(PersonalRecap.build(kind: .month, containing: now, input: input))
+        let summary = try #require(month.pages.first { $0.id == "training-summary" })
+        #expect(summary.headline == "6 workouts." && summary.detail == "Logged across 6 sessions.")
+        #expect(summary.bars.isEmpty)
+        let milestone = try #require(PersonalRecap.build(kind: .milestone, containing: now, input: input))
+        #expect(!milestone.pages.contains { $0.id == "milestone-short-sessions" })
+        // Tied +10 kg gain and 30 kg best -> "Curl" wins alphabetically over "Row"
+        #expect(milestone.pages.first { $0.id == "milestone-then-and-now" }?
+            .headline == "Your first Curl was 20 kg.")
+    }
 }

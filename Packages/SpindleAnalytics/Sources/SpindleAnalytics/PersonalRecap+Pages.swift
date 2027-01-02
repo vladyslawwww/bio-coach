@@ -106,7 +106,10 @@ extension PersonalRecap {
             pillar: .movement,
             scene: .walk,
             bars: prior?.bars ?? [],
-            facts: ["Distance on foot: \(kmText) km across \(current.days) days"] + (prior?.facts ?? [])
+            facts: [
+                "Distance on foot: \(kmText) km across \(current.days) "
+                    + (current.days == 1 ? "day" : "days"),
+            ] + (prior?.facts ?? [])
         )
     }
 
@@ -260,28 +263,21 @@ extension PersonalRecap {
         let minimum = context.kind == .week ? 2 : 3
         guard sessions.count >= minimum else { return nil }
 
-        let shortCount = sessions.count { $0.durationMinutes > 0 && $0.durationMinutes <= 25 }
-        let longerCount = sessions.count - shortCount
-        let bars: [Bar] = shortCount >= 2 ? [
-            Bar(
-                id: "short-sessions",
-                label: "Under 25 min",
-                valueText: "\(shortCount)",
-                fill: Double(shortCount) / Double(sessions.count),
-                pillar: .strength
-            ),
-            Bar(
-                id: "longer-sessions",
-                label: "Longer",
-                valueText: "\(longerCount)",
-                fill: Double(longerCount) / Double(sessions.count),
-                pillar: .strength,
-                isMuted: true
-            ),
-        ] : []
-        let detail = shortCount >= 2
-            ? "\(shortCount) of \(sessions.count) took 25 minutes or less."
-            : "Logged across \(sessions.count) sessions."
+        let timed = sessions.compactMap(\.measuredDurationMinutes)
+        let shortCount = timed.count { $0 <= 25 }
+        let hasShortBreakdown = timed.count >= 2 && shortCount >= 2
+        let bars = hasShortBreakdown ? shortSessionBars(shortCount: shortCount, timedCount: timed.count) : []
+        let detail = if hasShortBreakdown {
+            timed.count == sessions.count
+                ? "\(shortCount) of \(timed.count) took 25 minutes or less."
+                : "\(shortCount) of \(timed.count) timed sessions took 25 minutes or less."
+        } else {
+            "Logged across \(sessions.count) sessions."
+        }
+        var facts = ["Completed sessions: \(sessions.count)"]
+        if !timed.isEmpty {
+            facts.append("Timed sessions 25 min or less: \(shortCount) of \(timed.count)")
+        }
         return Page(
             id: "training-summary",
             eyebrow: context.label,
@@ -290,7 +286,28 @@ extension PersonalRecap {
             pillar: .strength,
             scene: .train,
             bars: bars,
-            facts: ["Completed sessions: \(sessions.count)", "Sessions 25 min or less: \(shortCount)"]
+            facts: facts
         )
+    }
+
+    private static func shortSessionBars(shortCount: Int, timedCount: Int) -> [Bar] {
+        let longerCount = timedCount - shortCount
+        return [
+            Bar(
+                id: "short-sessions",
+                label: "25 min or less",
+                valueText: "\(shortCount)",
+                fill: Double(shortCount) / Double(timedCount),
+                pillar: .strength
+            ),
+            Bar(
+                id: "longer-sessions",
+                label: "Over 25 min",
+                valueText: "\(longerCount)",
+                fill: Double(longerCount) / Double(timedCount),
+                pillar: .strength,
+                isMuted: true
+            ),
+        ]
     }
 }

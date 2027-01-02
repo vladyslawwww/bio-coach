@@ -135,10 +135,12 @@ struct PersonalRecapBoundaryTests {
         let workouts = try [
             (1, 20, 60.0), (4, 22, 62.5), (7, 45, 65.0), (11, 20, 67.5), (15, 45, 70.0),
         ].map { day, mins, kg in
-            try WorkoutSession(
-                startedAt: Self.date(year: 2026, month: 10, day: day),
+            let start = try Self.date(year: 2026, month: 10, day: day)
+            return try WorkoutSession(
+                startedAt: start,
                 durationMinutes: mins,
-                sets: [Self.set("Bench Press", kg: kg)]
+                sets: [Self.set("Bench Press", kg: kg)],
+                recordedEndAt: start.addingTimeInterval(Double(mins) * 60)
             )
         }
         let input = HistoricalAnalytics3DEngine.Input.fixture(

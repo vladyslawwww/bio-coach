@@ -135,43 +135,48 @@ extension PersonalRecap {
             if lhs.laterBest != rhs.laterBest {
                 return lhs.laterBest < rhs.laterBest
             }
-            return lhs.name > rhs.name // mutant-equivalent: canonical keys have distinct names
+            // mutant-equivalent: tied gain, best, and name produce identical page content
+            return lhs.name > rhs.name
         }
     }
 
-    /// Included only when a majority of completed sessions took 25 minutes or less.
+    /// Included only when a majority of sessions with measured durations took 25 minutes or less.
     private static func shortSessionsMilestonePage(input: HistoricalAnalytics3DEngine.Input) -> Page? {
         let sessions = input.workouts.filter {
             $0.startedAt <= input.referenceDate && $0.sets.contains { !$0.isWarmup }
         }
-        let shortCount = sessions.count { $0.durationMinutes > 0 && $0.durationMinutes <= 25 }
-        guard sessions.count >= 5, shortCount * 2 > sessions.count else { return nil }
-        let longerCount = sessions.count - shortCount
+        let timed = sessions.compactMap(\.measuredDurationMinutes)
+        let shortCount = timed.count { $0 <= 25 }
+        guard timed.count >= 5, shortCount * 2 > timed.count else { return nil }
+        let longerCount = timed.count - shortCount
+        let detail = timed.count == sessions.count
+            ? "\(shortCount) of \(timed.count) sessions took 25 minutes or less."
+            : "\(shortCount) of \(timed.count) timed sessions took 25 minutes or less."
         return Page(
             id: "milestone-short-sessions",
             eyebrow: "What got you here",
             headline: "Short sessions carried you.",
-            detail: "\(shortCount) of \(sessions.count) sessions took 25 minutes or less.",
+            detail: detail,
             pillar: .strength,
             scene: .checkIn,
             bars: [
                 Bar(
                     id: "ms-short",
-                    label: "Under 25 min",
+                    label: "25 min or less",
                     valueText: "\(shortCount)",
-                    fill: Double(shortCount) / Double(sessions.count),
+                    fill: Double(shortCount) / Double(timed.count),
                     pillar: .strength
                 ),
                 Bar(
                     id: "ms-long",
-                    label: "Longer",
+                    label: "Over 25 min",
                     valueText: "\(longerCount)",
-                    fill: Double(longerCount) / Double(sessions.count),
+                    fill: Double(longerCount) / Double(timed.count),
                     pillar: .strength,
                     isMuted: true
                 ),
             ],
-            facts: ["Short sessions: \(shortCount) of \(sessions.count) total workouts"]
+            facts: ["Timed sessions 25 min or less: \(shortCount) of \(timed.count)"]
         )
     }
 

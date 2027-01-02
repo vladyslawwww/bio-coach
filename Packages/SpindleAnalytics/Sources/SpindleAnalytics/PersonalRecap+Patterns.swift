@@ -74,7 +74,7 @@ extension PersonalRecap {
                 scene: .checkIn,
                 isPattern: true,
                 facts: [
-                    "Observed pattern (not proof of cause): \(finding.triggerSummary) — "
+                    "Observed pattern (not proof of cause): \(finding.triggerSummary): "
                         + finding.outcomeSummary,
                     "Sample size: \(finding.sampleSize) days",
                 ]

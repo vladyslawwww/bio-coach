@@ -17,10 +17,9 @@ final class NotificationAnswerTests: XCTestCase {
     }
 
     func testTapStartsAClosedApp() {
-        _ = reminder()
+        leaveOnceReady(["--spindle-reminder", "--spindle-reminder-closed"])
         app.terminate()
-        // Closing the app can take longer than the banner stays.
-        element("Sample reminder", timeout: 1).tap()
+        element("Sample reminder", timeout: 60).tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         // iOS starts it without the scenario. On a new simulator the setup comes first and keeps the link.
         let close = app.buttons["Close"]
@@ -61,21 +60,28 @@ final class NotificationAnswerTests: XCTestCase {
 
     /// Leaves the app, because iOS shows its banner only while another screen is open.
     private func send(_ argument: String, title: String) -> XCUIElement {
-        app.launchArguments = ["--spindle-scenario", "todayPopulated", argument]
+        leaveOnceReady([argument])
+        let sent = element(title, timeout: 30)
+        XCTAssertTrue(sent.exists, "The reminder never came")
+        return sent
+    }
+
+    private func leaveOnceReady(_ arguments: [String]) {
+        app.launchArguments = ["--spindle-scenario", "todayPopulated"] + arguments
         app.launch()
         // A slow simulator asks for permission late, and leaving before that would lose the reminder.
         let ready = app.staticTexts["Reminder ready"]
         let allow = springboard.buttons["Allow"]
-        for _ in 0 ..< 20 where !ready.waitForExistence(timeout: 3) {
+        for _ in 0 ..< 20 {
+            if ready.waitForExistence(timeout: 3) {
+                break
+            }
             if allow.exists {
                 allow.tap()
             }
         }
         XCTAssertTrue(ready.exists, "The app never got to send a reminder")
         XCUIDevice.shared.press(.home)
-        let sent = element(title, timeout: 30)
-        XCTAssertTrue(sent.exists, "The reminder never came")
-        return sent
     }
 
     /// The reminder as a banner, or in Notification Center once a slow runner has missed the banner.

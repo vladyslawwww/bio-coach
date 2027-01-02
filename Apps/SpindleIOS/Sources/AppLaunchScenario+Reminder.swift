@@ -22,7 +22,11 @@
             let arguments = ProcessInfo.processInfo.arguments
             guard current() != nil else { return }
             if arguments.contains("--spindle-reminder") {
-                try await send(reminderID, sampleReminder())
+                try await send(
+                    reminderID,
+                    sampleReminder(),
+                    isForClosedApp: arguments.contains("--spindle-reminder-closed")
+                )
             } else if arguments.contains("--spindle-reminder-outcome") {
                 try await send(outcomeID, outcome())
             }
@@ -65,12 +69,19 @@
             DailyHealthSnapshot.dayIdentifier(for: .now, calendar: .current)
         }
 
-        private static func send(_ id: String, _ content: UNNotificationContent) async throws {
+        /// A slow simulator needs half a minute to close the app, and the banner has to come after that.
+        private static func send(
+            _ id: String, _ content: UNNotificationContent, isForClosedApp: Bool = false
+        ) async throws {
             let center = UNUserNotificationCenter.current()
             let old = [reminderID, SpindleNotification.laterID(reminderID), outcomeID]
             center.removePendingNotificationRequests(withIdentifiers: old)
             center.removeDeliveredNotifications(withIdentifiers: old)
             guard try await center.requestAuthorization(options: [.alert]) else { return }
+            if isForClosedApp {
+                try await center.add(request(id, content, after: 45))
+                return showThatReminderIsReady()
+            }
             showThatReminderIsReady()
             await BackgroundWaiter().wait()
             let backgroundTask = UIApplication.shared.beginBackgroundTask(withName: id)
@@ -79,11 +90,17 @@
                     UIApplication.shared.endBackgroundTask(backgroundTask)
                 }
             }
-            try await center.add(UNNotificationRequest(
+            try await center.add(request(id, content, after: 3))
+        }
+
+        private static func request(
+            _ id: String, _ content: UNNotificationContent, after seconds: TimeInterval
+        ) -> UNNotificationRequest {
+            UNNotificationRequest(
                 identifier: id,
                 content: content,
-                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)
-            ))
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+            )
         }
 
         /// Tells the test that it can leave the app. A new element, because a test does not see

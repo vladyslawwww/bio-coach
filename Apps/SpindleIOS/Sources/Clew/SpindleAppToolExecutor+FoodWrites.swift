@@ -47,6 +47,8 @@ extension SpindleAppToolExecutor {
         else { throw ClewFood.Problem(message: "No saved food has that ID. Read get_food first.") }
         if try ClewFood.isDeletion(call.arguments["delete"]) {
             let change = try await health.deleteFood(id: id)
+            // Otherwise logging it later in this turn would save it again.
+            foundFoods[id] = nil
             return foodChanged(call, title: "Deleted saved food", detail: old.name, undo: change, output: [:])
         }
         let updated = try ClewFood.rename(old, name: call.arguments["name"])

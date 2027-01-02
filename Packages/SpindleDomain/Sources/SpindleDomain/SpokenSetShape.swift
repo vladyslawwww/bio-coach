@@ -33,8 +33,10 @@ struct SpokenSetShape {
             } else {
                 let after = index + 1 < tokens.count ? tokens[index + 1].number : nil
                 let isAfterNumber = index > 0 && tokens[index - 1].number != nil
-                // A zero left over between numbers is a piece of one.
-                letter = isAfterNumber && SpokenText.zeros.contains(words[index])
+                // A zero left over between numbers is a piece of one, and "8 to 10" is neither.
+                let isUnclear = SpokenText.zeros.contains(words[index])
+                    || (after != nil && SpokenSetReading.range.contains(words[index]))
+                letter = isAfterNumber && isUnclear
                     ? "?" : Self.letter(for: words[index], isBeforeNumber: after != nil)
             }
             // A pause or filler says nothing twice.

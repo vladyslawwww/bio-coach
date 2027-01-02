@@ -43,7 +43,7 @@ struct SpokenSetReading {
 
     /// "Na" in "wyciskanie na ławce".
     private func joinsName(_ index: Int) -> Bool {
-        let isJoining = Self.beforeReps.contains(word(index)) || Self.beforeLoad.contains(word(index))
+        let isJoining = Self.beforeReps.union(Self.beforeLoad).union(Self.range).contains(word(index))
         return isJoining && [index - 1, index + 1].allSatisfy {
             !word($0).isEmpty && !Self.fillers.contains(word($0))
         }
@@ -127,7 +127,7 @@ struct SpokenSetReading {
         let start = phraseStart(before: index)
         // "1 or 2 in reserve" is neither.
         if
-            ["or", "to", "lub", "albo", "do", "або", "чи", "до"].contains(word(start - 2)),
+            Self.range.contains(word(start - 2)),
             number(start - 1) != nil, number(start - 3) != nil
         {
             clear(start - 3 ..< index + 1)
@@ -138,6 +138,14 @@ struct SpokenSetReading {
         let before = isBeforeReps ? nil : number(start - 1)
         dropJoiningWord(after: index)
         let after = number(index + 1)
+        // So is "RIR 1-2".
+        if
+            after != nil, number(index + 3) != nil,
+            word(index + 2) == "?" || Self.range.contains(word(index + 2))
+        {
+            clear(start ..< index + 4)
+            return nil
+        }
         let afterEnd = index + (Self.isRepetitions(word(index + 2)) ? 3 : 2)
         switch (before, after) {
         case let (before?, nil):

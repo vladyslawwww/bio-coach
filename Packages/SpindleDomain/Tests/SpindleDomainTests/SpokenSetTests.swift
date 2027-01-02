@@ -204,6 +204,9 @@ struct SpokenSetTests {
         Example("присідання 10 по 20", "присідання", nil, nil),
         Example("bench 80 kg 8 reps 1 or 2 in reserve", "bench", 80, 8),
         Example("bench 80 kg 8 reps one to two in reserve", "bench", 80, 8),
+        Example("bench 80 kg 8 to 10 reps", "bench", nil, nil),
+        Example("bench 80 kg 8 reps RIR 1-2", "bench", 80, 8),
+        Example("bench 80 kg 8 reps RIR 1 or 2", "bench", 80, 8),
         // Two left, not none.
         Example("bench 80 kg 8 reps 2 to failure", "bench", 80, 8),
         // Out-of-range reserve is dropped, never read as reps.

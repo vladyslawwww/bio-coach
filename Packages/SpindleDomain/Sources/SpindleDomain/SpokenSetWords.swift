@@ -3,6 +3,7 @@ extension SpokenSetReading {
     static let beforeReps: Set = ["for", "x", "by", "of", "times", "na", "po", "на", "по"]
     static let betweenSetsAndReps: Set = ["x", "by", "po", "по"]
     static let beforeLoad: Set = ["at", "with", "z", "przy", "з", "із"]
+    static let range: Set = ["or", "to", "lub", "albo", "do", "або", "чи", "до"]
     static let added: Set = ["plus", "плюс"]
     static let failure: Set = ["failure", "upadku", "відмови"]
     static let bodyweight: Set = [
@@ -19,7 +20,7 @@ extension SpokenSetReading {
     static let negationBridges: Set = [
         "a", "an", "the", "just", "really", "quite", "even", "jest", "to", "na", "це", "any",
     ]
-    static let fillers = beforeReps.union(beforeLoad).union([
+    static let fillers = beforeReps.union(beforeLoad).union(range).union([
         "i", "did", "just", "log", "and", "then", "next", "set", "zrobilem", "zrobilam", "zapisz", "dodaj",
         "seria", "serie", "w", "зробив", "зробила", "запиши", "додаи", "сет", "підхід", "в", "у", "і", "plus",
         "плюс",

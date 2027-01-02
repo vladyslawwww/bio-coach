@@ -90,6 +90,7 @@ enum AccessibilityID {
     static let clewSettingsButton = "spindle.clew.settingsButton"
     static let clewMoreMenu = "spindle.clew.moreMenu"
     static let clewEmptyTitle = "spindle.clew.emptyTitle"
+    static let clewHidePattern = "spindle.clew.hidePattern"
     static let clewAddKeyButton = "spindle.clew.addKeyButton"
     static let clewInputField = "spindle.clew.inputField"
     static let clewVoiceButton = "spindle.clew.voiceButton"

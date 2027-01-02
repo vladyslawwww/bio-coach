@@ -18,29 +18,22 @@ public struct GymMembershipROI: Codable, Equatable, Sendable {
     }
 }
 
-/// Deterministic correlation or lagged behavioral finding surfaced to the user and AI clew.
-public struct CorrelationFinding: Identifiable, Codable, Equatable, Sendable {
+/// A link between a habit and the next day. It never claims a cause.
+public struct CorrelationFinding: Identifiable, Equatable, Sendable {
+    /// The same pair keeps its ID, so a dismissed one stays dismissed.
     public let id: String
-    public let triggerSummary: String
-    public let outcomeSummary: String
-    /// Relative probability or metric delta (e.g. +0.42 = +42 percentage points higher skip rate).
-    public let effectDelta: Double
-    public let sampleSize: Int
-    public let actionableNudge: String
+    public let title: String
+    /// What was compared, with both averages.
+    public let detail: String
+    public let daysCompared: Int
+    /// The average after more of the habit, minus the average after less, in the unit of the outcome.
+    public let difference: Double
 
-    public init(
-        id: String,
-        triggerSummary: String,
-        outcomeSummary: String,
-        effectDelta: Double,
-        sampleSize: Int,
-        actionableNudge: String
-    ) {
+    public init(id: String, title: String, detail: String, daysCompared: Int, difference: Double) {
         self.id = id
-        self.triggerSummary = triggerSummary
-        self.outcomeSummary = outcomeSummary
-        self.effectDelta = effectDelta
-        self.sampleSize = sampleSize
-        self.actionableNudge = actionableNudge
+        self.title = title
+        self.detail = detail
+        self.daysCompared = daysCompared
+        self.difference = difference
     }
 }

@@ -1265,6 +1265,7 @@
         "spindle.clew.settingsButton",
         "spindle.clew.emptyTitle",
         "spindle.clew.addKeyButton",
+        "spindle.clew.hidePattern",
         "spindle.clew.inputField",
         "spindle.clew.voiceButton",
         "spindle.clew.voiceEnginePicker",
@@ -1285,6 +1286,7 @@
         "spindle.clew.newChatButton",
         "spindle.clew.settingsButton",
         "spindle.clew.addKeyButton",
+        "spindle.clew.hidePattern",
         "spindle.clew.inputField",
         "spindle.clew.voiceButton",
         "spindle.clew.voiceEnginePicker",
@@ -1411,6 +1413,14 @@
           ]
         },
         {
+          "id": "pattern",
+          "scenario": "clewPattern",
+          "expectation": "An empty chat with one link found between a habit and the next day: both averages, the days compared, and that it is not proof of a cause.",
+          "expectedVisible": [
+            "spindle.clew.hidePattern"
+          ]
+        },
+        {
           "id": "more",
           "expectation": "Menu with past chats, Clew settings, what Clew knows, and setup.",
           "expectedVisible": [
@@ -1443,6 +1453,13 @@
           "from": "error",
           "to": "more",
           "action": "tap:spindle.clew.moreMenu"
+        },
+        {
+          "id": "clew-hide-pattern",
+          "from": "pattern",
+          "to": "empty",
+          "action": "tap:spindle.clew.hidePattern",
+          "isReverseState": true
         },
         {
           "id": "clew-add-key",

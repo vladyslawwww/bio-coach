@@ -15,6 +15,8 @@ public struct ProactiveClewSignal: Identifiable, Equatable, Sendable {
     public let detail: String
     public let prompt: String
     public let priority: Int
+    /// The pattern behind it, so the user can hide that one.
+    public let patternID: String?
 
     public init(
         id: String,
@@ -22,7 +24,8 @@ public struct ProactiveClewSignal: Identifiable, Equatable, Sendable {
         title: String,
         detail: String,
         prompt: String,
-        priority: Int
+        priority: Int,
+        patternID: String? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -30,6 +33,7 @@ public struct ProactiveClewSignal: Identifiable, Equatable, Sendable {
         self.detail = detail
         self.prompt = prompt
         self.priority = priority
+        self.patternID = patternID
     }
 }
 

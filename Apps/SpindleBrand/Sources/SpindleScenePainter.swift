@@ -138,16 +138,23 @@ struct SpindleScenePainter {
         ))
     }
 
+    /// Gone before the threads close into rings, which have no land under them.
     private var landShare: Double {
-        blend(from.hasLand ? 1 : 0, to.hasLand ? 1 : 0)
+        let share = blend(from.hasLand ? 1 : 0, to.hasLand ? 1 : 0)
+        return max(0, 2 * share - 1)
     }
 
     private func drawLand(under path: Path, line: [CGPoint], index: Int, in context: GraphicsContext) {
         let amount = landShare
         guard amount > 0, let first = line.first, let last = line.last else { return }
+        // The land always reaches the edges. Threads that pull in would leave it ending in a hard line.
+        let left = min(stage.minX, first.x)
+        let right = max(stage.maxX, last.x)
         var land = path
-        land.addLine(to: CGPoint(x: last.x, y: stage.maxY))
-        land.addLine(to: CGPoint(x: first.x, y: stage.maxY))
+        land.addLine(to: CGPoint(x: right, y: last.y))
+        land.addLine(to: CGPoint(x: right, y: stage.maxY))
+        land.addLine(to: CGPoint(x: left, y: stage.maxY))
+        land.addLine(to: CGPoint(x: left, y: first.y))
         land.closeSubpath()
         var layer = context
         layer.opacity = amount

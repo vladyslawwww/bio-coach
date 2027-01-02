@@ -22,6 +22,7 @@ struct LabelQuantity: Hashable {
         ("tablespoon", #"tablespoon|tbsp|lyzk|lyzek|столов|ст\. ?л|ложк|ложок"#),
         ("ml", #"(?:ml|мл)(?!\p{L})|mil+ilit|мілілітр"#),
         ("oz", #"(?:fl\.? ?)?oz(?!\p{L})|(?:fluid )?ounce|uncj|унці"#),
+        ("l", #"(?:l|л)(?![\p{L}-])|lit(?:er|re|r)|літр"#),
         ("g", #"(?:g|gr|г|гр)(?!\p{L})|gram|грам"#),
     ]
 
@@ -42,7 +43,8 @@ struct LabelQuantity: Hashable {
     private static let content = #"(?<!\p{L})(?:contains?|provides?|zawiera\p{L}*|містить|містять)(?!\p{L})"#
     /// The drink to take it with.
     private static let drink = #"(?<!\p{L})(?:with|in|z|ze|w|з|із|в|у) (?:\p{L}+ )?\d+(?:[.,]\d+)? ?"#
-        + #"(?:ml|мл|(?:fl\.? ?)?oz|mil+ilit\p{L}*|мілілітр\p{L}*) (?:\p{L}+ ){0,2}"#
+        + #"(?:m?l|м?л|(?:fl\.? ?)?oz|lit(?:er|re|r)\p{L}*|літр\p{L}*"#
+        + #"|mil+ilit\p{L}*|мілілітр\p{L}*) (?:\p{L}+ ){0,2}"#
         + #"(?:water|wod|вод|juice|sok|сок|milk|mlek|молок|liquid|plyn|рідин)\p{L}*"#
     /// Numbers of something else than the product.
     private static let others = #"serving|porcj|порці|dawk|dose|доз|times|raz|раз|single|glass|cup"#
@@ -74,17 +76,22 @@ struct LabelQuantity: Hashable {
     /// Every quantity of the product in a folded row without its doses. Only packs and nutrients are left
     /// out.
     static func all(in text: String, isIntake: Bool) -> [Self] {
-        let text = withDecimals(text).replacingOccurrences(of: drink, with: " ", options: .regularExpression)
+        let text = withBothEnds(withDecimals(text)).replacingOccurrences(
+            of: drink,
+            with: " ",
+            options: .regularExpression
+        )
         let states = statesBasis(in: text)
         // "1 scoop provides 25 g" is not a 25 g scoop.
         let contents = LabelText.ranges(content, in: text).first?[0]?.lowerBound ?? text.endIndex
         let said = String(text[..<contents])
         let found = quantities(known, in: said)
-        let hasPieces = found.contains { !["g", "ml", "oz"].contains($0.unit) }
+        let hasPieces = found.contains { !["g", "ml", "l", "oz"].contains($0.unit) }
         let isWeighed = hasPieces || contents < text.endIndex || isIntake && !states
         let others = found.filter { quantity in
             switch quantity.unit {
-            case "g": isBare(text) ? quantity.count <= 60 : isWeighed
+            // "Active ingredients 10 g" heads a column, "Sugars 2 g" does not.
+            case "g": isWeighed || quantity.count <= 60 && !namesNutrient(text)
             case "ml": isIntake || states || quantity.count < 100
             default: isIntake || states || quantity.count <= mostPieces(of: quantity.unit)
             }
@@ -101,12 +108,17 @@ struct LabelQuantity: Hashable {
 
     /// "Nutrition facts (10 g)" and "Zawartość w porcji dziennej: 10 g", but not "Sugars: 2 g".
     private static func headed(in text: String) -> [Self] {
-        let isNutrient = LabelText.contains(
-            #"(?<!\p{L})(?:protein|bialk|fat|tluszcz|carb|weglow|sugar"#
-                + #"|cuk|salt|sol|fib|blonnik|білк|жир|вугл|цук|сіль|кліт)"#,
+        namesNutrient(text) ? [] : quantities("[(:] ?(?:" + known + ")", in: text)
+    }
+
+    /// Whether the row is about a part of the product: "Sugars 2 g", "L-Leucine: 4 g", or one this app knows.
+    private static func namesNutrient(_ text: String) -> Bool {
+        LabelText.contains(
+            #";|(?<!\p{L})(?:protein|bialk|fat|tluszcz|carb|weglow|sugar|satur|nasyc|fib|blonnik|cuk|salt"#
+                + #"|sol|sod|білк|жир|вугл|цук|сіль|солі|кліт|насич|натрі|(?:iso)?leu[ck]|izoleu|valin|walin"#
+                + #"|ізолеи|леицин|валін|[dl]-)"#,
             in: text
         )
-        return isNutrient ? [] : quantities("[(:] ?(?:" + known + ")", in: text)
     }
 
     /// Whether the row holds quantities and no other words, as a column heading or a pack does.
@@ -121,6 +133,16 @@ struct LabelQuantity: Hashable {
             text.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
         }
         return LabelText.contains(known, in: withDecimals(text)) && !rest.contains(where: \.isLetter)
+    }
+
+    /// "1-2 tablets" is one tablet and two tablets.
+    private static func withBothEnds(_ text: String) -> String {
+        let counts = #"(?<![\p{L}\d.,-])(\#(count)) ?[-−~\x{2013}\x{2014}] ?(\#(count))"#
+        return text.replacingOccurrences(
+            of: counts + #" ?((?:\p{L}+ ){0,2}?(?:\#(unitPattern)))"#,
+            with: "$1 $3, $2 $3",
+            options: .regularExpression
+        )
     }
 
     /// "½", "1 1/2", "half a" and "pół" as decimal numbers.

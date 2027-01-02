@@ -127,11 +127,12 @@ extension AppRootView {
     }
 
     private var recapsDestination: some View {
-        RecapsView(
-            recaps: PersonalRecap.available(
+        RecapsScreen(
+            source: RecapSource(
                 input: analyticsInput,
                 thresholds: dailyRoutine.archive.config.pillarThresholds,
-                bodyGoal: goals.result
+                bodyGoal: goals.result,
+                hiddenPatterns: Set(HiddenPatterns.ids)
             ),
             isInFront: path.last == .recaps && sheet == nil && !showsClewSetup,
             onAskClew: { askClew($0) }

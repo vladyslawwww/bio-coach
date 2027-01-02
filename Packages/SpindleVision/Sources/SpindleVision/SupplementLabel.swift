@@ -105,7 +105,10 @@ public struct SupplementLabel: Equatable, Sendable {
         // "Serving size: 3 gummies" and "Amount per 2 gummies".
         guard Set(rows.flatMap(\.severalUnits)).count <= 1 else { return false }
         let all = rows.reduce(into: Set<LabelQuantity>()) { $0.formUnion($1.quantities) }
-        guard Set(all.map(\.unit)).count == all.count else { return false }
+        let grams = rows.reduce(into: Set(all.filter { $0.unit == "g" }.map(\.count))) {
+            $0.formUnion($1.gramsTaken)
+        }
+        guard Set(all.map(\.unit)).count == all.count, grams.count <= 1 else { return false }
         let isColumn = rows.dropFirst().map(\.isShareHeading) + [false]
         var separate = zip(rows, isColumn).filter { $1 || !$0.mayBePack }.map(\.0.quantities)
             .filter { !$0.isEmpty }

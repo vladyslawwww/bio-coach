@@ -10,14 +10,23 @@ struct SpindleWatchApp: App {
     init() {
         let (handoffs, arrived) = AsyncStream.makeStream(of: WatchHandoff.self)
         let (connections, connected) = AsyncStream.makeStream(of: Void.self)
+        let folder = Self.isDemo
+            ? URL.temporaryDirectory.appending(path: "SpindleWatchDemo")
+            : URL.applicationSupportDirectory.appending(path: "SpindleWatch")
         let services = WatchServices.live(
-            onHandoff: { arrived.yield($0) }, onReachable: { connected.yield() }
+            folder: folder, onHandoff: { arrived.yield($0) }, onReachable: { connected.yield() }
         )
         let transport = services.transport
         let store = WatchDayStore(
-            file: .applicationSupportDirectory.appending(path: "SpindleWatch/watch-day.plist"),
+            file: folder.appending(path: "watch-day.plist"),
+            glances: Self.isDemo ? TodayGlanceFile(url: nil) : .shared,
             send: { try await transport.send($0) }
         )
+        #if DEBUG
+            if let demo = WatchDemoDay.current {
+                store.receive(demo.handoff(now: .now))
+            }
+        #endif
         self.store = store
         let model = WatchLoggerModel(services: services) { store.day.handoff }
         self.model = model
@@ -34,7 +43,18 @@ struct SpindleWatchApp: App {
             }
         }
         // Right at launch, because the iPhone can start the app in the background.
-        transport.activate()
+        if !Self.isDemo {
+            transport.activate()
+        }
+    }
+
+    /// A demo keeps to its own folder, never touches the watch face and never talks to the iPhone.
+    private static var isDemo: Bool {
+        #if DEBUG
+            WatchDemoDay.current != nil
+        #else
+            false
+        #endif
     }
 
     var body: some Scene {

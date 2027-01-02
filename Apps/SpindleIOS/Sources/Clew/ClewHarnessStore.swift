@@ -16,6 +16,8 @@ final class ClewHarnessStore: ObservableObject {
     @Published var trainingStyle: TrainingStylePreferences = .standard
     /// Training defaults stay read-only until the saved ones are known, so an edit cannot overwrite them.
     @Published var hasLoadedTrainingStyle = false
+    /// Workouts and health data are read after launch, which can be later than the chat opens.
+    @Published var hasLoadedRecords = false
     @Published var proactiveSignals: [ProactiveClewSignal] = []
     @Published var platform: BYOKPlatform
     @Published var model: String
@@ -34,6 +36,8 @@ final class ClewHarnessStore: ObservableObject {
     @Published var isThinking = false
     @Published var errorMessage: String?
     @Published var pendingPromptDraft: String?
+    /// The pattern a tapped notification was about.
+    @Published var openedPatternID: String?
     @Published var proactiveAutoCheckIn: Bool
 
     let threadRepo: any ClewConversationRepositoryProtocol
@@ -94,7 +98,9 @@ final class ClewHarnessStore: ObservableObject {
             errorMessage = "Could not load training defaults."
         }
         do {
-            threads = try await threadRepo.loadThreads()
+            let saved = try await threadRepo.loadThreads()
+            // A new chat is saved with its first message, so it is kept here until then.
+            threads = threads.filter { $0.id == activeThreadID && $0.messages.isEmpty } + saved
             memories = try await memoryRepo.loadMemories()
             if activeThreadID == nil {
                 activeThreadID = threads.first?.id

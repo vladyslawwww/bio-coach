@@ -12,10 +12,10 @@
       #root { position: absolute; inset: 0; overflow: hidden; font-family: "Familjen"; font-weight: 700; letter-spacing: -0.02em; color: #141b3c; }
       .ground { position: absolute; inset: 0; }
       #g-cloth { background: #eef0f8; } #g-woad { background: #7da6ff; } #g-cloth2 { background: #eef0f8; }
-      #g-weld { background: #f2b632; } #g-indigo { background: #141b3c; }
+      #g-weld { background: #f2b632; } #g-orchil { background: #cc94e6; } #g-lichen { background: #63b988; } #g-indigo { background: #141b3c; }
       .cam { position: absolute; inset: 0; transform-origin: 0 0; }
       .phone { position: absolute; top: -60px; width: 600px; height: 1304px; border-radius: 86px; overflow: hidden; box-shadow: 0 0 0 9px #0a0f26, 0 26px 60px rgba(20, 27, 60, 0.28); }
-      #day-phone { left: 1110px; } #clew-phone, #pillar-phone { left: 200px; }
+      #day-phone, #miles-phone, #recap-phone { left: 1110px; } #clew-phone, #pillar-phone { left: 200px; }
       .phone video { position: absolute; left: 0; top: 0; width: 600px; height: 1304px; object-fit: cover; }
       .tap { position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; background: rgba(140, 150, 190, 0.6); border: 3px solid #ffffff; opacity: 0; }
       #threads { position: absolute; inset: 0; width: 1920px; height: 1080px; }
@@ -37,22 +37,24 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="35" data-width="1920" data-height="1080">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="41.46" data-width="1920" data-height="1080">
       <div id="g-cloth" class="ground"></div>
       <div id="g-woad" class="ground"></div>
       <div id="g-cloth2" class="ground"></div>
       <div id="g-weld" class="ground"></div>
+      <div id="g-orchil" class="ground"></div>
+      <div id="g-lichen" class="ground"></div>
 
       <div id="day-cam" class="cam" data-layout-allow-overflow>
         <div id="day-phone" class="phone">
           <video id="v-day" class="clip" src="assets/day.mp4" data-start="3.2" data-duration="15.4" data-track-index="1" muted playsinline></video>
-          <i class="tap" id="t-weigh" style="left: 300px; top: 378px"></i>
+          <i class="tap" id="t-weigh" style="left: 300px; top: 586px"></i>
           <i class="tap" id="t-save" style="left: 524px; top: 149px"></i>
           <i class="tap" id="t-up1" style="left: 520px; top: 466px"></i>
           <i class="tap" id="t-up2" style="left: 520px; top: 466px"></i>
           <i class="tap" id="t-s1" style="left: 300px; top: 810px"></i>
-          <i class="tap" id="t-s2" style="left: 300px; top: 810px"></i>
-          <i class="tap" id="t-s3" style="left: 300px; top: 810px"></i>
+          <i class="tap" id="t-s2" style="left: 300px; top: 930px"></i>
+          <i class="tap" id="t-s3" style="left: 300px; top: 930px"></i>
         </div>
       </div>
       <div id="clew-cam" class="cam" data-layout-allow-overflow>
@@ -63,7 +65,16 @@
       <div id="pillar-cam" class="cam" data-layout-allow-overflow>
         <div id="pillar-phone" class="phone">
           <video id="v-pillar" class="clip" src="assets/pillar.mp4" data-start="22.154" data-duration="1.95" data-track-index="1" muted playsinline></video>
-          <i class="tap" id="t-know" style="left: 300px; top: 1090px"></i>
+        </div>
+      </div>
+      <div id="miles-cam" class="cam" data-layout-allow-overflow>
+        <div id="miles-phone" class="phone">
+          <video id="v-miles" class="clip" src="assets/milestones.mp4" data-start="23.7" data-duration="3.9" data-track-index="1" muted playsinline></video>
+        </div>
+      </div>
+      <div id="recap-cam" class="cam" data-layout-allow-overflow>
+        <div id="recap-phone" class="phone">
+          <video id="v-recap" class="clip" src="assets/recap.mp4" data-start="26.9" data-duration="4.0" data-track-index="2" muted playsinline></video>
         </div>
       </div>
       <div id="watch"><img id="watch-img" src="assets/watch.png" alt="Spindle on Apple Watch" /></div>
@@ -79,12 +90,15 @@
       <div id="what" class="title" data-layout-allow-overlap>What first?</div>
 
       <div id="h-one" class="title" style="left: 130px; top: 400px"><span>One next</span><span>step</span></div>
-      <div id="h-do" class="title" style="left: 130px; top: 400px"><span>Do it, and</span><span>it shows</span></div>
+      <div id="h-do" class="title" style="left: 130px; top: 400px"><span>Do it, and</span><span>move on</span></div>
       <div id="h-set" class="title" style="left: 130px; top: 400px"><span>Log a set</span></div>
       <div id="h-counts" class="title" style="left: 130px; top: 400px"><span>Strength,</span><span>done</span></div>
       <div id="h-ask" class="title" style="left: 1110px; top: 370px"><span>Ask how</span><span>it is going</span></div>
       <div id="n-ask" class="note" style="left: 1116px; top: 660px">Clew uses your own AI key.<br />Logging works without it.</div>
-      <div id="h-know" class="title" style="left: 1110px; top: 400px"><span>See how</span><span>it knows</span></div>
+      <div id="h-know" class="title" style="left: 1110px; top: 400px"><span>See what</span><span>it means</span></div>
+      <div id="h-miles" class="title" style="left: 130px; top: 370px"><span>Milestones,</span><span>not streaks</span></div>
+      <div id="n-miles" class="note" style="left: 136px; top: 660px; color: #141b3c">The dates move with your pace.</div>
+      <div id="h-recap" class="title" style="left: 130px; top: 400px"><span>See how far</span><span>you came</span></div>
       <div id="h-watch" class="title" style="left: 130px; top: 400px"><span>Or use</span><span>your Watch</span></div>
 
       <div id="covered">Today is covered.</div>
@@ -98,7 +112,7 @@
       <div id="tag">One turn at a time.</div>
       <div id="where">Open source for iPhone and Apple Watch<br /><b>github.com/vladyslawwww/spindle</b></div>
 
-      <audio id="music" src="assets/music.mp3" data-start="0" data-duration="35" data-track-index="8" data-volume="0.9"></audio>
+      <audio id="music" src="assets/music.mp3" data-start="0" data-duration="41.46" data-track-index="8" data-volume="0.9"></audio>
       <audio id="s1" src="assets/sfx/click-soft.mp3" data-start="5.5" data-duration="0.3" data-track-index="9" data-volume="0.5"></audio>
       <audio id="s2" src="assets/sfx/click-soft.mp3" data-start="12.9" data-duration="0.3" data-track-index="9" data-volume="0.45"></audio>
       <audio id="s3" src="assets/sfx/click-soft.mp3" data-start="13.82" data-duration="0.3" data-track-index="9" data-volume="0.45"></audio>
@@ -146,29 +160,29 @@
       show("#what", 5 * B, 3.1);
       tl.to(".word", { opacity: 0, filter: "blur(9px)", duration: 0.16 }, 3.1);
 
-      // 2. They become the app's five rows
-      const rowY = [553.7, 641, 728.3, 815.6, 901.9];
+      // 2. They become the scene of the next step
+      const sceneY = [388, 419, 450, 482, 515];
       tl.fromTo("#day-phone", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 3.3);
-      rowY.forEach((y, i) =>
-        tl.to("#line" + i, { attr: { x1: 1155, x2: 1665, y1: y, y2: y, "stroke-width": 10 }, duration: 0.5, ease: "power3.inOut" }, 3.2));
+      sceneY.forEach((y, i) =>
+        tl.to("#line" + i, { attr: { x1: 1110, x2: 1710, y1: y, y2: y, "stroke-width": 4 }, duration: 0.5, ease: "power3.inOut" }, 3.2));
       tl.to("#lines", { opacity: 0, duration: 0.3 }, 3.95);
       show("#h-one", 3.8, 7.45);
-      cam("#day-cam", 4.5, 0.6, 1.3, 1410, 350, 1400, 480);
+      cam("#day-cam", 4.5, 0.6, 1.3, 1410, 430, 1400, 540);
       tap("#t-weigh", 5.5);
       tap("#t-save", 7.2);
-      cam("#day-cam", 7.55, 0.5, 1.45, 1410, 865, 1400, 560);
+      cam("#day-cam", 7.3, 0.5, 1.45, 1410, 470, 1400, 540);
       show("#h-do", 7.8, 9.98);
 
       // 3. One set, then the next
       tl.fromTo("#g-woad", { clipPath: "circle(0px at 1410px 540px)" }, { clipPath: "circle(1900px at 1410px 540px)", duration: 0.42, ease: "power2.inOut" }, 10.0);
-      cam("#day-cam", 10.0, 0.5, 1.3, 1410, 537, 1400, 540);
+      cam("#day-cam", 10.0, 0.5, 1.3, 1410, 580, 1400, 540);
       show("#h-set", 10.4, 15.98);
       tap("#t-up1", 11.54);
       tap("#t-up2", 12.0);
       tap("#t-s1", 12.92);
       tap("#t-s2", 13.85);
       tap("#t-s3", 14.77);
-      cam("#day-cam", 16.2, 0.5, 1.45, 1410, 686, 1400, 540);
+      cam("#day-cam", 16.0, 0.5, 1.33, 1410, 500, 1400, 540);
       show("#h-counts", 16.5, 18.2);
 
       // 4. The quiet part: Clew, the evidence, the Watch
@@ -184,44 +198,59 @@
       tl.set("#pillar-phone", { opacity: 0 }, 0);
       tl.set("#pillar-phone", { opacity: 1 }, 22.154);
       tl.set("#pillar-cam", { scale: 1.35, x: 620 - 1.35 * 500, y: 540 - 1.35 * 420 }, 0);
-      cam("#pillar-cam", 22.85, 0.45, 1.35, 500, 960, 620, 640);
-      tap("#t-know", 23.35);
+      cam("#pillar-cam", 22.7, 0.5, 1.35, 500, 760, 620, 560);
       show("#h-know", 22.35, 23.88);
-      tl.fromTo("#g-weld", { clipPath: "circle(0px at 1467px 540px)" }, { clipPath: "circle(1950px at 1467px 540px)", duration: 0.4, ease: "power2.inOut" }, 23.86);
+      const wipe = (id, at) =>
+        tl.fromTo(id, { clipPath: "circle(0px at 1410px 540px)" }, { clipPath: "circle(1900px at 1410px 540px)", duration: 0.4, ease: "power2.inOut" }, at);
+      const MILES = 23.86, RECAP = MILES + 7 * B, WATCH = RECAP + 7 * B, LATER = 14 * B;
+      wipe("#g-weld", MILES);
       tl.to("#pillar-cam", { x: "-=1200", duration: 0.35, ease: "power3.in" }, 23.8);
       tl.set("#pillar-phone", { opacity: 0 }, 24.16);
-      tl.fromTo("#watch", { y: 1050 }, { y: 0, duration: 0.5, ease: "power4.out" }, 23.95);
-      show("#h-watch", 24.2, 25.65);
+      // 5. Further than today: milestones, then the year
+      tl.set("#miles-cam", { scale: 1.35, x: 1400 - 1.35 * 1410, y: 540 - 1.35 * 400 + 1300 }, 0);
+      tl.to("#miles-cam", { y: 540 - 1.35 * 400, duration: 0.5, ease: "power4.out" }, MILES + 0.1);
+      cam("#miles-cam", MILES + 1.5, 0.7, 1.35, 1410, 800, 1400, 560);
+      show("#h-miles", MILES + 0.35, RECAP - 0.05);
+      show("#n-miles", MILES + 0.9, RECAP - 0.05);
+      wipe("#g-orchil", RECAP);
+      tl.to("#miles-cam", { y: "-=1400", duration: 0.35, ease: "power3.in" }, RECAP - 0.06);
+      tl.set("#recap-cam", { scale: 1.35, x: 1400 - 1.35 * 1410, y: 540 - 1.35 * 480 + 1400 }, 0);
+      tl.to("#recap-cam", { y: 540 - 1.35 * 480, duration: 0.5, ease: "power4.out" }, RECAP + 0.1);
+      show("#h-recap", RECAP + 0.35, WATCH - 0.05);
+      wipe("#g-lichen", WATCH);
+      tl.to("#recap-cam", { y: "-=1700", duration: 0.35, ease: "power3.in" }, WATCH - 0.06);
+      tl.fromTo("#watch", { y: 1050 }, { y: 0, duration: 0.5, ease: "power4.out" }, WATCH + 0.09);
+      show("#h-watch", WATCH + 0.34, WATCH + 1.79);
 
-      // 5. The day, covered
-      tl.fromTo("#g-indigo", { clipPath: "circle(0px at 1467px 540px)" }, { clipPath: "circle(1950px at 1467px 540px)", duration: 0.4, ease: "power2.inOut" }, 25.6);
+      // 6. The day, covered
+      tl.fromTo("#g-indigo", { clipPath: "circle(0px at 1467px 540px)" }, { clipPath: "circle(1950px at 1467px 540px)", duration: 0.4, ease: "power2.inOut" }, 25.6 + LATER);
       const payY = [404, 544, 684, 824, 964];
       payY.forEach((y, i) => {
         const f = make("faint" + i, DYES[i], "faint");
         tl.set(f, { attr: { x1: 141, x2: 1779, y1: y, y2: y } }, 0);
         tl.set("#line" + i, { opacity: 0, attr: { x1: 141, x2: 141, y1: y, y2: y, "stroke-width": 24 } }, 20);
-        const at = 25.846 + (i + 1) * B;
+        const at = 25.846 + LATER + (i + 1) * B;
         tl.set("#line" + i, { opacity: 1 }, at - 0.08);
         tl.to("#line" + i, { attr: { x2: 1779 }, duration: 0.55, ease: "power3.out" }, at - 0.08);
-        tl.fromTo("#r" + i, { opacity: 0 }, { opacity: 1, duration: 0.2 }, 25.95);
+        tl.fromTo("#r" + i, { opacity: 0 }, { opacity: 1, duration: 0.2 }, 25.95 + LATER);
       });
       tl.set("#lines", { opacity: 1 }, 20.1);
-      tl.to("#faint", { opacity: 0.5, duration: 0.2 }, 25.95);
-      show("#covered", 25.9, 29.95);
-      tl.to(".row, #faint", { opacity: 0, duration: 0.2 }, 29.95);
+      tl.to("#faint", { opacity: 0.5, duration: 0.2 }, 25.95 + LATER);
+      show("#covered", 25.9 + LATER, 29.95 + LATER);
+      tl.to(".row, #faint", { opacity: 0, duration: 0.2 }, 29.95 + LATER);
 
-      // 6. The rows turn into the symbol
+      // 7. The rows turn into the symbol
       const M = 2.35, CX = 490, CY = 500;
       const mark = [[96, 46, 144, 28.5], [35.2, 109.6, 204.9, 47.7], [25.7, 154.3, 214.3, 85.7], [35.2, 192.3, 204.9, 130.5], [96, 211.5, 144, 194]];
       mark.forEach((p, i) => {
         const at = (v, c) => c + (v - 120) * M;
-        tl.to("#line" + i, { attr: { x1: at(p[0], CX), y1: at(p[1], CY), x2: at(p[2], CX), y2: at(p[3], CY), "stroke-width": 33.4 * M }, duration: 0.75, ease: "power3.inOut" }, 30.0 + i * 0.05);
+        tl.to("#line" + i, { attr: { x1: at(p[0], CX), y1: at(p[1], CY), x2: at(p[2], CX), y2: at(p[3], CY), "stroke-width": 33.4 * M }, duration: 0.75, ease: "power3.inOut" }, 30.0 + LATER + i * 0.05);
       });
       tl.set("#name", { clipPath: "inset(0px 900px 0px 0px)", opacity: 0 }, 0);
-      tl.set("#name", { opacity: 1 }, 30.75);
-      tl.to("#name", { clipPath: "inset(0px 0px 0px 0px)", duration: 0.5, ease: "power4.out" }, 30.77);
-      show("#tag", 31.38);
-      show("#where", 31.75);
+      tl.set("#name", { opacity: 1 }, 30.75 + LATER);
+      tl.to("#name", { clipPath: "inset(0px 0px 0px 0px)", duration: 0.5, ease: "power4.out" }, 30.77 + LATER);
+      show("#tag", 31.38 + LATER);
+      show("#where", 31.75 + LATER);
       window.__timelines["main"] = tl;
     </script>
   </body>

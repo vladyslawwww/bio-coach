@@ -4,18 +4,12 @@ extension ClewSettingsSheet {
     @ViewBuilder
     var clewPrivacyAndNotifications: some View {
         Section {
-            Button("Enable check-in reminders") {
-                Task {
-                    do {
-                        if try await !ClewFollowUp.enableNotifications() {
-                            store.errorMessage = "Enable notifications for Spindle in iOS Settings."
-                        }
-                    } catch {
-                        store.errorMessage = "Could not enable check-in reminders."
-                    }
+            Button("Enable check-in reminders") { Task { await allowNotifications() } }
+            Toggle("Notify me about check-ins and patterns", isOn: $proactiveNotifications)
+                .onChange(of: proactiveNotifications) { _, isOn in
+                    guard isOn else { return }
+                    Task { proactiveNotifications = await allowNotifications() }
                 }
-            }
-            Toggle("Notify me about training check-ins", isOn: $proactiveNotifications)
             Toggle("Proactive check-in on open", isOn: Binding(
                 get: { store.proactiveAutoCheckIn },
                 set: { store.setProactiveAutoCheckIn($0) }
@@ -36,5 +30,19 @@ extension ClewSettingsSheet {
         } footer: {
             Text("Clew can send these to your configured AI provider when needed for a request.")
         }
+    }
+
+    /// Asks once. After a refusal only iOS Settings can change it, so this says where.
+    @discardableResult
+    private func allowNotifications() async -> Bool {
+        do {
+            if try await ClewFollowUp.enableNotifications() {
+                return true
+            }
+            store.errorMessage = "Enable notifications for Spindle in iOS Settings."
+        } catch {
+            store.errorMessage = "Could not enable notifications."
+        }
+        return false
     }
 }

@@ -3,7 +3,7 @@ public import SpindleDomain
 
 /// Deterministic multi-domain 3D & 2D historical analytics engine.
 public enum HistoricalAnalytics3DEngine {
-    public struct Input: Sendable {
+    public struct Input: Equatable, Sendable {
         public let workouts: [WorkoutSession]
         public let healthSnapshots: [DailyHealthSnapshot]
         public let wellnessSnapshot: WellnessRoutineSnapshot

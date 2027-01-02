@@ -268,6 +268,15 @@ extension NutritionLabelTests {
         (["100 g", "Energy", "149 kJ", "358 kcal", "Białko 12 g"], [.protein: 12]),
         (["100 g", "Energy 35 kcal", "1498 kJ", "Białko 12 g"], [.protein: 12]),
         (["100 g", "Energy 149 kJ", "? kcal", "Białko 12 g"], [.protein: 12]),
+        (["100 g", "Energy 149 kJ", "358 kcal 18% RI*", "Białko 12 g"], [.protein: 12]),
+        (["100 g", "Energia", "149 kJ", "358 kcal 18 % RWS", "Białko 12 g"], [.protein: 12]),
+        (["100 g", "Energy 149 kJ", "358 kcal of which", "Białko 12 g"], [.protein: 12]),
+        (
+            ["100 g", "Energy 1500 kJ 18% RI", "360 kcal 18% RI", "Białko 12 g"],
+            [.energyKcal: 360, .protein: 12]
+        ),
+        (["100 g", "Energy", "1500 kJ / 360 kcal 18% RI", "Białko 12 g"], [.energyKcal: 360, .protein: 12]),
+        (["100 g", "Energy 358 kcal", "RI of an adult: 8400 kJ / 2000 kcal"], [.energyKcal: 358]),
         (["100 g", "Energy", "149 kJ", "? kcal", "Białko 12 g"], [.protein: 12]),
         (["100 g", "Energy 1500 kJ", "kcal 360", "Białko 12 g"], [.energyKcal: 360, .protein: 12]),
         (["100 g", "Energy kJ 1500", "360 kcal", "Białko 12 g"], [.energyKcal: 360, .protein: 12]),

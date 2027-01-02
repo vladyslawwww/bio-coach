@@ -15,7 +15,8 @@ struct FoodSheet: View {
     @State var notice: FoodNotice?
     @State var isAddingAgain = false
     @State var lastAddAgain: ContinuousClock.Instant?
-    @State var lastClosedAt: ContinuousClock.Instant?
+    @State var listShield = 0
+    @State var isListInteractive = true
 
     init(health: HealthStore, ask: @escaping (String) -> Void) {
         self.health = health
@@ -38,6 +39,7 @@ struct FoodSheet: View {
                     FoodNoticeBar(notice: notice) { notice.undo.map(undo) } expire: { self.notice = nil }
                 }
             }
+            .allowsHitTesting(isListInteractive)
             .navigationTitle("Food")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.immediately)
@@ -53,7 +55,21 @@ struct FoodSheet: View {
             .navigationDestination(for: FoodRoute.self, destination: destination)
         }
         .task { await finder.loadReference() }
-        .onChange(of: path) { finder.stopLookingUp() }
+        .task(id: listShield) {
+            guard !isListInteractive else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(600))
+            } catch {
+                return
+            }
+            isListInteractive = true
+        }
+        .onChange(of: path) { old, new in
+            finder.stopLookingUp()
+            if old.count > new.count, new.isEmpty {
+                shieldList()
+            }
+        }
     }
 
     /// Without storage nothing could be saved, so nothing is offered.
@@ -124,9 +140,6 @@ struct FoodSheet: View {
         Section(entries.isEmpty ? "" : "Eaten") {
             ForEach(entries.reversed()) { entry in
                 Button {
-                    guard lastClosedAt.map({ $0.duration(to: .now) >= .milliseconds(400) }) ?? true else {
-                        return
-                    }
                     path.append(.correct(entry, .log))
                 } label: {
                     FoodEntryRow(entry: entry, time: entry.loggedAt)

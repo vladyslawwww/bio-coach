@@ -58,6 +58,8 @@ struct FoodNoticeBar: View {
         .padding(.horizontal, SpindleSpacing.md)
         .padding(.vertical, SpindleSpacing.xs)
         .background(.regularMaterial, in: .rect(cornerRadius: SpindleRadius.card))
+        .contentShape(.rect(cornerRadius: SpindleRadius.card))
+        .onTapGesture {}
         .padding(.horizontal, SpindleSpacing.md)
         .onChange(of: notice, initial: true) {
             AccessibilityNotification.Announcement(notice.message).post()

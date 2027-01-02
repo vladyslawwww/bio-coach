@@ -40,10 +40,6 @@ final class BarcodeCameraModel {
     func run(onBarcode: @escaping (ScannedBarcode) -> Void) async {
         self.onBarcode = onBarcode
         #if DEBUG
-            if !Self.didLoadScript {
-                Self.didLoadScript = true
-                Self.remainingScript = Self.scriptedCodes()
-            }
             if let script = Self.remainingScript {
                 state = .scripted(script.first)
                 return
@@ -78,8 +74,7 @@ final class BarcodeCameraModel {
     }
 
     #if DEBUG
-        private static var remainingScript: [ScannedBarcode]?
-        private static var didLoadScript = false
+        private static var remainingScript = scriptedCodes()
 
         /// `--spindle-barcodes 5901234123457,96385074` lets the simulator, which has no camera, scan.
         private static func scriptedCodes() -> [ScannedBarcode]? {

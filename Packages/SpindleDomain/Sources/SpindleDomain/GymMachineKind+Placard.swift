@@ -86,7 +86,7 @@ extension GymMachineKind {
         remove("Iso Lateral", from: &words)
         let bare = words.filter { !$0.contains(where: \.isNumber) && !commonWords.contains($0) }
         // "PL-204" is a model, not a line of the name.
-        let isModel = bare.count < words.count && words.contains { $0.contains(where: \.isNumber) }
+        let isModel = words.contains { $0.contains(where: \.isNumber) }
             && bare.allSatisfy { $0.count <= 3 } && match(bare, alone: true) == nil
         return isModel ? [] : bare
     }

@@ -87,6 +87,7 @@ struct GymMachineKindTests {
         ["CALF RAISE", "DONKEY"], ["Wspięcia na palce", "ośle"], ["Uginanie nóg", "klęcząc"],
         ["Згинання ніг", "на колінах"], ["SEATED ROW", "CABLE"], ["CHEST PRESS", "Triceps", "DECLINE"],
         ["Prostowanie ramion", "nad głową"], ["Розгинання рук", "над головою"], ["CHEST PRESS", "30°"],
+        ["CHEST PRESS", "Extra deep decline angle"], ["CHEST PRESS", "Adjust bench angle 30 degrees"],
         // A second station.
         ["BACK EXTENSION", "ABDOMINAL"], ["ABDOMINAL CRUNCH", "LOWER BACK"], ["ARM CURL", "TRICEPS"],
         ["Тяга верхнього блоку", "та нижнього"], ["LEG CURL", "QUADRICEPS"], ["LEG PRESS", "CALF RAISE"],

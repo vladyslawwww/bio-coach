@@ -9,6 +9,7 @@ public extension ProactiveClewEngine {
         let eligible = sessions.filter { $0.startedAt <= now }
         let sevenDaysAgo = now.addingTimeInterval(-7 * 86400)
         let fourteenDaysAgo = now.addingTimeInterval(-14 * 86400)
+        let fourWeeksAgo = now.addingTimeInterval(-28 * 86400)
         let recent14 = eligible.filter { $0.startedAt >= fourteenDaysAgo && !$0.sets.isEmpty }
         let recent7 = eligible.filter { $0.startedAt >= sevenDaysAgo }
         let working7 = recent7.flatMap(\.sets).filter { !$0.isWarmup }
@@ -19,6 +20,8 @@ public extension ProactiveClewEngine {
         for name in uniqueNames {
             let records = ExerciseProgressAnalytics.history(forExerciseName: name, in: eligible)
             guard records.count >= 3 else { continue }
+            // A lift that was dropped is not stalled.
+            guard let last = records.last, last.date >= fourWeeksAgo else { continue }
             let last3 = records.suffix(3).map(\.bestEstimated1RMKg)
             if last3[2] > last3[0] + 0.5 {
                 progressing.append(name)

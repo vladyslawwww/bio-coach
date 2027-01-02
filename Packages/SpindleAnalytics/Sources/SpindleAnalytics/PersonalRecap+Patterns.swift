@@ -61,58 +61,36 @@ extension PersonalRecap {
     // MARK: - 6. Observed patterns (distinguishes pattern from cause)
 
     static func patternPage(context: PeriodContext) -> Page? {
-        let merged = snapshotsWithLoggedWorkouts(context: context)
-        let engine = CausalityCorrelationEngine(calendar: context.input.calendar)
-        if let finding = engine.analyzeHealthPatterns(snapshots: merged).first {
-            return Page(
-                id: "pattern-\(finding.id)",
-                eyebrow: "You may not know",
-                headline: "\(finding.triggerSummary).",
-                detail: "\(finding.outcomeSummary) (seen across \(finding.sampleSize) days). "
-                    + "A pattern, not proof.",
-                pillar: .sleep,
-                scene: .checkIn,
-                isPattern: true,
-                facts: [
-                    "Observed pattern (not proof of cause): \(finding.triggerSummary): "
-                        + finding.outcomeSummary,
-                    "Sample size: \(finding.sampleSize) days",
-                ]
-            )
+        let found = PatternFinder().patterns(in: patternInput(context: context))
+        guard let finding = found.first(where: { !context.hiddenPatterns.contains($0.id) }) else {
+            return hydrationPatternPage(context: context)
         }
-        return hydrationPatternPage(context: context)
+        return Page(
+            id: "pattern-\(finding.id)",
+            eyebrow: "You may not know",
+            headline: "\(finding.title).",
+            detail: "\(finding.detail) Seen across \(finding.daysCompared) days. A pattern, not proof.",
+            pillar: .sleep,
+            scene: .checkIn,
+            isPattern: true,
+            facts: [
+                "Observed pattern (not proof of cause): \(finding.detail)",
+                "Sample size: \(finding.daysCompared) days",
+            ]
+        )
     }
 
-    /// Merges Spindle-logged workouts into period snapshots so correlation analysis sees every session.
-    private static func snapshotsWithLoggedWorkouts(context: PeriodContext) -> [DailyHealthSnapshot] {
-        let cal = context.input.calendar
-        let workoutsByDay = Dictionary(
-            grouping: context.input.workouts.filter {
+    /// Everything logged in the period. The day it was read on is not over, so it is left out.
+    private static func patternInput(context: PeriodContext) -> PatternFinder.Input {
+        PatternFinder.Input(
+            snapshots: context.input.healthSnapshots.filter { context.contains($0.day) },
+            sessions: context.input.workouts.filter {
                 context.contains($0.startedAt) && $0.sets.contains { !$0.isWarmup }
-            }
-        ) { cal.startOfDay(for: $0.startedAt) }
-        return context.input.healthSnapshots
-            .filter { context.contains($0.day) }
-            .map { snap in
-                let day = cal.startOfDay(for: snap.day)
-                guard let extra = workoutsByDay[day], !extra.isEmpty else { return snap }
-                var seen = Set(snap.workouts.map(\.id))
-                let combined = snap.workouts + extra.filter { seen.insert($0.id).inserted }
-                return DailyHealthSnapshot(
-                    id: snap.id,
-                    day: snap.day,
-                    steps: snap.steps,
-                    activeEnergyKcal: snap.activeEnergyKcal,
-                    sleep: snap.sleep,
-                    nutrition: snap.nutrition,
-                    mood: snap.mood,
-                    workouts: combined,
-                    importedActivities: snap.importedActivities,
-                    heart: snap.heart,
-                    hasMeasuredSteps: snap.hasMeasuredSteps,
-                    hasMeasuredActiveEnergy: snap.hasMeasuredActiveEnergy
-                )
-            }
+            },
+            caffeine: context.input.wellnessSnapshot.caffeineLogs.filter { context.contains($0.loggedAt) },
+            now: min(context.bounds.nextStart, context.input.referenceDate),
+            calendar: context.input.calendar
+        )
     }
 
     private static func hydrationPatternPage(context: PeriodContext) -> Page? {

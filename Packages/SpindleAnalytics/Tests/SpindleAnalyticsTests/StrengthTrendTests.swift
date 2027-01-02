@@ -12,11 +12,11 @@ struct StrengthTrendTests {
     @Test("Averages relative 1RM changes across multiple exercises in one session")
     func averagesRelativeChangesAcrossMultipleExercises() throws {
         let dayTwo = dayOne.addingTimeInterval(86400)
-        let snap1 = try makeSnapshot(id: "2025-12-06", date: dayOne, bench: 100, squat: 100)
-        let snap2 = try makeSnapshot(id: "2025-12-07", date: dayTwo, bench: 110, squat: 110)
+        let snap1 = try makeSessions(date: dayOne, bench: 100, squat: 100)
+        let snap2 = try makeSessions(date: dayTwo, bench: 110, squat: 110)
 
-        let changes = StrengthTrend.changes(in: [snap1, snap2])
-        let delta = try #require(changes["2025-12-07"])
+        let changes = StrengthTrend.changes(in: [1: snap1, 2: snap2])
+        let delta = try #require(changes[2])
         #expect(abs(delta - 0.10) < 0.0001)
     }
 
@@ -24,23 +24,22 @@ struct StrengthTrendTests {
     func unloadedSetsDoNotResetStrengthHistory() throws {
         let dayTwo = dayOne.addingTimeInterval(86400)
         let dayThree = dayTwo.addingTimeInterval(86400)
-        let first = try makeSnapshot(id: "first", date: dayOne, bench: 100, squat: 100)
-        let unloaded = try makeSnapshot(id: "unloaded", date: dayTwo, bench: 0, squat: 0)
-        let heavier = try makeSnapshot(id: "heavier", date: dayThree, bench: 110, squat: 110)
+        let first = try makeSessions(date: dayOne, bench: 100, squat: 100)
+        let unloaded = try makeSessions(date: dayTwo, bench: 0, squat: 0)
+        let heavier = try makeSessions(date: dayThree, bench: 110, squat: 110)
 
-        let changes = StrengthTrend.changes(in: [first, unloaded, heavier])
+        let changes = StrengthTrend.changes(in: [1: first, 2: unloaded, 9: heavier])
 
-        #expect(changes["unloaded"] == nil)
-        let delta = try #require(changes["heavier"])
+        #expect(changes[2] == nil)
+        let delta = try #require(changes[9])
         #expect(abs(delta - 0.10) < 0.0001)
     }
 
-    private func makeSnapshot(
-        id: String,
+    private func makeSessions(
         date: Date,
         bench: Double,
         squat: Double
-    ) throws -> DailyHealthSnapshot {
+    ) throws -> [WorkoutSession] {
         let session = try WorkoutSession(
             startedAt: date,
             durationMinutes: 40,
@@ -63,6 +62,6 @@ struct StrengthTrendTests {
                 ),
             ]
         )
-        return DailyHealthSnapshot(id: id, day: date, steps: 0, activeEnergyKcal: 0, workouts: [session])
+        return [session]
     }
 }

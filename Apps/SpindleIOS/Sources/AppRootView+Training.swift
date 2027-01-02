@@ -46,6 +46,7 @@ extension AppRootView {
         hasLoadedRoutine = true
         // Loading takes a while. Something may have been finished outside the app since.
         await refreshRoutine()
+        clewStore.hasLoadedRecords = true
     }
 
     private func refreshCardio() async {

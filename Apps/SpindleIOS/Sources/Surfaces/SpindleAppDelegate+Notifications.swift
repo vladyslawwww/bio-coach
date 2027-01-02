@@ -25,12 +25,12 @@ extension SpindleAppDelegate: UNUserNotificationCenterDelegate {
                 guard let step = reminder.step else { return }
                 try await finish(step, shownAt: reminder.shownAt)
             case UNNotificationDefaultActionIdentifier:
-                Self.open(reminder.link)
+                Self.open(reminder.link, patternID: reminder.info[SpindleNotification.patternKey])
             default: return
             }
         } catch {
             // The app then shows the step as still open instead of losing the tap.
-            Self.open(reminder.link)
+            Self.open(reminder.link, patternID: reminder.info[SpindleNotification.patternKey])
         }
     }
 

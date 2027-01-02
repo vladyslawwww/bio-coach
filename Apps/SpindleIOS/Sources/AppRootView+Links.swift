@@ -29,6 +29,10 @@ extension AppRootView {
         if let link = SpindleLink(rawValue: link) {
             follow(link)
         }
+        if let pattern = SpindleAppDelegate.openedPatternID {
+            SpindleAppDelegate.openedPatternID = nil
+            clewStore.showPattern(pattern)
+        }
     }
 }
 

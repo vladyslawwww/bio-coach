@@ -4,7 +4,7 @@ import SpindleClew
 import SpindleDomain
 
 extension SpindleAppToolExecutor {
-    func readDeepAnalytics(args: [String: BYOKJSONValue]) -> BYOKToolExecutionOutcome {
+    func readDeepAnalytics(args: [String: BYOKJSONValue]) async -> BYOKToolExecutionOutcome {
         let lens = args["lens"]?.stringValue.flatMap(AnalyticsLens.init(rawValue:)) ?? .training
         let range = args["range"]?.stringValue.flatMap(AnalyticsTimeRange.init(rawValue:)) ?? .month
         let muscle = args["muscle"]?.stringValue.flatMap(MuscleGroup.init(named:))
@@ -32,8 +32,7 @@ extension SpindleAppToolExecutor {
             .sorted { $0.normalizedHeight > $1.normalizedHeight }
             .prefix(8)
             .map { .object(["label": .string($0.headline), "detail": .string($0.detail)]) }
-        let patterns = lens == .recovery ? healthPatterns() : []
-        return BYOKToolExecutionOutcome(
+        return await BYOKToolExecutionOutcome(
             output: .object([
                 "lens": .string(lens.rawValue),
                 "muscle": muscle.map { .string($0.displayName) } ?? .null,
@@ -42,7 +41,7 @@ extension SpindleAppToolExecutor {
                 "insight": .string(report.summaryInsight),
                 "kpis": .array(report.kpis.map(encodeAnalyticsKPI)),
                 "top_data_points": .array(peaks),
-                "patterns": .array(patterns.map(encodePattern)),
+                "patterns": .array(healthPatterns().map(encodePattern)),
             ]),
             actionRecord: ClewToolActionRecord(
                 toolName: "get_deep_analytics",
@@ -52,17 +51,22 @@ extension SpindleAppToolExecutor {
         )
     }
 
-    func healthPatterns() -> [CorrelationFinding] {
-        CausalityCorrelationEngine(calendar: health.calendar)
-            .analyzeHealthPatterns(snapshots: health.snapshots)
+    func healthPatterns() async -> [CorrelationFinding] {
+        await PatternScan.patterns(in: PatternFinder.Input(
+            snapshots: health.snapshots,
+            sessions: trainingStore.state.history,
+            caffeine: wellness.snapshot.caffeineLogs,
+            now: health.now(),
+            calendar: health.calendar
+        ))
     }
 
     private func encodePattern(_ finding: CorrelationFinding) -> BYOKJSONValue {
         .object([
-            "when": .string(finding.triggerSummary),
-            "then": .string(finding.outcomeSummary),
-            "days_compared": .number(Double(finding.sampleSize)),
-            "suggestion": .string(finding.actionableNudge),
+            "id": .string(finding.id),
+            "link": .string(finding.detail),
+            "days_compared": .number(Double(finding.daysCompared)),
+            "hidden_by_user": .bool(HiddenPatterns.ids.contains(finding.id)),
         ])
     }
 

@@ -19,6 +19,7 @@ Use these exact terms and Swift type names across code, issues, PRs, and documen
 | **Scene** | `SpindleScene` | The picture of a next action, drawn with five threads and one light on the sky of that minute (`SpindleSky`). |
 | **Part** | `PillarPart` | One thing that fills a pillar, such as protein or hours of sleep. Parts of a pillar count the same, and only tracked parts count. |
 | **Milestone** | `ProgressMilestones` | Cumulative progress for workouts, body goals, lifts, steps, and recorded on-foot distance, with pace-based date ranges and permanent earned milestones replacing streaks. |
+| **Personal Recap** | `PersonalRecap` | Evidence-backed calendar week, month, quarter, year, and earned milestone summaries with no fixed page count; patterns are distinguished from causes. |
 | **Correlation Finding** | `CorrelationFinding` | Deterministic lagged behavioral relationship (e.g., bedtime > 23:00 -> next-day gym skip rate delta) with explicit `sampleSize` and `actionableNudge`. |
 | **Clew** | `SpindleClew`, `ClewHarnessStore` | The AI chat in Spindle, which can read and change everything in the app. An old word for a ball of thread, and the origin of "clue". It is said the same way. |
 | **BYOK** | `BYOKPlatform` | Bring Your Own API Key. Provider keys are stored in Keychain. |

@@ -139,16 +139,24 @@ extension ProgressMilestones {
         )
     }
 
-    private static func onFootDailyMillimeters(input: HistoricalAnalytics3DEngine.Input) -> [Date: Int] {
+    static func onFootDailyMillimeters(
+        input: HistoricalAnalytics3DEngine.Input,
+        from start: Date? = nil,
+        through end: Date? = nil
+    ) -> [Date: Int] {
         struct SessionKey: Hashable {
             let activity: String
             let minute: Int
             let millimeters: Int
         }
+        let upper = end ?? input.referenceDate
         var seenIDs: Set<UUID> = []
         var seenEntries: Set<SessionKey> = []
         var dailyMillimeters: [Date: Int] = [:]
-        for session in input.cardio where session.startedAt <= input.referenceDate {
+        for session in input.cardio where session.startedAt <= upper {
+            if let start, session.startedAt < start {
+                continue
+            }
             guard
                 seenIDs.insert(session.id).inserted,
                 isOnFoot(activity: session.activity),

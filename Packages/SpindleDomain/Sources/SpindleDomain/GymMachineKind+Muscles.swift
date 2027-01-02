@@ -7,7 +7,7 @@ extension GymMachineKind {
 
     /// Body areas that also name machines, such as "shoulders", are left out.
     private enum Muscle {
-        case chest, deltoids, triceps, biceps, back, lowerBack, abdominals
+        case chest, deltoids, rearDeltoids, triceps, biceps, back, lowerBack, abdominals
         case quadriceps, hamstrings, glutes, calves, adductors, abductors
 
         var words: Set<String> {
@@ -21,6 +21,8 @@ extension GymMachineKind {
             ),
             .deltoids: GymMachineKind
                 .vocabulary("deltoid deltoids delts anterior naramienne дельти дельтоподібні"),
+            .rearDeltoids: GymMachineKind
+                .vocabulary("posterior rear deltoid deltoids delts tylne задні дельти"),
             .triceps: GymMachineKind.vocabulary("triceps tricep brachii tricepsy трицепс трицепси"),
             .biceps: GymMachineKind
                 .vocabulary("biceps bicep brachii brachialis forearms bicepsy біцепс біцепси"),
@@ -53,15 +55,15 @@ extension GymMachineKind {
         "Incline Press": [.chest, .deltoids, .triceps],
         "Shoulder Press": [.deltoids, .triceps],
         "Pec Deck": [.chest],
-        "Rear Delt Fly": [.deltoids, .back],
-        "Pec Fly and Rear Delt": [.chest, .deltoids, .back],
+        "Rear Delt Fly": [.rearDeltoids, .deltoids, .back],
+        "Pec Fly and Rear Delt": [.rearDeltoids, .chest, .deltoids, .back],
         "Lateral Raise": [.deltoids],
         "Assisted Dip and Chin": [.chest, .triceps, .biceps, .back],
         "Lat Pulldown": [.back, .biceps],
-        "Seated Row": [.back, .biceps],
-        "Low Row": [.back, .biceps],
-        "Iso-Lateral Low Row": [.back, .biceps],
-        "T-Bar Row": [.back, .biceps],
+        "Seated Row": [.rearDeltoids, .back, .biceps],
+        "Low Row": [.rearDeltoids, .back, .biceps],
+        "Iso-Lateral Low Row": [.rearDeltoids, .back, .biceps],
+        "T-Bar Row": [.rearDeltoids, .back, .biceps],
         "Preacher Curl": [.biceps],
         "Triceps Extension": [.triceps],
         "Leg Press": [.quadriceps, .hamstrings, .glutes, .calves],

@@ -2,22 +2,20 @@
 public extension GymMachineKind {
     /// The machine a placard is titled with, from its lines in reading order. Nil when the title is unclear.
     /// The title is the first line that says more than the maker, and it must name a machine in full.
-    /// A short line with any word that is not accounted for may make it another machine, as "Decline" does
-    /// below "Chest Press", so it leaves the title unclear.
+    /// A line that is not accounted for may make it another machine, as "Decline" does below "Chest Press",
+    /// so
+    /// it leaves the title unclear.
     static func titled(in lines: [String]) -> Self? {
         let content = lines.map(titleWords).filter { !$0.isEmpty }
-        guard let title = title(of: content) else { return nil }
+        guard
+            let title = title(of: content),
+            !lines.contains(where: title.kind.isContradicted) else { return nil }
         let rest = content.dropFirst(title.lineCount)
-        if muscleTitles.contains(content[0]), title.lineCount == 1, !rest.isEmpty {
+        if muscleTitles.contains(content[0]), title.lineCount == 1, !rest.allSatisfy(isInstruction) {
             return nil
         }
         // A station lists its exercises below its name.
-        guard title.kind.isStation || rest.allSatisfy(title.kind.allows) else {
-            return nil
-        }
-        if lines.contains(where: statesAngle), !angledKinds.contains(title.kind.name) {
-            return nil
-        }
+        guard title.kind.isStation || rest.allSatisfy(title.kind.allows) else { return nil }
         let isIsoLateral = lines.contains {
             ExerciseNames.misreadLetters(of: ["iso", "lateral"], in: ExerciseNames.words($0)) != nil
         }
@@ -53,26 +51,36 @@ extension GymMachineKind {
         if let other = Self.match(line, alone: true) {
             return other == self
         }
-        let exerciseWords = Set(exerciseNames.flatMap(ExerciseNames.words))
-        return line.count > Self.longestName || line.contains(where: Self.instructions.contains)
-            || line
-            .allSatisfy {
-                exerciseWords.contains($0) || Self.notes.contains($0) || trainedMuscles.contains($0)
-            }
+        let known = Set(exerciseNames.flatMap(ExerciseNames.words)).union(Self.notes).union(trainedMuscles)
+        return Self.isInstruction(line) || line.allSatisfy(known.contains)
     }
 
-    /// Words in a line that may still be a name. Longer lines are sentences.
-    private static let longestName = 4
+    /// Whether a line tells how to use the machine: "Adjust seat height", "Press the handles forward".
+    private static func isInstruction(_ line: [String]) -> Bool {
+        guard let first = line.first, line.count > 1 else { return false }
+        return line.contains(where: orders.contains)
+            || line.count > 2 && motions.contains(first) && line.contains(where: handled.contains)
+    }
 
-    /// "30° Chest Press" is an incline press, while a leg press is usually angled.
-    private static let angledKinds: Set = ["Leg Press", "Hack Squat"]
+    private static let angledKinds: Set = ["Leg Press", "Hack Squat", "Back Extension"]
 
-    private static func statesAngle(_ line: String) -> Bool {
-        let words = ExerciseNames.words(line)
-        return words.count <= longestName + 1
-            &&
-            (line.contains("°") || words
-                .contains { ["degree", "degrees", "stopni", "градусів"].contains($0) })
+    /// What a line says about the machine beside its name: an angle, more than one station or the kind of
+    /// weight.
+    private func isContradicted(by line: String) -> Bool {
+        let line = line.lowercased()
+        let angles = line.matches(of: /(\d+) ?(?:°|º|deg|st\.|stop|гр|град)/)
+        // "30° Chest Press" is an incline press, while a leg press usually has 45°. A sentence may mention
+        // one.
+        let isHeading = ExerciseNames.words(line).count <= 5
+        if isHeading, angles.contains(where: { $0.1 != "45" || !Self.angledKinds.contains(name) }) {
+            return true
+        }
+        if line.contains(/\d ?-? ?(?:w|in|в|у) ?-? ?1(?!\d)/), !name.contains(" and "), !isStation {
+            return true
+        }
+        // Its exercises are done on a cable, and those of a leg press with a stack are not at 45°.
+        return name == "Low Row" && line.contains("plate") || name == "Leg Press" && line
+            .contains("selectori")
     }
 
     /// The line without its maker, model numbers and words every machine can carry.
@@ -103,23 +111,26 @@ extension GymMachineKind {
         "Pectoral", "Pectorals", "Abdominal", "Abdominals", "Lower Back", "Calf", "Calves", "Brzuch", "Прес",
     ].map(ExerciseNames.words))
 
-    /// A line with one of these tells how to use the machine.
-    private static let instructions = vocabulary(
-        "adjust select keep handles handle pad pads height pin exhale inhale breathe grip push slowly return",
-        "ustaw wyreguluj uchwyty uchwyt siedzisko oparcie wydech wdech trzymaj usiadz powoli",
-        "відрегулюите встановіть ручки сидіння спинку видих вдих тримаите сядьте повільно"
+    private static let orders = vocabulary(
+        "adjust keep hold place sit set exhale inhale breathe avoid do use always",
+        "ustaw wyreguluj dostosuj trzymaj usiadz wykonuj unikaj nie",
+        "відрегулюите встановіть тримаите сядьте виконуите уникаите не"
     )
+    /// Words that name exercises too, so the line has to say what is moved.
+    private static let motions = vocabulary("press push pull lower raise extend return")
+    private static let handled = vocabulary("handles handle weight pads pad bar arms legs elbows knees")
 
     /// Words that say nothing about which machine it is.
     private static let notes = vocabulary(
         "start finish end position warning caution instructions muscle muscles trained",
         "worked primary secondary",
-        "uwaga instrukcja miesnie pozycja koniec увага інструкція мязи початок кінець"
+        "uwaga instrukcja miesnie pozycja koniec увага інструкція м язи початок кінець"
     )
 
     private static let commonWords: Set = [
         "machine", "maszyna", "maszyny", "тренажер", "selectorized", "plate", "loaded", "iso", "pro", "elite",
         "series", "selection", "signature", "max", "kg", "lb", "lbs", "converging", "diverging", "and", "i",
+        "in",
         "degree", "degrees", "stopni", "градусів",
     ]
 

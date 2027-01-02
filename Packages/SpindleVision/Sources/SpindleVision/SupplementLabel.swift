@@ -95,21 +95,36 @@ public struct SupplementLabel: Equatable, Sendable {
 
     /// Whether the amounts are for what is taken at once, and not for 1 ml of a 0.5 ml serving. Every
     /// quantity
-    /// an amount is stated for has to be the serving, and a unit the serving does not use cannot be compared.
+    /// on the label has to agree, and what an amount is stated for has to be the serving in the same unit or
+    /// one printed beside it, as in "20 drops (0.5 ml)".
     private static func measuresOneServing(_ rows: [LabelLine]) -> Bool {
-        let servings = Set(rows.flatMap(\.servings))
-        let bases = rows.map(\.bases).filter { !$0.isEmpty }
         // "Serving size: 3 gummies" and "Amount per 2 gummies".
         guard Set(rows.flatMap(\.severalUnits)).count <= 1 else { return false }
-        guard !servings.isEmpty else {
-            return Dictionary(grouping: Set(bases.flatMap(\.self)), by: \.unit)
-                .allSatisfy { $0.value.count == 1 }
+        let isHeading = [false] + rows.dropLast().map { $0.statesServing && $0.quantities.isEmpty }
+        let quantities = zip(rows, isHeading).map { row, followsHeading in
+            (
+                row: row,
+                stated: row.quantities,
+                isServing: row.statesServing || followsHeading && row.isOnlyAQuantity
+            )
+        }.filter { !$0.stated.isEmpty }
+        let counts = Dictionary(
+            grouping: quantities.reduce(into: Set()) { $0.formUnion($1.stated) },
+            by: \.unit
+        )
+        guard counts.allSatisfy({ $0.value.count == 1 }) else { return false }
+        var same = quantities.filter(\.isServing)
+            .reduce(into: Set<LabelQuantity>()) { $0.formUnion($1.stated) }
+        guard !same.isEmpty else { return true }
+        // A weight or volume alone can be the pack or the dose, unless it is as small as a serving of drops.
+        var bases = quantities.filter { quantity in
+            !quantity.isServing && !(quantity.row.isOnlyAQuantity
+                && quantity.stated.allSatisfy { $0.unit == "g" || $0.unit == "ml" && $0.count > 15 })
+        }.map(\.stated)
+        while let index = bases.firstIndex(where: { !$0.isDisjoint(with: same) }) {
+            same.formUnion(bases.remove(at: index))
         }
-        return bases.allSatisfy { basis in
-            basis.contains(where: servings.contains) && basis.allSatisfy { stated in
-                servings.allSatisfy { $0.unit != stated.unit || $0 == stated }
-            }
-        }
+        return bases.isEmpty
     }
 
     private static func statedDose(

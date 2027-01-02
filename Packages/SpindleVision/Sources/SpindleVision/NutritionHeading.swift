@@ -5,7 +5,7 @@ struct NutritionHeading {
 
     private static let contains = "(?:zawier|enthalt|contain|міст|мист)"
     private static let packContains =
-        #"(?<!\p{L})(?:pack|opakowan\p{L}*|packung|упаковк\p{L}*) (?:\p{L}+ ){0,2}"# + contains
+        #"(?<!\p{L})(?:pack\p{L}*|opakowan\p{L}*|упаковк\p{L}*) (?:\p{L}+ ){0,2}"# + contains
     private static let preposition = #"(?<!\p{L})(?:per|pro|je|w|na|in|pour|po|на|в|у|за)(?: ca\.?)? ?:? ?"#
     static let nutrition = "nutri|typical|wartosc|odzywcz|nahrwert|харчов|пожив|енергет"
 

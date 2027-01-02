@@ -165,7 +165,23 @@ public struct FoodEntry: Identifiable, Codable, Hashable, Sendable {
 
     /// The same food with another amount or time. Keeps the numbers it was logged with.
     public func changing(amount: Double, loggedAt: Date) throws -> Self {
-        try Self(id: id, food: food(), amount: amount, loggedAt: loggedAt, source: source)
+        if amount == self.amount {
+            return Self(moving: self, to: loggedAt)
+        }
+        return try Self(id: id, food: food(), amount: amount, loggedAt: loggedAt, source: source)
+    }
+
+    private init(moving entry: Self, to loggedAt: Date) {
+        id = entry.id
+        foodID = entry.foodID
+        foodName = entry.foodName
+        amount = entry.amount
+        unit = entry.unit
+        facts = entry.facts
+        self.loggedAt = loggedAt
+        estimateMargin = entry.estimateMargin
+        source = entry.source
+        diaryDay = nil
     }
 
     /// The food as it was when logged, without its barcode and portions.

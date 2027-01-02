@@ -105,9 +105,11 @@ struct NutritionLabelTests {
         ["Sól", "Masa netto 80 g"],
         ["Salt", "Net weight 50 g"],
         ["Salt", "Pack contains 50 g"],
+        ["Salt", "Package contains 50 g"],
         ["Sól", "Masa netto:", "80 g"],
         ["Sól. Masa netto 80 g"],
         ["Salt. Pack contains 50 g"],
+        ["Salt. Package contains 50 g"],
     ])
     func stopsAtTheNextTable(rows: [String]) throws {
         let label = try #require(read(["w 100 g", "Energia 358 kcal", "Białko", "12 g"] + rows))

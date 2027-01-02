@@ -56,7 +56,7 @@ struct FoodCorrectionView: View {
     }
 
     private var amount: Double? {
-        text.foodAmount(in: entry.unit)
+        text == initialText ? entry.amount : text.foodAmount(in: entry.unit)
     }
 
     /// The numbers it was logged with, and the portions the food has today.
@@ -85,12 +85,11 @@ struct FoodCorrectionView: View {
 
     private func submit() {
         guard let amount, !isSaving else { return }
-        let finalAmount = text == initialText ? entry.amount : amount
         isSaving = true
         problem = nil
         Task {
             do {
-                try await save(entry.changing(amount: finalAmount, loggedAt: time))
+                try await save(entry.changing(amount: amount, loggedAt: time))
             } catch {
                 problem = "Could not save it. Nothing changed."
                 isSaving = false

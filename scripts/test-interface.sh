@@ -24,15 +24,23 @@ print(max(phones, key=lambda phone: phone[0])[1])
 
 ./scripts/gen-xcode.sh
 xcrun simctl bootstatus "$udid" -b >/dev/null
+result_bundle="$(mktemp -d)/interface-tests.xcresult"
+trap 'rm -rf "$(dirname "$result_bundle")"' EXIT
 # A slow runner can miss a banner once. A crash fails every attempt.
-xcodebuild \
+if ! xcodebuild \
     -quiet \
     -project Spindle.xcodeproj \
     -scheme SpindleIOS \
     -destination "platform=iOS Simulator,id=$udid" \
+    -resultBundlePath "$result_bundle" \
     -skipMacroValidation \
     -retry-tests-on-failure \
     -test-iterations 2 \
     CODE_SIGNING_ALLOWED=NO \
-    test
+    test; then
+    if [[ -d "$result_bundle" ]]; then
+        xcrun xcresulttool get test-results summary --path "$result_bundle" >&2 || true
+    fi
+    exit 1
+fi
 echo "Interface tests passed."

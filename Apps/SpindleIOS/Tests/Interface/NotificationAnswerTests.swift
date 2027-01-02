@@ -17,9 +17,10 @@ final class NotificationAnswerTests: XCTestCase {
     }
 
     func testTapStartsAClosedApp() {
-        let reminder = reminder()
+        _ = reminder()
         app.terminate()
-        reminder.tap()
+        // Closing the app can take longer than the banner stays.
+        element(timeout: 1).tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         assertKeepsRunning()
     }
@@ -50,10 +51,24 @@ final class NotificationAnswerTests: XCTestCase {
             allow.tap()
         }
         XCUIDevice.shared.press(.home)
-        let banner = springboard.descendants(matching: .any)
+        let sent = element(timeout: 30)
+        XCTAssertTrue(sent.exists, "The reminder never came")
+        return sent
+    }
+
+    /// The reminder as a banner, or in Notification Center once a slow runner has missed the banner.
+    private func element(timeout: TimeInterval) -> XCUIElement {
+        let sent = springboard.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Sample reminder")).firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 20), "The reminder never came")
-        return banner
+        if !sent.waitForExistence(timeout: timeout) {
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0))
+                .press(
+                    forDuration: 0.1,
+                    thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9))
+                )
+            _ = sent.waitForExistence(timeout: 10)
+        }
+        return sent
     }
 
     private func assertKeepsRunning() {

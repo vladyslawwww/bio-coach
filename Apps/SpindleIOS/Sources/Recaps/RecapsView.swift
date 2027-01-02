@@ -41,7 +41,7 @@ struct RecapsView: View {
                             .zIndex(1)
                     }
                     pageContent(page)
-                    if recap.pages.count > 1 {
+                    if typeSize >= .xxLarge {
                         pageControls(recap: recap)
                     }
                     Button("Ask Clew about this recap") {
@@ -62,6 +62,17 @@ struct RecapsView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Pages differ in height, and Next has to stay under the thumb. Large text needs the room.
+            if let recap = activeRecap, typeSize < .xxLarge {
+                pageControls(recap: recap)
+                    .padding(.horizontal, SpindleSpacing.lg)
+                    .padding(.vertical, SpindleSpacing.sm)
+                    .frame(maxWidth: 620)
+                    .frame(maxWidth: .infinity)
+                    .background(SpindlePalette.canvasPrimary)
+            }
+        }
         .spindleCanvasBackground()
         .navigationTitle("Recaps")
         .navigationBarTitleDisplayMode(.inline)
@@ -174,7 +185,9 @@ struct RecapsView: View {
             .foregroundStyle(SpindlePalette.inkMuted)
             .accessibilityHidden(true)
 
-        if typeSize >= .xxLarge {
+        if count < 2 {
+            EmptyView()
+        } else if typeSize >= .xxLarge {
             VStack(alignment: .leading, spacing: SpindleSpacing.sm) {
                 nextButton
                 HStack(spacing: SpindleSpacing.md) {

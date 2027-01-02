@@ -138,8 +138,10 @@ struct SpindleScenePainter {
         ))
     }
 
+    /// Gone before the threads leave the edges of the screen, or the land would end in a hard line.
     private var landShare: Double {
-        blend(from.hasLand ? 1 : 0, to.hasLand ? 1 : 0)
+        let share = blend(from.hasLand ? 1 : 0, to.hasLand ? 1 : 0)
+        return max(0, 4 * share - 3)
     }
 
     private func drawLand(under path: Path, line: [CGPoint], index: Int, in context: GraphicsContext) {

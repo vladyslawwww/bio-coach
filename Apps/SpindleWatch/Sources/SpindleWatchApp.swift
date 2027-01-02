@@ -14,10 +14,12 @@ struct SpindleWatchApp: App {
             onHandoff: { arrived.yield($0) }, onReachable: { connected.yield() }
         )
         let transport = services.transport
-        let store = WatchDayStore(
-            file: .applicationSupportDirectory.appending(path: "SpindleWatch/watch-day.plist"),
-            send: { try await transport.send($0) }
-        )
+        let store = WatchDayStore(file: Self.dayFile, send: { try await transport.send($0) })
+        #if DEBUG
+            if let demo = WatchDemoDay.current {
+                store.receive(demo.handoff(now: .now))
+            }
+        #endif
         self.store = store
         let model = WatchLoggerModel(services: services) { store.day.handoff }
         self.model = model
@@ -35,6 +37,16 @@ struct SpindleWatchApp: App {
         }
         // Right at launch, because the iPhone can start the app in the background.
         transport.activate()
+    }
+
+    /// A demo day has its own file, so it never replaces a real one.
+    private static var dayFile: URL {
+        #if DEBUG
+            if WatchDemoDay.current != nil {
+                return .temporaryDirectory.appending(path: "watch-demo-day.plist")
+            }
+        #endif
+        return .applicationSupportDirectory.appending(path: "SpindleWatch/watch-day.plist")
     }
 
     var body: some Scene {

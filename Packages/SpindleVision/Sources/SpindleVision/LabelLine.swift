@@ -42,7 +42,10 @@ struct LabelLine {
             }
             statement.replaceSubrange(range, with: " ")
         }
-        if let part = statement.range(of: LabelVocabulary.including, options: .regularExpression) {
+        if
+            let part = statement.range(of: LabelVocabulary.including, options: .regularExpression),
+            LabelText.contains(LabelVocabulary.salts, in: String(statement[..<part.lowerBound]))
+        {
             statement = String(statement[part.upperBound...])
         }
         return statement
@@ -70,6 +73,15 @@ struct LabelLine {
     }
 
     // MARK: - What the row is about
+
+    /// Words that are no substance, brand or label wording this app knows, such as the name of a herb.
+    var namesUnknownThing: Bool {
+        guard mentions.isEmpty, contains(#"\p{L}{3}"#) else { return false }
+        let rest = SupplementSubstance.brands.map(\.pattern).reduce(text) { text, brand in
+            text.replacingOccurrences(of: brand, with: " ", options: .regularExpression)
+        }
+        return !LabelVocabulary.knowsAllWords(in: LabelAmount.removingAll(from: rest))
+    }
 
     /// Net weight is not a dose.
     var describesPack: Bool {

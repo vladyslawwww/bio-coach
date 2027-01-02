@@ -37,6 +37,9 @@ public struct SupplementLabel: Equatable, Sendable {
     /// More than this is the pack, not a serving.
     private static let largestServing = 60.0
 
+    /// A product under a large unknown brand is still larger than this part of it. A table row is not.
+    private static let smallestTitle = 0.7
+
     /// The product is named in the tallest text. A table of many substances in one size names none of them.
     private static func mainSubstance(_ rows: [LabelLine]) -> SupplementSubstance? {
         let named = rows.filter { !$0.mentions.isEmpty }
@@ -44,6 +47,10 @@ public struct SupplementLabel: Equatable, Sendable {
         let prominent = named.filter { $0.height >= tallest * 0.85 }.flatMap(\.mentions).map(\.substance)
         if let multi = prominent.first(where: { $0.name == "Multivitamin" }) {
             return multi
+        }
+        // "Ginseng" in large print above "Vitamin C 80 mg" is a product this app does not know.
+        guard !rows.contains(where: { $0.namesUnknownThing && tallest < $0.height * smallestTitle }) else {
+            return nil
         }
         let distinct = Set(prominent.map(\.name))
         return distinct.count <= 2 ? prominent.first : nil

@@ -21,10 +21,6 @@ private func food(
     )
 }
 
-private func memoryRepository() throws -> FoodRepository {
-    try FoodRepository(modelContainer: SpindleDatabase.makeDefaultContainer(inMemoryOnly: true))
-}
-
 private func withStore(_ body: (URL) async throws -> Void) async throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -45,7 +41,7 @@ func entriesKeepTheirNumbers() async throws {
         let original = try food("Skyr")
         let entry = try FoodEntry(food: original, amount: 150, loggedAt: noon)
         try await repository.save(original)
-        try await repository.save(entry)
+        try await repository.log([entry])
         let edited = try food(id: original.id, "Skyr", kcal: 90)
         try await repository.save(edited)
         #expect(try await repository.foods() == [edited])
@@ -68,14 +64,16 @@ func concurrentWriters() async throws {
             for index in 0 ..< 40 {
                 group.addTask {
                     let writer = FoodRepository(modelContainer: container)
-                    try await writer.save(food("Food \(index)"))
-                    try await writer.save(FoodEntry(food: item, amount: 10, loggedAt: noon))
+                    try await writer.save(food("Food \(index)", barcodes: ["111"]))
+                    try await writer.log([FoodEntry(food: item, amount: 10, loggedAt: noon)])
                 }
             }
             try await group.waitForAll()
         }
         let reopened = try open(store)
-        #expect(try await reopened.foods().count == 40)
+        let saved = try await reopened.foods()
+        #expect(saved.count == 40)
+        #expect(saved.filter { $0.barcodes.contains("111") }.count == 1)
         #expect(try await reopened.entries(in: DateInterval(start: noon, duration: 1)).count == 40)
     }
 }
@@ -88,8 +86,8 @@ func entryChangesDate() async throws {
         let newYear = Date(timeIntervalSince1970: 1_798_761_600)
         let entry = try FoodEntry(food: item, amount: 50, loggedAt: newYear.addingTimeInterval(-1))
         let moved = try FoodEntry(id: entry.id, food: item, amount: 80, loggedAt: newYear)
-        try await repository.save(entry)
-        try await repository.save(moved)
+        try await repository.log([entry])
+        try await repository.log([moved])
         let both = DateInterval(start: newYear.addingTimeInterval(-86400), duration: 2 * 86400)
         #expect(try await open(store).entries(in: both) == [moved])
         try await repository.deleteEntry(id: entry.id)
@@ -104,7 +102,7 @@ func failedSave() async throws {
         let owner = try food("Bread", barcodes: ["111"])
         let entry = try FoodEntry(food: owner, amount: 50, loggedAt: noon)
         try await repository.save(owner)
-        try await repository.save(entry)
+        try await repository.log([entry])
         await repository.setSaveOperation { _ in throw DiskFull() }
         let moved = try FoodEntry(
             id: entry.id,
@@ -112,7 +110,7 @@ func failedSave() async throws {
             amount: 80,
             loggedAt: noon.addingTimeInterval(60)
         )
-        await #expect(throws: DiskFull.self) { try await repository.save(moved) }
+        await #expect(throws: DiskFull.self) { try await repository.log([moved]) }
         await #expect(throws: DiskFull.self) { try await repository.save(food("Thief", barcodes: ["111"])) }
         await #expect(throws: DiskFull.self) { try await repository.deleteEntry(id: entry.id) }
         await #expect(throws: DiskFull.self) { try await repository.deleteFood(id: owner.id) }
@@ -137,19 +135,19 @@ func longHistory() async throws {
     try context.save()
     let repository = FoodRepository(modelContainer: container)
     let entry = try FoodEntry(food: food("Bread"), amount: 10, loggedAt: noon)
-    try await repository.save(entry)
+    try await repository.log([entry])
     #expect(try await repository.entries(in: DateInterval(start: noon, duration: 86400)) == [entry])
 }
 
 @Test("AC-3 an entry can be corrected and deleted")
 func entryCorrection() async throws {
-    let repository = try memoryRepository()
+    let repository = try FoodRepository.inMemory()
     let item = try food("Bread")
     let entry = try FoodEntry(food: item, amount: 50, loggedAt: noon)
     let corrected = try FoodEntry(id: entry.id, food: item, amount: 80, loggedAt: noon)
     let day = DateInterval(start: noon, duration: 60)
-    try await repository.save(entry)
-    try await repository.save(corrected)
+    try await repository.log([entry])
+    try await repository.log([corrected])
     #expect(try await repository.entries(in: day) == [corrected])
     try await repository.deleteEntry(id: corrected.id)
     try await repository.deleteEntry(id: corrected.id)
@@ -158,11 +156,11 @@ func entryCorrection() async throws {
 
 @Test("A day's entries are in order and exclude the next midnight")
 func entriesForOneDay() async throws {
-    let repository = try memoryRepository()
+    let repository = try FoodRepository.inMemory()
     let item = try food("Bread")
     for offset in [-1.0, 3600, 0, 86400] {
         let entry = try FoodEntry(food: item, amount: 10, loggedAt: noon.addingTimeInterval(offset))
-        try await repository.save(entry)
+        try await repository.log([entry])
     }
     let day = DateInterval(start: noon, duration: 86400)
     #expect(try await repository.entries(in: day).map(\.loggedAt) == [noon, noon.addingTimeInterval(3600)])
@@ -170,7 +168,7 @@ func entriesForOneDay() async throws {
 
 @Test("A barcode finds one food and moves when another food takes it")
 func barcodeBelongsToOneFood() async throws {
-    let repository = try memoryRepository()
+    let repository = try FoodRepository.inMemory()
     let first = try food("Old", barcodes: ["111", "222"])
     let second = try food("New", barcodes: ["222"])
     try await repository.save(first)
@@ -200,4 +198,13 @@ func databaseGainsFood() async throws {
         try await FoodRepository(modelContainer: container).save(food("Bread"))
         #expect(try await SwiftDataHealthSnapshotRepository(modelContainer: container).fetchAll() == [day])
     }
+}
+
+@Test("An in-memory repository starts with what it is given")
+func inMemoryStart() async throws {
+    let item = try food("Bread")
+    let entry = try FoodEntry(food: item, amount: 50, loggedAt: noon)
+    let repository = try FoodRepository.inMemory(foods: [item], entries: [entry])
+    #expect(try await repository.foods() == [item])
+    #expect(try await repository.entries(in: DateInterval(start: noon, duration: 1)) == [entry])
 }

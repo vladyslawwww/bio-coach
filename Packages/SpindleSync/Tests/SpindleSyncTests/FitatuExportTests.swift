@@ -17,6 +17,12 @@ private func sample() throws -> Data {
     return try Data(contentsOf: file)
 }
 
+private func sampleWithoutOneItem() throws -> Data {
+    var data = try sample()
+    try data.replaceSubrange(#require(data.range(of: Data("251.25".utf8))), with: Data("1.0e99".utf8))
+    return data
+}
+
 private func date(_ month: Int, _ day: Int, _ hour: Int, second: Int = 0) -> Date? {
     warsaw.date(from: DateComponents(
         year: 2026, month: month, day: day, hour: hour, minute: 0, second: second
@@ -91,6 +97,11 @@ func overlappingFiles() throws {
     merged.append(first)
     try merged.append(FitatuExport(workbook: sample(), known: first.foods, calendar: warsaw))
     #expect(merged.entries.count == first.entries.count)
+    let partDay = try FitatuExport(
+        workbook: sampleWithoutOneItem(), known: first.foods, calendar: warsaw
+    )
+    merged.append(partDay)
+    #expect(merged.entries.count == first.entries.count, "A file with less of a day does not shrink it")
     #expect(merged.foods == first.foods)
 }
 
@@ -134,6 +145,15 @@ func skipsImpossibleDate() throws {
     #expect(onFirstDay > 0)
     #expect(export.entries.count == whole.entries.count - onFirstDay)
     #expect(export.skippedItems == whole.skippedItems + onFirstDay)
+}
+
+@Test("An amount that is not a number leaves its food alone")
+func skipsInfiniteAmount() throws {
+    var data = try sample()
+    try data.replaceSubrange(#require(data.range(of: Data("50x g".utf8))), with: Data("infxg".utf8))
+    let export = try FitatuExport(workbook: data, known: [], calendar: warsaw)
+    #expect(export.skippedItems > 0)
+    #expect(export.foods.allSatisfy { $0.facts.energyKcal > 0 })
 }
 
 @Test("A phone with another calendar or time zone reads the same diary days", arguments: [

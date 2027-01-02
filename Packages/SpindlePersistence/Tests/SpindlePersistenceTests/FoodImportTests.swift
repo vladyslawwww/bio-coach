@@ -46,7 +46,7 @@ struct FoodImportTests {
         let bread = try food("Bread")
         let milk = try food("Milk")
         let own = try FoodEntry(food: bread, amount: 30, loggedAt: time(1, hour: 9))
-        try await repository.save(own)
+        try await repository.log([own])
 
         let first = try [imported(bread, 10, day: 0), imported(milk, 20, day: 1)]
         let receipt = try await repository.importHistory(first, foods: [bread, milk], calendar: calendar)
@@ -82,7 +82,7 @@ struct FoodImportTests {
             amount: 999,
             loggedAt: time(0, hour: 8)
         )
-        try await repository.save(corrected)
+        try await repository.log([corrected])
         let renamed = try Food(
             id: foods[2].id,
             name: "Tomato soup",
@@ -125,7 +125,7 @@ struct FoodImportTests {
         let corrected = try FoodEntry(
             id: entry.id, food: bread, amount: 15, loggedAt: entry.loggedAt, source: .fitatuImport
         )
-        try await repository.save(corrected)
+        try await repository.log([corrected])
         let receipt = try await repository.importHistory(
             [imported(bread, 10, day: 0)], foods: [], calendar: calendar
         )

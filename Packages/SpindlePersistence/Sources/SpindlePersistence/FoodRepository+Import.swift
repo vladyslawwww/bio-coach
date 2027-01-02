@@ -47,14 +47,15 @@ public extension FoodRepository {
                 let nearby = DateInterval(
                     start: day.start.addingTimeInterval(-86400), end: day.end.addingTimeInterval(86400)
                 )
-                let replaced = try self.entries(in: nearby).filter { $0.diaryDay == diaryDay }
+                let replaced = try self.entries(in: nearby)
+                    .filter { $0.diaryDay != nil && $0.diaryDay == diaryDay }
                 try replaced.forEach { try entryEntity($0.id).map(modelContext.delete) }
                 try incoming.forEach(store)
                 days.append(.init(added: incoming, replaced: replaced))
             }
             let used = Set(days.flatMap(\.added).map(\.foodID))
             addedFoods = try foods.filter { try used.contains($0.id) && entity($0.id) == nil }
-            try addedFoods.forEach(store)
+            try addedFoods.forEach(saveMovingBarcodes)
         }
         return FoodImportReceipt(days: days, addedFoods: addedFoods, skippedDays: skippedDays)
     }

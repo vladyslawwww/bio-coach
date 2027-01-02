@@ -2,32 +2,6 @@ public import Foundation
 public import SpindleDomain
 public import SwiftData
 
-@Model
-final class FoodEntity {
-    @Attribute(.unique) var id: UUID
-    var payload: Data
-
-    init(id: UUID, payload: Data) {
-        self.id = id
-        self.payload = payload
-    }
-}
-
-@Model
-final class FoodEntryEntity {
-    #Index<FoodEntryEntity>([\.loggedAt])
-
-    @Attribute(.unique) var id: UUID
-    var loggedAt: Date
-    var payload: Data
-
-    init(id: UUID, loggedAt: Date, payload: Data) {
-        self.id = id
-        self.loggedAt = loggedAt
-        self.payload = payload
-    }
-}
-
 /// Keeps the user's foods and what they ate on this device. Every call saves completely or not at all.
 @ModelActor
 public actor FoodRepository {
@@ -49,25 +23,6 @@ public actor FoodRepository {
         try foods().first { $0.barcodes.contains(barcode) }
     }
 
-    /// Adds or replaces a food. A barcode belongs to one food, so it leaves any other food that had it.
-    public func save(_ food: Food) throws {
-        try commit {
-            for other in try foods()
-                where other.id != food.id && !other.barcodes.isDisjoint(with: food.barcodes)
-            {
-                try store(other.removing(barcodes: food.barcodes))
-            }
-            try store(food)
-        }
-    }
-
-    /// Removes the food. Its past entries stay.
-    public func deleteFood(id: UUID) throws {
-        try commit {
-            try entity(id).map(modelContext.delete)
-        }
-    }
-
     /// Entries from the start of the interval up to, but not including, its end, oldest first.
     public func entries(in interval: DateInterval) throws -> [FoodEntry] {
         let (start, end) = (interval.start, interval.end)
@@ -77,17 +32,6 @@ public actor FoodRepository {
         return try stored
             .map { try decoder.decode(FoodEntry.self, from: $0.payload) }
             .sorted { ($0.loggedAt, $0.id.uuidString) < ($1.loggedAt, $1.id.uuidString) }
-    }
-
-    /// Adds an entry or corrects the one with the same ID, including its time.
-    public func save(_ entry: FoodEntry) throws {
-        try commit { try store(entry) }
-    }
-
-    public func deleteEntry(id: UUID) throws {
-        try commit {
-            try entryEntity(id).map(modelContext.delete)
-        }
     }
 
     func store(_ entry: FoodEntry) throws {
@@ -117,29 +61,20 @@ public actor FoodRepository {
         try modelContext.fetch(FetchDescriptor<FoodEntryEntity>(predicate: #Predicate { $0.id == id })).first
     }
 
-    func commit(_ change: () throws -> Void) throws {
+    /// Separate repository actors can share the app database. Keep the barcode ownership
+    /// check and the save in one critical section, including undo and import.
+    private static let writeLock = NSLock()
+
+    func commit<Result>(_ change: () throws -> Result) throws -> Result {
+        Self.writeLock.lock()
+        defer { Self.writeLock.unlock() }
         do {
-            try change()
+            let result = try change()
             try saveOperation(modelContext)
+            return result
         } catch {
             modelContext.rollback()
             throw error
         }
-    }
-}
-
-private extension Food {
-    func removing(barcodes taken: Set<String>) throws -> Self {
-        try Self(
-            id: id,
-            name: name,
-            brand: brand,
-            barcodes: barcodes.subtracting(taken),
-            unit: unit,
-            facts: facts,
-            portions: portions,
-            origin: origin,
-            estimateMargin: estimateMargin
-        )
     }
 }

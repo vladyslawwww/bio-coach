@@ -78,6 +78,18 @@ func cookedDishRejectsWeight(weight: Double) throws {
     }
 }
 
+@Test("A dish cannot weigh less than the protein, carbs and fat that went in")
+func cookedDishKeepsItsSolids() throws {
+    let facts = try FoodFacts(energyKcal: 360, proteinGrams: 20, carbsGrams: 60, fatGrams: 4)
+    let flour = try FoodEntry(
+        food: Food(name: "Flour", facts: facts, origin: .manual), amount: 250, loggedAt: noon
+    )
+    #expect(throws: DomainValidationError.invalidFoodAmount) {
+        try Food(cooking: "Bread", from: [flour], cookedWeightGrams: 199)
+    }
+    #expect(try Food(cooking: "Bread", from: [flour], cookedWeightGrams: 200).facts.carbsGrams == 75)
+}
+
 @Test("Amounts must be positive and finite", arguments: [0, -5, .nan, .infinity])
 func rejectsAmounts(amount: Double) throws {
     let item = try food()
@@ -222,4 +234,56 @@ func dayFromEntries() throws {
     #expect(day.targetCaloriesKcal == 2100)
     #expect(day.source == .manualEntry)
     #expect(DailyNutrition(foodLog: [imported], target: target)?.source == .fitatuImport)
+}
+
+@Test("Correcting an entry keeps the numbers it was logged with")
+func correctedEntry() throws {
+    let entry = try FoodEntry(
+        food: food(unit: .milliliters),
+        amount: 250,
+        loggedAt: noon,
+        estimateMargin: 0.2,
+        source: .fitatuImport,
+        diaryDay: "2026-02-02"
+    )
+    let later = noon.addingTimeInterval(60)
+    let half = try entry.changing(amount: 125, loggedAt: later)
+    #expect(half.id == entry.id)
+    #expect(half.foodID == entry.foodID)
+    #expect(half.facts.energyKcal == 100)
+    #expect(half.facts.nutrients == [.sugars: 5, .salt: 0.125])
+    #expect(half.loggedAt == later)
+    #expect(half.estimateMargin == 0.2)
+    #expect(half.source == .fitatuImport)
+    #expect(half.unit == .milliliters)
+    #expect(half.diaryDay == nil, "No longer a copy of the diary")
+
+    let tinyFacts = try FoodFacts(
+        energyKcal: 193.87, proteinGrams: 11, carbsGrams: 8, fatGrams: 6, nutrients: [.salt: 0.03]
+    )
+    let tiny = try FoodEntry(
+        food: Food(name: "Yoghurt", facts: tinyFacts, origin: .manual),
+        amount: 0.01,
+        loggedAt: noon
+    )
+    let moved = try tiny.changing(amount: tiny.amount, loggedAt: later)
+    #expect(moved.facts == tiny.facts)
+    #expect(moved.loggedAt == later)
+}
+
+@Test("A cooked dish can be eaten whole")
+func wholeDish() throws {
+    let dish = try Food(
+        cooking: "Soup", from: [FoodEntry(food: food(), amount: 100, loggedAt: noon)], cookedWeightGrams: 250
+    )
+    #expect(try dish.portions == [FoodPortion(name: "whole dish", amount: 250)])
+}
+
+@Test("Reference intakes are stated in the nutrient's own unit")
+func referenceIntakes() {
+    #expect(Nutrient.vitaminD.dailyReference == 5)
+    #expect(Nutrient.iron.dailyReference == 14)
+    #expect(Nutrient.cholesterol.dailyReference == nil)
+    #expect(Nutrient.allCases.filter(\.isLimited) == [.sugars, .saturates, .salt])
+    #expect(Nutrient.allCases.allSatisfy { ($0.dailyReference ?? 1) > 0 })
 }

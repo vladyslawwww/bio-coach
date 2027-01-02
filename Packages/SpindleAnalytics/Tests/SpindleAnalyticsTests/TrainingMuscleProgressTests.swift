@@ -50,7 +50,7 @@ struct TrainingMuscleProgressTests {
         #expect(history.flatMap(\.sets).map(\.loadKg) == [60, 65])
         #expect(Set(report.bars.map(\.rowLabel)) == ["Bench Press"])
         let bar = try #require(report.bars.first)
-        #expect(bar.detail.contains("avg RIR 2.0"))
+        #expect(bar.detail == "2 sets · 1.1 t · avg RIR 2.0")
         #expect(bar.intensity == 0.6)
         #expect(report.scatterPoints.count == 2)
         #expect(report.kpis.first?.subtitle == "1 session")

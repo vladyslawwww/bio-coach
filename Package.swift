@@ -27,6 +27,19 @@ let strictConcurrencySettings: [SwiftSetting] = [
             swiftSettings: strictConcurrencySettings
         ),
 
+        .target(
+            name: "SpindleFoodLogging",
+            dependencies: ["SpindleDomain", "SpindleSync", "SpindleVision"],
+            path: "Apps/SpindleIOS/Sources/FoodLogging",
+            swiftSettings: strictConcurrencySettings
+        ),
+        .testTarget(
+            name: "SpindleFoodLoggingTests",
+            dependencies: ["SpindleDomain", "SpindleFoodLogging", "SpindleSync", "SpindleVision"],
+            path: "Apps/SpindleIOS/Tests/FoodLogging",
+            swiftSettings: strictConcurrencySettings
+        ),
+
         // MARK: - Voice Input (Apple Speech + downloadable TinyASR packs)
 
         // Built from pinned source by scripts/build-tinyasr.sh.
@@ -152,6 +165,7 @@ let package = Package(
             name: "SpindleSync",
             dependencies: ["SpindleDomain"],
             path: "Packages/SpindleSync/Sources/SpindleSync",
+            resources: [.copy("Resources/reference-foods.tsv")],
             swiftSettings: strictConcurrencySettings
         ),
         .testTarget(
@@ -162,7 +176,7 @@ let package = Package(
             swiftSettings: strictConcurrencySettings
         ),
 
-        // MARK: - BYOK AI Coaching & Privacy Redaction Layer
+        // MARK: - Clew & Privacy Redaction Layer
 
         .target(
             name: "SpindleClew",
